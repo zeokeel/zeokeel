@@ -343,8 +343,11 @@ func TestAnUncaughtWorkerFailureAbortsTheLifetime(t *testing.T) {
 	if !errors.As(err, &stagehand) || stagehand.Code != CodeWorkerFailed {
 		t.Fatalf("error = %v", err)
 	}
-	// DSH accepts either the exit reason or the transport failure that races it.
-	if !strings.Contains(stagehand.Message, "Worker") {
+	// DSH's spec matches any message here (`workerFailed(/./u)`): the lifetime
+	// abort races the transport failure, so the reported text is either the
+	// exit reason ("Fixture worker crashed") or the transport failure that raced
+	// it ("Stagehand Worker reply channel closed"). Only the code is pinned.
+	if stagehand.Message == "" {
 		t.Fatalf("message = %q", stagehand.Message)
 	}
 }

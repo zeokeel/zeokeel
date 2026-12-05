@@ -57,7 +57,7 @@
 | --- | --- | --- | ---: | --- | ---: |
 | `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9707 |
 | `packages/boot/cmdline` | `@deepseek-ai/dsh-cmdline` | 宿主 | 239 | 已移植 | 243 |
-| `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1148 |
+| `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1168 |
 | `packages/boot/hmr` | `@deepseek-ai/dsh-hmr` | 宿主 | 1747 | 已移植 | 447 |
 | `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4700 |
 | `packages/boot/plugin-market` | `@deepseek-ai/dsh-plugin-market` | 宿主 | 2061 | 已移植 | 4435 |
