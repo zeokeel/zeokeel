@@ -294,6 +294,17 @@ jobs:
           printf '%s' "$MACOS_CERT_P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
           printf '%s' "$APPLE_API_KEY_P8" | base64 -d > "$RUNNER_TEMP/AuthKey.p8"
           printf '%s' "$MACOS_CERT_PASSWORD" > "$RUNNER_TEMP/cert.pass"
+          # 从 p12 里拆出 leaf 证书、中间证书与私钥，供下面的 --pem-source 使用。
+          # rcodesign 0.29 的 --p12-file 会挑错签字证书（实测选了中间证书 G2，
+          # CMS 里因此没有 leaf，verify 报 "signature verification failed"）；
+          # 显式给 PEM 源时团队 ID 取对（78W9HZYR6Q），链才是 leaf→intermediate→root。
+          mkdir -p "$RUNNER_TEMP/pem"
+          p12="$RUNNER_TEMP/cert.p12"
+          pass="$RUNNER_TEMP/cert.pass"
+          openssl pkcs12 -in "$p12" -passin "file:$pass" -nokeys -clcerts -out "$RUNNER_TEMP/pem/leaf.pem"
+          openssl pkcs12 -in "$p12" -passin "file:$pass" -nokeys -cacerts -out "$RUNNER_TEMP/pem/ca.pem"
+          openssl pkcs12 -in "$p12" -passin "file:$pass" -nocerts -nodes -out "$RUNNER_TEMP/pem/key.pem"
+          test -s "$RUNNER_TEMP/pem/leaf.pem"; test -s "$RUNNER_TEMP/pem/key.pem"
       - name: Sign, submit to the notary, staple
         if: steps.creds.outputs.signing == '1'
         env:
@@ -304,8 +315,9 @@ jobs:
           app="dist/cross/darwin-$ARCH/ZeoKeel.app"
           # 1) codesign 等价：Developer ID Application + hardened runtime。
           "$RCODESIGN" sign \
-            --p12-file "$RUNNER_TEMP/cert.p12" \
-            --p12-password-file "$RUNNER_TEMP/cert.pass" \
+            --pem-source "$RUNNER_TEMP/pem/leaf.pem" \
+            --pem-source "$RUNNER_TEMP/pem/key.pem" \
+            --pem-source "$RUNNER_TEMP/pem/ca.pem" \
             --code-signature-flags runtime \
             --timestamp-url http://timestamp.apple.com/ts01 \
             "$app"
@@ -328,7 +340,8 @@ jobs:
             --wait
           # 3) 把公证票据钉进 bundle，之后离线也能通过 Gatekeeper。
           "$RCODESIGN" staple "$app"
-          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pass" "$RUNNER_TEMP/AuthKey.p8"
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pass" "$RUNNER_TEMP/AuthKey.p8" \
+            "$RUNNER_TEMP/pem/leaf.pem" "$RUNNER_TEMP/pem/key.pem" "$RUNNER_TEMP/pem/ca.pem"
       - name: Fail when signing is required but the keys are missing
         env:
           REQUIRE: ${{ vars.ZEOKEEL_REQUIRE_SIGNING }}
