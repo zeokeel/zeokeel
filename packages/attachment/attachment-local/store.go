@@ -24,6 +24,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/zeokeel/zeokeel/packages/attachment/attachment"
+	"github.com/zeokeel/zeokeel/packages/util/fsmode"
 )
 
 var idPattern = regexp.MustCompile(`^sha256:([a-f0-9]{64})$`)
@@ -185,7 +186,9 @@ func ensureDurableDirectory(path, boundary string) error {
 	if err := os.MkdirAll(target, 0o700); err != nil {
 		return err
 	}
-	if err := os.Chmod(target, 0o700); err != nil {
+	// POSIX-mode call: on Windows the platform has no equivalent, and failing
+	// here would take the whole attachment store down (see packages/util/fsmode).
+	if err := fsmode.Restrict(target, 0o700); err != nil {
 		return err
 	}
 	for level := target; level != stop; {
@@ -294,7 +297,7 @@ func PublishImmutableAlias(root, source, target, sum string) error {
 			return attachment.NewAttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT", nil)
 		}
 	}
-	if err := os.Chmod(target, 0o400); err != nil {
+	if err := fsmode.MakeReadOnly(target); err != nil {
 		return writeFailed(err)
 	}
 	return writeFailed0(syncUpTo(parent, absRoot))
@@ -429,7 +432,7 @@ func publishStagedObject(root, target string, staged stagedObject) error {
 		if err := os.Remove(staged.path); err != nil {
 			return err
 		}
-		if err := os.Chmod(target, 0o400); err != nil {
+		if err := fsmode.MakeReadOnly(target); err != nil {
 			return err
 		}
 		return syncUpTo(parent, absRoot)

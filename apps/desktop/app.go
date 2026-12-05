@@ -290,7 +290,24 @@ func run(args []string) int {
 		quitting := state.quitting
 		shutdown := state.shutdown
 		state.mu.Unlock()
-		if shutdown || !WindowCloseHides(quitting) {
+		hides := WindowCloseHides(quitting)
+		if !hides && !quitting && state.trayUnavailable() {
+			// With no tray there is nothing to bring a hidden window back: the
+			// close button quits instead of hiding (window_close.go).
+			hides = WindowCloseHidesWithoutTray(runtime.GOOS, quitting)
+		}
+		if shutdown {
+			return
+		}
+		if !hides {
+			if state.trayUnavailable() && !quitting {
+				// The window is the only surface left: closing it ends the app.
+				// App.Quit runs ShouldQuit, which is where the quit confirmation
+				// lives, so this takes the same path as the menu's Quit.
+				event.Cancel()
+				go state.app.Quit()
+				return
+			}
 			return
 		}
 		// Closing hides the window, it never quits: the page and the Host keep

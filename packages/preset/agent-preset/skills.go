@@ -148,12 +148,11 @@ func installPackage(root string) error {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return installError(err)
 	}
-	info, err := os.Lstat(root)
-	if err != nil {
+	// On Windows the mode does not describe access; checkPrivateDir reads the
+	// ACL instead, and repairs one an earlier run left too broad (see
+	// private_windows.go). On POSIX it is the same mode check as before.
+	if err := checkPrivateDir(root); err != nil {
 		return installError(err)
-	}
-	if !privateToUser(info) {
-		return installError(fmt.Errorf("%s is not a directory private to the current user", root))
 	}
 	files, err := embeddedFiles()
 	if err != nil {

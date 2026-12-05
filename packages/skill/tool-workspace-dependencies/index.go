@@ -21,6 +21,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/zeokeel/zeokeel/packages/util/fsmode"
+
 	cordis "github.com/zeokeel/zeokeel-kernel"
 
 	"github.com/zeokeel/zeokeel/packages/core/tools"
@@ -490,7 +492,9 @@ func copyTree(source, destination string, filter func(string) bool) error {
 				return err
 			}
 		}
-		return os.Chmod(destination, info.Mode().Perm())
+		// POSIX-mode call: Windows has no equivalent (see packages/util/fsmode),
+		// and the copy itself is complete either way.
+		return fsmode.Restrict(destination, info.Mode().Perm())
 	}
 	if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 		return err
@@ -500,7 +504,13 @@ func copyTree(source, destination string, filter func(string) bool) error {
 		return err
 	}
 	defer input.Close()
-	output, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode().Perm())
+	// The mode argument is advisory on Windows (it only toggles the read-only
+	// attribute); the POSIX half is applied below where the platform has one.
+	mode := info.Mode().Perm()
+	if runtime.GOOS == "windows" {
+		mode = 0o644
+	}
+	output, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
 		return err
 	}
@@ -511,7 +521,7 @@ func copyTree(source, destination string, filter func(string) bool) error {
 	if err := output.Close(); err != nil {
 		return err
 	}
-	return os.Chmod(destination, info.Mode().Perm())
+	return fsmode.Restrict(destination, info.Mode().Perm())
 }
 
 // WorkspaceDependencyPaths resolves platform-specific interpreter and

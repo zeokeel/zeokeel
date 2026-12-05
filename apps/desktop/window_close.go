@@ -25,3 +25,23 @@ package main
 func WindowCloseHides(quitting bool) bool {
 	return !quitting
 }
+
+// WindowCloseHidesWithoutTray is the same question on a session with no tray.
+//
+// Hiding only makes sense while something can bring the window back. DSH closes
+// in exactly this situation — its `tray` is null on Linux, so the window's close
+// button closes the window and the application keeps running until the last
+// window is gone; there is no hidden-window-with-no-way-back state. The Go shell
+// reached that state whenever the tray was unavailable (a headless session, a
+// desktop without a StatusNotifier host, a toolkit that failed to register the
+// icon): the close button hid the window and, with no tray and no dock icon on
+// Linux, nothing could show it again — the window looked frozen and the process
+// had to be killed.
+//
+// On macOS the dock icon survives a close, so hiding is still recoverable there.
+func WindowCloseHidesWithoutTray(goos string, quitting bool) bool {
+	if quitting {
+		return false
+	}
+	return goos == "darwin"
+}

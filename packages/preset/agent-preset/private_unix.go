@@ -5,6 +5,7 @@
 package agentpreset
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"syscall"
@@ -23,4 +24,19 @@ func privateToUser(info fs.FileInfo) bool {
 		return false
 	}
 	return int(st.Uid) == os.Geteuid() && info.Mode().Perm()&0o022 == 0
+}
+
+// checkPrivateDir reports whether root is a directory private to this user.
+// POSIX modes describe access directly, so this is the same question the mode
+// check answers; there is nothing to repair: a directory this user does not own
+// must not be written into.
+func checkPrivateDir(root string) error {
+	info, err := os.Lstat(root)
+	if err != nil {
+		return err
+	}
+	if !privateToUser(info) {
+		return fmt.Errorf("%s is not a directory private to the current user", root)
+	}
+	return nil
 }
