@@ -244,7 +244,7 @@ jobs:
           make package-cross VERSION="$VERSION" CROSS_TARGETS=darwin/$ARCH
           app="dist/cross/darwin-$ARCH/ZeoKeel.app"
           test -x "$app/Contents/MacOS/ZeoKeel"
-          test -x "$app/Contents/MacOS/zeokeel"
+          test -x "$app/Contents/Resources/zeokeel"
           test -f "$app/Contents/Resources/AppIcon.icns"
           grep -q 'CFBundleExecutable' "$app/Contents/Info.plist"
           file "$app/Contents/MacOS/ZeoKeel" | grep -q 'Mach-O 64-bit' || {
@@ -314,10 +314,15 @@ jobs:
           set -eu
           app="dist/cross/darwin-$ARCH/ZeoKeel.app"
           # 1) codesign 等价：Developer ID Application + hardened runtime。
+          #    `--for-notarization` 是 rcodesign 的公证兼容模式（自动补齐公证
+          #    要求的签名设置）；缺了它 Apple 可能判 "signature of the binary is invalid"。
+          #    另：Contents/MacOS 下只能放主可执行文件——CLI 放 Resources/，
+          #    否则 Apple 同样报签名无效（实测）。
           "$RCODESIGN" sign \
             --pem-source "$RUNNER_TEMP/pem/leaf.pem" \
             --pem-source "$RUNNER_TEMP/pem/key.pem" \
             --pem-source "$RUNNER_TEMP/pem/ca.pem" \
+            --for-notarization \
             --code-signature-flags runtime \
             --timestamp-url http://timestamp.apple.com/ts01 \
             "$app"
@@ -325,10 +330,11 @@ jobs:
           # "verify command only works on Mach-O binaries; provided path is a Bundle"），
           # 所以逐个校验 bundle 里的两个可执行文件；bundle 的签名完整性由公证结果兜底。
           "$RCODESIGN" verify "$app/Contents/MacOS/ZeoKeel"
-          "$RCODESIGN" verify "$app/Contents/MacOS/zeokeel"
-          # 2) 公证走 Apple 的 notary HTTP API（与 `notarytool submit --wait` 同一组调用）：
-          #    POST /notary/v2/submissions + 轮询 GET .../{id}，JWT 由 App Store Connect
-          #    的 .p8 签。用仓库里的脚本而不是第三方 CLI，参数与失败路径都可本地复核。
+          "$RCODESIGN" verify "$app/Contents/Resources/zeokeel"
+          # 2) 公证走 Apple 的 notary v2 协议（与 `notarytool submit --wait` 同一组调用）：
+          #    POST /notary/v2/submissions 领 S3 临时凭据 → SigV4 分片上传归档到 S3
+          #    → 轮询 GET .../{id} 等 Accepted，JWT 由 App Store Connect 的 .p8 签。
+          #    归档不能直接 POST 给 notary 端点（>几 MB 会被网关 413/504 拒掉）。
           staging="$RUNNER_TEMP/notary"
           mkdir -p "$staging"
           (cd "$(dirname "$app")" && zip -qry --symlinks "$staging/ZeoKeel.zip" ZeoKeel.app)

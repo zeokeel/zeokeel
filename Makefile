@@ -208,7 +208,7 @@ package-cross: icons ## 交叉编译 darwin/windows 并铺好签名前的目录�
 	    mac=$$out/ZeoKeel.app/Contents; \
 	    mkdir -p $$mac/MacOS $$mac/Resources; \
 	    mv $$out/zeokeel-desktop $$mac/MacOS/ZeoKeel; \
-	    mv $$out/zeokeel $$mac/MacOS/zeokeel; \
+	    mv $$out/zeokeel $$mac/Resources/zeokeel; \
 	    install -m 0644 $(ICONS)/zeokeel.icns $$mac/Resources/AppIcon.icns; \
 	    sed -e 's|@VERSION@|$(VERSION)|g' -e 's|@BUNDLE_VERSION@|$(VERSION_NUMERIC)|g' \
 	      packaging/macos/Info.plist.in > $$mac/Info.plist; \
