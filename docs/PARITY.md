@@ -11,7 +11,7 @@
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
 | `apps/cli` | `@deepseek-ai/dsh` |  | 1082 | 已移植 | 2462 |
-| `apps/desktop` | `@deepseek-ai/dsh-desktop` |  | 12840 | 已移植 | 5886 |
+| `apps/desktop` | `@deepseek-ai/dsh-desktop` |  | 12840 | 已移植 | 6380 |
 | `apps/desktop-host` | `@deepseek-ai/dsh-desktop-host` | 宿主 | 946 | 已移植 | 2162 |
 | `apps/desktop-publisher` | `@deepseek-ai/dsh-desktop-publisher` |  | 1772 | 不做 |  |
 | `apps/plugin-market-generator` | `@deepseek-ai/dsh-plugin-market-generator` |  | 1453 | 不做 |  |
@@ -55,11 +55,11 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9800 |
+| `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9818 |
 | `packages/boot/cmdline` | `@deepseek-ai/dsh-cmdline` | 宿主 | 239 | 已移植 | 243 |
 | `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1168 |
 | `packages/boot/hmr` | `@deepseek-ai/dsh-hmr` | 宿主 | 1747 | 已移植 | 447 |
-| `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4711 |
+| `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4734 |
 | `packages/boot/plugin-market` | `@deepseek-ai/dsh-plugin-market` | 宿主 | 2061 | 已移植 | 4435 |
 
 ## packages/browser-use

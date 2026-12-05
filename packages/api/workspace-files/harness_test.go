@@ -30,11 +30,19 @@ func defaultConfig() Config {
 	}
 }
 
+// openWorkspace builds a harness in a directory that no enclosing git repository
+// governs. ripgrep walks up from the workspace to find `.git`, so a temp root
+// inside a checkout (this repository's GOTMPDIR is one) picks up the checkout's
+// own ignore rules and filters the fixtures out before the search sees them:
+// keep the fixtures outside any working tree.
 func openWorkspace(t *testing.T) *harness {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if enclosing, ok := findGitRoot(root); ok {
+		t.Skipf("test temp root %s sits inside the git working tree %s; set TMPDIR outside a checkout", root, enclosing)
 	}
 	h := &harness{t: t, workspace: filepath.Join(root, "workspace"), outside: filepath.Join(root, "outside"), ctx: cordis.Root()}
 	for _, dir := range []string{h.workspace, h.outside} {
@@ -96,3 +104,17 @@ func failureOf(t *testing.T, err error) (string, map[string]any) {
 func bg() context.Context { return context.Background() }
 
 func num(v float64) *float64 { return &v }
+
+// findGitRoot reports the nearest ancestor of dir that holds a `.git` entry.
+func findGitRoot(dir string) (string, bool) {
+	for current := dir; ; {
+		if _, err := os.Stat(filepath.Join(current, ".git")); err == nil {
+			return current, true
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", false
+		}
+		current = parent
+	}
+}

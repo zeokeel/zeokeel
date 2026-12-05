@@ -52,6 +52,12 @@ func toolCaller(t *testing.T, host *Host, sessionID string) func(name string, in
 func TestBuiltInToolsExecute(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("ZEOKEEL_HOME", home)
+	// `bash` is confined by the session's sandbox, and a host without a usable
+	// backend (no bubblewrap, no Landlock) refuses to run it at all. This test is
+	// about the tool reaching the shell, not about the confinement, so it runs
+	// the call unconfined — the same switch an operator uses with
+	// DSH_PERMISSION_MODE=danger-full-access.
+	t.Setenv("DSH_PERMISSION_MODE", "danger-full-access")
 	workspace := filepath.Join(home, "proj")
 	if err := os.MkdirAll(workspace, 0o755); err != nil {
 		t.Fatal(err)
