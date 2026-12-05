@@ -264,6 +264,16 @@ func (h *Host) Origin() string {
 	return h.session.Info.Origin
 }
 
+// Session is the booted profile this Host owns (nil before Start or after
+// Stop). The shell and its tests use it to reach the same services the Host
+// installed; it is not part of the wire protocol.
+func (h *Host) Session() *cli.WebSession {
+	if h == nil {
+		return nil
+	}
+	return h.session
+}
+
 // InspectQuit answers whether quitting now would interrupt work, or what an
 // armed reminder still holds.
 func (h *Host) InspectQuit(ctx context.Context) (DesktopQuitInspection, error) {

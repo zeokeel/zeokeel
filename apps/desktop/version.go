@@ -14,7 +14,7 @@ const ProductName = "ZeoKeel"
 // ProductVersion is the shell version reported by the About box and used by
 // the update check. It is independent of the bundled DSH frontend version
 // (`frontend/package.json`).
-const ProductVersion = "0.7.0"
+const ProductVersion = "0.7.1"
 
 // ApplicationID is the single-instance identity and the desktop file / app id
 // (DSH scopes its lock to Electron's userData directory).

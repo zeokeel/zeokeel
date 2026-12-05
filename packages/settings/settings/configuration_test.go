@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	cordis "github.com/zeokeel/zeokeel-kernel"
 	"gopkg.in/yaml.v3"
@@ -358,5 +359,33 @@ func TestWireViewShape(t *testing.T) {
 	}
 	if !strings.Contains(string(data), `"value":{"enabled":true},"base":{"enabled":true},"user":{},"applies":"live","secrets":[],"revision":0`) {
 		t.Fatal(string(data))
+	}
+}
+
+// TestInvalidateSurvivesAnInactiveOwner covers the crash the desktop shell hit:
+// `invalidate` schedules a describe pass in a goroutine that can outlive its
+// owner, and `ctx.Fiber()` reports nil for a context without a fiber (the
+// kernel returns nil, not a zero Fiber). Reading `.State()` through it is the
+// nil dereference; the refresh must return instead.
+func TestInvalidateSurvivesAnInactiveOwner(t *testing.T) {
+	_ = newFixture(t, fixtureOptions{})
+	detached := New(cordis.Context{})
+	if detached.ctx.Fiber() != nil {
+		t.Fatal("the detached context unexpectedly has a fiber")
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("invalidate panicked: %v", r)
+			}
+		}()
+		detached.invalidate()
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("invalidate did not return")
 	}
 }

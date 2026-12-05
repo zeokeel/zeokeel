@@ -187,6 +187,19 @@ package-linux: build build-desktop ## 产出 dist/*.tar.gz 与 dist/*.deb
 	@echo "  $(LINUX_DEB)"
 	@echo "  未签名：签名（可选）见 docs/RELEASE.md"
 
+## Windows 安装包：NSIS（makensis）把 dist/cross/windows-<arch>/ 里已带图标资源的
+## ZeoKeel.exe 打成每用户安装包——按 %LOCALAPPDATA%\Programs\ZeoKeel 安装、建桌面与开始菜单
+## 快捷方式（图标来自 logo/*.svg 渲染的 .ico）、写「添加或删除程序」条目并带卸载器。
+## 图标一律在构建期从 logo/ 派生：installer 脚本、exe 资源、快捷方式用的是同一份渲染结果。
+NSIS          ?= makensis
+WIN_INSTALLER ?= $(DIST)/ZeoKeel-$(VERSION)-win-$(WIN_ARCH)-setup.exe
+WIN_ARCH      ?= x64
+
+## Windows 图标/版本资源：从 logo/*.svg 渲染出的 .ico 生成 .syso（RT_ICON + RT_GROUP_ICON +
+## VS_VERSIONINFO），链接时由 Go 放进 .rsrc。不依赖 wails3（那要 go install 联网），也不入库。
+## 需要图标时先在目标目录放好 .syso 再 go build；`make package-cross` 自动做这一步。
+SYSO_DIR := $(CURDIR)/.build/syso
+
 ## darwin/windows 交叉编译产物目录布局。壳走 Wails 的 purego 后端，CGO=0 即可；
 ## Windows 的 exe 用 -H windowsgui 链接（GUI 子系统，不在应用后面弹控制台窗口）。
 ## 签名/公证在 Linux 侧完成：Windows 用 osslsigncode；macOS 用 rcodesign 签名 + 仓库自带的
@@ -202,8 +215,15 @@ package-cross: icons ## 交叉编译 darwin/windows 并铺好签名前的目录�
 	  GOOS=$$goos GOARCH=$$goarch CGO_ENABLED=0 $(GO) build -tags purego -trimpath -buildvcs=false \
 	    -ldflags "-s -w" -o $$out/zeokeel ./cmd/zeokeel; \
 	  ldf="-s -w"; if [ "$$goos" = windows ]; then ldf="$$ldf -H windowsgui"; fi; \
+	  if [ "$$goos" = windows ]; then \
+	    mkdir -p $(SYSO_DIR)/$$goarch; \
+	    $(GO) run ./tools/zksyso -icon $(ICONS)/zeokeel.ico \
+	      -out $(SYSO_DIR)/$$goarch/windows.syso -arch $$goarch >/dev/null; \
+	    cp $(SYSO_DIR)/$$goarch/windows.syso apps/desktop/zeokeel_windows_$$goarch.syso; \
+	  fi; \
 	  GOOS=$$goos GOARCH=$$goarch CGO_ENABLED=0 $(GO) build -tags purego -trimpath -buildvcs=false \
 	    -ldflags "$$ldf" -o $$out/zeokeel-desktop ./apps/desktop; \
+	  rm -f apps/desktop/zeokeel_windows_*.syso; \
 	  if [ "$$goos" = darwin ]; then \
 	    mac=$$out/ZeoKeel.app/Contents; \
 	    mkdir -p $$mac/MacOS $$mac/Resources; \
@@ -218,6 +238,7 @@ package-cross: icons ## 交叉编译 darwin/windows 并铺好签名前的目录�
 	  else \
 	    mv $$out/zeokeel-desktop $$out/ZeoKeel.exe; \
 	    install -m 0644 $(ICONS)/zeokeel.ico $$out/zeokeel.ico; \
+	    cp $$out/zeokeel $$out/zeokeel-cli.exe; \
 	    mkdir -p $$out/build/windows; \
 	    install -m 0644 $(ICONS)/zeokeel.ico $$out/build/windows/icon.ico; \
 	    install -m 0644 packaging/windows/wails.exe.manifest $$out/build/windows/wails.exe.manifest; \
@@ -232,6 +253,22 @@ package-cross: icons ## 交叉编译 darwin/windows 并铺好签名前的目录�
 	@echo "  macOS : rcodesign sign + tools/release/apple_notary.py submit --wait（Apple HTTP notary）"
 	@echo "  Windows: osslsigncode sign -pkcs12 ... + osslsigncode verify"
 	@echo "  见 docs/RELEASE.md"
+## Windows 安装包（NSIS）。需要 makensis；图标在构建期从 logo/ 渲染，不接受预置二进制。
+## 用法：make package-cross CROSS_TARGETS=windows/amd64 && make windows-installer
+windows-installer: icons ## 生成 Windows 安装包（先跑 package-cross windows/amd64）
+	@set -e; \
+	out=$(CROSS_DIR)/windows-amd64; \
+	test -f $$out/ZeoKeel.exe || { echo "windows-installer: 先运行 make package-cross CROSS_TARGETS=windows/amd64" >&2; exit 1; }; \
+	mkdir -p $(DIST); \
+	$(NSIS) -V2 \
+	  -DVERSION=$(VERSION) -DVERSION4=$(VERSION4) \
+	  -DSTAGE=$(CURDIR)/$$out -DICON=$(CURDIR)/$(ICONS)/zeokeel.ico \
+	  -DLICENCE=$(CURDIR)/packaging/windows/installer/LICENCE.txt \
+	  -DOUT=$(CURDIR)/$(WIN_INSTALLER) \
+	  packaging/windows/installer/zeokeel.nsi
+	@echo "windows-installer: $(WIN_INSTALLER)"
+	@echo "  未签名：SmartScreen 会提示；签名见 docs/RELEASE.md（osslsigncode）"
+
 
 ## 发布说明：优先取 CHANGELOG.md 里本版本的小节，否则按上一个 tag 到 HEAD 的提交生成。
 release-notes: ## 生成 dist/release-notes-<version>.md

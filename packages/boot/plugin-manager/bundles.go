@@ -149,7 +149,7 @@ func (m *PluginManager) readBundles(only map[string]bool) ([]BundleInfo, error) 
 			readOnlyReason = ptr(ReadOnlyManagementRequired)
 		}
 		read := func() (BundleInfo, error) {
-			info, _, err := appboot.ReadBundleManifest(binName, name, m.profile.Dir, m.profile.Options)
+			info, err := m.readLayerManifest(name)
 			availability := AvailabilityMissing
 			if err == nil {
 				if isShipped {
@@ -167,6 +167,16 @@ func (m *PluginManager) readBundles(only map[string]bool) ([]BundleInfo, error) 
 				Enabled: enabled, Installed: installed, Optional: optional,
 				Removable: removable && readOnlyReason == nil, ReadOnlyReason: readOnlyReason,
 				Rows: []BundleRowInfo{}, Overrides: []string{},
+			}
+			if errors.Is(err, errNotSelected) {
+				// A bundle the profile never selected: the row reports that it is
+				// installed and off, and stays switchable. The metadata comes from
+				// the shipped copy, which the package lookup already reads.
+				bundle.Availability = AvailabilityInstallation
+				if bundle.Meta == nil {
+					bundle.Meta = metaOf(m.packages, name)
+				}
+				return bundle, nil
 			}
 			if err != nil {
 				return bundle, err
@@ -282,6 +292,74 @@ func listedByDefaultOf(bundle map[string]any) (*bool, string) {
 		return &listed, ""
 	}
 	return nil, "dsh.bundle.listedByDefault must be a boolean"
+}
+
+// readLayerManifest reads the manifest of the layer the profile names for one
+// bundle, or an error when no layer names it.
+//
+// The layer is read where it is declared, not through the bundle resolver:
+// resolution asks "where can this package be loaded from", while a listed
+// bundle has already been named by a layer (embedded, or a profile directory),
+// and a shipped bundle has no file behind its `embedded:` root. Asking the
+// resolver made shipped bundles fail their listing on Windows (the marker was
+// opened as a path).
+func (m *PluginManager) readLayerManifest(name string) (appboot.ProfileManifest, error) {
+	// The profile's own copy first: a bundle the profile installed is read from
+	// the package it declared a dependency on.
+	if dir := filepath.Join(m.profile.Dir, "node_modules", filepath.FromSlash(name)); isDirectory(dir) {
+		if pkg := appboot.PackageIn(dir, name); pkg != nil {
+			return pkg.Manifest, nil
+		}
+	}
+	// Then the layer the profile named for it — this build's shipped bundles
+	// are an `embedded:dist/bundles/<name>` layer with no file behind the root.
+	for _, layer := range m.layers(name) {
+		if pkg := appboot.PackageIn(layer.PackageDir, name); pkg != nil {
+			return pkg.Manifest, nil
+		}
+	}
+	// Nothing on this machine names it: a bundle the profile never selected is
+	// not an error, it is simply not selected — the listing then reports the
+	// selection state and leaves the row switchable. (Only a selected bundle
+	// that cannot be read is a failure, and a selected one is a layer by
+	// definition, so this branch is the "not selected" case.)
+	_, _, err := appboot.ReadBundleManifest(binName, name, m.profile.Dir, m.profile.Options)
+	if err != nil && !isNotSelected(err) {
+		return nil, err
+	}
+	return nil, errNotSelected
+}
+
+// errNotSelected is the listing's "this bundle has no layer of its own": the
+// caller reports the bundle without a rows/overrides body rather than as a
+// failed operation.
+var errNotSelected = errors.New("plugin-manager: bundle is not selected")
+
+// isNotSelected reports the resolver failure that means "no layer names it".
+func isNotSelected(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no layer of profile")
+}
+
+// layers are the profile layers that name one bundle, in the order the
+// profile composed them.
+func (m *PluginManager) layers(name string) []appboot.ProfileLayer {
+	profile, err := appboot.LoadProfileDirectory(binName, m.profile.Dir, m.profile.Options)
+	if err != nil {
+		return nil
+	}
+	var matched []appboot.ProfileLayer
+	for _, layer := range profile.Layers {
+		if layer.PackageName == name {
+			matched = append(matched, layer)
+		}
+	}
+	return matched
+}
+
+// isDirectory reports whether dir is a real directory on this machine.
+func isDirectory(dir string) bool {
+	info, err := os.Stat(dir)
+	return err == nil && info.IsDir()
 }
 
 // declaredRows is DSH declaredRows: the rows a bundle's patch inserts and the

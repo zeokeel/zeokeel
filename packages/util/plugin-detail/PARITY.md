@@ -40,5 +40,11 @@ DSH: `packages/util/plugin-detail` (`@deepseek-ai/dsh-plugin-detail` v0.2.3-alph
    `TextDecoder` are re-implemented (`DecodeURIComponent`, `EncodeURIComponent` exported; the rest
    unexported) with JS semantics. `TextDecoder` replaces each invalid byte with U+FFFD (WHATWG
    replaces each maximal invalid subsequence) — only visible on malformed UTF-8.
+6a. **`EmbeddedFiles`** is Go-only: the `DetailFiles` source of a package this build ships inside
+   `embed.FS` (`frontend.FS`), offered beside `LocalFiles` so a bundle detail document, its images
+   and its README read from a package that has no directory on the machine. Paths are package
+   relative like every other source (the caller supplies the package's prefix); the byte limits, the
+   `tooLarge` failure and the README name order are the shared ones. An absent file or directory is
+   `ok=false`, as for a local read.
 6. The DSH spec's non-`Error` rejection cases (`controller.error('reset')`, `reject('plain')`) have
    no Go analogue and are not ported.

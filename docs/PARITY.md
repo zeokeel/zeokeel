@@ -12,7 +12,7 @@
 | --- | --- | --- | ---: | --- | ---: |
 | `apps/cli` | `@deepseek-ai/dsh` |  | 1082 | 已移植 | 2462 |
 | `apps/desktop` | `@deepseek-ai/dsh-desktop` |  | 12840 | 已移植 | 5886 |
-| `apps/desktop-host` | `@deepseek-ai/dsh-desktop-host` | 宿主 | 946 | 已移植 | 2152 |
+| `apps/desktop-host` | `@deepseek-ai/dsh-desktop-host` | 宿主 | 946 | 已移植 | 2162 |
 | `apps/desktop-publisher` | `@deepseek-ai/dsh-desktop-publisher` |  | 1772 | 不做 |  |
 | `apps/plugin-market-generator` | `@deepseek-ai/dsh-plugin-market-generator` |  | 1453 | 不做 |  |
 | `apps/web` | `@deepseek-ai/dsh-web-frontend` |  | 66 | 不做 |  |
@@ -55,11 +55,11 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9707 |
+| `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9800 |
 | `packages/boot/cmdline` | `@deepseek-ai/dsh-cmdline` | 宿主 | 239 | 已移植 | 243 |
 | `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1168 |
 | `packages/boot/hmr` | `@deepseek-ai/dsh-hmr` | 宿主 | 1747 | 已移植 | 447 |
-| `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4700 |
+| `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4711 |
 | `packages/boot/plugin-market` | `@deepseek-ai/dsh-plugin-market` | 宿主 | 2061 | 已移植 | 4435 |
 
 ## packages/browser-use
@@ -427,7 +427,7 @@
 | `packages/llm/llm-deepseek-api-key` | `@deepseek-ai/dsh-llm-deepseek-api-key` | 宿主 | 198 | 已移植 | 449 |
 | `packages/llm/llm-pi-ai` | `@deepseek-ai/dsh-llm-pi-ai` | 宿主 | 5052 | 已移植 | 19390 |
 | `packages/llm/llm-retry` | `@deepseek-ai/dsh-llm-retry` | 宿主 | 319 | 已移植 | 434 |
-| `packages/llm/plugin-package-inventory-deepseek` | `@deepseek-ai/dsh-plugin-package-inventory-deepseek` | 宿主 | 233 | 已移植 | 579 |
+| `packages/llm/plugin-package-inventory-deepseek` | `@deepseek-ai/dsh-plugin-package-inventory-deepseek` | 宿主 | 233 | 已移植 | 623 |
 | `packages/llm/token-meter` | `@deepseek-ai/dsh-token-meter` | 宿主 | 1627 | 已移植 | 2686 |
 
 ## packages/lsp
@@ -535,7 +535,7 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/settings/settings` | `@deepseek-ai/dsh-settings` | 宿主 | 704 | 已移植 | 1559 |
+| `packages/settings/settings` | `@deepseek-ai/dsh-settings` | 宿主 | 704 | 已移植 | 1570 |
 
 ## packages/shared-texture
 
@@ -685,7 +685,7 @@
 | `packages/util/official-bundles` | `@deepseek-ai/dsh-official-bundles` | 宿主 | 308 | 已移植 | 341 |
 | `packages/util/output-retention` | `@deepseek-ai/dsh-output-retention` | 宿主 | 460 | 已移植 | 561 |
 | `packages/util/package-manifest` | `@deepseek-ai/dsh-package-manifest` | 宿主 | 185 | 已移植 | 307 |
-| `packages/util/plugin-detail` | `@deepseek-ai/dsh-plugin-detail` | 宿主 | 485 | 已移植 | 938 |
+| `packages/util/plugin-detail` | `@deepseek-ai/dsh-plugin-detail` | 宿主 | 485 | 已移植 | 1022 |
 | `packages/util/plugin-market-index` | `@deepseek-ai/dsh-plugin-market-index` | 宿主 | 535 | 已移植 | 2817 |
 | `packages/util/ripgrep` | `@deepseek-ai/dsh-util-ripgrep` | 宿主 | 109 | 已移植 | 219 |
 | `packages/util/text-search` | `@deepseek-ai/dsh-util-text-search` | 宿主 | 301 | 已移植 | 1322 |

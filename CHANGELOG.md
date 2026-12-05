@@ -9,6 +9,92 @@
 `scripts/release-notes.sh` 只按 `##` 级标题切段，所以发行说明取走本节开头的总览段落；要把分组也放进发行说明，
 发版时把 `###` 分组降级为粗体行。
 
+## [0.7.1] - 2026-12-05
+
+- **总览**：修掉 Windows 桌面版**一启动就退、且没有任何界面**的阻断缺陷（`embedded:` 包标记被当成磁盘
+  路径打开）。只改宿主包解析，不改线协议、盘面格式与产品能力面；444 包状态与偏差计数不变，新增 1 条 Go-only
+  包解析偏差（已写入 `packages/boot/app-boot/PARITY.md` 与 `packages/util/plugin-detail/PARITY.md`）。
+  同版还补齐了 Windows 侧的可用性：**exe 自带图标**（构建期从 `logo/` 派生，不再依赖联网的
+  `wails3 generate syso`），并新增 **Windows 安装包**（桌面/开始菜单快捷方式、添加或删除程序条目、卸载器）。
+
+### 修复
+
+- `packages/boot/app-boot` —— 安装自带的 bundle 在配置里写作 `embedded:dist/bundles/<包名>`（本构建的插件
+  编译进二进制，磁盘上没有该目录），但 `PluginPackages.packageIn` 把它当路径 `os.ReadFile`：**修复前**桌面版
+  启动时崩溃报告为 `host preparation failed: open embedded:dist\bundles: The filename, directory name, or
+  volume label syntax is incorrect.`（Windows 把 `embedded:` 的冒号当盘符，`EINVAL`），进程直接退出且没有窗口；
+  Linux/macOS 上同一处只是逐次报"路径不存在"、元数据缺失。**修复后** `embedded:dist/bundles` 与
+  `embedded:dist/packages` 两种标记都经 `frontend.FS` 读内嵌副本，返回与磁盘包同形的 `Name`/`Version`/
+  `Dir`/`ManifestPath` 与文件访问器；标记解析拒绝越界路径，真实目录走原路径不变。
+- `packages/util/plugin-detail` —— 新增导出 `EmbeddedFiles`（内嵌包的 `DetailFiles` 源）；字节上限、
+  `tooLarge` 失败与 README 名称顺序复用本地源同一套实现。
+- `packages/boot/plugin-manager` —— 包详情不再自带一份内嵌文件读取（删除私有 `embeddedFiles`），改用
+  `EmbeddedFiles`，行为与本地包一致。
+- `packages/llm/plugin-package-inventory-deepseek` —— 内嵌包的身份改读已解析的 `Manifest`，不再打开标记
+  路径（该包此前在 Windows 上同样得到 EINVAL、只留下一条 warn）。
+
+- `packages/settings/settings` —— 设置表单的定时刷新（`invalidate` 起的 goroutine）在 owner fiber 已不存在时
+  对 nil 读 `State()`：**修复前**每秒记录一行 `SettingsForms: runtime error: invalid memory address or nil
+  pointer dereference`（被 goroutine 自己的 `recover` 吞掉，进程不崩但设置页刷新静默失败）；**修复后**先判
+  nil 再读状态，`Describe` 与 `schema` 同样跳过没有 fiber/schema 的行。
+
+### 桌面客户端实测（Linux，Xvfb + `-tags gtk3` 原生构建）
+
+- **完成的功能**（截图与落盘证据）：启动与首屏、预览说明弹窗、首次引导卡关闭、目录选择器（browse）列目录与
+  选中打开、工作区创建（`storages/workspace.json` 记录 path/title/sessionIds）、会话新建、输入发送与消息
+  渲染（无凭据时 `MISSING_CREDENTIAL` 分类正确）、会话标题自动生成（降级）、插件页列表与开关、设置页及其
+  5 个子页、自动化任务页与空态新建、侧栏「更多」菜单。
+- **宿主边界回归**（`apps/desktop-host/journey_test.go`，全部通过）：工作区创建写盘（path/title/sessionIds）、
+  `session/prompt` 到达 provider（`{"accepted":true}`）、`pluginManager/listBundles` 28 个 bundle 0 问题、
+  随附 bundle 启用/停用均 `applied` 且树无 unresolved。
+- **Agent loop 与工具接线（实测）**：`dsh-tools` / `dsh-tool-registry-native` / `dsh-agent-loop` 三行均为
+  `active`；新建会话的 scope 能看到 **32 个内置工具**（`bash`、`read`、`write`、`edit`、`apply_patch`、
+  `grep`、`glob`、`subagent`、`subagent_fork`、`skill`、`workflow`、`todo_write`、`schedule_*`、
+  `job_*`、`plugin_manager` 等）；发一条 prompt 后，会话日志（`session.v4.jsonl.zstd`，51 KB）里
+  **provider 请求带完整的 `"tools":[…]` schema 数组**，随后因缺 key 以 `MISSING_CREDENTIAL` 结束——
+  即「会话 → agent loop → 工具装配 → provider 请求」整条链路真实跑通。回归测试：
+  `apps/desktop-host/tool_wiring_test.go`。
+- **工具真的能执行（实测，不只是"看得见"）**：通过会话自身的 `tools` 服务逐个调用并校验返回值——
+  `read` 读出文件内容、`glob` 列出 `hello.txt`、`grep` 命中 `needle`、`bash` 执行命令返回
+  `zeokeel-tool-ok`（exitCode 0）、`write` 建文件、`edit` 改内容（落盘校验 `"edited"`）、
+  `todo_write` 写入待办（`1 pending`）。`present` 在无回合上下文时正确报
+  `TOOL_CONTEXT_UNAVAILABLE`（该工具只允许在运行中的回合里调用）。回归测试：
+  `apps/desktop-host/tool_execution_test.go`。
+- **已知限制**（如实记录，非产品缺陷）：右栏文件树、插件页开关的**鼠标点击**、Add plugin、自动化任务表单
+  提交、文件拖拽在本机 Xvfb 下未能自动点中（元素坐标在无窗口管理器/合成事件下不稳定），这些路径由上面的
+  宿主边界测试与 Remote 断言覆盖；真实模型对话需要 `DEEPSEEK_API_KEY`。
+- **仅诊断用途**：`ZEOKEEL_UI_E2E=1` 会在日志里公布一个窗口内 DOM 求值端点
+  （`/zeokeel-ui-e2e`）。默认关闭；页面回传在 WebKit 下未打通，标记为实验性。
+
+### Windows 安装包与图标
+
+- `tools/zksyso` + `packages/util/ico` —— 新增纯 Go 的 Windows 资源生成器：把 `make icons` 从
+  `logo/*.svg` 渲染出的 `build/icons/zeokeel.ico` 写成 `.syso`（COFF 对象，`.rsrc` 段内含
+  **RT_GROUP_ICON 与每个尺寸的 RT_ICON**），`go build` 链接时放进 exe。**修复前**打包出的
+  `ZeoKeel.exe` 的 `.rsrc` 只有版本信息、没有图标（`wails3 generate syso` 需要 `go install` 联网，
+  打包流程里没跑），Windows 上显示成通用窗口图标；**修复后** exe 自带图标，启动器/资源管理器/任务栏
+  都取同一份渲染结果。仓库不存图标二进制：图标一律构建期从 `logo/` 派生。
+- `Makefile` —— `package-cross` 在 Windows 目标上先跑 `tools/zksyso` 再链接，结束即删除临时 `.syso`；
+  新增 `windows-installer` 目标（NSIS）。
+- `packaging/windows/installer/zeokeel.nsi` —— **新增 Windows 安装包**：每用户安装到
+  `%LOCALAPPDATA%\Programs\ZeoKeel`（清单是 `asInvoker`，安装包也不提权）、桌面快捷方式 +
+  开始菜单文件夹（图标取渲染结果）、「添加或删除程序」条目（含 `EstimatedSize` 与静默卸载）、
+  卸载器保留 `~/.zeokeel` 数据；升级时先 `taskkill` 已在运行的壳，避免 exe 被占用。
+- `packaging/release-footer.md` —— 下载表补 Windows 安装包一行，并说明图标派生链。
+
+### 测试
+
+- 新增 `packages/boot/app-boot/embedded_package_test.go`：内嵌 bundle 可解析且元数据可读、标记解析拒绝
+  `..`/越界/非内嵌树、真实目录路径行为不变；`namesNoDirectory` 对 `/` 与 `\` 两种拼法都成立，真实绝对目录
+  不被误判，兼容性预检的向上查找在标记处停止。
+- 新增 `packages/settings/settings` 的 `TestInvalidateSurvivesAnInactiveOwner`：无 fiber 的上下文上调度刷新
+  不再 panic。
+- 本机端到端：Linux 上 `-tags gtk3` 构建 + Xvfb 真跑桌面壳，窗口、侧栏、欢迎页、工作区选择正常渲染，主 JS
+  与两组 `plugins/??` bundle 均 200，`SettingsForms` 错误清零。
+- 本轮门槛：`go build -tags purego ./...`、`gofmt`、受影响包测试（app-boot / plugin-manager /
+  plugin-detail / plugin-package-inventory-deepseek / apps-cli）全绿，`GOOS=windows GOARCH=amd64` 交叉
+  `vet` 通过，`go run ./tools/dshinv -check` = `parity: ok`。
+
 ## [0.7.0] - 2026-12-05
 
 - **总览**：DSH v0.2.3-alpha.3 的宿主在 Go 侧 1:1 落地——444 个包：**已移植 417 · 部分 0 · 不做 27**
@@ -856,7 +942,7 @@
 | --- | --- | --- |
 | DeepSeek Harness（对标：前端产物与宿主行为） | **v0.2.3-alpha.3** | `frontend/package.json` 与 `frontend/package-lock.json` 锁定 `@deepseek-ai/dsh` = `0.2.3-alpha.3`；`tools/dshfrontend` 收集其发布产物并 `embed` |
 | zeokeel-kernel（Cordis 内核） | **v0.1.3** | `go.mod` 的 `github.com/zeokeel/zeokeel-kernel v0.1.3` |
-| ZeoKeel（本产品） | **0.7.0**（首个发布版本，tag `v0.7.0`；未打 tag 的本地构建显示 `0.7.0-dev`） | `apps/desktop/version.go` 的 `const ProductVersion = "0.7.0"` |
+| ZeoKeel（本产品） | **0.7.1**（tag `v0.7.1`；未打 tag 的本地构建显示 `0.7.1-dev`；首个发布版本为 `v0.7.0`） | `apps/desktop/version.go` 的 `const ProductVersion = "0.7.1"` |
 | 对照参照①：工具面 / Remote 矩阵的「对齐版本」 | **0.2.3-alpha.3**（`dsh[frontend-dep]`） | `frontend/node_modules/@deepseek-ai/dsh/lib/bin.js`；`make e2e-tool-matrix` / `make e2e-remote-matrix` 每次运行都打印 |
 | 对照参照②：工具面「版本偏移对照」 | **0.2.2-rc.5**（`dsh[global]`） | 同上；只用来把"DSH 自身版本差异"与 ZeoKeel 的差异分开（偏移 7/7/2/1/7/6 条，不算我们的账） |
 | 性能基线快照 | `master` @ **56c2a1f2**（干净工作树） | `docs/PERFORMANCE.md` 与 `docs/perf-baseline-2026-12-04.json`；`bash tools/perf/baseline.sh` 复跑 |

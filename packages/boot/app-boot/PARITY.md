@@ -128,6 +128,19 @@ Also from `@deepseek-ai/dsh-official-bundles` (`src/bundles.ts`): `ProfileTempla
    keeps its file order via the ordered JSON reader). A bound name that its bundle
    does not reach falls through to the resolution entries here, where DSH's routing can answer
    nothing; server-side this affects only which on-disk copy a metadata reader names.
+   A package location this build materializes instead of installing is an `embedded:` marker
+   (e.g. `embedded:dist/bundles/@x/y`) and is never opened as a path: one predicate,
+   `namesNoDirectory`, is asked before every filesystem lookup (package lookup, bundle manifests,
+   the compatibility preflight's upward walk and `#alias` import). A readable marker is read through
+   `frontend.FS` — `packageIn` and `PluginPackages.packageOf` return the embedded package with the
+   same `Name`/`Version`/`Dir`/`ManifestPath` a DSH installation's on-disk copy would have, and their
+   file accessors read `dist/bundles`/`dist/packages`; a marker this build cannot read (a tree it
+   stopped shipping) reports that instead of a syscall error. The marker parser accepts `/` and `\`
+   because a Windows build re-spells the root through `filepath.Join`. Opening the marker as a path
+   fails on every platform (the colon is `EINVAL` on Windows), so this is platform-independent
+   behaviour rather than a Windows workaround. The plugin manager's bundle listing reads each
+   bundle's manifest where the profile declares it (the profile's `node_modules` first, then the
+   layer directory) instead of asking the resolver "where could this be loaded from".
 9. **Compatibility admission runs at both DSH entry points.** `PrepareProfileEntries` runs wherever
    DSH calls it for a preset (`agent-preset-registry`'s `MountPreset`), and the launcher-side
    `PrepareProfilePatches` now runs on the Boot path (deviation 9) and before every patch reload

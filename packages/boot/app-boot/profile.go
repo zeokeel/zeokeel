@@ -134,6 +134,10 @@ type ProfileLayer struct {
 	PackageDir string
 	// PatchPaths are the bundle's patch files, in application order.
 	PatchPaths []string
+	// Embedded marks a layer whose package is compiled into this binary
+	// (`PackageDir` is then a marker, not a directory). Nothing reads files
+	// through it; the flag exists so callers never have to parse the marker.
+	Embedded bool
 	// Patches are the parsed patch lists of every file, concatenated.
 	Patches []include.PatchOptions
 }
@@ -329,6 +333,32 @@ type ProfileOptions struct {
 
 const embeddedPrefix = "embedded:"
 
+// embeddedTreePathOK reports whether dir is one of this build's markers.
+func embeddedTreePathOK(dir string) bool {
+	_, _, ok := embeddedTreePath(dir)
+	return ok
+}
+
+// NoInstallationAnchor is the installation anchor of a build that has no
+// installation directory: every shipped bundle is compiled into the binary, so
+// there is no tree to walk for installation-scope packages. Pass it instead of
+// spelling a marker a resolver would treat as a path.
+const NoInstallationAnchor = ""
+
+// EmbeddedTreeName splits one of this build's `embedded:<tree>/<name>` package
+// directories into the embedded tree and the name it addresses. `standIn` is
+// the directory a resolved package's path is read against, so the marker is
+// re-split from that path rather than from a string a caller parsed by hand:
+// Windows spells it with backslashes and every other platform with slashes,
+// and a reader must not have to know which.
+//
+// A directory that is not one of this build's markers, or addresses nothing
+// inside its tree, reports ok=false. Trees other than the bundle and browser
+// halves are never produced by this build.
+func EmbeddedTreeName(standIn string) (tree, name string, ok bool) {
+	return embeddedTreePath(standIn)
+}
+
 func (o ProfileOptions) bundles() fs.FS {
 	if o.Bundles != nil {
 		return o.Bundles
@@ -359,6 +389,10 @@ type bundleSource struct {
 func resolveBundle(binName, packageName, profileDir string, options ProfileOptions) (*bundleSource, error) {
 	installed := options.bundles()
 	if data, err := fs.ReadFile(installed, path.Join(packageName, "package.json")); err == nil {
+		// The marker is not a path: keep it as the layer names it and join nothing
+		// onto it. A `dir + "/package.json"` concatenation under Windows turns
+		// every separator into `\` and leaves `embedded:dist\bundles` to be opened
+		// as a directory.
 		dir := embeddedPrefix + path.Join("dist/bundles", packageName)
 		return &bundleSource{dir: dir, manifest: data, read: func(file string) (string, []byte, error) {
 			rel := path.Clean(path.Join(packageName, file))
@@ -441,7 +475,9 @@ func loadBundleLayer(binName, packageName, profileDir string, options ProfileOpt
 	if err != nil {
 		return nil, err
 	}
-	layer := &ProfileLayer{PackageName: packageName, PackageDir: source.dir}
+	layer := &ProfileLayer{
+		PackageName: packageName, PackageDir: source.dir, Embedded: embeddedTreePathOK(source.dir),
+	}
 	for _, file := range files {
 		label, content, err := source.read(file)
 		layer.PatchPaths = append(layer.PatchPaths, label)

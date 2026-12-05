@@ -164,7 +164,7 @@ func runPluginCommand(profileName, home string, packageManager *appboot.ProfileP
 	}
 	context := &appboot.ProfileContext{
 		Name: profileName, Dir: profile.Dir, PatchPath: profile.PatchPath,
-		InstallAnchor: "embedded:dist/bundles", Home: home,
+		InstallAnchor: appboot.NoInstallationAnchor, Home: home,
 		StartedBundles: bundleNames(profile),
 		PackageManager: packageManager,
 		Options:        appboot.ProfileOptions{},
@@ -275,7 +275,7 @@ func addPluginRow(profileName, home string, packageManager *appboot.ProfilePnpmI
 	}
 	context := &appboot.ProfileContext{
 		Name: profileName, Dir: profile.Dir, PatchPath: profile.PatchPath,
-		InstallAnchor: "embedded:dist/bundles", Home: home,
+		InstallAnchor: appboot.NoInstallationAnchor, Home: home,
 		StartedBundles: bundleNames(profile), PackageManager: packageManager,
 		Options: appboot.ProfileOptions{},
 	}

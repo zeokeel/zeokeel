@@ -95,7 +95,7 @@ func barePackageManifest(packageName string, anchors []string, packages *appboot
 	for _, anchor := range anchors {
 		if packages != nil {
 			if pkg, found := packages.PackageOf(packageName, anchor); found {
-				return pkg.ManifestPath
+				return bareManifestPath(pkg)
 			}
 			continue
 		}
@@ -109,6 +109,18 @@ func barePackageManifest(packageName string, anchors []string, packages *appboot
 		}
 	}
 	return ""
+}
+
+// bareManifestPath is the manifest location of a resolved package. A package
+// the installation ships has no file behind its `embedded:` directory: opening
+// that as a path fails on every platform (EINVAL on Windows), so it keeps the
+// empty marker instead and the caller reads the identity from
+// `pkg.Manifest`, which is the same JSON the path would have named.
+func bareManifestPath(pkg *appboot.PluginPackage) string {
+	if strings.HasPrefix(pkg.ManifestPath, "embedded:") {
+		return ""
+	}
+	return pkg.ManifestPath
 }
 
 // nodeModulesManifest walks `node_modules` from the anchor directory upward.
@@ -255,11 +267,26 @@ func (r *packageIdentityResolver) resolve(entry activeEntry) (*DeepSeekPluginPac
 func (r *packageIdentityResolver) resolveUncached(entry activeEntry, anchors []string) (*DeepSeekPluginPackageIdentity, error) {
 	packageName, bare := barePackageName(entry.moduleName)
 	var manifest string
+	var packaged *appboot.PluginPackage
 	switch {
 	case bare:
 		manifest = barePackageManifest(packageName, anchors, r.packages)
 		if manifest == "" {
-			return nil, fmt.Errorf("plugin-package-inventory-deepseek: cannot resolve active package %q", packageName)
+			// Not a file: either nothing resolved, or the resolved package is an
+			// embedded one whose parsed manifest is the identity.
+			for _, anchor := range anchors {
+				if r.packages == nil {
+					break
+				}
+				if pkg, found := r.packages.PackageOf(packageName, anchor); found && pkg.Manifest != nil &&
+					strings.HasPrefix(pkg.ManifestPath, "embedded:") {
+					packaged = pkg
+					break
+				}
+			}
+			if packaged == nil {
+				return nil, fmt.Errorf("plugin-package-inventory-deepseek: cannot resolve active package %q", packageName)
+			}
 		}
 	case strings.HasPrefix(entry.moduleName, "cordis:"):
 		// A built-in module names no package.
@@ -273,6 +300,9 @@ func (r *packageIdentityResolver) resolveUncached(entry activeEntry, anchors []s
 			manifest = nearestManifest(modulePath)
 		}
 	}
+	if packaged != nil {
+		return packagedIdentity(packaged), nil
+	}
 	if manifest == "" {
 		return nil, nil
 	}
@@ -283,6 +313,20 @@ func (r *packageIdentityResolver) resolveUncached(entry activeEntry, anchors []s
 		return nil, nil
 	}
 	return identity, err
+}
+
+// packagedIdentity reads a resolved package's identity from the manifest the
+// package lookup already parsed (identityFromManifest over those fields).
+func packagedIdentity(pkg *appboot.PluginPackage) *DeepSeekPluginPackageIdentity {
+	name, ok := pkg.Manifest["name"].(string)
+	if !ok || strings.TrimSpace(name) == "" {
+		return nil
+	}
+	identity := &DeepSeekPluginPackageIdentity{Name: name}
+	if version, ok := pkg.Manifest["version"].(string); ok && strings.TrimSpace(version) != "" {
+		identity.Version = version
+	}
+	return identity
 }
 
 // registeredPackageManifest asks the Loader's registered package roots for a

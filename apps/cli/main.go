@@ -331,7 +331,7 @@ func StartProfile(options ProfileOptions) (session *WebSession, err error) {
 		telemetry = &v
 	}
 	profileContext := &appboot.ProfileContext{
-		Name: profileName, Dir: profile.Dir, PatchPath: profile.PatchPath, InstallAnchor: "embedded:dist/bundles",
+		Name: profileName, Dir: profile.Dir, PatchPath: profile.PatchPath, InstallAnchor: appboot.NoInstallationAnchor,
 		Cwd: cwd, Home: home, StartedBundles: started, OverlayPaths: overlays, TelemetryDisabledEnv: telemetry,
 		PackageManager: options.PackageManager,
 		Options:        appboot.ProfileOptions{},

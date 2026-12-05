@@ -230,7 +230,21 @@ func run(args []string) int {
 		state.reportFatal(err, CrashSourceMain)
 		return 1
 	}
-	doc, err := NewShell(ShellOptions{Upstream: upstream, Cookie: cookie})
+	// The DOM automation channel is created before the shell so the document
+	// server knows about it from its first request; the window binds to it once
+	// it exists (see SetWindow).
+	var e2e *uiE2EBridge
+	if UIE2EEnabled() {
+		e2e = newUIE2EBridge(nil)
+	}
+	doc, err := NewShell(ShellOptions{
+		Upstream: upstream, Cookie: cookie,
+		// The window's own capabilities, answered on the shell's origin (see
+		// bridge.go). The Host keeps every other authority.
+		Bridge: &ShellBridge{PickDirectory: nativeDirectoryPicker(app)},
+		// The DOM automation channel exists only in a diagnosing launch.
+		E2E: e2e,
+	})
 	if err != nil {
 		state.reportFatal(err, CrashSourceMain)
 		return 1
@@ -240,6 +254,14 @@ func run(args []string) int {
 		return 1
 	}
 	state.doc = doc
+	if e2e != nil {
+		// The bridge runs caller expressions in this window and the page posts
+		// the outcome back on the shell origin (see uiautomation.go). The
+		// endpoint is announced once, so a runner never has to guess which of the
+		// process's loopback ports is the window's origin.
+		doc.SetE2EBridge(e2e)
+		fmt.Fprintf(os.Stderr, "%s: UI automation endpoint %s%s\n", ProductName, doc.Origin(), UIE2EPath)
+	}
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -256,6 +278,10 @@ func run(args []string) int {
 		MinHeight: 600,
 	})
 	state.window = window
+	// The automation channel drives this window from now on: bind it
+	// unconditionally so the document server always has a live target, and the
+	// shell itself decides whether the endpoint is open.
+	doc.SetWindow(window)
 	// The close handler must be a *hook*: only hooks run before the toolkit's
 	// own close listener and can cancel it, which is what "closing hides"
 	// needs. Listeners (OnWindowEvent) run afterwards, in goroutines.

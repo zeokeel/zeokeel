@@ -11,9 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -189,6 +191,88 @@ func (s *localSource) Read(_ context.Context, path string, maxBytes int64) ([]by
 		return nil, false, tooLarge(path, maxBytes)
 	}
 	return bytes, true, nil
+}
+
+// EmbeddedFiles is the file source of a package this build ships instead of
+// installing: a tree of an `embed.FS` (ZeoKeel's frontend artifacts) and the
+// package's directory in it. A caller hands one in when the package has no
+// directory on this machine, so the detail document, its images and its README
+// read from the embedded copy exactly as a `LocalFiles` source reads from disk
+// (request windows, byte limits and the reason taxonomy are shared).
+//
+// Paths are `/`-separated and relative to the package root, like every other
+// source: the package name is not part of them.
+type EmbeddedFiles struct {
+	// FS is the embedded tree the package lives in.
+	FS fs.FS
+	// Prefix is the package's directory inside FS, `/`-separated.
+	Prefix string
+	// Revision is the package version the source identifies.
+	Revision string
+}
+
+func (s *EmbeddedFiles) Key() string { return "embedded:" + s.Prefix + "@" + s.Revision }
+
+func (s *EmbeddedFiles) Read(ctx context.Context, path string, maxBytes int64) ([]byte, bool, error) {
+	if s.FS == nil || !safeRelative(path) || !safeRelative(s.Prefix) {
+		return nil, false, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	content, err := fs.ReadFile(s.FS, s.Prefix+"/"+path)
+	if err != nil {
+		// A missing file is a file the package does not provide.
+		return nil, false, nil
+	}
+	if int64(len(content)) > maxBytes {
+		return nil, false, tooLarge(path, maxBytes)
+	}
+	return content, true, nil
+}
+
+func (s *EmbeddedFiles) Readme(ctx context.Context, dir string, maxBytes int64) (*FoundFile, error) {
+	if s.FS == nil || !safeRelative(dir) || !safeRelative(s.Prefix) {
+		return nil, nil
+	}
+	entries, err := fs.ReadDir(s.FS, path.Join(s.Prefix, dir))
+	if err != nil {
+		// An absent directory has no README.
+		return nil, nil
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.Type().IsRegular() || entry.Type()&fs.ModeSymlink != 0 {
+			names = append(names, entry.Name())
+		}
+	}
+	name := ReadmeName(names)
+	if name == "" {
+		return nil, nil
+	}
+	target := JoinPath(dir, name)
+	bytes, ok, err := s.Read(ctx, target, maxBytes)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return &FoundFile{Path: target, Bytes: bytes}, nil
+}
+
+// safeRelative accepts a `/`-separated path that stays inside its root: no
+// leading `/`, no `.` or `..` segment, no backslash and no NUL.
+func safeRelative(value string) bool {
+	if value == "" {
+		return true
+	}
+	if strings.HasPrefix(value, "/") || strings.ContainsRune(value, '\\') || strings.ContainsRune(value, 0) {
+		return false
+	}
+	for _, segment := range strings.Split(value, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *localSource) Readme(ctx context.Context, dir string, maxBytes int64) (*FoundFile, error) {

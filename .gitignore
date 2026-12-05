@@ -34,7 +34,12 @@
 
 # ---------- 构建与打包产物 ----------
 /bin/
-/build/
+# build/ 里除了 logo 渲染出的图标集（make icons 的产物，打包输入）不入库
+/build/*
+!/build/icons/
+/build/icons/*
+!/build/icons/manifest.json
+/.build/
 /dist/
 /cli
 /desktop

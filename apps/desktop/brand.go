@@ -110,3 +110,19 @@ func RewriteIndexDocument(document []byte) []byte {
 	html = appleTitlePattern.ReplaceAllString(html, `<meta name="apple-mobile-web-app-title" content="`+ProductName+`">`)
 	return []byte(InjectFileDropBridge(html))
 }
+
+// InjectCapabilityGlobals adds the window's capability globals to an index
+// document, right after the opening head tag so they exist before any
+// application script — the same seat DSH's preload globals occupy. A window
+// without capabilities adds nothing: the frontend then keeps its Remote paths.
+func InjectCapabilityGlobals(document string, bridge *ShellBridge) string {
+	script := bridgeBootScript(bridge)
+	if script == "" {
+		return document
+	}
+	tag := "<script>" + script + "</script>"
+	if at := headOpenPattern.FindStringIndex(document); at != nil {
+		return document[:at[1]] + tag + document[at[1]:]
+	}
+	return tag + document
+}

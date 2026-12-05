@@ -144,7 +144,7 @@ func (p *PluginPackages) SelectProfileBundles(profile *Profile) error {
 func BundlesOfProfile(profile *Profile) ([]PluginPackageSelection, error) {
 	selections := []PluginPackageSelection{}
 	for _, layer := range profile.Layers {
-		if strings.HasPrefix(layer.PackageDir, embeddedPrefix) {
+		if layer.Embedded {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(layer.PackageDir, "package.json"))
@@ -270,7 +270,30 @@ func (p *PluginPackages) MetaOf(specifier, parentURL string) *PluginMeta {
 }
 
 // packageIn reads an on-disk package directory.
+// PackageIn reads the package one directory holds, exactly as a bundle layer
+// names it (`<Dir>/package.json`), so a reader can decide what a layer is
+// before asking whether its files are on this machine. An `embedded:` root is
+// read through the embedded tree; any other root is a real directory.
+func PackageIn(dir, fallbackName string) *PluginPackage {
+	return (&PluginPackages{}).packageIn(dir, fallbackName)
+}
+
 func (p *PluginPackages) packageIn(dir, fallbackName string) *PluginPackage {
+	// A directory that carries the `embedded:` marker is never a path on this
+	// machine: Windows refuses the colon (`EINVAL`, "The filename, directory
+	// name, or volume label syntax is incorrect") and every other platform
+	// reports a missing directory. Only the embedded trees this build produces
+	// are readable; an unrecognised marker resolves to nothing rather than
+	// being handed to the filesystem (Go-only; see PARITY.md).
+	if tree, name, ok := embeddedTreePath(dir); ok {
+		if pkg := embeddedPackageIn(tree, name); pkg != nil {
+			return pkg
+		}
+		return nil
+	}
+	if namesNoDirectory(dir) {
+		return nil
+	}
 	manifestPath := filepath.Join(dir, "package.json")
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -307,6 +330,46 @@ func (p *PluginPackages) embeddedPackage(name string) *PluginPackage {
 		}
 	}
 	return nil
+}
+
+// namesNoDirectory reports whether value is a package location this build
+// materializes instead of installing, and therefore has no directory on the
+// machine.
+//
+// Every path-based lookup asks this first and stops: an `embedded:` root is the
+// only such spelling today, and handing it to `os.Stat`, `os.ReadFile` or
+// `filepath.Dir` costs a failed syscall at best (Windows rejects the colon with
+// EINVAL) and a misdiagnosis at worst. The predicate is deliberately spelled
+// with the prefix rather than with `embeddedTreePath`, so a marker this build
+// can no longer read (a tree it stopped shipping) is still never opened as a
+// path.
+func namesNoDirectory(value string) bool {
+	return strings.HasPrefix(value, embeddedPrefix)
+}
+
+// embeddedTreePath splits one of this build's `embedded:<tree>/<name>` package
+// directories (`dist/bundles`, `dist/packages`) into the embedded tree and the
+// package name it addresses. Anything else — a real directory, or a marker this
+// build never writes — reports ok=false and is opened as a path as before.
+func embeddedTreePath(dir string) (tree, name string, ok bool) {
+	// Accept both separators. On Windows a root that went through
+	// `filepath.Join` comes back as `embedded:dist\bundles\<name>`, and this code
+	// also runs on Linux/macOS builds (tests, cross vet), where `filepath.ToSlash`
+	// would leave the backslashes alone.
+	rest, found := strings.CutPrefix(strings.ReplaceAll(dir, "\\", "/"), embeddedPrefix)
+	if !found {
+		return "", "", false
+	}
+	for _, candidate := range []string{"dist/bundles", "dist/packages"} {
+		if name, found := strings.CutPrefix(rest, candidate+"/"); found {
+			if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, "../") ||
+				strings.HasPrefix(name, "./") || strings.HasSuffix(name, "/.") || strings.Contains(name, "//") {
+				return "", "", false
+			}
+			return candidate, name, true
+		}
+	}
+	return "", "", false
 }
 
 func embeddedPackageIn(tree, name string) *PluginPackage {

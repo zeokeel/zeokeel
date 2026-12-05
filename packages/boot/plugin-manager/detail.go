@@ -14,8 +14,6 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
-	"path"
-	"regexp"
 	"strings"
 
 	"github.com/zeokeel/zeokeel/frontend"
@@ -28,9 +26,6 @@ import (
 // DetailFilePath is DSH `DETAIL_FILE_PATH`: the image route beside a bundle
 // detail document.
 const DetailFilePath = "/api/plugin-manager/detail-file"
-
-// embeddedPrefix is appboot's form for a package the installation ships.
-const embeddedPrefix = "embedded:"
 
 // detailFailure is DSH `remoteFailure`: a detail read failure becomes the
 // Remote error clients read.
@@ -68,8 +63,7 @@ func (m *PluginManager) bundleFiles(bundle BundleInfo) (plugindetail.DetailFiles
 			return nil, gateway.NewRemoteError("plugin-manager/unknown-bundle", err.Error(),
 				map[string]any{"name": bundle.Name})
 		}
-		if strings.HasPrefix(dir, embeddedPrefix) {
-			name := strings.TrimPrefix(dir, embeddedPrefix+"dist/bundles/")
+		if tree, name, ok := appboot.EmbeddedTreeName(dir); ok && tree == "dist/bundles" {
 			return newEmbeddedFiles(name, bundle.Version), nil
 		}
 		return plugindetail.LocalFiles(dir, bundle.Version), nil
@@ -200,57 +194,19 @@ func detailImageResponse(
 	return &connection.Response{Status: written.Status, Header: header, Body: bytes.NewReader(written.Body)}
 }
 
-// embeddedFiles serves one package the installation ships (DSH's
-// `localFiles` over the embedded package tree).
-type embeddedFiles struct {
-	root     fs.FS
-	prefix   string
-	revision string
-}
-
-// embeddedBundleFiles returns the files of an embedded bundle package.
+// newEmbeddedFiles returns the files of an embedded bundle package: the
+// installation's own `dist/bundles` tree read through the shared embedded
+// source, so a detail read of a shipped bundle behaves (and reports) exactly
+// like the same read of a profile-local copy.
 func newEmbeddedFiles(name, revision string) plugindetail.DetailFiles {
 	root, err := fs.Sub(frontend.FS, "dist/bundles")
 	if err != nil {
 		return nil
 	}
-	return &embeddedFiles{root: root, prefix: name, revision: revision}
-}
-
-func (e *embeddedFiles) Key() string {
-	return "embedded:" + e.prefix + "@" + e.revision
-}
-
-// pathInside rejects an absolute or dotted relative path.
-var pathInside = regexp.MustCompile(`^(?:[A-Za-z]:)?/|\x00`)
-
-func (e *embeddedFiles) Read(_ context.Context, name string, maxBytes int64) ([]byte, bool, error) {
-	if name == "" || pathInside.MatchString(name) || hasDotSegment(name) {
-		return nil, false, nil
+	if name == "" || hasDotSegment(name) {
+		return nil
 	}
-	content, err := fs.ReadFile(e.root, path.Join(e.prefix, path.Clean(name)))
-	if err != nil {
-		return nil, false, nil
-	}
-	if int64(len(content)) > maxBytes {
-		return nil, false, plugindetail.NewDetailFailure(plugindetail.ReasonTooLarge,
-			name+" exceeds the byte limit", nil)
-	}
-	return content, true, nil
-}
-
-func (e *embeddedFiles) Readme(ctx context.Context, dir string, maxBytes int64) (*plugindetail.FoundFile, error) {
-	entries, err := fs.ReadDir(e.root, path.Join(e.prefix, path.Clean(dir)))
-	if err != nil {
-		return nil, nil
-	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.Type().IsRegular() || entry.Type()&fs.ModeSymlink != 0 {
-			names = append(names, entry.Name())
-		}
-	}
-	return plugindetail.ReadmeByName(ctx, e.Read, dir, maxBytes, names)
+	return &plugindetail.EmbeddedFiles{FS: root, Prefix: name, Revision: revision}
 }
 
 // hasDotSegment reports a `.` or `..` segment, which FileSystem paths never

@@ -27,6 +27,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -52,6 +53,12 @@ var WithheldResponseHeaders = []string{
 type ShellOptions struct {
 	// Upstream is the Host's loopback origin.
 	Upstream *url.URL
+	// Bridge answers the window's own capability requests (the desktop half of
+	// the page's globals). Nil leaves the page on the Host's Remote paths, which
+	// is what `zeokeel web` provides.
+	Bridge *ShellBridge
+	// E2E enables the DOM automation endpoint (ZEOKEEL_UI_E2E).
+	E2E *uiE2EBridge
 	// Cookie is the Host session cookie header value to attach to every
 	// forwarded request (captured once from the launcher URL).
 	Cookie string
@@ -66,6 +73,12 @@ type ShellOptions struct {
 type Shell struct {
 	upstream *url.URL
 	cookie   string
+	bridge   *ShellBridge
+	// e2e is the DOM automation channel (nil unless ZEOKEEL_UI_E2E is set).
+	e2e *uiE2EBridge
+	// window is the live window the automation channel drives (nil until the
+	// window exists).
+	window   windowDriver
 	client   *http.Client
 	listener net.Listener
 	server   *http.Server
@@ -85,7 +98,10 @@ func NewShell(options ShellOptions) (*Shell, error) {
 	if client == nil {
 		client = &http.Client{Timeout: 30 * time.Second}
 	}
-	shell := &Shell{upstream: options.Upstream, cookie: options.Cookie, client: client, listener: options.Listener}
+	shell := &Shell{
+		upstream: options.Upstream, cookie: options.Cookie, client: client,
+		listener: options.Listener, bridge: options.Bridge, e2e: options.E2E,
+	}
 	shell.proxy = &httputil.ReverseProxy{
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.SetURL(shell.upstream)
@@ -157,6 +173,18 @@ func (s *Shell) Handler() http.Handler {
 				_, _ = io.WriteString(w, WebManifest)
 			}
 			return
+		case BridgePath:
+			s.serveBridge(w, r)
+			return
+		case UIE2EPath:
+			s.serveUIE2E(w, r)
+			return
+		case UIE2EResultPath:
+			s.serveUIE2EResult(w, r)
+			return
+		case UIE2EPollPath:
+			s.serveUIE2EPoll(w, r)
+			return
 		case FileDropScriptPath:
 			// The bridge must match the document's revision, and it is small:
 			// revalidate on every launch instead of caching it.
@@ -218,7 +246,7 @@ func (s *Shell) serveDocument(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ZeoKeel: the application document could not be read", http.StatusBadGateway)
 		return
 	}
-	document = RewriteIndexDocument(document)
+	document = []byte(InjectCapabilityGlobals(string(RewriteIndexDocument(document)), s.bridge))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
@@ -302,4 +330,44 @@ func CaptureHostSessionCookie(ctx context.Context, loginURL string, client *http
 		return "", errors.New("desktop shell: the host issued no session cookie")
 	}
 	return strings.Join(pairs, "; "), nil
+}
+
+// windowDriver is the one window operation the automation channel needs.
+type windowDriver interface {
+	ExecJS(string)
+}
+
+// SetE2EBridge installs the window executor behind the automation endpoint.
+func (s *Shell) SetE2EBridge(b *uiE2EBridge) {
+	s.e2e = b
+	if b == nil {
+		return
+	}
+	// The bridge shares the document server: the request arrives on this
+	// origin and the page answers on it too. A window attached later (see
+	// SetWindow) replaces the executor.
+	b.exec = s.execInWindow
+}
+
+// execInWindow is replaced by the shell once the window exists; until then the
+// automation endpoint reports that no window is available.
+func (s *Shell) execInWindow(script string) {
+	if s.window == nil {
+		// A silent no-op here is what made the automation endpoint hang until it
+		// timed out; say so instead (stderr is the diagnosing channel).
+		fmt.Fprintln(os.Stderr, "ZeoKeel: UI automation: no window to run the script in")
+		return
+	}
+	s.window.ExecJS(script)
+}
+
+// SetWindow hands the automation channel the window it drives.
+func (s *Shell) SetWindow(window windowDriver) {
+	s.window = window
+	if s.e2e != nil && window != nil {
+		// The bridge's executor reads s.window, so binding the window is all the
+		// automation channel needs; this assignment keeps that invariant in one
+		// place.
+		s.e2e.exec = s.execInWindow
+	}
 }

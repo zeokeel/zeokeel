@@ -397,9 +397,8 @@ func manifestVersion(manifest map[string]any) (string, bool) {
 // readBundleManifest reads a bundle package's manifest through this build's
 // bundle sources, which may be embedded (Go-only).
 func readBundleManifest(dir string, options ProfileOptions) (map[string]any, error) {
-	if strings.HasPrefix(dir, embeddedPrefix) {
-		rel := strings.TrimPrefix(dir, embeddedPrefix)
-		data, err := fs.ReadFile(options.bundles(), path.Join(strings.TrimPrefix(rel, "dist/bundles/"), "package.json"))
+	if tree, name, ok := embeddedTreePath(dir); ok && tree == "dist/bundles" {
+		data, err := fs.ReadFile(options.bundles(), path.Join(name, "package.json"))
 		if err != nil {
 			return nil, err
 		}
@@ -412,6 +411,11 @@ func readBundleManifest(dir string, options ProfileOptions) (map[string]any, err
 			return nil, errors.New(dir + "/package.json must hold a JSON object")
 		}
 		return manifest, nil
+	}
+	if namesNoDirectory(dir) {
+		// A marker this build cannot read (a tree it no longer ships) names no
+		// file: report that instead of opening the marker as a path.
+		return nil, fmt.Errorf("%s is not one of this build's embedded package trees", dir)
 	}
 	return readManifestFile(filepath.Join(dir, "package.json"))
 }
@@ -476,7 +480,7 @@ func collectProfileScopePackages(
 ) ([]RuntimeResolutionEntry, error) {
 	var anchors []string
 	for _, layer := range profile.Layers {
-		if installationNames[layer.PackageName] || strings.HasPrefix(layer.PackageDir, embeddedPrefix) {
+		if installationNames[layer.PackageName] || layer.Embedded {
 			// An embedded layer ships no node_modules: it carries no packages
 			// this build resolves from disk (PARITY.md).
 			continue
@@ -646,7 +650,7 @@ func mergeBundlePlugins(profile *Profile, options ProfileOptions) ([]BundlePlugi
 	var order []string
 	var warnings []string
 	for _, layer := range profile.Layers {
-		if strings.HasPrefix(layer.PackageDir, embeddedPrefix) {
+		if layer.Embedded {
 			// An embedded bundle ships no node_modules, so it cannot declare a
 			// copy to bind (PARITY.md).
 			continue

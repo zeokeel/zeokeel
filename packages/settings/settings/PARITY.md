@@ -42,3 +42,13 @@ methods (`api/settings-controller` owns the `settings/*` namespace).
    `Presentation{Auto *bool}` replaces `{ auto?: boolean }`.
 7. `Describe`, `Update`, `Replace`, `Mutate` are synchronous and return errors; the edit
    callback refusal uses config-editor's `EditChecked`.
+
+## Go-only hardening (not a DSH behaviour change)
+
+- The scheduled describe refresh (`invalidate`) reads the owner fiber's state through the kernel
+  context. The kernel reports a nil fiber for a context whose owner is gone, and a pass scheduled
+  during activation can outlive its owner; the refresh therefore checks the fiber for nil before
+  reading its state and returns instead of dereferencing it (the panic used to be swallowed by the
+  goroutine's own `recover`, so it only showed as a logged `SettingsForms: runtime error`).
+  `Describe` and `schema` likewise return early for a row without a fiber or without a config
+  schema, so a half-activated tree cannot describe a form it cannot resolve.

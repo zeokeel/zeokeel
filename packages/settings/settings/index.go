@@ -351,7 +351,12 @@ func (s *SettingsForms) invalidate() {
 		s.scheduled = false
 		closed := s.closed
 		s.mu.Unlock()
-		if closed || s.ctx.Fiber().State() != cordis.Active {
+		// The owner fiber can be gone (the plugin was unloaded) or never have
+		// been active (a describe scheduled during activation): reading its
+		// state through a nil fiber is the nil dereference this guard exists
+		// for. A refresh for a stopped owner has nothing to report.
+		owner := s.ctx.Fiber()
+		if closed || owner == nil || owner.State() != cordis.Active {
 			return
 		}
 		if _, err := s.Describe(SettingsDescribeOptions{}); err != nil {
@@ -378,7 +383,7 @@ func (s *SettingsForms) PrepareDocument() (string, error) { return s.DocumentPat
 // schema is the entry's running plugin Config schema, when it is a
 // Schemastery schema; it is read once per module name.
 func (s *SettingsForms) schema(entry *loader.Entry) *schemastery.Schema {
-	if entry.Fiber() == nil {
+	if entry == nil || entry.Fiber() == nil {
 		return nil
 	}
 	name := entry.Name()
@@ -531,9 +536,15 @@ func (s *SettingsForms) Describe(options SettingsDescribeOptions) ([]SettingsDes
 	descriptors := []SettingsDescriptor{}
 	for _, row := range rows {
 		entry := row.Entry
+		if entry == nil {
+			continue
+		}
 		schema := s.schema(entry)
 		fiber := entry.Fiber()
-		if schema == nil || fiber == nil || fiber.State() != cordis.Active {
+		if schema == nil || fiber == nil {
+			continue
+		}
+		if state := fiber.State(); state != cordis.Active {
 			continue
 		}
 		form := VolatileForm(schema)

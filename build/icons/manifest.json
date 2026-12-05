@@ -1,0 +1,223 @@
+{
+  "format": 1,
+  "product": "ZeoKeel",
+  "generated_by": "tools/icons/gen_icons.py (make icons)",
+  "renderer": {
+    "tool": "rsvg-convert",
+    "version": "rsvg-convert version 2.60.0"
+  },
+  "sources": [
+    {
+      "role": "app icon: coloured mark on its plate",
+      "path": "logo/logo.svg",
+      "sha256": "36886de5b39b011e6cb746e5f7906de732ebf2a5d1b46df55e272d6af14a390d"
+    },
+    {
+      "role": "tray image: the mark without the plate",
+      "path": "logo/logo-dark.svg",
+      "sha256": "6fdf0144f1338daf75544c71c0494fb96f8d73c06ae9e7ea0a43a92555ec5627"
+    }
+  ],
+  "sets": {
+    "linux_hicolor": [
+      16,
+      24,
+      32,
+      48,
+      64,
+      128,
+      256,
+      512
+    ],
+    "windows_ico": [
+      16,
+      24,
+      32,
+      48,
+      64,
+      128,
+      256
+    ],
+    "macos_icns": [
+      "icp4=16px",
+      "icp5=32px",
+      "icp6=64px",
+      "ic07=128px",
+      "ic08=256px",
+      "ic09=512px",
+      "ic10=1024px",
+      "ic11=32px",
+      "ic12=64px",
+      "ic13=256px",
+      "ic14=512px"
+    ],
+    "tray": [
+      32,
+      64
+    ]
+  },
+  "files": [
+    {
+      "path": "hicolor/16x16/apps/zeokeel.png",
+      "size_px": 16,
+      "bytes": 459,
+      "sha256": "c805b3312790c6f570e4357792e3fad381f872195d9f8f1f455855e90bbbc59e",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/16x16/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/24x24/apps/zeokeel.png",
+      "size_px": 24,
+      "bytes": 754,
+      "sha256": "cf375af9c5ba433888295230af479fda2a93e21870ae211db6b6398528723d06",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/24x24/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/32x32/apps/zeokeel.png",
+      "size_px": 32,
+      "bytes": 1138,
+      "sha256": "150e087eb6bdbd3a4fab596684504e22c110cc5f497cea7ec4f7e9a3cae7bd49",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/32x32/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/48x48/apps/zeokeel.png",
+      "size_px": 48,
+      "bytes": 2009,
+      "sha256": "84f61c13fc8b7ef2b16cb2b27efce0d8d284ede6cd0785380681c983fd3dfeb4",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/48x48/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/64x64/apps/zeokeel.png",
+      "size_px": 64,
+      "bytes": 2937,
+      "sha256": "7bfab49e5fbfb1d855ca36e894105c20e5c0fca8b941b2c3219583802584ea68",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/64x64/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/128x128/apps/zeokeel.png",
+      "size_px": 128,
+      "bytes": 6506,
+      "sha256": "310d976ab9d4736e3b13c74aae973c09bb9b9de5faf857d2f0d43676184afbef",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/128x128/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/256x256/apps/zeokeel.png",
+      "size_px": 256,
+      "bytes": 12810,
+      "sha256": "5eaa5b2e4b0e7ff2f6883bd28ce4b632c2da134c7aec27d6af80a94f37c8f40e",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/256x256/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "hicolor/512x512/apps/zeokeel.png",
+      "size_px": 512,
+      "bytes": 25849,
+      "sha256": "bccc098fdbe9b3248794ca6b894555709af682c045bac05e8292479ebb26d6bc",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/512x512/apps/zeokeel.png",
+        "linux-tar.gz"
+      ]
+    },
+    {
+      "path": "scalable/apps/zeokeel.svg",
+      "size_px": null,
+      "bytes": 4482,
+      "sha256": "36886de5b39b011e6cb746e5f7906de732ebf2a5d1b46df55e272d6af14a390d",
+      "consumers": [
+        "linux-deb:/usr/share/icons/hicolor/scalable/apps/zeokeel.svg"
+      ]
+    },
+    {
+      "path": "app-icon-1024.png",
+      "size_px": 1024,
+      "bytes": 60888,
+      "sha256": "0b511f8cfe7aa15400c272b293d456946fb682ff589f3f9877fbab2eaedc47f3",
+      "consumers": [
+        "wails:application.Options.Icon (PNG bytes)",
+        "macos-bundle source art"
+      ]
+    },
+    {
+      "path": "zeokeel.ico",
+      "size_px": [
+        16,
+        24,
+        32,
+        48,
+        64,
+        128,
+        256
+      ],
+      "bytes": 114960,
+      "sha256": "70a989e1a77cc60bf43f2b6df24b5e1a937b03f6dbe22b44cd531585f886d72f",
+      "consumers": [
+        "windows:go-winres exe resource",
+        "windows:portable zip"
+      ]
+    },
+    {
+      "path": "zeokeel.icns",
+      "size_px": [
+        "icp4=16",
+        "icp5=32",
+        "icp6=64",
+        "ic07=128",
+        "ic08=256",
+        "ic09=512",
+        "ic10=1024",
+        "ic11=32",
+        "ic12=64",
+        "ic13=256",
+        "ic14=512"
+      ],
+      "bytes": 153417,
+      "sha256": "cf577e97eb2b34f4e2ba72151923c47be3d4644c250185ec2c0f408784b868d8",
+      "consumers": [
+        "macos:ZeoKeel.app/Contents/Resources/AppIcon.icns"
+      ]
+    },
+    {
+      "path": "tray-32.png",
+      "size_px": 32,
+      "bytes": 1223,
+      "sha256": "342cf100e606c877eb8324f0d3ed44c23e2bd0e1c4b0959088f6d7c7dc25159d",
+      "consumers": [
+        "wails:SystemTray.SetIcon (PNG bytes)"
+      ]
+    },
+    {
+      "path": "tray-64.png",
+      "size_px": 64,
+      "bytes": 3132,
+      "sha256": "fb722a0f866e8e08276d9b5aa84489fd7c5496c1445bdf2dd58f2e35cd31a560",
+      "consumers": [
+        "wails:SystemTray.SetIcon (PNG bytes)"
+      ]
+    }
+  ],
+  "notes": [
+    "Generated, never committed: a checked-in icon drifts from logo/*.svg.",
+    "Consumers: deb/tar.gz install hicolor/*; macOS bundle copies zeokeel.icns to Contents/Resources/AppIcon.icns;",
+    "Windows packaging passes zeokeel.ico to go-winres for the exe resource; app-icon-1024.png is the raster for",
+    "Wails' application.Options.Icon (the shell currently embeds the SVG, see packaging/README.md)."
+  ]
+}

@@ -363,6 +363,13 @@ func manifestOf(ctx cordis.Context, name, parentURL string) (map[string]any, boo
 
 // nearestManifest walks up from one module file to its owning package.json.
 func nearestManifest(filename string) (map[string]any, bool, error) {
+	if namesNoDirectory(filename) {
+		// An `embedded:` root is a marker, not a path: walking up would open it
+		// (and every invented parent above it) as a directory, which Windows
+		// refuses outright. Such a module belongs to the installation's own
+		// package, which callers reach through the embedded trees.
+		return nil, false, nil
+	}
 	dir := filepath.Dir(filename)
 	for {
 		data, err := os.ReadFile(filepath.Join(dir, "package.json"))
@@ -393,7 +400,8 @@ func nearestManifest(filename string) (map[string]any, bool, error) {
 // `resolvePluginResource`; PARITY.md).
 func resolvePackageImport(name, parentURL string) (string, error) {
 	dir := directoryOfBase(parentURL)
-	if dir == "" {
+	if dir == "" || namesNoDirectory(dir) {
+		// A marker base names no directory to search (see nearestManifest).
 		return "", nil
 	}
 	for {
