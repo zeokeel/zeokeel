@@ -1,0 +1,303 @@
+{
+  "node": "v24.16.0",
+  "cases": [
+    {
+      "content": "A=1\nB=two words\n",
+      "parsed": {
+        "A": "1",
+        "B": "two words"
+      }
+    },
+    {
+      "content": "# comment\nA=1 \n  B = 2\n",
+      "parsed": {
+        "A": "1",
+        "B": "2"
+      }
+    },
+    {
+      "content": "C=\"quoted value\"\nD='sq val'\n",
+      "parsed": {
+        "C": "quoted value",
+        "D": "sq val"
+      }
+    },
+    {
+      "content": "E=a#b\nF=a #b\n",
+      "parsed": {
+        "E": "a",
+        "F": "a"
+      }
+    },
+    {
+      "content": "G=\nH=\"a\\nb\"\nI='a\\nb'\n",
+      "parsed": {
+        "G": "",
+        "H": "a\nb",
+        "I": "a\\nb"
+      }
+    },
+    {
+      "content": "export J=5\n",
+      "parsed": {
+        "J": "5"
+      }
+    },
+    {
+      "content": "K:colon\n",
+      "parsed": {}
+    },
+    {
+      "content": "L=x\nL=y\n",
+      "parsed": {
+        "L": "y"
+      }
+    },
+    {
+      "content": "M=true\nN=null\nO=1.5\n",
+      "parsed": {
+        "M": "true",
+        "N": "null",
+        "O": "1.5"
+      }
+    },
+    {
+      "content": "P=\"a b\"#c\n",
+      "parsed": {
+        "P": "a b"
+      }
+    },
+    {
+      "content": "Q=a\n\n\nR=b\n",
+      "parsed": {
+        "Q": "a",
+        "R": "b"
+      }
+    },
+    {
+      "content": "S=\"multi\nline\"\n",
+      "parsed": {
+        "S": "multi\nline"
+      }
+    },
+    {
+      "content": "T = spaced value \n",
+      "parsed": {
+        "T": "spaced value"
+      }
+    },
+    {
+      "content": "U=  \"dq\"  \n",
+      "parsed": {
+        "U": "dq"
+      }
+    },
+    {
+      "content": "V=a\\tb\n",
+      "parsed": {
+        "V": "a\\tb"
+      }
+    },
+    {
+      "content": "W=\"a\\\"b\"\n",
+      "parsed": {
+        "W": "a\\"
+      }
+    },
+    {
+      "content": "X=`bt`\n",
+      "parsed": {
+        "X": "bt"
+      }
+    },
+    {
+      "content": "Y=a b # c\n",
+      "parsed": {
+        "Y": "a b"
+      }
+    },
+    {
+      "content": "Z=1_000\n",
+      "parsed": {
+        "Z": "1_000"
+      }
+    },
+    {
+      "content": "EMPTY=\n=noname\n",
+      "parsed": {
+        "EMPTY": ""
+      }
+    },
+    {
+      "content": "A1=\"x y\"\nB1='it''s'\n",
+      "parsed": {
+        "A1": "x y",
+        "B1": "it"
+      }
+    },
+    {
+      "content": "A.B-c_d=1\n",
+      "parsed": {
+        "A.B-c_d": "1"
+      }
+    },
+    {
+      "content": "A=a=b\n",
+      "parsed": {
+        "A": "a=b"
+      }
+    },
+    {
+      "content": "A=a\r\nB=b\r\n",
+      "parsed": {
+        "A": "a",
+        "B": "b"
+      }
+    },
+    {
+      "content": "A='multi\nline'\n",
+      "parsed": {
+        "A": "multi\nline"
+      }
+    },
+    {
+      "content": "A=\"a b\" trailing\n",
+      "parsed": {
+        "A": "a b"
+      }
+    },
+    {
+      "content": "  # indented comment\nA=1\n",
+      "parsed": {
+        "A": "1"
+      }
+    },
+    {
+      "content": "﻿A=1\n",
+      "parsed": {
+        "﻿A": "1"
+      }
+    },
+    {
+      "content": "A=\"${B}\"\n",
+      "parsed": {
+        "A": "${B}"
+      }
+    },
+    {
+      "content": "A=$B\n",
+      "parsed": {
+        "A": "$B"
+      }
+    },
+    {
+      "content": "export   C = 3\n",
+      "parsed": {
+        "C": "3"
+      }
+    },
+    {
+      "content": "A='x' # c\n",
+      "parsed": {
+        "A": "x"
+      }
+    },
+    {
+      "content": "A=\"\"\n",
+      "parsed": {
+        "A": ""
+      }
+    },
+    {
+      "content": "A=''\n",
+      "parsed": {
+        "A": ""
+      }
+    },
+    {
+      "content": "A=   \n",
+      "parsed": {
+        "A": ""
+      }
+    },
+    {
+      "content": "A=1 #\n",
+      "parsed": {
+        "A": "1"
+      }
+    },
+    {
+      "content": "A=1#\n",
+      "parsed": {
+        "A": "1"
+      }
+    },
+    {
+      "content": "A=#\n",
+      "parsed": {
+        "A": ""
+      }
+    },
+    {
+      "content": "A=\"a#b\"\n",
+      "parsed": {
+        "A": "a#b"
+      }
+    },
+    {
+      "content": "A=\"un\nclosed\n",
+      "parsed": {
+        "A": "\"un"
+      }
+    },
+    {
+      "content": "A=va\\lue\n",
+      "parsed": {
+        "A": "va\\lue"
+      }
+    },
+    {
+      "content": "A=\"a\\\\b\"\n",
+      "parsed": {
+        "A": "a\\\\b"
+      }
+    },
+    {
+      "content": "export=A=1\n",
+      "parsed": {
+        "export": "A=1"
+      }
+    },
+    {
+      "content": "X='it's here'\n",
+      "parsed": {
+        "X": "it"
+      }
+    },
+    {
+      "content": "A=`a b`\n",
+      "parsed": {
+        "A": "a b"
+      }
+    },
+    {
+      "content": "A=1\nA=2\nB=3\n",
+      "parsed": {
+        "A": "2",
+        "B": "3"
+      }
+    },
+    {
+      "content": "noequals\nA=1\n",
+      "parsed": {
+        "A": "1"
+      }
+    },
+    {
+      "content": "A=\"\\\\n\"\n",
+      "parsed": {
+        "A": "\\\n"
+      }
+    }
+  ]
+}

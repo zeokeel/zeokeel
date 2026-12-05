@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ZeoKeel
+GenericName=AI Workbench
+Comment=Local-first AI workbench on the DeepSeek Harness UI and a Go host
+# @EXEC@ is substituted at packaging time: `zeokeel-desktop` for the deb, and the
+# absolute path of the installed shell for `install.sh` from the tarball.
+Exec=@EXEC@ %U
+TryExec=@EXEC@
+Icon=zeokeel
+Terminal=false
+Categories=Development;Utility;
+Keywords=AI;agent;assistant;coding;deepseek;
+# Deep links (apps/desktop/deeplink.go): `zeokeel://open` brings the window up.
+MimeType=x-scheme-handler/zeokeel;
+StartupNotify=true
+# GTK's default WM_CLASS for this binary; Wails does not set Options.Linux.ProgramName,
+# so the class follows the executable's basename.
+StartupWMClass=zeokeel-desktop

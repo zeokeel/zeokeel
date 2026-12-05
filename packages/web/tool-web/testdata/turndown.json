@@ -1,0 +1,402 @@
+{
+  "turndownVersion": "7.2.5",
+  "gfmVersion": "1.0.71",
+  "cases": [
+    {
+      "html": "<div class=\"a\"><h1>Hello <em>world</em></h1><p>First para with <a href=\"/x\" title=\"T\">link</a> and <code>x &lt; y</code>.</p></div>",
+      "markdown": "# Hello _world_\n\nFirst para with [link](/x \"T\") and `x < y`."
+    },
+    {
+      "html": "<ul><li><p>one</p></li><li><p>two</p><ul><li>nested</li></ul></li></ul>",
+      "markdown": "-   one\n    \n-   two\n    \n    -   nested"
+    },
+    {
+      "html": "<ol start=\"3\"><li>three</li><li>four</li></ol>",
+      "markdown": "3.  three\n4.  four"
+    },
+    {
+      "html": "<pre><code class=\"language-js\">const a = 1\n\nconsole.log(a)</code></pre>",
+      "markdown": "```js\nconst a = 1\n\nconsole.log(a)\n```"
+    },
+    {
+      "html": "<pre>raw pre text</pre>",
+      "markdown": "raw pre text"
+    },
+    {
+      "html": "<dl><dt>Term</dt><dd>Definition</dd></dl>",
+      "markdown": "Term\n\nDefinition"
+    },
+    {
+      "html": "<p>line<br>break</p><hr><h3>H3</h3>",
+      "markdown": "line  \nbreak\n\n* * *\n\n### H3"
+    },
+    {
+      "html": "<table><caption>Cap</caption><tr><td>only</td></tr></table>",
+      "markdown": "| only |"
+    },
+    {
+      "html": "<table><tr><td>a</td><td>b</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| a   | b   |"
+    },
+    {
+      "html": "<table><tr><td>1</td><th>2</th></tr><tr><td>3</td><td>4</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| 1   | 2   |\n| 3   | 4   |"
+    },
+    {
+      "html": "<table><tr><td><ul><li>x</li></ul></td></tr><tr><td>y</td></tr></table>",
+      "markdown": "<div class=\"joplin-table-wrapper\"><table><tbody><tr><td><ul><li>x</li></ul></td></tr><tr><td>y</td></tr></tbody></table></div>"
+    },
+    {
+      "html": "<p>a &nbsp; b &lt;tag&gt; *star* _under_ [brack] \\ back</p>",
+      "markdown": "a   b <tag> \\*star\\* \\_under\\_ \\[brack\\] \\\\ back"
+    },
+    {
+      "html": "<div>  spaced   text   </div><div>next</div>",
+      "markdown": "spaced text\n\nnext"
+    },
+    {
+      "html": "<p><del>gone</del> and <s>struck</s></p>",
+      "markdown": "~~gone~~ and ~~struck~~"
+    },
+    {
+      "html": "<ul><li><input type=\"checkbox\" checked> done</li><li><input type=\"checkbox\"> todo</li></ul>",
+      "markdown": "-   [x]  done\n-   [ ]  todo"
+    },
+    {
+      "html": "<div class=\"highlight-source-js\"><pre>code here</pre></div>",
+      "markdown": "```js\ncode here\n```"
+    },
+    {
+      "html": "<p><img src=\"a.png\" alt=\"Alt &amp; more\" title=\"Title\"></p>",
+      "markdown": "![Alt & more](a.png \"Title\")"
+    },
+    {
+      "html": "<p>text <img src=\"\" alt=\"empty\"> after</p>",
+      "markdown": "text  after"
+    },
+    {
+      "html": "<span>inline</span><span>siblings</span>",
+      "markdown": "inlinesiblings"
+    },
+    {
+      "html": "<h4>  padded  heading  </h4>",
+      "markdown": "#### padded heading"
+    },
+    {
+      "html": "<p>tail&nbsp;</p><p>&nbsp;lead</p>",
+      "markdown": "tail \n\n lead"
+    },
+    {
+      "html": "<blockquote>line one<br>line two</blockquote>",
+      "markdown": "> line one  \n> line two"
+    },
+    {
+      "html": "<p><b></b><i> </i></p>",
+      "markdown": ""
+    },
+    {
+      "html": "<div style=\"display:block\">visible</div><div style=\"DISPLAY: NONE\">hidden</div>",
+      "markdown": "visible"
+    },
+    {
+      "html": "<a href=\"https://x.test/a b\">space href</a>",
+      "markdown": "[space href](<https://x.test/a b>)"
+    },
+    {
+      "html": "<pre><code>```\nfence inside\n```</code></pre>",
+      "markdown": "````\n```\nfence inside\n```\n````"
+    },
+    {
+      "html": "<p>nested <strong><em>both</em></strong> end</p>",
+      "markdown": "nested **_both_** end"
+    },
+    {
+      "html": "<table><thead><tr><th>H</th></tr></thead><tbody></tbody></table>",
+      "markdown": "| H   |\n| --- |"
+    },
+    {
+      "html": "<html><body><div><p>whole document</p></div></body></html>",
+      "markdown": "whole document"
+    },
+    {
+      "html": "<p>emoji 😀 and 中文</p>",
+      "markdown": "emoji 😀 and 中文"
+    },
+    {
+      "html": "<table><tr> <th>A</th> <th>B</th> </tr> <tr> <td>1</td> <td>2</td> </tr></table>",
+      "markdown": "| A   | B   |\n| --- | --- |\n| 1   | 2   |"
+    },
+    {
+      "html": "<table><tr><th>A</th></tr><tr><th>B</th></tr></table>",
+      "markdown": "| A   |\n| --- |\n| B   |"
+    },
+    {
+      "html": "<table><tbody><tr><th>X</th><th>Y</th></tr><tr><td>1</td><td>|pipe|</td></tr></tbody></table>",
+      "markdown": "| X   | Y   |\n| --- | --- |\n| 1   | \\|pipe\\| |"
+    },
+    {
+      "html": "<table><caption>My caption</caption><thead><tr><th>h</th></tr></thead><tbody><tr><td>d</td></tr></tbody></table>",
+      "markdown": "My caption\n\n| h   |\n| --- |\n| d   |"
+    },
+    {
+      "html": "<table><tr><td><h2>heading cell</h2></td></tr><tr><td>x</td></tr></table>",
+      "markdown": "<div class=\"joplin-table-wrapper\"><table><tbody><tr><td><h2>heading cell</h2></td></tr><tr><td>x</td></tr></tbody></table></div>"
+    },
+    {
+      "html": "<table><tr><td><table><tr><td>inner</td><td>y</td></tr></table></td></tr></table>",
+      "markdown": "| \\|     \\|     \\|<br>\\| --- \\| --- \\|<br>\\| inner \\| y   \\| |"
+    },
+    {
+      "html": "<ul><li>a<p>para in li</p></li></ul>",
+      "markdown": "-   a\n    \n    para in li"
+    },
+    {
+      "html": "<ol><li>one</li></ol><ol start=\"0\"><li>zero</li><li>one</li></ol>",
+      "markdown": "1.  one\n\n0.  zero\n1.  one"
+    },
+    {
+      "html": "<p><a href=\"\">empty href</a> and <a>none</a></p>",
+      "markdown": "empty href and none"
+    },
+    {
+      "html": "<p><code>x</code><code>`tick`</code><code> pad </code></p>",
+      "markdown": "`x``` `tick` `` `pad`"
+    },
+    {
+      "html": "<pre><code class=\"language-js\nfoo\">multi line class</code></pre>",
+      "markdown": "```js\nmulti line class\n```"
+    },
+    {
+      "html": "<pre><code>line\n</code></pre>",
+      "markdown": "```\nline\n```"
+    },
+    {
+      "html": "<div><div><div><p>deep</p></div></div></div>",
+      "markdown": "deep"
+    },
+    {
+      "html": "<section><article><header><h1>t</h1></header><p>b</p></article></section>",
+      "markdown": "# t\n\nb"
+    },
+    {
+      "html": "<p>text<!-- comment -->more</p>",
+      "markdown": "textmore"
+    },
+    {
+      "html": "<table><!-- c --><tr><td>a</td><td>b</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| a   | b   |"
+    },
+    {
+      "html": "<p>trailing spaces   </p><p>next</p>",
+      "markdown": "trailing spaces\n\nnext"
+    },
+    {
+      "html": "<span> lead</span> <span>trail </span>",
+      "markdown": "lead trail"
+    },
+    {
+      "html": "<p>A<br><br>B</p>",
+      "markdown": "A  \n  \nB"
+    },
+    {
+      "html": "<p><strong>bold</strong><em>it</em>adjacent</p>",
+      "markdown": "**bold**_it_adjacent"
+    },
+    {
+      "html": "<div>a<span>b</span>c</div>",
+      "markdown": "abc"
+    },
+    {
+      "html": "<p>&#x27;quoted&#x27; &quot;dq&quot; &#8212; dash</p>",
+      "markdown": "'quoted' \"dq\" — dash"
+    },
+    {
+      "html": "<form><label>L<input type=\"text\" value=\"v\"></label><select><option>o</option></select></form>",
+      "markdown": "Lo"
+    },
+    {
+      "html": "<p>Ünïcødé ñ</p>",
+      "markdown": "Ünïcødé ñ"
+    },
+    {
+      "html": "<h6>six</h6>",
+      "markdown": "###### six"
+    },
+    {
+      "html": "<p>1. not a list</p>",
+      "markdown": "1\\. not a list"
+    },
+    {
+      "html": "<p># not a heading</p>",
+      "markdown": "\\# not a heading"
+    },
+    {
+      "html": "<p>- not a bullet</p>",
+      "markdown": "\\- not a bullet"
+    },
+    {
+      "html": "<table><tr><td colspan=\"3\">wide</td></tr><tr><td>1</td><td>2</td><td>3</td></tr></table>",
+      "markdown": "|     |     |     |\n| --- | --- | --- |\n| wide |\n| 1   | 2   | 3   |"
+    },
+    {
+      "html": "<p>a  b</p>",
+      "markdown": "a  b"
+    },
+    {
+      "html": "<br>",
+      "markdown": ""
+    },
+    {
+      "html": "   ",
+      "markdown": ""
+    },
+    {
+      "html": "<div></div>",
+      "markdown": ""
+    },
+    {
+      "html": "<p>  </p>",
+      "markdown": ""
+    },
+    {
+      "html": "<td>orphan cell</td>",
+      "markdown": "orphan cell"
+    },
+    {
+      "html": "<li>orphan item</li>",
+      "markdown": "-   orphan item"
+    },
+    {
+      "html": "<table><tr><td rowspan=\"2\">r</td><td>c</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| r   | c   |"
+    },
+    {
+      "html": "<p>x<sup>2</sup></p>",
+      "markdown": "x2"
+    },
+    {
+      "html": "<p><abbr title=\"t\">ab</abbr></p>",
+      "markdown": "ab"
+    },
+    {
+      "html": "<nav><ul><li><a href=\"/a\">A</a></li><li><a href=\"/b\">B</a></li></ul></nav><main><h1>Article</h1><p>Intro <strong>bold</strong> and <a href=\"https://e.test/x?y=1\">link</a>.</p><p>More text with <code>inline()</code> call.</p><h2>Section</h2><ul><li>first</li><li>second<ul><li>deep</li></ul></li></ul><pre><code class=\"language-python\">def f():\n    return 1\n</code></pre><table><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody><tr><td>a</td><td>1</td></tr><tr><td>b</td><td>2</td></tr></tbody></table></main><footer><p>(c) 2026</p></footer>",
+      "markdown": "-   [A](/a)\n-   [B](/b)\n\n# Article\n\nIntro **bold** and [link](https://e.test/x?y=1).\n\nMore text with `inline()` call.\n\n## Section\n\n-   first\n-   second\n    -   deep\n\n```python\ndef f():\n    return 1\n```\n\n| Name | Value |\n| --- | --- |\n| a   | 1   |\n| b   | 2   |\n\n(c) 2026"
+    },
+    {
+      "html": "<article><p>Line one.<br>Line two.</p><hr><blockquote><p>Quote A</p><p>Quote B</p></blockquote><p>After <em>emphasis</em>.</p></article>",
+      "markdown": "Line one.  \nLine two.\n\n* * *\n\n> Quote A\n> \n> Quote B\n\nAfter _emphasis_."
+    },
+    {
+      "html": "<div class=\"content\"><div class=\"box\"><span>Label:</span> <span>Value</span></div><div class=\"box\"><span>Label2:</span> <span>Value2</span></div></div>",
+      "markdown": "Label: Value\n\nLabel2: Value2"
+    },
+    {
+      "html": "<p>Text with <a href=\"/x\"><strong>bold link</strong></a> and <a href=\"/y\"><code>code link</code></a>.</p>",
+      "markdown": "Text with [**bold link**](/x) and [`code link`](/y)."
+    },
+    {
+      "html": "<h2>FAQ</h2><dl><dt>Q1</dt><dd>A1</dd><dt>Q2</dt><dd>A2</dd></dl>",
+      "markdown": "## FAQ\n\nQ1\n\nA1\n\nQ2\n\nA2"
+    },
+    {
+      "html": "<ul><li><p>Para one</p><p>Para two</p></li><li>Plain</li></ul>",
+      "markdown": "-   Para one\n    \n    Para two\n    \n-   Plain"
+    },
+    {
+      "html": "<table><tr><td>cell with <strong>bold</strong></td><td>cell with <a href=\"/l\">link</a></td></tr><tr><td>x</td><td>y</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| cell with **bold** | cell with [link](/l) |\n| x   | y   |"
+    },
+    {
+      "html": "<p>Price: <b>$10</b> &mdash; buy <a href=\"https://shop.test/?q=a&b=c\">now</a></p>",
+      "markdown": "Price: **$10** — buy [now](https://shop.test/?q=a&b=c)"
+    },
+    {
+      "html": "<div>\n  <h3>\n    Title\n  </h3>\n  <p>\n    Body\n  </p>\n</div>",
+      "markdown": "### Title\n\nBody"
+    },
+    {
+      "html": "<ol><li><p>step one</p></li><li><p>step two</p><ol><li>sub</li></ol></li></ol>",
+      "markdown": "1.  step one\n    \n2.  step two\n    \n    1.  sub"
+    },
+    {
+      "html": "<p><em>a</em><em>b</em> <strong>c</strong><strong>d</strong></p>",
+      "markdown": "_a__b_ **c****d**"
+    },
+    {
+      "html": "<p>see <a href=\"#frag\">section</a> and <a href=\"mailto:x@y.test\">mail</a></p>",
+      "markdown": "see [section](#frag) and [mail](mailto:x@y.test)"
+    },
+    {
+      "html": "<pre><code class=\"language-unknown\">x</code></pre>",
+      "markdown": "```unknown\nx\n```"
+    },
+    {
+      "html": "<pre><code class=\"language-\">x</code></pre>",
+      "markdown": "```\nx\n```"
+    },
+    {
+      "html": "<div class=\"highlight-text-js\"><pre>let a = 1</pre></div>",
+      "markdown": "```js\nlet a = 1\n```"
+    },
+    {
+      "html": "<p>before</p><div hidden><p>hidden block</p></div><p>after</p>",
+      "markdown": "before\n\nafter"
+    },
+    {
+      "html": "<ul><li><input type=\"checkbox\" aria-checked=\"true\"> via aria</li></ul>",
+      "markdown": "-   [ ]  via aria"
+    },
+    {
+      "html": "<table><tr><td>a</td></tr><tr><td>b</td><td>c</td></tr></table>",
+      "markdown": "|     |     |\n| --- | --- |\n| a   |\n| b   | c   |"
+    },
+    {
+      "html": "<p>a&#10;b</p>",
+      "markdown": "a b"
+    },
+    {
+      "html": "<div>text <script>evil()</script> after</div>",
+      "markdown": "text  after"
+    },
+    {
+      "html": "<p>nested <a href=\"/1\">one <a href=\"/2\">two</a></a></p>",
+      "markdown": "nested [one](/1) [two](/2)"
+    },
+    {
+      "html": "<p><span style=\"display:none\">gone</span> kept</p>",
+      "markdown": " kept"
+    },
+    {
+      "html": "<p>tab\tseparated</p>",
+      "markdown": "tab separated"
+    },
+    {
+      "html": "<h5>  </h5>",
+      "markdown": ""
+    },
+    {
+      "html": "<table><thead><tr><th align=\"CENTER\">c</th></tr></thead><tbody><tr><td style=\"text-align: right\">r</td></tr></tbody></table>",
+      "markdown": "| c   |\n| :---: |\n| r   |"
+    },
+    {
+      "html": "<p>ends with backslash \\</p>",
+      "markdown": "ends with backslash \\\\"
+    },
+    {
+      "html": "<p>~~tilde~~ and `tick` and *star*</p>",
+      "markdown": "~~tilde~~ and \\`tick\\` and \\*star\\*"
+    },
+    {
+      "html": "<p>1. First</p><p>2. Second</p>",
+      "markdown": "1\\. First\n\n2\\. Second"
+    },
+    {
+      "html": "<p>&gt; quoted</p>",
+      "markdown": "\\> quoted"
+    },
+    {
+      "html": "<p>&#1;ctrl</p>",
+      "markdown": "\u0001ctrl"
+    }
+  ]
+}

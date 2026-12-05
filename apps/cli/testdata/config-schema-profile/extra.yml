@@ -1,0 +1,6 @@
+- id: included-title
+  name: '@deepseek-ai/dsh-session-title'
+- id: included-llm
+  name: '@deepseek-ai/dsh-session-title-first-prompt-llm'
+- id: included-unknown
+  name: '@deepseek-ai/dsh-no-such-package'

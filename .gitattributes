@@ -1,0 +1,6 @@
+# Byte-exact fixtures (DSH goldens, recorded traces, wire captures) must be
+# checked out unchanged on every OS: Windows runners default to
+# core.autocrlf=true, which rewrote them to CRLF and broke byte comparisons.
+testdata/** -text
+**/testdata/** -text
+*.golden -text

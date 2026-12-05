@@ -1,0 +1,19 @@
+Package: @PKG_ID@
+Version: @DEB_VERSION@
+Section: utils
+Priority: optional
+Architecture: @ARCH@
+Maintainer: ZeoKeel <dev@zeokeel.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: libc6 (>= 2.34), libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0
+Recommends: bubblewrap
+Homepage: https://github.com/zeokeel/zeokeel
+Description: Local-first AI workbench on the DeepSeek Harness UI and a Go host
+ ZeoKeel runs the DeepSeek Harness browser UI unchanged on a Go host that speaks
+ the same HTTP/WebSocket protocol and writes the same session, settings,
+ credentials and profile formats, under ~/.zeokeel.
+ .
+ The package installs the desktop shell (zeokeel-desktop), the server/browser
+ form (zeokeel web), a desktop entry with the zeokeel:// deep-link handler,
+ the icon set, and man pages. It sends no telemetry and talks to no update
+ service other than GitHub Releases.

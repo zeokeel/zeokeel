@@ -1,0 +1,13 @@
+{
+  "version": 3,
+  "record": [
+    1,
+    "two",
+    null,
+    true,
+    false,
+    {
+      "k": []
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+# ============================================================
+# ZeoKeel 仓库忽略规则
+# 原则：只有源码 / 测试夹具 / 文档 / 构建脚本入库；
+#       本机运行数据、构建产物、依赖、凭据一律不入库。
+# 改这个文件前先跑：git ls-files -ci --exclude-standard
+# （必须为空，否则说明有已跟踪文件被新规则排除）
+# ============================================================
+
+# ---------- 本地运行数据（含凭据，绝不可入库） ----------
+/.local/
+/.tmp/
+/.claude/
+/.zeokeel/
+/.dsh/
+
+# ---------- 凭据与密钥（任何形式都不入库） ----------
+*.env
+.env.*
+!**/.env.example
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+# 测试夹具里的内联假密钥走文本格式（json/golden），不放真实密钥文件
+
+# ---------- 依赖 ----------
+/frontend/node_modules/
+/frontend/dist/*
+!/frontend/dist/.keep
+**/node_modules/
+# CUA 实验包把 zod 作为 vendored 依赖入库，保留
+!/packages/experimental/cua/lib/node_modules/
+
+# ---------- 构建与打包产物 ----------
+/bin/
+/build/
+/dist/
+/cli
+/desktop
+*.test
+*.out
+/apps/desktop/*.syso
+*.AppImage
+*.dmg
+*.deb
+*.rpm
+*.msi
+*.exe
+*.tar.gz
+*.zip
+
+# ---------- 仓库内 Go 缓存 ----------
+/.gocache/
+/.gomod/
+
+# ---------- 日志与临时文件 ----------
+*.log
+/*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+.DS_Store
+Thumbs.db
+
+# ---------- 编辑器 ----------
+.idea/
+.vscode/
+*.swp
+
+# ---------- Python 工具残留 ----------
+__pycache__/
+*.pyc
+.coverage
+coverage.out

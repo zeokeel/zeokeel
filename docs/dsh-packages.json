@@ -1,0 +1,3554 @@
+[
+  {
+    "dir": "apps/cli",
+    "name": "@deepseek-ai/dsh",
+    "client": false,
+    "host": false,
+    "private": false,
+    "hostLoc": 1082
+  },
+  {
+    "dir": "apps/desktop",
+    "name": "@deepseek-ai/dsh-desktop",
+    "client": false,
+    "host": false,
+    "private": true,
+    "hostLoc": 12840
+  },
+  {
+    "dir": "apps/desktop-host",
+    "name": "@deepseek-ai/dsh-desktop-host",
+    "client": false,
+    "host": true,
+    "private": true,
+    "hostLoc": 946
+  },
+  {
+    "dir": "apps/desktop-publisher",
+    "name": "@deepseek-ai/dsh-desktop-publisher",
+    "client": false,
+    "host": false,
+    "private": true,
+    "hostLoc": 1772
+  },
+  {
+    "dir": "apps/plugin-market-generator",
+    "name": "@deepseek-ai/dsh-plugin-market-generator",
+    "client": false,
+    "host": false,
+    "private": true,
+    "hostLoc": 1453
+  },
+  {
+    "dir": "apps/web",
+    "name": "@deepseek-ai/dsh-web-frontend",
+    "client": false,
+    "host": false,
+    "private": false,
+    "hostLoc": 66
+  },
+  {
+    "dir": "packages/account/deepseek-account",
+    "name": "@deepseek-ai/dsh-deepseek-account",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1575
+  },
+  {
+    "dir": "packages/account/deepseek-auth",
+    "name": "@deepseek-ai/dsh-deepseek-auth",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 372
+  },
+  {
+    "dir": "packages/acp/acp",
+    "name": "@deepseek-ai/dsh-acp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1786
+  },
+  {
+    "dir": "packages/api/gateway",
+    "name": "@deepseek-ai/dsh-api-gateway",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 3055
+  },
+  {
+    "dir": "packages/api/job-controller",
+    "name": "@deepseek-ai/dsh-api-job-controller",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 468
+  },
+  {
+    "dir": "packages/api/remote-access",
+    "name": "@deepseek-ai/dsh-api-remote-access",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 573
+  },
+  {
+    "dir": "packages/api/remotes",
+    "name": "@deepseek-ai/dsh-api-remotes",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 249
+  },
+  {
+    "dir": "packages/api/session-controller",
+    "name": "@deepseek-ai/dsh-api-session-controller",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4804
+  },
+  {
+    "dir": "packages/api/settings-controller",
+    "name": "@deepseek-ai/dsh-api-settings-controller",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 461
+  },
+  {
+    "dir": "packages/api/terminal-controller",
+    "name": "@deepseek-ai/dsh-api-terminal-controller",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1632
+  },
+  {
+    "dir": "packages/api/workspace-controller",
+    "name": "@deepseek-ai/dsh-api-workspace-controller",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1176
+  },
+  {
+    "dir": "packages/api/workspace-files",
+    "name": "@deepseek-ai/dsh-api-workspace-files",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1132
+  },
+  {
+    "dir": "packages/attachment/attachment",
+    "name": "@deepseek-ai/dsh-attachment",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 717
+  },
+  {
+    "dir": "packages/attachment/attachment-local",
+    "name": "@deepseek-ai/dsh-attachment-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1622
+  },
+  {
+    "dir": "packages/boot/app-boot",
+    "name": "@deepseek-ai/dsh-app-boot",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5647
+  },
+  {
+    "dir": "packages/boot/cmdline",
+    "name": "@deepseek-ai/dsh-cmdline",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 239
+  },
+  {
+    "dir": "packages/boot/config-editor",
+    "name": "@deepseek-ai/dsh-config-editor",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 291
+  },
+  {
+    "dir": "packages/boot/hmr",
+    "name": "@deepseek-ai/dsh-hmr",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1747
+  },
+  {
+    "dir": "packages/boot/plugin-manager",
+    "name": "@deepseek-ai/dsh-plugin-manager",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4338
+  },
+  {
+    "dir": "packages/boot/plugin-market",
+    "name": "@deepseek-ai/dsh-plugin-market",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2061
+  },
+  {
+    "dir": "packages/browser-use/browser-use",
+    "name": "@deepseek-ai/dsh-browser-use",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 65
+  },
+  {
+    "dir": "packages/bundle/acp-app",
+    "name": "@deepseek-ai/dsh-acp-app",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 48
+  },
+  {
+    "dir": "packages/bundle/base",
+    "name": "@deepseek-ai/dsh-base",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/bundle/headless",
+    "name": "@deepseek-ai/dsh-headless",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 978
+  },
+  {
+    "dir": "packages/bundle/sdk-app",
+    "name": "@deepseek-ai/dsh-sdk-app",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 62
+  },
+  {
+    "dir": "packages/bundle/sdk-minimal",
+    "name": "@deepseek-ai/dsh-sdk-minimal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/bundle/web-app",
+    "name": "@deepseek-ai/dsh-web-app",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 428
+  },
+  {
+    "dir": "packages/client/config",
+    "name": "@deepseek-ai/dsh-client-config",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 54
+  },
+  {
+    "dir": "packages/client/connection",
+    "name": "@deepseek-ai/dsh-client-connection",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1350
+  },
+  {
+    "dir": "packages/client/file-upload",
+    "name": "@deepseek-ai/dsh-client-file-upload",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 489
+  },
+  {
+    "dir": "packages/client/hmr",
+    "name": "@deepseek-ai/dsh-client-hmr",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 273
+  },
+  {
+    "dir": "packages/client/locale",
+    "name": "@deepseek-ai/dsh-client-locale",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 499
+  },
+  {
+    "dir": "packages/client/modules",
+    "name": "@deepseek-ai/dsh-client-modules",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1749
+  },
+  {
+    "dir": "packages/client/product-analytics",
+    "name": "@deepseek-ai/dsh-client-product-analytics",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 432
+  },
+  {
+    "dir": "packages/client/remote-connection",
+    "name": "@deepseek-ai/dsh-client-remote-connection",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 2020
+  },
+  {
+    "dir": "packages/client/resources",
+    "name": "@deepseek-ai/dsh-client-resources",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/script-realm",
+    "name": "@deepseek-ai/dsh-client-script-realm",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/client/script-realm-iframe",
+    "name": "@deepseek-ai/dsh-client-script-realm-iframe",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/shortcuts",
+    "name": "@deepseek-ai/dsh-client-shortcuts",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 562
+  },
+  {
+    "dir": "packages/client/store",
+    "name": "@deepseek-ai/dsh-client-store",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5
+  },
+  {
+    "dir": "packages/client/ui-account-notifications",
+    "name": "@deepseek-ai/dsh-client-ui-account-notifications",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 28
+  },
+  {
+    "dir": "packages/client/ui-action-cards",
+    "name": "@deepseek-ai/dsh-client-ui-action-cards",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-agent-preset",
+    "name": "@deepseek-ai/dsh-client-ui-agent-preset",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-agent-team",
+    "name": "@deepseek-ai/dsh-client-ui-agent-team",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-approval",
+    "name": "@deepseek-ai/dsh-client-ui-approval",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-attachment",
+    "name": "@deepseek-ai/dsh-client-ui-attachment",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-brand-official",
+    "name": "@deepseek-ai/dsh-client-ui-brand-official",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 7
+  },
+  {
+    "dir": "packages/client/ui-chat",
+    "name": "@deepseek-ai/dsh-client-ui-chat",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 143
+  },
+  {
+    "dir": "packages/client/ui-commands",
+    "name": "@deepseek-ai/dsh-client-ui-commands",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-connector-account",
+    "name": "@deepseek-ai/dsh-client-ui-connector-account",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 327
+  },
+  {
+    "dir": "packages/client/ui-context-menu",
+    "name": "@deepseek-ai/dsh-client-ui-context-menu",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 28
+  },
+  {
+    "dir": "packages/client/ui-conversation",
+    "name": "@deepseek-ai/dsh-client-ui-conversation",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 73
+  },
+  {
+    "dir": "packages/client/ui-creation-recommendations",
+    "name": "@deepseek-ai/dsh-client-ui-creation-recommendations",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-deliverables",
+    "name": "@deepseek-ai/dsh-client-ui-deliverables",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 461
+  },
+  {
+    "dir": "packages/client/ui-directory-picker-browse",
+    "name": "@deepseek-ai/dsh-client-ui-directory-picker-browse",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-directory-picker-native",
+    "name": "@deepseek-ai/dsh-client-ui-directory-picker-native",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-dockkit",
+    "name": "@deepseek-ai/dsh-client-ui-dockkit",
+    "client": true,
+    "host": false,
+    "private": false,
+    "hostLoc": 0
+  },
+  {
+    "dir": "packages/client/ui-entry-customization",
+    "name": "@deepseek-ai/dsh-client-ui-entry-customization",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/client/ui-file-actions",
+    "name": "@deepseek-ai/dsh-client-ui-file-actions",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 49
+  },
+  {
+    "dir": "packages/client/ui-file-drag",
+    "name": "@deepseek-ai/dsh-client-ui-file-drag",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-goal",
+    "name": "@deepseek-ai/dsh-client-ui-goal",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-input-trigger",
+    "name": "@deepseek-ai/dsh-client-ui-input-trigger",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 581
+  },
+  {
+    "dir": "packages/client/ui-jobs",
+    "name": "@deepseek-ai/dsh-client-ui-jobs",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-layout",
+    "name": "@deepseek-ai/dsh-client-ui-layout",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-message-feedback",
+    "name": "@deepseek-ai/dsh-client-ui-message-feedback",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-model-selection",
+    "name": "@deepseek-ai/dsh-client-ui-model-selection",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-open-in-app",
+    "name": "@deepseek-ai/dsh-client-ui-open-in-app",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-permission-presets",
+    "name": "@deepseek-ai/dsh-client-ui-permission-presets",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-plan",
+    "name": "@deepseek-ai/dsh-client-ui-plan",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 11
+  },
+  {
+    "dir": "packages/client/ui-plugin-manager",
+    "name": "@deepseek-ai/dsh-client-ui-plugin-manager",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 86
+  },
+  {
+    "dir": "packages/client/ui-plugin-market",
+    "name": "@deepseek-ai/dsh-client-ui-plugin-market",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-plugin-recommendations",
+    "name": "@deepseek-ai/dsh-client-ui-plugin-recommendations",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-primitives",
+    "name": "@deepseek-ai/dsh-client-ui-primitives",
+    "client": true,
+    "host": false,
+    "private": false,
+    "hostLoc": 0
+  },
+  {
+    "dir": "packages/client/ui-reference",
+    "name": "@deepseek-ai/dsh-client-ui-reference",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-renderer",
+    "name": "@deepseek-ai/dsh-client-ui-renderer",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-responsive",
+    "name": "@deepseek-ai/dsh-client-ui-responsive",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-schedule",
+    "name": "@deepseek-ai/dsh-client-ui-schedule",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 7
+  },
+  {
+    "dir": "packages/client/ui-secret-mask",
+    "name": "@deepseek-ai/dsh-client-ui-secret-mask",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-session",
+    "name": "@deepseek-ai/dsh-client-ui-session",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-session-panel",
+    "name": "@deepseek-ai/dsh-client-ui-session-panel",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-session-status",
+    "name": "@deepseek-ai/dsh-client-ui-session-status",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 241
+  },
+  {
+    "dir": "packages/client/ui-settings",
+    "name": "@deepseek-ai/dsh-client-ui-settings",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 44
+  },
+  {
+    "dir": "packages/client/ui-settings-account",
+    "name": "@deepseek-ai/dsh-client-ui-settings-account",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 115
+  },
+  {
+    "dir": "packages/client/ui-settings-agent-loop",
+    "name": "@deepseek-ai/dsh-client-ui-settings-agent-loop",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-settings-general",
+    "name": "@deepseek-ai/dsh-client-ui-settings-general",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 98
+  },
+  {
+    "dir": "packages/client/ui-settings-models",
+    "name": "@deepseek-ai/dsh-client-ui-settings-models",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 39
+  },
+  {
+    "dir": "packages/client/ui-settings-session-log",
+    "name": "@deepseek-ai/dsh-client-ui-settings-session-log",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-settings-shell",
+    "name": "@deepseek-ai/dsh-client-ui-settings-shell",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 10
+  },
+  {
+    "dir": "packages/client/ui-settings-subagent",
+    "name": "@deepseek-ai/dsh-client-ui-settings-subagent",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 11
+  },
+  {
+    "dir": "packages/client/ui-settings-web-search",
+    "name": "@deepseek-ai/dsh-client-ui-settings-web-search",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 11
+  },
+  {
+    "dir": "packages/client/ui-shortcuts",
+    "name": "@deepseek-ai/dsh-client-ui-shortcuts",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-sidebar",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-sidebar-browser",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar-browser",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 31
+  },
+  {
+    "dir": "packages/client/ui-sidebar-documentpreview",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 80
+  },
+  {
+    "dir": "packages/client/ui-sidebar-files",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar-files",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-sidebar-right",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar-right",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-sidebar-terminal",
+    "name": "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-skill",
+    "name": "@deepseek-ai/dsh-client-ui-skill",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-slots",
+    "name": "@deepseek-ai/dsh-client-ui-slots",
+    "client": true,
+    "host": false,
+    "private": false,
+    "hostLoc": 0
+  },
+  {
+    "dir": "packages/client/ui-subagent",
+    "name": "@deepseek-ai/dsh-client-ui-subagent",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/client/ui-theme",
+    "name": "@deepseek-ai/dsh-client-ui-theme",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 307
+  },
+  {
+    "dir": "packages/client/ui-tool",
+    "name": "@deepseek-ai/dsh-client-ui-tool",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-trajectory",
+    "name": "@deepseek-ai/dsh-client-ui-trajectory",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 141
+  },
+  {
+    "dir": "packages/client/ui-user-questions",
+    "name": "@deepseek-ai/dsh-client-ui-user-questions",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 11
+  },
+  {
+    "dir": "packages/client/ui-workflow-run",
+    "name": "@deepseek-ai/dsh-client-ui-workflow-run",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/client/ui-workspace",
+    "name": "@deepseek-ai/dsh-client-ui-workspace",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 27
+  },
+  {
+    "dir": "packages/client/web",
+    "name": "@deepseek-ai/dsh-client-web",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 905
+  },
+  {
+    "dir": "packages/compaction/command-compact",
+    "name": "@deepseek-ai/dsh-command-compact",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 109
+  },
+  {
+    "dir": "packages/compaction/compaction",
+    "name": "@deepseek-ai/dsh-compaction",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 505
+  },
+  {
+    "dir": "packages/compaction/compaction-basic",
+    "name": "@deepseek-ai/dsh-compaction-basic",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1806
+  },
+  {
+    "dir": "packages/compaction/compaction-image-offload",
+    "name": "@deepseek-ai/dsh-compaction-image-offload",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 197
+  },
+  {
+    "dir": "packages/compaction/compaction-tool-result-pruner",
+    "name": "@deepseek-ai/dsh-compaction-tool-result-pruner",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 303
+  },
+  {
+    "dir": "packages/computer-use/computer-use",
+    "name": "@deepseek-ai/dsh-computer-use",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 65
+  },
+  {
+    "dir": "packages/connector/cli-account",
+    "name": "@deepseek-ai/dsh-cli-account",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 886
+  },
+  {
+    "dir": "packages/connector/dingtalk",
+    "name": "@deepseek-ai/dsh-dingtalk",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1006
+  },
+  {
+    "dir": "packages/connector/feishu",
+    "name": "@deepseek-ai/dsh-feishu",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 981
+  },
+  {
+    "dir": "packages/connector/linear",
+    "name": "@deepseek-ai/dsh-linear",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 234
+  },
+  {
+    "dir": "packages/connector/notion",
+    "name": "@deepseek-ai/dsh-notion",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 232
+  },
+  {
+    "dir": "packages/connector/tencent-docs",
+    "name": "@deepseek-ai/dsh-tencent-docs",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 235
+  },
+  {
+    "dir": "packages/connector/tencent-meeting",
+    "name": "@deepseek-ai/dsh-tencent-meeting",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 663
+  },
+  {
+    "dir": "packages/connector/upstream-skills",
+    "name": "@deepseek-ai/dsh-upstream-skills",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 514
+  },
+  {
+    "dir": "packages/connector/wecom",
+    "name": "@deepseek-ai/dsh-wecom",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 609
+  },
+  {
+    "dir": "packages/context/agent-instructions",
+    "name": "@deepseek-ai/dsh-agent-instructions",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2114
+  },
+  {
+    "dir": "packages/context/file-reference",
+    "name": "@deepseek-ai/dsh-file-reference",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 112
+  },
+  {
+    "dir": "packages/context/file-reference-local",
+    "name": "@deepseek-ai/dsh-file-reference-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 523
+  },
+  {
+    "dir": "packages/context/harness-dev-context",
+    "name": "@deepseek-ai/dsh-harness-dev-context",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 173
+  },
+  {
+    "dir": "packages/context/session-reference",
+    "name": "@deepseek-ai/dsh-session-reference",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1012
+  },
+  {
+    "dir": "packages/context/time-context",
+    "name": "@deepseek-ai/dsh-time-context",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 359
+  },
+  {
+    "dir": "packages/context/tmux-context",
+    "name": "@deepseek-ai/dsh-tmux-context",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 272
+  },
+  {
+    "dir": "packages/core/agent",
+    "name": "@deepseek-ai/dsh-agent",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1831
+  },
+  {
+    "dir": "packages/core/agent-default-model",
+    "name": "@deepseek-ai/dsh-agent-default-model",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 98
+  },
+  {
+    "dir": "packages/core/agent-loop",
+    "name": "@deepseek-ai/dsh-agent-loop",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2130
+  },
+  {
+    "dir": "packages/core/agent-tool-presentation",
+    "name": "@deepseek-ai/dsh-agent-tool-presentation",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 54
+  },
+  {
+    "dir": "packages/core/scope",
+    "name": "@deepseek-ai/dsh-scope",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 471
+  },
+  {
+    "dir": "packages/core/session",
+    "name": "@deepseek-ai/dsh-session",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3776
+  },
+  {
+    "dir": "packages/core/system-prompt",
+    "name": "@deepseek-ai/dsh-system-prompt",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1133
+  },
+  {
+    "dir": "packages/core/tool-registry-native",
+    "name": "@deepseek-ai/dsh-tool-registry-native",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 20
+  },
+  {
+    "dir": "packages/core/tool-registry-ptc",
+    "name": "@deepseek-ai/dsh-tool-registry-ptc",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1733
+  },
+  {
+    "dir": "packages/core/tools",
+    "name": "@deepseek-ai/dsh-tools",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4455
+  },
+  {
+    "dir": "packages/credentials/authorization",
+    "name": "@deepseek-ai/dsh-authorization",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 541
+  },
+  {
+    "dir": "packages/credentials/credentials",
+    "name": "@deepseek-ai/dsh-credentials",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 485
+  },
+  {
+    "dir": "packages/credentials/credentials-local",
+    "name": "@deepseek-ai/dsh-credentials-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 930
+  },
+  {
+    "dir": "packages/deliverables/deliverable-file-references",
+    "name": "@deepseek-ai/dsh-deliverable-file-references",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 31
+  },
+  {
+    "dir": "packages/deliverables/tool-present",
+    "name": "@deepseek-ai/dsh-tool-present",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 127
+  },
+  {
+    "dir": "packages/deliverables/workspace-changes",
+    "name": "@deepseek-ai/dsh-workspace-changes",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1320
+  },
+  {
+    "dir": "packages/document/office-kit",
+    "name": "@deepseek-ai/dsh-office-kit",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1922
+  },
+  {
+    "dir": "packages/document/tool-document",
+    "name": "@deepseek-ai/dsh-tool-document",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 791
+  },
+  {
+    "dir": "packages/experimental/api-speech-to-text",
+    "name": "@deepseek-ai/dsh-experimental-api-speech-to-text",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 137
+  },
+  {
+    "dir": "packages/experimental/auto-review",
+    "name": "@deepseek-ai/dsh-experimental-auto-review",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 876
+  },
+  {
+    "dir": "packages/experimental/badge-skill-bundle",
+    "name": "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/browser-use-chrome-devtools-mcp",
+    "name": "@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 43
+  },
+  {
+    "dir": "packages/experimental/browser-use-playwright-mcp",
+    "name": "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 51
+  },
+  {
+    "dir": "packages/experimental/browser-use-runtime",
+    "name": "@deepseek-ai/dsh-experimental-browser-use-runtime",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 502
+  },
+  {
+    "dir": "packages/experimental/browser-use-stagehand-native",
+    "name": "@deepseek-ai/dsh-experimental-browser-use-stagehand-native",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 738
+  },
+  {
+    "dir": "packages/experimental/claude-code-mods",
+    "name": "@deepseek-ai/dsh-experimental-claude-code-mods",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3818
+  },
+  {
+    "dir": "packages/experimental/client-ui-claude-code-mods",
+    "name": "@deepseek-ai/dsh-experimental-client-ui-claude-code-mods",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/experimental/client-ui-connectors",
+    "name": "@deepseek-ai/dsh-client-ui-connectors",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 932
+  },
+  {
+    "dir": "packages/experimental/client-ui-cot-translation",
+    "name": "@deepseek-ai/dsh-experimental-client-ui-cot-translation",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 141
+  },
+  {
+    "dir": "packages/experimental/client-ui-forge",
+    "name": "@deepseek-ai/dsh-experimental-client-ui-forge",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 7230
+  },
+  {
+    "dir": "packages/experimental/client-ui-office-frame-forwarding",
+    "name": "@deepseek-ai/dsh-client-ui-office-frame-forwarding",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1131
+  },
+  {
+    "dir": "packages/experimental/client-ui-read-aloud",
+    "name": "@deepseek-ai/dsh-client-ui-read-aloud",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 3
+  },
+  {
+    "dir": "packages/experimental/client-ui-sidechat",
+    "name": "@deepseek-ai/dsh-client-ui-sidechat",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/experimental/client-ui-stats",
+    "name": "@deepseek-ai/dsh-experimental-client-ui-stats",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/experimental/client-ui-voice-input",
+    "name": "@deepseek-ai/dsh-experimental-client-ui-voice-input",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 3
+  },
+  {
+    "dir": "packages/experimental/computer-use-cua-driver-mcp",
+    "name": "@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 72
+  },
+  {
+    "dir": "packages/experimental/computer-use-cua-driver-native",
+    "name": "@deepseek-ai/dsh-experimental-computer-use-cua-driver-native",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 183
+  },
+  {
+    "dir": "packages/experimental/cot-translation-bundle",
+    "name": "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/cua",
+    "name": "@deepseek-ai/dsh-cua",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 3630
+  },
+  {
+    "dir": "packages/experimental/cua-bundle",
+    "name": "@deepseek-ai/dsh-cua-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/cua-macos",
+    "name": "@deepseek-ai/dsh-cua-macos",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 763
+  },
+  {
+    "dir": "packages/experimental/cua-mcp",
+    "name": "@deepseek-ai/dsh-cua-mcp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 586
+  },
+  {
+    "dir": "packages/experimental/cua-windows",
+    "name": "@deepseek-ai/dsh-cua-windows",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 774
+  },
+  {
+    "dir": "packages/experimental/deepseek-chat-import",
+    "name": "@deepseek-ai/dsh-deepseek-chat-import",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1959
+  },
+  {
+    "dir": "packages/experimental/environment",
+    "name": "@deepseek-ai/dsh-environment",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2145
+  },
+  {
+    "dir": "packages/experimental/environment-local",
+    "name": "@deepseek-ai/dsh-environment-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 91
+  },
+  {
+    "dir": "packages/experimental/environment-ssh",
+    "name": "@deepseek-ai/dsh-environment-ssh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 670
+  },
+  {
+    "dir": "packages/experimental/environment-ssh-config",
+    "name": "@deepseek-ai/dsh-environment-ssh-config",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 379
+  },
+  {
+    "dir": "packages/experimental/forge",
+    "name": "@deepseek-ai/dsh-experimental-forge",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2160
+  },
+  {
+    "dir": "packages/experimental/forge-bundle",
+    "name": "@deepseek-ai/dsh-experimental-forge-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/forge-github",
+    "name": "@deepseek-ai/dsh-experimental-forge-github",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3574
+  },
+  {
+    "dir": "packages/experimental/forge-gitlab",
+    "name": "@deepseek-ai/dsh-forge-gitlab",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3853
+  },
+  {
+    "dir": "packages/experimental/forge-session",
+    "name": "@deepseek-ai/dsh-experimental-forge-session",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1354
+  },
+  {
+    "dir": "packages/experimental/frame-forwarding",
+    "name": "@deepseek-ai/dsh-frame-forwarding",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1186
+  },
+  {
+    "dir": "packages/experimental/hook-protocol",
+    "name": "@deepseek-ai/dsh-hook-protocol",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 759
+  },
+  {
+    "dir": "packages/experimental/hooks-claude-code",
+    "name": "@deepseek-ai/dsh-hooks-claude-code",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 492
+  },
+  {
+    "dir": "packages/experimental/hooks-codex",
+    "name": "@deepseek-ai/dsh-hooks-codex",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 418
+  },
+  {
+    "dir": "packages/experimental/im",
+    "name": "@deepseek-ai/dsh-im",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 6876
+  },
+  {
+    "dir": "packages/experimental/im-bundle",
+    "name": "@deepseek-ai/dsh-im-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/im-session-commands",
+    "name": "@deepseek-ai/dsh-im-session-commands",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 600
+  },
+  {
+    "dir": "packages/experimental/inspector",
+    "name": "@deepseek-ai/dsh-experimental-inspector",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 12811
+  },
+  {
+    "dir": "packages/experimental/inspector-profile",
+    "name": "@deepseek-ai/dsh-experimental-inspector-profile",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3
+  },
+  {
+    "dir": "packages/experimental/liveshare",
+    "name": "@deepseek-ai/dsh-experimental-liveshare",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 13659
+  },
+  {
+    "dir": "packages/experimental/liveshare-protocol",
+    "name": "@deepseek-ai/dsh-experimental-liveshare-protocol",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1173
+  },
+  {
+    "dir": "packages/experimental/llm-mock",
+    "name": "@deepseek-ai/dsh-llm-mock",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 56
+  },
+  {
+    "dir": "packages/experimental/office-frame-forwarding-bundle",
+    "name": "@deepseek-ai/dsh-office-frame-forwarding-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/plugin-market-bundle",
+    "name": "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/ralph-bundle",
+    "name": "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/read-aloud",
+    "name": "@deepseek-ai/dsh-read-aloud",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 622
+  },
+  {
+    "dir": "packages/experimental/read-aloud-bundle",
+    "name": "@deepseek-ai/dsh-read-aloud-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/sandbox-policy-git",
+    "name": "@deepseek-ai/dsh-sandbox-policy-git",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 221
+  },
+  {
+    "dir": "packages/experimental/session-inspector",
+    "name": "@deepseek-ai/dsh-experimental-session-inspector",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/experimental/session-search",
+    "name": "@deepseek-ai/dsh-experimental-session-search",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/session-title-all-prompts-llm",
+    "name": "@deepseek-ai/dsh-session-title-all-prompts-llm",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 175
+  },
+  {
+    "dir": "packages/experimental/session-titles-bundle",
+    "name": "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/skill-badge",
+    "name": "@deepseek-ai/dsh-skill-badge",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 60
+  },
+  {
+    "dir": "packages/experimental/speech-to-text",
+    "name": "@deepseek-ai/dsh-experimental-speech-to-text",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 468
+  },
+  {
+    "dir": "packages/experimental/speech-to-text-deepseek",
+    "name": "@deepseek-ai/dsh-speech-to-text-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 372
+  },
+  {
+    "dir": "packages/experimental/speech-to-text-sensevoice",
+    "name": "@deepseek-ai/dsh-experimental-speech-to-text-sensevoice",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 922
+  },
+  {
+    "dir": "packages/experimental/subagent-oar",
+    "name": "@deepseek-ai/dsh-experimental-subagent-oar",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 456
+  },
+  {
+    "dir": "packages/experimental/terminal-bundle",
+    "name": "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/terminal-panel",
+    "name": "@deepseek-ai/dsh-terminal-panel",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 755
+  },
+  {
+    "dir": "packages/experimental/text-to-speech",
+    "name": "@deepseek-ai/dsh-text-to-speech",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 337
+  },
+  {
+    "dir": "packages/experimental/text-to-speech-deepseek",
+    "name": "@deepseek-ai/dsh-text-to-speech-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 337
+  },
+  {
+    "dir": "packages/experimental/timeline",
+    "name": "@deepseek-ai/dsh-timeline",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4706
+  },
+  {
+    "dir": "packages/experimental/tool-ralph",
+    "name": "@deepseek-ai/dsh-tool-ralph",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 525
+  },
+  {
+    "dir": "packages/experimental/tool-session-query",
+    "name": "@deepseek-ai/dsh-tool-session-query",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1414
+  },
+  {
+    "dir": "packages/experimental/tool-subagent-oar",
+    "name": "@deepseek-ai/dsh-experimental-tool-subagent-oar",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 103
+  },
+  {
+    "dir": "packages/experimental/tool-terminal",
+    "name": "@deepseek-ai/dsh-tool-terminal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 623
+  },
+  {
+    "dir": "packages/experimental/tool-worktree",
+    "name": "@deepseek-ai/dsh-experimental-tool-worktree",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 86
+  },
+  {
+    "dir": "packages/experimental/translator",
+    "name": "@deepseek-ai/dsh-experimental-translator",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 825
+  },
+  {
+    "dir": "packages/experimental/voice-input-bundle",
+    "name": "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2
+  },
+  {
+    "dir": "packages/experimental/webhook",
+    "name": "@deepseek-ai/dsh-webhook",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 457
+  },
+  {
+    "dir": "packages/experimental/webhook-github",
+    "name": "@deepseek-ai/dsh-webhook-github",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 286
+  },
+  {
+    "dir": "packages/experimental/webworker-packer",
+    "name": "@deepseek-ai/dsh-experimental-webworker-packer",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1452
+  },
+  {
+    "dir": "packages/experimental/webworker-runtime",
+    "name": "@deepseek-ai/dsh-experimental-webworker-runtime",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 13659
+  },
+  {
+    "dir": "packages/experimental/worktree",
+    "name": "@deepseek-ai/dsh-experimental-worktree",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1445
+  },
+  {
+    "dir": "packages/extensions/cordis-client-runner",
+    "name": "@deepseek-ai/dsh-cordis-client-runner",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/extensions/cordis-host-runner",
+    "name": "@deepseek-ai/dsh-cordis-host-runner",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 16990
+  },
+  {
+    "dir": "packages/extensions/creation-recommendations",
+    "name": "@deepseek-ai/dsh-creation-recommendations",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 543
+  },
+  {
+    "dir": "packages/extensions/plugin-recommendations",
+    "name": "@deepseek-ai/dsh-plugin-recommendations",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 453
+  },
+  {
+    "dir": "packages/extensions/tool-cordis",
+    "name": "@deepseek-ai/dsh-tool-cordis",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 72
+  },
+  {
+    "dir": "packages/extensions/ui-cordis",
+    "name": "@deepseek-ai/dsh-client-ui-cordis",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 9
+  },
+  {
+    "dir": "packages/feedback/command-feedback",
+    "name": "@deepseek-ai/dsh-command-feedback",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 197
+  },
+  {
+    "dir": "packages/feedback/message-feedback",
+    "name": "@deepseek-ai/dsh-message-feedback",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 490
+  },
+  {
+    "dir": "packages/fs/fs",
+    "name": "@deepseek-ai/dsh-fs",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 685
+  },
+  {
+    "dir": "packages/fs/fs-local",
+    "name": "@deepseek-ai/dsh-fs-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1424
+  },
+  {
+    "dir": "packages/fs/fs-observation-policy",
+    "name": "@deepseek-ai/dsh-fs-observation-policy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 170
+  },
+  {
+    "dir": "packages/fs/fs-patch",
+    "name": "@deepseek-ai/dsh-fs-patch",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 350
+  },
+  {
+    "dir": "packages/fs/fs-sandbox",
+    "name": "@deepseek-ai/dsh-fs-sandbox",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 278
+  },
+  {
+    "dir": "packages/fs/tool-fs",
+    "name": "@deepseek-ai/dsh-tool-fs",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2462
+  },
+  {
+    "dir": "packages/fs/tool-fs-search",
+    "name": "@deepseek-ai/dsh-tool-fs-search",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1531
+  },
+  {
+    "dir": "packages/fs/tool-str-replace-editor",
+    "name": "@deepseek-ai/dsh-tool-str-replace-editor",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 537
+  },
+  {
+    "dir": "packages/goal/command-goal",
+    "name": "@deepseek-ai/dsh-command-goal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 200
+  },
+  {
+    "dir": "packages/goal/goal",
+    "name": "@deepseek-ai/dsh-goal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1309
+  },
+  {
+    "dir": "packages/goal/goal-round-driver",
+    "name": "@deepseek-ai/dsh-goal-round-driver",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 510
+  },
+  {
+    "dir": "packages/goal/tool-goal",
+    "name": "@deepseek-ai/dsh-tool-goal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 483
+  },
+  {
+    "dir": "packages/guard/repeat-tool-reminder",
+    "name": "@deepseek-ai/dsh-repeat-tool-reminder",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 245
+  },
+  {
+    "dir": "packages/guard/timeout-policy",
+    "name": "@deepseek-ai/dsh-tool-call-timeout-policy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 81
+  },
+  {
+    "dir": "packages/host/authentication-desktop",
+    "name": "@deepseek-ai/dsh-host-authentication-desktop",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 42
+  },
+  {
+    "dir": "packages/host/authentication-token",
+    "name": "@deepseek-ai/dsh-host-authentication-token",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 629
+  },
+  {
+    "dir": "packages/host/directory-picker",
+    "name": "@deepseek-ai/dsh-host-directory-picker",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 154
+  },
+  {
+    "dir": "packages/host/directory-picker-auto",
+    "name": "@deepseek-ai/dsh-host-directory-picker-auto",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 217
+  },
+  {
+    "dir": "packages/host/directory-picker-browse",
+    "name": "@deepseek-ai/dsh-host-directory-picker-browse",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 324
+  },
+  {
+    "dir": "packages/host/directory-picker-native",
+    "name": "@deepseek-ai/dsh-host-directory-picker-native",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 781
+  },
+  {
+    "dir": "packages/host/frontend-static",
+    "name": "@deepseek-ai/dsh-host-frontend-static",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 153
+  },
+  {
+    "dir": "packages/host/open-in-app",
+    "name": "@deepseek-ai/dsh-host-open-in-app",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1663
+  },
+  {
+    "dir": "packages/host/plugin-inventory",
+    "name": "@deepseek-ai/dsh-host-plugin-inventory",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 198
+  },
+  {
+    "dir": "packages/host/product-telemetry-otel",
+    "name": "@deepseek-ai/dsh-host-product-telemetry-otel",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 121
+  },
+  {
+    "dir": "packages/host/webserver",
+    "name": "@deepseek-ai/dsh-host-webserver",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 991
+  },
+  {
+    "dir": "packages/identity/anonymous-user-id",
+    "name": "@deepseek-ai/dsh-anonymous-user-id",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 100
+  },
+  {
+    "dir": "packages/interaction/action-cards",
+    "name": "@deepseek-ai/dsh-action-cards",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 638
+  },
+  {
+    "dir": "packages/interaction/commands",
+    "name": "@deepseek-ai/dsh-commands",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 734
+  },
+  {
+    "dir": "packages/interaction/permission-presets",
+    "name": "@deepseek-ai/dsh-permission-presets",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 641
+  },
+  {
+    "dir": "packages/interaction/tool-ask-user",
+    "name": "@deepseek-ai/dsh-tool-ask-user",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 332
+  },
+  {
+    "dir": "packages/interaction/user-approval",
+    "name": "@deepseek-ai/dsh-user-approval",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 430
+  },
+  {
+    "dir": "packages/interaction/user-questions",
+    "name": "@deepseek-ai/dsh-user-questions",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 985
+  },
+  {
+    "dir": "packages/jobs/jobs",
+    "name": "@deepseek-ai/dsh-jobs",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 722
+  },
+  {
+    "dir": "packages/jobs/jobs-local",
+    "name": "@deepseek-ai/dsh-jobs-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1055
+  },
+  {
+    "dir": "packages/jobs/tool-jobs",
+    "name": "@deepseek-ai/dsh-tool-jobs",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 699
+  },
+  {
+    "dir": "packages/llm/deepseek-llm-api-extensions",
+    "name": "@deepseek-ai/dsh-deepseek-llm-api-extensions",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 308
+  },
+  {
+    "dir": "packages/llm/llm",
+    "name": "@deepseek-ai/dsh-llm",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4273
+  },
+  {
+    "dir": "packages/llm/llm-deepseek",
+    "name": "@deepseek-ai/dsh-llm-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3861
+  },
+  {
+    "dir": "packages/llm/llm-deepseek-account",
+    "name": "@deepseek-ai/dsh-llm-deepseek-account",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 272
+  },
+  {
+    "dir": "packages/llm/llm-deepseek-api-key",
+    "name": "@deepseek-ai/dsh-llm-deepseek-api-key",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 198
+  },
+  {
+    "dir": "packages/llm/llm-pi-ai",
+    "name": "@deepseek-ai/dsh-llm-pi-ai",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5052
+  },
+  {
+    "dir": "packages/llm/llm-retry",
+    "name": "@deepseek-ai/dsh-llm-retry",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 319
+  },
+  {
+    "dir": "packages/llm/plugin-package-inventory-deepseek",
+    "name": "@deepseek-ai/dsh-plugin-package-inventory-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 233
+  },
+  {
+    "dir": "packages/llm/token-meter",
+    "name": "@deepseek-ai/dsh-token-meter",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1627
+  },
+  {
+    "dir": "packages/lsp/lsp",
+    "name": "@deepseek-ai/dsh-lsp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 320
+  },
+  {
+    "dir": "packages/lsp/lsp-stdio",
+    "name": "@deepseek-ai/dsh-lsp-stdio",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1757
+  },
+  {
+    "dir": "packages/lsp/tool-lsp",
+    "name": "@deepseek-ai/dsh-tool-lsp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 439
+  },
+  {
+    "dir": "packages/mcp/mcp-account",
+    "name": "@deepseek-ai/dsh-mcp-account",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 559
+  },
+  {
+    "dir": "packages/mcp/mcp-client",
+    "name": "@deepseek-ai/dsh-mcp-client",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3630
+  },
+  {
+    "dir": "packages/mcp/mcp-manager",
+    "name": "@deepseek-ai/dsh-mcp-manager",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 854
+  },
+  {
+    "dir": "packages/mcp/mcp-resources",
+    "name": "@deepseek-ai/dsh-mcp-resources",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 224
+  },
+  {
+    "dir": "packages/plan/plan-mode",
+    "name": "@deepseek-ai/dsh-plan-mode",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 617
+  },
+  {
+    "dir": "packages/preset/agent-preset",
+    "name": "@deepseek-ai/dsh-agent-preset",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 30
+  },
+  {
+    "dir": "packages/preset/agent-preset-registry",
+    "name": "@deepseek-ai/dsh-agent-preset-registry",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1096
+  },
+  {
+    "dir": "packages/preset/agent-preset/skills/dsh-doc/templates/decoration",
+    "name": "@local/my-decoration",
+    "client": true,
+    "host": false,
+    "private": true,
+    "hostLoc": 0
+  },
+  {
+    "dir": "packages/preset/agent-preset/skills/dsh-doc/templates/mcp",
+    "name": "@local/demo-mcp",
+    "client": false,
+    "host": false,
+    "private": true,
+    "hostLoc": 0
+  },
+  {
+    "dir": "packages/preset/persona",
+    "name": "@deepseek-ai/dsh-persona",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 67
+  },
+  {
+    "dir": "packages/ptc-runtime/ptc-runtime",
+    "name": "@deepseek-ai/dsh-ptc-runtime",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 391
+  },
+  {
+    "dir": "packages/ptc-runtime/ptc-runtime-node",
+    "name": "@deepseek-ai/dsh-ptc-runtime-node",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4129
+  },
+  {
+    "dir": "packages/sandbox/sandbox",
+    "name": "@deepseek-ai/dsh-sandbox",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 760
+  },
+  {
+    "dir": "packages/sandbox/sandbox-local",
+    "name": "@deepseek-ai/dsh-sandbox-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 686
+  },
+  {
+    "dir": "packages/sandbox/sandbox-policy",
+    "name": "@deepseek-ai/dsh-sandbox-policy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 336
+  },
+  {
+    "dir": "packages/sandbox/sandbox-windows-acl",
+    "name": "@deepseek-ai/dsh-sandbox-windows-acl",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2194
+  },
+  {
+    "dir": "packages/schedule/schedule",
+    "name": "@deepseek-ai/dsh-schedule",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3791
+  },
+  {
+    "dir": "packages/schedule/tool-schedule",
+    "name": "@deepseek-ai/dsh-tool-schedule",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 492
+  },
+  {
+    "dir": "packages/sdk/client",
+    "name": "@deepseek-ai/dsh-sdk-client",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1438
+  },
+  {
+    "dir": "packages/sdk/protocol",
+    "name": "@deepseek-ai/dsh-sdk-protocol",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 577
+  },
+  {
+    "dir": "packages/sdk/server",
+    "name": "@deepseek-ai/dsh-sdk-jsonrpc-server",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1299
+  },
+  {
+    "dir": "packages/session-query/session-log-export",
+    "name": "@deepseek-ai/dsh-session-log-export",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 1326
+  },
+  {
+    "dir": "packages/session-query/session-query",
+    "name": "@deepseek-ai/dsh-session-query",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2285
+  },
+  {
+    "dir": "packages/session-query/session-query-sqlite",
+    "name": "@deepseek-ai/dsh-session-query-sqlite",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1782
+  },
+  {
+    "dir": "packages/session-query/tool-session-list",
+    "name": "@deepseek-ai/dsh-tool-session-list",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 223
+  },
+  {
+    "dir": "packages/session/message-quotes",
+    "name": "@deepseek-ai/dsh-message-quotes",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 4
+  },
+  {
+    "dir": "packages/session/session-checkpoint-policy",
+    "name": "@deepseek-ai/dsh-session-checkpoint-policy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 83
+  },
+  {
+    "dir": "packages/session/session-format",
+    "name": "@deepseek-ai/dsh-session-format",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 945
+  },
+  {
+    "dir": "packages/session/session-format-catalog",
+    "name": "@deepseek-ai/dsh-session-format-catalog",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 150
+  },
+  {
+    "dir": "packages/session/session-format-v0-to-v1",
+    "name": "@deepseek-ai/dsh-session-format-v0-to-v1",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2879
+  },
+  {
+    "dir": "packages/session/session-format-v1-to-v2",
+    "name": "@deepseek-ai/dsh-session-format-v1-to-v2",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1256
+  },
+  {
+    "dir": "packages/session/session-format-v2-to-v3",
+    "name": "@deepseek-ai/dsh-session-format-v2-to-v3",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 815
+  },
+  {
+    "dir": "packages/session/session-format-v3-to-v4",
+    "name": "@deepseek-ai/dsh-session-format-v3-to-v4",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1717
+  },
+  {
+    "dir": "packages/session/session-log-deepseek",
+    "name": "@deepseek-ai/dsh-session-log-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 417
+  },
+  {
+    "dir": "packages/session/session-persistence",
+    "name": "@deepseek-ai/dsh-session-persistence",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 659
+  },
+  {
+    "dir": "packages/session/session-persistence-jsonl",
+    "name": "@deepseek-ai/dsh-session-persistence-jsonl",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5218
+  },
+  {
+    "dir": "packages/session/session-persistence-sqlite",
+    "name": "@deepseek-ai/dsh-session-persistence-sqlite",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3788
+  },
+  {
+    "dir": "packages/session/session-projection",
+    "name": "@deepseek-ai/dsh-session-projection",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1031
+  },
+  {
+    "dir": "packages/session/session-projection-cache",
+    "name": "@deepseek-ai/dsh-session-projection-cache",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 579
+  },
+  {
+    "dir": "packages/session/session-stats",
+    "name": "@deepseek-ai/dsh-session-stats",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 299
+  },
+  {
+    "dir": "packages/session/session-telemetry",
+    "name": "@deepseek-ai/dsh-session-telemetry",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 479
+  },
+  {
+    "dir": "packages/session/session-telemetry-otel",
+    "name": "@deepseek-ai/dsh-session-telemetry-otel",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 661
+  },
+  {
+    "dir": "packages/session/session-title",
+    "name": "@deepseek-ai/dsh-session-title",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1025
+  },
+  {
+    "dir": "packages/session/session-title-first-prompt-llm",
+    "name": "@deepseek-ai/dsh-session-title-first-prompt-llm",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 166
+  },
+  {
+    "dir": "packages/session/session-title-llm",
+    "name": "@deepseek-ai/dsh-session-title-llm",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 291
+  },
+  {
+    "dir": "packages/session/session-turn-outline",
+    "name": "@deepseek-ai/dsh-session-turn-outline",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 229
+  },
+  {
+    "dir": "packages/session/tool-session-control",
+    "name": "@deepseek-ai/dsh-tool-session-control",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 130
+  },
+  {
+    "dir": "packages/session/working-directory",
+    "name": "@deepseek-ai/dsh-working-directory",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 319
+  },
+  {
+    "dir": "packages/settings/settings",
+    "name": "@deepseek-ai/dsh-settings",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 704
+  },
+  {
+    "dir": "packages/shared-texture/shared-texture",
+    "name": "@deepseek-ai/dsh-shared-texture",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 146
+  },
+  {
+    "dir": "packages/shell/bash-local",
+    "name": "@deepseek-ai/dsh-bash-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 404
+  },
+  {
+    "dir": "packages/shell/bash-sandbox",
+    "name": "@deepseek-ai/dsh-bash-sandbox",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 206
+  },
+  {
+    "dir": "packages/shell/pwsh-local",
+    "name": "@deepseek-ai/dsh-pwsh-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 528
+  },
+  {
+    "dir": "packages/shell/pwsh-sandbox",
+    "name": "@deepseek-ai/dsh-pwsh-sandbox",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 320
+  },
+  {
+    "dir": "packages/shell/shell",
+    "name": "@deepseek-ai/dsh-shell",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 377
+  },
+  {
+    "dir": "packages/shell/shell-env",
+    "name": "@deepseek-ai/dsh-shell-env",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 255
+  },
+  {
+    "dir": "packages/shell/tool-bash",
+    "name": "@deepseek-ai/dsh-tool-bash",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 872
+  },
+  {
+    "dir": "packages/shell/tool-bash-persistent",
+    "name": "@deepseek-ai/dsh-tool-bash-persistent",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 488
+  },
+  {
+    "dir": "packages/shell/tool-pwsh",
+    "name": "@deepseek-ai/dsh-tool-pwsh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 946
+  },
+  {
+    "dir": "packages/shell/tool-pwsh-persistent",
+    "name": "@deepseek-ai/dsh-tool-pwsh-persistent",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 500
+  },
+  {
+    "dir": "packages/skill/skill",
+    "name": "@deepseek-ai/dsh-skill",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 902
+  },
+  {
+    "dir": "packages/skill/skill-filesystem",
+    "name": "@deepseek-ai/dsh-skill-filesystem",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1064
+  },
+  {
+    "dir": "packages/skill/skill-office",
+    "name": "@deepseek-ai/dsh-skill-office",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 139
+  },
+  {
+    "dir": "packages/skill/tool-skill",
+    "name": "@deepseek-ai/dsh-tool-skill",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 453
+  },
+  {
+    "dir": "packages/skill/tool-workspace-dependencies",
+    "name": "@deepseek-ai/dsh-tool-workspace-dependencies",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 388
+  },
+  {
+    "dir": "packages/spill/spill",
+    "name": "@deepseek-ai/dsh-spill",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 138
+  },
+  {
+    "dir": "packages/spill/spill-local",
+    "name": "@deepseek-ai/dsh-spill-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 727
+  },
+  {
+    "dir": "packages/spill/spill-policy",
+    "name": "@deepseek-ai/dsh-spill-policy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 346
+  },
+  {
+    "dir": "packages/ssh/fs-ssh",
+    "name": "@deepseek-ai/dsh-fs-ssh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 136
+  },
+  {
+    "dir": "packages/ssh/sandbox-ssh",
+    "name": "@deepseek-ai/dsh-sandbox-ssh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 33
+  },
+  {
+    "dir": "packages/ssh/ssh",
+    "name": "@deepseek-ai/dsh-ssh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1527
+  },
+  {
+    "dir": "packages/ssh/ssh-helper-runtime",
+    "name": "@deepseek-ai/dsh-ssh-helper-runtime",
+    "client": false,
+    "host": true,
+    "private": true,
+    "hostLoc": 39
+  },
+  {
+    "dir": "packages/ssh/subprocess-ssh",
+    "name": "@deepseek-ai/dsh-subprocess-ssh",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 345
+  },
+  {
+    "dir": "packages/storage/storage",
+    "name": "@deepseek-ai/dsh-storage",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 364
+  },
+  {
+    "dir": "packages/storage/storage-domain",
+    "name": "@deepseek-ai/dsh-storage-domain",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 910
+  },
+  {
+    "dir": "packages/storage/storage-json",
+    "name": "@deepseek-ai/dsh-storage-json",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 844
+  },
+  {
+    "dir": "packages/storage/storage-sqlite",
+    "name": "@deepseek-ai/dsh-storage-sqlite",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 516
+  },
+  {
+    "dir": "packages/subagent/subagent",
+    "name": "@deepseek-ai/dsh-subagent",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5539
+  },
+  {
+    "dir": "packages/subagent/subagent-acp",
+    "name": "@deepseek-ai/dsh-subagent-acp",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 747
+  },
+  {
+    "dir": "packages/subagent/subagent-claude-code",
+    "name": "@deepseek-ai/dsh-subagent-claude-code",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 893
+  },
+  {
+    "dir": "packages/subagent/subagent-codex",
+    "name": "@deepseek-ai/dsh-subagent-codex",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1277
+  },
+  {
+    "dir": "packages/subagent/subagent-dsh-sdk",
+    "name": "@deepseek-ai/dsh-subagent-dsh-sdk",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 561
+  },
+  {
+    "dir": "packages/subagent/subagent-fork-in-process",
+    "name": "@deepseek-ai/dsh-subagent-fork-in-process",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 83
+  },
+  {
+    "dir": "packages/subagent/subagent-spawn-in-process",
+    "name": "@deepseek-ai/dsh-subagent-spawn-in-process",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 59
+  },
+  {
+    "dir": "packages/subagent/tool-subagent",
+    "name": "@deepseek-ai/dsh-tool-subagent",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 910
+  },
+  {
+    "dir": "packages/subagent/tool-subagent-control",
+    "name": "@deepseek-ai/dsh-tool-subagent-control",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 388
+  },
+  {
+    "dir": "packages/subprocess/subprocess",
+    "name": "@deepseek-ai/dsh-subprocess",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 576
+  },
+  {
+    "dir": "packages/subprocess/subprocess-local",
+    "name": "@deepseek-ai/dsh-subprocess-local",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 5139
+  },
+  {
+    "dir": "packages/subprocess/win32-process",
+    "name": "@deepseek-ai/dsh-win32-process",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1195
+  },
+  {
+    "dir": "packages/team/agent-team",
+    "name": "@deepseek-ai/dsh-agent-team",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1115
+  },
+  {
+    "dir": "packages/team/tool-agent-team",
+    "name": "@deepseek-ai/dsh-tool-agent-team",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 258
+  },
+  {
+    "dir": "packages/telemetry/otel",
+    "name": "@deepseek-ai/dsh-otel",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 553
+  },
+  {
+    "dir": "packages/terminal/terminal",
+    "name": "@deepseek-ai/dsh-terminal",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 694
+  },
+  {
+    "dir": "packages/terminal/terminal-bash",
+    "name": "@deepseek-ai/dsh-terminal-bash",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1369
+  },
+  {
+    "dir": "packages/test-support/agent-loop-testkit",
+    "name": "@deepseek-ai/dsh-agent-loop-testkit",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 211
+  },
+  {
+    "dir": "packages/test-support/client-runtime",
+    "name": "@deepseek-ai/dsh-client-test-runtime",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3303
+  },
+  {
+    "dir": "packages/test-support/llm-mock-server",
+    "name": "@deepseek-ai/dsh-llm-mock-server",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1018
+  },
+  {
+    "dir": "packages/test-support/llm-replay",
+    "name": "@deepseek-ai/dsh-llm-replay",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1212
+  },
+  {
+    "dir": "packages/test-support/loader-smoke",
+    "name": "@deepseek-ai/dsh-loader-smoke",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 375
+  },
+  {
+    "dir": "packages/test-support/remote-mock",
+    "name": "@deepseek-ai/dsh-remote-mock",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 929
+  },
+  {
+    "dir": "packages/test-support/session-snapshot",
+    "name": "@deepseek-ai/dsh-session-snapshot",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4825
+  },
+  {
+    "dir": "packages/test-support/tool-testkit",
+    "name": "@deepseek-ai/dsh-tool-testkit",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 141
+  },
+  {
+    "dir": "packages/todo/tool-todo",
+    "name": "@deepseek-ai/dsh-tool-todo",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 493
+  },
+  {
+    "dir": "packages/typert/generator",
+    "name": "@deepseek-ai/dsh-typert-generator",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 7602
+  },
+  {
+    "dir": "packages/typert/loader",
+    "name": "@deepseek-ai/dsh-typert-loader",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 507
+  },
+  {
+    "dir": "packages/typert/protocol",
+    "name": "@deepseek-ai/dsh-typert-protocol",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1805
+  },
+  {
+    "dir": "packages/typert/registry",
+    "name": "@deepseek-ai/dsh-typert-registry",
+    "client": true,
+    "host": true,
+    "private": false,
+    "hostLoc": 962
+  },
+  {
+    "dir": "packages/util/atomic-write",
+    "name": "@deepseek-ai/dsh-atomic-write",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 293
+  },
+  {
+    "dir": "packages/util/brand",
+    "name": "@deepseek-ai/dsh-brand",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 39
+  },
+  {
+    "dir": "packages/util/chunked-list",
+    "name": "@deepseek-ai/dsh-chunked-list",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 58
+  },
+  {
+    "dir": "packages/util/code-language",
+    "name": "@deepseek-ai/dsh-util-code-language",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 233
+  },
+  {
+    "dir": "packages/util/crypto",
+    "name": "@deepseek-ai/dsh-util-crypto",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 41
+  },
+  {
+    "dir": "packages/util/deque",
+    "name": "@deepseek-ai/dsh-deque",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 95
+  },
+  {
+    "dir": "packages/util/error",
+    "name": "@deepseek-ai/dsh-error",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 22
+  },
+  {
+    "dir": "packages/util/file-drag",
+    "name": "@deepseek-ai/dsh-util-file-drag",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 76
+  },
+  {
+    "dir": "packages/util/home-paths",
+    "name": "@deepseek-ai/dsh-home-paths",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 238
+  },
+  {
+    "dir": "packages/util/http-proxy",
+    "name": "@deepseek-ai/dsh-http-proxy",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 737
+  },
+  {
+    "dir": "packages/util/launch-environment",
+    "name": "@deepseek-ai/dsh-launch-environment",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 137
+  },
+  {
+    "dir": "packages/util/lazy-require",
+    "name": "@deepseek-ai/dsh-lazy-require",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 24
+  },
+  {
+    "dir": "packages/util/native-command",
+    "name": "@deepseek-ai/dsh-native-command",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1052
+  },
+  {
+    "dir": "packages/util/official-bundles",
+    "name": "@deepseek-ai/dsh-official-bundles",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 308
+  },
+  {
+    "dir": "packages/util/output-retention",
+    "name": "@deepseek-ai/dsh-output-retention",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 460
+  },
+  {
+    "dir": "packages/util/package-manifest",
+    "name": "@deepseek-ai/dsh-package-manifest",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 185
+  },
+  {
+    "dir": "packages/util/plugin-detail",
+    "name": "@deepseek-ai/dsh-plugin-detail",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 485
+  },
+  {
+    "dir": "packages/util/plugin-market-index",
+    "name": "@deepseek-ai/dsh-plugin-market-index",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 535
+  },
+  {
+    "dir": "packages/util/ripgrep",
+    "name": "@deepseek-ai/dsh-util-ripgrep",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 109
+  },
+  {
+    "dir": "packages/util/text-search",
+    "name": "@deepseek-ai/dsh-util-text-search",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 301
+  },
+  {
+    "dir": "packages/util/time",
+    "name": "@deepseek-ai/dsh-util-time",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1708
+  },
+  {
+    "dir": "packages/util/timeout",
+    "name": "@deepseek-ai/dsh-timeout",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 212
+  },
+  {
+    "dir": "packages/util/values",
+    "name": "@deepseek-ai/dsh-util-values",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 975
+  },
+  {
+    "dir": "packages/util/workspace-path",
+    "name": "@deepseek-ai/dsh-util-workspace-path",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 232
+  },
+  {
+    "dir": "packages/web/tool-web",
+    "name": "@deepseek-ai/dsh-tool-web",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1139
+  },
+  {
+    "dir": "packages/web/web",
+    "name": "@deepseek-ai/dsh-web",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 545
+  },
+  {
+    "dir": "packages/web/web-deepseek-api",
+    "name": "@deepseek-ai/dsh-web-deepseek-api",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 943
+  },
+  {
+    "dir": "packages/web/web-fetch-http",
+    "name": "@deepseek-ai/dsh-web-fetch-http",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 601
+  },
+  {
+    "dir": "packages/web/web-search-deepseek",
+    "name": "@deepseek-ai/dsh-web-search-deepseek",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 740
+  },
+  {
+    "dir": "packages/workflow/tool-workflow",
+    "name": "@deepseek-ai/dsh-tool-workflow",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 621
+  },
+  {
+    "dir": "packages/workflow/workflow",
+    "name": "@deepseek-ai/dsh-workflow",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 397
+  },
+  {
+    "dir": "packages/workflow/workflow-ptc",
+    "name": "@deepseek-ai/dsh-workflow-ptc",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1355
+  },
+  {
+    "dir": "packages/workspace/workspace",
+    "name": "@deepseek-ai/dsh-workspace",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1475
+  },
+  {
+    "dir": "vendor/cordis",
+    "name": "@deepseek-ai/cordis",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 2865
+  },
+  {
+    "dir": "vendor/cosmokit",
+    "name": "@deepseek-ai/cosmokit",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 591
+  },
+  {
+    "dir": "vendor/element",
+    "name": "@deepseek-ai/cordis-element",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 434
+  },
+  {
+    "dir": "vendor/fetch-file",
+    "name": "@deepseek-ai/cordis-fetch-file",
+    "client": false,
+    "host": false,
+    "private": false,
+    "hostLoc": 89
+  },
+  {
+    "dir": "vendor/group",
+    "name": "@deepseek-ai/cordis-plugin-group",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 3
+  },
+  {
+    "dir": "vendor/hmr",
+    "name": "@deepseek-ai/cordis-plugin-hmr",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 464
+  },
+  {
+    "dir": "vendor/http",
+    "name": "@deepseek-ai/cordis-plugin-http",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 511
+  },
+  {
+    "dir": "vendor/im/adapter-lark",
+    "name": "@deepseek-ai/cordis-plugin-im-adapter-lark",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 11149
+  },
+  {
+    "dir": "vendor/im/adapter-qq",
+    "name": "@deepseek-ai/cordis-plugin-im-adapter-qq",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 4531
+  },
+  {
+    "dir": "vendor/im/core",
+    "name": "@deepseek-ai/cordis-plugin-im-core",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 6754
+  },
+  {
+    "dir": "vendor/im/element",
+    "name": "@deepseek-ai/satori-element",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1279
+  },
+  {
+    "dir": "vendor/im/markdown",
+    "name": "@deepseek-ai/cordis-plugin-im-markdown",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 500
+  },
+  {
+    "dir": "vendor/include",
+    "name": "@deepseek-ai/cordis-plugin-include",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1199
+  },
+  {
+    "dir": "vendor/loader",
+    "name": "@deepseek-ai/cordis-plugin-loader",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 1564
+  },
+  {
+    "dir": "vendor/logger-console",
+    "name": "@deepseek-ai/cordis-plugin-logger-console",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 145
+  },
+  {
+    "dir": "vendor/schemastery",
+    "name": "@deepseek-ai/schemastery",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 962
+  },
+  {
+    "dir": "vendor/timer",
+    "name": "@deepseek-ai/cordis-plugin-timer",
+    "client": false,
+    "host": true,
+    "private": false,
+    "hostLoc": 153
+  }
+]

@@ -1,0 +1,1263 @@
+{
+  "version": "0.2.3-alpha.3",
+  "launcher": [
+    {
+      "args": [
+        "--probe"
+      ],
+      "status": 0,
+      "stdout": "landlock: fully enforced\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "--probe",
+        "x"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: --probe takes no other arguments\n"
+    },
+    {
+      "args": [],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: missing `-- <argv>...` command\n"
+    },
+    {
+      "args": [
+        "--bogus"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: unknown argument: --bogus\n"
+    },
+    {
+      "args": [
+        "--ro"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: --ro requires a path\n"
+    },
+    {
+      "args": [
+        "--rw"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: --rw requires a path\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: missing `-- <argv>...` command\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: usage error: missing `-- <argv>...` command\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/nonexistent-dsh-golden",
+        "--",
+        "true"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: cannot open rule path: /nonexistent-dsh-golden: No such file or directory\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--",
+        "/nonexistent-dsh-golden-cmd"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: exec failed: No such file or directory\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--",
+        "nonexistent-dsh-golden-cmd"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: exec failed: No such file or directory\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--rw",
+        "/dev/null",
+        "--",
+        "sh",
+        "-c",
+        "echo out; echo err >&2; exit 7"
+      ],
+      "status": 7,
+      "stdout": "out\n",
+      "stderr": "err\n"
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--rw",
+        "/dev/null",
+        "--",
+        "sh",
+        "-c",
+        "echo hi > /dev/null && echo devnull-ok"
+      ],
+      "status": 0,
+      "stdout": "devnull-ok\n",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "--ro",
+        "/",
+        "--",
+        "sh",
+        "-c",
+        "exit 125"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "args": [
+        "--",
+        "true"
+      ],
+      "status": 125,
+      "stdout": "",
+      "stderr": "landlock-run: exec failed: Permission denied\n"
+    }
+  ],
+  "rungs": {
+    "bwrap": [
+      {
+        "name": "ro-write-denied",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > {ws}/denied.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {ws}/denied.txt: Read-only file system\n",
+        "exists": false
+      },
+      {
+        "name": "ro-read-ok",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "ls / > /dev/null && cat /etc/passwd > /dev/null && echo dev-ok"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "dev-ok\n",
+        "stderr": ""
+      },
+      {
+        "name": "ro-devshm-denied",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > /dev/shm/dsh-golden-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "",
+        "stderr": "",
+        "exists": false
+      },
+      {
+        "name": "ro-tmp-denied",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > /tmp/dsh-golden-ro-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: /tmp/dsh-golden-ro-{tag}: Read-only file system\n",
+        "exists": false
+      },
+      {
+        "name": "ww-write-inside",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--tmpfs",
+          "/tmp",
+          "--bind",
+          "{ws}",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "printf ok > {ws}/allowed.txt && cat {ws}/allowed.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "ok",
+        "stderr": "",
+        "exists": true
+      },
+      {
+        "name": "ww-mkdir-rm-inside",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--tmpfs",
+          "/tmp",
+          "--bind",
+          "{ws}",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "mkdir {ws}/d && touch {ws}/d/f && rm -r {ws}/d && echo cleaned"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "cleaned\n",
+        "stderr": ""
+      },
+      {
+        "name": "ww-write-outside",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--tmpfs",
+          "/tmp",
+          "--bind",
+          "{ws}",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > {out}/denied.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {out}/denied.txt: Read-only file system\n",
+        "exists": false
+      },
+      {
+        "name": "ww-extra-allowed",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--tmpfs",
+          "/tmp",
+          "--bind",
+          "{ws}",
+          "{ws}",
+          "--bind",
+          "{extra}",
+          "{extra}",
+          "--",
+          "bash",
+          "-c",
+          "printf allowed > {extra}/allowed.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "",
+        "stderr": "",
+        "exists": true
+      },
+      {
+        "name": "ro-extra-denied",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "printf denied > {extra}/read-only.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {extra}/read-only.txt: Read-only file system\n",
+        "exists": false
+      },
+      {
+        "name": "ww-tmp",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--tmpfs",
+          "/tmp",
+          "--bind",
+          "{ws}",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "printf tmp-ok > /tmp/dsh-golden-{tag} && cat /tmp/dsh-golden-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "tmp-ok",
+        "stderr": "",
+        "exists": false
+      },
+      {
+        "name": "exit-code",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "echo out; echo err >&2; exit 7"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 7,
+        "signal": null,
+        "stdout": "out\n",
+        "stderr": "err\n"
+      },
+      {
+        "name": "env-passthrough",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "printf %s \"$DSH_GOLDEN_MARK:$GOLDEN_SECRET_TOKEN\""
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "mark:tok",
+        "stderr": ""
+      },
+      {
+        "name": "net-namespace",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "readlink /proc/self/ns/net"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "net:[4026531840]\n",
+        "stderr": "",
+        "sameAsHost": true
+      },
+      {
+        "name": "pid-namespace",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "bash",
+          "-c",
+          "readlink /proc/self/ns/pid"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "pid:[4026532492]\n",
+        "stderr": "",
+        "sameAsHost": false
+      },
+      {
+        "name": "missing-command",
+        "argv": [
+          "bwrap",
+          "--ro-bind",
+          "/",
+          "/",
+          "--dev",
+          "/dev",
+          "--unshare-pid",
+          "--proc",
+          "/proc",
+          "--die-with-parent",
+          "--",
+          "nonexistent-dsh-golden-cmd"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "read-only file system"
+        ],
+        "runnerFailureRules": [
+          {
+            "fatalSignatures": [
+              "bwrap: "
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bwrap: execvp nonexistent-dsh-golden-cmd: No such file or directory\n"
+      }
+    ],
+    "landlock": [
+      {
+        "name": "ro-write-denied",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > {ws}/denied.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {ws}/denied.txt: Permission denied\n",
+        "exists": false
+      },
+      {
+        "name": "ro-read-ok",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "ls / > /dev/null && cat /etc/passwd > /dev/null && echo dev-ok"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "dev-ok\n",
+        "stderr": ""
+      },
+      {
+        "name": "ro-devshm-denied",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > /dev/shm/dsh-golden-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: /dev/shm/dsh-golden-{tag}: Permission denied\n",
+        "exists": false
+      },
+      {
+        "name": "ro-tmp-denied",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > /tmp/dsh-golden-ro-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: /tmp/dsh-golden-ro-{tag}: Permission denied\n",
+        "exists": false
+      },
+      {
+        "name": "ww-write-inside",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--rw",
+          "/tmp",
+          "--rw",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "printf ok > {ws}/allowed.txt && cat {ws}/allowed.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "ok",
+        "stderr": "",
+        "exists": true
+      },
+      {
+        "name": "ww-mkdir-rm-inside",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--rw",
+          "/tmp",
+          "--rw",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "mkdir {ws}/d && touch {ws}/d/f && rm -r {ws}/d && echo cleaned"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "cleaned\n",
+        "stderr": ""
+      },
+      {
+        "name": "ww-write-outside",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--rw",
+          "/tmp",
+          "--rw",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "echo hi > {out}/denied.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {out}/denied.txt: Permission denied\n",
+        "exists": false
+      },
+      {
+        "name": "ww-extra-allowed",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--rw",
+          "/tmp",
+          "--rw",
+          "{ws}",
+          "--rw",
+          "{extra}",
+          "--",
+          "bash",
+          "-c",
+          "printf allowed > {extra}/allowed.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "",
+        "stderr": "",
+        "exists": true
+      },
+      {
+        "name": "ro-extra-denied",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "printf denied > {extra}/read-only.txt"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 1,
+        "signal": null,
+        "stdout": "",
+        "stderr": "bash: line 1: {extra}/read-only.txt: Permission denied\n",
+        "exists": false
+      },
+      {
+        "name": "ww-tmp",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--rw",
+          "/tmp",
+          "--rw",
+          "{ws}",
+          "--",
+          "bash",
+          "-c",
+          "printf tmp-ok > /tmp/dsh-golden-{tag} && cat /tmp/dsh-golden-{tag}"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "tmp-ok",
+        "stderr": "",
+        "exists": true
+      },
+      {
+        "name": "exit-code",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "echo out; echo err >&2; exit 7"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 7,
+        "signal": null,
+        "stdout": "out\n",
+        "stderr": "err\n"
+      },
+      {
+        "name": "env-passthrough",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "printf %s \"$DSH_GOLDEN_MARK:$GOLDEN_SECRET_TOKEN\""
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "mark:tok",
+        "stderr": ""
+      },
+      {
+        "name": "net-namespace",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "readlink /proc/self/ns/net"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "net:[4026531840]\n",
+        "stderr": "",
+        "sameAsHost": true
+      },
+      {
+        "name": "pid-namespace",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "bash",
+          "-c",
+          "readlink /proc/self/ns/pid"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 0,
+        "signal": null,
+        "stdout": "pid:[4026531836]\n",
+        "stderr": "",
+        "sameAsHost": true
+      },
+      {
+        "name": "missing-command",
+        "argv": [
+          "{launcher}",
+          "--ro",
+          "/",
+          "--rw",
+          "/dev/null",
+          "--",
+          "nonexistent-dsh-golden-cmd"
+        ],
+        "enforcement": "full",
+        "denialSignatures": [
+          "permission denied"
+        ],
+        "runnerFailureRules": [
+          {
+            "allowedExitCodes": [
+              125
+            ],
+            "fatalSignatures": [
+              "landlock-run: "
+            ],
+            "informationalLines": [
+              "landlock-run: partial enforcement (older Landlock ABI)"
+            ]
+          }
+        ],
+        "status": 125,
+        "signal": null,
+        "stdout": "",
+        "stderr": "landlock-run: exec failed: No such file or directory\n"
+      }
+    ]
+  }
+}

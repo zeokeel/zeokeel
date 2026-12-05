@@ -1,0 +1,30 @@
+{
+ "records": {
+  "plain": {
+   "n": 1,
+   "s": "text"
+  },
+  "unicode": {
+   "text": "é中 😀   </script>",
+   "nested": [
+    1.5,
+    -2,
+    1e+21,
+    0.1,
+    null,
+    true
+   ]
+  },
+  "key with spaces/é": [
+   "a",
+   {
+    "b": 2
+   }
+  ],
+  "number": 9007199254740991
+ },
+ "global": {
+  "cursor": 42,
+  "label": "global"
+ }
+}

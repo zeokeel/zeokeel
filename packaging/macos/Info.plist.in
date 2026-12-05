@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Bundle skeleton for the macOS build of the Wails shell (apps/desktop).
+
+  Written by `make package-cross`, which substitutes the release version into
+  CFBundleShortVersionString / CFBundleVersion. The bundle is signed with
+  rcodesign and notarized over Apple's HTTP notary API, both on Linux (see
+  docs/RELEASE.md). The identifier and URL scheme are the runtime values in
+  apps/desktop/version.go (ApplicationID, Scheme).
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>ZeoKeel</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.zeokeel.ZeoKeel</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>ZeoKeel</string>
+	<key>CFBundleDisplayName</key>
+	<string>ZeoKeel</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@BUNDLE_VERSION@</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<true/>
+	<!-- Deep links: `zeokeel://open` focuses the running window (deeplink.go). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.zeokeel.ZeoKeel</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>zeokeel</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

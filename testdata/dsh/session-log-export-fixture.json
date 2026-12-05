@@ -1,0 +1,161 @@
+{
+  "description": "Shared fixture for tools/dshgolden/session-log-export.mjs and session-log-export's golden_test.go: one logical session log that exercises the export serializers.",
+  "sourcePath": "/home/user/project/sessions/session.v4.jsonl",
+  "header": {
+    "version": 4,
+    "id": "golden-session",
+    "createdAt": 1700000000000,
+    "cwd": "/home/user/project",
+    "isSeeded": false,
+    "delegationDepth": 0
+  },
+  "events": [
+    {
+      "type": "session/title",
+      "seq": 0,
+      "time": 1700000000100,
+      "data": { "title": "Golden export fixture", "messageSeqs": [], "source": { "kind": "fallback" } }
+    },
+    {
+      "type": "turn/start",
+      "seq": 1,
+      "time": 1700000000200,
+      "data": { "turn": 1 }
+    },
+    {
+      "type": "user/message",
+      "seq": 2,
+      "time": 1700000000300,
+      "data": {
+        "role": "user",
+        "id": "user-1",
+        "source": { "kind": "user" },
+        "content": [
+          { "type": "text", "text": "List the files, then summarise." },
+          {
+            "type": "image",
+            "attachment": {
+              "attachmentId": "img-1",
+              "mediaType": "image/png",
+              "bytes": 4,
+              "width": 2,
+              "height": 2
+            }
+          }
+        ]
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "step/start",
+      "seq": 3,
+      "time": 1700000000400,
+      "data": { "turn": 1, "step": 1 }
+    },
+    {
+      "type": "assistant/message",
+      "seq": 4,
+      "time": 1700000000500,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "role": "assistant",
+          "id": "assistant-1",
+          "source": { "kind": "model", "provider": "test", "model": "test" },
+          "content": [
+            { "type": "text", "text": "I will inspect the directory first." },
+            {
+              "type": "tool-call",
+              "id": "call-1",
+              "name": "bash",
+              "arguments": "{\"command\":\"ls -la\"}"
+            }
+          ]
+        },
+        "stream": []
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "tool/call",
+      "seq": 5,
+      "time": 1700000000600,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "callId": "call-1",
+        "name": "bash",
+        "arguments": "{\"command\":\"ls -la\"}"
+      }
+    },
+    {
+      "type": "tool/result",
+      "seq": 6,
+      "time": 1700000000700,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "role": "tool",
+          "id": "result-1",
+          "source": { "kind": "tool", "callId": "call-1" },
+          "toolCallId": "call-1",
+          "content": [
+            {
+              "type": "text",
+              "text": "total 8\ndrwxr-xr-x  2 user user 4096 README.md\n-rw-r--r--  1 user user   12 main.go"
+            }
+          ]
+        }
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "user/message",
+      "seq": 7,
+      "time": 1700000000800,
+      "data": {
+        "role": "user",
+        "id": "user-2",
+        "source": { "kind": "user" },
+        "content": [{ "type": "text", "text": "Also mention the license." }]
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "assistant/message",
+      "seq": 8,
+      "time": 1700000000900,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "role": "assistant",
+          "id": "assistant-2",
+          "source": { "kind": "model", "provider": "test", "model": "test" },
+          "content": [
+            {
+              "type": "text",
+              "text": "Two files:\n\n```text\nREADME.md\nmain.go\n```\n\nThe license is MIT."
+            }
+          ]
+        },
+        "stream": []
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "step/end",
+      "seq": 9,
+      "time": 1700000001000,
+      "data": { "turn": 1, "step": 1 }
+    },
+    {
+      "type": "turn/end",
+      "seq": 10,
+      "time": 1700000001100,
+      "data": { "turn": 1, "reason": { "kind": "completed" } }
+    }
+  ]
+}

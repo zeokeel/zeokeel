@@ -1,0 +1,28 @@
+{
+  "unit": {
+    "name": "workspace",
+    "version": 2
+  },
+  "global": {
+    "initialized": true,
+    "workspaceIds": [
+      "0b6f1f3e-2c4d-4e5f-8a9b-0c1d2e3f4a5b"
+    ],
+    "archivedSessionIds": [],
+    "pinnedSessionIds": [],
+    "defaultWorkspaceId": "0b6f1f3e-2c4d-4e5f-8a9b-0c1d2e3f4a5b"
+  },
+  "tables": {
+    "workspaces": {
+      "0b6f1f3e-2c4d-4e5f-8a9b-0c1d2e3f4a5b": {
+        "path": "/home/user/Documents/deepseek-harness/default-workspace",
+        "title": "default-workspace",
+        "sessionIds": [
+          "s1"
+        ],
+        "createdAt": "2026-12-02T14:55:01.346Z",
+        "updatedAt": "2026-12-02T14:57:12.004Z"
+      }
+    }
+  }
+}

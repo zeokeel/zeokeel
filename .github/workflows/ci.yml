@@ -1,0 +1,262 @@
+# ZeoKeel CI（HANDOFF.md §3「贯穿全程：沙箱与平台」、§7 D21/D22/D24）。
+#
+# 规则（所有者 2026-12-03 定）：
+# - **禁止 cgo**：产品代码一律 CGO_ENABLED=0 + `-tags purego` 构建与测试；唯一例外是
+#   `-race` 的插桩（Go 的竞态检测器需要链接 TSAN，仅测试期，产物仍为零 cgo）。
+# - **CI 只用 Linux runner**：macOS 与 Windows 用交叉编译 + 交叉 vet（GOOS=… CGO_ENABLED=0
+#   -tags purego）在 Linux 上验证；macOS 签名/公证同样在 Linux 上用 HTTP notary 工具完成。
+# - 安装真实 ripgrep、bubblewrap、Node：DSH 互通/golden 测试与 PTC 需要，缺依赖即失败
+#   （ZEOKEEL_REQUIRE_INTEROP=1），不许因环境缺失静默跳过。
+# - PARITY 受机器约束：tools/dshinv -check 必跑（标 done 却列未移植项、或有实现却没
+#   PARITY.md，即失败）。
+
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+  GOFLAGS: -p=1
+
+# push 不取消（文档提交紧跟代码提交时不要把真正跑代码的那次取消）；PR 只看 tip。
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # 哪些半边受影响。无可用 base（新分支、force-push、手动触发）时全跑，绝不静默跳过。
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.diff.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        name: Classify the diff
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          if [ "$EVENT" = "pull_request" ]; then base="$PR_BASE"; else base="$BEFORE"; fi
+          go=0
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "no usable base commit ($base): running every job"
+            go=1
+          else
+            changed=$(git diff --name-only "$base" HEAD)
+            printf '%s\n' "$changed" | sed 's/^/  /'
+            if printf '%s\n' "$changed" | grep -Eq '^(apps|cmd|internal|packages|third_party|tools)/|^go\.(mod|sum)$|^Makefile$|^\.github/|^frontend/'; then go=1; fi
+            if printf '%s\n' "$changed" | grep -Eq '^docs/'; then
+              # 只有文档改动：仍要校验 PARITY 与生成物一致。
+              go=1
+            fi
+          fi
+          echo "go=$go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+  static:
+    name: gofmt, build, vet, PARITY
+    needs: changes
+    if: needs.changes.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Frontend artifacts (locked DSH npm packages, embedded by go:embed)
+        run: make frontend
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l apps cmd internal packages third_party tools)
+          if [ -n "$unformatted" ]; then echo "::error::unformatted: $unformatted"; exit 1; fi
+      - name: Build (pure Go, no cgo)
+        run: go build -tags purego ./...
+      - name: Vet (linux, pure Go)
+        run: go vet -tags purego ./...
+      - name: Cross vet (darwin, windows) from Linux
+        run: |
+          GOOS=darwin go vet -tags purego ./...
+          GOOS=windows go vet -tags purego ./...
+      - name: PARITY consistency (D22)
+        run: go run ./tools/dshinv -check
+      - name: Generated PARITY.md is current
+        run: |
+          go run ./tools/dshinv
+          git diff --exit-code -- docs/PARITY.md \
+            || { echo "::error::docs/PARITY.md is stale: run go run ./tools/dshinv"; exit 1; }
+
+  test:
+    name: Test (pure Go)
+    needs: changes
+    if: needs.changes.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Install build and sandbox dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap ripgrep git poppler-utils
+          rg --version
+          bwrap --version
+          pdfinfo -v
+      - name: Frontend artifacts
+        run: make frontend
+      - name: Tests (non-root where possible, interop required)
+        env:
+          ZEOKEEL_REQUIRE_INTEROP: '1'
+          GOMEMLIMIT: 4GiB
+        run: |
+          # root 会让权限类测试（EACCES、只读目录）静默跳过；用非 root 用户跑一遍。
+          # runner 的 $HOME（/home/runner）对其他用户不可进入，所以把检出（含 make frontend
+          # 的产物）复制到 ci 用户自己的目录里跑，模块缓存与构建缓存也用它自己的。
+          sudo useradd -m -s /bin/bash ci || true
+          sudo rsync -a --delete "$GITHUB_WORKSPACE/" /home/ci/zeokeel/
+          sudo chown -R ci:ci /home/ci/zeokeel
+          # 只保留 ci 用户进得去的 PATH 目录：进不去的目录（/home/runner/...）会让
+          # execvp 把"找不到命令"报成 EACCES 而不是 ENOENT。
+          ci_path=$(printf '%s' "$PATH" | tr ':' '\n' | while read -r dir; do
+            [ -n "$dir" ] && sudo -u ci test -x "$dir" && printf '%s\n' "$dir"; done | paste -sd: -)
+          echo "ci PATH: $ci_path"
+          # sudo 继承 runner 的 umask 002，t.TempDir 会变成组可写，权限敏感的用例会如实拒绝；
+          # 用常规的 022。
+          sudo -u ci -H env \
+            PATH="$ci_path" \
+            HOME="/home/ci" \
+            GOCACHE="/home/ci/.cache/go-build" \
+            GOMODCACHE="/home/ci/go/pkg/mod" \
+            GOTOOLCHAIN=local \
+            CGO_ENABLED=0 \
+            ZEOKEEL_REQUIRE_INTEROP=1 \
+            GOMEMLIMIT=4GiB \
+            GOFLAGS=-p=1 \
+            bash -c 'umask 022 && cd /home/ci/zeokeel && go test -tags purego -count=1 -timeout 40m ./...'
+
+  race:
+    name: Race detector (test-only cgo) — ${{ matrix.shard.name }}
+    needs: changes
+    if: needs.changes.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: core
+            pattern: '^github.com/zeokeel/zeokeel/packages/core/'
+          - name: session-api
+            pattern: '^github.com/zeokeel/zeokeel/packages/(session|session-query|api)/'
+          - name: process
+            pattern: '^github.com/zeokeel/zeokeel/(packages/(terminal|sandbox|subprocess|shell|fs|ssh)/|apps/cli)'
+          - name: rest-1
+            pattern: ''
+            half: 0
+          - name: rest-2
+            pattern: ''
+            half: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+      - name: Install runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap ripgrep poppler-utils
+      - name: Frontend artifacts
+        run: make frontend
+      - name: Race
+        # -race 需要链接 TSAN，因此只在这个 job 打开 cgo（仅测试插桩，产物仍是零 cgo）。
+        # 五个分片并行；rest-1/rest-2 按序号奇偶平分其余三片都不匹配的包，保证全覆盖且不重复。
+        env:
+          CGO_ENABLED: "1"
+          HOME: /home/runner
+          GOMEMLIMIT: 4GiB
+          ZEOKEEL_REQUIRE_INTEROP: '1'
+          PATTERN: ${{ matrix.shard.pattern }}
+          HALF: ${{ matrix.shard.half }}
+        run: |
+          all='^github.com/zeokeel/zeokeel/(packages/(core|session|session-query|api|terminal|sandbox|subprocess|shell|fs|ssh)/|apps/cli)'
+          if [ -n "$PATTERN" ]; then
+            pkgs=$(go list ./... | grep -E "$PATTERN" || true)
+          else
+            pkgs=$(go list ./... | grep -v -E "$all" | awk -v h="$HALF" 'NR % 2 == h' || true)
+          fi
+          [ -n "$pkgs" ] || { echo "::error::shard matched no packages"; exit 1; }
+          echo "$pkgs" | wc -l
+          echo "$pkgs" | xargs go test -race -tags purego -count=1 -timeout 50m
+
+  cross:
+    name: Cross-compile release targets (from Linux)
+    needs: changes
+    if: needs.changes.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Cross-compile
+        run: |
+          # 所有发布目标都必须在 Linux 上零 cgo 编译通过。桌面壳（apps/desktop 的 GTK/WebKit
+          # 构建）不在 CI 里编：它需要 cgo，属于发布流程的桌面打包步骤（D24）。
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            goos="${target%/*}"; goarch="${target#*/}"
+            out="zeokeel-${goos}-${goarch}"
+            [ "$goos" = windows ] && out="${out}.exe"
+            GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
+              go build -tags purego -trimpath -o "/tmp/${out}" ./cmd/zeokeel
+          done
+
+  ci:
+    name: CI
+    if: always()
+    needs: [changes, static, test, race, cross]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verdict
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          for name, run in needs.items():
+              print(f"{name:<8} {run['result']}")
+          failed = {n: r["result"] for n, r in needs.items() if r["result"] not in ("success", "skipped")}
+          if failed:
+              print(f"::error::CI failed: {failed}")
+              sys.exit(1)
+          print("CI passed (a skipped job means the change cannot affect it)")
+          PY

@@ -1,0 +1,1217 @@
+{
+ "string": {
+  "json": {
+   "uid": 0,
+   "refs": {
+    "0": {
+     "type": "string",
+     "meta": {}
+    }
+   }
+  },
+  "string": "string",
+  "cases": [
+   {
+    "input": "x",
+    "output": "x"
+   },
+   {
+    "input": 1,
+    "error": "expected string but got 1"
+   },
+   {
+    "input": null,
+    "output": null
+   },
+   {
+    "input": "$undefined",
+    "output": "$undefined"
+   },
+   {
+    "input": {},
+    "error": "expected string but got [object Object]"
+   }
+  ]
+ },
+ "stringDefault": {
+  "json": {
+   "uid": 3,
+   "refs": {
+    "3": {
+     "type": "string",
+     "meta": {
+      "default": "a",
+      "description": "desc"
+     }
+    }
+   }
+  },
+  "string": "string",
+  "cases": [
+   {
+    "input": "$undefined",
+    "output": "a"
+   },
+   {
+    "input": "b",
+    "output": "b"
+   },
+   {
+    "input": 2,
+    "error": "expected string but got 2"
+   }
+  ]
+ },
+ "required": {
+  "json": {
+   "uid": 5,
+   "refs": {
+    "5": {
+     "type": "string",
+     "meta": {
+      "required": true
+     }
+    }
+   }
+  },
+  "string": "string",
+  "cases": [
+   {
+    "input": "$undefined",
+    "error": "missing required value"
+   },
+   {
+    "input": "ok",
+    "output": "ok"
+   },
+   {
+    "input": "",
+    "output": ""
+   }
+  ]
+ },
+ "number": {
+  "json": {
+   "uid": 8,
+   "refs": {
+    "8": {
+     "type": "number",
+     "meta": {
+      "min": 1,
+      "max": 10
+     }
+    }
+   }
+  },
+  "string": "number",
+  "cases": [
+   {
+    "input": 5,
+    "output": 5
+   },
+   {
+    "input": 0,
+    "error": "expected number >= 1 but got 0"
+   },
+   {
+    "input": 11,
+    "error": "expected number <= 10 but got 11"
+   },
+   {
+    "input": "5",
+    "error": "expected number but got 5"
+   },
+   {
+    "input": null,
+    "output": null
+   }
+  ]
+ },
+ "natural": {
+  "json": {
+   "uid": 11,
+   "refs": {
+    "11": {
+     "type": "number",
+     "meta": {
+      "step": 1,
+      "min": 0
+     }
+    }
+   }
+  },
+  "string": "number",
+  "cases": [
+   {
+    "input": 3,
+    "output": 3
+   },
+   {
+    "input": -1,
+    "error": "expected number >= 0 but got -1"
+   },
+   {
+    "input": 1.5,
+    "error": "expected number multiple of 1 but got 1.5"
+   },
+   {
+    "input": 0,
+    "output": 0
+   }
+  ]
+ },
+ "percent": {
+  "json": {
+   "uid": 16,
+   "refs": {
+    "16": {
+     "type": "number",
+     "meta": {
+      "step": 0.01,
+      "min": 0,
+      "max": 1,
+      "role": "slider"
+     }
+    }
+   }
+  },
+  "string": "number",
+  "cases": [
+   {
+    "input": 0.5,
+    "output": 0.5
+   },
+   {
+    "input": 0.25,
+    "output": 0.25
+   },
+   {
+    "input": 1.5,
+    "error": "expected number <= 1 but got 1.5"
+   },
+   {
+    "input": 0.333,
+    "error": "expected number multiple of 0.01 but got 0.333"
+   }
+  ]
+ },
+ "step": {
+  "json": {
+   "uid": 18,
+   "refs": {
+    "18": {
+     "type": "number",
+     "meta": {
+      "step": 0.1
+     }
+    }
+   }
+  },
+  "string": "number",
+  "cases": [
+   {
+    "input": 0.3,
+    "output": 0.3
+   },
+   {
+    "input": 0.35,
+    "error": "expected number multiple of 0.1 but got 0.35"
+   },
+   {
+    "input": 1.2,
+    "output": 1.2
+   }
+  ]
+ },
+ "boolean": {
+  "json": {
+   "uid": 20,
+   "refs": {
+    "20": {
+     "type": "boolean",
+     "meta": {
+      "default": true
+     }
+    }
+   }
+  },
+  "string": "boolean",
+  "cases": [
+   {
+    "input": "$undefined",
+    "output": true
+   },
+   {
+    "input": false,
+    "output": false
+   },
+   {
+    "input": "yes",
+    "error": "expected boolean but got yes"
+   }
+  ]
+ },
+ "const": {
+  "json": {
+   "uid": 21,
+   "refs": {
+    "21": {
+     "type": "const",
+     "meta": {},
+     "value": "x"
+    }
+   }
+  },
+  "string": "\"x\"",
+  "cases": [
+   {
+    "input": "x",
+    "output": "x"
+   },
+   {
+    "input": "y",
+    "error": "expected x but got y"
+   }
+  ]
+ },
+ "constNum": {
+  "json": {
+   "uid": 22,
+   "refs": {
+    "22": {
+     "type": "const",
+     "meta": {},
+     "value": 3
+    }
+   }
+  },
+  "string": 3,
+  "cases": [
+   {
+    "input": 3,
+    "output": 3
+   },
+   {
+    "input": 4,
+    "error": "expected 3 but got 4"
+   }
+  ]
+ },
+ "pattern": {
+  "json": {
+   "uid": 24,
+   "refs": {
+    "24": {
+     "type": "string",
+     "meta": {
+      "pattern": {
+       "source": "^a+$",
+       "flags": "i"
+      }
+     }
+    }
+   }
+  },
+  "string": "string",
+  "cases": [
+   {
+    "input": "aAa",
+    "output": "aAa"
+   },
+   {
+    "input": "b",
+    "error": "expect string to match regexp /^a+$/i"
+   }
+  ]
+ },
+ "array": {
+  "json": {
+   "uid": 27,
+   "refs": {
+    "25": {
+     "type": "number",
+     "meta": {}
+    },
+    "27": {
+     "type": "array",
+     "meta": {
+      "default": [],
+      "min": 1
+     },
+     "inner": 25
+    }
+   }
+  },
+  "string": "number[]",
+  "cases": [
+   {
+    "input": [
+     1,
+     2
+    ],
+    "output": [
+     1,
+     2
+    ]
+   },
+   {
+    "input": [],
+    "error": "expected array length >= 1 but got 0"
+   },
+   {
+    "input": [
+     "a"
+    ],
+    "error": "$[0] expected number but got a"
+   },
+   {
+    "input": "x",
+    "error": "expected array but got x"
+   }
+  ]
+ },
+ "arrayCtor": {
+  "json": {
+   "uid": 28,
+   "refs": {
+    "28": {
+     "type": "array",
+     "meta": {
+      "default": []
+     },
+     "inner": 30
+    },
+    "30": {
+     "type": "string",
+     "meta": {
+      "required": true
+     }
+    }
+   }
+  },
+  "string": "string[]",
+  "cases": [
+   {
+    "input": [
+     "a"
+    ],
+    "output": [
+     "a"
+    ]
+   },
+   {
+    "input": [
+     null
+    ],
+    "error": "$[0] missing required value"
+   },
+   {
+    "input": [
+     1
+    ],
+    "error": "$[0] expected string but got 1"
+   }
+  ]
+ },
+ "dict": {
+  "json": {
+   "uid": 32,
+   "refs": {
+    "31": {
+     "type": "boolean",
+     "meta": {}
+    },
+    "32": {
+     "type": "dict",
+     "meta": {
+      "default": {}
+     },
+     "inner": 31,
+     "sKey": 33
+    },
+    "33": {
+     "type": "string",
+     "meta": {}
+    }
+   }
+  },
+  "string": "{ [key: string]: boolean }",
+  "cases": [
+   {
+    "input": {
+     "a": true
+    },
+    "output": {
+     "a": true
+    }
+   },
+   {
+    "input": {
+     "a": 1
+    },
+    "error": "$.a expected boolean but got 1"
+   },
+   {
+    "input": [],
+    "error": "expected object but got "
+   }
+  ]
+ },
+ "tuple": {
+  "json": {
+   "uid": 36,
+   "refs": {
+    "34": {
+     "type": "string",
+     "meta": {}
+    },
+    "35": {
+     "type": "number",
+     "meta": {}
+    },
+    "36": {
+     "type": "tuple",
+     "meta": {
+      "default": []
+     },
+     "list": [
+      34,
+      35
+     ]
+    }
+   }
+  },
+  "string": "[string, number]",
+  "cases": [
+   {
+    "input": [
+     "a",
+     1,
+     "extra"
+    ],
+    "output": [
+     "a",
+     1,
+     "extra"
+    ]
+   },
+   {
+    "input": [
+     "a",
+     "b"
+    ],
+    "error": "$[1] expected number but got b"
+   },
+   {
+    "input": [],
+    "output": [
+     null,
+     null
+    ]
+   }
+  ]
+ },
+ "object": {
+  "json": {
+   "uid": 54,
+   "refs": {
+    "39": {
+     "type": "string",
+     "meta": {
+      "default": "127.0.0.1",
+      "description": "bind address"
+     }
+    },
+    "44": {
+     "type": "number",
+     "meta": {
+      "step": 1,
+      "min": 0,
+      "max": 65535,
+      "default": 3080
+     }
+    },
+    "47": {
+     "type": "string",
+     "meta": {
+      "role": "secret",
+      "hidden": true
+     }
+    },
+    "49": {
+     "type": "boolean",
+     "meta": {
+      "required": true
+     }
+    },
+    "50": {
+     "type": "string",
+     "meta": {}
+    },
+    "51": {
+     "type": "array",
+     "meta": {
+      "default": []
+     },
+     "inner": 50
+    },
+    "53": {
+     "type": "object",
+     "meta": {
+      "default": {},
+      "collapse": true
+     },
+     "dict": {
+      "a": 49,
+      "b": 51
+     }
+    },
+    "54": {
+     "type": "object",
+     "meta": {
+      "default": {}
+     },
+     "dict": {
+      "host": 39,
+      "port": 44,
+      "secret": 47,
+      "nested": 53
+     }
+    }
+   }
+  },
+  "string": "{ host?: string, port?: number, secret?: string, nested?: { a: boolean, b?: string[] } }",
+  "cases": [
+   {
+    "input": {},
+    "error": "$.nested.a missing required value"
+   },
+   {
+    "input": {
+     "port": 8080,
+     "extra": 1
+    },
+    "error": "$.nested.a missing required value"
+   },
+   {
+    "input": {
+     "port": -1
+    },
+    "error": "$.port expected number >= 0 but got -1"
+   },
+   {
+    "input": {
+     "nested": {
+      "a": true,
+      "b": [
+       "x",
+       2
+      ]
+     }
+    },
+    "error": "$.nested.b[1] expected string but got 2"
+   },
+   {
+    "input": {
+     "nested": {}
+    },
+    "error": "$.nested.a missing required value"
+   },
+   {
+    "input": "x",
+    "error": "expected object but got x"
+   },
+   {
+    "input": null,
+    "error": "$.nested.a missing required value"
+   }
+  ]
+ },
+ "union": {
+  "json": {
+   "uid": 56,
+   "refs": {
+    "55": {
+     "type": "number",
+     "meta": {}
+    },
+    "56": {
+     "type": "union",
+     "meta": {},
+     "list": [
+      58,
+      60,
+      55
+     ]
+    },
+    "58": {
+     "type": "const",
+     "meta": {
+      "required": true
+     },
+     "value": "a"
+    },
+    "60": {
+     "type": "const",
+     "meta": {
+      "required": true
+     },
+     "value": "b"
+    }
+   }
+  },
+  "string": "\"a\" | \"b\" | number",
+  "cases": [
+   {
+    "input": "a",
+    "output": "a"
+   },
+   {
+    "input": "c",
+    "error": "expected \"a\" | \"b\" | number but got \"c\""
+   },
+   {
+    "input": 3,
+    "output": 3
+   },
+   {
+    "input": true,
+    "error": "expected \"a\" | \"b\" | number but got true"
+   },
+   {
+    "input": {
+     "z": 1
+    },
+    "error": "expected \"a\" | \"b\" | number but got {\"z\":1}"
+   }
+  ]
+ },
+ "intersect": {
+  "json": {
+   "uid": 66,
+   "refs": {
+    "61": {
+     "type": "string",
+     "meta": {}
+    },
+    "62": {
+     "type": "object",
+     "meta": {
+      "default": {}
+     },
+     "dict": {
+      "a": 61
+     }
+    },
+    "64": {
+     "type": "number",
+     "meta": {
+      "default": 1
+     }
+    },
+    "65": {
+     "type": "object",
+     "meta": {
+      "default": {}
+     },
+     "dict": {
+      "b": 64
+     }
+    },
+    "66": {
+     "type": "intersect",
+     "meta": {},
+     "list": [
+      62,
+      65
+     ]
+    }
+   }
+  },
+  "string": "{ a?: string } & { b?: number }",
+  "cases": [
+   {
+    "input": {
+     "a": "x"
+    },
+    "output": {
+     "a": "x",
+     "b": 1
+    }
+   },
+   {
+    "input": {
+     "a": 1
+    },
+    "error": "$.a expected string but got 1"
+   },
+   {
+    "input": {},
+    "output": {
+     "b": 1
+    }
+   }
+  ]
+ },
+ "transformPreserve": {
+  "json": {
+   "uid": 71,
+   "refs": {
+    "67": {
+     "type": "is",
+     "meta": {},
+     "constructor": "Date"
+    },
+    "69": {
+     "type": "string",
+     "meta": {
+      "role": "datetime"
+     }
+    },
+    "70": {
+     "type": "transform",
+     "meta": {},
+     "inner": 69,
+     "callback": "(value, options) => {\n\t\tconst date = new Date(value);\n\t\tif (isNaN(+date)) throw new ValidationError(`invalid date \"${value}\"`, options);\n\t\treturn date;\n\t}",
+     "preserve": true
+    },
+    "71": {
+     "type": "union",
+     "meta": {},
+     "list": [
+      67,
+      70
+     ]
+    }
+   }
+  },
+  "string": "Date | string",
+  "cases": []
+ },
+ "regExp": {
+  "json": {
+   "uid": 76,
+   "refs": {
+    "72": {
+     "type": "is",
+     "meta": {},
+     "constructor": "RegExp"
+    },
+    "74": {
+     "type": "string",
+     "meta": {
+      "role": "regexp",
+      "extra": {
+       "flag": "i"
+      }
+     }
+    },
+    "75": {
+     "type": "transform",
+     "meta": {},
+     "inner": 74,
+     "callback": "(value, options) => {\n\t\ttry {\n\t\t\treturn new RegExp(value, flag);\n\t\t} catch (e) {\n\t\t\tthrow new ValidationError(e.message, options);\n\t\t}\n\t}",
+     "preserve": true
+    },
+    "76": {
+     "type": "union",
+     "meta": {},
+     "list": [
+      72,
+      75
+     ]
+    }
+   }
+  },
+  "string": "RegExp | string",
+  "cases": []
+ },
+ "bitset": {
+  "json": {
+   "uid": 77,
+   "refs": {
+    "77": {
+     "type": "bitset",
+     "meta": {
+      "default": 0
+     },
+     "bits": {
+      "a": 1,
+      "b": 2,
+      "c": 4
+     }
+    }
+   }
+  },
+  "string": "bitset",
+  "cases": [
+   {
+    "input": 3,
+    "output": 3
+   },
+   {
+    "input": [
+     "a",
+     "c"
+    ],
+    "output": 5
+   },
+   {
+    "input": [
+     1
+    ],
+    "error": "expected string but got 1"
+   },
+   {
+    "input": "x",
+    "error": "expected number or array but got x"
+   },
+   {
+    "input": 0,
+    "output": 0
+   }
+  ]
+ },
+ "any": {
+  "json": {
+   "uid": 78,
+   "refs": {
+    "78": {
+     "type": "any",
+     "meta": {}
+    }
+   }
+  },
+  "string": "any",
+  "cases": [
+   {
+    "input": {
+     "a": 1
+    },
+    "output": {
+     "a": 1
+    }
+   }
+  ]
+ },
+ "never": {
+  "json": {
+   "uid": 79,
+   "refs": {
+    "79": {
+     "type": "never",
+     "meta": {}
+    }
+   }
+  },
+  "string": "never",
+  "cases": [
+   {
+    "input": null,
+    "output": null
+   },
+   {
+    "input": 1,
+    "error": "expected nullable but got 1"
+   }
+  ]
+ },
+ "volatile": {
+  "json": {
+   "uid": 86,
+   "refs": {
+    "82": {
+     "type": "string",
+     "meta": {
+      "role": "secret",
+      "volatile": true
+     }
+    },
+    "85": {
+     "type": "string",
+     "meta": {
+      "default": "m",
+      "volatile": true
+     }
+    },
+    "86": {
+     "type": "object",
+     "meta": {
+      "default": {}
+     },
+     "dict": {
+      "key": 82,
+      "model": 85
+     }
+    }
+   }
+  },
+  "string": "{ key?: string, model?: string }",
+  "cases": [
+   {
+    "input": {
+     "key": "k"
+    },
+    "output": {
+     "key": {
+      "$volatile": "k"
+     },
+     "model": {
+      "$volatile": "m"
+     }
+    }
+   },
+   {
+    "input": {
+     "key": 1
+    },
+    "error": "$.key expected string but got 1"
+   }
+  ]
+ },
+ "badges": {
+  "json": {
+   "uid": 95,
+   "refs": {
+    "95": {
+     "type": "string",
+     "meta": {
+      "badges": [
+       {
+        "text": "deprecated",
+        "type": "danger"
+       },
+       {
+        "text": "experimental",
+        "type": "warning"
+       }
+      ],
+      "link": "https://x",
+      "comment": "c",
+      "disabled": true
+     }
+    }
+   }
+  },
+  "string": "string",
+  "cases": [
+   {
+    "input": "x",
+    "output": "x"
+   }
+  ]
+ },
+ "loose": {
+  "json": {
+   "uid": 99,
+   "refs": {
+    "99": {
+     "type": "number",
+     "meta": {
+      "max": 3,
+      "default": 2,
+      "loose": true
+     }
+    }
+   }
+  },
+  "string": "number",
+  "cases": [
+   {
+    "input": 5,
+    "output": 2
+   },
+   {
+    "input": 1,
+    "output": 1
+   },
+   {
+    "input": "z",
+    "output": 2
+   }
+  ]
+ },
+ "i18n": {
+  "json": {
+   "uid": 105,
+   "refs": {
+    "105": {
+     "type": "object",
+     "meta": {
+      "default": {},
+      "description": {
+       "zh": "根"
+      }
+     },
+     "dict": {
+      "a": 106,
+      "b": 107
+     }
+    },
+    "106": {
+     "type": "string",
+     "meta": {
+      "description": {
+       "": "A",
+       "zh": "甲",
+       "en": "A!"
+      }
+     }
+    },
+    "107": {
+     "type": "array",
+     "meta": {
+      "default": [],
+      "description": {
+       "zh": "乙"
+      }
+     },
+     "inner": 108
+    },
+    "108": {
+     "type": "string",
+     "meta": {}
+    }
+   }
+  },
+  "string": "{ a?: string, b?: string[] }",
+  "cases": [
+   {
+    "input": {
+     "a": "x"
+    },
+    "output": {
+     "a": "x",
+     "b": []
+    }
+   }
+  ]
+ },
+ "dictKey": {
+  "json": {
+   "uid": 115,
+   "refs": {
+    "109": {
+     "type": "number",
+     "meta": {}
+    },
+    "110": {
+     "type": "union",
+     "meta": {},
+     "list": [
+      112,
+      114
+     ]
+    },
+    "112": {
+     "type": "const",
+     "meta": {
+      "required": true
+     },
+     "value": "x"
+    },
+    "114": {
+     "type": "const",
+     "meta": {
+      "required": true
+     },
+     "value": "y"
+    },
+    "115": {
+     "type": "dict",
+     "meta": {
+      "default": {}
+     },
+     "inner": 109,
+     "sKey": 110
+    }
+   }
+  },
+  "string": "{ [key: \"x\" | \"y\"]: number }",
+  "cases": [
+   {
+    "input": {
+     "x": 1,
+     "y": 2
+    },
+    "output": {
+     "x": 1,
+     "y": 2
+    }
+   },
+   {
+    "input": {
+     "z": 1
+    },
+    "error": "expected \"x\" | \"y\" but got \"z\""
+   }
+  ]
+ },
+ "lazy": {
+  "json": {
+   "uid": 119,
+   "refs": {
+    "116": {
+     "type": "string",
+     "meta": {}
+    },
+    "117": {
+     "type": "lazy",
+     "inner": 119,
+     "meta": {}
+    },
+    "118": {
+     "type": "array",
+     "meta": {
+      "default": []
+     },
+     "inner": 117
+    },
+    "119": {
+     "type": "object",
+     "meta": {
+      "default": {}
+     },
+     "dict": {
+      "name": 116,
+      "children": 118
+     }
+    }
+   }
+  },
+  "string": "{ name?: string, children?: Schema<lazy>[] }",
+  "cases": [
+   {
+    "input": {
+     "name": "a",
+     "children": [
+      {
+       "name": "b",
+       "children": []
+      }
+     ]
+    },
+    "output": {
+     "name": "a",
+     "children": [
+      {
+       "name": "b",
+       "children": []
+      }
+     ]
+    }
+   },
+   {
+    "input": {
+     "name": "a",
+     "children": [
+      {
+       "name": 1
+      }
+     ]
+    },
+    "error": "$.children[0].name expected string but got 1"
+   }
+  ]
+ }
+}

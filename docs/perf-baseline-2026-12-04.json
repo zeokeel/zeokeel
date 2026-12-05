@@ -1,0 +1,1367 @@
+{
+  "environment": {
+    "measuredAt": "2026-12-03T19:21:18+00:00",
+    "cpuModel": "Intel(R) N150",
+    "cpuCount": 4,
+    "totalMemKb": 11986608,
+    "os": "Linux",
+    "kernel": "Linux 6.12.95+deb13-amd64",
+    "go": "go1.27.4",
+    "node": "v24.16.0",
+    "gitRev": "56c2a1f2",
+    "gitDirty": false,
+    "buildRoot": "/root/.cache/zeokeel-perf/head",
+    "buildFlags": "CGO_ENABLED=0 go build -tags purego -trimpath -buildvcs=false -ldflags \"-s -w -buildid=\"",
+    "env": {
+      "HOME": "/root",
+      "GOCACHE": "/data/zeokeel/.gocache",
+      "TMPDIR": "/root/.cache/zeokeel-tmp"
+    },
+    "loadavg": [
+      "6.80",
+      "10.18",
+      "12.41"
+    ],
+    "notes": [],
+    "loadavgAfter": [
+      "8.47",
+      "8.27",
+      "11.08"
+    ]
+  },
+  "build": {
+    "metric": "build",
+    "buildMs": 2959,
+    "skipped": false,
+    "binaryBytes": 79839356,
+    "cacheNote": "GOCACHE=/data/zeokeel/.gocache（热）；不清 GOCACHE，量的是增量重链 + 重新编译改动包"
+  },
+  "coldStart": {
+    "zeokeel": {
+      "metric": "cold-start",
+      "measuredAt": "2026-12-03T19:22:24.215Z",
+      "loadavg": {
+        "start": "6.80 10.18 12.41",
+        "end": "6.15 9.25 11.93"
+      },
+      "host": {
+        "kind": "zk",
+        "binary": "../../root/.cache/zeokeel-perf/head/bin/zeokeel",
+        "binaryBytes": 79839356,
+        "homePolicy": "empty HOME per run"
+      },
+      "runs": 10,
+      "samples": [
+        {
+          "run": 1,
+          "urlMs": 1952,
+          "loginMs": 38.4,
+          "apiMs": 2027.8,
+          "probeMs": 37.2,
+          "cpuMs": 2114.6,
+          "rssMedianKb": 124536,
+          "rssMaxKb": 124536,
+          "rssSelfMedianKb": 124536,
+          "hwmSelfKb": 124536
+        },
+        {
+          "run": 2,
+          "urlMs": 1785.2,
+          "loginMs": 5.4,
+          "apiMs": 1804.5,
+          "probeMs": 13.9,
+          "cpuMs": 1920.6,
+          "rssMedianKb": 104880,
+          "rssMaxKb": 104880,
+          "rssSelfMedianKb": 104880,
+          "hwmSelfKb": 113580
+        },
+        {
+          "run": 3,
+          "urlMs": 2404.2,
+          "loginMs": 5.2,
+          "apiMs": 2421.7,
+          "probeMs": 12.2,
+          "cpuMs": 3427.9,
+          "rssMedianKb": 109192,
+          "rssMaxKb": 114672,
+          "rssSelfMedianKb": 109192,
+          "hwmSelfKb": 116524
+        },
+        {
+          "run": 4,
+          "urlMs": 2413.5,
+          "loginMs": 6.9,
+          "apiMs": 2427.1,
+          "probeMs": 6.6,
+          "cpuMs": 4034.4,
+          "rssMedianKb": 103096,
+          "rssMaxKb": 111212,
+          "rssSelfMedianKb": 103096,
+          "hwmSelfKb": 116604
+        },
+        {
+          "run": 5,
+          "urlMs": 2796.4,
+          "loginMs": 4.3,
+          "apiMs": 2812.4,
+          "probeMs": 11.6,
+          "cpuMs": 4802.9,
+          "rssMedianKb": 101540,
+          "rssMaxKb": 103932,
+          "rssSelfMedianKb": 101540,
+          "hwmSelfKb": 115128
+        },
+        {
+          "run": 6,
+          "urlMs": 2671.1,
+          "loginMs": 7.9,
+          "apiMs": 2690.7,
+          "probeMs": 11.6,
+          "cpuMs": 4240.3,
+          "rssMedianKb": 106888,
+          "rssMaxKb": 109300,
+          "rssSelfMedianKb": 106888,
+          "hwmSelfKb": 118188
+        },
+        {
+          "run": 7,
+          "urlMs": 2388,
+          "loginMs": 2.3,
+          "apiMs": 2403.4,
+          "probeMs": 13,
+          "cpuMs": 3558.1,
+          "rssMedianKb": 104508,
+          "rssMaxKb": 108436,
+          "rssSelfMedianKb": 104508,
+          "hwmSelfKb": 117236
+        },
+        {
+          "run": 8,
+          "urlMs": 2710.2,
+          "loginMs": 11.1,
+          "apiMs": 2724.9,
+          "probeMs": 3.6,
+          "cpuMs": 4664,
+          "rssMedianKb": 102080,
+          "rssMaxKb": 112960,
+          "rssSelfMedianKb": 102080,
+          "hwmSelfKb": 112660
+        },
+        {
+          "run": 9,
+          "urlMs": 3172.1,
+          "loginMs": 9,
+          "apiMs": 3212.2,
+          "probeMs": 31,
+          "cpuMs": 3503.8,
+          "rssMedianKb": 125660,
+          "rssMaxKb": 128988,
+          "rssSelfMedianKb": 125660,
+          "hwmSelfKb": 128696
+        },
+        {
+          "run": 10,
+          "urlMs": 2227.8,
+          "loginMs": 2.3,
+          "apiMs": 2237.9,
+          "probeMs": 7.8,
+          "cpuMs": 2811.5,
+          "rssMedianKb": 115448,
+          "rssMaxKb": 115448,
+          "rssSelfMedianKb": 115448,
+          "hwmSelfKb": 123964
+        }
+      ],
+      "stats": {
+        "urlMs": {
+          "n": 10,
+          "min": 1785.2,
+          "median": 2404.2,
+          "p90": 2796.4,
+          "max": 3172.1,
+          "mean": 2452.1
+        },
+        "apiMs": {
+          "n": 10,
+          "min": 1804.5,
+          "median": 2421.7,
+          "p90": 2812.4,
+          "max": 3212.2,
+          "mean": 2476.3
+        },
+        "loginMs": {
+          "n": 10,
+          "min": 2.3,
+          "median": 5.4,
+          "p90": 11.1,
+          "max": 38.4,
+          "mean": 9.3
+        },
+        "rssMedianKb": {
+          "n": 10,
+          "min": 101540,
+          "median": 104880,
+          "p90": 124536,
+          "max": 125660,
+          "mean": 109782.8
+        },
+        "rssSelfMedianKb": {
+          "n": 10,
+          "min": 101540,
+          "median": 104880,
+          "p90": 124536,
+          "max": 125660,
+          "mean": 109782.8
+        },
+        "hwmSelfKb": {
+          "n": 10,
+          "min": 112660,
+          "median": 116604,
+          "p90": 124536,
+          "max": 128696,
+          "mean": 118711.6
+        },
+        "cpuMs": {
+          "n": 10,
+          "min": 1920.6,
+          "median": 3503.8,
+          "p90": 4664,
+          "max": 4802.9,
+          "mean": 3507.8
+        }
+      },
+      "notes": [
+        "run 1: url=1952ms api=2027.8ms cpu=2114.6ms rss(中位)=124536kB peak=124536kB",
+        "run 2: url=1785.2ms api=1804.5ms cpu=1920.6ms rss(中位)=104880kB peak=113580kB",
+        "run 3: url=2404.2ms api=2421.7ms cpu=3427.9ms rss(中位)=109192kB peak=116524kB",
+        "run 4: url=2413.5ms api=2427.1ms cpu=4034.4ms rss(中位)=103096kB peak=116604kB",
+        "run 5: url=2796.4ms api=2812.4ms cpu=4802.9ms rss(中位)=101540kB peak=115128kB",
+        "run 6: url=2671.1ms api=2690.7ms cpu=4240.3ms rss(中位)=106888kB peak=118188kB",
+        "run 7: url=2388ms api=2403.4ms cpu=3558.1ms rss(中位)=104508kB peak=117236kB",
+        "run 8: url=2710.2ms api=2724.9ms cpu=4664ms rss(中位)=102080kB peak=112660kB",
+        "run 9: url=3172.1ms api=3212.2ms cpu=3503.8ms rss(中位)=125660kB peak=128696kB",
+        "run 10: url=2227.8ms api=2237.9ms cpu=2811.5ms rss(中位)=115448kB peak=123964kB"
+      ]
+    },
+    "dsh": {
+      "metric": "cold-start",
+      "measuredAt": "2026-12-03T19:23:39.226Z",
+      "loadavg": {
+        "start": "6.38 9.24 11.91",
+        "end": "3.95 7.93 11.26"
+      },
+      "host": {
+        "kind": "dsh",
+        "binary": "frontend/node_modules/@deepseek-ai/dsh/lib/bin.js",
+        "binaryBytes": 1182,
+        "homePolicy": "empty HOME per run"
+      },
+      "runs": 10,
+      "samples": [
+        {
+          "run": 1,
+          "urlMs": 3127.4,
+          "loginMs": 265.3,
+          "apiMs": 3425.2,
+          "probeMs": 32.3,
+          "cpuMs": 3919.6,
+          "rssMedianKb": 320576,
+          "rssMaxKb": 320584,
+          "rssSelfMedianKb": 320576,
+          "hwmSelfKb": 321944
+        },
+        {
+          "run": 2,
+          "urlMs": 2351.5,
+          "loginMs": 197.4,
+          "apiMs": 2568.4,
+          "probeMs": 19.5,
+          "cpuMs": 3381.5,
+          "rssMedianKb": 320340,
+          "rssMaxKb": 320356,
+          "rssSelfMedianKb": 320340,
+          "hwmSelfKb": 320356
+        },
+        {
+          "run": 3,
+          "urlMs": 2370.3,
+          "loginMs": 213.9,
+          "apiMs": 2603.5,
+          "probeMs": 19.3,
+          "cpuMs": 3426.8,
+          "rssMedianKb": 324084,
+          "rssMaxKb": 324096,
+          "rssSelfMedianKb": 324084,
+          "hwmSelfKb": 324096
+        },
+        {
+          "run": 4,
+          "urlMs": 2200.5,
+          "loginMs": 273.6,
+          "apiMs": 2500.5,
+          "probeMs": 26.2,
+          "cpuMs": 3311.5,
+          "rssMedianKb": 322048,
+          "rssMaxKb": 322060,
+          "rssSelfMedianKb": 322048,
+          "hwmSelfKb": 322060
+        },
+        {
+          "run": 5,
+          "urlMs": 8142.5,
+          "loginMs": 1514.5,
+          "apiMs": 9712.1,
+          "probeMs": 55,
+          "cpuMs": 3449.7,
+          "rssMedianKb": 321176,
+          "rssMaxKb": 321180,
+          "rssSelfMedianKb": 321176,
+          "hwmSelfKb": 321180
+        },
+        {
+          "run": 6,
+          "urlMs": 2267.5,
+          "loginMs": 218.8,
+          "apiMs": 2507.8,
+          "probeMs": 21.5,
+          "cpuMs": 3341.4,
+          "rssMedianKb": 320652,
+          "rssMaxKb": 320668,
+          "rssSelfMedianKb": 320652,
+          "hwmSelfKb": 320668
+        },
+        {
+          "run": 7,
+          "urlMs": 2326.7,
+          "loginMs": 210.5,
+          "apiMs": 2557.6,
+          "probeMs": 20.3,
+          "cpuMs": 3374.8,
+          "rssMedianKb": 321484,
+          "rssMaxKb": 321496,
+          "rssSelfMedianKb": 321484,
+          "hwmSelfKb": 321496
+        },
+        {
+          "run": 8,
+          "urlMs": 2199.4,
+          "loginMs": 236.8,
+          "apiMs": 2456.6,
+          "probeMs": 20.3,
+          "cpuMs": 3292.8,
+          "rssMedianKb": 322276,
+          "rssMaxKb": 322292,
+          "rssSelfMedianKb": 322276,
+          "hwmSelfKb": 322292
+        },
+        {
+          "run": 9,
+          "urlMs": 2176.5,
+          "loginMs": 198.6,
+          "apiMs": 2399,
+          "probeMs": 23.9,
+          "cpuMs": 3203.5,
+          "rssMedianKb": 321504,
+          "rssMaxKb": 321516,
+          "rssSelfMedianKb": 321504,
+          "hwmSelfKb": 321516
+        },
+        {
+          "run": 10,
+          "urlMs": 2253.9,
+          "loginMs": 194.7,
+          "apiMs": 2467.7,
+          "probeMs": 19.1,
+          "cpuMs": 3284.6,
+          "rssMedianKb": 320224,
+          "rssMaxKb": 320232,
+          "rssSelfMedianKb": 320224,
+          "hwmSelfKb": 320232
+        }
+      ],
+      "stats": {
+        "urlMs": {
+          "n": 10,
+          "min": 2176.5,
+          "median": 2267.5,
+          "p90": 3127.4,
+          "max": 8142.5,
+          "mean": 2941.6
+        },
+        "apiMs": {
+          "n": 10,
+          "min": 2399,
+          "median": 2507.8,
+          "p90": 3425.2,
+          "max": 9712.1,
+          "mean": 3319.8
+        },
+        "loginMs": {
+          "n": 10,
+          "min": 194.7,
+          "median": 213.9,
+          "p90": 273.6,
+          "max": 1514.5,
+          "mean": 352.4
+        },
+        "rssMedianKb": {
+          "n": 10,
+          "min": 320224,
+          "median": 321176,
+          "p90": 322276,
+          "max": 324084,
+          "mean": 321436.4
+        },
+        "rssSelfMedianKb": {
+          "n": 10,
+          "min": 320224,
+          "median": 321176,
+          "p90": 322276,
+          "max": 324084,
+          "mean": 321436.4
+        },
+        "hwmSelfKb": {
+          "n": 10,
+          "min": 320232,
+          "median": 321496,
+          "p90": 322292,
+          "max": 324096,
+          "mean": 321584
+        },
+        "cpuMs": {
+          "n": 10,
+          "min": 3203.5,
+          "median": 3341.4,
+          "p90": 3449.7,
+          "max": 3919.6,
+          "mean": 3398.6
+        }
+      },
+      "notes": [
+        "run 1: url=3127.4ms api=3425.2ms cpu=3919.6ms rss(中位)=320576kB peak=321944kB",
+        "run 2: url=2351.5ms api=2568.4ms cpu=3381.5ms rss(中位)=320340kB peak=320356kB",
+        "run 3: url=2370.3ms api=2603.5ms cpu=3426.8ms rss(中位)=324084kB peak=324096kB",
+        "run 4: url=2200.5ms api=2500.5ms cpu=3311.5ms rss(中位)=322048kB peak=322060kB",
+        "run 5: url=8142.5ms api=9712.1ms cpu=3449.7ms rss(中位)=321176kB peak=321180kB",
+        "run 6: url=2267.5ms api=2507.8ms cpu=3341.4ms rss(中位)=320652kB peak=320668kB",
+        "run 7: url=2326.7ms api=2557.6ms cpu=3374.8ms rss(中位)=321484kB peak=321496kB",
+        "run 8: url=2199.4ms api=2456.6ms cpu=3292.8ms rss(中位)=322276kB peak=322292kB",
+        "run 9: url=2176.5ms api=2399ms cpu=3203.5ms rss(中位)=321504kB peak=321516kB",
+        "run 10: url=2253.9ms api=2467.7ms cpu=3284.6ms rss(中位)=320224kB peak=320232kB"
+      ]
+    }
+  },
+  "firstScreen": {
+    "metric": "first-screen",
+    "trace": "/root/.cache/zeokeel-perf/run5/boot-trace/trace.ndjson",
+    "requests": {
+      "total": 33,
+      "byStatus": {
+        "303": 1,
+        "200": 32
+      },
+      "byKind": {
+        "other": 1,
+        "html": 1,
+        "css": 1,
+        "js": 4,
+        "json": 26
+      }
+    },
+    "bytes": {
+      "total": 11243099,
+      "byKind": {
+        "other": 0,
+        "html": 46926,
+        "css": 4242,
+        "js": 11055038,
+        "json": 136893
+      }
+    },
+    "websocket": {
+      "connections": 1,
+      "framesUp": 8,
+      "bytesUp": 940,
+      "framesDown": 8,
+      "bytesDown": 40344,
+      "firstOpenAt": "2026-12-03T19:24:55.724958615Z"
+    },
+    "timeline": {
+      "firstAt": "2026-12-03T19:24:52.538198491Z",
+      "firstWSOpenAt": "2026-12-03T19:24:55.724958615Z",
+      "lastAt": "2026-12-03T19:25:04.977024854Z",
+      "spanMs": 12438.8
+    },
+    "largest": [
+      {
+        "path": "/plugins/",
+        "status": 200,
+        "bytes": 7911884,
+        "kind": "js"
+      },
+      {
+        "path": "/plugins/",
+        "status": 200,
+        "bytes": 2394416,
+        "kind": "js"
+      },
+      {
+        "path": "/assets/index-BeE8uOOg.js",
+        "status": 200,
+        "bytes": 709548,
+        "kind": "js"
+      },
+      {
+        "path": "/api/settings/describe",
+        "status": 200,
+        "bytes": 59270,
+        "kind": "json"
+      },
+      {
+        "path": "/api/settings/describe",
+        "status": 200,
+        "bytes": 59270,
+        "kind": "json"
+      },
+      {
+        "path": "/",
+        "status": 200,
+        "bytes": 46926,
+        "kind": "html"
+      },
+      {
+        "path": "/plugins/",
+        "status": 200,
+        "bytes": 39190,
+        "kind": "js"
+      },
+      {
+        "path": "/api/web/listProviders",
+        "status": 200,
+        "bytes": 4757,
+        "kind": "json"
+      }
+    ]
+  },
+  "memory": {
+    "idle": {
+      "samples": 13,
+      "windowMs": 3000,
+      "selfMedianKb": 120972,
+      "treeMedianKb": 120972,
+      "treeMaxKb": 120972,
+      "hwmSelfKb": 125592,
+      "processes": 1
+    },
+    "afterOpenSession": {
+      "samples": 13,
+      "windowMs": 3000,
+      "selfMedianKb": 124948,
+      "treeMedianKb": 124948,
+      "treeMaxKb": 124948,
+      "hwmSelfKb": 130372,
+      "processes": 1,
+      "eventsPageBytes": 335219
+    },
+    "deltaMedianKb": 3976,
+    "deltaPeakKb": 4780
+  },
+  "sessionFixture": {
+    "sessionId": "session-6cfeff6c-0499-4d14-b588-c8cdbfaefb6b",
+    "events": 1003,
+    "turns": 110,
+    "targetEvents": 1000,
+    "generationMs": 5783.1,
+    "eventsPageBytes": 335219,
+    "eventsPerTurn": 9.12
+  },
+  "rpc": {
+    "metric": "rpc-latencies",
+    "measuredAt": "2026-12-03T19:24:22.545Z",
+    "loadavg": {
+      "start": "5.42 7.82 11.10",
+      "end": "5.63 7.82 11.08"
+    },
+    "host": {
+      "kind": "zk",
+      "binary": "bin/zeokeel",
+      "bootMs": 1786,
+      "urlMs": 1711.1
+    },
+    "sessionId": "session-6cfeff6c-0499-4d14-b588-c8cdbfaefb6b",
+    "searchConfig": {
+      "openAt": "first-search",
+      "indexPath": "/root/.cache/zeokeel-perf/run5/session/home/perf-query-index.db",
+      "patch": "../../root/.cache/zeokeel-perf/run5/session/search-on.patch.yml"
+    },
+    "order": [
+      "session/list",
+      "session/events(maxMessages=5000)",
+      "session/search#1(cold index build)",
+      "session/search#2",
+      "warm x10"
+    ],
+    "cold": {
+      "list": {
+        "ms": 4.6,
+        "bytes": 2193
+      },
+      "events": {
+        "ms": 45.9,
+        "bytes": 335217
+      },
+      "searchFirst": {
+        "ms": 136.9,
+        "bytes": 288
+      },
+      "searchSecond": {
+        "ms": 11,
+        "bytes": 288
+      }
+    },
+    "warm": {
+      "list": {
+        "samples": [
+          10,
+          8,
+          5.4,
+          6.7,
+          4.1,
+          17.8,
+          9.6,
+          5.3,
+          4.3,
+          3.1
+        ],
+        "stats": {
+          "n": 10,
+          "min": 3.1,
+          "median": 5.4,
+          "p90": 10,
+          "max": 17.8,
+          "mean": 7.4
+        },
+        "bytes": 2194
+      },
+      "events": {
+        "samples": [
+          21.6,
+          23.7,
+          42.3,
+          29.3,
+          37.3,
+          16.3,
+          21.6,
+          14.8,
+          14.6,
+          18.1
+        ],
+        "stats": {
+          "n": 10,
+          "min": 14.6,
+          "median": 21.6,
+          "p90": 37.3,
+          "max": 42.3,
+          "mean": 24
+        },
+        "bytes": 335218
+      },
+      "search": {
+        "samples": [
+          9.7,
+          12.3,
+          9.4,
+          7.9,
+          7.7,
+          9.2,
+          9.7,
+          7.9,
+          7.8,
+          11.4
+        ],
+        "stats": {
+          "n": 10,
+          "min": 7.7,
+          "median": 9.2,
+          "p90": 11.4,
+          "max": 12.3,
+          "mean": 9.3
+        },
+        "bytes": 289
+      }
+    },
+    "rss": {
+      "idle": {
+        "samples": 13,
+        "windowMs": 3000,
+        "selfMedianKb": 100364,
+        "treeMedianKb": 100364,
+        "treeMaxKb": 116112,
+        "hwmSelfKb": 115772,
+        "processes": 1
+      },
+      "afterOpenSession": {
+        "samples": 13,
+        "windowMs": 3000,
+        "selfMedianKb": 115140,
+        "treeMedianKb": 115140,
+        "treeMaxKb": 115140,
+        "hwmSelfKb": 121540,
+        "processes": 1
+      },
+      "deltaMedianKb": 14776,
+      "deltaPeakKb": 5768
+    },
+    "notes": [
+      "冷搜索（首次，含派生索引建库）136.9ms；第二次 11ms",
+      "session/events 冷调用响应体 335217 字节"
+    ]
+  },
+  "sessionQuery": {
+    "events": 1003,
+    "indexPath": "/root/.cache/zeokeel-perf/run5/session/home/perf-query-index.db",
+    "measuredAt": "2026-12-03T19:24:47Z",
+    "metric": "session-query-engine",
+    "runs": 10,
+    "samples": [
+      {
+        "action": "listSessions",
+        "index": 0,
+        "ms": 1.45,
+        "items": 2,
+        "stage": "cold"
+      },
+      {
+        "action": "readSession",
+        "index": 0,
+        "ms": 100.884,
+        "items": 1003,
+        "stage": "cold"
+      },
+      {
+        "action": "listEvents",
+        "index": 0,
+        "ms": 26.35,
+        "items": 1003,
+        "stage": "cold"
+      },
+      {
+        "action": "readSurface",
+        "index": 0,
+        "ms": 27.7,
+        "items": 1,
+        "stage": "cold"
+      },
+      {
+        "action": "searchSessions",
+        "index": 0,
+        "ms": 108.013,
+        "items": 2,
+        "stage": "cold"
+      },
+      {
+        "action": "searchEvents",
+        "index": 0,
+        "ms": 4.3,
+        "items": 20,
+        "stage": "cold"
+      },
+      {
+        "action": "listSessions",
+        "index": 0,
+        "ms": 0.186,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 1,
+        "ms": 0.083,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 2,
+        "ms": 0.077,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 3,
+        "ms": 0.116,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 4,
+        "ms": 0.078,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 5,
+        "ms": 0.072,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 6,
+        "ms": 0.15,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 7,
+        "ms": 0.098,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 8,
+        "ms": 0.082,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "listSessions",
+        "index": 9,
+        "ms": 0.074,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 0,
+        "ms": 53.299,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 1,
+        "ms": 65.169,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 2,
+        "ms": 52.003,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 3,
+        "ms": 70.271,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 4,
+        "ms": 66.549,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 5,
+        "ms": 85.494,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 6,
+        "ms": 71.697,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 7,
+        "ms": 72.512,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 8,
+        "ms": 110.858,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSession",
+        "index": 9,
+        "ms": 68.426,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 0,
+        "ms": 14.903,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 1,
+        "ms": 14.675,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 2,
+        "ms": 34.128,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 3,
+        "ms": 27.888,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 4,
+        "ms": 34.284,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 5,
+        "ms": 37.689,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 6,
+        "ms": 28.942,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 7,
+        "ms": 18.99,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 8,
+        "ms": 23,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "listEvents",
+        "index": 9,
+        "ms": 18.258,
+        "items": 1003,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 0,
+        "ms": 28.315,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 1,
+        "ms": 19.881,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 2,
+        "ms": 33.951,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 3,
+        "ms": 22.44,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 4,
+        "ms": 19.372,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 5,
+        "ms": 35.067,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 6,
+        "ms": 38.622,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 7,
+        "ms": 52.44,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 8,
+        "ms": 42.184,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "readSurface",
+        "index": 9,
+        "ms": 20.876,
+        "items": 1,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 0,
+        "ms": 39.341,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 1,
+        "ms": 6.082,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 2,
+        "ms": 5.977,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 3,
+        "ms": 14.552,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 4,
+        "ms": 12.311,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 5,
+        "ms": 12.955,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 6,
+        "ms": 8.694,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 7,
+        "ms": 5.968,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 8,
+        "ms": 5.874,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchSessions",
+        "index": 9,
+        "ms": 5.894,
+        "items": 2,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 0,
+        "ms": 4.068,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 1,
+        "ms": 3.935,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 2,
+        "ms": 3.923,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 3,
+        "ms": 3.886,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 4,
+        "ms": 3.884,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 5,
+        "ms": 3.918,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 6,
+        "ms": 3.92,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 7,
+        "ms": 4.026,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 8,
+        "ms": 3.839,
+        "items": 20,
+        "stage": "warm"
+      },
+      {
+        "action": "searchEvents",
+        "index": 9,
+        "ms": 4.073,
+        "items": 20,
+        "stage": "warm"
+      }
+    ],
+    "sessionId": "session-6cfeff6c-0499-4d14-b588-c8cdbfaefb6b",
+    "sessions": 2,
+    "sessionsRoot": "/root/.cache/zeokeel-perf/run5/session/home/sessions",
+    "summary": [
+      {
+        "action": "listSessions",
+        "stage": "cold",
+        "n": 1,
+        "median": 1.45,
+        "p90": 1.45
+      },
+      {
+        "action": "readSession",
+        "stage": "cold",
+        "n": 1,
+        "median": 100.884,
+        "p90": 100.884
+      },
+      {
+        "action": "listEvents",
+        "stage": "cold",
+        "n": 1,
+        "median": 26.35,
+        "p90": 26.35
+      },
+      {
+        "action": "readSurface",
+        "stage": "cold",
+        "n": 1,
+        "median": 27.7,
+        "p90": 27.7
+      },
+      {
+        "action": "searchSessions",
+        "stage": "cold",
+        "n": 1,
+        "median": 108.013,
+        "p90": 108.013
+      },
+      {
+        "action": "searchEvents",
+        "stage": "cold",
+        "n": 1,
+        "median": 4.3,
+        "p90": 4.3
+      },
+      {
+        "action": "listSessions",
+        "stage": "warm",
+        "n": 10,
+        "median": 0.082,
+        "p90": 0.15
+      },
+      {
+        "action": "readSession",
+        "stage": "warm",
+        "n": 10,
+        "median": 68.426,
+        "p90": 85.494
+      },
+      {
+        "action": "listEvents",
+        "stage": "warm",
+        "n": 10,
+        "median": 23,
+        "p90": 34.284
+      },
+      {
+        "action": "readSurface",
+        "stage": "warm",
+        "n": 10,
+        "median": 28.315,
+        "p90": 42.184
+      },
+      {
+        "action": "searchSessions",
+        "stage": "warm",
+        "n": 10,
+        "median": 6.082,
+        "p90": 14.552
+      },
+      {
+        "action": "searchEvents",
+        "stage": "warm",
+        "n": 10,
+        "median": 3.92,
+        "p90": 4.068
+      }
+    ]
+  },
+  "singleTurn": {
+    "runs": 10,
+    "turnEndMs": [
+      35.7,
+      42.1,
+      35,
+      28.6,
+      45.6,
+      33.1,
+      35.9,
+      41.2,
+      25,
+      27.3
+    ],
+    "turnEndStats": {
+      "n": 10,
+      "min": 25,
+      "median": 35,
+      "p90": 42.1,
+      "max": 45.6,
+      "mean": 35
+    },
+    "promptAckMs": [
+      8.7,
+      8.7,
+      16.3,
+      7.1,
+      26.6,
+      22.3,
+      7.6,
+      8,
+      3.2,
+      4.5
+    ],
+    "promptAckStats": {
+      "n": 10,
+      "min": 3.2,
+      "median": 8,
+      "p90": 22.3,
+      "max": 26.6,
+      "mean": 11.3
+    },
+    "turnCpuMs": [
+      16.6,
+      15.6,
+      15.9,
+      14.9,
+      33.2,
+      15.7,
+      17.3,
+      30.6,
+      16.4,
+      15.6
+    ],
+    "turnCpuStats": {
+      "n": 10,
+      "min": 14.9,
+      "median": 15.9,
+      "p90": 30.6,
+      "max": 33.2,
+      "mean": 19.2
+    },
+    "warmupMs": 172.9
+  },
+  "defaultProfileSearch": {
+    "metric": "default-profile-probe",
+    "measuredAt": "2026-12-03T19:24:34.844Z",
+    "host": {
+      "kind": "zk",
+      "binary": "bin/zeokeel",
+      "urlMs": 2121.5,
+      "bootMs": 2196.9
+    },
+    "list": {
+      "ms": 43.9
+    },
+    "search": {
+      "ok": false,
+      "ms": 5.3,
+      "status": 200,
+      "error": "{\"type\":\"server-response\",\"rpcId\":\"perf-2\",\"result\":{\"ok\":false,\"error\":{\"code\":\"gateway/internal\",\"message\":\"session search failed: session search is disabled: this deployment configures the session-query index with openAt \\\"never\\\"\",\"details\":{}}}}"
+    },
+    "notes": [
+      "默认 profile（dsh-base + dsh-web-app 的 openAt: never）下内容搜索是关闭的；上面的 error 是产品原文。"
+    ]
+  }
+}

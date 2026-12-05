@@ -1,0 +1,639 @@
+{
+ "context": 3,
+ "cases": [
+  {
+   "name": "single-line-change",
+   "before": "a\nb\nc\nd\ne\nf\ng\nh\nb\nc\nd\ne\nf\ng\nh\n",
+   "after": "a\nb\nc\nD\ne\nf\ng\nh\nb\nX\nd\ne\nf\ng\nh\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "a\nb\nc\nd\ne\nf\ng\nh\nb\nc\nd\ne\nf",
+     "newText": "a\nb\nc\nD\ne\nf\ng\nh\nb\nX\nd\ne\nf"
+    }
+   ]
+  },
+  {
+   "name": "no-op",
+   "before": "same\ntext\n",
+   "after": "same\ntext\n",
+   "diffs": []
+  },
+  {
+   "name": "insert-into-empty",
+   "before": "",
+   "after": "first\nsecond\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": null,
+     "newText": "first\nsecond"
+    }
+   ]
+  },
+  {
+   "name": "delete-whole-file",
+   "before": "only\nline\n",
+   "after": "",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "only\nline",
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "name": "both-empty",
+   "before": "",
+   "after": "",
+   "diffs": []
+  },
+  {
+   "name": "no-trailing-newline-change",
+   "before": "a\nb",
+   "after": "a\nc",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "a\nb",
+     "newText": "a\nc"
+    }
+   ]
+  },
+  {
+   "name": "add-trailing-newline",
+   "before": "a\nb",
+   "after": "a\nb\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "a\nb",
+     "newText": "a\nb"
+    }
+   ]
+  },
+  {
+   "name": "remove-trailing-newline",
+   "before": "a\nb\n",
+   "after": "a\nb",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "a\nb",
+     "newText": "a\nb"
+    }
+   ]
+  },
+  {
+   "name": "crlf-lines",
+   "before": "a\r\nb\r\nc\r\n",
+   "after": "a\r\nB\r\nc\r\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "a\r\nb\r\nc\r",
+     "newText": "a\r\nB\r\nc\r"
+    }
+   ]
+  },
+  {
+   "name": "scattered-replace-all",
+   "before": "x\n1\nx\n2\nx\n3\nx\n4\nx\n5\nx\n",
+   "after": "x\n1\ny\n2\nz\n3\nw\n4\nv\n5\nu\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "x\n1\nx\n2\nx\n3\nx\n4\nx\n5\nx",
+     "newText": "x\n1\ny\n2\nz\n3\nw\n4\nv\n5\nu"
+    }
+   ]
+  },
+  {
+   "name": "unicode-lines",
+   "before": "中\n文\n行\n",
+   "after": "中\n文!\n行\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中\n文\n行",
+     "newText": "中\n文!\n行"
+    }
+   ]
+  },
+  {
+   "name": "empty-line-churn",
+   "before": "\n\n\n",
+   "after": "\nX\n\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "\n\n",
+     "newText": "\nX\n"
+    }
+   ]
+  },
+  {
+   "name": "long-gap",
+   "before": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\n",
+   "after": "line 0\nline 1\nline 2\nline 3 edited\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19 edited\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36 edited\nline 37\nline 38\nline 39\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6",
+     "newText": "line 0\nline 1\nline 2\nline 3 edited\nline 4\nline 5\nline 6"
+    },
+    {
+     "path": "f.txt",
+     "oldText": "line 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22",
+     "newText": "line 16\nline 17\nline 18\nline 19 edited\nline 20\nline 21\nline 22"
+    },
+    {
+     "path": "f.txt",
+     "oldText": "line 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39",
+     "newText": "line 33\nline 34\nline 35\nline 36 edited\nline 37\nline 38\nline 39"
+    }
+   ]
+  },
+  {
+   "name": "random-0",
+   "before": "alpha\nbeta\ngamma\nalpha\n  spaced  ",
+   "after": "  spaced  \nx\ty\n中文\n\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\nbeta\ngamma\nalpha\n  spaced  ",
+     "newText": "  spaced  \nx\ty\n中文\n"
+    }
+   ]
+  },
+  {
+   "name": "random-1",
+   "before": "  spaced  ",
+   "after": "alpha\n  spaced  \n\ndelta",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "  spaced  ",
+     "newText": "alpha\n  spaced  \n\ndelta"
+    }
+   ]
+  },
+  {
+   "name": "random-2",
+   "before": "\nx\ty\nalpha\ndelta\nx\ty\nalpha\n中文\n\n",
+   "after": "\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "\nx\ty\nalpha\ndelta\nx\ty\nalpha\n中文\n",
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "name": "random-3",
+   "before": "中文\n  spaced  \nalpha\nbeta",
+   "after": "\nx\ty\ngamma\n\nalpha\ngamma\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\n  spaced  \nalpha\nbeta",
+     "newText": "\nx\ty\ngamma\n\nalpha\ngamma"
+    }
+   ]
+  },
+  {
+   "name": "random-4",
+   "before": "delta\nalpha\ngamma\nx\ty",
+   "after": "  spaced  \n  spaced  \nalpha\n  spaced  \n  spaced  \ngamma\n中文\ngamma\nbeta\n\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "delta\nalpha\ngamma\nx\ty",
+     "newText": "  spaced  \n  spaced  \nalpha\n  spaced  \n  spaced  \ngamma\n中文\ngamma\nbeta\n"
+    }
+   ]
+  },
+  {
+   "name": "random-5",
+   "before": "\n",
+   "after": "beta",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "",
+     "newText": "beta"
+    }
+   ]
+  },
+  {
+   "name": "random-6",
+   "before": "gamma\n  spaced  \n  spaced  \n中文\n中文\nbeta\nx\ty\n中文\n  spaced  \nalpha\ngamma\n",
+   "after": "gamma\nbeta\n  spaced  \n中文\ndelta\nalpha\n中文\nx\ty",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "gamma\n  spaced  \n  spaced  \n中文\n中文\nbeta\nx\ty\n中文\n  spaced  \nalpha\ngamma",
+     "newText": "gamma\nbeta\n  spaced  \n中文\ndelta\nalpha\n中文\nx\ty"
+    }
+   ]
+  },
+  {
+   "name": "random-7",
+   "before": "alpha\ngamma\n\ngamma",
+   "after": "  spaced  \nbeta\nx\ty\ngamma",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\ngamma\n\ngamma",
+     "newText": "  spaced  \nbeta\nx\ty\ngamma"
+    }
+   ]
+  },
+  {
+   "name": "random-8",
+   "before": "中文\nalpha\nalpha\nbeta\n",
+   "after": "中文\ngamma\ndelta\ndelta\nbeta\n中文\ndelta\nbeta\nbeta\n  spaced  \n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\nalpha\nalpha\nbeta",
+     "newText": "中文\ngamma\ndelta\ndelta\nbeta\n中文\ndelta\nbeta\nbeta\n  spaced  "
+    }
+   ]
+  },
+  {
+   "name": "random-9",
+   "before": "delta\nalpha\ndelta\n  spaced  \nx\ty\n  spaced  \nbeta\n\ngamma\n",
+   "after": "  spaced  \ngamma\nbeta\n\ndelta\n中文\n  spaced  \n中文\nx\ty\ngamma",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "delta\nalpha\ndelta\n  spaced  \nx\ty\n  spaced  \nbeta\n\ngamma",
+     "newText": "  spaced  \ngamma\nbeta\n\ndelta\n中文\n  spaced  \n中文\nx\ty\ngamma"
+    }
+   ]
+  },
+  {
+   "name": "random-10",
+   "before": "中文\nx\ty\ngamma\ndelta\ngamma\n中文\nbeta\n\n",
+   "after": "beta\n\ndelta\n中文",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\nx\ty\ngamma\ndelta\ngamma\n中文\nbeta\n",
+     "newText": "beta\n\ndelta\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-11",
+   "before": "beta\ngamma\n中文\nx\ty\n  spaced  \n\n",
+   "after": "x\ty\nx\ty\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "beta\ngamma\n中文\nx\ty\n  spaced  \n",
+     "newText": "x\ty\nx\ty"
+    }
+   ]
+  },
+  {
+   "name": "random-12",
+   "before": "x\ty\n中文\ndelta\nx\ty\nx\ty",
+   "after": "中文\n\n\nbeta\ngamma\nbeta\ngamma",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "x\ty\n中文\ndelta\nx\ty\nx\ty",
+     "newText": "中文\n\n\nbeta\ngamma\nbeta\ngamma"
+    }
+   ]
+  },
+  {
+   "name": "random-13",
+   "before": "delta\n中文\n  spaced  \nalpha\n中文\n中文\n\ngamma\n中文\n",
+   "after": "中文\n  spaced  \ngamma\ngamma\n\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "delta\n中文\n  spaced  \nalpha\n中文\n中文\n\ngamma\n中文",
+     "newText": "中文\n  spaced  \ngamma\ngamma\n"
+    }
+   ]
+  },
+  {
+   "name": "random-14",
+   "before": "delta\ngamma\nalpha\ngamma\nbeta\n中文\nbeta\ngamma\ndelta\nbeta\n",
+   "after": "\ndelta\ngamma\nalpha\nalpha\nx\ty\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "delta\ngamma\nalpha\ngamma\nbeta\n中文\nbeta\ngamma\ndelta\nbeta",
+     "newText": "\ndelta\ngamma\nalpha\nalpha\nx\ty"
+    }
+   ]
+  },
+  {
+   "name": "random-15",
+   "before": "gamma\nx\ty\n  spaced  \n  spaced  \n\nbeta\nalpha\ndelta\n",
+   "after": "delta\n  spaced  \n  spaced  \n\n  spaced  \nx\ty\n中文\nx\ty\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "gamma\nx\ty\n  spaced  \n  spaced  \n\nbeta\nalpha\ndelta",
+     "newText": "delta\n  spaced  \n  spaced  \n\n  spaced  \nx\ty\n中文\nx\ty"
+    }
+   ]
+  },
+  {
+   "name": "random-16",
+   "before": "中文\n  spaced  \ndelta\ndelta\ngamma\nx\ty\nx\ty\n  spaced  \n",
+   "after": "\nbeta\n\ndelta\n  spaced  \nbeta\nx\ty\nalpha\n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\n  spaced  \ndelta\ndelta\ngamma\nx\ty\nx\ty\n  spaced  ",
+     "newText": "\nbeta\n\ndelta\n  spaced  \nbeta\nx\ty\nalpha\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-17",
+   "before": "  spaced  \nbeta\n\nbeta\n",
+   "after": "alpha\nx\ty\ngamma\ngamma\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "  spaced  \nbeta\n\nbeta",
+     "newText": "alpha\nx\ty\ngamma\ngamma"
+    }
+   ]
+  },
+  {
+   "name": "random-18",
+   "before": "\n  spaced  \n",
+   "after": "  spaced  \n中文",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "\n  spaced  ",
+     "newText": "  spaced  \n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-19",
+   "before": "gamma\nalpha\n\n",
+   "after": "gamma\n\nalpha\nalpha\nalpha\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "gamma\nalpha\n",
+     "newText": "gamma\n\nalpha\nalpha\nalpha"
+    }
+   ]
+  },
+  {
+   "name": "random-20",
+   "before": "alpha\n\n  spaced  \ngamma\n",
+   "after": "delta\n\nalpha\ndelta\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\n\n  spaced  \ngamma",
+     "newText": "delta\n\nalpha\ndelta"
+    }
+   ]
+  },
+  {
+   "name": "random-21",
+   "before": "  spaced  \n\ndelta\n  spaced  \nbeta\n中文\n中文\nx\ty\n",
+   "after": "delta\nx\ty\n\n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "  spaced  \n\ndelta\n  spaced  \nbeta\n中文\n中文\nx\ty",
+     "newText": "delta\nx\ty\n\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-22",
+   "before": "gamma\ndelta\n",
+   "after": "\nx\ty\n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "gamma\ndelta",
+     "newText": "\nx\ty\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-23",
+   "before": "x\ty\nx\ty\nalpha\nalpha\nbeta\nx\ty\n\ndelta\nx\ty\ngamma\nx\ty",
+   "after": "gamma\n\n  spaced  \nbeta\n  spaced  \nx\ty\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "x\ty\nx\ty\nalpha\nalpha\nbeta\nx\ty\n\ndelta\nx\ty\ngamma\nx\ty",
+     "newText": "gamma\n\n  spaced  \nbeta\n  spaced  \nx\ty"
+    }
+   ]
+  },
+  {
+   "name": "random-24",
+   "before": "gamma\ngamma\nx\ty\n",
+   "after": "中文\n中文\nbeta\ndelta\nbeta\ngamma\n中文\n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "gamma\ngamma\nx\ty",
+     "newText": "中文\n中文\nbeta\ndelta\nbeta\ngamma\n中文\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-25",
+   "before": "\n\n  spaced  \ngamma\n  spaced  ",
+   "after": "alpha",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "\n\n  spaced  \ngamma\n  spaced  ",
+     "newText": "alpha"
+    }
+   ]
+  },
+  {
+   "name": "random-26",
+   "before": "alpha\ndelta\ngamma\n  spaced  \n中文\nx\ty\n\n",
+   "after": "\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\ndelta\ngamma\n  spaced  \n中文\nx\ty\n",
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "name": "random-27",
+   "before": "alpha\nbeta\nx\ty\nx\ty\nalpha\n\n  spaced  \n\nalpha\n",
+   "after": "beta\ngamma\ndelta\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\nbeta\nx\ty\nx\ty\nalpha\n\n  spaced  \n\nalpha",
+     "newText": "beta\ngamma\ndelta"
+    }
+   ]
+  },
+  {
+   "name": "random-28",
+   "before": "x\ty\n  spaced  \n\n\n  spaced  \n中文\n\n  spaced  \n  spaced  \nbeta\nbeta\n",
+   "after": "  spaced  \n  spaced  \ndelta\nalpha\ndelta\n  spaced  \n  spaced  ",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "x\ty\n  spaced  \n\n\n  spaced  \n中文\n\n  spaced  \n  spaced  \nbeta\nbeta",
+     "newText": "  spaced  \n  spaced  \ndelta\nalpha\ndelta\n  spaced  \n  spaced  "
+    }
+   ]
+  },
+  {
+   "name": "random-29",
+   "before": "beta\n\n中文\nalpha\n中文\n  spaced  \n",
+   "after": "delta\n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "beta\n\n中文\nalpha\n中文\n  spaced  ",
+     "newText": "delta\n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-30",
+   "before": "\nbeta\ndelta\n中文\ngamma\nx\ty\n",
+   "after": "  spaced  \ngamma\ndelta\ndelta\nx\ty\ngamma\ndelta\nalpha\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "\nbeta\ndelta\n中文\ngamma\nx\ty",
+     "newText": "  spaced  \ngamma\ndelta\ndelta\nx\ty\ngamma\ndelta\nalpha"
+    }
+   ]
+  },
+  {
+   "name": "random-31",
+   "before": "中文\ngamma\ngamma\n\ngamma\n  spaced  ",
+   "after": "beta\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\ngamma\ngamma\n\ngamma\n  spaced  ",
+     "newText": "beta"
+    }
+   ]
+  },
+  {
+   "name": "random-32",
+   "before": "beta\ngamma\n中文\n\n  spaced  \n\n中文\nx\ty\ngamma\n中文\n",
+   "after": "gamma\n  spaced  \n中文\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "beta\ngamma\n中文\n\n  spaced  \n\n中文\nx\ty\ngamma\n中文",
+     "newText": "gamma\n  spaced  \n中文"
+    }
+   ]
+  },
+  {
+   "name": "random-33",
+   "before": "beta\nx\ty\n中文\n中文\nx\ty\ngamma\nx\ty\nx\ty\nbeta\n",
+   "after": "beta\n  spaced  \nalpha\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "beta\nx\ty\n中文\n中文\nx\ty\ngamma\nx\ty\nx\ty\nbeta",
+     "newText": "beta\n  spaced  \nalpha"
+    }
+   ]
+  },
+  {
+   "name": "random-34",
+   "before": "中文\ngamma\n\n  spaced  \nbeta\ndelta\ngamma\ngamma\n中文\n",
+   "after": "",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "中文\ngamma\n\n  spaced  \nbeta\ndelta\ngamma\ngamma\n中文",
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "name": "random-35",
+   "before": "x\ty\n  spaced  \nx\ty\nbeta\n",
+   "after": "gamma\nalpha\nx\ty\nbeta\n\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "x\ty\n  spaced  \nx\ty\nbeta",
+     "newText": "gamma\nalpha\nx\ty\nbeta\n"
+    }
+   ]
+  },
+  {
+   "name": "random-36",
+   "before": "alpha\n  spaced  \ndelta",
+   "after": "\nalpha\nbeta\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "alpha\n  spaced  \ndelta",
+     "newText": "\nalpha\nbeta"
+    }
+   ]
+  },
+  {
+   "name": "random-37",
+   "before": "",
+   "after": "delta\n\nx\ty\nbeta\n中文\ngamma\n中文\n\nalpha\n",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": null,
+     "newText": "delta\n\nx\ty\nbeta\n中文\ngamma\n中文\n\nalpha"
+    }
+   ]
+  },
+  {
+   "name": "random-38",
+   "before": "beta\ngamma\nbeta\n\n中文\nalpha\n中文\n",
+   "after": "",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "beta\ngamma\nbeta\n\n中文\nalpha\n中文",
+     "newText": ""
+    }
+   ]
+  },
+  {
+   "name": "random-39",
+   "before": "delta\n\ndelta\n中文\nalpha\n\ndelta\ndelta\n  spaced  \nx\ty\n中文\n",
+   "after": "alpha\n\ngamma",
+   "diffs": [
+    {
+     "path": "f.txt",
+     "oldText": "delta\n\ndelta\n中文\nalpha\n\ndelta\ndelta\n  spaced  \nx\ty\n中文",
+     "newText": "alpha\n\ngamma"
+    }
+   ]
+  }
+ ]
+}

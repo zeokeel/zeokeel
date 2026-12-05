@@ -1,0 +1,34 @@
+.TH ZEOKEEL-DESKTOP 1 "2026-12-03" "ZeoKeel 0.1" "User Commands"
+.SH NAME
+zeokeel-desktop \- the ZeoKeel desktop shell
+.SH SYNOPSIS
+.B zeokeel-desktop
+.RI [ zeokeel://open ]
+.SH DESCRIPTION
+Opens the ZeoKeel window: a Wails 3.1 shell around the DeepSeek Harness web UI,
+with the Go host started in-process. The window loads its own loopback document
+origin; the host's authentication cookie stays inside the shell and is never
+written into the page.
+.PP
+Only one instance runs. A second launch, including one started by a
+.B zeokeel://open
+deep link, focuses the running window and exits.
+.PP
+Closing the window on Windows hides it to the tray after a one-time
+confirmation; tray and application menus offer Settings and Quit. Quitting asks
+before it drops active tasks or armed reminders.
+.SH ENVIRONMENT
+.TP
+.B ZEOKEEL_HOME
+Data root, as for
+.BR zeokeel (1).
+.SH FILES
+.TP
+.I ~/.zeokeel
+Sessions, settings, credentials, profiles and the single-writer lease.
+.SH SEE ALSO
+.BR zeokeel (1),
+.I https://github.com/zeokeel/zeokeel
+.SH BUGS
+Report at
+.IR https://github.com/zeokeel/zeokeel/issues .

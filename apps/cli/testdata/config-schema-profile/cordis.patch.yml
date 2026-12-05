@@ -1,0 +1,53 @@
+# Rows the golden profile composes, one insert so every row is new.
+- insert:
+    - id: labelled-group
+      name: cordis:group
+      group: true
+      config:
+        - id: inner-titled
+          name: '@deepseek-ai/dsh-session-title'
+          config:
+            fallbackMaxWords: 5
+        - id: inner-default-model
+          name: '@deepseek-ai/dsh-agent-default-model'
+    - id: plain-titled
+      name: '@deepseek-ai/dsh-session-title'
+      config:
+        root: []
+    - disabled: true
+      id: disabled-titled
+      name: '@deepseek-ai/dsh-session-title'
+    - id: included
+      name: cordis:include
+      config:
+        path: extra.yml
+        patches:
+          - config:
+              fallbackMaxWords: 9
+            id: included-title
+    - id: absent-include
+      name: cordis:include
+      config:
+        path: missing.yml
+        initial:
+          - id: initial-titled
+            name: '@deepseek-ai/dsh-session-title'
+    - id: dormant-group
+      name: cordis:group
+      group: true
+      disabled: true
+      config:
+        - id: dormant-child
+          name: '@deepseek-ai/dsh-session-title'
+    - id: bogus-builtin
+      name: cordis:bogus
+    - id: unknown-package
+      name: '@deepseek-ai/dsh-no-such-package'
+    - id: 7
+      name: '@deepseek-ai/dsh-session-title'
+    - id: nameless
+      config:
+        root: []
+- id: plain-titled
+  config:
+    fallbackMaxWords: 4

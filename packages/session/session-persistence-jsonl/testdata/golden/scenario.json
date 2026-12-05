@@ -1,0 +1,37 @@
+{
+  "sessions": [
+    {
+      "header": {"version": 4, "id": "golden-basic", "createdAt": 1700000000000, "cwd": "/work/proj", "isSeeded": false},
+      "batches": [
+        [
+          {"type":"turn/start","seq":0,"time":1,"data":{"turn":1}},
+          {"type":"user/message","seq":1,"time":2,"data":{"id":"one-turn-user","role":"user","content":[{"type":"text","text":"hi é中 😀 </script>  "}],"source":{"kind":"user"}},"surfaceOp":"append"},
+          {"type":"step/start","seq":2,"time":3,"data":{"turn":1,"step":1}},
+          {"type":"assistant/message","seq":3,"time":4,"data":{"turn":1,"step":1,"message":{"id":"one-turn-assistant","role":"assistant","content":[{"type":"text","text":"hello"}],"source":{"kind":"model","provider":"mock","model":"mock"}},"stream":[{"type":"chunk","time":3,"chunk":{"type":"block-start","index":0,"blockType":"text"}},{"type":"text-chunks","time0":3,"index":0,"dt":[],"texts":["hello"]},{"type":"chunk","time":4,"chunk":{"type":"block-end","index":0,"block":{"type":"text","text":"hello"}}},{"type":"chunk","time":4,"chunk":{"type":"finish","reason":{"kind":"stop"}}}]},"surfaceOp":"append"},
+          {"type":"step/end","seq":4,"time":5,"data":{"turn":1,"step":1}},
+          {"type":"turn/end","seq":5,"time":6,"data":{"turn":1,"reason":{"kind":"completed"}}}
+        ],
+        [
+          {"type":"turn/start","seq":6,"time":9,"data":{"turn":2}},
+          {"type":"turn/end","seq":7,"time":10,"data":{"turn":2,"reason":{"kind":"completed"}}}
+        ],
+        [
+          {"type":"zeokeel/probe","seq":8,"time":11,"data":{"nested":{"b":1,"a":[1.5,-2,1e21,0.1]}},"ignorable":true}
+        ]
+      ]
+    },
+    {
+      "header": {"version": 4, "id": "golden-empty", "createdAt": 0, "isSeeded": false},
+      "batches": []
+    },
+    {
+      "header": {"version": 4, "id": "golden ~id/é.", "createdAt": 1700000000001, "cwd": "/tmp/üñí code//x", "parentSession": "golden-basic", "isSeeded": false, "origin": "subagent", "delegationDepth": 1, "agentPreset": "code"},
+      "batches": [
+        [
+          {"type":"turn/start","seq":0,"time":1,"data":{"turn":1}},
+          {"type":"turn/end","seq":1,"time":2,"data":{"turn":1,"reason":{"kind":"completed"}}}
+        ]
+      ]
+    }
+  ]
+}

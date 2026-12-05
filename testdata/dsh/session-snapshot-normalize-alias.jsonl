@@ -1,0 +1,2 @@
+{"type":"session","version":4,"id":"x","createdAt":5,"cwd":"/tmp/work/session-1","isSeeded":false,"delegationDepth":0}
+{"type":"event","seq":1,"time":9,"data":{"private":"/private/tmp/work/session-1/x","sibling":"/tmp/work/session-2/x","outside":"/tmp/workspace/a","child":"see /tmp/work/y"}}

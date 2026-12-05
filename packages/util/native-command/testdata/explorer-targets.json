@@ -1,0 +1,146 @@
+[
+ {
+  "path": "C:\\work\\o'reilly, & 100%.txt",
+  "target": "file:///C:/work/o'reilly%2C%20&%20100%25.txt"
+ },
+ {
+  "path": "C:\\work\\plain.txt",
+  "target": "file:///C:/work/plain.txt"
+ },
+ {
+  "path": "C:\\work\\my report.txt",
+  "target": "file:///C:/work/my%20report.txt"
+ },
+ {
+  "path": "C:\\work\\key=value.txt",
+  "target": "file:///C:/work/key%3Dvalue.txt"
+ },
+ {
+  "path": "C:\\my files\\报告,#%.txt",
+  "target": "file:///C:/my%20files/报告%2C%23%25.txt"
+ },
+ {
+  "path": "C:\\目录\\a,b=c.txt",
+  "target": "file:///C:/目录/a%2Cb%3Dc.txt"
+ },
+ {
+  "path": "C:\\工作\\报告 2026.txt",
+  "target": "file:///C:/工作/报告%202026.txt"
+ },
+ {
+  "path": "\\\\server\\share\\a,b.txt",
+  "target": "file://server/share/a%2Cb.txt"
+ },
+ {
+  "path": "\\\\?\\C:\\work\\a,b.txt",
+  "target": "file:///C:/work/a%2Cb.txt"
+ },
+ {
+  "path": "\\\\?\\UNC\\server\\share\\a,b.txt",
+  "target": "file://server/share/a%2Cb.txt"
+ },
+ {
+  "path": "\\\\.\\C:\\work\\a,b.txt",
+  "target": "file://./C:/work/a%2Cb.txt"
+ },
+ {
+  "path": "\\\\wsl$\\Ubuntu\\home\\t,est a.txt",
+  "target": "file://wsl$/Ubuntu/home/t%2Cest%20a.txt"
+ },
+ {
+  "path": "C:\\",
+  "target": "file:///C://"
+ },
+ {
+  "path": "C:\\a\\..\\b\\.\\c",
+  "target": "file:///C:/b/c"
+ },
+ {
+  "path": "C:\\a\\b\\",
+  "target": "file:///C:/a/b/"
+ },
+ {
+  "path": "C:\\a/b/",
+  "target": "file:///C:/a/b/"
+ },
+ {
+  "path": "c:\\a",
+  "target": "file:///c:/a"
+ },
+ {
+  "path": "C:\\a\\\\b",
+  "target": "file:///C:/a/b"
+ },
+ {
+  "path": "C:\\..\\x",
+  "target": "file:///C:/x"
+ },
+ {
+  "path": "\\\\SERVER\\Share\\A.txt",
+  "target": "file://server/Share/A.txt"
+ },
+ {
+  "path": "\\\\?\\c:\\a\\..\\b",
+  "target": "file:///c:/b"
+ },
+ {
+  "path": "\\\\?\\UNC\\S\\a\\..\\b",
+  "target": "file://s/b"
+ },
+ {
+  "path": "\\\\srv\\sh\\a\\..\\b",
+  "target": "file://srv/sh/b"
+ },
+ {
+  "path": "\\\\.\\pipe\\x",
+  "target": "file://./pipe/x"
+ },
+ {
+  "path": "\\\\s\\sh\\",
+  "target": "file://s/sh/"
+ },
+ {
+  "path": "\\\\?\\foo\\bar",
+  "target": "file:///foo/bar"
+ },
+ {
+  "path": "\\\\?\\C:",
+  "target": "file:///C:"
+ },
+ {
+  "path": "\\\\?\\C:\\..\\..",
+  "target": "file:///C:/"
+ },
+ {
+  "path": "\\\\.\\C:\\..\\x",
+  "target": "file://./C:/x"
+ },
+ {
+  "path": "\\\\s\\sh\\..\\..\\x",
+  "target": "file://s/x"
+ },
+ {
+  "path": "\\\\s\\sh\\.\\x\\.",
+  "target": "file://s/sh/x/"
+ },
+ {
+  "path": "\\\\s\\sh\\a%2e",
+  "target": "file://s/sh/a%252e"
+ },
+ {
+  "path": "\\\\localhost\\x\\y",
+  "target": "file:///x/y"
+ },
+ {
+  "path": "C:\\😀é\\x.txt",
+  "target": "file:///C:/😀é/x.txt"
+ },
+ {
+  "path": "C:\\a?b[c]^{}|`\"<>;~\t.txt",
+  "target": "file:///C:/a%3Fb%5Bc%5D%5E%7B%7D%7C%60%22%3C%3E;%7E%09.txt"
+ },
+ {
+  "path": "\\\\wsl.localhost\\Ubuntu\\home\\test user\\settings.yaml",
+  "target": "file://wsl.localhost/Ubuntu/home/test%20user/settings.yaml"
+ }
+]

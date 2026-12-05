@@ -1,0 +1,72 @@
+{
+  "generator": "tools/dshgolden/session-migrate.mjs",
+  "dshVersion": "0.2.3-alpha.3",
+  "fixtures": {
+    "sdk--serial-created": {
+      "transformed": {
+        "events": 18,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 18,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    },
+    "session--empty-response-retry": {
+      "transformed": {
+        "events": 20,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 20,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    },
+    "session--error-finish": {
+      "transformed": {
+        "events": 17,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 17,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    },
+    "session--packed-chunks": {
+      "transformed": {
+        "events": 24,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 24,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    },
+    "session--subagent-multi": {
+      "transformed": {
+        "events": 27,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 27,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    },
+    "session--text-turn": {
+      "transformed": {
+        "events": 17,
+        "inheritedEventCount": 0
+      },
+      "current": {
+        "events": 17,
+        "inheritedEventCount": 0
+      },
+      "validateSessionLog": "ok"
+    }
+  }
+}

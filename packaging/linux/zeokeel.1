@@ -1,0 +1,98 @@
+.TH ZEOKEEL 1 "2026-12-03" "ZeoKeel 0.1" "User Commands"
+.SH NAME
+zeokeel \- serve the DeepSeek Harness web UI from the ZeoKeel Go host
+.SH SYNOPSIS
+.B zeokeel
+.B web
+.RI [ options ]
+.SH DESCRIPTION
+.B zeokeel
+runs the same host as the ZeoKeel desktop shell, without a window: it serves the
+DeepSeek Harness browser UI on a loopback HTTP(S) address and prints the
+one-time login URL. It is the server/browser form used for testing, for remote
+work over SSH, and for headless machines.
+.PP
+The host is a source-level Go port of DeepSeek Harness v0.2.3-alpha.3. It speaks
+the same HTTP and WebSocket protocol, and stores sessions, settings, credentials
+and profiles in the same on-disk formats, under
+.I ~/.zeokeel
+instead of
+.IR ~/.dsh .
+The UI assets are embedded in the binary: no Node.js, no package manager, and no
+network service is needed at run time.
+.SH OPTIONS
+.TP
+.B \-\-host \fIhost\fR
+Bind address: one concrete IPv4 or IPv6 literal of a local interface. Wildcard
+addresses are rejected.
+.TP
+.B \-\-no\-open
+Do not open the web UI in the default browser.
+.TP
+.B \-\-port \fIport\fR
+Listen port. Pass 0 to let the operating system pick a free one.
+.TP
+.B \-\-public\-url \fIurl\fR
+Advertise this HTTP(S) root in the printed URL, the opened URL, the runtime
+context, and
+.BR DSH_WEB_URL .
+It grants no trust.
+.TP
+.B \-\-trusted\-host \fIauthority\fR...
+Extra authority the
+.B /api
+browser-trust fence accepts (host or host:port). Repeatable.
+.TP
+.B \-\-tls\-cert \fIfile\fR
+PEM server certificate chain. Requires
+.BR \-\-tls\-key .
+.TP
+.B \-\-tls\-key \fIfile\fR
+Unencrypted PEM private key. Requires
+.BR \-\-tls\-cert .
+.TP
+.B \-\-patch \fIfile\fR
+Apply a loader patch overlay after the profile layers. Repeatable.
+.TP
+.BR \-h ", " \-\-help
+Show help and exit.
+.SH ENVIRONMENT
+.TP
+.B ZEOKEEL_HOME
+Data root. Defaults to
+.IR ~/.zeokeel .
+The layout matches DeepSeek Harness's home directory, so
+.B DSH_HOME=~/.zeokeel
+lets DeepSeek Harness open the same data.
+.TP
+.B DEEPSEEK_API_KEY
+Model credential used when no credential is stored in the profile. It is read
+from the environment and never written to disk by the host.
+.SH FILES
+.TP
+.I ~/.zeokeel
+Sessions, settings, credentials, profiles and the single-writer lease.
+.SH SECURITY AND PRIVACY
+The server binds loopback only unless
+.B \-\-host
+names another local interface, and every start mints a fresh login token: the
+printed URL carries it once. The host sends no telemetry: the product-telemetry
+endpoint is empty and the session-telemetry collector is reported as
+unconfigured.
+.PP
+Sandboxed tools use bubblewrap and Landlock on Linux. Install
+.B bubblewrap
+for the sandboxed modes.
+.SH EXAMPLES
+.TP
+.B zeokeel web
+Serve on a free loopback port, open a browser, and print the login URL.
+.TP
+.B zeokeel web --no-open --port 7717
+Serve on a fixed port for a remote session, without opening a browser.
+.SH SEE ALSO
+.BR zeokeel-desktop (1),
+.I https://github.com/zeokeel/zeokeel
+.SH BUGS
+Report at
+.IR https://github.com/zeokeel/zeokeel/issues .

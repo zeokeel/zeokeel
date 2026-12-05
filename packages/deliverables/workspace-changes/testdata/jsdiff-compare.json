@@ -1,0 +1,1382 @@
+{
+ "context": 3,
+ "cases": [
+  {
+   "name": "single-line-change",
+   "before": "a\nb\nc\nd\ne\nf\ng\nh\nb\nc\nd\ne\nf\ng\nh\n",
+   "after": "a\nb\nc\nD\ne\nf\ng\nh\nb\nX\nd\ne\nf\ng\nh\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 13,
+     "newStart": 1,
+     "newLines": 13,
+     "lines": [
+      " a",
+      " b",
+      " c",
+      "-d",
+      "+D",
+      " e",
+      " f",
+      " g",
+      " h",
+      " b",
+      "-c",
+      "+X",
+      " d",
+      " e",
+      " f"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no-op",
+   "before": "same\ntext\n",
+   "after": "same\ntext\n",
+   "coarse": false,
+   "added": 0,
+   "deleted": 0,
+   "hunks": []
+  },
+  {
+   "name": "insert-into-empty",
+   "before": "",
+   "after": "first\nsecond\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 0,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "+first",
+      "+second"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "delete-whole-file",
+   "before": "only\nline\n",
+   "after": "",
+   "coarse": false,
+   "added": 0,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 0,
+     "lines": [
+      "-only",
+      "-line"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "both-empty",
+   "before": "",
+   "after": "",
+   "coarse": false,
+   "added": 0,
+   "deleted": 0,
+   "hunks": []
+  },
+  {
+   "name": "no-trailing-newline-change",
+   "before": "a\nb",
+   "after": "a\nc",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      " a",
+      "-b",
+      "+c"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "add-trailing-newline",
+   "before": "a\nb",
+   "after": "a\nb\n",
+   "coarse": false,
+   "added": 0,
+   "deleted": 0,
+   "hunks": []
+  },
+  {
+   "name": "remove-trailing-newline",
+   "before": "a\nb\n",
+   "after": "a\nb",
+   "coarse": false,
+   "added": 0,
+   "deleted": 0,
+   "hunks": []
+  },
+  {
+   "name": "crlf-lines",
+   "before": "a\r\nb\r\nc\r\n",
+   "after": "a\r\nB\r\nc\r\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      " a\r",
+      "-b\r",
+      "+B\r",
+      " c\r"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "scattered-replace-all",
+   "before": "x\n1\nx\n2\nx\n3\nx\n4\nx\n5\nx\n",
+   "after": "x\n1\ny\n2\nz\n3\nw\n4\nv\n5\nu\n",
+   "coarse": false,
+   "added": 5,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 11,
+     "lines": [
+      " x",
+      " 1",
+      "-x",
+      "+y",
+      " 2",
+      "-x",
+      "+z",
+      " 3",
+      "-x",
+      "+w",
+      " 4",
+      "-x",
+      "+v",
+      " 5",
+      "-x",
+      "+u"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "unicode-lines",
+   "before": "中\n文\n行\n",
+   "after": "中\n文!\n行\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      " 中",
+      "-文",
+      "+文!",
+      " 行"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "empty-line-churn",
+   "before": "\n\n\n",
+   "after": "\nX\n\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      " ",
+      "+X",
+      " ",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "long-gap",
+   "before": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\n",
+   "after": "line 0\nline 1\nline 2\nline 3 edited\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19 edited\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36 edited\nline 37\nline 38\nline 39\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 3,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 7,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      " line 0",
+      " line 1",
+      " line 2",
+      "-line 3",
+      "+line 3 edited",
+      " line 4",
+      " line 5",
+      " line 6"
+     ]
+    },
+    {
+     "oldStart": 17,
+     "oldLines": 7,
+     "newStart": 17,
+     "newLines": 7,
+     "lines": [
+      " line 16",
+      " line 17",
+      " line 18",
+      "-line 19",
+      "+line 19 edited",
+      " line 20",
+      " line 21",
+      " line 22"
+     ]
+    },
+    {
+     "oldStart": 34,
+     "oldLines": 7,
+     "newStart": 34,
+     "newLines": 7,
+     "lines": [
+      " line 33",
+      " line 34",
+      " line 35",
+      "-line 36",
+      "+line 36 edited",
+      " line 37",
+      " line 38",
+      " line 39"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-0",
+   "before": "alpha\nbeta\ngamma\nalpha\n  spaced  ",
+   "after": "  spaced  \nx\ty\n中文\n\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 4,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 5,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-alpha",
+      "-beta",
+      "-gamma",
+      "-alpha",
+      "   spaced  ",
+      "+x\ty",
+      "+中文",
+      "+"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-1",
+   "before": "  spaced  ",
+   "after": "alpha\n  spaced  \n\ndelta",
+   "coarse": false,
+   "added": 3,
+   "deleted": 0,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "+alpha",
+      "   spaced  ",
+      "+",
+      "+delta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-2",
+   "before": "\nx\ty\nalpha\ndelta\nx\ty\nalpha\n中文\n\n",
+   "after": "\n",
+   "coarse": false,
+   "added": 0,
+   "deleted": 7,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      " ",
+      "-x\ty",
+      "-alpha",
+      "-delta",
+      "-x\ty",
+      "-alpha",
+      "-中文",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-3",
+   "before": "中文\n  spaced  \nalpha\nbeta",
+   "after": "\nx\ty\ngamma\n\nalpha\ngamma\n",
+   "coarse": false,
+   "added": 5,
+   "deleted": 3,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      "-中文",
+      "-  spaced  ",
+      "+",
+      "+x\ty",
+      "+gamma",
+      "+",
+      " alpha",
+      "-beta",
+      "+gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-4",
+   "before": "delta\nalpha\ngamma\nx\ty",
+   "after": "  spaced  \n  spaced  \nalpha\n  spaced  \n  spaced  \ngamma\n中文\ngamma\nbeta\n\n",
+   "coarse": false,
+   "added": 8,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 10,
+     "lines": [
+      "-delta",
+      "+  spaced  ",
+      "+  spaced  ",
+      " alpha",
+      "+  spaced  ",
+      "+  spaced  ",
+      " gamma",
+      "-x\ty",
+      "+中文",
+      "+gamma",
+      "+beta",
+      "+"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-5",
+   "before": "\n",
+   "after": "beta",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 1,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-",
+      "+beta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-6",
+   "before": "gamma\n  spaced  \n  spaced  \n中文\n中文\nbeta\nx\ty\n中文\n  spaced  \nalpha\ngamma\n",
+   "after": "gamma\nbeta\n  spaced  \n中文\ndelta\nalpha\n中文\nx\ty",
+   "coarse": false,
+   "added": 3,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      " gamma",
+      "+beta",
+      "   spaced  ",
+      "-  spaced  ",
+      " 中文",
+      "+delta",
+      "+alpha",
+      " 中文",
+      "-beta",
+      " x\ty",
+      "-中文",
+      "-  spaced  ",
+      "-alpha",
+      "-gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-7",
+   "before": "alpha\ngamma\n\ngamma",
+   "after": "  spaced  \nbeta\nx\ty\ngamma",
+   "coarse": false,
+   "added": 3,
+   "deleted": 3,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-alpha",
+      "+  spaced  ",
+      "+beta",
+      "+x\ty",
+      " gamma",
+      "-",
+      "-gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-8",
+   "before": "中文\nalpha\nalpha\nbeta\n",
+   "after": "中文\ngamma\ndelta\ndelta\nbeta\n中文\ndelta\nbeta\nbeta\n  spaced  \n",
+   "coarse": false,
+   "added": 8,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 10,
+     "lines": [
+      " 中文",
+      "-alpha",
+      "-alpha",
+      "+gamma",
+      "+delta",
+      "+delta",
+      " beta",
+      "+中文",
+      "+delta",
+      "+beta",
+      "+beta",
+      "+  spaced  "
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-9",
+   "before": "delta\nalpha\ndelta\n  spaced  \nx\ty\n  spaced  \nbeta\n\ngamma\n",
+   "after": "  spaced  \ngamma\nbeta\n\ndelta\n中文\n  spaced  \n中文\nx\ty\ngamma",
+   "coarse": false,
+   "added": 6,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 10,
+     "lines": [
+      "-delta",
+      "-alpha",
+      "-delta",
+      "   spaced  ",
+      "-x\ty",
+      "-  spaced  ",
+      "+gamma",
+      " beta",
+      " ",
+      "+delta",
+      "+中文",
+      "+  spaced  ",
+      "+中文",
+      "+x\ty",
+      " gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-10",
+   "before": "中文\nx\ty\ngamma\ndelta\ngamma\n中文\nbeta\n\n",
+   "after": "beta\n\ndelta\n中文",
+   "coarse": false,
+   "added": 2,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-中文",
+      "-x\ty",
+      "-gamma",
+      "-delta",
+      "-gamma",
+      "-中文",
+      " beta",
+      " ",
+      "+delta",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-11",
+   "before": "beta\ngamma\n中文\nx\ty\n  spaced  \n\n",
+   "after": "x\ty\nx\ty\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-beta",
+      "-gamma",
+      "-中文",
+      " x\ty",
+      "-  spaced  ",
+      "-",
+      "+x\ty"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-12",
+   "before": "x\ty\n中文\ndelta\nx\ty\nx\ty",
+   "after": "中文\n\n\nbeta\ngamma\nbeta\ngamma",
+   "coarse": false,
+   "added": 6,
+   "deleted": 4,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 5,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      "-x\ty",
+      " 中文",
+      "-delta",
+      "-x\ty",
+      "-x\ty",
+      "+",
+      "+",
+      "+beta",
+      "+gamma",
+      "+beta",
+      "+gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-13",
+   "before": "delta\n中文\n  spaced  \nalpha\n中文\n中文\n\ngamma\n中文\n",
+   "after": "中文\n  spaced  \ngamma\ngamma\n\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      "-delta",
+      " 中文",
+      "   spaced  ",
+      "-alpha",
+      "-中文",
+      "-中文",
+      "-",
+      " gamma",
+      "-中文",
+      "+gamma",
+      "+"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-14",
+   "before": "delta\ngamma\nalpha\ngamma\nbeta\n中文\nbeta\ngamma\ndelta\nbeta\n",
+   "after": "\ndelta\ngamma\nalpha\nalpha\nx\ty\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 7,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      "+",
+      " delta",
+      " gamma",
+      " alpha",
+      "-gamma",
+      "-beta",
+      "-中文",
+      "-beta",
+      "-gamma",
+      "-delta",
+      "-beta",
+      "+alpha",
+      "+x\ty"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-15",
+   "before": "gamma\nx\ty\n  spaced  \n  spaced  \n\nbeta\nalpha\ndelta\n",
+   "after": "delta\n  spaced  \n  spaced  \n\n  spaced  \nx\ty\n中文\nx\ty\n",
+   "coarse": false,
+   "added": 5,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      "-gamma",
+      "-x\ty",
+      "+delta",
+      "   spaced  ",
+      "   spaced  ",
+      " ",
+      "-beta",
+      "-alpha",
+      "-delta",
+      "+  spaced  ",
+      "+x\ty",
+      "+中文",
+      "+x\ty"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-16",
+   "before": "中文\n  spaced  \ndelta\ndelta\ngamma\nx\ty\nx\ty\n  spaced  \n",
+   "after": "\nbeta\n\ndelta\n  spaced  \nbeta\nx\ty\nalpha\n中文\n",
+   "coarse": false,
+   "added": 7,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      "-中文",
+      "-  spaced  ",
+      "+",
+      "+beta",
+      "+",
+      " delta",
+      "-delta",
+      "-gamma",
+      "-x\ty",
+      "-x\ty",
+      "   spaced  ",
+      "+beta",
+      "+x\ty",
+      "+alpha",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-17",
+   "before": "  spaced  \nbeta\n\nbeta\n",
+   "after": "alpha\nx\ty\ngamma\ngamma\n",
+   "coarse": false,
+   "added": 4,
+   "deleted": 4,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-  spaced  ",
+      "-beta",
+      "-",
+      "-beta",
+      "+alpha",
+      "+x\ty",
+      "+gamma",
+      "+gamma"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-18",
+   "before": "\n  spaced  \n",
+   "after": "  spaced  \n中文",
+   "coarse": false,
+   "added": 1,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-",
+      "   spaced  ",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-19",
+   "before": "gamma\nalpha\n\n",
+   "after": "gamma\n\nalpha\nalpha\nalpha\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 1,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      " gamma",
+      "-alpha",
+      " ",
+      "+alpha",
+      "+alpha",
+      "+alpha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-20",
+   "before": "alpha\n\n  spaced  \ngamma\n",
+   "after": "delta\n\nalpha\ndelta\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 3,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-alpha",
+      "+delta",
+      " ",
+      "-  spaced  ",
+      "-gamma",
+      "+alpha",
+      "+delta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-21",
+   "before": "  spaced  \n\ndelta\n  spaced  \nbeta\n中文\n中文\nx\ty\n",
+   "after": "delta\nx\ty\n\n中文\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 8,
+     "newStart": 1,
+     "newLines": 4,
+     "lines": [
+      "-  spaced  ",
+      "-",
+      " delta",
+      "-  spaced  ",
+      "-beta",
+      "-中文",
+      "-中文",
+      " x\ty",
+      "+",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-22",
+   "before": "gamma\ndelta\n",
+   "after": "\nx\ty\n中文\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 2,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "-gamma",
+      "-delta",
+      "+",
+      "+x\ty",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-23",
+   "before": "x\ty\nx\ty\nalpha\nalpha\nbeta\nx\ty\n\ndelta\nx\ty\ngamma\nx\ty",
+   "after": "gamma\n\n  spaced  \nbeta\n  spaced  \nx\ty\n",
+   "coarse": false,
+   "added": 4,
+   "deleted": 9,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 6,
+     "lines": [
+      "-x\ty",
+      "-x\ty",
+      "-alpha",
+      "-alpha",
+      "+gamma",
+      "+",
+      "+  spaced  ",
+      " beta",
+      "+  spaced  ",
+      " x\ty",
+      "-",
+      "-delta",
+      "-x\ty",
+      "-gamma",
+      "-x\ty"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-24",
+   "before": "gamma\ngamma\nx\ty\n",
+   "after": "中文\n中文\nbeta\ndelta\nbeta\ngamma\n中文\n中文\n",
+   "coarse": false,
+   "added": 7,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      "+中文",
+      "+中文",
+      "+beta",
+      "+delta",
+      "+beta",
+      " gamma",
+      "-gamma",
+      "-x\ty",
+      "+中文",
+      "+中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-25",
+   "before": "\n\n  spaced  \ngamma\n  spaced  ",
+   "after": "alpha",
+   "coarse": false,
+   "added": 1,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 5,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-",
+      "-",
+      "-  spaced  ",
+      "-gamma",
+      "-  spaced  ",
+      "+alpha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-26",
+   "before": "alpha\ndelta\ngamma\n  spaced  \n中文\nx\ty\n\n",
+   "after": "\n",
+   "coarse": false,
+   "added": 0,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 7,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-alpha",
+      "-delta",
+      "-gamma",
+      "-  spaced  ",
+      "-中文",
+      "-x\ty",
+      " "
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-27",
+   "before": "alpha\nbeta\nx\ty\nx\ty\nalpha\n\n  spaced  \n\nalpha\n",
+   "after": "beta\ngamma\ndelta\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 8,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "-alpha",
+      " beta",
+      "-x\ty",
+      "-x\ty",
+      "-alpha",
+      "-",
+      "-  spaced  ",
+      "-",
+      "-alpha",
+      "+gamma",
+      "+delta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-28",
+   "before": "x\ty\n  spaced  \n\n\n  spaced  \n中文\n\n  spaced  \n  spaced  \nbeta\nbeta\n",
+   "after": "  spaced  \n  spaced  \ndelta\nalpha\ndelta\n  spaced  \n  spaced  ",
+   "coarse": false,
+   "added": 3,
+   "deleted": 7,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 7,
+     "lines": [
+      "-x\ty",
+      "   spaced  ",
+      "-",
+      "-",
+      "   spaced  ",
+      "-中文",
+      "-",
+      "+delta",
+      "+alpha",
+      "+delta",
+      "   spaced  ",
+      "   spaced  ",
+      "-beta",
+      "-beta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-29",
+   "before": "beta\n\n中文\nalpha\n中文\n  spaced  \n",
+   "after": "delta\n中文\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 5,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 2,
+     "lines": [
+      "-beta",
+      "-",
+      "+delta",
+      " 中文",
+      "-alpha",
+      "-中文",
+      "-  spaced  "
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-30",
+   "before": "\nbeta\ndelta\n中文\ngamma\nx\ty\n",
+   "after": "  spaced  \ngamma\ndelta\ndelta\nx\ty\ngamma\ndelta\nalpha\n",
+   "coarse": false,
+   "added": 6,
+   "deleted": 4,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 8,
+     "lines": [
+      "-",
+      "-beta",
+      "-delta",
+      "-中文",
+      "+  spaced  ",
+      " gamma",
+      "+delta",
+      "+delta",
+      " x\ty",
+      "+gamma",
+      "+delta",
+      "+alpha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-31",
+   "before": "中文\ngamma\ngamma\n\ngamma\n  spaced  ",
+   "after": "beta\n",
+   "coarse": false,
+   "added": 1,
+   "deleted": 6,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 6,
+     "newStart": 1,
+     "newLines": 1,
+     "lines": [
+      "-中文",
+      "-gamma",
+      "-gamma",
+      "-",
+      "-gamma",
+      "-  spaced  ",
+      "+beta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-32",
+   "before": "beta\ngamma\n中文\n\n  spaced  \n\n中文\nx\ty\ngamma\n中文\n",
+   "after": "gamma\n  spaced  \n中文\n",
+   "coarse": false,
+   "added": 0,
+   "deleted": 7,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 10,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "-beta",
+      " gamma",
+      "-中文",
+      "-",
+      "   spaced  ",
+      "-",
+      " 中文",
+      "-x\ty",
+      "-gamma",
+      "-中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-33",
+   "before": "beta\nx\ty\n中文\n中文\nx\ty\ngamma\nx\ty\nx\ty\nbeta\n",
+   "after": "beta\n  spaced  \nalpha\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 8,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      " beta",
+      "-x\ty",
+      "-中文",
+      "-中文",
+      "-x\ty",
+      "-gamma",
+      "-x\ty",
+      "-x\ty",
+      "-beta",
+      "+  spaced  ",
+      "+alpha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-34",
+   "before": "中文\ngamma\n\n  spaced  \nbeta\ndelta\ngamma\ngamma\n中文\n",
+   "after": "",
+   "coarse": false,
+   "added": 0,
+   "deleted": 9,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 9,
+     "newStart": 1,
+     "newLines": 0,
+     "lines": [
+      "-中文",
+      "-gamma",
+      "-",
+      "-  spaced  ",
+      "-beta",
+      "-delta",
+      "-gamma",
+      "-gamma",
+      "-中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-35",
+   "before": "x\ty\n  spaced  \nx\ty\nbeta\n",
+   "after": "gamma\nalpha\nx\ty\nbeta\n\n",
+   "coarse": false,
+   "added": 3,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 4,
+     "newStart": 1,
+     "newLines": 5,
+     "lines": [
+      "+gamma",
+      "+alpha",
+      " x\ty",
+      "-  spaced  ",
+      "-x\ty",
+      " beta",
+      "+"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-36",
+   "before": "alpha\n  spaced  \ndelta",
+   "after": "\nalpha\nbeta\n",
+   "coarse": false,
+   "added": 2,
+   "deleted": 2,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 3,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "+",
+      " alpha",
+      "-  spaced  ",
+      "-delta",
+      "+beta"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-37",
+   "before": "",
+   "after": "delta\n\nx\ty\nbeta\n中文\ngamma\n中文\n\nalpha\n",
+   "coarse": false,
+   "added": 9,
+   "deleted": 0,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 0,
+     "newStart": 1,
+     "newLines": 9,
+     "lines": [
+      "+delta",
+      "+",
+      "+x\ty",
+      "+beta",
+      "+中文",
+      "+gamma",
+      "+中文",
+      "+",
+      "+alpha"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-38",
+   "before": "beta\ngamma\nbeta\n\n中文\nalpha\n中文\n",
+   "after": "",
+   "coarse": false,
+   "added": 0,
+   "deleted": 7,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 7,
+     "newStart": 1,
+     "newLines": 0,
+     "lines": [
+      "-beta",
+      "-gamma",
+      "-beta",
+      "-",
+      "-中文",
+      "-alpha",
+      "-中文"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "random-39",
+   "before": "delta\n\ndelta\n中文\nalpha\n\ndelta\ndelta\n  spaced  \nx\ty\n中文\n",
+   "after": "alpha\n\ngamma",
+   "coarse": false,
+   "added": 1,
+   "deleted": 9,
+   "hunks": [
+    {
+     "oldStart": 1,
+     "oldLines": 11,
+     "newStart": 1,
+     "newLines": 3,
+     "lines": [
+      "-delta",
+      "-",
+      "-delta",
+      "-中文",
+      " alpha",
+      " ",
+      "-delta",
+      "-delta",
+      "-  spaced  ",
+      "-x\ty",
+      "-中文",
+      "+gamma"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,308 @@
+{
+  "_comment": "2026-12-03 回环运行时抓包：DSH 0.2.3-alpha.3（frontend/node_modules/@deepseek-ai/dsh）与 ZeoKeel web profile，各自独立 home，令牌登录后直接 POST /api/<方法>。account/getProfile 的 ready 两例用 .credentials.yaml 的 grant + 本机 platform 桩（GET /auth-api/v0/users/current）提供。docs/WIRE-AUDIT.md 的“已核对”节引用本文件。",
+  "requests": {
+    "agentPresets/list": {
+      "args": {}
+    },
+    "account/getState": {
+      "args": {}
+    },
+    "account/getProfile": {
+      "args": {
+        "client": {
+          "version": "0.0.0-capture",
+          "locale": "en-US",
+          "timezoneOffsetSeconds": 28800
+        }
+      }
+    }
+  },
+  "captures": {
+    "dsh-empty": {
+      "agentPresets/list": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-agentPresets/list",
+          "result": {
+            "ok": true,
+            "value": {
+              "presets": [
+                {
+                  "id": "standard",
+                  "order": 1,
+                  "isDefault": true
+                },
+                {
+                  "id": "ptc",
+                  "order": 2,
+                  "isDefault": false
+                },
+                {
+                  "id": "minimal",
+                  "order": 3,
+                  "isDefault": false
+                },
+                {
+                  "id": "cordis",
+                  "order": 4,
+                  "isDefault": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "signed-out",
+              "attempt": null,
+              "links": {
+                "usageUrl": "https://platform.deepseek.com/usage",
+                "topUpUrl": "https://platform.deepseek.com/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": null
+          }
+        }
+      }
+    },
+    "zk-empty": {
+      "agentPresets/list": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-agentPresets/list",
+          "result": {
+            "ok": true,
+            "value": {
+              "presets": [
+                {
+                  "id": "standard",
+                  "order": 1,
+                  "isDefault": true
+                },
+                {
+                  "id": "ptc",
+                  "order": 2,
+                  "isDefault": false
+                },
+                {
+                  "id": "minimal",
+                  "order": 3,
+                  "isDefault": false
+                },
+                {
+                  "id": "cordis",
+                  "order": 4,
+                  "isDefault": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "signed-out",
+              "attempt": null,
+              "links": {
+                "usageUrl": "https://platform.deepseek.com/usage",
+                "topUpUrl": "https://platform.deepseek.com/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": null
+          }
+        }
+      }
+    },
+    "dsh-picture": {
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "credential-stored",
+              "attempt": null,
+              "links": {
+                "usageUrl": "http://127.0.0.1:3433/usage",
+                "topUpUrl": "http://127.0.0.1:3433/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "ready",
+              "value": {
+                "id": "u-1",
+                "avatarUrl": "https://img.example.test/a.png",
+                "name": "Alice",
+                "contact": "13800000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "zk-picture": {
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "credential-stored",
+              "attempt": null,
+              "links": {
+                "usageUrl": "http://127.0.0.1:3433/usage",
+                "topUpUrl": "http://127.0.0.1:3433/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "ready",
+              "value": {
+                "id": "u-1",
+                "name": "Alice",
+                "contact": "13800000000",
+                "avatarUrl": "https://img.example.test/a.png"
+              }
+            }
+          }
+        }
+      }
+    },
+    "dsh-no-picture": {
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "credential-stored",
+              "attempt": null,
+              "links": {
+                "usageUrl": "http://127.0.0.1:3433/usage",
+                "topUpUrl": "http://127.0.0.1:3433/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "ready",
+              "value": {
+                "id": "u-1",
+                "avatarUrl": null,
+                "name": "Alice",
+                "contact": "13800000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "zk-no-picture": {
+      "account/getState": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getState",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "credential-stored",
+              "attempt": null,
+              "links": {
+                "usageUrl": "http://127.0.0.1:3433/usage",
+                "topUpUrl": "http://127.0.0.1:3433/top_up"
+              }
+            }
+          }
+        }
+      },
+      "account/getProfile": {
+        "status": 200,
+        "body": {
+          "type": "server-response",
+          "rpcId": "cap-account/getProfile",
+          "result": {
+            "ok": true,
+            "value": {
+              "status": "ready",
+              "value": {
+                "id": "u-1",
+                "name": "Alice",
+                "contact": "13800000000",
+                "avatarUrl": null
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

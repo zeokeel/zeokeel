@@ -1,0 +1,1403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cordis configuration for profile golden",
+  "description": "Describes the parsed entry-list YAML printed by --dump-config. Use $defs.patchList for a profile/home/CLI overlay. Parse !!js with the Cordis entry-list YAML dialect. Expression results, service dependencies, plugin startup checks, and sequence-dependent patch targets still require runtime validation.",
+  "$comment": "Bundle, profile, home, and CLI layers apply in that order. A patch config replaces the whole config. JSON Schema defaults are annotations; Schemastery validates a fallback on null/omission unless required rejects it first. Schemastery unions select the first successful branch. Root patch id constraints describe the current index, not ids introduced or changed by earlier patches. Include-local patches have a separate index. Relative plugin insertions require their source patch directory; this document does not infer future overlay locations.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/entry"
+  },
+  "$defs": {
+    "loaderExpression": {
+      "type": "object",
+      "properties": {
+        "__jsExpr": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "__jsExpr"
+      ],
+      "description": "Inert representation of a YAML !!js scalar from the Cordis entry-list parser. Its result is evaluated and validated only at runtime. Extra marker-object fields are ignored by interpolation."
+    },
+    "entryMetadata": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Entry id. Loader generates an id when an entry omits it; patches use the configured id."
+        },
+        "name": {
+          "type": "string",
+          "description": "Plugin module specifier. Inserted relative plugin paths are anchored beside their patch file."
+        },
+        "config": {},
+        "group": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Allows patch indexing and insertion into an entry-list config, which a group: true entry requires; does not select the plugin implementation."
+        },
+        "disabled": {
+          "anyOf": [
+            {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/loaderExpression"
+            }
+          ],
+          "description": "Boolean or !!js expression. The Loader coerces other truthy values as disabled; this schema rejects them."
+        },
+        "inject": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "intercept": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "isolate": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "const": true
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "entryList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "patchList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/patch"
+      }
+    },
+    "unknownConfig": {
+      "$comment": "No projected Config schema is available; this is unknown configuration, not a prohibition on fields."
+    },
+    "includeConfig": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "YAML/JSON filename resolved relative to the owning Loader tree. This field is literal, not a !!js expression."
+        },
+        "initial": {
+          "$ref": "#/$defs/entryList"
+        },
+        "patches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/includePatch"
+          }
+        },
+        "enableLogs": {
+          "type": "boolean"
+        }
+      },
+      "description": "Native Include configuration stays literal. initial is used only when the file is absent. Included files have their own module-resolution base and patch target index."
+    },
+    "includePatch": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/entryMetadata"
+        }
+      ],
+      "properties": {
+        "insert": {
+          "$ref": "#/$defs/entryList"
+        }
+      },
+      "description": "An insert appends entries, optionally inside the group identified by id. Other patches replace supplied fields; config is replaced wholesale, not deep-merged. A truthy name asserts the existing plugin name rather than renaming it. Unknown targets and non-insert patches without a nonempty id are warned and skipped."
+    },
+    "config0": {
+      "default": {},
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "fallbackMaxWords": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "fallbackMaxBytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "maxTitleBytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            }
+          },
+          "required": [
+            "fallbackMaxWords",
+            "fallbackMaxBytes",
+            "maxTitleBytes"
+          ]
+        },
+        {
+          "$ref": "#/$defs/loaderExpression"
+        }
+      ]
+    },
+    "config1": {
+      "default": {},
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "x-cordis": {
+                "volatile": true
+              },
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "model": {
+              "x-cordis": {
+                "volatile": true
+              },
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "reasoningEffort": {
+              "x-cordis": {
+                "volatile": true
+              },
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "model"
+          ]
+        },
+        {
+          "$ref": "#/$defs/loaderExpression"
+        }
+      ]
+    },
+    "config2": {
+      "default": {},
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "targetWords": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "targetCjkCharacters": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "maxInputBytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "maxOutputTokens": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "timeoutMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "provider": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/loaderExpression"
+                }
+              ]
+            }
+          },
+          "required": [
+            "targetWords",
+            "targetCjkCharacters",
+            "maxInputBytes",
+            "maxOutputTokens",
+            "timeoutMs"
+          ]
+        },
+        {
+          "$ref": "#/$defs/loaderExpression"
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/entryMetadata"
+        },
+        {
+          "if": {
+            "properties": {
+              "group": {
+                "const": true
+              }
+            },
+            "required": [
+              "group"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/entryList"
+              }
+            },
+            "required": [
+              "config"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "cordis:group"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "disabled": {
+                  "anyOf": [
+                    {
+                      "const": true
+                    },
+                    {
+                      "$ref": "#/$defs/loaderExpression"
+                    }
+                  ]
+                },
+                "group": {
+                  "not": {
+                    "const": true
+                  }
+                }
+              },
+              "required": [
+                "disabled"
+              ]
+            },
+            "else": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/entryList"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "config"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "cordis:include"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "disabled": {
+                  "anyOf": [
+                    {
+                      "const": true
+                    },
+                    {
+                      "$ref": "#/$defs/loaderExpression"
+                    }
+                  ]
+                },
+                "group": {
+                  "not": {
+                    "const": true
+                  }
+                }
+              },
+              "required": [
+                "disabled"
+              ]
+            },
+            "else": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/includeConfig"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "config"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "@deepseek-ai/dsh-session-title"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/config0"
+                  },
+                  {
+                    "$ref": "#/$defs/unknownConfig"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "@deepseek-ai/dsh-agent-default-model"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "disabled": {
+                  "anyOf": [
+                    {
+                      "const": true
+                    },
+                    {
+                      "$ref": "#/$defs/loaderExpression"
+                    }
+                  ]
+                },
+                "group": {
+                  "not": {
+                    "const": true
+                  }
+                }
+              },
+              "required": [
+                "disabled"
+              ]
+            },
+            "else": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/config1"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "config"
+              ]
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/config1"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "@deepseek-ai/dsh-session-title-first-prompt-llm"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "if": {
+              "properties": {
+                "disabled": {
+                  "anyOf": [
+                    {
+                      "const": true
+                    },
+                    {
+                      "$ref": "#/$defs/loaderExpression"
+                    }
+                  ]
+                },
+                "group": {
+                  "not": {
+                    "const": true
+                  }
+                }
+              },
+              "required": [
+                "disabled"
+              ]
+            },
+            "else": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/config2"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "config"
+              ]
+            },
+            "then": {
+              "properties": {
+                "config": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/config2"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "@deepseek-ai/dsh-no-such-package"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/unknownConfig"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "const": "cordis:bogus"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/unknownConfig"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "description": "Loader entry. Unknown metadata and plugin names are accepted; plugin-specific validation is available only for the names collected in this profile. Distinct resolutions of one name use a union of their schemas."
+    },
+    "patch": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/entryMetadata"
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "labelled-group"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "cordis:group"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/entryList"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "inner-titled"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-session-title"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/config0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "inner-default-model"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-agent-default-model"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/config1"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "plain-titled"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-session-title"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/config0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "disabled-titled"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-session-title"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/config0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "included"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "cordis:include"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/includeConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "absent-include"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "cordis:include"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/includeConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "dormant-group"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "cordis:group"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/entryList"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "dormant-child"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-session-title"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/config0"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "bogus-builtin"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "cordis:bogus"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/unknownConfig"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "const": "unknown-package"
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "required": [
+                    "insert"
+                  ]
+                }
+              },
+              {
+                "anyOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "enum": [
+                          "",
+                          "@deepseek-ai/dsh-no-such-package"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "config": {
+                "$ref": "#/$defs/unknownConfig"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "insert": {
+          "$ref": "#/$defs/entryList"
+        }
+      },
+      "description": "An insert appends entries, optionally inside the group identified by id. Other patches replace supplied fields; config is replaced wholesale, not deep-merged. A truthy name asserts the existing plugin name rather than renaming it. Unknown targets and non-insert patches without a nonempty id are warned and skipped."
+    }
+  },
+  "x-cordis": {
+    "profile": "golden",
+    "complete": false,
+    "entries": [
+      {
+        "path": "/0",
+        "id": "labelled-group",
+        "name": "cordis:group",
+        "status": "absent",
+        "tree": "group",
+        "configRef": "#/$defs/entryList"
+      },
+      {
+        "path": "/0/config/0",
+        "id": "inner-titled",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/0/config/1",
+        "id": "inner-default-model",
+        "name": "@deepseek-ai/dsh-agent-default-model",
+        "status": "schema",
+        "configRef": "#/$defs/config1"
+      },
+      {
+        "path": "/1",
+        "id": "plain-titled",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/2",
+        "id": "disabled-titled",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/3",
+        "id": "included",
+        "name": "cordis:include",
+        "status": "absent",
+        "tree": "include",
+        "configRef": "#/$defs/includeConfig"
+      },
+      {
+        "path": "/3/include/0",
+        "id": "included-title",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/3/include/1",
+        "id": "included-llm",
+        "name": "@deepseek-ai/dsh-session-title-first-prompt-llm",
+        "status": "schema",
+        "configRef": "#/$defs/config2"
+      },
+      {
+        "path": "/3/include/2",
+        "id": "included-unknown",
+        "name": "@deepseek-ai/dsh-no-such-package",
+        "status": "error",
+        "configRef": "#/$defs/unknownConfig"
+      },
+      {
+        "path": "/4",
+        "id": "absent-include",
+        "name": "cordis:include",
+        "status": "absent",
+        "tree": "include",
+        "configRef": "#/$defs/includeConfig"
+      },
+      {
+        "path": "/4/include/0",
+        "id": "initial-titled",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/5",
+        "id": "dormant-group",
+        "name": "cordis:group",
+        "status": "absent",
+        "tree": "group",
+        "configRef": "#/$defs/entryList"
+      },
+      {
+        "path": "/5/config/0",
+        "id": "dormant-child",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "schema",
+        "configRef": "#/$defs/config0"
+      },
+      {
+        "path": "/6",
+        "id": "bogus-builtin",
+        "name": "cordis:bogus",
+        "status": "error",
+        "configRef": "#/$defs/unknownConfig"
+      },
+      {
+        "path": "/7",
+        "id": "unknown-package",
+        "name": "@deepseek-ai/dsh-no-such-package",
+        "status": "error",
+        "configRef": "#/$defs/unknownConfig"
+      },
+      {
+        "path": "/8",
+        "name": "@deepseek-ai/dsh-session-title",
+        "status": "error",
+        "configRef": "#/$defs/unknownConfig"
+      },
+      {
+        "path": "/9",
+        "id": "nameless",
+        "status": "error",
+        "configRef": "#/$defs/unknownConfig"
+      }
+    ],
+    "diagnostics": [
+      {
+        "level": "warning",
+        "message": "Plugin \"@deepseek-ai/dsh-session-title\" has multiple collected schemas; entry validation accepts their union because module resolution depends on the owning tree."
+      },
+      {
+        "level": "error",
+        "path": "/3/include/2",
+        "message": "Cannot find package '@deepseek-ai/dsh-no-such-package' imported from {{HOME}}/profiles/golden/"
+      },
+      {
+        "level": "error",
+        "path": "/6",
+        "message": "unknown Cordis builtin \"cordis:bogus\""
+      },
+      {
+        "level": "error",
+        "path": "/7",
+        "message": "Cannot find package '@deepseek-ai/dsh-no-such-package' imported from {{HOME}}/profiles/golden/cordis.yml"
+      },
+      {
+        "level": "error",
+        "path": "/8",
+        "message": "id must be a literal string"
+      },
+      {
+        "level": "error",
+        "path": "/9",
+        "message": "each entry must be a mapping with a literal plugin name"
+      }
+    ],
+    "patchSchema": "#/$defs/patchList"
+  }
+}

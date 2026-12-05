@@ -1,0 +1,46 @@
+{
+  "unit": {
+    "name": "sample",
+    "version": 2
+  },
+  "global": {
+    "theme": "dark",
+    "zoom": 1.25
+  },
+  "tables": {
+    "items": {
+      "2": [
+        1,
+        "two",
+        null,
+        true,
+        false,
+        {
+          "k": []
+        }
+      ],
+      "10": {
+        "1": "one",
+        "5": "five",
+        "z": 1,
+        "a": 2
+      },
+      "b": {
+        "label": "Bee <tag> & \"quote\"",
+        "count": 2,
+        "tags": [],
+        "nested": {}
+      },
+      "a": {
+        "label": "line\nsep para  tab\t ctl\u0001 emoji 🙂 中文",
+        "count": 0,
+        "ratio": 0.1,
+        "big": 1e+21,
+        "small": 1.5e-7,
+        "int": 123456789012
+      },
+      "nul": null
+    },
+    "meta": {}
+  }
+}

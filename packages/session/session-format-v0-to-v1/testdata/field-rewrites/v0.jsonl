@@ -1,0 +1,30 @@
+{"type":"session","version":0,"id":"field-rewrites","createdAt":1,"cwd":"/workspace","delegationDepth":0}
+{"type":"turn/start","seq":0,"time":1,"data":{"turn":1,"trigger":{"kind":"user"}}}
+{"type":"step/start","seq":1,"time":2,"data":{"turn":1,"step":1}}
+{"type":"steering/message","seq":2,"time":3,"surfaceOp":"append","data":{"turn":1,"content":[{"type":"text","text":"legacy steering"}],"source":{"kind":"user"}}}
+{"type":"user/message","seq":3,"time":4,"surfaceOp":"append","data":{"content":[{"type":"text","text":"legacy user"}],"source":{"kind":"user"}}}
+{"type":"assistant/message","seq":4,"time":5,"surfaceOp":"append","data":{"turn":1,"step":1,"content":[{"type":"text","text":"legacy assistant"}],"provenance":{"provider":"mock","model":"mock"}}}
+{"type":"tool/result","seq":5,"time":6,"surfaceOp":"append","data":{"turn":1,"step":1,"callId":"call","content":[{"type":"text","text":"legacy result"}],"isError":false}}
+{"type":"tool/result","seq":6,"time":7,"surfaceOp":{"op":"replace","start":5,"end":5},"data":{"turn":1,"step":1,"callId":"call","content":[{"type":"text","text":"legacy replacement"}],"isError":true}}
+{"type":"llm/retry","seq":7,"time":8,"data":{"turn":1,"step":1,"provider":"mock","mode":"normal","policyKey":"policy","retry":1,"maxRetries":3,"delayMs":10,"failure":{"message":"retry failed","code":"ERR"}}}
+{"type":"llm/retry","seq":8,"time":9,"data":{"turn":1,"step":1,"provider":"mock","mode":"normal","policyKey":"policy","retry":2,"maxRetries":3,"delayMs":20,"failure":{"message":"retry failed again","code":"ERR"}}}
+{"type":"llm/retry","seq":9,"time":10,"data":{"retryId":"explicit-retry","turn":1,"step":1,"provider":"mock","mode":"normal","policyKey":"policy","retry":3,"maxRetries":3,"delayMs":30,"failure":{"message":"retry failed once more","code":"ERR"}}}
+{"type":"compact/start","seq":10,"time":11,"data":{"turn":1}}
+{"type":"compact/summary","seq":11,"time":12,"data":{"summary":[{"type":"text","text":"summary"}],"shadowedRange":{"start":3,"end":5},"shadowedSeqs":[3,5],"shadowedTokenCount":3,"provider":"mock","model":"mock"}}
+{"type":"user/message","seq":12,"time":13,"surfaceOp":{"op":"replace","start":3,"end":5},"sourceEventSeqs":[3,5],"data":{"content":[{"type":"text","text":"checkpoint"}],"source":{"kind":"plugin","plugin":"compact"}}}
+{"type":"compact/end","seq":13,"time":14,"data":{"turn":1}}
+{"type":"session/end-seed","seq":14,"time":15,"data":{}}
+{"type":"compact/prune","seq":15,"time":16,"data":{"shadowedRange":{"start":2,"end":3},"shadowedSeqs":[2,3],"shadowedTokenCount":2}}
+{"type":"request/header","seq":16,"time":17,"data":{"reason":"initial","header":{"config":{"provider":"mock","model":"mock"},"messagePrefix":[{"id":"legacy","role":"user"}]}}}
+{"type":"turn/end","seq":17,"time":18,"data":{"turn":1,"reason":{"kind":"aborted"}}}
+{"type":"turn/start","seq":18,"time":19,"data":{"turn":2,"trigger":{"kind":"user"}}}
+{"type":"turn/end","seq":19,"time":20,"data":{"turn":2,"reason":{"kind":"disposed"}}}
+{"type":"turn/start","seq":20,"time":21,"data":{"turn":3,"trigger":{"kind":"user"}}}
+{"type":"turn/end","seq":21,"time":22,"data":{"turn":3,"reason":{"kind":"error","step":1,"failure":{"message":"failure message","code":"FAIL","status":500,"requestId":"req-1"}}}}
+{"type":"turn/start","seq":22,"time":23,"data":{"turn":4,"trigger":{"kind":"user"}}}
+{"type":"turn/end","seq":23,"time":24,"data":{"turn":4,"reason":{"kind":"error","step":1,"message":"legacy failure","code":"LEGACY"}}}
+{"type":"turn/start","seq":24,"time":25,"data":{"turn":5,"trigger":{"kind":"user"}}}
+{"type":"turn/end","seq":25,"time":26,"data":{"turn":5,"reason":{"kind":"error","step":1,"message":"legacy failure without code"}}}
+{"type":"turn/start","seq":26,"time":27,"data":{"turn":6,"trigger":{"kind":"user"}}}
+{"type":"turn/end","seq":27,"time":28,"data":{"turn":6,"reason":{"kind":"completed"}}}
+{"type":"session-log-deepseek/delivery-accepted","seq":28,"time":29,"data":{"sessionId":"field-rewrites","throughSeq":27}}

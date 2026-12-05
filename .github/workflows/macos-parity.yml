@@ -1,0 +1,113 @@
+# ZeoKeel macOS parity（HANDOFF.md §3「贯穿全程：沙箱与平台」、§7 D24 的修订）。
+#
+# 目的：把 macOS 侧的 B 类能力从"交叉 vet 过"变成"macOS runner 上真实运行"：
+# Seatbelt（sandbox-exec）真实约束、PTY/子进程、bash、ssh 的 POSIX 路径。
+# 发布产物仍然全部在 Linux 上零 cgo 构建（release.yml），本工作流不产出任何资产。
+#
+# 只手动触发（所有者 2026-12-04 定）：macOS/Windows 真机验证不进每次 push/PR 的 CI 流水线，
+# 需要时在 Actions 页面或 `gh workflow run macos-parity --ref <分支>` 手动跑。
+#
+# 规则：
+# - 零 cgo：所有 go 命令一律 CGO_ENABLED=0 + `-tags purego`（与 ci.yml 相同）。
+# - 关键包必须真实跑过关键断言（--- PASS 行），被 Skip 视为"未验证"并失败，
+#   避免 sandbox-exec 不可用时静默变绿。
+# - 不用 `continue-on-error`：全部包跑完再汇总。
+
+name: macos-parity
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_suite:
+        description: "additionally run go test ./... natively (slow; informational)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+  GOFLAGS: -p=1
+
+concurrency:
+  group: macos-parity-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos-behaviour:
+    name: macOS behaviour (Seatbelt, subprocess, bash, ssh)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.3'
+
+      - name: Environment probe
+        run: |
+          sw_vers
+          uname -a
+          go version
+          command -v sandbox-exec
+          sandbox-exec -p '(version 1) (allow default)' -- true && echo "sandbox-exec usable"
+          brew install ripgrep
+          rg --version
+
+      - name: Frontend artifacts
+        run: make frontend
+
+      - name: Vet (native darwin, zero cgo)
+        run: go vet -tags purego ./...
+
+      - name: macOS behaviour suites
+        shell: bash
+        run: |
+          # GitHub 的 bash 默认 -eo pipefail：一个包失败会让 `go test | tee` 直接终止整个步骤，
+          # 后面的包就不跑了。这里关掉 -e，全部跑完再统一汇总。
+          set +e
+          packages=(
+            ./packages/sandbox/sandbox-local/
+            ./packages/sandbox/sandbox/
+            ./packages/sandbox/sandbox-policy/
+            ./packages/shell/bash-sandbox/
+            ./packages/shell/bash-local/
+            ./packages/subprocess/subprocess-local/
+            ./packages/terminal/terminal-bash/
+            ./packages/util/native-command/
+            ./packages/ssh/ssh/
+            ./packages/ssh/subprocess-ssh/
+            ./packages/fs/fs-local/
+          )
+          # B-class evidence: these must appear as PASS lines, not SKIP.
+          required=(
+            "./packages/sandbox/sandbox-local/|TestSeatbeltE2E"
+          )
+          logs="$RUNNER_TEMP/macos-parity-logs"; mkdir -p "$logs"
+          failed=(); missing=()
+          for pkg in "${packages[@]}"; do
+            echo "::group::$pkg"
+            log="$logs/$(echo "$pkg" | tr -c 'A-Za-z0-9' '_').log"
+            go test -tags purego -count=1 -v -timeout 25m "$pkg" 2>&1 | tee "$log"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            [ "$rc" -ne 0 ] && failed+=("$pkg")
+          done
+          for item in "${required[@]}"; do
+            pkg="${item%%|*}"; name="${item#*|}"
+            log="$logs/$(echo "$pkg" | tr -c 'A-Za-z0-9' '_').log"
+            grep -Eq "^--- PASS: ${name} \(" "$log" || missing+=("$pkg::$name")
+          done
+          for p in "${failed[@]}"; do echo "::error title=macOS behaviour test failed::$p"; done
+          for m in "${missing[@]}"; do echo "::error title=macOS assertion missing::$m did not run and PASS (skipped or absent)"; done
+          [ ${#failed[@]} -eq 0 ] && [ ${#missing[@]} -eq 0 ]
+
+      - name: Full suite (informational)
+        if: ${{ always() && inputs.full_suite }}
+        run: go test -tags purego -count=1 -timeout 50m ./...

@@ -1,0 +1,4 @@
+{
+  "exit": 1,
+  "stderr": "dsh: warning: Plugin \"@deepseek-ai/dsh-session-title\" has multiple collected schemas; entry validation accepts their union because module resolution depends on the owning tree.\ndsh: error: [/3/include/2] Cannot find package '@deepseek-ai/dsh-no-such-package' imported from {{HOME}}/profiles/golden/\ndsh: error: [/6] unknown Cordis builtin \"cordis:bogus\"\ndsh: error: [/7] Cannot find package '@deepseek-ai/dsh-no-such-package' imported from {{HOME}}/profiles/golden/cordis.yml\ndsh: error: [/8] id must be a literal string\ndsh: error: [/9] each entry must be a mapping with a literal plugin name\n"
+}

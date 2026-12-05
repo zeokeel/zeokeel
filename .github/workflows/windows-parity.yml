@@ -1,0 +1,218 @@
+# ZeoKeel Windows parity（HANDOFF.md §3「贯穿全程：沙箱与平台」、§7 D24 的修订）。
+#
+# 目的：把 Windows 侧的 B 类能力从"交叉 vet 过"变成"Windows runner 上真实运行"。
+# D24 的**决策不变**：发布产物仍然全部在 Linux 上零 cgo 构建（.github/workflows/ci.yml
+# 的 cross job）。本工作流只是验证面：它不产出任何发布资产，也不改变"CI 只用 Linux runner"
+# 对产物构建的含义——它是在 Windows runner 上跑 `//go:build windows` 测试，验证 ACL 授权形状、
+# Job/ConPTY、CRT 描述符、pwsh 的 argv/编码/退出码、helper runtime 的 SEA 语义。
+#
+# 规则：
+# - 零 cgo：所有 go 命令一律 CGO_ENABLED=0 + `-tags purego`（与 ci.yml 相同）。
+# - 只跑这四个包（其余包在 Windows 上需要 bwrap/Landlock/PTY 等 POSIX 设施，不属于本工作流）。
+# - **区分"环境缺失"与"真实失败"**：
+#   1) probe 步骤探测 runner 能力（pwsh、go、OS build、是否管理员/完整性级别），写成 outputs；
+#   2) 测试步骤只在该能力存在时设 ZEOKEEL_REQUIRE_*=1（缺能力时测试自己 Skip 并写明原因）；
+#   3) 最后的 Classify 步骤（always）在能力缺失时以 `ENVIRONMENT MISSING` 标题失败，
+#      否则把失败留给真实断言（标题是 Windows behaviour test failed）。
+# - 不用 `continue-on-error`：四个包全跑完再汇总，避免一个包早退掩盖其余包。
+
+name: windows-parity
+
+# 只手动触发（所有者 2026-12-04 定）：macOS/Windows 真机验证不进每次 push/PR 的 CI 流水线，
+# 需要时在 Actions 页面或 `gh workflow run windows-parity --ref <分支>` 手动跑。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+  GOFLAGS: -p=1
+
+concurrency:
+  group: windows-parity-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  windows-behaviour:
+    name: Windows behaviour (win32-process, ACL sandbox, pwsh, ssh helper)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      # DSH golden 夹具里 Windows 不允许的文件名已按 internal/winsafe 转义提交，可直接完整检出。
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # ---------------------------------------------------------------- probe
+      # Runner capability probe. Everything the suites need is detected here so
+      # a failure can be classified as "environment missing" instead of looking
+      # like a product regression.
+      - name: Environment probe
+        id: probe
+        run: |
+          $missing = [System.Collections.Generic.List[string]]::new()
+
+          $pwshVersion = $null
+          try { $pwshVersion = (& pwsh --version 2>$null) } catch { $pwshVersion = $null }
+          if (-not $pwshVersion) { $missing.Add('pwsh') }
+
+          $goVersion = $null
+          try { $goVersion = (& go version 2>$null) } catch { $goVersion = $null }
+          if (-not $goVersion) { $missing.Add('go') }
+
+          $os = Get-CimInstance Win32_OperatingSystem
+          $build = [int]$os.BuildNumber
+          # ConPTY needs Windows 10 1809 (build 17763); CreatePseudoConsole is
+          # absent before it.
+          if ($build -lt 17763) { $missing.Add("conpty (windows build $build)") }
+
+          $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+          $admin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          $integrity = (whoami /groups | Select-String -Pattern 'Mandatory Label\\(\w+)' -AllMatches |
+            ForEach-Object { $_.Matches[0].Groups[1].Value }) -join ','
+
+          "pwsh=$([bool]$pwshVersion)" >> $env:GITHUB_OUTPUT
+          "go=$([bool]$goVersion)" >> $env:GITHUB_OUTPUT
+          "missing=$($missing -join '; ')" >> $env:GITHUB_OUTPUT
+
+          $facts = [ordered]@{
+            'runner.OS'        = $os.Caption
+            'runner.build'     = $build
+            'runner.pwsh'      = $pwshVersion
+            'runner.go'        = $goVersion
+            'runner.user'      = $identity.Name
+            'runner.admin'     = $admin
+            'runner.integrity' = $integrity
+            'runner.missing'   = ($missing -join '; ')
+          }
+          $facts.GetEnumerator() | ForEach-Object { "$($_.Key): $($_.Value)" }
+          $facts.GetEnumerator() | ForEach-Object { "| $($_.Key) | $($_.Value) |" } |
+            ForEach-Object -Begin { '| fact | value |'; '| --- | --- |' } -Process { $_ } |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+      # ------------------------------------------------------------------ vet
+      # The same gate Linux CI runs (GOOS=windows go vet -tags purego ./...),
+      # executed natively here so an OS-specific vet diagnostic cannot hide
+      # behind a cross-vet that only type-checks.
+      - name: Vet (native windows, zero cgo)
+        run: |
+          go vet -tags purego ./...
+          if ($LASTEXITCODE -ne 0) {
+            "::error title=windows vet failed::go vet -tags purego ./... reported diagnostics (a real failure)"
+            exit 1
+          }
+
+      # --------------------------------------------------------------- suites
+      # Every Windows-only suite, one package at a time, all of them run even
+      # when one fails. ZEOKEEL_REQUIRE_* turns a missing prerequisite into a
+      # loud failure instead of a silent skip.
+      - name: Windows behaviour suites
+        env:
+          ZEOKEEL_REQUIRE_PWSH: ${{ steps.probe.outputs.pwsh == 'True' && '1' || '0' }}
+          ZEOKEEL_REQUIRE_GO: ${{ steps.probe.outputs.go == 'True' && '1' || '0' }}
+        run: |
+          $packages = @(
+            './packages/subprocess/win32-process/',
+            './packages/sandbox/sandbox-windows-acl/',
+            './packages/shell/tool-pwsh/',
+            './packages/ssh/ssh-helper-runtime/'
+          )
+          # Test names that MUST appear as PASS lines: they are the
+          # `//go:build windows` assertions, i.e. the B-class parity evidence.
+          # A package that silently drops them (wrong build tag, no files) has
+          # not verified anything.
+          $required = @{
+            './packages/subprocess/win32-process/' = @(
+              'TestAbiStructureLayoutsMatchTheVerifiedSizes',
+              'TestKillOnCloseJobEndsItsMembers',
+              'TestSpawnCurrentTokenJobProcessReportsARealCreateProcessFailure',
+              'TestSpawnPipedProcessCapturesBothStreamsThroughEOF',
+              'TestTerminateJobPollsAndAccountsForTheJobsMembers',
+              'TestCloseHandleCheckedReportsARealFailure',
+              'TestSpawnInheritedJobProcessInheritsLiveStdioAndTheControlPipe',
+              'TestCommandLineToArgvWRoundTripsTheQuotedCommandLine',
+              'TestEncodeInheritedControlStdioReadsLiveHandleTypes',
+              'TestConPtyRunsACommandAndResizes'
+            )
+            './packages/sandbox/sandbox-windows-acl/' = @(
+              'TestGrantWriteMaterializesThePackedShape',
+              'TestAclWriteGrantKeepsStandingPathsAndRevokesTempOnDispose',
+              'TestAclSandboxConfinesAWorkspaceWriteChild',
+              'TestAclSandboxReadOnlyModeDeniesEveryWrite',
+              'TestRunnerMainReportsItsFailures',
+              'TestRunnerProcessMirrorsTheChildExitCodeAndRewritesTemp'
+            )
+            './packages/shell/tool-pwsh/' = @(
+              'TestRealPwshExecutesTheCommandThroughOneArgvElement',
+              'TestRealPwshRoundTripsUtf8OutputAndArguments',
+              'TestRealPwshReportsExitCodesAndStderr',
+              'TestRealPwshRunsInTheSessionCwd',
+              'TestRealPwshTimeoutKillsTheCommand',
+              'TestTheRowComposesIntoARealStackAndRunsPwsh'
+            )
+            './packages/ssh/ssh-helper-runtime/' = @(
+              'TestPackagedExecutableRunsWithoutAnyNodeRuntime',
+              'TestPackagedExecutableRefusesTheTwoWorkerSelections',
+              'TestWindowsCarrierConsumesTheSelectionsBeforeDispatch'
+            )
+          }
+
+          $failed = [System.Collections.Generic.List[string]]::new()
+          $notVerified = [System.Collections.Generic.List[string]]::new()
+          $logs = Join-Path $env:RUNNER_TEMP 'windows-parity-logs'
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+
+          foreach ($package in $packages) {
+            Write-Host "::group::$package"
+            $log = Join-Path $logs (($package -replace '[^A-Za-z0-9]', '_') + '.log')
+            & go test -tags purego -count=1 -v -timeout 25m $package 2>&1 |
+              Tee-Object -FilePath $log
+            $exit = $LASTEXITCODE
+            Write-Host "::endgroup::"
+
+            $text = Get-Content -Path $log -Raw
+            if ($exit -ne 0) { $failed.Add($package) }
+            if ($text -match 'no test files') { $notVerified.Add("$package (no test files)") }
+            foreach ($name in $required[$package]) {
+              if ($text -notmatch "(?m)^\s*--- PASS: $([regex]::Escape($name))\s*\(") {
+                $notVerified.Add("$package::$name")
+              }
+            }
+          }
+
+          if ($failed.Count -gt 0) {
+            foreach ($package in $failed) {
+              "::error title=Windows behaviour test failed::$package failed — see its log group above (a real failure, not a missing environment)"
+            }
+          }
+          if ($notVerified.Count -gt 0) {
+            foreach ($item in $notVerified) {
+              "::error title=Windows assertion missing::$item did not run and PASS — the B-class evidence is missing"
+            }
+          }
+          if ($failed.Count -gt 0 -or $notVerified.Count -gt 0) { exit 1 }
+
+      # ---------------------------------------------------------- classify
+      # Only this step decides "environment missing"; everything above is a real
+      # assertion failure. Runs even when the suites failed so the annotation is
+      # always present in the log for whoever reads the red build.
+      - name: Classify the result
+        if: always()
+        run: |
+          $missing = "${{ steps.probe.outputs.missing }}"
+          if ($missing.Trim()) {
+            "::error title=ENVIRONMENT MISSING::the Windows runner lacks a prerequisite ($missing); the behaviour suites cannot verify the B-class items. This is an environment gap, not a product regression."
+            "| environment gap | $missing |" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            exit 1
+          }
+          "Environment complete on this runner (pwsh, go and ConPTY present); any red step above is a real failure." |
+            Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

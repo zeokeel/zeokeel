@@ -1,0 +1,8 @@
+{
+  "name": "zeokeel-frontend",
+  "private": true,
+  "description": "开发期依赖：锁定 DSH v0.2.3-alpha.3 的发布产物，由 tools/dshfrontend 收集进 frontend/dist 后内嵌。运行时不需要 Node。",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.3-alpha.3"
+  }
+}

@@ -1,0 +1,2 @@
+# Deep links (apps/desktop/deeplink.go): `zeokeel://open` brings the window up.
+MimeType=x-scheme-handler/zeokeel;

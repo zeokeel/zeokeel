@@ -1,0 +1,622 @@
+# ZeoKeel 发布流程（HANDOFF 阶段 4 / M6，D16 更新源 = GitHub Releases，D24 CI 与签名只在 Linux 上）。
+#
+# 触发：推一个 `vX.Y.Z` tag，或在 Actions 里手动运行（填已有 tag，默认 dry_run）。
+# 所有产物都在 ubuntu-24.04 runner 上构建：
+#
+#   zeokeel-<v>-linux-amd64.tar.gz          桌面壳 + zeokeel web + install.sh + 入口/图标/man
+#   zeokeel-<v>-linux-amd64.deb             同一份内容的系统安装包
+#   ZeoKeel-<v>-mac-<arch>.tar.gz           ZeoKeel.app（壳用 Wails purego 后端交叉编译，零 cgo）
+#   ZeoKeel-<v>-win-<arch>.exe              带图标/版本资源的单文件 exe
+#   SHA256SUMS                              以上每个文件的摘要
+#
+# 不变量：
+# - **零 cgo**。壳的 GTK/WebKit 版本只在打包 Linux deb 时用 cgo 编译（D24 的例外）；
+#   darwin/windows 的壳用 `-tags purego` 交叉编译，因此签名/公证/资源嵌入都能在 Linux 上完成。
+# - **未配置签名密钥时跳过并明确提示**，不静默成功：签名步骤被跳过会打 `::warning::`
+#   annotation、写进 job summary、并在 release 正文里标「未签名」。仓库变量
+#   `ZEOKEEL_REQUIRE_SIGNING=1` 时，缺密钥直接失败。
+# - 上传/发版只在非 dry_run 时发生；dry_run 只构建、签名（若有密钥）并列产物。
+#
+# 需要的 secrets（名称与用途见 docs/RELEASE.md，这里不出现任何值）：
+#   MACOS_CERT_P12, MACOS_CERT_PASSWORD, APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER
+#   WINDOWS_CERT_PFX, WINDOWS_CERT_PASSWORD
+# 可选仓库变量：ZEOKEEL_REQUIRE_SIGNING=1（缺密钥即失败）、WINDOWS_TIMESTAMP_URL。
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing vX.Y.Z tag to build"
+        required: true
+        type: string
+      dry_run:
+        description: "build and sign, but do not create or publish a GitHub release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+env:
+  CGO_ENABLED: "0"
+  GOFLAGS: -p=1
+  NODE_VERSION: "24.22.3"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 版本单一事实来源是 apps/desktop/version.go 的 ProductVersion；tag 必须与它一致，
+  # 且该提交必须已在 master 上（不能用未合并的提交发版）。
+  tag:
+    name: Tag and version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.set.outputs.tag }}
+      version: ${{ steps.set.outputs.version }}
+      dry_run: ${{ steps.set.outputs.dry_run }}
+      source_date_epoch: ${{ steps.set.outputs.source_date_epoch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - id: set
+        name: Check the tag against ProductVersion
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -eu
+          if [ "$EVENT" = "workflow_dispatch" ]; then tag="$INPUT_TAG"; else tag="$REF_NAME"; fi
+          case "$tag" in v[0-9]*) ;; *) echo "::error::tag '$tag' is not vX.Y.Z"; exit 1 ;; esac
+          declared=$(sed -n 's/^const ProductVersion = "\(.*\)"$/\1/p' apps/desktop/version.go)
+          test -n "$declared" || { echo "::error::cannot read ProductVersion"; exit 1; }
+          test "$tag" = "v$declared" || {
+            echo "::error::tag $tag does not match apps/desktop/version.go ProductVersion ($declared)"
+            echo "Bump ProductVersion (and VERSION-bearing docs) before tagging."
+            exit 1
+          }
+          # 只有 master 上的提交可以发版；dispatch 一个未合并的 tag 会在这里失败。
+          git fetch --no-tags origin master
+          git merge-base --is-ancestor HEAD origin/master || {
+            echo "::error::$tag is not contained in origin/master"
+            exit 1
+          }
+          # 可复现打包：tar/deb 的时间戳与 -buildvcs 都取这个值。
+          echo "source_date_epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+          echo "version=$declared" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          else
+            # A tag push is the release request; only manual runs can be dry.
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "### $tag"
+            echo
+            echo "- version: \`$declared\`"
+            echo "- dry run: \`${DRY_RUN:-false}\`"
+            echo "- commit: \`$(git rev-parse HEAD)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Linux 包：壳在这里用 cgo/GTK 编译（D24 的唯一下载例外），其余步骤都在 Linux 上。
+  linux:
+    name: Linux amd64 (tar.gz + deb)
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Toolchain (GUI build for the shell, librsvg for the icons)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-bin python3 dpkg-dev
+      - name: Frontend artifacts (locked DSH npm packages, embedded by go:embed)
+        run: make frontend
+      - name: Version and reproducible timestamp
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.tag.outputs.source_date_epoch }}
+        run: |
+          make version
+      - name: Build the server binary (zero cgo)
+        run: |
+          set -eu
+          make build
+          file bin/zeokeel
+          if ldd bin/zeokeel 2>&1 | grep -q 'not a dynamic executable'; then
+            echo "ok: bin/zeokeel is a static binary (CGO_ENABLED=0)"
+          else
+            echo "::error::bin/zeokeel is dynamically linked; the product must build with CGO_ENABLED=0"
+            ldd bin/zeokeel || true
+            exit 1
+          fi
+          bin/zeokeel web --help >/dev/null
+          bin/zeokeel --help >/dev/null
+      - name: Build the desktop shell (GTK3 + WebKitGTK 4.1)
+        run: |
+          set -eu
+          make build-desktop TAGS=gtk3
+          file bin/zeokeel-desktop
+      - name: Release notes
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.tag.outputs.source_date_epoch }}
+        run: make release-notes VERSION=${{ needs.tag.outputs.version }}
+      - name: Package tar.gz and deb
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.tag.outputs.source_date_epoch }}
+        run: |
+          set -eu
+          make package-linux VERSION=${{ needs.tag.outputs.version }} ARCH=amd64
+          tar="dist/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64.tar.gz"
+          deb="dist/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64.deb"
+          test -f "$tar"; test -f "$deb"
+          # 包内容必须齐全：入口、图标、man page、两个可执行文件。
+          listing=$(dpkg-deb --contents "$deb")
+          for want in \
+            './usr/bin/zeokeel$' \
+            './usr/bin/zeokeel-desktop -> ../lib/zeokeel/zeokeel-desktop$' \
+            './usr/lib/zeokeel/zeokeel-desktop$' \
+            './usr/share/applications/zeokeel.desktop$' \
+            './usr/share/icons/hicolor/512x512/apps/zeokeel.png$' \
+            './usr/share/icons/hicolor/scalable/apps/zeokeel.svg$' \
+            './usr/share/man/man1/zeokeel.1$' \
+            './usr/share/man/man1/zeokeel-desktop.1$' \
+            './usr/share/doc/zeokeel/copyright$'; do
+            printf '%s\n' "$listing" | grep -Eq "$want" || {
+              echo "::error::the deb is missing $want"
+              printf '%s\n' "$listing"
+              exit 1
+            }
+          done
+          dpkg-deb --info "$deb"
+          # tar 里的入口必须能被 install.sh 渲染（Exec 指向安装后的绝对路径）。
+          mkdir -p "$RUNNER_TEMP/tar-check"
+          tar -xzf "$tar" -C "$RUNNER_TEMP/tar-check"
+          root="$RUNNER_TEMP/tar-check/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64"
+          sh "$root/install.sh" --dry-run --prefix /opt/zeokeel-check
+          sh "$root/install.sh" --prefix "$RUNNER_TEMP/prefix" >/dev/null
+          grep -q "Exec=$RUNNER_TEMP/prefix/bin/zeokeel-desktop" \
+            "$RUNNER_TEMP/prefix/share/applications/zeokeel.desktop"
+          test -x "$RUNNER_TEMP/prefix/lib/zeokeel/zeokeel-desktop"
+          "$RUNNER_TEMP/prefix/bin/zeokeel" web --help >/dev/null
+          ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-amd64
+          path: |
+            dist/zeokeel-*-linux-amd64.tar.gz
+            dist/zeokeel-*-linux-amd64.deb
+          if-no-files-found: error
+
+  # macOS：壳用 Wails 的 purego 后端交叉编译。签名用 rcodesign（codesign 的 Rust 实现），公证由
+  # 仓库自带的 tools/release/apple_notary.py 直接走 Apple 的 notary HTTP API（等价
+  # `notarytool submit --wait`），两者都在 Linux 上。没有密钥就跳过签名并明确标注未签名。
+  darwin:
+    name: macOS ${{ matrix.arch }} (.app, sign + notarize)
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Tools (icons, zip, rcodesign prerequisites)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends librsvg2-bin python3 zip openssl
+      - name: Frontend artifacts
+        run: make frontend
+      - name: Cross-build the app bundle and the CLI (zero cgo)
+        run: |
+          set -eu
+          make package-cross VERSION="$VERSION" CROSS_TARGETS=darwin/$ARCH
+          app="dist/cross/darwin-$ARCH/ZeoKeel.app"
+          test -x "$app/Contents/MacOS/ZeoKeel"
+          test -x "$app/Contents/MacOS/zeokeel"
+          test -f "$app/Contents/Resources/AppIcon.icns"
+          grep -q 'CFBundleExecutable' "$app/Contents/Info.plist"
+          file "$app/Contents/MacOS/ZeoKeel" | grep -q 'Mach-O 64-bit' || {
+            echo "::error::the bundle executable is not a Mach-O binary"
+            exit 1
+          }
+      - id: creds
+        name: Which Apple credentials are configured
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -eu
+          signing=0
+          if [ -n "${MACOS_CERT_P12:-}" ] && [ -n "${APPLE_API_KEY_P8:-}" ]; then signing=1; fi
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+          if [ "$signing" -eq 0 ]; then
+            echo "::warning::$ARCH bundle is UNSIGNED and NOT notarized: MACOS_CERT_P12 / APPLE_API_KEY_P8 are not configured. Gatekeeper will require right-click → Open."
+          else
+            echo "Apple signing and notarization are configured for $ARCH."
+          fi
+      - name: Sign with rcodesign, then notarize over HTTP
+        if: steps.creds.outputs.signing == '1'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -eu
+          : "${MACOS_CERT_PASSWORD:?MACOS_CERT_PASSWORD is required with MACOS_CERT_P12}"
+          : "${APPLE_API_KEY_ID:?APPLE_API_KEY_ID is required with APPLE_API_KEY_P8}"
+          : "${APPLE_API_ISSUER:?APPLE_API_ISSUER is required with APPLE_API_KEY_P8}"
+          # rcodesign = apple-codesign: a Rust reimplementation of codesign and
+          # stapler that runs on Linux. Notarization is done by this repository's
+          # own HTTP client (tools/release/apple_notary.py) right after signing.
+          version=0.29.0
+          tools="$RUNNER_TEMP/rcodesign"
+          mkdir -p "$tools"
+          curl -fsSL --retry 3 -o "$tools/rc.tgz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F${version}/apple-codesign-${version}-x86_64-unknown-linux-musl.tar.gz"
+          tar -xzf "$tools/rc.tgz" -C "$tools"
+          rc="$(find "$tools" -type f -name rcodesign -print -quit)"
+          test -n "$rc"; chmod +x "$rc"
+          echo "RCODESIGN=$rc" >> "$GITHUB_ENV"
+          printf '%s' "$MACOS_CERT_P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          printf '%s' "$APPLE_API_KEY_P8" | base64 -d > "$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$MACOS_CERT_PASSWORD" > "$RUNNER_TEMP/cert.pass"
+      - name: Sign, submit to the notary, staple
+        if: steps.creds.outputs.signing == '1'
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -eu
+          app="dist/cross/darwin-$ARCH/ZeoKeel.app"
+          # 1) codesign 等价：Developer ID Application + hardened runtime。
+          "$RCODESIGN" sign \
+            --p12-file "$RUNNER_TEMP/cert.p12" \
+            --p12-password-file "$RUNNER_TEMP/cert.pass" \
+            --code-signature-flags runtime \
+            --timestamp-url http://timestamp.apple.com/ts01 \
+            "$app"
+          # rcodesign 0.29 的 verify 只接受 Mach-O 文件（对 bundle 会报
+          # "verify command only works on Mach-O binaries; provided path is a Bundle"），
+          # 所以逐个校验 bundle 里的两个可执行文件；bundle 的签名完整性由公证结果兜底。
+          "$RCODESIGN" verify "$app/Contents/MacOS/ZeoKeel"
+          "$RCODESIGN" verify "$app/Contents/MacOS/zeokeel"
+          # 2) 公证走 Apple 的 notary HTTP API（与 `notarytool submit --wait` 同一组调用）：
+          #    POST /notary/v2/submissions + 轮询 GET .../{id}，JWT 由 App Store Connect
+          #    的 .p8 签。用仓库里的脚本而不是第三方 CLI，参数与失败路径都可本地复核。
+          staging="$RUNNER_TEMP/notary"
+          mkdir -p "$staging"
+          (cd "$(dirname "$app")" && zip -qry --symlinks "$staging/ZeoKeel.zip" ZeoKeel.app)
+          python3 tools/release/apple_notary.py submit \
+            --file "$staging/ZeoKeel.zip" \
+            --api-key "$RUNNER_TEMP/AuthKey.p8" \
+            --api-key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
+            --wait
+          # 3) 把公证票据钉进 bundle，之后离线也能通过 Gatekeeper。
+          "$RCODESIGN" staple "$app"
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pass" "$RUNNER_TEMP/AuthKey.p8"
+      - name: Fail when signing is required but the keys are missing
+        env:
+          REQUIRE: ${{ vars.ZEOKEEL_REQUIRE_SIGNING }}
+        run: |
+          set -eu
+          if [ "${REQUIRE:-0}" = "1" ] && [ "${{ steps.creds.outputs.signing }}" != "1" ]; then
+            echo "::error::ZEOKEEL_REQUIRE_SIGNING=1 but the Apple credentials are missing; refusing to publish an unsigned macOS build"
+            exit 1
+          fi
+      - name: Archive the app bundle
+        run: |
+          set -eu
+          # update.go's assetSuffixes looks for `mac-arm64...` / `mac-x64...`.
+          if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
+          out="dist/ZeoKeel-${VERSION}-mac-${flavour}.tar.gz"
+          tar --sort=name --owner=0 --group=0 --numeric-owner \
+            -C "dist/cross/darwin-$ARCH" -czf "$out" ZeoKeel.app
+          ls -l "$out"
+      - name: Signing status (summary)
+        if: always()
+        env:
+          SIGNED: ${{ steps.creds.outputs.signing }}
+        run: |
+          {
+            echo "### macOS $ARCH"
+            if [ "${SIGNED:-0}" = "1" ]; then
+              echo "- signed with a Developer ID (rcodesign) and notarized over Apple's HTTP notary API: Gatekeeper will open it."
+            else
+              echo "- **UNSIGNED / NOT NOTARIZED** — Apple credentials are not configured."
+              echo "- Users must right-click → Open, and the download cannot be verified by Gatekeeper."
+              echo "- Set MACOS_CERT_P12, MACOS_CERT_PASSWORD, APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/ZeoKeel-*-mac-*.tar.gz
+          if-no-files-found: error
+
+  # Windows：壳同样用 purego 交叉编译；图标/版本资源由 Wails 自己的 syso 生成器嵌入（在 Linux 上），
+  # 签名用 osslsigncode（Authenticode，时间戳服务）。缺证书时跳过并明确标注未签名。
+  windows:
+    name: Windows ${{ matrix.arch }} (exe, Authenticode)
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    env:
+      VERSION: ${{ needs.tag.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Tools (icons, osslsigncode)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends librsvg2-bin python3 osslsigncode
+      - name: Frontend artifacts
+        run: make frontend
+      - name: Install the Wails resource generator (same version as go.mod)
+        # `go install pkg@version` builds in the module's own context, so the CLI's
+        # extra dependencies never touch this repository's go.mod/go.sum.
+        run: |
+          set -eu
+          wails_version=$(awk '$1 == "github.com/wailsapp/wails/v3" { print $2 }' go.mod)
+          test -n "$wails_version"
+          echo "wails3 $wails_version"
+          mkdir -p "$RUNNER_TEMP/bin"
+          GOBIN="$RUNNER_TEMP/bin" go install "github.com/wailsapp/wails/v3/cmd/wails3@${wails_version}"
+          "$RUNNER_TEMP/bin/wails3" generate syso --help >/dev/null
+      - name: Cross-build the layout (zero cgo)
+        run: |
+          set -eu
+          make icons
+          make release-notes VERSION="$VERSION"
+          # Writes dist/cross/windows-$ARCH: ZeoKeel.exe, zeokeel.exe, the icon, and the
+          # build/windows/{icon.ico,wails.exe.manifest,info.json} inputs the .syso step reads.
+          make package-cross VERSION="$VERSION" CROSS_TARGETS=windows/$ARCH
+          test -f "dist/cross/windows-$ARCH/build/windows/info.json"
+      - name: Embed the icon, manifest and version info as a Windows .syso
+        run: |
+          set -eu
+          # The resource object must sit next to the main package at link time. It is a
+          # file of this job only; the repository stays clean (`make distclean` removes it).
+          cd apps/desktop
+          "$RUNNER_TEMP/bin/wails3" generate syso \
+            -arch "$ARCH" \
+            -icon "../../build/icons/zeokeel.ico" \
+            -manifest "../../packaging/windows/wails.exe.manifest" \
+            -info "../../dist/cross/windows-$ARCH/build/windows/info.json" \
+            -out "wails_windows_$ARCH.syso"
+          ls -l "wails_windows_$ARCH.syso"
+      - name: Link the exe with the resource and drop the .syso
+        run: |
+          set -eu
+          GOOS=windows GOARCH="$ARCH" CGO_ENABLED=0 go build -tags purego -trimpath -buildvcs=false \
+            -ldflags "-s -w -H windowsgui" -o "dist/cross/windows-$ARCH/ZeoKeel.exe" ./apps/desktop
+          rm -f "apps/desktop/wails_windows_$ARCH.syso"
+          # A GUI subsystem exe must not pop a console window behind the app.
+          file "dist/cross/windows-$ARCH/ZeoKeel.exe"
+      - id: creds
+        name: Which Windows certificate is configured
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+        run: |
+          set -eu
+          signing=0
+          if [ -n "${WINDOWS_CERT_PFX:-}" ]; then signing=1; fi
+          echo "signing=$signing" >> "$GITHUB_OUTPUT"
+          if [ "$signing" -eq 0 ]; then
+            echo "::warning::$ARCH exe is UNSIGNED: WINDOWS_CERT_PFX is not configured. SmartScreen will warn on first run."
+          fi
+      - name: Sign (osslsigncode, Authenticode + timestamp)
+        if: steps.creds.outputs.signing == '1'
+        env:
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          set -eu
+          : "${WINDOWS_CERT_PASSWORD:?WINDOWS_CERT_PASSWORD is required with WINDOWS_CERT_PFX}"
+          stamp="${TIMESTAMP_URL:-http://timestamp.digicert.com}"
+          printf '%s' "$WINDOWS_CERT_PFX" | base64 -d > "$RUNNER_TEMP/cert.pfx"
+          exe="dist/cross/windows-$ARCH/ZeoKeel.exe"
+          osslsigncode sign \
+            -pkcs12 "$RUNNER_TEMP/cert.pfx" \
+            -pass "$WINDOWS_CERT_PASSWORD" \
+            -n "ZeoKeel" \
+            -i "https://github.com/zeokeel/zeokeel" \
+            -ts "$stamp" \
+            -h sha256 \
+            -in "$exe" -out "$RUNNER_TEMP/ZeoKeel-signed.exe"
+          osslsigncode verify -in "$RUNNER_TEMP/ZeoKeel-signed.exe"
+          mv "$RUNNER_TEMP/ZeoKeel-signed.exe" "$exe"
+          rm -f "$RUNNER_TEMP/cert.pfx"
+      - name: Fail when signing is required but the certificate is missing
+        env:
+          REQUIRE: ${{ vars.ZEOKEEL_REQUIRE_SIGNING }}
+        run: |
+          set -eu
+          if [ "${REQUIRE:-0}" = "1" ] && [ "${{ steps.creds.outputs.signing }}" != "1" ]; then
+            echo "::error::ZEOKEEL_REQUIRE_SIGNING=1 but WINDOWS_CERT_PFX is missing; refusing to publish an unsigned Windows build"
+            exit 1
+          fi
+      - name: Name the release asset and summarise signing
+        env:
+          SIGNED: ${{ steps.creds.outputs.signing }}
+        run: |
+          set -eu
+          # update.go's assetSuffixes prefers `win-x64.exe`; keep exactly that shape.
+          if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
+          out="dist/ZeoKeel-${VERSION}-win-${flavour}.exe"
+          mv "dist/cross/windows-$ARCH/ZeoKeel.exe" "$out"
+          ls -l "$out"
+          {
+            echo "### Windows $ARCH"
+            if [ "${SIGNED:-0}" = "1" ]; then
+              echo "- signed with Authenticode and timestamped: SmartScreen can verify the publisher."
+            else
+              echo "- **UNSIGNED** — WINDOWS_CERT_PFX is not configured; SmartScreen will warn on first run."
+              echo "- Set WINDOWS_CERT_PFX (base64 .pfx) and WINDOWS_CERT_PASSWORD."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: dist/ZeoKeel-*-win-*.exe
+          if-no-files-found: error
+
+  # 汇总、摘要、发版。dry_run 时只把 SHA256SUMS 当 workflow artifact 留下。
+  publish:
+    name: SHA256SUMS and release
+    needs: [tag, linux, darwin, windows]
+    if: always() && needs.linux.result == 'success' && needs.darwin.result == 'success' && needs.windows.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - id: sums
+        name: Checksums
+        run: |
+          set -eu
+          ls -l release-assets
+          rm -f release-assets/SHA256SUMS
+          (cd release-assets && sha256sum ./* > SHA256SUMS)
+          cat release-assets/SHA256SUMS
+          echo "count=$(ls -1 release-assets | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Report what signed and what did not
+        env:
+          REQUIRE: ${{ vars.ZEOKEEL_REQUIRE_SIGNING }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+          DRY_RUN: ${{ needs.tag.outputs.dry_run }}
+        run: |
+          set -eu
+          macos=no; windows=no
+          if [ -n "${MACOS_CERT_P12:-}" ] && [ -n "${APPLE_API_KEY_P8:-}" ]; then macos=yes; fi
+          if [ -n "${WINDOWS_CERT_PFX:-}" ]; then windows=yes; fi
+          {
+            echo "### ${{ needs.tag.outputs.tag }} — signing"
+            echo
+            echo "| platform | signed |"
+            echo "| --- | --- |"
+            echo "| Linux (deb, tar.gz) | not signed (deb repositories sign with their own key) |"
+            echo "| macOS | $macos |"
+            echo "| Windows | $windows |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$macos" = no ] || [ "$windows" = no ]; then
+            echo "::warning::unsigned assets in this build (macOS signed=$macos, windows signed=$windows); see docs/RELEASE.md for the secrets"
+          fi
+          if [ "${REQUIRE:-0}" = "1" ] && { [ "$macos" = no ] || [ "$windows" = no ]; }; then
+            echo "::error::ZEOKEEL_REQUIRE_SIGNING=1 but at least one platform is unsigned"
+            exit 1
+          fi
+      - name: Stop here on a dry run
+        if: needs.tag.outputs.dry_run == 'true'
+        run: |
+          echo "dry run: built ${{ steps.sums.outputs.count }} assets, no release was created or published"
+      - name: Publish the release
+        if: needs.tag.outputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          REPO: ${{ github.repository }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+        run: |
+          set -eu
+          # 草稿先落地资产，再补正文发布：中途失败不会留下一个"已发布但缺文件"的 release。
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --draft --verify-tag \
+              --title "ZeoKeel ${VERSION}" --generate-notes
+          fi
+          # 三平台缺一不可：全在才发布，缺了就失败，不把半套东西发出去。
+          for want in \
+            "zeokeel-${VERSION}-linux-amd64.tar.gz" \
+            "zeokeel-${VERSION}-linux-amd64.deb" \
+            "ZeoKeel-${VERSION}-mac-arm64.tar.gz" \
+            "ZeoKeel-${VERSION}-mac-x64.tar.gz" \
+            "ZeoKeel-${VERSION}-win-x64.exe" \
+            "ZeoKeel-${VERSION}-win-arm64.exe"; do
+            test -f "release-assets/$want" || {
+              echo "::error::release is missing $want"
+              ls -l release-assets
+              exit 1
+            }
+          done
+          gh release upload "$TAG" --repo "$REPO" --clobber release-assets/*
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            gh release view "$TAG" --repo "$REPO" --json body --jq '.body // ""'
+            echo
+            cat packaging/release-footer.md
+            echo
+            echo "---"
+            echo
+            echo "### 签名状态"
+            if [ -n "${MACOS_CERT_P12:-}" ] && [ -n "${APPLE_API_KEY_P8:-}" ]; then
+              echo "- macOS：已用 Developer ID 签名（rcodesign）并通过 Apple 公证（HTTP notary），票据已 staple。"
+            else
+              echo "- macOS：**未签名、未公证**（未配置 Apple 凭据），首次打开需右键 → 打开。"
+            fi
+            if [ -n "${WINDOWS_CERT_PFX:-}" ]; then
+              echo "- Windows：已用 Authenticode 签名并打时间戳。"
+            else
+              echo "- Windows：**未签名**（未配置 Authenticode 证书），SmartScreen 会提示。"
+            fi
+          } > "$notes"
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release edit "$TAG" --repo "$REPO" --notes-file "$notes" --draft=false $prerelease
+          echo "published $TAG"

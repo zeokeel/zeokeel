@@ -1,0 +1,645 @@
+{
+ "user_version": 3,
+ "application_id": 1146310723,
+ "journal_mode": "wal",
+ "schema": [
+  {
+   "type": "index",
+   "name": "events_by_type",
+   "tbl_name": "events",
+   "sql": "CREATE INDEX events_by_type ON events(segment_id, type, seq)"
+  },
+  {
+   "type": "index",
+   "name": "segments_by_parent",
+   "tbl_name": "segments",
+   "sql": "CREATE INDEX segments_by_parent ON segments(parent_id)"
+  },
+  {
+   "type": "index",
+   "name": "tool_results_by_segment_id_call_seq",
+   "tbl_name": "tool_results",
+   "sql": "CREATE INDEX tool_results_by_segment_id_call_seq ON tool_results(segment_id, call_seq)"
+  },
+  {
+   "type": "table",
+   "name": "cold_segments",
+   "tbl_name": "cold_segments",
+   "sql": "CREATE TABLE cold_segments (\n  segment_id INTEGER PRIMARY KEY REFERENCES segments(segment_id),\n  archive TEXT NOT NULL UNIQUE,\n  sha256 TEXT NOT NULL,\n  bytes INTEGER NOT NULL CHECK(bytes > 0)\n) STRICT"
+  },
+  {
+   "type": "table",
+   "name": "compactions",
+   "tbl_name": "compactions",
+   "sql": "CREATE TABLE compactions (\n        segment_id INTEGER NOT NULL, seq INTEGER NOT NULL,\n        time INTEGER NOT NULL, kind TEXT NOT NULL, shadowed_tokens INTEGER NOT NULL, shadowed_start INTEGER NOT NULL, shadowed_end INTEGER NOT NULL,\n        PRIMARY KEY(segment_id, seq)) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "table",
+   "name": "derivations",
+   "tbl_name": "derivations",
+   "sql": "CREATE TABLE derivations (\n  name TEXT PRIMARY KEY,\n  version INTEGER NOT NULL,\n  cursor INTEGER\n) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "table",
+   "name": "events",
+   "tbl_name": "events",
+   "sql": "CREATE TABLE events (\n  event_no INTEGER PRIMARY KEY,\n  segment_id INTEGER NOT NULL REFERENCES segments(segment_id),\n  -- The event's Session sequence, not an offset within its Segment.\n  seq INTEGER NOT NULL CHECK(seq >= 0),\n  type TEXT NOT NULL,\n  time INTEGER NOT NULL,\n  surface_op TEXT,\n  source_seqs TEXT,\n  ignorable INTEGER CHECK(ignorable IS NULL OR ignorable = 1),\n  codec INTEGER NOT NULL CHECK(codec >= 0),\n  data ANY NOT NULL,\n  UNIQUE(segment_id, seq),\n  CHECK((codec = 0 AND typeof(data) = 'text') OR (codec > 0 AND typeof(data) = 'blob'))\n) STRICT"
+  },
+  {
+   "type": "table",
+   "name": "llm_calls",
+   "tbl_name": "llm_calls",
+   "sql": "CREATE TABLE llm_calls (\n        segment_id INTEGER NOT NULL, seq INTEGER NOT NULL,\n        time INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, turn INTEGER, step INTEGER, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER,\n        PRIMARY KEY(segment_id, seq)) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "table",
+   "name": "segment_paths",
+   "tbl_name": "segment_paths",
+   "sql": "CREATE TABLE segment_paths (\n  segment_id INTEGER NOT NULL REFERENCES segments(segment_id),\n  member_id INTEGER NOT NULL REFERENCES segments(segment_id),\n  -- Exclusive sequence up to which the member's events belong to the Segment's history. A Segment sees its\n  -- own events without an upper bound, stored as the largest safe integer.\n  end_seq INTEGER NOT NULL CHECK(end_seq >= 0),\n  PRIMARY KEY(segment_id, member_id)\n) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "table",
+   "name": "segments",
+   "tbl_name": "segments",
+   "sql": "CREATE TABLE segments (\n  segment_id INTEGER PRIMARY KEY,\n  segment_uuid TEXT NOT NULL UNIQUE,\n  parent_id INTEGER REFERENCES segments(segment_id),\n  -- Session sequence of the Segment's first event, and therefore the cut in its parent.\n  base_seq INTEGER NOT NULL CHECK(base_seq >= 0),\n  CHECK((parent_id IS NULL AND base_seq = 0) OR (parent_id IS NOT NULL AND parent_id != segment_id))\n) STRICT"
+  },
+  {
+   "type": "table",
+   "name": "sessions",
+   "tbl_name": "sessions",
+   "sql": "CREATE TABLE sessions (\n  session_key INTEGER PRIMARY KEY,\n  session_id TEXT NOT NULL UNIQUE,\n  header TEXT NOT NULL,\n  head_segment_id INTEGER NOT NULL UNIQUE REFERENCES segments(segment_id),\n  inherited_count INTEGER NOT NULL CHECK(inherited_count >= 0),\n  -- Header members as generated columns. Each is NULL unless the header is JSON holding the member with the\n  -- expected JSON type, so a damaged header is stored like any other and the store omits its Session when listing.\n  created_at INTEGER GENERATED ALWAYS AS\n    (CASE WHEN json_valid(header) AND json_type(header, '$.createdAt') = 'integer' THEN header ->> '$.createdAt' END) VIRTUAL,\n  cwd TEXT GENERATED ALWAYS AS\n    (CASE WHEN json_valid(header) AND json_type(header, '$.cwd') = 'text' THEN header ->> '$.cwd' END) VIRTUAL,\n  parent_session TEXT GENERATED ALWAYS AS\n    (CASE WHEN json_valid(header) AND json_type(header, '$.parentSession') = 'text' THEN header ->> '$.parentSession' END) VIRTUAL,\n  origin TEXT GENERATED ALWAYS AS\n    (CASE WHEN json_valid(header) AND json_type(header, '$.origin') = 'text' THEN header ->> '$.origin' END) VIRTUAL,\n  agent_preset TEXT GENERATED ALWAYS AS\n    (CASE WHEN json_valid(header) AND json_type(header, '$.agentPreset') = 'text' THEN header ->> '$.agentPreset' END) VIRTUAL,\n  last_opened_at INTEGER NOT NULL DEFAULT 0\n) STRICT"
+  },
+  {
+   "type": "table",
+   "name": "tool_calls",
+   "tbl_name": "tool_calls",
+   "sql": "CREATE TABLE tool_calls (\n        segment_id INTEGER NOT NULL, seq INTEGER NOT NULL,\n        time INTEGER NOT NULL, tool TEXT NOT NULL, turn INTEGER NOT NULL, step INTEGER NOT NULL,\n        PRIMARY KEY(segment_id, seq)) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "table",
+   "name": "tool_results",
+   "tbl_name": "tool_results",
+   "sql": "CREATE TABLE tool_results (\n        segment_id INTEGER NOT NULL, seq INTEGER NOT NULL,\n        time INTEGER NOT NULL, call_seq INTEGER, is_error INTEGER NOT NULL, error_code TEXT,\n        PRIMARY KEY(segment_id, seq)) STRICT, WITHOUT ROWID"
+  },
+  {
+   "type": "trigger",
+   "name": "events_no_delete",
+   "tbl_name": "events",
+   "sql": "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT, 'events are append-only'); END"
+  },
+  {
+   "type": "trigger",
+   "name": "events_no_update",
+   "tbl_name": "events",
+   "sql": "CREATE TRIGGER events_no_update BEFORE UPDATE ON events\nWHEN NEW.event_no IS NOT OLD.event_no OR NEW.segment_id IS NOT OLD.segment_id OR NEW.seq IS NOT OLD.seq\n  OR NEW.type IS NOT OLD.type OR NEW.time IS NOT OLD.time OR NEW.surface_op IS NOT OLD.surface_op\n  OR NEW.source_seqs IS NOT OLD.source_seqs OR NEW.ignorable IS NOT OLD.ignorable\n  OR NOT EXISTS (SELECT 1 FROM cold_segments WHERE segment_id = OLD.segment_id)\n  OR NOT ((OLD.codec IN (0, 1) AND NEW.codec = 254 AND length(NEW.data) = 0)\n    OR (OLD.codec = 254 AND NEW.codec IN (0, 1)))\nBEGIN SELECT RAISE(ABORT, 'events are append-only'); END"
+  },
+  {
+   "type": "trigger",
+   "name": "paths_no_delete",
+   "tbl_name": "segment_paths",
+   "sql": "CREATE TRIGGER paths_no_delete BEFORE DELETE ON segment_paths\n  BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END"
+  },
+  {
+   "type": "trigger",
+   "name": "paths_no_update",
+   "tbl_name": "segment_paths",
+   "sql": "CREATE TRIGGER paths_no_update BEFORE UPDATE ON segment_paths\n  BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END"
+  },
+  {
+   "type": "trigger",
+   "name": "segments_index_paths",
+   "tbl_name": "segments",
+   "sql": "CREATE TRIGGER segments_index_paths AFTER INSERT ON segments BEGIN\n  INSERT INTO segment_paths VALUES (NEW.segment_id, NEW.segment_id, 9007199254740991);\n  INSERT INTO segment_paths SELECT NEW.segment_id, NEW.parent_id, NEW.base_seq WHERE NEW.parent_id IS NOT NULL;\n  INSERT INTO segment_paths SELECT NEW.segment_id, member_id, end_seq\n    FROM segment_paths WHERE segment_id = NEW.parent_id AND member_id != NEW.parent_id;\nEND"
+  },
+  {
+   "type": "trigger",
+   "name": "segments_no_reparent",
+   "tbl_name": "segments",
+   "sql": "CREATE TRIGGER segments_no_reparent BEFORE UPDATE ON segments\n  BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END"
+  },
+  {
+   "type": "view",
+   "name": "segment_extents",
+   "tbl_name": "segment_extents",
+   "sql": "CREATE VIEW segment_extents AS\n  SELECT s.segment_id, s.segment_uuid, s.parent_id, s.base_seq,\n    COALESCE((SELECT seq + 1 FROM events WHERE segment_id = s.segment_id ORDER BY seq DESC LIMIT 1) - s.base_seq, 0)\n      AS event_count\n  FROM segments s"
+  },
+  {
+   "type": "view",
+   "name": "session_compactions",
+   "tbl_name": "session_compactions",
+   "sql": "CREATE VIEW session_compactions AS SELECT p.session_id, d.* FROM session_segments p\n          JOIN compactions d ON d.segment_id = p.segment_id AND d.seq < p.end_seq"
+  },
+  {
+   "type": "view",
+   "name": "session_events",
+   "tbl_name": "session_events",
+   "sql": "CREATE VIEW session_events AS\n  SELECT p.session_id, e.seq, e.type, e.time, e.surface_op, e.source_seqs, e.ignorable, e.codec, e.data,\n    e.segment_id, e.event_no\n  FROM session_segments p JOIN events e ON e.segment_id = p.segment_id AND e.seq < p.end_seq"
+  },
+  {
+   "type": "view",
+   "name": "session_heads",
+   "tbl_name": "session_heads",
+   "sql": "CREATE VIEW session_heads AS\n  SELECT n.session_id, n.header, s.segment_id AS head_segment_id, s.segment_uuid AS head_segment_uuid,\n    n.inherited_count, s.base_seq, s.base_seq + s.event_count AS event_count\n  FROM sessions n LEFT JOIN segment_extents s ON s.segment_id = n.head_segment_id"
+  },
+  {
+   "type": "view",
+   "name": "session_llm_calls",
+   "tbl_name": "session_llm_calls",
+   "sql": "CREATE VIEW session_llm_calls AS SELECT p.session_id, d.* FROM session_segments p\n          JOIN llm_calls d ON d.segment_id = p.segment_id AND d.seq < p.end_seq"
+  },
+  {
+   "type": "view",
+   "name": "session_segments",
+   "tbl_name": "session_segments",
+   "sql": "CREATE VIEW session_segments AS\n  SELECT s.session_id, m.member_id AS segment_id, m.end_seq\n  FROM sessions s JOIN segment_paths m ON m.segment_id = s.head_segment_id"
+  },
+  {
+   "type": "view",
+   "name": "session_summary",
+   "tbl_name": "session_summary",
+   "sql": "CREATE VIEW session_summary AS\n  SELECT s.session_id, s.created_at, s.cwd, s.parent_session, s.origin, s.agent_preset, s.inherited_count,\n    COALESCE(t.seq + 1, g.base_seq) AS event_count, t.time AS last_event_time\n  FROM sessions s JOIN segments g ON g.segment_id = s.head_segment_id\n  LEFT JOIN events t ON t.segment_id = s.head_segment_id\n    AND t.seq = (SELECT max(seq) FROM events WHERE segment_id = s.head_segment_id)"
+  },
+  {
+   "type": "view",
+   "name": "session_tool_calls",
+   "tbl_name": "session_tool_calls",
+   "sql": "CREATE VIEW session_tool_calls AS SELECT p.session_id, d.* FROM session_segments p\n          JOIN tool_calls d ON d.segment_id = p.segment_id AND d.seq < p.end_seq"
+  },
+  {
+   "type": "view",
+   "name": "session_tool_results",
+   "tbl_name": "session_tool_results",
+   "sql": "CREATE VIEW session_tool_results AS SELECT p.session_id, d.* FROM session_segments p\n          JOIN tool_results d ON d.segment_id = p.segment_id AND d.seq < p.end_seq"
+  },
+  {
+   "type": "view",
+   "name": "session_tools",
+   "tbl_name": "session_tools",
+   "sql": "CREATE VIEW session_tools AS -- Body of the session_tools view: each tool call of a Session with its result when stored. A result can sit in a\n-- later Segment than its call, and the lookup is correlated so a filter on one Session never reads another's results.\nSELECT p.session_id, c.seq, c.time, c.tool, c.turn, c.step, r.seq AS result_seq,\n  r.is_error, r.error_code, r.time - c.time AS duration_ms\nFROM sessions p JOIN segment_paths m ON m.segment_id = p.head_segment_id\nJOIN tool_calls c ON c.segment_id = m.member_id AND c.seq < m.end_seq\nLEFT JOIN tool_results r ON r.call_seq = c.seq\n  AND r.segment_id IN (SELECT member_id FROM segment_paths WHERE segment_id = p.head_segment_id)\n  AND r.seq < (SELECT end_seq FROM segment_paths WHERE segment_id = p.head_segment_id AND member_id = r.segment_id)"
+  }
+ ],
+ "tables": {
+  "cold_segments": [],
+  "compactions": [
+   {
+    "segment_id": 5,
+    "seq": 7,
+    "time": 8,
+    "kind": "prune",
+    "shadowed_tokens": 3,
+    "shadowed_start": 4,
+    "shadowed_end": 4
+   }
+  ],
+  "derivations": [
+   {
+    "name": "compactions",
+    "version": 1,
+    "cursor": null
+   },
+   {
+    "name": "llm_calls",
+    "version": 1,
+    "cursor": null
+   },
+   {
+    "name": "tool_calls",
+    "version": 1,
+    "cursor": null
+   },
+   {
+    "name": "tool_results",
+    "version": 1,
+    "cursor": null
+   }
+  ],
+  "events": [
+   {
+    "event_no": 1,
+    "segment_id": 1,
+    "seq": 0,
+    "type": "turn/start",
+    "time": 1,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1}"
+   },
+   {
+    "event_no": 2,
+    "segment_id": 1,
+    "seq": 1,
+    "type": "user/message",
+    "time": 2,
+    "surface_op": "append",
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"id\":\"one-turn-user\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"hi é中 😀 </script>  \"}],\"source\":{\"kind\":\"user\"}}"
+   },
+   {
+    "event_no": 3,
+    "segment_id": 1,
+    "seq": 2,
+    "type": "step/start",
+    "time": 3,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1}"
+   },
+   {
+    "event_no": 4,
+    "segment_id": 1,
+    "seq": 3,
+    "type": "assistant/message",
+    "time": 4,
+    "surface_op": "append",
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1,\"message\":{\"id\":\"one-turn-assistant\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"hello\"}],\"source\":{\"kind\":\"model\",\"provider\":\"mock\",\"model\":\"mock\"}},\"stream\":[{\"type\":\"chunk\",\"time\":3,\"chunk\":{\"type\":\"block-start\",\"index\":0,\"blockType\":\"text\"}},{\"type\":\"text-chunks\",\"time0\":3,\"index\":0,\"dt\":[],\"texts\":[\"hello\"]},{\"type\":\"chunk\",\"time\":4,\"chunk\":{\"type\":\"block-end\",\"index\":0,\"block\":{\"type\":\"text\",\"text\":\"hello\"}}},{\"type\":\"chunk\",\"time\":4,\"chunk\":{\"type\":\"finish\",\"reason\":{\"kind\":\"stop\"}}}]}"
+   },
+   {
+    "event_no": 5,
+    "segment_id": 1,
+    "seq": 4,
+    "type": "step/end",
+    "time": 5,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1}"
+   },
+   {
+    "event_no": 6,
+    "segment_id": 1,
+    "seq": 5,
+    "type": "turn/end",
+    "time": 6,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}"
+   },
+   {
+    "event_no": 7,
+    "segment_id": 1,
+    "seq": 6,
+    "type": "turn/start",
+    "time": 9,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":2}"
+   },
+   {
+    "event_no": 8,
+    "segment_id": 1,
+    "seq": 7,
+    "type": "turn/end",
+    "time": 10,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":2,\"reason\":{\"kind\":\"completed\"}}"
+   },
+   {
+    "event_no": 9,
+    "segment_id": 1,
+    "seq": 8,
+    "type": "zeokeel/probe",
+    "time": 11,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": 1,
+    "codec": 0,
+    "data": "{\"nested\":{\"b\":1,\"a\":[1.5,-2,1e+21,0.1]}}"
+   },
+   {
+    "event_no": 10,
+    "segment_id": 3,
+    "seq": 0,
+    "type": "turn/start",
+    "time": 1,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1}"
+   },
+   {
+    "event_no": 11,
+    "segment_id": 3,
+    "seq": 1,
+    "type": "turn/end",
+    "time": 2,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}"
+   },
+   {
+    "event_no": 12,
+    "segment_id": 4,
+    "seq": 0,
+    "type": "turn/start",
+    "time": 1,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1}"
+   },
+   {
+    "event_no": 13,
+    "segment_id": 4,
+    "seq": 1,
+    "type": "user/message",
+    "time": 2,
+    "surface_op": "append",
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"id\":\"large-user\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx é中😀\"}],\"source\":{\"kind\":\"user\"}}"
+   },
+   {
+    "event_no": 14,
+    "segment_id": 4,
+    "seq": 2,
+    "type": "turn/end",
+    "time": 3,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}"
+   },
+   {
+    "event_no": 15,
+    "segment_id": 5,
+    "seq": 0,
+    "type": "turn/start",
+    "time": 1,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1}"
+   },
+   {
+    "event_no": 16,
+    "segment_id": 5,
+    "seq": 1,
+    "type": "step/start",
+    "time": 2,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1}"
+   },
+   {
+    "event_no": 17,
+    "segment_id": 5,
+    "seq": 2,
+    "type": "assistant/message",
+    "time": 3,
+    "surface_op": "append",
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1,\"message\":{\"id\":\"tools-assistant\",\"role\":\"assistant\",\"content\":[{\"type\":\"tool-call\",\"id\":\"c1\",\"name\":\"read\",\"arguments\":\"{}\"}],\"source\":{\"kind\":\"model\",\"provider\":\"mock\",\"model\":\"mock-large\"}},\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"cacheReadTokens\":2},\"stream\":[]}"
+   },
+   {
+    "event_no": 18,
+    "segment_id": 5,
+    "seq": 3,
+    "type": "tool/call",
+    "time": 4,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1,\"callId\":\"c1\",\"name\":\"read\",\"arguments\":\"{}\"}"
+   },
+   {
+    "event_no": 19,
+    "segment_id": 5,
+    "seq": 4,
+    "type": "tool/result",
+    "time": 5,
+    "surface_op": "append",
+    "source_seqs": "[3]",
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1,\"error\":{\"code\":\"TOOL_FAILED\",\"name\":\"ToolError\"},\"message\":{\"id\":\"tools-result\",\"role\":\"tool\",\"toolCallId\":\"c1\",\"isError\":true,\"source\":{\"kind\":\"tool\",\"callId\":\"c1\"},\"content\":[{\"type\":\"text\",\"text\":\"failed\"}]}}"
+   },
+   {
+    "event_no": 20,
+    "segment_id": 5,
+    "seq": 5,
+    "type": "step/end",
+    "time": 6,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"step\":1}"
+   },
+   {
+    "event_no": 21,
+    "segment_id": 5,
+    "seq": 6,
+    "type": "turn/end",
+    "time": 7,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}"
+   },
+   {
+    "event_no": 22,
+    "segment_id": 5,
+    "seq": 7,
+    "type": "compaction/prune",
+    "time": 8,
+    "surface_op": null,
+    "source_seqs": null,
+    "ignorable": null,
+    "codec": 0,
+    "data": "{\"shadowedRange\":{\"start\":4,\"end\":4},\"shadowedSeqs\":[4],\"shadowedTokenCount\":3}"
+   }
+  ],
+  "llm_calls": [
+   {
+    "segment_id": 5,
+    "seq": 2,
+    "time": 3,
+    "provider": "mock",
+    "model": "mock-large",
+    "turn": 1,
+    "step": 1,
+    "input_tokens": 10,
+    "output_tokens": 5,
+    "cache_read_tokens": 2,
+    "cache_write_tokens": null,
+    "reasoning_tokens": null
+   }
+  ],
+  "segment_paths": [
+   {
+    "segment_id": 1,
+    "member_id": 1,
+    "end_seq": 9007199254740991
+   },
+   {
+    "segment_id": 2,
+    "member_id": 2,
+    "end_seq": 9007199254740991
+   },
+   {
+    "segment_id": 3,
+    "member_id": 3,
+    "end_seq": 9007199254740991
+   },
+   {
+    "segment_id": 4,
+    "member_id": 4,
+    "end_seq": 9007199254740991
+   },
+   {
+    "segment_id": 5,
+    "member_id": 5,
+    "end_seq": 9007199254740991
+   }
+  ],
+  "segments": [
+   {
+    "segment_id": 1,
+    "segment_uuid": "0d6e89f9-5477-4ba7-872d-6c190c49ce2d",
+    "parent_id": null,
+    "base_seq": 0
+   },
+   {
+    "segment_id": 2,
+    "segment_uuid": "3d4092e5-1e21-4f7e-a760-a06c48ed78a0",
+    "parent_id": null,
+    "base_seq": 0
+   },
+   {
+    "segment_id": 3,
+    "segment_uuid": "1b0a978a-e6e0-45c9-98f4-ff464efd43e1",
+    "parent_id": null,
+    "base_seq": 0
+   },
+   {
+    "segment_id": 4,
+    "segment_uuid": "9217a858-c8ba-4a18-a6d0-e764f19f5bd1",
+    "parent_id": null,
+    "base_seq": 0
+   },
+   {
+    "segment_id": 5,
+    "segment_uuid": "58653402-4015-4cf7-b969-c362d7edf888",
+    "parent_id": null,
+    "base_seq": 0
+   }
+  ],
+  "sessions": [
+   {
+    "session_key": 1,
+    "session_id": "golden-basic",
+    "header": "{\"version\":4,\"id\":\"golden-basic\",\"createdAt\":1700000000000,\"isSeeded\":false,\"delegationDepth\":0,\"cwd\":\"/work/proj\"}",
+    "head_segment_id": 1,
+    "inherited_count": 0,
+    "created_at": 1700000000000,
+    "cwd": "/work/proj",
+    "parent_session": null,
+    "origin": null,
+    "agent_preset": null,
+    "last_opened_at": 0
+   },
+   {
+    "session_key": 2,
+    "session_id": "golden-empty",
+    "header": "{\"version\":4,\"id\":\"golden-empty\",\"createdAt\":0,\"isSeeded\":false,\"delegationDepth\":0}",
+    "head_segment_id": 2,
+    "inherited_count": 0,
+    "created_at": 0,
+    "cwd": null,
+    "parent_session": null,
+    "origin": null,
+    "agent_preset": null,
+    "last_opened_at": 0
+   },
+   {
+    "session_key": 3,
+    "session_id": "golden ~id/é.",
+    "header": "{\"version\":4,\"id\":\"golden ~id/é.\",\"createdAt\":1700000000001,\"isSeeded\":false,\"delegationDepth\":1,\"cwd\":\"/tmp/üñí code//x\",\"parentSession\":\"golden-basic\",\"origin\":\"subagent\",\"agentPreset\":\"code\"}",
+    "head_segment_id": 3,
+    "inherited_count": 0,
+    "created_at": 1700000000001,
+    "cwd": "/tmp/üñí code//x",
+    "parent_session": "golden-basic",
+    "origin": "subagent",
+    "agent_preset": "code",
+    "last_opened_at": 0
+   },
+   {
+    "session_key": 4,
+    "session_id": "golden-large",
+    "header": "{\"version\":4,\"id\":\"golden-large\",\"createdAt\":1700000000500,\"isSeeded\":false,\"delegationDepth\":1,\"cwd\":\"/work/large\",\"agentPreset\":\"coder\"}",
+    "head_segment_id": 4,
+    "inherited_count": 0,
+    "created_at": 1700000000500,
+    "cwd": "/work/large",
+    "parent_session": null,
+    "origin": null,
+    "agent_preset": "coder",
+    "last_opened_at": 0
+   },
+   {
+    "session_key": 5,
+    "session_id": "golden-tools",
+    "header": "{\"version\":4,\"id\":\"golden-tools\",\"createdAt\":1700000000900,\"isSeeded\":false,\"delegationDepth\":0,\"cwd\":\"/work/tools\"}",
+    "head_segment_id": 5,
+    "inherited_count": 0,
+    "created_at": 1700000000900,
+    "cwd": "/work/tools",
+    "parent_session": null,
+    "origin": null,
+    "agent_preset": null,
+    "last_opened_at": 0
+   }
+  ],
+  "tool_calls": [
+   {
+    "segment_id": 5,
+    "seq": 3,
+    "time": 4,
+    "tool": "read",
+    "turn": 1,
+    "step": 1
+   }
+  ],
+  "tool_results": [
+   {
+    "segment_id": 5,
+    "seq": 4,
+    "time": 5,
+    "call_seq": 3,
+    "is_error": 1,
+    "error_code": "TOOL_FAILED"
+   }
+  ]
+ }
+}

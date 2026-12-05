@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "record": {
+    "label": "line\nsep para  tab\t ctl\u0001 emoji 🙂 中文",
+    "count": 0,
+    "ratio": 0.1,
+    "big": 1e+21,
+    "small": 1.5e-7,
+    "int": 123456789012
+  }
+}

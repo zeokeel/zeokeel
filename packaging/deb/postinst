@@ -1,0 +1,17 @@
+#!/bin/sh
+# Register the desktop entry and refresh the icon cache. Everything here is
+# best-effort: a server image may carry none of these tools, and a failed cache
+# refresh must not fail the install.
+set -e
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+	update-desktop-database -q /usr/share/applications || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+	gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
+if command -v update-mime-database >/dev/null 2>&1 && [ -d /usr/share/mime ]; then
+	update-mime-database /usr/share/mime || true
+fi
+
+exit 0

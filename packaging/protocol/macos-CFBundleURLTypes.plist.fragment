@@ -1,0 +1,12 @@
+	<!-- Deep links: `zeokeel://open` focuses the running window (deeplink.go). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.zeokeel.ZeoKeel</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>zeokeel</string>
+			</array>
+		</dict>
+	</array>

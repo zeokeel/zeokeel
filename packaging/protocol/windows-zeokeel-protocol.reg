@@ -1,0 +1,20 @@
+Windows Registry Editor Version 5.00
+
+; ZeoKeel deep links (apps/desktop/deeplink.go): `zeokeel://open` focuses the
+; running window. Per-user registration under HKCU\Software\Classes, so
+; importing this file needs no administrator rights and changes nothing
+; machine-wide.
+;
+; Replace @EXEC@ with the absolute path of ZeoKeel.exe (double the backslashes,
+; e.g. C:\\Program Files\\ZeoKeel\\ZeoKeel.exe), then double-click this file.
+; Unregister by deleting the same keys (HKCU\Software\Classes\zeokeel).
+
+[HKEY_CURRENT_USER\Software\Classes\zeokeel]
+@="URL:ZeoKeel deep link"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\zeokeel\DefaultIcon]
+@="\"@EXEC@\",0"
+
+[HKEY_CURRENT_USER\Software\Classes\zeokeel\shell\open\command]
+@="\"@EXEC@\" \"%1\""

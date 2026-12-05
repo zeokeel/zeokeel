@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"cwd":"/tmp/dsh-acp-snap-3f9c2a1b4/session-abc123def456","client":"x"}}
+{"jsonrpc":"2.0","id":"abc","result":{"sessionId":"3f2b8c1e-9a4d-4e6f-8b2a-1c2d3e4f5a6b","messageId":"3f2b8c1e-9a4d-4e6f-8b2a-1c2d3e4f5a6b"}}
+{"jsonrpc":"2.0","id":1,"result":{"ok":true}}
+{"jsonrpc":"2.0","id":null,"method":"update","params":{"sessionUpdate":"usage_update","used":99}}
