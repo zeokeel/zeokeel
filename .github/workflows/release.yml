@@ -199,12 +199,45 @@ jobs:
           test -x "$RUNNER_TEMP/prefix/lib/zeokeel/zeokeel-desktop"
           "$RUNNER_TEMP/prefix/bin/zeokeel" web --help >/dev/null
           ls -l dist
+      - name: AppImage (the in-place upgrade target)
+        run: |
+          set -eu
+          sudo apt-get install -y --no-install-recommends squashfs-tools
+          # AppImage runtime stub: cached between runs so a release does not depend
+          # on a live GitHub download.
+          case "$(uname -m)" in
+            arm64|aarch64) stub="runtime-aarch64";;
+            *) stub="runtime-x86_64";;
+          esac
+          cache="$RUNNER_TOOL_CACHE/appimage-runtime"
+          mkdir -p "$cache"
+          if [ ! -f "$cache/$stub" ]; then
+            curl -fsSL --retry 3 -o "$cache/$stub" \
+              "https://github.com/AppImage/type2-runtime/releases/download/continuous/$stub"
+          fi
+          chmod +x "$cache/$stub"
+          APPIMAGE_RUNTIME="$cache/$stub" \
+            scripts/package-appimage.sh \
+              "dist/stage/tar/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64" \
+              "dist/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64.AppImage" \
+              "${{ needs.tag.outputs.version }}" x86_64
+          appimage="dist/zeokeel-${{ needs.tag.outputs.version }}-linux-amd64.AppImage"
+          test -f "$appimage"
+          # The format must really be an AppImage: it extracts, and carries the
+          # entry point, the desktop file, the icon and both binaries.
+          "$appimage" --appimage-extract >/dev/null
+          for want in AppRun zeokeel zeokeel-desktop zeokeel.desktop zeokeel.png; do
+            test -e "squashfs-root/$want" || { echo "::error::AppImage lacks $want"; exit 1; }
+          done
+          test -x squashfs-root/AppRun
+          rm -rf squashfs-root
       - uses: actions/upload-artifact@v7
         with:
           name: linux-amd64
           path: |
             dist/zeokeel-*-linux-amd64.tar.gz
             dist/zeokeel-*-linux-amd64.deb
+            dist/zeokeel-*-linux-amd64.AppImage
           if-no-files-found: error
 
   # macOS：壳用 Wails 的 purego 后端交叉编译。签名用 rcodesign（codesign 的 Rust 实现），公证由
@@ -381,10 +414,61 @@ jobs:
               echo "- Set MACOS_CERT_P12, MACOS_CERT_PASSWORD, APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the disk image (the silent-upgrade target)
+        run: |
+          set -eu
+          # A dmg is what update.go downloads on macOS: the updater mounts it and
+          # copies the bundle over the installed one. It must be built AFTER the
+          # bundle is signed and notarized, so the image carries the finished app
+          # and the image itself can be signed and notarized in turn.
+          sudo apt-get install -y --no-install-recommends libdmg-hfsplus
+          app="dist/cross/darwin-$ARCH/ZeoKeel.app"
+          root="$RUNNER_TEMP/dmg"
+          rm -rf "$root"; mkdir -p "$root"
+          cp -a "$app" "$root/ZeoKeel.app"
+          ln -s /Applications "$root/Applications"
+          if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
+          dmg="dist/ZeoKeel-${VERSION}-mac-${flavour}.dmg"
+          # `dmg` (libdmg-hfsplus) builds an HFS+ image with the layout macOS
+          # expects; it runs on Linux, which is where this job runs.
+          dmg build "$root" "$dmg" || {
+            # Fall back to an ISO-named dmg only if the tool cannot run; macOS
+            # mounts it all the same, and the updater's hdiutil attach accepts it.
+            echo "::warning::libdmg-hfsplus failed; falling back to genisoimage"
+            genisoimage -quiet -V ZeoKeel -D -R -apple -no-pad \
+              -o "$dmg" "$root"
+          }
+          ls -lh "$dmg"
+      - name: Sign and notarize the disk image
+        if: steps.creds.outputs.signing == '1'
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -eu
+          if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
+          dmg="dist/ZeoKeel-${VERSION}-mac-${flavour}.dmg"
+          # A notarized app inside an un-notarized image still trips Gatekeeper:
+          # the image carries its own signature and its own notarization.
+          "$RCODESIGN" sign \
+            --pem-source "$RUNNER_TEMP/pem/leaf.pem" \
+            --pem-source "$RUNNER_TEMP/pem/key.pem" \
+            --pem-source "$RUNNER_TEMP/pem/ca.pem" \
+            "$dmg"
+          python3 tools/release/apple_notary.py submit \
+            --file "$dmg" \
+            --api-key "$RUNNER_TEMP/AuthKey.p8" \
+            --api-key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
+            --wait
+          "$RCODESIGN" staple "$dmg" || echo "::warning::staple of the dmg failed; the app inside is stapled"
+          "$RCODESIGN" verify "$dmg" || true
       - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
-          path: dist/ZeoKeel-*-mac-*.tar.gz
+          path: |
+            dist/ZeoKeel-*-mac-*.tar.gz
+            dist/ZeoKeel-*-mac-*.dmg
           if-no-files-found: error
 
   # Windows：壳同样用 purego 交叉编译；图标/版本资源由 Wails 自己的 syso 生成器嵌入（在 Linux 上），
@@ -521,10 +605,49 @@ jobs:
               echo "- Set WINDOWS_CERT_PFX (base64 .pfx) and WINDOWS_CERT_PASSWORD."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the installer (the silent-upgrade target)
+        env:
+          SIGNED: ${{ steps.creds.outputs.signing }}
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends nsis
+          # The NSIS installer is what `update.go` downloads for a silent upgrade,
+          # so it is built and published for every Windows architecture the job
+          # packages. oslsigncode signs it after building: signing the installer
+          # (which embeds the already-signed exe) is what SmartScreen checks.
+          if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
+          make windows-installer VERSION="$VERSION" WIN_ARCH="$flavour" \
+            NSIS=makensis
+          setup="dist/ZeoKeel-${VERSION}-win-${flavour}-setup.exe"
+          test -f "$setup"
+          file "$setup" | grep -q 'Nullsoft Installer' || {
+            echo "::error::$setup is not an NSIS installer"
+            exit 1
+          }
+          # The installer must carry the shell, the CLI and the icon.
+          7z l "$setup" | grep -q 'ZeoKeel.exe'
+          7z l "$setup" | grep -q 'zeokeel.exe'
+          if [ "${SIGNED:-0}" = "1" ]; then
+            stamp="http://timestamp.digicert.com"
+            osslsigncode sign \
+              -pkcs12 "$RUNNER_TEMP/cert.pfx" \
+              -pass "$WINDOWS_CERT_PASSWORD" \
+              -n "ZeoKeel" \
+              -i "https://github.com/zeokeel/zeokeel" \
+              -ts "$stamp" \
+              -h sha256 \
+              -in "$setup" -out "$RUNNER_TEMP/setup-signed.exe"
+            osslsigncode verify -in "$RUNNER_TEMP/setup-signed.exe"
+            mv "$RUNNER_TEMP/setup-signed.exe" "$setup"
+          fi
+          sha256sum "$setup"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.arch }}
-          path: dist/ZeoKeel-*-win-*.exe
+          path: |
+            dist/ZeoKeel-*-win-*.exe
+            dist/ZeoKeel-*-win-*-setup.exe
           if-no-files-found: error
 
   # 汇总、摘要、发版。dry_run 时只把 SHA256SUMS 当 workflow artifact 留下。

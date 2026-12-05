@@ -95,6 +95,10 @@ type UpdateFlowOptions struct {
 	InspectTasks func(ctx context.Context) (UpdateTaskReport, error)
 	// Status observes progress; nil is silent.
 	Status func(stage UpdateStage, check UpdateCheck)
+	// Helper stages a platform installer that has to run after this process
+	// exits (AppImage replace, dmg swap, silent NSIS run). Nil keeps the
+	// in-process behaviour: the caller installs the download itself.
+	Helper func(step InstallStep) error
 }
 
 // UpdateOutcome is what one update run did.
@@ -210,6 +214,17 @@ func RunUpdate(ctx context.Context, options UpdateFlowOptions) (UpdateOutcome, e
 	}
 
 	status(StageInstalling, check)
+	if options.Helper != nil {
+		// The download installs itself when this process exits: the running image
+		// is never the file being overwritten, and the next start is the new
+		// version.
+		if err := options.Helper(step); err != nil {
+			return outcome, err
+		}
+		outcome.Installed = true
+		outcome.Note = messages.UpdateRestartNote
+		return outcome, nil
+	}
 	if err := ExecuteInstall(ctx, step, InstallExecution{
 		FS:   options.FS,
 		Run:  options.Run,

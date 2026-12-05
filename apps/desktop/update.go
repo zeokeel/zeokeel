@@ -321,15 +321,19 @@ func assetSuffixes(goos, goarch string) []string {
 		}
 		return []string{"linux-" + goarch + ".AppImage", ".AppImage"}
 	case "darwin":
+		// The dmg is what the updater can install silently (it replaces the
+		// bundle); the tarball stays as a manual fallback.
 		if goarch == "arm64" {
-			return []string{"mac-arm64.dmg", "aarch64.dmg", "arm64.dmg", ".dmg"}
+			return []string{"mac-arm64.dmg", "aarch64.dmg", "arm64.dmg", ".dmg", "mac-arm64.tar.gz"}
 		}
-		return []string{"mac-x64.dmg", ".dmg"}
+		return []string{"mac-x64.dmg", ".dmg", "mac-x64.tar.gz"}
 	case "windows":
+		// The installer is the one asset a silent upgrade can run; the portable
+		// exe is the fallback (and the only asset on ARM64 today).
 		if goarch == "amd64" {
-			return []string{"win-x64.msix", "win-x64.exe", ".msix", ".exe"}
+			return []string{"win-x64-setup.exe", "win-x64.msix", "win-x64.exe", ".msix", ".exe"}
 		}
-		return []string{"win-" + goarch + ".msix", ".msix"}
+		return []string{"win-" + goarch + "-setup.exe", "win-" + goarch + ".msix", "win-" + goarch + ".exe", ".msix"}
 	}
 	return nil
 }

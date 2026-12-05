@@ -537,13 +537,30 @@ func (s *shellState) handleAction(action ShellAction) {
 func (s *shellState) runUpdateCheck() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	exePath := shellExecutablePath()
 	outcome, err := RunUpdate(ctx, UpdateFlowOptions{
 		Messages:     s.messages,
 		Update:       UpdateOptions{Current: ProductVersion},
-		ExePath:      shellExecutablePath(),
+		ExePath:      exePath,
 		Open:         s.opener.OpenPath,
 		Confirm:      s.confirmUpdate,
 		InspectTasks: s.inspectUpdateTasks,
+		// An AppImage, a macOS bundle and the Windows installer install
+		// themselves once this process exits (update_helper.go).
+		Helper: func(step InstallStep) error {
+			plan, planErr := PlanUpdateHelper(runtime.GOOS, step.AssetName, step.AssetPath, exePath)
+			if planErr != nil {
+				// Nothing staged: the in-process installer handles this format.
+				return ExecuteInstall(ctx, step, InstallExecution{Open: s.opener.OpenPath})
+			}
+			if err := RunUpdateHelper(plan, step.AssetPath, filepath.Dir(step.AssetPath)); err != nil {
+				return err
+			}
+			// The helper waits for this PID: quit so it can start.
+			s.quitting = true
+			s.app.Quit()
+			return nil
+		},
 	})
 	if err != nil {
 		if isUpdateSourceGap(err) && outcome.Check.ReleaseURL != "" {

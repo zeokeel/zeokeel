@@ -149,6 +149,16 @@ func PlanInstall(options InstallOptions) (InstallStep, error) {
 		step.RestartRequired = true
 		step.Detail = "Replaces the running executable; the new version starts on the next launch."
 		return step, nil
+	case strings.HasSuffix(lower, "-setup.exe"):
+		// The NSIS installer is what a silent upgrade runs: it stops the running
+		// shell, replaces the files and returns. The helper does that after exit,
+		// so the plan only says where the installer is.
+		step.Kind = InstallPackageCommand
+		step.Command = options.AssetPath
+		step.Args = []string{"/S"}
+		step.RestartRequired = true
+		step.Detail = "Runs the downloaded installer silently; the new version starts on the next launch."
+		return step, nil
 	case strings.HasSuffix(lower, ".dmg"):
 		step.Kind = InstallManual
 		step.OpenPath = options.AssetPath
