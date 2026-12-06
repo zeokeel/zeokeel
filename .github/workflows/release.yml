@@ -421,7 +421,12 @@ jobs:
           # copies the bundle over the installed one. It must be built AFTER the
           # bundle is signed and notarized, so the image carries the finished app
           # and the image itself can be signed and notarized in turn.
-          sudo apt-get install -y --no-install-recommends libdmg-hfsplus
+          # libdmg-hfsplus left the Ubuntu archives (24.04 has no candidate), so
+          # installing it must not be fatal: the fallback below builds the image
+          # with genisoimage, which macOS mounts the same way.
+          sudo apt-get install -y --no-install-recommends libdmg-hfsplus \
+            || echo "::warning::libdmg-hfsplus is unavailable; the disk image will use the genisoimage fallback"
+          sudo apt-get install -y --no-install-recommends genisoimage
           app="dist/cross/darwin-$ARCH/ZeoKeel.app"
           root="$RUNNER_TEMP/dmg"
           rm -rf "$root"; mkdir -p "$root"
@@ -431,13 +436,15 @@ jobs:
           dmg="dist/ZeoKeel-${VERSION}-mac-${flavour}.dmg"
           # `dmg` (libdmg-hfsplus) builds an HFS+ image with the layout macOS
           # expects; it runs on Linux, which is where this job runs.
-          dmg build "$root" "$dmg" || {
-            # Fall back to an ISO-named dmg only if the tool cannot run; macOS
+          if command -v dmg >/dev/null 2>&1; then
+            dmg build "$root" "$dmg"
+          else
+            # Fall back to an ISO-named dmg when libdmg-hfsplus cannot run; macOS
             # mounts it all the same, and the updater's hdiutil attach accepts it.
-            echo "::warning::libdmg-hfsplus failed; falling back to genisoimage"
+            echo "::warning::dmg (libdmg-hfsplus) is unavailable; building the image with genisoimage"
             genisoimage -quiet -V ZeoKeel -D -R -apple -no-pad \
               -o "$dmg" "$root"
-          }
+          fi
           ls -lh "$dmg"
       - name: Sign and notarize the disk image
         if: steps.creds.outputs.signing == '1'
