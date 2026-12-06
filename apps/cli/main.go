@@ -23,6 +23,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	cordis "github.com/zeokeel/zeokeel-kernel"
@@ -134,8 +135,13 @@ type WebSession struct {
 	// exits carries the tree's `appExit` requests (DSH wires appExit to the
 	// launcher's shutdown controller).
 	exits chan int
-	once  sync.Once
-	err   error
+	// requestedExit is the first appExit code, kept even when the boot fails
+	// afterwards. A terminal command line (help, version, a rejected argument)
+	// exits before the tree is complete, so the audit that follows must not
+	// turn that exit into "startup failed".
+	requestedExit atomic.Int64
+	once          sync.Once
+	err           error
 	// disposeProxy releases the outbound proxy installation (DSH disposeProxy).
 	disposeProxy func()
 	// failLoud is the installed fatal-failure guard.
@@ -144,6 +150,18 @@ type WebSession struct {
 
 // ExitRequests delivers the exit codes the tree requested through `appExit`.
 func (s *WebSession) ExitRequests() <-chan int { return s.exits }
+
+// RequestedExit reports an appExit code the tree asked for before the boot
+// finished, which is how a terminal command line (help, version, a rejected
+// argument) ends without the composition being complete.
+func (s *WebSession) RequestedExit() (int, bool) {
+	code := s.requestedExit.Load()
+	return int(code), code != noExitRequested
+}
+
+// noExitRequested is the requestedExit sentinel; a real request is >= -1 by
+// convention, and launchers only ever send 0 or a positive code.
+const noExitRequested int64 = -1 << 62
 
 // Dispose disposes the whole tree and the proxy installation once.
 func (s *WebSession) Dispose() error {
@@ -389,7 +407,15 @@ func StartProfile(options ProfileOptions) (session *WebSession, err error) {
 			if _, err := ctx.Provide(appboot.PluginPackagesKey, packages); err != nil {
 				return err
 			}
+			// The launcher owns the process streams, so a stdio app's
+			// lifetime binding (ExitOnStdinEnd, used by the acp and sdk
+			// profiles) sees the real stdin. DSH's internals start with
+			// `stdin: process.stdin`; installing it here keeps the two hosts
+			// equivalent.
+			cmdline.SetInternals(cmdline.DefaultInternals())
+			session.requestedExit.Store(noExitRequested)
 			return cmdline.ProvideCmdline(ctx, cmdline.CmdlineHost{Args: options.Args, Exit: func(code int) {
+				session.requestedExit.CompareAndSwap(noExitRequested, int64(code))
 				select {
 				case session.exits <- code:
 				default:
@@ -398,6 +424,13 @@ func StartProfile(options ProfileOptions) (session *WebSession, err error) {
 		},
 	})
 	if err != nil {
+		// A terminal command line exits while the tree is still mounting: the
+		// appExit request is the outcome, and the incomplete composition is a
+		// consequence of it, not a failure.
+		if code, ok := session.RequestedExit(); ok {
+			session.Dispose()
+			return nil, &TerminalExitError{Code: code}
+		}
 		session.Dispose()
 		return nil, err
 	}
@@ -562,6 +595,21 @@ func run(args []string, stdout, stderr io.Writer, signals <-chan os.Signal, opti
 // runProfile boots the invocation's profile, prints the login URL the
 // composition serves, opens the browser unless the app declined or the run is
 // remote, and waits for a signal or the tree's own exit request.
+// TerminalExitError reports an appExit code the tree requested before its boot
+// completed: help, version, or a rejected command line.
+type TerminalExitError struct {
+	// Code is the exit code the app asked for.
+	Code int
+}
+
+// Error implements error.
+func (e *TerminalExitError) Error() string {
+	return fmt.Sprintf("%s: the app ended the invocation with exit %d", Name, e.Code)
+}
+
+// ExitCode is the process exit code to return.
+func (e *TerminalExitError) ExitCode() int { return e.Code }
+
 func runProfile(invocation Invocation, home string, packageManager *appboot.ProfilePnpmInvocation, stdout, stderr io.Writer, signals <-chan os.Signal) int {
 	session, err := StartProfile(ProfileOptions{
 		Profile:            invocation.Profile,
@@ -575,17 +623,31 @@ func runProfile(invocation Invocation, home string, packageManager *appboot.Prof
 		io.WriteString(stdout, webapp.WebHelp)
 		return 0
 	}
+	// Help, version, and a rejected command line end the invocation before any
+	// app service is published. commander already wrote the text; the profile's
+	// required-plugin audit must not turn that into "startup failed".
+	if code, ok := cmdline.TerminalExitCode(err); ok {
+		return code
+	}
+	var terminal *TerminalExitError
+	if errors.As(err, &terminal) {
+		return terminal.Code
+	}
 	if err != nil {
 		var startup *appboot.StartupError
 		if errors.As(err, &startup) {
 			// A startup audit failure saves a private report under the Harness
 			// home and prints its path after the concise message.
-			_ = reportStartupFailure(startup, startupDiagnosticContext{
+			if reportErr := reportStartupFailure(startup, startupDiagnosticContext{
 				Home: home, Version: Version, Profile: invocation.Profile,
 			}, func(text string) error {
 				_, writeErr := io.WriteString(stderr, text)
 				return writeErr
-			}, time.Now())
+			}, time.Now()); reportErr != nil {
+				// The report body is already on stderr; say why the file the
+				// message just named is not there.
+				fmt.Fprintf(stderr, "%s: could not save the diagnostics report: %v\n", Name, reportErr)
+			}
 			return 1
 		}
 		fmt.Fprintln(stderr, err.Error())

@@ -74,7 +74,13 @@ func (*Plugin) Activate(ctx cordis.Context, value cordis.Value) error {
 		_, err := ctx.Provide(SDKAppStartupKey, &SDKAppStartup{Accepted: true})
 		return err
 	}
-	return cmdline.ParseCmdline(ctx, program)
+	if err := cmdline.ParseCmdline(ctx, program); err != nil {
+		if cmdline.TerminalActivation(err) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 // SDKHelp is the zero-option command's help text (DSH sdkCommand help).

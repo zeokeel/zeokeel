@@ -622,6 +622,12 @@ func (c *SessionController) Prompt(inv *gateway.Invocation, request SessionPromp
 	if err := aborted(signal); err != nil {
 		return SessionPromptValue{}, err
 	}
+	// The prompt parameter's strict descriptor (required `mode`, its two-value
+	// enum, the content vocabulary) is enforced here: a value outside it is a
+	// boundary failure, the same class DSH's gateway reports.
+	if err := ValidatePromptRequest(request); err != nil {
+		return SessionPromptValue{}, gateway.NewRemoteError("gateway/arguments-invalid", err.Error(), map[string]any{})
+	}
 	if len(request.Content) > 0 && !HasPromptContent(request.Content) {
 		return SessionPromptValue{}, gateway.NewRemoteError("gateway/bad-request",
 			"prompt content must include non-whitespace text or an attachment", map[string]any{})
@@ -680,6 +686,10 @@ func (c *SessionController) ObserveEvent(
 	request SessionObserveEventRequest,
 	yield func(SessionEventFrame) error,
 ) error {
+	// The address arm is a boundary contract for every method that carries it.
+	if err := ValidateAddress(request.Address); err != nil {
+		return err
+	}
 	return c.history.ObserveEvent(request, invocationSignal(inv), yield)
 }
 
@@ -724,6 +734,9 @@ func (c *SessionController) Follow(
 	request SessionFollowRequest,
 	yield func(any) error,
 ) error {
+	if err := ValidateAddress(request.Address); err != nil {
+		return err
+	}
 	return c.web.Follow(request, invocationSignal(inv), yield)
 }
 

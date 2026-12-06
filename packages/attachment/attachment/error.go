@@ -46,6 +46,18 @@ var (
 	attachmentErrorCodeSet     = setOf(attachmentErrorCodes)
 )
 
+// NewPromptContentError reports prompt content outside the vocabulary the
+// prompt accepts (an unknown part type, or an image part with nothing admitted
+// for it).
+//
+// It carries no attachment code: DSH's prompt vocabulary is enforced by the
+// gateway parameter's strict codec, which reports `gateway/arguments-invalid`,
+// and DSH never emits an attachment-level code for it. Registering one here
+// would make CodeOf recognise a value no DSH host can produce.
+func NewPromptContentError(message string) *AttachmentError {
+	return NewAttachmentError(message, "", nil)
+}
+
 // AttachmentError is a stable failure suitable for host RPC error mapping;
 // it is a HarnessError named `AttachmentError`.
 type AttachmentError struct {

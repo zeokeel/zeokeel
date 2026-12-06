@@ -7,6 +7,8 @@
 package compaction
 
 import (
+	"encoding/json"
+
 	"github.com/zeokeel/zeokeel/packages/core/session"
 	"github.com/zeokeel/zeokeel/packages/interaction/commands"
 	"github.com/zeokeel/zeokeel/packages/llm/llm"
@@ -60,9 +62,94 @@ type SummaryData struct {
 	// Usage is the provider-reported usage of the summarization request.
 	Usage *llm.TokenUsage `json:"usage,omitempty"`
 	// RawOutput is the complete provider output before the safe projection.
+	//
+	// DSH's discriminated union makes it non-optional when LlmStreamCall is
+	// set, so MarshalJSON always writes the key in that arm: an `omitempty`
+	// here would emit `llmStreamCall: true` with no `rawOutput`, which the
+	// session-format validator rejects (the log would refuse its own replay).
 	RawOutput []llm.ContentBlock `json:"rawOutput,omitempty"`
-	// LlmStreamCall marks a call through this context's LLM seam.
+	// LlmStreamCall marks a call through this context's LLM seam. It is
+	// omitted entirely on the unmarked arm (DSH `llmStreamCall?: never`).
 	LlmStreamCall bool `json:"llmStreamCall,omitempty"`
+}
+
+// summaryDataWire is SummaryData with the union's arm chosen by LlmStreamCall.
+type summaryDataWire struct {
+	CompactionID       CompactionId         `json:"compactionId"`
+	SourceCommandID    commands.CommandId   `json:"sourceCommandId,omitempty"`
+	Summary            []llm.ContentBlock   `json:"summary"`
+	ShadowedRange      ShadowedRange        `json:"shadowedRange"`
+	ShadowedSeqs       []session.SessionSeq `json:"shadowedSeqs"`
+	ShadowedTokenCount float64              `json:"shadowedTokenCount"`
+	Provider           string               `json:"provider"`
+	Model              string               `json:"model"`
+	MaxTokens          *int                 `json:"maxTokens,omitempty"`
+	Usage              *llm.TokenUsage      `json:"usage,omitempty"`
+	// RawOutput has no omitempty: in the marked arm it is a required member
+	// (DSH `rawOutput: ContentBlock[]`), and an empty ContentBlock[] must
+	// still appear. MarshalJSON clears it in the unmarked arm instead.
+	RawOutput *[]llm.ContentBlock `json:"rawOutput,omitempty"`
+	// LlmStreamCall is *bool so the absent arm can be expressed.
+	LlmStreamCall *bool `json:"llmStreamCall,omitempty"`
+}
+
+// MarshalJSON writes the `compaction/summary` payload as DSH's discriminated
+// union: `llmStreamCall: true` always carries `rawOutput` (empty list is a
+// value), and the unmarked arm omits `llmStreamCall` entirely.
+func (s SummaryData) MarshalJSON() ([]byte, error) {
+	wire := summaryDataWire{
+		CompactionID:       s.CompactionID,
+		SourceCommandID:    s.SourceCommandID,
+		Summary:            s.Summary,
+		ShadowedRange:      s.ShadowedRange,
+		ShadowedSeqs:       s.ShadowedSeqs,
+		ShadowedTokenCount: s.ShadowedTokenCount,
+		Provider:           s.Provider,
+		Model:              s.Model,
+		MaxTokens:          s.MaxTokens,
+		Usage:              s.Usage,
+	}
+	if s.LlmStreamCall {
+		marked := true
+		wire.LlmStreamCall = &marked
+		// The marked arm's rawOutput is required; a nil slice is still a
+		// ContentBlock[] (empty), never a missing key and never null.
+		raw := s.RawOutput
+		if raw == nil {
+			raw = []llm.ContentBlock{}
+		}
+		wire.RawOutput = &raw
+	} else if len(s.RawOutput) > 0 {
+		// The unmarked arm allows optional output from a remote summarizer.
+		raw := s.RawOutput
+		wire.RawOutput = &raw
+	}
+	return json.Marshal(wire)
+}
+
+// UnmarshalJSON reads either arm; absent `llmStreamCall` stays false.
+func (s *SummaryData) UnmarshalJSON(data []byte) error {
+	var wire summaryDataWire
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*s = SummaryData{
+		CompactionID:       wire.CompactionID,
+		SourceCommandID:    wire.SourceCommandID,
+		Summary:            wire.Summary,
+		ShadowedRange:      wire.ShadowedRange,
+		ShadowedSeqs:       wire.ShadowedSeqs,
+		ShadowedTokenCount: wire.ShadowedTokenCount,
+		Provider:           wire.Provider,
+		Model:              wire.Model,
+		MaxTokens:          wire.MaxTokens,
+		Usage:              wire.Usage,
+		LlmStreamCall:      wire.LlmStreamCall != nil && *wire.LlmStreamCall,
+	}
+	if wire.RawOutput != nil {
+		s.RawOutput = *wire.RawOutput
+	}
+	return nil
 }
 
 // EndData is the `compaction/end` payload; Error records an unsuccessful

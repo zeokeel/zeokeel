@@ -196,10 +196,21 @@ func AdmitPromptContent(store AttachmentStore, content []AttachmentAdmissionPart
 			out = append(out, AdmittedPromptContentPart{Type: PartFile, File: part.File})
 		case part.Image != nil:
 			out = append(out, AdmittedPromptContentPart{Type: PartImage, Image: part.Image})
-		default:
+		case part.Type == PartImage:
+			// An image part without a stored reference is one of the uploads
+			// admitted above; the two lists are built in the same order.
+			if next >= len(refs) {
+				return nil, NewPromptContentError(fmt.Sprintf("image part %d has no admitted attachment", next))
+			}
 			ref := refs[next]
 			next++
 			out = append(out, AdmittedPromptContentPart{Type: PartImage, Image: &ref})
+		default:
+			// Any other `type` is not part of the prompt vocabulary. Falling
+			// through to the image branch indexed an empty slice and panicked,
+			// which surfaced as a server-side internal error for what is bad
+			// client input.
+			return nil, NewPromptContentError(fmt.Sprintf("unknown prompt content type %q", part.Type))
 		}
 	}
 	return out, nil

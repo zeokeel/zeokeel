@@ -187,6 +187,33 @@ func TestPlanInstallChoosesThePlatformStrategy(t *testing.T) {
 			wantOpen: filepath.Dir(assetPath),
 		},
 		{
+			// The silent-upgrade asset is an NSIS installer, not the shell
+			// itself: it must be *run* with /S, never copied over ZeoKeel.exe.
+			// Its name also ends in ".exe", so the -setup.exe suffix has to be
+			// matched first.
+			name: "windows NSIS installer",
+			options: InstallOptions{
+				GOOS:      "windows",
+				AssetName: "ZeoKeel-0.8.0-win-x64-setup.exe", AssetPath: assetPath,
+				ExePath: `C:\Apps\ZeoKeel.exe`,
+			},
+			wantKind: InstallPackageCommand,
+			wantCmd:  assetPath,
+			wantArgs: []string{"/S"},
+		},
+		{
+			// The same installer verified on another platform stays a download
+			// the user carries over, and must not be mistaken for the shell.
+			name: "windows NSIS installer on a non-windows host",
+			options: InstallOptions{
+				GOOS:      "linux",
+				AssetName: "ZeoKeel-0.8.0-win-x64-setup.exe", AssetPath: assetPath,
+				ExePath: `C:\Apps\ZeoKeel.exe`,
+			},
+			wantKind: InstallManual,
+			wantOpen: filepath.Dir(assetPath),
+		},
+		{
 			name: "msix",
 			options: InstallOptions{
 				GOOS: "windows", AssetName: "ZeoKeel-win-x64.msix", AssetPath: assetPath,

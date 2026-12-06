@@ -51,7 +51,13 @@ func (*Plugin) Activate(ctx cordis.Context, _ cordis.Value) error {
 		_, err := ctx.Provide(ACPAppStartupKey, &ACPAppStartup{Accepted: true})
 		return err
 	}
-	return cmdline.ParseCmdline(ctx, program)
+	if err := cmdline.ParseCmdline(ctx, program); err != nil {
+		if cmdline.TerminalActivation(err) {
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 // ACPHelp is the zero-option command's help text (DSH acpCommand help).

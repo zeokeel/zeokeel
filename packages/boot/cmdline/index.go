@@ -98,8 +98,79 @@ type Streams struct {
 
 var (
 	internalsMu sync.RWMutex
-	internals   = Streams{Stdout: os.Stdout, Stderr: os.Stderr}
+	internals   = DefaultInternals()
 )
+
+// DefaultInternals is the process's own streams, the value a launcher
+// installs before the tree mounts (DSH `internals = { stdin: process.stdin,
+// stdout: process.stdout, stderr: process.stderr }`).
+//
+// Stdin is part of it on purpose: a stdio app (acp, sdk) binds its lifetime to
+// stdin EOF through ExitOnStdinEnd, so a launcher that installed a Streams
+// value without one left those profiles unable to activate at all.
+func DefaultInternals() Streams {
+	return Streams{Stdin: ProcessStdin(), Stdout: os.Stdout, Stderr: os.Stderr}
+}
+
+// osStdin is process stdin as an AppStdin.
+type osStdin struct{}
+
+var _ AppStdin = osStdin{}
+
+// ProcessStdin returns the process's stdin as an AppStdin.
+func ProcessStdin() AppStdin { return osStdin{} }
+
+// ProcessStreams is DefaultInternals under the name a launcher reads.
+func ProcessStreams() Streams { return DefaultInternals() }
+
+// ReadableEnded reports whether stdin had already reached EOF before a
+// listener could be bound.
+//
+// An interactive terminal has not ended even though a poll finds no pending
+// data, and mistaking an idle terminal for EOF would stop an interactive
+// invocation immediately; only a non-terminal with a zero-size pending read is
+// treated as ended.
+func (osStdin) ReadableEnded() bool {
+	info, err := os.Stdin.Stat()
+	if err != nil {
+		return true
+	}
+	if info.Mode()&os.ModeCharDevice != 0 {
+		return false
+	}
+	return info.Size() == 0
+}
+
+// OnceEnd subscribes once to stdin EOF; the returned func unsubscribes.
+//
+// The subscription reads stdin to learn that the stream closed, which is DSH's
+// `stdin.once('end', …)` shape: the app's own transport consumes the bytes.
+func (osStdin) OnceEnd(listener func()) (off func()) {
+	done := make(chan struct{})
+	var once sync.Once
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			if _, err := os.Stdin.Read(buf); err != nil {
+				select {
+				case <-done:
+					return
+				default:
+				}
+				once.Do(listener)
+				return
+			}
+		}
+	}()
+	return func() {
+		once.Do(func() {})
+		select {
+		case <-done:
+		default:
+			close(done)
+		}
+	}
+}
 
 // Internals returns the current process streams.
 func Internals() Streams {
@@ -229,5 +300,46 @@ func ParseCmdline(ctx cordis.Context, program Program) error {
 		return err
 	}
 	exit(commander.ExitCode)
-	return nil
+	// Help, version, and a rejected invocation are terminal: commander wrote
+	// the text and the action never ran, so the app published no service. The
+	// launcher must return this code instead of auditing the tree for a service
+	// that was deliberately not provided.
+	return &TerminalError{Code: commander.ExitCode, Message: commander.Message}
 }
+
+// ErrTerminal marks a parse that ended the invocation instead of booting it:
+// help, version, or a rejected command line.
+var ErrTerminal = errors.New("cmdline: terminal outcome")
+
+// TerminalError is a terminal parse outcome and the process exit code it asks
+// for (DSH's `exit(error.exitCode)` after a commander error).
+type TerminalError struct {
+	// Code is the exit code commander reported: 0 for help and version.
+	Code int
+	// Message is commander's message, kept for diagnostics.
+	Message string
+}
+
+// Error implements error; it is matched by errors.Is(err, ErrTerminal).
+func (e *TerminalError) Error() string {
+	return fmt.Sprintf("%s (terminal, exit %d): %s", ErrTerminal, e.Code, e.Message)
+}
+
+// Unwrap makes errors.Is(err, ErrTerminal) true.
+func (e *TerminalError) Unwrap() error { return ErrTerminal }
+
+// TerminalExitCode reports the exit code a terminal parse asked for.
+func TerminalExitCode(err error) (int, bool) {
+	var terminal *TerminalError
+	if errors.As(err, &terminal) {
+		return terminal.Code, true
+	}
+	return 0, false
+}
+
+// TerminalActivation reports whether a plugin activation ended on a terminal
+// command line. Help, version, and a rejected argument are normal ends of the
+// invocation, so an app row must not report them as an activation failure: DSH
+// ends the process from the commander error and never treats it as a plugin
+// fault.
+func TerminalActivation(err error) bool { return errors.Is(err, ErrTerminal) }

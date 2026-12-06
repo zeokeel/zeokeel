@@ -44,6 +44,9 @@ const (
 	StagePostResult = "post-result"
 	// StageFinalResult is an outcome that bypasses `tools/post-execute`.
 	StageFinalResult = "final-result"
+	// AbortErrorName is the error name DSH treats as the opaque cancellation
+	// (`error.name === 'AbortError'`).
+	AbortErrorName = "AbortError"
 )
 
 // ScheduledToolPreparation is a prepared invocation; immediate results carry
@@ -883,15 +886,32 @@ func approvalDenial(reason, code string) PreToolDecision {
 
 // isUnclassifiedCancellation is whether a failure returned after
 // cancellation is that cancellation and carries no identity of its own: the
-// signal's cause, or a context cancellation error (DSH: an `AbortError`).
+// signal's cause, a context cancellation error, or an `AbortError`.
+//
+// DSH decides this from the error's identity — `errorInfo(error) !== undefined`
+// refuses a routed failure — and then from `error === signal.reason` or
+// `error.name === 'AbortError'`. Go errors carry no `name`, so an error that
+// names itself AbortError and has no routable code is the same shape, and a
+// subprocess abort that is neither the cause nor a bare context error must be
+// classified here rather than recorded as a tool failure.
 func isUnclassifiedCancellation(err error, signal context.Context) bool {
+	if err == nil {
+		return false
+	}
 	if errorInfo(err) != nil {
 		return false
 	}
 	if cause := context.Cause(signal); cause != nil && errors.Is(err, cause) {
 		return true
 	}
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var named interface{ ErrorName() string }
+	if errors.As(err, &named) && named.ErrorName() == AbortErrorName {
+		return true
+	}
+	return false
 }
 
 // toolErrorResult is the error result of one failure; info nil uses the

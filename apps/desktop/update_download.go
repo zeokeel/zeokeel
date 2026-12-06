@@ -112,6 +112,10 @@ var (
 // the limit stops a hostile or broken server from filling the disk.
 const DefaultUpdateMaxBytes int64 = 2 << 30
 
+// ErrManifestSignature reports a digest manifest whose detached signature the
+// pinned release key does not accept.
+var ErrManifestSignature = errors.New("desktop update: the digest manifest is not authentic")
+
 // MaxChecksumManifestBytes bounds the digest manifest a release may carry.
 const MaxChecksumManifestBytes int64 = 1 << 20
 
@@ -144,6 +148,14 @@ type DownloadOptions struct {
 	MaxBytes int64
 	// UserAgent identifies the shell to the asset host.
 	UserAgent string
+	// VerifyManifest authenticates the digest manifest before its digests are
+	// trusted. nil leaves the digest-only behaviour of a build that pins no
+	// release key.
+	//
+	// The manifest arrives over the same channel as the asset, so by itself it
+	// proves only that the two travelled together; a detached signature checked
+	// against a pinned key is what makes the digest authoritative.
+	VerifyManifest func(manifest []byte) error
 }
 
 // DownloadUpdate fetches the platform asset, verifies it against the release's
@@ -184,7 +196,21 @@ func DownloadUpdate(ctx context.Context, options DownloadOptions) (DownloadResul
 	}
 	client := options.Client
 	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Minute}
+		client = &http.Client{
+			Timeout: 5 * time.Minute,
+			// Every hop is checked: a release host redirects to a storage host,
+			// and a downgrade there would deliver the installer over plain HTTP
+			// with the digest manifest coming over the same hop.
+			CheckRedirect: func(request *http.Request, via []*http.Request) error {
+				if len(via) >= maxUpdateRedirects {
+					return errors.New("desktop update: too many redirects")
+				}
+				if len(via) == 0 {
+					return nil
+				}
+				return checkRedirectScheme(via[len(via)-1].URL, request.URL)
+			},
+		}
 	}
 	fs := options.FS
 	if fs == nil {
@@ -202,6 +228,12 @@ func DownloadUpdate(ctx context.Context, options DownloadOptions) (DownloadResul
 	manifest, err := fetchUpdateBody(ctx, client, checksumURL, MaxChecksumManifestBytes, userAgent)
 	if err != nil {
 		return DownloadResult{}, fmt.Errorf("desktop update: checksum manifest: %w", err)
+	}
+	if options.VerifyManifest != nil {
+		if err := options.VerifyManifest(manifest); err != nil {
+			// The digest is only as trustworthy as the manifest that carries it.
+			return DownloadResult{}, fmt.Errorf("%w: %v", ErrManifestSignature, err)
+		}
 	}
 	expected, ok := LookupDigest(ParseChecksumManifest(manifest), assetName)
 	if !ok {
@@ -307,6 +339,29 @@ func fetchUpdateBody(ctx context.Context, client *http.Client, target *url.URL, 
 		return nil, errors.New("empty response")
 	}
 	return body, nil
+}
+
+// maxUpdateRedirects bounds one download's redirect chain.
+const maxUpdateRedirects = 10
+
+// checkRedirectScheme refuses a redirect that leaves HTTPS (or a loopback
+// fixture host). The prior hop is the URL GitHub answered with; the next is
+// where the bytes would actually come from.
+func checkRedirectScheme(previous, next *url.URL) error {
+	if next == nil {
+		return errors.New("desktop update: redirect without a target")
+	}
+	switch {
+	case next.Scheme == "https":
+		return nil
+	case next.Scheme == "http" && isLoopbackHost(next.Hostname()):
+		return nil
+	}
+	from := ""
+	if previous != nil {
+		from = previous.String()
+	}
+	return fmt.Errorf("desktop update: refusing a redirect from %q to non-HTTPS %q", from, next.String())
 }
 
 // requireSecureUpdateURL validates one update URL: HTTPS, or plain HTTP only

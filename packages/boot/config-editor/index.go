@@ -76,9 +76,16 @@ func (e *ConfigEditor) DocumentPath() string { return e.profile().PatchPath }
 // Entries are the addressable profile rows: entries of the root Include's
 // tree with unique profile patch ids (nested Includes own their configuration).
 func (e *ConfigEditor) Entries() []*loader.Entry {
+	l := e.loader()
+	if l == nil {
+		// A describe pass can run while the composition is still half-mounted:
+		// the settings forms schedule one from activation, before this service
+		// is guaranteed. No Loader means no addressable rows.
+		return nil
+	}
 	var candidates []*loader.Entry
 	counts := map[string]int{}
-	for _, entry := range e.loader().Entries() {
+	for _, entry := range l.Entries() {
 		parent := entry.Parent()
 		if parent == nil || parent.Tree == nil || parent.Tree.Owner() == nil || parent.Tree.Owner().LocalID() != appboot.RootIncludeID {
 			continue

@@ -123,7 +123,12 @@ func TestPresentResultAPromotedCallIsAGenericCard(t *testing.T) {
 	definition := e.definition("bash")
 	args := mustArgs(t, map[string]any{"command": "sleep 100", "description": "wait"})
 	raw := "so far\n[still running after 100ms; moved to background job bash-1]"
-	sameView(t, definition.PresentResult(args, tools.ToolResult{Content: []llm.ContentBlock{llm.TextBlock(raw)}}),
+	// The canonical kind decides the card (DSH reads result.value.kind); the
+	// rendered text alone does not.
+	sameView(t, definition.PresentResult(args, tools.ToolResult{
+		Content: []llm.ContentBlock{llm.TextBlock(raw)},
+		Meta:    json.RawMessage(`{"kind":"promoted"}`),
+	}),
 		"{\"card\":\"generic\",\"content\":[{\"type\":\"text\",\"text\":\"```console\\nso far\\n[still running after 100ms; moved to background job bash-1]\\n```\"}]}")
 }
 
@@ -224,4 +229,35 @@ func outStream() shell.CollectedOutput { return shell.CollectedOutput{Text: "out
 func mkdir(t *testing.T, path string) error {
 	t.Helper()
 	return os.MkdirAll(path, 0o755)
+}
+
+// DSH reads the canonical value's `kind`, not the rendered text
+// (dsh-tool-bash/src/index.ts:166 — `result.value?.kind === 'promoted'`). A
+// regex over the output misfires whenever a command's own stdout happens to
+// end with the promoted marker, turning a real terminal card into a generic
+// one. The kind travels in the presentation meta instead.
+func TestPresentResultReadsPromotedFromTheCanonicalKind(t *testing.T) {
+	e := foregroundOnly(t)
+	definition := e.definition("bash")
+	args := mustArgs(t, map[string]any{"command": "x", "description": "x"})
+
+	// A foreground run whose output merely ends with the marker text is a
+	// terminal card: its canonical kind is not `promoted`.
+	echoed := "done\n[still running after 100ms; moved to background job job-1]"
+	view := definition.PresentResult(args, tools.ToolResult{
+		Content: []llm.ContentBlock{llm.TextBlock(echoed)},
+		Meta:    json.RawMessage(`{"kind":"foreground"}`),
+	})
+	if _, ok := view.(tools.TerminalResultView); !ok {
+		t.Fatalf("view = %T; a foreground result echoing the marker must stay a terminal card", view)
+	}
+
+	// A promoted result is generic even though its text is present.
+	promoted := definition.PresentResult(args, tools.ToolResult{
+		Content: []llm.ContentBlock{llm.TextBlock("started\n[still running after 100ms; moved to background job job-1]")},
+		Meta:    json.RawMessage(`{"kind":"promoted"}`),
+	})
+	if _, ok := promoted.(tools.GenericResultView); !ok {
+		t.Fatalf("view = %T; a promoted result must be the generic card", promoted)
+	}
 }

@@ -127,7 +127,15 @@ func (p *StartupPlugin) Activate(ctx cordis.Context, _ cordis.Value) error {
 		return err
 	}
 	program.stdinIsTTY = hooks.StdinIsTTY
-	return cmdline.ParseCmdline(ctx, program)
+	if err := cmdline.ParseCmdline(ctx, program); err != nil {
+		if cmdline.TerminalActivation(err) {
+			// Help/version/rejection ended the invocation before the runner could
+			// read the startup service; that is the outcome, not a plugin fault.
+			return nil
+		}
+		return err
+	}
+	return nil
 }
 
 // jsonFlagRequested reports whether `--json` is a real flag of this invocation:

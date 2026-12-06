@@ -33,6 +33,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/zeokeel/zeokeel/packages/util/fsmode"
 	"github.com/zeokeel/zeokeel/third_party/loader"
 )
 
@@ -212,7 +213,9 @@ func writeAtomically(target string, data []byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	if err := os.Chmod(name, 0o644); err != nil {
+	// A POSIX-mode call: the file is already complete, and on Windows this only
+	// clears the read-only attribute, so its outcome must not discard the write.
+	if err := fsmode.Restrict(name, 0o644); err != nil {
 		_ = os.Remove(name)
 		return err
 	}

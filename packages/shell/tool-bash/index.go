@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -237,10 +236,11 @@ func presentBashResult(args BashToolArgs, result tools.ToolResult) tools.ToolRes
 	}
 	raw := result.Content[0].Text
 	isBackground := args.RunInBackground != nil && *args.RunInBackground
-	// DSH reads the canonical value's `kind` here; the Go presenter receives
-	// only the rendered content and the presentation meta (cwd), so the
-	// promoted shape is recognized by the marker renderPromoted alone emits.
-	isPromoted := promotedMarker.MatchString(raw)
+	// DSH reads the canonical value's `kind` (dsh-tool-bash/src/index.ts:166).
+	// The presenter receives the rendered content plus the presentation meta,
+	// so the kind travels in that meta: matching the marker text instead would
+	// misfile a foreground result whose own stdout ends with it.
+	isPromoted := metaKind(result.Meta) == KindPromoted
 	// Background acknowledgements, promotions, and errors have no terminal exit status.
 	if isBackground || isPromoted || result.IsError {
 		return tools.GenericResultView{Content: []llm.ContentBlock{llm.TextBlock("```console\n" + strings.TrimRight(raw, "\n") + "\n```")}}
@@ -250,9 +250,19 @@ func presentBashResult(args BashToolArgs, result tools.ToolResult) tools.ToolRes
 	return tools.TerminalResultView{Output: parsed.Body, ExitCode: parsed.ExitCode, Signal: parsed.Signal}
 }
 
-// promotedMarker is the tail renderPromoted emits for a call that stopped
-// waiting; nothing else renders it.
-var promotedMarker = regexp.MustCompile(`\[still running after [0-9.]+ms; moved to background job [^\]]+\]$`)
+// metaKind reads the canonical result kind the presentation meta carries.
+func metaKind(meta json.RawMessage) string {
+	if len(meta) == 0 {
+		return ""
+	}
+	var kind struct {
+		Kind string `json:"kind"`
+	}
+	if err := json.Unmarshal(meta, &kind); err != nil {
+		return ""
+	}
+	return kind.Kind
+}
 
 // resolveWorkdir resolves a relative per-call override against the Session's
 // current directory.
@@ -632,8 +642,11 @@ func (t *shellTool) definition(registry jobs.JobRegistry) (*tools.ToolDefinition
 				return []llm.ContentBlock{llm.TextBlock(renderValue(value, t.escalationModes))}
 			},
 			PresentationMeta: func(_ BashToolArgs, value json.RawMessage) any {
+				// The canonical kind rides along so the result presenter
+				// classifies by kind rather than by rendered text.
 				var meta struct {
-					Cwd string `json:"cwd"`
+					Cwd  string `json:"cwd"`
+					Kind string `json:"kind"`
 				}
 				_ = json.Unmarshal(value, &meta)
 				return meta

@@ -187,7 +187,10 @@ func BuildArtifactFromFile(payloadPath, outputPath string, options StubOptions) 
 	if err := os.WriteFile(outputPath, artifact, 0o700); err != nil {
 		return err
 	}
-	return os.Chmod(outputPath, 0o700)
+	// DSH writes the artifact once with its mode and stops there. A second
+	// chmod is a failure point after the file is already complete, and on
+	// Windows it cannot express "executable" at all (the flag is not POSIX).
+	return nil
 }
 
 // artifactHeadBytes is how many leading bytes the installer reads for the

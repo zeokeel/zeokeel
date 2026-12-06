@@ -87,7 +87,15 @@ func TestParseCmdline(t *testing.T) {
 			t.Fatal(err)
 		}
 		var values map[string]any
-		if err := ParseCmdline(root, demoProgram{action: resolveDemo(out, &values)}); err != nil {
+		// Help and a rejected argument are terminal: the action never runs, so
+		// the caller learns the outcome through ErrTerminal rather than a nil
+		// return, and no service was published.
+		err := ParseCmdline(root, demoProgram{action: resolveDemo(out, &values)})
+		if c.exits != nil {
+			if !errors.Is(err, ErrTerminal) {
+				t.Fatalf("%v: error = %v; want ErrTerminal", c.args, err)
+			}
+		} else if err != nil {
 			t.Fatalf("%v: %v", c.args, err)
 		}
 		if fmt.Sprint(exits) != fmt.Sprint(c.exits) && !(len(exits) == 0 && len(c.exits) == 0) {
@@ -277,3 +285,100 @@ func TestExitOnStdinEndFailsLoud(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// The launcher must install the process's own stdin before the tree mounts: a
+// stdio app (acp, sdk) binds its lifetime to stdin EOF, and DSH's internals
+// start as `{ stdin: process.stdin }`. Leaving Stdin nil made every stdio app
+// fail at activation with "stdio app: no stdin is available".
+func TestProcessInternalsProvideStdin(t *testing.T) {
+	streams := ProcessStreams()
+	if streams.Stdin == nil {
+		t.Fatal("ProcessStreams().Stdin is nil; a stdio app cannot bind its lifetime")
+	}
+	if streams.Stdout == nil || streams.Stderr == nil {
+		t.Fatalf("ProcessStreams() lost a stream: %+v", streams)
+	}
+}
+
+// DefaultInternals is what a launcher installs: it must be the process streams,
+// not a partially filled value.
+func TestDefaultInternalsCarryStdin(t *testing.T) {
+	restore := SetInternals(DefaultInternals())
+	defer restore()
+	if internals := Internals(); internals.Stdin == nil {
+		t.Fatal("Internals().Stdin is nil after installing DefaultInternals")
+	}
+}
+
+// Help is a terminal, successful outcome: commander never runs the action, so
+// the app publishes no service, and the launcher must not audit the tree for
+// the service it deliberately did not provide. Before ErrTerminal existed,
+// `--profile headless --help` printed help and then exited 1 with
+// "1 required plugin did not activate".
+func TestParseCmdlineReportsHelpAsATerminalOutcome(t *testing.T) {
+	root := cordis.Root()
+	var exited []int
+	if err := ProvideCmdline(root, CmdlineHost{Args: []string{"--help"}, Exit: func(code int) { exited = append(exited, code) }}); err != nil {
+		t.Fatal(err)
+	}
+	program := &stubProgram{parse: func(args []string, stdout, stderr io.Writer) error {
+		_, _ = io.WriteString(stdout, "usage\n")
+		return &CommanderError{Code: "commander.helpDisplayed", ExitCode: 0, Message: "(outputHelp)"}
+	}}
+	if err := ParseCmdline(root, program); !errors.Is(err, ErrTerminal) {
+		t.Fatalf("error = %v; want ErrTerminal", err)
+	}
+	if len(exited) != 1 || exited[0] != 0 {
+		t.Fatalf("exit requests = %v; want [0]", exited)
+	}
+}
+
+// A rejected invocation is terminal too, but it exits non-zero: the marker has
+// to carry the code so the launcher can return it without an audit.
+func TestParseCmdlineReportsRejectionWithItsExitCode(t *testing.T) {
+	root := cordis.Root()
+	var exited []int
+	if err := ProvideCmdline(root, CmdlineHost{Args: []string{"--bogus"}, Exit: func(code int) { exited = append(exited, code) }}); err != nil {
+		t.Fatal(err)
+	}
+	program := &stubProgram{parse: func(args []string, stdout, stderr io.Writer) error {
+		return &CommanderError{Code: "commander.unknownOption", ExitCode: 1, Message: "error: unknown option '--bogus'"}
+	}}
+	err := ParseCmdline(root, program)
+	if !errors.Is(err, ErrTerminal) {
+		t.Fatalf("error = %v; want ErrTerminal", err)
+	}
+	if code, ok := TerminalExitCode(err); !ok || code != 1 {
+		t.Fatalf("TerminalExitCode = %d,%v; want 1,true", code, ok)
+	}
+	if len(exited) != 1 || exited[0] != 1 {
+		t.Fatalf("exit requests = %v; want [1]", exited)
+	}
+}
+
+// A successful parse is not terminal: the action ran and published its service.
+func TestParseCmdlineSucceedsAfterTheAction(t *testing.T) {
+	root := cordis.Root()
+	if err := ProvideCmdline(root, CmdlineHost{Args: []string{"a task"}, Exit: func(int) {}}); err != nil {
+		t.Fatal(err)
+	}
+	ran := false
+	program := &stubProgram{parse: func(args []string, stdout, stderr io.Writer) error {
+		ran = true
+		return nil
+	}}
+	if err := ParseCmdline(root, program); err != nil {
+		t.Fatalf("error = %v; want nil", err)
+	}
+	if !ran {
+		t.Fatal("the program's parse never ran")
+	}
+}
+
+type stubProgram struct {
+	parse func(args []string, stdout, stderr io.Writer) error
+}
+
+func (p *stubProgram) Name() string                           { return "stub" }
+func (p *stubProgram) HasAction() bool                        { return true }
+func (p *stubProgram) Parse(a []string, o, e io.Writer) error { return p.parse(a, o, e) }

@@ -162,8 +162,42 @@ func validateHistoryWindow(request SessionPageRequest) error {
 	return nil
 }
 
+// ValidateAddress applies the `address` arm of the descriptor's discriminated
+// union: `kind` is `session` or `subagent`, and the subagent arm's `mode`, when
+// present, is one of its three values.
+//
+// Without this gate a misspelt `kind` travelled to the projection cache and
+// failed as `cannot encode an empty path segment` under `gateway/internal` —
+// a server fault reported for bad client input.
+func ValidateAddress(address SessionAddress) error {
+	switch address.Kind {
+	case AddressSession, AddressSubagent:
+	default:
+		if address.Kind == "" {
+			return gateway.NewRemoteError("gateway/bad-request", "address.kind is required", map[string]any{})
+		}
+		return gateway.NewRemoteError("gateway/bad-request",
+			fmt.Sprintf("address.kind %q is not %q or %q", address.Kind, AddressSession, AddressSubagent),
+			map[string]any{"kind": address.Kind})
+	}
+	if address.Kind == AddressSubagent && address.Mode != "" {
+		switch address.Mode {
+		case SubagentModeUnknown, SubagentModeOneShot, SubagentModeContinuable:
+		default:
+			return gateway.NewRemoteError("gateway/bad-request",
+				fmt.Sprintf("address.mode %q is not %q, %q or %q",
+					address.Mode, SubagentModeUnknown, SubagentModeOneShot, SubagentModeContinuable),
+				map[string]any{"mode": address.Mode})
+		}
+	}
+	return nil
+}
+
 // resolveHistoryRequest validates and resolves the history page window.
 func resolveHistoryRequest(request SessionPageRequest) (SessionPageRequest, int, error) {
+	if err := ValidateAddress(request.Address); err != nil {
+		return request, 0, err
+	}
 	if request.ThroughSeq != nil && *request.ThroughSeq < -1 {
 		return request, 0, gateway.NewRemoteError("gateway/bad-request",
 			"throughSeq must be an integer greater than or equal to -1", map[string]any{})

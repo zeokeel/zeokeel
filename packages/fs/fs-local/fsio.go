@@ -892,7 +892,11 @@ func WriteFileAtomic(ctx context.Context, absolutePath string, content []byte, m
 		return fail(err)
 	}
 	stagingCreated = true
-	if err := os.Chmod(stagingDir, 0o700); err != nil {
+	// A POSIX-mode call. On Windows it would only clear the read-only attribute
+	// (and its failure is not a reason to abandon a write), so the platform is
+	// asked first — the same distinction this function already makes for the
+	// DACL copy below.
+	if err := chmodUnlessWindows(platform, stagingDir, 0o700); err != nil {
 		return fail(err)
 	}
 	handle, err = os.OpenFile(tempPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -900,7 +904,7 @@ func WriteFileAtomic(ctx context.Context, absolutePath string, content []byte, m
 		handle = nil
 		return fail(err)
 	}
-	if err := handle.Chmod(0o600); err != nil {
+	if err := chmodUnlessWindows(platform, tempPath, 0o600); err != nil {
 		return fail(err)
 	}
 	if platform == "win32" && existingDestination {
@@ -923,7 +927,7 @@ func WriteFileAtomic(ctx context.Context, absolutePath string, content []byte, m
 		}
 	}
 	if mode != nil {
-		if err := handle.Chmod(iofs.FileMode(*mode)); err != nil {
+		if err := chmodUnlessWindows(platform, tempPath, iofs.FileMode(*mode)); err != nil {
 			return fail(err)
 		}
 	}
@@ -1161,4 +1165,17 @@ func ApplyLiteralEdit(content, oldString, newString string, replaceAll bool, dis
 		return LiteralEdit{}, dshfs.NewFsError(fmt.Sprintf("old_string matched %d times in %q; provide a more specific old_string or set replace_all to true", replacements, displayPath), "FS_AMBIGUOUS_EDIT", nil)
 	}
 	return LiteralEdit{Content: strings.ReplaceAll(content, oldNorm, newNorm), Replacements: replacements}, nil
+}
+
+// chmodUnlessWindows applies a POSIX mode where the platform has one.
+//
+// Windows has no POSIX permission bits: os.Chmod there toggles the read-only
+// attribute, so 0o700/0o600/0o400 do not express the intent and their failure
+// must not fail an otherwise complete write. The DACL is what carries access on
+// Windows, and this file copies it explicitly (CopyFileDaclWin32).
+func chmodUnlessWindows(platform, path string, mode iofs.FileMode) error {
+	if platform == "win32" || platform == "windows" {
+		return nil
+	}
+	return os.Chmod(path, mode)
 }

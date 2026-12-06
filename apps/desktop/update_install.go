@@ -131,6 +131,28 @@ func PlanInstall(options InstallOptions) (InstallStep, error) {
 		step.OpenPath = filepath.Dir(options.AssetPath)
 		step.Detail = fmt.Sprintf("Install the downloaded package with: sudo dpkg -i %s", options.AssetPath)
 		return step, nil
+	case strings.HasSuffix(lower, "-setup.exe"):
+		// The NSIS installer is what a silent upgrade runs: it stops the running
+		// shell, replaces the files and returns. The helper does that after exit,
+		// so the plan only says where the installer is.
+		//
+		// This case must precede the bare ".exe" one: an installer's name also
+		// ends in ".exe", and matching it as the shell would plan a rename of the
+		// installer over ZeoKeel.exe instead of ever running it.
+		if goos != "windows" {
+			// A Windows installer verified on another platform is still a
+			// usable download; the user moves it to the Windows machine.
+			step.Kind = InstallManual
+			step.OpenPath = filepath.Dir(options.AssetPath)
+			step.Detail = "Copy the downloaded Windows installer to the Windows machine and run it."
+			return step, nil
+		}
+		step.Kind = InstallPackageCommand
+		step.Command = options.AssetPath
+		step.Args = []string{"/S"}
+		step.RestartRequired = true
+		step.Detail = "Runs the downloaded installer silently; the new version starts on the next launch."
+		return step, nil
 	case strings.HasSuffix(lower, ".exe"):
 		if goos != "windows" {
 			// A Windows executable verified on another platform is still a
@@ -148,16 +170,6 @@ func PlanInstall(options InstallOptions) (InstallStep, error) {
 		step.BackupPath = options.ExePath + ".old"
 		step.RestartRequired = true
 		step.Detail = "Replaces the running executable; the new version starts on the next launch."
-		return step, nil
-	case strings.HasSuffix(lower, "-setup.exe"):
-		// The NSIS installer is what a silent upgrade runs: it stops the running
-		// shell, replaces the files and returns. The helper does that after exit,
-		// so the plan only says where the installer is.
-		step.Kind = InstallPackageCommand
-		step.Command = options.AssetPath
-		step.Args = []string{"/S"}
-		step.RestartRequired = true
-		step.Detail = "Runs the downloaded installer silently; the new version starts on the next launch."
 		return step, nil
 	case strings.HasSuffix(lower, ".dmg"):
 		step.Kind = InstallManual

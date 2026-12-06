@@ -9,6 +9,61 @@
 `scripts/release-notes.sh` 只按 `##` 级标题切段，所以发行说明取走本节开头的总览段落；要把分组也放进发行说明，
 发版时把 `###` 分组降级为粗体行。
 
+## [0.7.2] - 2026-12-06
+
+- **总览**：全项目多 agent 分模块审计后的修复版本。修掉 15 个缺陷，其中 5 个是用户可感知的阻断或误导级问题：
+  **Windows 静默升级会把 NSIS 安装器当成主程序覆盖**、**`acp`/`sdk` 两个 profile 永远无法启动**、
+  **4 个 profile 的 `--help` 会崩溃退出**、**`zeokeel web` 一直显示 DeepSeek Harness 品牌**、
+  **更新下载可被重定向降级到明文 HTTP**。同时把网关边界的枚举/必填校验补齐到 DSH 的描述符契约。
+  线协议与盘面格式未变，444 包状态与偏差计数不变。
+
+### 修复
+
+- `apps/desktop` —— **Windows 静默升级会装错文件**：`update_install.go` 的 `switch` 里 `.exe` 分支排在
+  `-setup.exe` 之前，而前者是后者的超集，导致 NSIS 分支是死代码。**修复前**下载 `ZeoKeel-<v>-win-x64-setup.exe`
+  后，`PlanInstall` 返回 `replace-executable`，把**安装器本身改名覆盖到 ZeoKeel.exe**；**修复后**返回
+  `package-command` 并以 `/S` 静默运行。（`apps/desktop`）
+- `packages/bundle/{acp-app,sdk-app}` + `packages/boot/cmdline` —— **`acp` 与 `sdk` profile 100% 无法启动**：
+  `cmdline.Internals()` 的 `Stdin` 恒为 nil，而 `SetInternals` 只在测试里被调用。**修复前**
+  `zeokeel --profile acp` 报 `stdio app: no stdin is available` 并以 required-plugin 失败退出；**修复后**
+  启动器在挂载前安装进程流（`DefaultInternals()`），两个 profile 正常进入服务。
+- `packages/boot/config-editor` —— **`--profile sdk` 每次启动打 5 条 nil pointer**：`Entries()` 在 composition
+  半挂载时对 nil loader 解引用。**修复前**日志刷 5 条 `SettingsForms: runtime error: invalid memory address`；
+  **修复后**返回空列表。
+- `packages/boot/cmdline` + 三个 bundle + `apps/cli` —— **`--help` 崩溃**：help 是终态，commander 不执行
+  action 因而不发布服务，随后的 required-plugin 审计把它判成启动失败。**修复前** `headless`/`sdk`/`sdk-minimal`/`acp`
+  的 `--help` 打印帮助后 **exit 1**；**修复后**五个 profile 一律 **exit 0**，拒绝路径仍 exit 1。
+  新增 `ErrTerminal` 哨兵供启动器识别终态。
+- `apps/cli` —— **启动失败诊断报告静默丢失**：写失败的错误被 `_ =` 吞掉，却仍打印
+  `Full diagnostics: <不存在的路径>`。**修复后**在 stderr 说明 `could not save the diagnostics report: …`。
+- `packages/api/session-controller` —— **网关不校验描述符约束**：`prompt` 参数的 `mode` 在 DSH 描述符里是
+  `required` 且 `enum:["queue","steer"]`，Go 侧零校验。**修复前** `mode:"bogusmode"` 被接受并静默退化成 followup
+  投递、缺 `mode` 也被接受；**修复后**返回 `gateway/arguments-invalid`。同批为 `address` 判别联合
+  （`kind` ∈ `session`/`subagent`，subagent 的 `mode` 三值）补上边界校验：**修复前**非法 `kind` 一路走到投影缓存，
+  报 `gateway/internal` + `cannot encode an empty path segment`（把客户端错误伪装成服务端故障）；**修复后**报
+  `gateway/bad-request`。
+- `packages/attachment` —— 移除自造错误码 `INVALID_PROMPT_CONTENT`（DSH 词汇表中不存在，且该分支不可达）。
+- `packages/compaction` —— **`compaction/summary` 写出自己拒绝回放的记录**：`llmStreamCall:true` 时 `rawOutput`
+  被 `omitempty` 丢掉，而格式校验器要求该键存在。**修复后**按 DSH 的判别联合序列化（标记臂必带 `rawOutput`，
+  未标记臂省略 `llmStreamCall`）。
+- `packages/core/tools` —— 工具取消分类漏了 DSH 的 `AbortError` 分支：**修复前**子进程 abort 被记成工具失败，
+  **修复后**归为取消。
+- `packages/shell/tool-bash` —— 呈现层用正则识别 promoted：**修复前**命令自身 stdout 恰好以该 marker 结尾时，
+  正常的前台终端卡被误判成 generic 卡；**修复后**按规范 `kind` 判别（与 DSH 一致）。
+- `apps/desktop` —— **更新下载可被重定向降级**：只校验了初始 URL 的 scheme。**修复后**逐跳校验，
+  拒绝离开 HTTPS（回环 fixture 除外）；另加 `VerifyManifest` 签名校验接缝，绑定签名密钥的构建可拒绝
+  不可验证的摘要清单（配 `ErrManifestSignature`）。
+- `packages/util/webbrand`（新增）+ `packages/bundle/web-app` —— **`zeokeel web` 一直显示 DSH 品牌**：
+  **修复前** `<title>` 是 `DeepSeek Harness`、favicon/manifest 全是 DSH 素材；**修复后**通过 `WebServer.TapIndex`
+  覆盖品牌面，标题为 `ZeoKeel` 并提供 `/zeokeel-favicon.svg` 与 `/zeokeel-web-manifest.json`。
+  DSH 前端包仍保持字节不变（PLAN §0）。
+
+### 说明
+
+- 本轮审计另推翻 5 条误报（`job_kill` 结算、31–49 个"未接线"包、预设行缺失、呈现层死码、system prompt 身份），
+  依据是与已发布 DSH 源码的逐行实测对照；详见 `docs/AUDIT-2026-12-06-CONSOLIDATED.md` §10–§13。
+  这些若"照报告改"会破坏与 DSH 的行为/线格式一致性，故**有意不改**。
+
 ## [0.7.1] - 2026-12-05
 
 - **总览**：修掉 Windows 桌面版**一启动就退、且没有任何界面**的阻断缺陷（`embedded:` 包标记被当成磁盘

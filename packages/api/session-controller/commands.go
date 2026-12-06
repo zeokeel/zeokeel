@@ -85,6 +85,51 @@ func HasPromptContent(content []PromptContentPart) bool {
 	return false
 }
 
+// ValidatePromptContent reports a part type the prompt vocabulary does not
+// have. HasPromptContent treats every non-text part as content, so an unknown
+// type passes the emptiness check and reaches the admission stage, which used
+// to index an image-reference list that only image parts fill (a panic, not an
+// error). Rejecting the type here keeps that out of the pipeline.
+func ValidatePromptContent(content []PromptContentPart) error {
+	for _, part := range content {
+		switch part.Type {
+		case PromptPartText, PromptPartImage, PromptPartFile:
+		default:
+			return fmt.Errorf("unknown prompt content type %q", part.Type)
+		}
+	}
+	return nil
+}
+
+// Prompt delivery modes. DSH's descriptor declares
+// `"mode":{"type":"string","enum":["queue","steer"]}` inside the prompt
+// parameter's strict codec, so the wire rejects anything else before the
+// command runs.
+const (
+	PromptModeQueue = "queue"
+	PromptModeSteer = "steer"
+)
+
+// ValidatePromptRequest applies the prompt parameter's strict descriptor to a
+// decoded request.
+//
+// DSH enforces this at the gateway boundary (`codec.create().parse(value)`),
+// where `mode` is required and limited to the enum above. Decoding alone
+// cannot express either rule, so a client typo used to be accepted and then
+// silently fell through to a followup delivery — a different semantic from the
+// steering it asked for, with no error.
+func ValidatePromptRequest(request SessionPromptRequest) error {
+	switch request.Mode {
+	case PromptModeQueue, PromptModeSteer:
+	default:
+		if request.Mode == "" {
+			return fmt.Errorf("prompt mode is required; use %q or %q", PromptModeQueue, PromptModeSteer)
+		}
+		return fmt.Errorf("prompt mode %q is not %q or %q", request.Mode, PromptModeQueue, PromptModeSteer)
+	}
+	return ValidatePromptContent(request.Content)
+}
+
 // SessionCommandController implements the Session business commands delegated
 // by the Session Controller Remote service.
 type SessionCommandController struct {

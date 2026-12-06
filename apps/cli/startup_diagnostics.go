@@ -19,6 +19,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/zeokeel/zeokeel/packages/util/fsmode"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -74,7 +75,10 @@ func reportStartupFailure(
 	if err := os.MkdirAll(logDir, 0o700); err != nil {
 		return writeUnwritableReport(write, err, report)
 	}
-	if err := os.Chmod(logDir, 0o700); err != nil {
+	// POSIX-mode call: on Windows it cannot express "owner-only", and a
+	// diagnostic log that cannot be chmod'ed is still the log the operator
+	// needs — failing here would hide the very problem it reports.
+	if err := fsmode.Restrict(logDir, 0o700); err != nil {
 		return writeUnwritableReport(write, err, report)
 	}
 	// O_EXCL is Node's `wx` flag: an existing name is an error, never an overwrite.

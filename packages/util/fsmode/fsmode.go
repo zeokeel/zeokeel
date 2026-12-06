@@ -43,12 +43,17 @@ func Restrict(path string, mode os.FileMode) error {
 	return err
 }
 
-// MakeReadOnly marks a file immutable where the platform has such a notion: the
-// POSIX 0o400 mode, or the Windows read-only attribute (0o444), which is the
-// platform's own expression of the same intent.
+// MakeReadOnly drops the owner's write bit where the platform has one.
+//
+// It deliberately does nothing on Windows: there the same call sets the
+// read-only ATTRIBUTE, and a file with that attribute cannot be deleted (DeleteFile
+// returns ERROR_ACCESS_DENIED) or hard-linked over. A content-addressed store
+// that later removes or re-links its objects therefore must not set it — the
+// per-user directory already carries the access boundary, and the objects are
+// verified byte for byte by digest.
 func MakeReadOnly(path string) error {
 	if runtime.GOOS == "windows" {
-		return os.Chmod(path, 0o444)
+		return nil
 	}
 	return os.Chmod(path, 0o400)
 }

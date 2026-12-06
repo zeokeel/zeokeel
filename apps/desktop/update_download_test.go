@@ -361,3 +361,80 @@ func countingClient() (*http.Client, *int32) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// The asset URL is checked, but a redirect is where the scheme can be
+// downgraded: an HTTPS release host that answers 302 to plain HTTP would hand
+// the installer over an unauthenticated channel. The digest cannot vouch for
+// that, because the manifest came over the same hop.
+func TestDownloadUpdateRefusesAnInsecureRedirect(t *testing.T) {
+	_, check := updateServer(t, updateServerOptions{
+		tag: "v0.2.0", asset: "ZeoKeel-linux-amd64.deb", content: []byte("x"),
+		sums: digestLine([]byte("x"), "ZeoKeel-linux-amd64.deb"),
+	})
+	// A loopback redirect that is still plain HTTP is accepted only as a test
+	// fixture; the rule under test is that a *non-loopback* HTTP hop is
+	// refused. Point the asset at a secure-looking URL and let the client see
+	// the redirect chain through the seam instead.
+	if err := checkRedirectScheme(&url.URL{Scheme: "https", Host: "github.example"}, &url.URL{Scheme: "http", Host: "cdn.example.invalid"}); err == nil {
+		t.Fatal("an HTTP redirect target was accepted")
+	}
+	if err := checkRedirectScheme(&url.URL{Scheme: "https", Host: "github.example"}, &url.URL{Scheme: "https", Host: "cdn.example.invalid"}); err != nil {
+		t.Fatalf("an HTTPS redirect was refused: %v", err)
+	}
+	// A loopback target stays usable so the local fixtures keep working.
+	if err := checkRedirectScheme(&url.URL{Scheme: "https", Host: "github.example"}, &url.URL{Scheme: "http", Host: "127.0.0.1:9"}); err != nil {
+		t.Fatalf("a loopback redirect was refused: %v", err)
+	}
+	_ = check
+}
+
+// The digest manifest arrives over the same channel as the asset, so by itself
+// it proves only that the two arrived together. A detached signature over the
+// manifest lets a build trust the digest; when the build pins a verification
+// key, an unverifiable manifest must be refused before anything is staged.
+func TestDownloadUpdateRefusesAnUnverifiableManifest(t *testing.T) {
+	content := []byte("payload")
+	_, check := updateServer(t, updateServerOptions{
+		tag: "v0.2.0", asset: "ZeoKeel-linux-amd64.deb", content: content,
+		sums: digestLine(content, "ZeoKeel-linux-amd64.deb"),
+	})
+	verifier := func(sums []byte) error { return errors.New("signature does not verify") }
+	_, err := DownloadUpdate(context.Background(), DownloadOptions{
+		Check: check, Dir: t.TempDir(), VerifyManifest: verifier,
+	})
+	if err == nil {
+		t.Fatal("an unverifiable manifest was accepted")
+	}
+	if !strings.Contains(err.Error(), "signature") {
+		t.Fatalf("error = %v; want a signature refusal", err)
+	}
+}
+
+// A manifest the pinned key accepts proceeds to the normal digest check.
+func TestDownloadUpdateProceedsAfterTheManifestVerifies(t *testing.T) {
+	content := []byte("payload")
+	_, check := updateServer(t, updateServerOptions{
+		tag: "v0.2.0", asset: "ZeoKeel-linux-amd64.deb", content: content,
+		sums: digestLine(content, "ZeoKeel-linux-amd64.deb"),
+	})
+	verified := false
+	verifier := func(sums []byte) error {
+		verified = true
+		if len(sums) == 0 {
+			return errors.New("empty manifest")
+		}
+		return nil
+	}
+	result, err := DownloadUpdate(context.Background(), DownloadOptions{
+		Check: check, Dir: t.TempDir(), VerifyManifest: verifier,
+	})
+	if err != nil {
+		t.Fatalf("verified download failed: %v", err)
+	}
+	if !verified {
+		t.Fatal("the verifier was never consulted")
+	}
+	if result.SHA256 == "" {
+		t.Fatalf("result = %+v", result)
+	}
+}

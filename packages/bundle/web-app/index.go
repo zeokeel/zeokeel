@@ -14,6 +14,7 @@ import (
 	frontendstatic "github.com/zeokeel/zeokeel/packages/host/frontend-static"
 	"github.com/zeokeel/zeokeel/packages/host/webserver"
 	shellenv "github.com/zeokeel/zeokeel/packages/shell/shell-env"
+	"github.com/zeokeel/zeokeel/packages/util/webbrand"
 	"github.com/zeokeel/zeokeel/third_party/schemastery"
 )
 
@@ -116,6 +117,12 @@ func (RuntimePlugin) Activate(ctx cordis.Context, value cordis.Value) error {
 		return err
 	}
 	if _, err := ctx.Plugin(&frontendstatic.Plugin{}, map[string]any{"distIndex": "dist/web/index.html"}); err != nil {
+		return err
+	}
+	// The Host serves the DSH frontend package unmodified, so its index still
+	// names DeepSeek Harness. The brand overlay is the Go-side replacement PLAN
+	// §0 calls for; it is mounted right after the static host it decorates.
+	if _, err := ctx.Plugin(&webbrand.Plugin{}, nil); err != nil {
 		return err
 	}
 	if enabled(config.SurfaceContext) {
