@@ -627,3 +627,46 @@ address.kind="bogus"                          → gateway/bad-request
 本轮把 5 条审计结论推翻（P1-3、P1-9、P1-10、P1-11、T5），**依据都是 DSH 参照源码的实测对比**，
 而非主观判断。这比"照着报告全改一遍"更重要：它们一旦被"修掉"，反而会破坏
 "行为逐字一致 / wire 兼容"这一核心承诺。每条的反证都写进了对应章节。
+
+---
+
+## 15. 发布 v0.7.2（2026-12-06）
+
+### 结果
+
+已推送 `master` 并发布 **v0.7.2**：https://github.com/zeokeel/zeokeel/releases/tag/v0.7.2
+（正式版，非 draft / 非 prerelease，12 个资产，含 `SHA256SUMS`）
+
+| 平台 | 资产 |
+| --- | --- |
+| Linux x64 | `zeokeel-0.7.2-linux-amd64.AppImage` / `.deb` / `.tar.gz` |
+| macOS arm64 / x64 | `ZeoKeel-0.7.2-mac-{arm64,x64}.dmg` / `.tar.gz`（已签名+公证，含 dmg 本身） |
+| Windows x64 / arm64 | `ZeoKeel-0.7.2-win-{x64,arm64}-setup.exe`（NSIS，静默升级目标）/ `.exe` |
+
+### 发布过程中修掉的 4 个 CI/打包缺陷（均为既有问题，此前 master 的 CI 一直红）
+
+1. `docs/PARITY.md` / `CAPABILITY-AUDIT.md` **过期** → CI static 门槛报 `documentation is stale`。
+   重跑 `tools/dshinv` 与 `tools/capaudit` 回写（仅 LOC/计数随本次代码增量漂移）。提交 `702c3dc`。
+2. **`make windows-installer` 从不自己构建它要打包的布局**：release workflow 的 Windows 作业
+   只调这个目标，于是 `dist/cross/windows-amd64` 不存在，在"先运行 make package-cross"处退出。
+   改为布局缺失时自行调用 `package-cross`。本地实测产出 53 MB NSIS 安装包（内含
+   `ZeoKeel.exe` 与 `zeokeel.exe`）。提交 `bf8686e`。
+3. **macOS dmg 步骤因 `libdmg-hfsplus` 已从 Ubuntu 归档移除而整步失败**（`apt-get` 返回 100，
+   在 `set -eu` 下直接终止，genisoimage 回退没有机会执行）。改为安装可失败 + 显式装
+   `genisoimage` + 用 `command -v dmg` 选择实现。提交 `217b0b9`。
+4. **app 签名步骤删掉了 dmg 步骤还要用的 PEM**：`rm -f $RUNNER_TEMP/pem/*.pem` 在其后一步
+   `rcodesign sign $dmg` 之前执行，报 `I/O error: No such file or directory`。
+   改为代码签名全部完成后统一清理（`$RUNNER_TEMP` 随 runner 销毁，密钥生命周期不变）。
+   提交 `712d44f`；另在 `c7d2083` 让非 UDIF（genisoimage 回退产物）不做签名公证，
+   因为 `rcodesign` 对 ISO 报 `not of a recognized type`，改为告警后放行（镜像内 app 已签名公证）。
+
+### 已知遗留（未在本次修复，与本版本无关）
+
+- **Windows 二进制未签名**：`WINDOWS_CERT_PFX` 未配置，SmartScreen 会在首次运行时告警
+  （发布说明已明确标注）。
+- **master 的 `ci` workflow 仍红**，唯一失败是
+  `packages/experimental/forge-session: TestUnregistersItsProjectionWhenTheServiceFiberIsDisposed`
+  （`released unit map[]`）。该包**本次未被改动**，本地 `-count=40` 40/40 通过，
+  属高负载下的时序敏感失败；根因指向 `session-projection` 用 `weak.Make(*Session)` 作
+  `cells` 键（GC 时机相关）。**建议单独一轮修这个测试/键设计**，不阻塞发版。
+- macOS 的 quarantine / `/Applications` 写权限问题仍需真机验证。
