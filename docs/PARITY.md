@@ -10,8 +10,8 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `apps/cli` | `@deepseek-ai/dsh` |  | 1082 | 已移植 | 2462 |
-| `apps/desktop` | `@deepseek-ai/dsh-desktop` |  | 12840 | 已移植 | 6380 |
+| `apps/cli` | `@deepseek-ai/dsh` |  | 1082 | 已移植 | 2528 |
+| `apps/desktop` | `@deepseek-ai/dsh-desktop` |  | 12840 | 已移植 | 6765 |
 | `apps/desktop-host` | `@deepseek-ai/dsh-desktop-host` | 宿主 | 946 | 已移植 | 2162 |
 | `apps/desktop-publisher` | `@deepseek-ai/dsh-desktop-publisher` |  | 1772 | 不做 |  |
 | `apps/plugin-market-generator` | `@deepseek-ai/dsh-plugin-market-generator` |  | 1453 | 不做 |  |
@@ -38,7 +38,7 @@
 | `packages/api/job-controller` | `@deepseek-ai/dsh-api-job-controller` | 宿主+前端 | 468 | 已移植 | 506 |
 | `packages/api/remote-access` | `@deepseek-ai/dsh-api-remote-access` | 宿主+前端 | 573 | 已移植 | 680 |
 | `packages/api/remotes` | `@deepseek-ai/dsh-api-remotes` | 宿主+前端 | 249 | 已移植 | 511 |
-| `packages/api/session-controller` | `@deepseek-ai/dsh-api-session-controller` | 宿主+前端 | 4804 | 已移植 | 8523 |
+| `packages/api/session-controller` | `@deepseek-ai/dsh-api-session-controller` | 宿主+前端 | 4804 | 已移植 | 8615 |
 | `packages/api/settings-controller` | `@deepseek-ai/dsh-api-settings-controller` | 宿主 | 461 | 已移植 | 759 |
 | `packages/api/terminal-controller` | `@deepseek-ai/dsh-api-terminal-controller` | 宿主+前端 | 1632 | 已移植 | 3439 |
 | `packages/api/workspace-controller` | `@deepseek-ai/dsh-api-workspace-controller` | 宿主+前端 | 1176 | 已移植 | 1351 |
@@ -48,16 +48,16 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/attachment/attachment` | `@deepseek-ai/dsh-attachment` | 宿主 | 717 | 已移植 | 607 |
-| `packages/attachment/attachment-local` | `@deepseek-ai/dsh-attachment-local` | 宿主 | 1622 | 已移植 | 5161 |
+| `packages/attachment/attachment` | `@deepseek-ai/dsh-attachment` | 宿主 | 717 | 已移植 | 630 |
+| `packages/attachment/attachment-local` | `@deepseek-ai/dsh-attachment-local` | 宿主 | 1622 | 已移植 | 5164 |
 
 ## packages/boot
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
 | `packages/boot/app-boot` | `@deepseek-ai/dsh-app-boot` | 宿主 | 5647 | 已移植 | 9818 |
-| `packages/boot/cmdline` | `@deepseek-ai/dsh-cmdline` | 宿主 | 239 | 已移植 | 243 |
-| `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1168 |
+| `packages/boot/cmdline` | `@deepseek-ai/dsh-cmdline` | 宿主 | 239 | 已移植 | 355 |
+| `packages/boot/config-editor` | `@deepseek-ai/dsh-config-editor` | 宿主 | 291 | 已移植 | 1175 |
 | `packages/boot/hmr` | `@deepseek-ai/dsh-hmr` | 宿主 | 1747 | 已移植 | 447 |
 | `packages/boot/plugin-manager` | `@deepseek-ai/dsh-plugin-manager` | 宿主 | 4338 | 已移植 | 4734 |
 | `packages/boot/plugin-market` | `@deepseek-ai/dsh-plugin-market` | 宿主 | 2061 | 已移植 | 4435 |
@@ -72,12 +72,12 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/bundle/acp-app` | `@deepseek-ai/dsh-acp-app` | 宿主 | 48 | 已移植 | 145 |
+| `packages/bundle/acp-app` | `@deepseek-ai/dsh-acp-app` | 宿主 | 48 | 已移植 | 151 |
 | `packages/bundle/base` | `@deepseek-ai/dsh-base` | 宿主 | 9 | 已移植 | 130 |
-| `packages/bundle/headless` | `@deepseek-ai/dsh-headless` | 宿主 | 978 | 已移植 | 1541 |
-| `packages/bundle/sdk-app` | `@deepseek-ai/dsh-sdk-app` | 宿主 | 62 | 已移植 | 189 |
+| `packages/bundle/headless` | `@deepseek-ai/dsh-headless` | 宿主 | 978 | 已移植 | 1549 |
+| `packages/bundle/sdk-app` | `@deepseek-ai/dsh-sdk-app` | 宿主 | 62 | 已移植 | 195 |
 | `packages/bundle/sdk-minimal` | `@deepseek-ai/dsh-sdk-minimal` | 宿主 | 9 | 已移植 | 65 |
-| `packages/bundle/web-app` | `@deepseek-ai/dsh-web-app` | 宿主 | 428 | 已移植 | 440 |
+| `packages/bundle/web-app` | `@deepseek-ai/dsh-web-app` | 宿主 | 428 | 已移植 | 447 |
 
 ## packages/client
 
@@ -169,7 +169,7 @@
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
 | `packages/compaction/command-compact` | `@deepseek-ai/dsh-command-compact` | 宿主 | 109 | 已移植 | 156 |
-| `packages/compaction/compaction` | `@deepseek-ai/dsh-compaction` | 宿主 | 505 | 已移植 | 563 |
+| `packages/compaction/compaction` | `@deepseek-ai/dsh-compaction` | 宿主 | 505 | 已移植 | 650 |
 | `packages/compaction/compaction-basic` | `@deepseek-ai/dsh-compaction-basic` | 宿主 | 1806 | 已移植 | 2208 |
 | `packages/compaction/compaction-image-offload` | `@deepseek-ai/dsh-compaction-image-offload` | 宿主 | 197 | 已移植 | 313 |
 | `packages/compaction/compaction-tool-result-pruner` | `@deepseek-ai/dsh-compaction-tool-result-pruner` | 宿主 | 303 | 已移植 | 400 |
@@ -219,7 +219,7 @@
 | `packages/core/system-prompt` | `@deepseek-ai/dsh-system-prompt` | 宿主 | 1133 | 已移植 | 1541 |
 | `packages/core/tool-registry-native` | `@deepseek-ai/dsh-tool-registry-native` | 宿主 | 20 | 已移植 | 46 |
 | `packages/core/tool-registry-ptc` | `@deepseek-ai/dsh-tool-registry-ptc` | 宿主 | 1733 | 已移植 | 2554 |
-| `packages/core/tools` | `@deepseek-ai/dsh-tools` | 宿主 | 4455 | 已移植 | 5668 |
+| `packages/core/tools` | `@deepseek-ai/dsh-tools` | 宿主 | 4455 | 已移植 | 5688 |
 
 ## packages/credentials
 
@@ -276,7 +276,7 @@
 | `packages/experimental/deepseek-chat-import` | `@deepseek-ai/dsh-deepseek-chat-import` | 宿主+前端 | 1959 | 已移植 | 3073 |
 | `packages/experimental/environment` | `@deepseek-ai/dsh-environment` | 宿主 | 2145 | 已移植 | 4506 |
 | `packages/experimental/environment-local` | `@deepseek-ai/dsh-environment-local` | 宿主 | 91 | 已移植 | 259 |
-| `packages/experimental/environment-ssh` | `@deepseek-ai/dsh-environment-ssh` | 宿主 | 670 | 已移植 | 1403 |
+| `packages/experimental/environment-ssh` | `@deepseek-ai/dsh-environment-ssh` | 宿主 | 670 | 已移植 | 1406 |
 | `packages/experimental/environment-ssh-config` | `@deepseek-ai/dsh-environment-ssh-config` | 宿主 | 379 | 已移植 | 957 |
 | `packages/experimental/forge` | `@deepseek-ai/dsh-experimental-forge` | 宿主 | 2160 | 已移植 | 3062 |
 | `packages/experimental/forge-bundle` | `@deepseek-ai/dsh-experimental-forge-bundle` | 宿主 | 2 | 已移植 | 47 |
@@ -351,7 +351,7 @@
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
 | `packages/fs/fs` | `@deepseek-ai/dsh-fs` | 宿主 | 685 | 已移植 | 515 |
-| `packages/fs/fs-local` | `@deepseek-ai/dsh-fs-local` | 宿主 | 1424 | 已移植 | 2356 |
+| `packages/fs/fs-local` | `@deepseek-ai/dsh-fs-local` | 宿主 | 1424 | 已移植 | 2373 |
 | `packages/fs/fs-observation-policy` | `@deepseek-ai/dsh-fs-observation-policy` | 宿主 | 170 | 已移植 | 229 |
 | `packages/fs/fs-patch` | `@deepseek-ai/dsh-fs-patch` | 宿主 | 350 | 已移植 | 520 |
 | `packages/fs/fs-sandbox` | `@deepseek-ai/dsh-fs-sandbox` | 宿主 | 278 | 已移植 | 316 |
@@ -457,7 +457,7 @@
 
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
-| `packages/preset/agent-preset` | `@deepseek-ai/dsh-agent-preset` | 宿主 | 30 | 已移植 | 411 |
+| `packages/preset/agent-preset` | `@deepseek-ai/dsh-agent-preset` | 宿主 | 30 | 已移植 | 612 |
 | `packages/preset/agent-preset-registry` | `@deepseek-ai/dsh-agent-preset-registry` | 宿主 | 1096 | 已移植 | 2080 |
 | `packages/preset/agent-preset/skills/dsh-doc/templates/decoration` | `@local/my-decoration` | 前端 | 0 | 不做 |  |
 | `packages/preset/agent-preset/skills/dsh-doc/templates/mcp` | `@local/demo-mcp` |  | 0 | 不做 |  |
@@ -468,7 +468,7 @@
 | DSH 目录 | 包名 | 面 | 宿主 TS 行 | 状态 | Go 行 |
 | --- | --- | --- | ---: | --- | ---: |
 | `packages/ptc-runtime/ptc-runtime` | `@deepseek-ai/dsh-ptc-runtime` | 宿主 | 391 | 已移植 | 365 |
-| `packages/ptc-runtime/ptc-runtime-node` | `@deepseek-ai/dsh-ptc-runtime-node` | 宿主 | 4129 | 已移植 | 4211 |
+| `packages/ptc-runtime/ptc-runtime-node` | `@deepseek-ai/dsh-ptc-runtime-node` | 宿主 | 4129 | 已移植 | 4214 |
 
 ## packages/sandbox
 
@@ -553,7 +553,7 @@
 | `packages/shell/pwsh-sandbox` | `@deepseek-ai/dsh-pwsh-sandbox` | 宿主 | 320 | 已移植 | 151 |
 | `packages/shell/shell` | `@deepseek-ai/dsh-shell` | 宿主 | 377 | 已移植 | 242 |
 | `packages/shell/shell-env` | `@deepseek-ai/dsh-shell-env` | 宿主 | 255 | 已移植 | 358 |
-| `packages/shell/tool-bash` | `@deepseek-ai/dsh-tool-bash` | 宿主 | 872 | 已移植 | 1395 |
+| `packages/shell/tool-bash` | `@deepseek-ai/dsh-tool-bash` | 宿主 | 872 | 已移植 | 1408 |
 | `packages/shell/tool-bash-persistent` | `@deepseek-ai/dsh-tool-bash-persistent` | 宿主 | 488 | 已移植 | 812 |
 | `packages/shell/tool-pwsh` | `@deepseek-ai/dsh-tool-pwsh` | 宿主 | 946 | 已移植 | 1117 |
 | `packages/shell/tool-pwsh-persistent` | `@deepseek-ai/dsh-tool-pwsh-persistent` | 宿主 | 500 | 已移植 | 812 |
@@ -566,7 +566,7 @@
 | `packages/skill/skill-filesystem` | `@deepseek-ai/dsh-skill-filesystem` | 宿主 | 1064 | 已移植 | 1513 |
 | `packages/skill/skill-office` | `@deepseek-ai/dsh-skill-office` | 宿主 | 139 | 已移植 | 296 |
 | `packages/skill/tool-skill` | `@deepseek-ai/dsh-tool-skill` | 宿主 | 453 | 已移植 | 750 |
-| `packages/skill/tool-workspace-dependencies` | `@deepseek-ai/dsh-tool-workspace-dependencies` | 宿主 | 388 | 已移植 | 944 |
+| `packages/skill/tool-workspace-dependencies` | `@deepseek-ai/dsh-tool-workspace-dependencies` | 宿主 | 388 | 已移植 | 954 |
 
 ## packages/spill
 

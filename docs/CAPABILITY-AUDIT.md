@@ -78,11 +78,11 @@
 | **门槛面存在「仅 DSH 有」的已配对包** | **0** |
 | 其中按已定决策不做（D5，已书面对账） | 13 |
 | 仅导出符号有差异的已配对包（不计入门槛） | 344 |
-| 能力项合计：DSH / Go | 6917 / 14993 |
-| 仅 DSH / 仅 Go（能力项） | 3829 / 12276 |
+| 能力项合计：DSH / Go | 6917 / 15031 |
+| 仅 DSH / 仅 Go（能力项） | 3829 / 12314 |
 | 无法判定条目 | 164 |
 | 无法判定占（已抽取+无法判定）条目 | 0.74% |
-| 扫描的 DSH TypeScript 文件 / Go 文件 | 2241 / 2308 |
+| 扫描的 DSH TypeScript 文件 / Go 文件 | 2241 / 2313 |
 | Remote 描述符里的端点（与 wireaudit 同源） | 297 |
 
 按面统计（全部包，含未实现包的 DSH 项）：
@@ -91,8 +91,8 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `entry` | 296 | 278 | 235 | 61 | 43 |
 | `subpath` | 510 | 278 | 278 | 232 | 0 |
-| `export` | 2759 | 7781 | 96 | 2663 | 7685 |
-| `export-type` | 1805 | 5016 | 1026 | 779 | 3990 |
+| `export` | 2759 | 7813 | 96 | 2663 | 7717 |
+| `export-type` | 1805 | 5022 | 1026 | 779 | 3996 |
 | `service` | 152 | 200 | 137 | 15 | 68 |
 | `event` | 420 | 258 | 361 | 23 | 151 |
 | `remote` | 297 | 288 | 288 | 0 | 0 |
@@ -107,8 +107,8 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `entry` | 235 | 278 | 235 | 0 | 43 |
 | `subpath` | 424 | 278 | 278 | 146 | 0 |
-| `export` | 2270 | 7781 | 96 | 2174 | 7685 |
-| `export-type` | 1518 | 5016 | 1026 | 492 | 3990 |
+| `export` | 2270 | 7813 | 96 | 2174 | 7717 |
+| `export-type` | 1518 | 5022 | 1026 | 492 | 3996 |
 | `service` | 135 | 200 | 135 | 0 | 68 |
 | `event` | 373 | 258 | 348 | 0 | 151 |
 | `remote` | 297 | 288 | 288 | 0 | 0 |
@@ -528,7 +528,7 @@ Go 内核用类型化 API 完成同一契约，因此这些名字**不会**以�
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 1 | 0 | `@deepseek-ai/dsh/profile-boot` | — |
 | `export` | 0 | 17 | 0 项（命名差异，用 `-dump` 查） | 17 项 |
-| `export-type` | 0 | 7 | 0 项（命名差异，用 `-dump` 查） | 7 项 |
+| `export-type` | 0 | 8 | 0 项（命名差异，用 `-dump` 查） | 8 项 |
 | `service` | 1 | 3 | — | `launchEnvironment`, `pluginPackages` |
 
 无法判定（DSH）：`apps/cli/src/profile-boot.ts:340（`ctx.provide` 的键不是字面量）`
@@ -538,8 +538,8 @@ Go 内核用类型化 API 完成同一契约，因此这些名字**不会**以�
 | 能力项 | DSH | Go | 仅 DSH（能力缺口） | 仅 Go（多余面） |
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 1 | 0 | `@deepseek-ai/dsh-desktop` | — |
-| `export` | 0 | 178 | 0 项（命名差异，用 `-dump` 查） | 178 项 |
-| `export-type` | 0 | 58 | 0 项（命名差异，用 `-dump` 查） | 58 项 |
+| `export` | 0 | 194 | 0 项（命名差异，用 `-dump` 查） | 194 项 |
+| `export-type` | 0 | 61 | 0 项（命名差异，用 `-dump` 查） | 61 项 |
 | `event` | 0 | 1 | — | `/usr/bin/id` |
 
 #### `apps/desktop-host` — `@deepseek-ai/dsh-desktop-host`（已移植）
@@ -656,7 +656,7 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`web
 | --- | ---: | ---: | --- | --- |
 | `entry` | 1 | 1 | — | — |
 | `subpath` | 3 | 1 | `@deepseek-ai/dsh-api-session-controller/client/directories`, `@deepseek-ai/dsh-api-session-controller/remote-events` | — |
-| `export` | 5 | 58 | 5 项（命名差异，用 `-dump` 查） | 58 项 |
+| `export` | 5 | 63 | 5 项（命名差异，用 `-dump` 查） | 63 项 |
 | `export-type` | 2 | 102 | 2 项（命名差异，用 `-dump` 查） | 102 项 |
 | `service` | 3 | 3 | — | — |
 | `event` | 14 | 9 | — | — |
@@ -721,7 +721,7 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`age
 | 能力项 | DSH | Go | 仅 DSH（能力缺口） | 仅 Go（多余面） |
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 1 | 0 | `@deepseek-ai/dsh-attachment` | — |
-| `export` | 11 | 21 | 11 项（命名差异，用 `-dump` 查） | 21 项 |
+| `export` | 11 | 22 | 11 项（命名差异，用 `-dump` 查） | 22 项 |
 | `export-type` | 19 | 22 | 3 项（命名差异，用 `-dump` 查） | 6 项 |
 | `service` | 1 | 1 | — | — |
 
@@ -743,7 +743,7 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`age
 | 能力项 | DSH | Go | 仅 DSH（能力缺口） | 仅 Go（多余面） |
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 2 | 0 | `@deepseek-ai/dsh-app-boot`, `@deepseek-ai/dsh-app-boot/worker/profile-resolution-bootstrap` | — |
-| `export` | 80 | 82 | 80 项（命名差异，用 `-dump` 查） | 82 项 |
+| `export` | 80 | 85 | 80 项（命名差异，用 `-dump` 查） | 85 项 |
 | `export-type` | 8 | 42 | 3 项（命名差异，用 `-dump` 查） | 37 项 |
 | `service` | 2 | 4 | — | `dshHomePath`, `dshPath` |
 | `event` | 1 | 1 | — | — |
@@ -755,8 +755,8 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`age
 | 能力项 | DSH | Go | 仅 DSH（能力缺口） | 仅 Go（多余面） |
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 1 | 0 | `@deepseek-ai/dsh-cmdline` | — |
-| `export` | 4 | 13 | 4 项（命名差异，用 `-dump` 查） | 13 项 |
-| `export-type` | 5 | 8 | 0 项（命名差异，用 `-dump` 查） | 3 项 |
+| `export` | 4 | 19 | 4 项（命名差异，用 `-dump` 查） | 19 项 |
+| `export-type` | 5 | 9 | 0 项（命名差异，用 `-dump` 查） | 4 项 |
 | `service` | 0 | 3 | — | `appExit`, `appReady`, `cmdlineArgs` |
 
 无法判定（DSH）：`packages/boot/cmdline/src/index.ts:58（DSH 自述不是服务（scripts/gen-cordis-catalog.ts 的 SERVICE_WALK_EXEMPTIONS）：launcher-provided immutable app argument accessor — packages/boot/cmdline/README.md owns the launcher contract —— 启动方注入的引导值或调用期访问器，不是插件提供的服务，按规则移出 service 面）`、`packages/boot/cmdline/src/index.ts:60（DSH 自述不是服务（scripts/gen-cordis-catalog.ts 的 SERVICE_WALK_EXEMPTIONS）：launcher-provided bounded process-exit callback — packages/boot/cmdline/README.md owns the launcher contract —— 启动方注入的引导值或调用期访问器，不是插件提供的服务，按规则移出 service 面）`、`packages/boot/cmdline/src/index.ts:62（DSH 自述不是服务（scripts/gen-cordis-catalog.ts 的 SERVICE_WALK_EXEMPTIONS）：launcher-provided successful-startup signal — packages/boot/cmdline/README.md owns the launcher contract —— 启动方注入的引导值或调用期访问器，不是插件提供的服务，按规则移出 service 面）`
@@ -1578,7 +1578,7 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`age
 | --- | ---: | ---: | --- | --- |
 | `entry` | 1 | 1 | — | — |
 | `subpath` | 2 | 1 | `@deepseek-ai/dsh-tools/pipeline` | — |
-| `export` | 25 | 89 | 25 项（命名差异，用 `-dump` 查） | 89 项 |
+| `export` | 25 | 90 | 25 项（命名差异，用 `-dump` 查） | 90 项 |
 | `export-type` | 70 | 77 | 21 项（命名差异，用 `-dump` 查） | 28 项 |
 | `service` | 1 | 1 | — | — |
 | `event` | 1 | 5 | — | `tools/execute`, `tools/post-execute`, `tools/pre-execute`, `tools/result` |
@@ -4588,7 +4588,7 @@ Go 侧同名能力由其他包提供（因此本包「仅 DSH」为空）：`typ
 | --- | ---: | ---: | --- | --- |
 | `subpath` | 1 | 0 | `@deepseek-ai/dsh-plugin-detail` | — |
 | `export` | 23 | 30 | 23 项（命名差异，用 `-dump` 查） | 30 项 |
-| `export-type` | 2 | 12 | 0 项（命名差异，用 `-dump` 查） | 10 项 |
+| `export-type` | 2 | 13 | 0 项（命名差异，用 `-dump` 查） | 11 项 |
 
 #### `packages/util/plugin-market-index` — `@deepseek-ai/dsh-plugin-market-index`（已移植）
 
