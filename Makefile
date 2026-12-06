@@ -255,8 +255,14 @@ package-cross: icons ## 交叉编译 darwin/windows 并铺好签名前的目录�
 	@echo "  见 docs/RELEASE.md"
 ## Windows 安装包（NSIS）。需要 makensis；图标在构建期从 logo/ 渲染，不接受预置二进制。
 ## 用法：make package-cross CROSS_TARGETS=windows/amd64 && make windows-installer
-windows-installer: icons ## 生成 Windows 安装包（先跑 package-cross windows/amd64）
+## The installer packages the cross-built layout, so it builds that layout itself
+## instead of relying on the caller having run package-cross first: a CI job that
+## invokes only this target used to fail with "先运行 make package-cross".
+windows-installer: icons ## 生成 Windows 安装包
 	@set -e; \
+	if [ ! -f "$(CROSS_DIR)/windows-amd64/ZeoKeel.exe" ]; then \
+	  $(MAKE) package-cross CROSS_TARGETS=windows/amd64; \
+	fi; \
 	out=$(CROSS_DIR)/windows-amd64; \
 	test -f $$out/ZeoKeel.exe || { echo "windows-installer: 先运行 make package-cross CROSS_TARGETS=windows/amd64" >&2; exit 1; }; \
 	mkdir -p $(DIST); \
