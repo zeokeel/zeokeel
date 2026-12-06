@@ -457,6 +457,17 @@ jobs:
           set -eu
           if [ "$ARCH" = "amd64" ]; then flavour=x64; else flavour="$ARCH"; fi
           dmg="dist/ZeoKeel-${VERSION}-mac-${flavour}.dmg"
+          # Only a real HFS+ image can carry a codesign signature and be stapled.
+          # Without libdmg-hfsplus the fallback is an ISO-named image, which
+          # `rcodesign sign` rejects as "not of a recognized type"; the app
+          # inside it is already signed, notarized and stapled, so the image is
+          # published unsigned rather than failing the whole job.
+          # A UDIF disk image ends with a 512-byte "koly" trailer; the ISO
+          # fallback does not. Only the UDIF form can be signed and stapled.
+          if [ "$(tail -c 512 "$dmg" | head -c 4)" != "koly" ]; then
+            echo "::warning::$dmg is not a UDIF image (libdmg-hfsplus unavailable); publishing it unsigned. The app inside is signed and notarized."
+            exit 0
+          fi
           # A notarized app inside an un-notarized image still trips Gatekeeper:
           # the image carries its own signature and its own notarization.
           "$RCODESIGN" sign \
