@@ -379,8 +379,10 @@ jobs:
             --wait
           # 3) 把公证票据钉进 bundle，之后离线也能通过 Gatekeeper。
           "$RCODESIGN" staple "$app"
-          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pass" "$RUNNER_TEMP/AuthKey.p8" \
-            "$RUNNER_TEMP/pem/leaf.pem" "$RUNNER_TEMP/pem/key.pem" "$RUNNER_TEMP/pem/ca.pem"
+          # Keep the PEM material: the disk image below is signed with the same
+          # leaves and is built later in this job. `$RUNNER_TEMP` is discarded
+          # with the runner, so nothing outlives the job; the dmg step removes
+          # them once the last signature is made.
       - name: Fail when signing is required but the keys are missing
         env:
           REQUIRE: ${{ vars.ZEOKEEL_REQUIRE_SIGNING }}
@@ -470,6 +472,9 @@ jobs:
             --wait
           "$RCODESIGN" staple "$dmg" || echo "::warning::staple of the dmg failed; the app inside is stapled"
           "$RCODESIGN" verify "$dmg" || true
+          # Last signature of the job: the key material is no longer needed.
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert.pass" "$RUNNER_TEMP/AuthKey.p8" \
+            "$RUNNER_TEMP/pem/leaf.pem" "$RUNNER_TEMP/pem/key.pem" "$RUNNER_TEMP/pem/ca.pem"
       - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.arch }}
