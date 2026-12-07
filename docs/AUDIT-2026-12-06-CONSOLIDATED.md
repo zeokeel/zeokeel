@@ -670,3 +670,59 @@ address.kind="bogus"                          → gateway/bad-request
   属高负载下的时序敏感失败；根因指向 `session-projection` 用 `weak.Make(*Session)` 作
   `cells` 键（GC 时机相关）。**建议单独一轮修这个测试/键设计**，不阻塞发版。
 - macOS 的 quarantine / `/Applications` 写权限问题仍需真机验证。
+
+---
+
+## 16. master CI 绿的收尾：`TestUnregistersItsProjection…` 时序 flake（已修）
+
+v0.7.2 发布时记录的唯一遗留失败已修，提交 `fcc2df6`。该轮 CI 全绿
+（Test / 5 个 race 分片 / cross-compile / gofmt+build+vet+PARITY / Verdict 全部 success）。
+
+### 根因（此前判断不准确，此处更正）
+
+不是 `weak.Make` 的 GC 问题。真实链路：
+
+1. 测试在**挂载服务之后**再挂一行规则 → `scheduleRebuild` 排一次**异步** rebuild；
+2. rebuild 用 `projection.Dispose()` 释放当前 unit，再以新编译规则注册新 unit，
+   而 `stateVersion` 取**编译规则版本**（`packages/experimental/forge-session/projection.go:61`，
+   与 DSH `stateVersion: rules.version` 一致）；
+3. 测试紧接着 `serviceFiber.Dispose()` 并对 row 的 `Ver` 做相等断言。
+
+当那次异步 rebuild 恰好落在「已释放旧的、尚未注册新的」窗口时，`Checkpoint`
+看到空表或新 unit 的版本，断言失败。CI 负载高、调度更碎，窗口命中率显著上升
+（本机 `-count=10` 连跑 15 批可稳定复现 **6 批失败**）。
+
+补充证据：失败输出出现两种形态 —— `map[]`（窗口内）与
+`map[forgeChangeRequests:{Ver:23385398404 …}]`（新 unit 已注册、版本已变），
+后者直接证明是 rebuild 的版本切换，而非 cell 被回收。
+
+**这不是产品缺陷**：Go 的 `Checkpoint` 与 `register` 的释放/重注册语义、
+以及 forge-session 的 rebuild 流程，都与已发布 DSH 逐行一致
+（`dsh-session-projection` 的 `checkpoint()` / `register()`、
+`dsh-experimental-forge-session` 的 `rebuild()`，其中 DSH 注释即为
+"the released handle stays readable until the swap"）。
+
+### 修法
+
+断言前先等 rebuild 落地：轮询 `Checkpoint`，直到服务到的 `Ver` 在**两次连续读数间
+不再变化**。同包其它测试本来就以 `waitFor` 同步这类异步收敛。
+
+### 验证
+
+| 配置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `-count=10` × 15 批（默认 GC） | **6 批失败** | **0** |
+| 默认 GC，150 批（1500 次迭代） | — | **0 失败** |
+| `GOGC=1`，100 次迭代 | 高频失败 | **0 失败** |
+
+另新增 `packages/session/session-projection/gc_cell_test.go` 钉住契约：
+被释放的 unit 仍须为**仍被持有**的 Session 提供最后一次 cell（DSH
+"released handle stays readable until the swap"），覆盖活跃引用、store 持有、
+以及重注册前后三种情形 —— 防止将来有人把它"优化"成提前回收。
+
+### 教训（写下来备查）
+
+- 本机 `-count=40` 全绿**不足以**判定 flake 不存在：该缺陷需要并发负载 + 多次迭代
+  才会命中，单包小样本会漏。
+- 遇到"间歇失败 + 本地不复现"时，先查**异步收敛点**（本仓库大量使用
+  `scheduleRebuild`/`waitFor` 这类模式），再怀疑内存模型。
