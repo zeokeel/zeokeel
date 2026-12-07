@@ -373,6 +373,30 @@ func TestUnregistersItsProjectionWhenTheServiceFiberIsDisposed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The rule row above schedules an asynchronous rebuild that releases the
+	// current projection and registers a new one at the compiled rules'
+	// stateVersion (DSH `stateVersion: rules.version`). Wait for the service to
+	// serve the new rules before capturing the row: asserting while the swap is
+	// in flight compares a row from the old unit with a table mid-swap, which is
+	// the intermittent `released unit map[]`.
+	// Settle until the served version stops changing: a rebuild replaces the
+	// unit at the compiled rules' `stateVersion`, so the row is stable only once
+	// the swap has landed. Asserting across an in-flight swap is what made this
+	// test flaky on a loaded CI machine.
+	last := -1
+	waitFor(t, "the projection re-registered with the new rules", func() bool {
+		current, err := registries.Checkpoint(target)
+		if err != nil {
+			return false
+		}
+		got, ok := current["forgeChangeRequests"]
+		if !ok {
+			return false
+		}
+		stable := got.Ver == last
+		last = got.Ver
+		return stable
+	})
 	checkpoint, err := registries.Checkpoint(target)
 	if err != nil {
 		t.Fatal(err)
