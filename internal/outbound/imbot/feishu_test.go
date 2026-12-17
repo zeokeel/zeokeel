@@ -70,6 +70,7 @@ func TestFeishu_ReceiveAckAndMentions(t *testing.T) {
 	var c collector
 	ready, done := runBot(context.Background(), newFeishu(t, m, "sec"), c.handle)
 	waitReady(t, ready, done)
+	require.True(t, m.WaitConnected(time.Second))
 	require.True(t, m.PushText(imbottest.FeishuText{MessageID: "om_1", ChatID: "oc_p", ChatType: "p2p", SenderOpenID: "ou_u1", Text: "年假怎么请"}))
 	require.True(t, m.PushText(imbottest.FeishuText{MessageID: "om_2", ChatID: "oc_g", ChatType: "group", SenderOpenID: "ou_u2",
 		Text: "@_user_1 问下 @_user_2 的假期", Mentions: []imbottest.FeishuMention{{Key: "@_user_1", OpenID: "ou_bot", Name: "小助手"}, {Key: "@_user_2", OpenID: "ou_z", Name: "张三"}}}))
@@ -102,6 +103,7 @@ func TestFeishu_Reply(t *testing.T) {
 	var c collector
 	ready, done := runBot(context.Background(), newFeishu(t, m, "sec"), c.handle)
 	waitReady(t, ready, done)
+	require.True(t, m.WaitConnected(time.Second))
 	m.PushText(imbottest.FeishuText{MessageID: "om_1", ChatID: "oc_p", ChatType: "p2p", SenderOpenID: "ou_u1", Text: "q"})
 	_, reps := c.wait(t, 1)
 	_, streams := reps[0].(imbot.Streamer)
