@@ -63,6 +63,10 @@ add_custom_target(go-licenses
 add_custom_target(check-go)
 add_dependencies(check-go lint speccheck staticcheck)
 
+# 快速门禁：gofmt + go vet + archcheck + versioncheck + routecheck；staticcheck 较慢，放入夜间/手动全量
+add_custom_target(check-go-fast)
+add_dependencies(check-go-fast lint speccheck)
+
 add_custom_target(check-web)
 add_dependencies(check-web web-lint web-typecheck test-extension extension-package)
 

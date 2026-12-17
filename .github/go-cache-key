@@ -1,0 +1,2 @@
+# 修改此文件内容可使 CI 的 setup-go 缓存失效（cache-dependency-path 包含 go.mod 与本文件）。
+v1

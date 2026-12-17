@@ -77,7 +77,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
-| 检查 | gofmt、go vet、staticcheck、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章） | 阻止合并 |
+| 检查 | gofmt、go vet、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章）；staticcheck 在夜间/手动全量运行 | 阻止合并 |
 | 安全 | govulncheck、pnpm audit、许可证检查 | 阻止合并（高危） |
 | 测试（每次推送） | Go 单元 `test-short` | 阻止合并 |
 | 测试（夜间/手动） | 完整 Go 集成、契约、一致性、`test/e2e`、前端 vitest | 生成报告，回退时提缺陷 |

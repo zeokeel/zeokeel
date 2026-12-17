@@ -30,10 +30,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - name: CMake 配置
         run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
-      - name: Go 检查（gofmt + go vet + archcheck + speccheck + staticcheck，CMake 并发）
+      - name: Go 检查（快速：gofmt + go vet + archcheck + speccheck，CMake 并发）
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        run: cmake --build build -j --target check-go-fast
+      - name: Go 检查（完整：含 staticcheck，夜间/手动）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: cmake --build build -j --target check-go
 
   check-web:
@@ -63,7 +71,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        # 只读检查，不参与 Go 缓存写入竞争（由 check-go / test-short / build 保存完整缓存）
+        with: { go-version-file: go.mod, cache: false }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -83,7 +92,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - name: CMake 配置
         run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: go test -short（不启动 PG 集成，快速反馈）
@@ -101,7 +114,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -157,7 +174,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with: { go-version-file: go.mod, cache: false }
       - name: 宿主前置（ip/nft、e2fsprogs、loop、userns、0755 临时目录）
         run: |
           set -euo pipefail
@@ -209,7 +226,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -246,7 +267,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -271,7 +296,11 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -319,7 +348,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - name: fuzz（CMake target / test/fuzz/run.sh）
         run: |
           cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_FUZZTIME=10m
@@ -339,7 +372,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - run: docker pull postgres:19.0
       - name: chaos（CMake target：迁移中途杀进程、主备切换、网络中断）
         run: |
@@ -362,7 +399,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -416,7 +457,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -444,7 +489,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
       - name: 离线检查（参考答案满足断言并通过 DSL 校验）
         run: |
           cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
