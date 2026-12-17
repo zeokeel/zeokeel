@@ -88,17 +88,21 @@ jobs:
             echo
             echo "## 平台库迁移"
             echo
-            migs=$(git diff --name-only --diff-filter=A ${prev:+$prev} "$GITHUB_REF_NAME" -- migrations/platform | sort || true)
+            if [ -n "$prev" ]; then
+              migs=$(git diff --name-only --diff-filter=A "$prev" "$GITHUB_REF_NAME" -- migrations/platform | sort || true)
+            else
+              migs=$(git ls-tree -r --name-only "$GITHUB_REF_NAME" -- migrations/platform | grep '\.up\.sql$' | sort || true)
+            fi
             if [ -n "$migs" ]; then echo "$migs" | sed 's/^/- /'; else echo "无"; fi
             echo
             echo "## 变更（Conventional Commits）"
             echo
             for t in feat fix perf refactor docs; do
               lines=$(git log --no-merges --format='%s (%h)' "$range" | grep -E "^${t}(\(.+\))?!?:" || true)
-              [ -n "$lines" ] && { echo "### ${t}"; echo "$lines" | sed 's/^/- /'; echo; }
+              if [ -n "$lines" ]; then echo "### ${t}"; echo "$lines" | sed 's/^/- /'; echo; fi
             done
             brk=$(git log --no-merges --format='%s (%h)' "$range" | grep -E '^[a-z]+(\(.+\))?!:' || true)
-            [ -n "$brk" ] && { echo "### 不兼容变更"; echo "$brk" | sed 's/^/- /'; }
+            if [ -n "$brk" ]; then echo "### 不兼容变更"; echo "$brk" | sed 's/^/- /'; fi
           } > dist/CHANGELOG.md
       - uses: actions/upload-artifact@v7
         with:
