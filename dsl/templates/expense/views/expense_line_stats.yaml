@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_line_stats
+  title: 费用结构
+spec:
+  object: expense_line
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: pie
+        title: 各类别费用占比
+        aggregate:
+          groupBy: [category]
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+      - type: bar
+        title: 各月费用（按类别）
+        aggregate:
+          groupBy:
+            - {field: occurred_on, trunc: month}
+            - category
+          metrics:
+            - {fn: sum, field: amount, as: amount}

@@ -1,0 +1,125 @@
+# 示例数据（第 14.8.1 节）：ticket
+# 满意度写在第 5、10、15 条：模板截图脚本把第 i 条记录推进 i % 5 步，这几条会走到“已关闭”，“平均满意度”因而有值。
+- _id: tk1
+  title: 笔记本开机蓝屏
+  category: '@sc1'
+  priority: p2
+  location: 研发楼 3F
+  contact_phone: 0571-88880000
+  description: 开机后约 1 分钟出现蓝屏，代码 IRQL_NOT_LESS_OR_EQUAL
+  assignee: $me
+  kb_article: '@kb1'
+- _id: tk2
+  title: 财务室打印机脱机
+  category: '@sc2'
+  priority: p3
+  location: 财务室
+  description: 打印机一直显示脱机，无法打印报销单
+- _id: tk3
+  title: 新员工电脑准备
+  category: '@sc3'
+  priority: p3
+  location: 行政部
+  description: 下周一新入职 2 名员工，需要准备笔记本电脑
+- _id: tk4
+  title: WPS 无法打开表格
+  category: '@sc4'
+  priority: p4
+  description: 打开 xlsx 文件时提示文件损坏
+  assignee: $me
+- _id: tk5
+  title: ERP 登录提示会话过期
+  category: '@sc5'
+  priority: p2
+  location: 销售部
+  contact_phone: 0571-88880004
+  description: 频繁提示会话过期，影响录单
+  kb_article: '@kb8'
+  satisfaction: 5
+  feedback: 处理很及时，按知识库步骤清理缓存后恢复正常
+- _id: tk6
+  title: 申请安装 Visio
+  category: '@sc6'
+  priority: p4
+  description: 绘制流程图需要使用 Visio 专业版
+- _id: tk7
+  title: 整层无线网络断开
+  category: '@sc7'
+  priority: p1
+  location: 研发楼 5F
+  description: 5 楼全部同事无法连接无线网络，影响约 60 人办公
+  assignee: $me
+  kb_article: '@kb3'
+- _id: tk8
+  title: VPN 连接失败
+  category: '@sc8'
+  priority: p2
+  location: 居家办公
+  description: 出差在外 VPN 提示认证失败，无法访问内网系统
+- _id: tk9
+  title: 开通新员工邮箱
+  category: '@sc9'
+  priority: p3
+  contact_phone: 0571-88880008
+  description: 新员工张晓明需要开通邮箱与 OA 账号
+  kb_article: '@kb6'
+- _id: tk10
+  title: 域账号被锁定
+  category: '@sc10'
+  priority: p2
+  description: 多次输错密码后账号被锁定
+  assignee: $me
+  satisfaction: 4
+- _id: tk11
+  title: 申请市场部共享目录权限
+  category: '@sc11'
+  priority: p3
+  description: 需要读取市场部共享目录的活动素材
+  kb_article: '@kb10'
+- _id: tk12
+  title: 大会议室投影无信号
+  category: '@sc12'
+  priority: p1
+  location: 大会议室
+  description: 下午客户来访会议，投影仪连接电脑后无信号，需要尽快处理
+- _id: tk13
+  title: 电脑运行很慢
+  category: '@sc1'
+  priority: p3
+  location: 客服中心
+  contact_phone: 0571-88880012
+  description: 开机需要 5 分钟以上，打开系统很卡
+  assignee: $me
+  kb_article: '@kb11'
+- _id: tk14
+  title: 显示器闪屏
+  category: '@sc2'
+  priority: p3
+  location: 设计部
+  description: 外接显示器间歇性闪屏
+- _id: tk15
+  title: Outlook 无法收邮件
+  category: '@sc4'
+  priority: p2
+  description: 从昨天下午开始收不到外部邮件
+  kb_article: '@kb7'
+  satisfaction: 3
+  feedback: 问题解决了，但等待时间偏长
+- _id: tk16
+  title: 财务系统报表导出失败
+  category: '@sc5'
+  priority: p2
+  location: 财务室
+  description: 月结报表导出时报错，月底前需要提交
+  assignee: $me
+- _id: tk17
+  title: 会议室网口不通
+  category: '@sc7'
+  priority: p3
+  location: 小会议室 2
+  contact_phone: 0571-88880016
+- _id: tk18
+  title: 咨询打印机驱动安装
+  category: '@sc13'
+  priority: p4
+  description: 新电脑上如何安装楼层打印机驱动

@@ -1,0 +1,7 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: app
+  title: 新应用
+spec:
+  timezone: Asia/Shanghai

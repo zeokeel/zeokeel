@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: service_category_table
+  title: 服务目录
+spec:
+  object: service_category
+  type: table
+  table:
+    columns: [code, name, group, default_assignee, support_group, sla_hours, active, ticket_count]
+    quickFilters: [group, active]
+  sort:
+    - {field: name, dir: asc}

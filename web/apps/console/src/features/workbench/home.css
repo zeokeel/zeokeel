@@ -1,0 +1,214 @@
+/* AI 首页（ADR-441）：待办大数字条、下一步建议、最近。只用 --zk-* 变量；无装饰线条，靠留白与字号分层。 */
+
+.zk-home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+}
+.zk-home-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--zk-space-3);
+  padding-inline: var(--zk-space-1);
+}
+.zk-home-title {
+  margin: 0;
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+  font-weight: var(--zk-font-weight-semibold);
+  color: var(--zk-color-text);
+}
+.zk-home-more {
+  display: inline-flex;
+  align-items: center;
+  /* 点击目标至少 32×32（第 12 章可访问性要求） */
+  min-height: 32px;
+  gap: var(--zk-space-1);
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+  text-decoration: none;
+}
+.zk-home-more:hover {
+  color: var(--zk-color-primary);
+}
+
+/* 待办：四项大数字（宽屏一行四项，窄屏两行两项） */
+.zk-home-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--zk-space-2);
+  min-height: 92px;
+}
+@media (max-width: 599px) {
+  .zk-home-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.zk-home-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--zk-space-3) var(--zk-space-4);
+  border-radius: var(--zk-radius-panel);
+  background: var(--zk-color-bg-layout);
+  color: var(--zk-color-text-secondary);
+  text-decoration: none;
+  transition: background 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-home-tile:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-home-num {
+  font-size: var(--zk-font-size-xxl);
+  line-height: var(--zk-font-line-height-xxl);
+  font-weight: var(--zk-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--zk-color-text);
+}
+.zk-home-tile[data-zero="true"] .zk-home-num {
+  color: var(--zk-color-text-tertiary);
+  font-weight: 400;
+}
+.zk-home-label {
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-home-clear {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  padding: var(--zk-space-2) var(--zk-space-1);
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+  color: var(--zk-color-text-secondary);
+}
+.zk-home-busy {
+  min-height: 92px;
+  border-radius: var(--zk-radius-panel);
+  background: var(--zk-color-bg-layout);
+}
+
+/* 下一步建议：小卡，标题 + 一句说明 + 一个操作 */
+.zk-home-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--zk-space-2);
+}
+.zk-home-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-1);
+  padding: var(--zk-space-3) var(--zk-space-4);
+  border-radius: var(--zk-radius-panel);
+  background: var(--zk-color-bg-layout);
+  min-width: 0;
+}
+.zk-home-step-title {
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+  font-weight: var(--zk-font-weight-medium);
+  color: var(--zk-color-text);
+}
+.zk-home-step-desc {
+  flex: 1;
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  color: var(--zk-color-text-secondary);
+}
+.zk-home-step-action {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  /* 点击目标至少 32×32：高度由最小高度撑开，不再额外留上边距 */
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--zk-font-size-base);
+  font-weight: var(--zk-font-weight-medium);
+  color: var(--zk-color-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* 最近：两列文字列表 */
+.zk-home-recent {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--zk-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 599px) {
+  .zk-home-recent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.zk-home-recent a {
+  display: flex;
+  align-items: baseline;
+  gap: var(--zk-space-2);
+  min-width: 0;
+  padding: 6px var(--zk-space-1);
+  border-radius: var(--zk-radius-control);
+  color: var(--zk-color-text);
+  text-decoration: none;
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+}
+.zk-home-recent a:hover {
+  background: var(--zk-color-fill-hover);
+}
+.zk-home-recent-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.zk-home-recent-sub {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-home-recent-time {
+  flex: none;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.zk-home-tile:focus-visible,
+.zk-home-more:focus-visible,
+.zk-home-step-action:focus-visible,
+.zk-home-recent a:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 构建模式的描述框：焦点画在整个框上，不在无边框的文本域上再画一圈 */
+.zk-home-build textarea:focus,
+.zk-home-build textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.zk-home-build:focus-within {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 1px;
+}
+.zk-home-link {
+  color: var(--zk-color-primary);
+  text-decoration: none;
+}

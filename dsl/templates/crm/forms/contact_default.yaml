@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: contact_default
+  title: 联系人表单
+spec:
+  object: contact
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/customer"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/department"}
+          - {type: Control, scope: "#/properties/job_title"}
+          - {type: Control, scope: "#/properties/decision_role"}
+      - type: Group
+        label: 联系方式
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/mobile"}
+              - {type: Control, scope: "#/properties/email"}
+              - {type: Control, scope: "#/properties/wechat"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/is_primary"}
+          - {type: Control, scope: "#/properties/birthday"}
+      - {type: Control, scope: "#/properties/remark"}

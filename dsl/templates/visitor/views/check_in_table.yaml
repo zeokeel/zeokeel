@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: check_in_table
+  title: 访客记录
+spec:
+  object: check_in
+  type: table
+  table:
+    columns: [visit, badge_no, gate, id_checked, checkin_at, checkout_at, stay_minutes, status]
+    quickFilters: [status, gate]
+  sort:
+    - {field: checkin_at, dir: desc}
+  actions: [sign_out]

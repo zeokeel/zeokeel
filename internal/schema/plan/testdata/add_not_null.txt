@@ -1,0 +1,35 @@
+迁移计划（应用 crm）
+风险：中（medium）
+
+变更：
+  1. [中] 字段 customer.phone 改为 notNull
+
+步骤：
+  [expand（与旧运行时兼容的扩展），事务 1]
+    #1 transition_trigger customer
+      CREATE OR REPLACE FUNCTION "app_crm_sys"."tg_t9q2w7e401_2v4x6z8b1c"() RETURNS trigger
+      LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $tg$
+      BEGIN
+        IF NEW."phone" IS NULL THEN NEW."phone" := 'x'::text; END IF;
+        RETURN NEW;
+      END
+      $tg$
+      DROP TRIGGER IF EXISTS "tg_t9q2w7e401_2v4x6z8b1c" ON "app_crm"."customer"
+      CREATE TRIGGER "tg_t9q2w7e401_2v4x6z8b1c" BEFORE INSERT OR UPDATE ON "app_crm"."customer" FOR EACH ROW EXECUTE FUNCTION "app_crm_sys"."tg_t9q2w7e401_2v4x6z8b1c"()
+    #2 add_not_null customer
+      ALTER TABLE "app_crm"."customer" ADD CONSTRAINT "nn_t9q2w7e401_t9q2w7e404" NOT NULL "phone" NOT VALID
+  [online（不持有长时间锁）]
+    #3 backfill customer
+      SELECT "id" FROM "app_crm"."customer" WHERE "id" > $1 AND "phone" IS NULL ORDER BY "id" LIMIT $2
+      UPDATE "app_crm"."customer" SET "phone" = 'x'::text WHERE "id" = ANY ($1::uuid[]) AND "phone" IS NULL
+    #4 validate customer
+      ALTER TABLE "app_crm"."customer" VALIDATE CONSTRAINT "nn_t9q2w7e401_t9q2w7e404"
+  [switch（切换并发布），事务 2]
+    #5 publish：写入物理快照、发布 DSL 版本、通知各实例
+  [contract（收缩），事务 3]
+    #6 drop_trigger customer
+      DROP TRIGGER IF EXISTS "tg_t9q2w7e401_2v4x6z8b1c" ON "app_crm"."customer"
+      DROP FUNCTION IF EXISTS "app_crm_sys"."tg_t9q2w7e401_2v4x6z8b1c"()
+
+说明：
+  - 计划含 CREATE INDEX CONCURRENTLY 或 VALIDATE CONSTRAINT：它们会等待开始时间更早的长事务结束

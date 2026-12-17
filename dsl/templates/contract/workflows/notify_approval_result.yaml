@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_approval_result
+  title: 审批结果通知
+  description: 合同审批结束后通知承办人；通过时提醒完成签署并上传签署版，驳回时提醒查看意见
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: contract
+    name: notify-approval-result
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: contract/contract_approval
+  do:
+    - notify:
+        if: ${ event.data.result == "approved" || event.data.result == "rejected" }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.initiator] }
+            title: '${ event.data.result == "approved" ? "合同审批通过：" + event.data.record.name : "合同审批被驳回：" + event.data.record.name }'
+            body: '${ event.data.result == "approved" ? "请完成签署后上传签署版扫描件并执行签署生效" : "请查看审批意见修改后重新提交" }'
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: contract
+              id: ${ event.data.record.id }

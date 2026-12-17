@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_warranty
+  title: 保修即将到期
+spec:
+  object: asset
+  type: table
+  table:
+    columns: [code, name, category, custodian, warranty_until, status]
+  filter:
+    and:
+      - {field: status, op: ne, value: scrapped}
+      - {field: warranty_until, op: relative_date, value: 'next_n_days:30'}
+  sort:
+    - {field: warranty_until, dir: asc}

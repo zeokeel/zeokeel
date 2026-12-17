@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: candidate_pipeline
+  title: 候选人管道
+spec:
+  object: candidate
+  type: kanban
+  kanban:
+    groupBy: stage
+    card: [name, requisition, avg_score, source]
+  filter:
+    field: stage
+    op: nin
+    value: [rejected, withdrawn]
+  sort:
+    - {field: updated_at, dir: desc}
+  actions: [screen, invite, make_offer, hire]

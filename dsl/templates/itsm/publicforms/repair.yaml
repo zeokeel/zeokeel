@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: PublicForm
+metadata:
+  name: repair
+  title: 设备报修
+  description: 无需登录的报修页面，可张贴二维码供访客、外包人员或没有账号的同事报修；提交时验证邮箱，处理进度发到该邮箱
+spec:
+  object: ticket
+  fields: [title, location, description, contact_name, contact_phone, reporter_email, attachments]
+  defaults:
+    source: "'portal'"
+    priority: "'p3'"
+  identity:
+    mode: email
+    emailField: reporter_email
+  runAs: system
+  antiSpam:
+    proofOfWork: 16
+    honeypot: true
+    minSeconds: 3
+    perIpPerHour: 10
+    perDay: 500
+  intro: 请写明设备所在位置与故障现象，我们会在 2 个工作小时内响应。
+  submitLabel: 提交报修
+  success: 已收到你的报修，编号 {code}。处理进度会发到你的邮箱。
+  status:
+    fields: [code, title, status, resolution]
+    days: 180

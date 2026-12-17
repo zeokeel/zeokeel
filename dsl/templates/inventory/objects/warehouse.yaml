@@ -1,0 +1,89 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: warehouse
+  title: 仓库
+  titles:
+    en-US: Warehouse
+  description: 存放物品的仓库或库位；入库单、出库单的数量由单据汇总
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [code, name]
+    properties:
+      code:
+        type: string
+        title: 仓库代码
+        minLength: 1
+        maxLength: 20
+      name:
+        type: string
+        title: 仓库名称
+        minLength: 1
+        maxLength: 100
+      location:
+        type: string
+        title: 地址
+        maxLength: 500
+      keeper:
+        type: string
+        format: uuid
+        title: 仓管员
+        x-zeokeel-type: user
+      active:
+        type: boolean
+        title: 启用
+        default: true
+      allow_negative:
+        type: boolean
+        title: 允许负库存
+        description: 开启后出库数量可以超过当前库存（先出后补单的场景）
+        default: false
+      in_count:
+        type: integer
+        title: 已确认入库单
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: stock_ins
+          aggregate: count
+          filter: "has(child.status) && child.status == 'confirmed'"
+      out_count:
+        type: integer
+        title: 已确认出库单
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: stock_outs
+          aggregate: count
+          filter: "has(child.status) && child.status == 'confirmed'"
+      display_name:
+        type: string
+        title: 显示名
+        readOnly: true
+        x-zeokeel-formula: "self.code + ' ' + self.name"
+    x-zeokeel-validations:
+      - rule: "size(self.name) >= 2"
+        message: 仓库名称至少 2 个字
+        fieldPath: .name
+      - rule: "self.code.matches('^[A-Z0-9-]+$')"
+        message: 代码只能包含大写字母、数字和连字符
+        fieldPath: .code
+  relations:
+    stock_ins:
+      object: stock_in
+      field: warehouse
+      title: 入库单
+    stock_outs:
+      object: stock_out
+      field: warehouse
+      title: 出库单
+    balances:
+      object: stock_balance
+      field: warehouse
+      title: 库存余额
+  indexes:
+    - fields: [code]
+      unique: true
+  capabilities:
+    disabled: [aggregate]          # 仓库数量少，不需要聚合；同时使 core 层工具数不超过 30

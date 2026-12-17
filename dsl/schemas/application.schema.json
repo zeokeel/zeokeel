@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "AppBI": {
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "是否生成 app_\u003ckey\u003e_bi 视图（P1）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "AppMCP": {
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": [
+            "off",
+            "readonly",
+            "write_confirm",
+            "write"
+          ],
+          "description": "默认 readonly（第 10.9.3 节）"
+        },
+        "exposure": {
+          "type": "string",
+          "enum": [
+            "full",
+            "progressive"
+          ],
+          "description": "默认 progressive（第 10.9.1 节）"
+        },
+        "approvalDecideConfirm": {
+          "type": "string",
+          "enum": [
+            "human",
+            "none"
+          ],
+          "description": "默认 human"
+        },
+        "defaultRisk": {
+          "$ref": "#/$defs/DefaultRisk"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ApplicationSpec": {
+      "properties": {
+        "defaultLocale": {
+          "type": "string",
+          "enum": [
+            "zh-CN",
+            "en-US"
+          ],
+          "description": "默认 zh-CN"
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA 时区名"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "branding": {
+          "$ref": "#/$defs/Branding",
+          "description": "v2：应用站点外观（第 12.12 节）；全部可选"
+        },
+        "mcp": {
+          "$ref": "#/$defs/AppMCP"
+        },
+        "bi": {
+          "$ref": "#/$defs/AppBI"
+        },
+        "recordHistory": {
+          "$ref": "#/$defs/Toggle"
+        },
+        "retention": {
+          "$ref": "#/$defs/Retention"
+        },
+        "webhooks": {
+          "items": {
+            "$ref": "#/$defs/Webhook"
+          },
+          "type": "array",
+          "description": "P1，第 11.7 节"
+        },
+        "calendar": {
+          "type": "string",
+          "description": "默认工作日历（平台日历名），省略为 default"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "timezone"
+      ]
+    },
+    "Branding": {
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 40,
+          "minLength": 1,
+          "description": "站点标题与浏览器标签名；默认 metadata.title"
+        },
+        "logo": {
+          "type": "string",
+          "maxLength": 70000,
+          "pattern": "^data:image/(png|webp|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}$",
+          "description": "data URI（image/png、image/webp、image/svg+xml），解码后 ≤ 48 KB；只以 \u003cimg\u003e 显示，同时用作 favicon"
+        },
+        "primaryColor": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "主题色；默认设计系统主色 #3358D4"
+        },
+        "navLayout": {
+          "type": "string",
+          "enum": [
+            "sidebar",
+            "top"
+          ],
+          "description": "sidebar（左侧菜单）| top（顶部菜单）",
+          "default": "sidebar"
+        },
+        "home": {
+          "type": "string",
+          "pattern": "^(auto|todo|[a-z][a-z0-9]*(_[a-z0-9]+)*)$",
+          "description": "站点首页：auto（Navigation 第一项）| todo（我的待办）| 本应用的 View 名",
+          "default": "auto"
+        },
+        "density": {
+          "type": "string",
+          "enum": [
+            "comfortable",
+            "compact"
+          ],
+          "description": "comfortable | compact；用户个人偏好优先",
+          "default": "comfortable"
+        },
+        "footer": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "页脚纯文本，不解析链接与 HTML"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "DefaultRisk": {
+      "properties": {
+        "delete": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "bulk": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Retention": {
+      "properties": {
+        "trashDays": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 7,
+          "description": "回收站保留天数，默认 30"
+        },
+        "aliasDays": {
+          "type": "integer",
+          "maximum": 365,
+          "minimum": 0,
+          "description": "改名后旧名作为别名保留的天数，默认 30"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "Toggle": {
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Webhook": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1
+        },
+        "secretRef": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "url",
+        "events",
+        "secretRef"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Application"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ApplicationSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Application（paas.example.com DSL）"
+}

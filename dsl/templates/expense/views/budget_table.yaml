@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: budget_table
+  title: 费用预算
+spec:
+  object: budget
+  type: table
+  table:
+    columns: [department, year, category, amount, used, remaining]
+    quickFilters: [year, category]
+  sort:
+    - {field: year, dir: desc}

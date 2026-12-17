@@ -1,0 +1,73 @@
+/bin/
+/dist/
+/build/
+*.test
+*.out
+coverage.*
+node_modules/
+web/**/dist/
+.turbo/
+.env
+*.local.yaml
+/data/
+
+# 构建产物：根目录的 zeokeel 二进制由 make build 生成到 bin/，根目录副本不入库
+/zeokeel
+
+# Go 构建产物与测试缓存
+*.exe
+*.so
+*.dylib
+__debug_bin*
+
+# 前端构建与测试产物（注意：不要用 web/**/build/ 这类规则，会把源码构建脚本一起忽略；构建脚本在 web/scripts/build/）
+web/**/coverage/
+web/**/.vite/
+test/e2e/playwright/test-results/
+test/e2e/playwright/playwright-report/
+test/e2e/playwright/blob-report/
+internal/web/dist/
+internal/web/mcpapp/*
+!internal/web/mcpapp/.keep
+web/apps/console/public/template-shots/
+
+# 品牌构建期生成物（CMake 调用 tools/brandgen/tools/brandassets 生成）
+internal/brand/branddata.gen.go
+web/packages/brand/src/brand.gen.json
+
+# 运行时与本地环境
+*.log
+tmp/
+scratchpad/
+
+# 编辑器与操作系统
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# 凭据与密钥（任何形式都不得入库）
+*.pem
+*.key
+*.crt
+kek
+*_pw
+*_password
+admin_pw
+
+# Claude 会话状态（含 sessionId / machineHash，不入库）
+.claude/scheduled_tasks.lock
+# pnpm 本地存储（make web-build 时生成）
+.pnpm-store/
+
+# 沙箱基础镜像产物（deploy/rootfs/build-rootfs.sh 输出，数百 MB，不入库）
+deploy/rootfs/rootfs.tar*
+
+# 备份、评测输出与报告（含数据库转储 / 角色口令摘要 / 凭据，不得入库）
+/backups/
+backups/
+deploy/compose/backups/
+deploy/compose/secrets/
+aieval-out/
+/reports/
+reports/

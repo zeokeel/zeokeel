@@ -1,0 +1,47 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_expiring
+  title: 合同到期提醒
+  description: 每周一上午 9 点，提醒承办人未来 30 天内到期的履约中合同（到期前 30 天起每周提醒），以便续签或结项
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: contract
+    name: remind-expiring
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1'
+  do:
+    - findExpiring:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: contract.contract.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: active}
+                - {field: end_date, op: relative_date, value: 'next_n_days:30'}
+            fields: [id, code, name, end_date, owner_id]
+            limit: 200
+        export:
+          as: '${ {"expiring": output.items} }'
+    - remind:
+        for:
+          each: item
+          in: ${ context.expiring }
+        do:
+          - send:
+              if: ${ has(task.item.owner_id) }
+              call: zeokeel:1.0.0@default
+              with:
+                capability: platform.notification.send
+                args:
+                  toUsers: ${ [task.item.owner_id] }
+                  title: ${ "合同即将到期：" + task.item.name + "（" + string(task.item.end_date) + "）" }
+                  link:
+                    app: ${ workflow.definition.document.namespace }
+                    object: contract
+                    id: ${ task.item.id }

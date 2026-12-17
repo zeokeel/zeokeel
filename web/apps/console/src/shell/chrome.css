@@ -1,0 +1,322 @@
+/* 两套外壳共用的顶栏与侧栏部件（ADR-351～353）：只用 --zk-* 变量，明暗主题自动切换。 */
+
+/* 侧栏品牌区：与顶栏同高，Logo + 收起按钮 */
+.zk-chrome-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zk-space-2);
+  height: 56px;
+  padding: 0 var(--zk-space-2) 0 var(--zk-space-4);
+}
+.zk-chrome-brand[data-collapsed="true"] {
+  justify-content: center;
+  padding: 0;
+}
+.zk-chrome-icon-btn.ant-btn {
+  color: var(--zk-color-text-tertiary);
+}
+.zk-chrome-icon-btn.ant-btn:hover {
+  color: var(--zk-color-text);
+}
+
+/* 侧栏顶部的主操作（新对话 / 新建应用）：同一位置、同一样子 */
+.zk-chrome-primary {
+  flex: none;
+  padding: var(--zk-space-1) var(--zk-space-3) var(--zk-space-3);
+}
+.zk-chrome-primary .ant-btn {
+  justify-content: flex-start;
+  font-weight: var(--zk-font-weight-medium);
+}
+.zk-chrome-primary[data-collapsed="true"] {
+  padding-inline: var(--zk-space-2);
+}
+.zk-chrome-primary[data-collapsed="true"] .ant-btn {
+  justify-content: center;
+}
+
+/* 顶栏右侧 */
+.zk-chrome-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+}
+
+/* 弹层（任务中心） */
+.zk-chrome-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--zk-space-2);
+  border-bottom: 1px solid var(--zk-color-split);
+}
+.zk-chrome-pop-link {
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+  text-decoration: none;
+}
+.zk-chrome-pop-link:hover {
+  color: var(--zk-color-primary);
+}
+.zk-chrome-empty {
+  padding: var(--zk-space-6) var(--zk-space-2);
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  text-align: center;
+}
+.zk-chrome-task-group + .zk-chrome-task-group {
+  margin-top: var(--zk-space-2);
+}
+.zk-chrome-task-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  margin: 0;
+  padding: var(--zk-space-2) var(--zk-space-2) var(--zk-space-1);
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  font-weight: var(--zk-font-weight-medium);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-chrome-task-n {
+  font-variant-numeric: tabular-nums;
+}
+.zk-chrome-task {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--zk-space-2);
+  padding: var(--zk-space-2);
+  border-radius: var(--zk-radius-control);
+  color: var(--zk-color-text);
+  text-decoration: none;
+  transition: background 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-chrome-task:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-chrome-task:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: -2px;
+}
+.zk-chrome-task-icon {
+  flex: none;
+  width: 16px;
+  margin-top: 3px;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-base);
+}
+.zk-chrome-task-icon[data-state="running"],
+.zk-chrome-task-icon[data-state="queued"] {
+  color: var(--zk-color-primary);
+}
+.zk-chrome-task-icon[data-state="waiting_user"],
+.zk-chrome-task-icon[data-state="waiting_approval"],
+.zk-chrome-task-icon[data-state="blocked"] {
+  color: var(--zk-color-warning);
+}
+.zk-chrome-task-icon[data-state="failed"] {
+  color: var(--zk-color-error);
+}
+.zk-chrome-task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zk-chrome-task-goal {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-chrome-task-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+}
+.zk-chrome-notify {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-3);
+  margin-top: var(--zk-space-1);
+  padding: var(--zk-space-3) var(--zk-space-2) var(--zk-space-1);
+  border-top: 1px solid var(--zk-color-split);
+}
+.zk-chrome-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* 统一外壳（ADR-424）：全站一套左侧栏，没有顶部 header */
+.zk-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--zk-color-bg-layout);
+}
+.zk-shell[data-full="true"] {
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--zk-color-bg-container);
+}
+.zk-chrome-brand-main {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-width: 0;
+}
+/* 侧栏底色画在随内容拉伸的外层：长页面（整页截图）侧栏背景到底，不露白 */
+.zk-shell-rail {
+  align-self: stretch;
+  flex: none;
+  background: var(--zk-color-bg-sider);
+  border-right: 1px solid var(--zk-color-split);
+}
+.zk-shell-sider {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* 实底默认（玻璃开启时由 glassCss 覆盖为半透明；减少透明度时 sider 自身也要不透明） */
+  background: var(--zk-color-bg-sider);
+}
+.zk-shell-search {
+  flex: none;
+  padding: 0 var(--zk-space-3) var(--zk-space-2);
+}
+.zk-shell-drawer .zk-shell-search {
+  padding-top: var(--zk-space-3);
+}
+.zk-shell-nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.zk-shell-back.zk-nav-back {
+  margin: var(--zk-space-1) var(--zk-space-3) var(--zk-space-2);
+}
+.zk-shell-dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  padding: var(--zk-space-2);
+  border-top: 1px solid var(--zk-color-split);
+}
+.zk-shell-dock .zk-user-button {
+  flex: 1;
+  min-width: 0;
+}
+.zk-shell-dock .zk-user-name {
+  /* 侧栏底部总有空间放姓名：窄屏也显示（全局规则在 < 768 时隐藏顶栏里的姓名） */
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.zk-shell-dock-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--zk-radius-control);
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-md);
+}
+.zk-shell-dock-icon:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-shell-dock-icon[aria-current="page"] {
+  color: var(--zk-color-primary);
+}
+.zk-shell-dock-icon:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+.zk-shell-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.zk-shell[data-full="true"] .zk-shell-col {
+  min-height: 0;
+}
+/* 页面工具条：对话页的连接器与 "本对话"；侧栏收起或窄屏时左侧是 "展开侧栏" 与 Logo（不是顶栏，没有头像与铃铛） */
+.zk-shell-pagebar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-height: 48px;
+  padding-inline: var(--zk-space-3);
+  background: var(--zk-color-bg-container);
+}
+.zk-shell[data-full="false"] .zk-shell-pagebar {
+  border-bottom: 1px solid var(--zk-color-split);
+}
+.zk-shell-pagebar-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--zk-space-1);
+}
+.zk-shell-main-full {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.zk-shell-nav-title {
+  padding: var(--zk-space-1) var(--zk-space-5) var(--zk-space-1);
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+/* 业务应用在统一外壳内：侧栏中部的应用标识与操作（ADR-424） */
+.zk-site-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  padding: 0 var(--zk-space-2) var(--zk-space-1) var(--zk-space-4);
+}
+.zk-site-head-link {
+  flex: 1;
+  min-height: 32px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  color: inherit;
+}
+.zk-shell-drawer-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

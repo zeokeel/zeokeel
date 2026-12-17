@@ -1,0 +1,15 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 删除索引 ix_t9q2w7e410_t9q2w7e420
+  2. [低] 删除索引 ux_t9q2w7e410_t9q2w7e421
+
+步骤：
+  [online（不持有长时间锁）]
+    #1 drop_index opportunity
+      DROP INDEX CONCURRENTLY IF EXISTS "app_crm"."ix_t9q2w7e410_t9q2w7e420"
+    #2 drop_index opportunity
+      DROP INDEX CONCURRENTLY IF EXISTS "app_crm"."ux_t9q2w7e410_t9q2w7e421"
+  [switch（切换并发布），事务 1]
+    #3 publish：写入物理快照、发布 DSL 版本、通知各实例

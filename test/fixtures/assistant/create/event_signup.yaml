@@ -1,0 +1,8 @@
+name: create_event_signup
+request: 活动报名管理：市场部发布活动，客户在线报名，名额满了自动截止，活动前一天提醒，活动后统计签到率。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

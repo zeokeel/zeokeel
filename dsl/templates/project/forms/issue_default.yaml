@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: issue_default
+  title: 问题表单
+spec:
+  object: issue
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/title"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/project"}
+          - {type: Control, scope: "#/properties/task"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/kind"}
+          - {type: Control, scope: "#/properties/severity"}
+          - {type: Control, scope: "#/properties/assignee"}
+          - {type: Control, scope: "#/properties/due_date"}
+      - {type: Control, scope: "#/properties/description"}
+      - {type: Control, scope: "#/properties/resolution"}

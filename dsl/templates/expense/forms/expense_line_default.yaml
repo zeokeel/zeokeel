@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: expense_line_default
+  title: 费用明细表单
+spec:
+  object: expense_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/claim"}
+      - {type: Control, scope: "#/properties/summary"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/category"}
+          - {type: Control, scope: "#/properties/occurred_on"}
+          - {type: Control, scope: "#/properties/city"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/amount"}
+          - {type: Control, scope: "#/properties/tax_rate"}
+          - {type: Control, scope: "#/properties/tax_amount"}
+      - {type: Control, scope: "#/properties/invoice_no"}
+      - {type: Control, scope: "#/properties/invoices"}

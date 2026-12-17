@@ -1,0 +1,44 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visit_stats
+  title: 访客量统计
+spec:
+  object: check_in
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 今日到访
+        aggregate:
+          filter: {field: checkin_at, op: relative_date, value: today}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 本月到访
+        aggregate:
+          filter: {field: checkin_at, op: relative_date, value: this_month}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 平均停留（分钟）
+        aggregate:
+          filter: {field: status, op: eq, value: out}
+          metrics:
+            - {fn: avg, field: stay_minutes, as: minutes}
+      - type: line
+        title: 近 30 天每日到访
+        aggregate:
+          filter: {field: checkin_at, op: relative_date, value: 'last_n_days:30'}
+          groupBy:
+            - {field: checkin_at, trunc: day}
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: checkin_at, dir: asc}
+      - type: pie
+        title: 入口分布
+        aggregate:
+          groupBy: [gate]
+          metrics:
+            - {fn: count, as: n}

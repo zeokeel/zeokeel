@@ -1,0 +1,24 @@
+# 申请明细示例
+- {_id: "rl1", request: "@req1", item_name: "A4 复印纸", spec_model: "70g 500 张/包", quantity: 80, unit: "box", unit_price: "22.50"}
+- {_id: "rl2", request: "@req1", item_name: "中性笔", spec_model: "0.5mm 黑色", quantity: 50, unit: "box", unit_price: "18.00"}
+- {_id: "rl3", request: "@req1", item_name: "文件夹", spec_model: "A4 双夹", quantity: 100, unit: "pcs", unit_price: "6.80"}
+- {_id: "rl4", request: "@req2", item_name: "笔记本电脑", spec_model: "ThinkPad T14 i7/32G/1T", quantity: 8, unit: "set", unit_price: "7299.00"}
+- {_id: "rl5", request: "@req2", item_name: "扩展坞", spec_model: "USB-C 多口", quantity: 8, unit: "pcs", unit_price: "399.00"}
+- {_id: "rl6", request: "@req3", item_name: "冷轧钢板", spec_model: "SPCC 1.0mm", quantity: 20000, unit: "kg", unit_price: "5.60"}
+- {_id: "rl7", request: "@req3", item_name: "镀锌钢管", spec_model: "DN25", quantity: 800, unit: "m", unit_price: "18.50"}
+- {_id: "rl8", request: "@req4", item_name: "瓦楞纸箱", spec_model: "五层 60×40×40", quantity: 2000, unit: "pcs", unit_price: "3.20"}
+- {_id: "rl9", request: "@req4", item_name: "缠绕膜", spec_model: "50cm", quantity: 50, unit: "pcs", unit_price: "32.00"}
+- {_id: "rl10", request: "@req5", item_name: "整车物流服务", spec_model: "华东区月度", quantity: 12, unit: "service", unit_price: "3500.00"}
+- {_id: "rl11", request: "@req6", item_name: "财务系统实施", spec_model: "总账与报表模块", quantity: 1, unit: "service", unit_price: "168000.00"}
+- {_id: "rl12", request: "@req6", item_name: "数据迁移服务", spec_model: "历史三年账务", quantity: 1, unit: "service", unit_price: "22000.00"}
+- {_id: "rl13", request: "@req7", item_name: "保洁外包服务", spec_model: "办公区 2000㎡ 年度", quantity: 12, unit: "service", unit_price: "2400.00"}
+- {_id: "rl14", request: "@req8", item_name: "会议显示屏", spec_model: "86 寸触控一体机", quantity: 2, unit: "set", unit_price: "11800.00"}
+- {_id: "rl15", request: "@req8", item_name: "无线投屏器", spec_model: "四路", quantity: 2, unit: "pcs", unit_price: "680.00"}
+- {_id: "rl16", request: "@req9", item_name: "铝型材样品", spec_model: "6063-T5 多规格", quantity: 50, unit: "kg", unit_price: "42.00"}
+- {_id: "rl17", request: "@req9", item_name: "表面处理", spec_model: "阳极氧化", quantity: 1, unit: "service", unit_price: "1200.00"}
+- {_id: "rl18", request: "@req10", item_name: "便利贴", spec_model: "76×76 黄色", quantity: 40, unit: "pcs", unit_price: "4.50"}
+- {_id: "rl19", request: "@req10", item_name: "订书机", spec_model: "标准型", quantity: 10, unit: "pcs", unit_price: "25.00"}
+- {_id: "rl20", request: "@req10", item_name: "白板笔", spec_model: "黑红蓝", quantity: 30, unit: "box", unit_price: "16.00"}
+- {_id: "rl21", request: "@req11", item_name: "机架服务器", spec_model: "2U 双路 256G", quantity: 2, unit: "set", unit_price: "36000.00"}
+- {_id: "rl22", request: "@req11", item_name: "SSD 硬盘", spec_model: "3.84T 企业级", quantity: 4, unit: "pcs", unit_price: "2600.00"}
+- {_id: "rl23", request: "@req12", item_name: "展会物料快递", spec_model: "标准快递", quantity: 30, unit: "pcs", unit_price: "45.00"}

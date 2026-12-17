@@ -1,0 +1,10 @@
+ZeoKeel {{ .Chart.AppVersion }} 已部署为 {{ include "zeokeel.fullname" . }}（{{ .Values.replicaCount }} 个副本）。
+
+1. 首次安装前必须已执行 zeokeel init（第 15.3.2 节），并把生成的密码写入 Secret {{ .Values.existingSecret }}。
+2. 检查环境：
+   kubectl exec deploy/{{ include "zeokeel.fullname" . }} -- /app/zeokeel doctor --config /etc/zeokeel/zeokeel.yaml
+3. 对外地址：{{ .Values.config.server.public_url }}
+{{- if not .Values.ingress.enabled }}
+   未启用 Ingress：kubectl port-forward svc/{{ include "zeokeel.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+4. 升级：先备份数据库与附件，再 helm upgrade；{{ if .Values.upgradeJob.enabled }}pre-upgrade Job 会执行 zeokeel upgrade。{{ else }}需手动执行 zeokeel upgrade。{{ end }}

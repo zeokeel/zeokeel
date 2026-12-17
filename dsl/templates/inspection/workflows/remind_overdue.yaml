@@ -1,0 +1,55 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_overdue
+  title: 整改逾期提醒
+  description: 每个工作日上午 9 点，提醒整改人已到期仍未提交复核的整改单，并向质量主管汇总
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inspection
+    name: remind-overdue
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findOverdue:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inspection.nonconformance.query
+          args:
+            filter:
+              and:
+                - {field: status, op: in, value: [open, rectifying]}
+                - {field: due_date, op: relative_date, value: 'last_n_days:90'}
+            fields: [id, code, title, rectifier]
+            limit: 200
+        export:
+          as: '${ {"overdue": output.items} }'
+    - remind:
+        for:
+          each: item
+          in: ${ context.overdue }
+        do:
+          - send:
+              if: ${ has(task.item.rectifier) }
+              call: zeokeel:1.0.0@default
+              with:
+                capability: platform.notification.send
+                args:
+                  toUsers: ${ [task.item.rectifier] }
+                  title: ${ "整改已到期：" + task.item.code + " " + task.item.title }
+                  link:
+                    app: ${ workflow.definition.document.namespace }
+                    object: nonconformance
+                    id: ${ task.item.id }
+    - summary:
+        if: ${ size(context.overdue) > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inspection/quality_manager
+            title: ${ "当前有 " + string(size(context.overdue)) + " 张整改单已到期未完成" }

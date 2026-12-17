@@ -1,0 +1,12 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6F7F9"/><stop offset="1" stop-color="#F0F2F5"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DAE0EA"/><stop offset="1" stop-color="#F1F3F6"/></linearGradient>
+<linearGradient id="q" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2E6ED"/><stop offset="1" stop-color="#F4F5F7"/></linearGradient>
+<linearGradient id="t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#D5DCE6" stop-opacity=".7"/><stop offset="1" stop-color="#EEF0F4" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#b)"/>
+<circle cx="1210" cy="300" r="330" fill="url(#c)"/>
+<rect x="-120" y="560" width="620" height="620" rx="64" transform="rotate(-18 190 870)" fill="url(#q)"/>
+<path d="M760 1000 L1600 520 V1000Z" fill="url(#t)"/>
+</svg>

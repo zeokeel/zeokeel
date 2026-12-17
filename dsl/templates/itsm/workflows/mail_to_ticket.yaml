@@ -1,0 +1,69 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: mail_to_ticket
+  title: 邮件转工单
+  description: 服务台邮箱收到邮件后建工单（来源为邮件，记录发件人邮箱）；如果是对已有工单邮件的回复，则在原工单下追加一条处理记录
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: itsm
+    name: mail-to-ticket
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.inbound.received
+          subject: itsm/mail_in
+  do:
+    - checkReply:
+        switch:
+          - isReply:
+              when: ${ has(event.data.request.email.inReplyTo) }
+              then: findTicket
+          - other:
+              then: create
+    - findTicket:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket.query
+          args:
+            filter:
+              field: mail_message_id
+              op: eq
+              value: ${ event.data.request.email.inReplyTo }
+            fields: [id]
+            limit: 1
+        export:
+          as: '${ {"found": output.items} }'
+    - route:
+        switch:
+          - found:
+              when: ${ size(context.found) > 0 }
+              then: addActivity
+          - other:
+              then: create
+    - create:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket.create
+          args:
+            title: '${ event.data.request.email.subject != "" ? event.data.request.email.subject : "（无主题邮件）" }'
+            description: ${ event.data.request.email.text }
+            contact_name: ${ event.data.request.email.from.name }
+            reporter_email: ${ event.data.request.email.from.address }
+            source: email
+            mail_message_id: ${ event.data.request.email.messageId }
+        then: end
+    - addActivity:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket_activity.create
+          args:
+            ticket: ${ context.found[0].id }
+            kind: note
+            summary: 收到请求人的邮件回复
+            detail: ${ event.data.request.email.text }

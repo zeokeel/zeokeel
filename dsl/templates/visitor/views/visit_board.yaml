@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visit_board
+  title: 来访进度
+spec:
+  object: visit
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, visitor, host, expected_at]
+  filter:
+    field: expected_at
+    op: relative_date
+    value: today
+  sort:
+    - {field: expected_at, dir: asc}
+  actions: [confirm, arrive, leave]

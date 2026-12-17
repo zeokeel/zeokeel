@@ -1,0 +1,466 @@
+package dsl
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+
+	"github.com/zeokeel/zeokeel/internal/schema/naming"
+)
+
+// Options 是校验参数。
+type Options struct {
+	// APIGroup 是本部署的 API 组名；为空时接受任意合法组名（zeokeel dsl validate 离线校验），
+	// 但同一份输入中的全部资源必须使用同一个组名。
+	APIGroup string
+	// AppKey 是应用 key；为空时取 Application.metadata.name。
+	AppKey string
+	// Features 是支持的功能集合；nil 时为 FeaturesM1。
+	Features *Features
+	// RequireIDs 为 true 时要求全部稳定 ID 已存在（保存草稿时平台先执行 AssignIDs，之后每个资源都必须有 id）。
+	RequireIDs bool
+	// PreviousIDs 是当前版本中各资源的稳定 ID，键为 "<kind>/<name>"；同一资源的 id 与之不一致时校验失败。
+	PreviousIDs map[string]string
+	// NameHolds 是仍被占用的物理名（回收站、别名保留期、同一次迁移中释放），用于第 6.5 节第 3 条。
+	NameHolds []naming.NameHold
+	// Now 是判断占用是否过期的当前时间；零值时取 time.Now()。
+	Now time.Time
+	// Expr 检查 CEL 表达式（第 6 步）；nil 时只做本地检查并给出一条警告。
+	Expr ExprChecker
+	// Apps 检查跨应用引用的目标应用与对象是否存在（P1）；nil 时跳过该检查。
+	Apps AppLookup
+	// Capabilities 查询本应用以外的能力（流程 call: zeokeel 的检查，第 5.16 节第 5 步）；nil 时跳过对其他能力的
+	// 存在性、暴露与幂等检查（本应用的能力由 DSL 自身推出，run-as: system 的应用边界始终检查）。
+	Capabilities CapabilityCatalog
+	// Calendars 查询平台工作日历是否存在（Application.spec.calendar 与对象 sla 的 calendar，ADR-090）；nil 时跳过。
+	Calendars CalendarLookup
+}
+
+// CapabilityInfo 是流程调用检查所需的能力属性（第 10.1.1 节）。
+type CapabilityInfo struct {
+	Kind       string // query | mutation | job
+	Idempotent bool
+	MCP        bool // Expose.MCP（Tier = hidden 的能力为 false）
+}
+
+// CapabilityCatalog 按当前注册表快照查询能力（由 registry 或 cmd/zeokeel 适配实现）。
+type CapabilityCatalog interface {
+	CapabilityInfo(id string) (CapabilityInfo, bool)
+}
+
+// AppLookup 查询其他应用（跨应用引用，第 5.5.3 节）。
+type AppLookup interface {
+	ObjectExists(app, object string) bool
+}
+
+// App 是一份完整的应用 DSL（第 2 步之后的类型化结果）。各列表按输入顺序排列。
+type App struct {
+	Key         string
+	Application *Application
+	Objects     []*Object
+	Roles       []*Role
+	Workflows   []*Workflow
+	Approvals   []*Approval
+	Actions     []*Action
+	Scripts     []*Script
+	Forms       []*Form
+	Views       []*View
+	Navigation  *Navigation
+	Prompts     []*Prompt
+	Connectors  []*Connector
+	Postings    []*Posting
+	Conversions []*Conversion
+	// 集成与输出（ADR-081、086、087）。
+	Inbounds       []*Inbound
+	PublicForms    []*PublicForm
+	PrintTemplates []*PrintTemplate
+
+	docs  map[Resource]*Document
+	group string
+}
+
+// Object 返回名为 name 的对象；不存在时返回 nil。
+func (a *App) Object(name string) *Object {
+	for _, o := range a.Objects {
+		if o.Metadata.Name == name {
+			return o
+		}
+	}
+	return nil
+}
+
+// Role 返回名为 name 的角色。
+func (a *App) Role(name string) *Role {
+	for _, r := range a.Roles {
+		if r.Metadata.Name == name {
+			return r
+		}
+	}
+	return nil
+}
+
+// ObjectActions 返回对象 obj 的对象级 Action。
+func (a *App) ObjectActions(obj string) []*Action {
+	var out []*Action
+	for _, ac := range a.Actions {
+		if ac.Spec.Object == obj {
+			out = append(out, ac)
+		}
+	}
+	return out
+}
+
+// AppActions 返回应用级 Action。
+func (a *App) AppActions() []*Action { return a.ObjectActions("") }
+
+// Doc 返回资源对应的文档。
+func (a *App) Doc(r Resource) *Document { return a.docs[r] }
+
+// Resources 返回全部资源（输入顺序）。
+func (a *App) Resources() []Resource {
+	var out []Resource
+	add := func(r Resource) { out = append(out, r) }
+	if a.Application != nil {
+		add(a.Application)
+	}
+	for _, x := range a.Objects {
+		add(x)
+	}
+	for _, x := range a.Roles {
+		add(x)
+	}
+	for _, x := range a.Workflows {
+		add(x)
+	}
+	for _, x := range a.Approvals {
+		add(x)
+	}
+	for _, x := range a.Actions {
+		add(x)
+	}
+	for _, x := range a.Scripts {
+		add(x)
+	}
+	for _, x := range a.Forms {
+		add(x)
+	}
+	for _, x := range a.Views {
+		add(x)
+	}
+	if a.Navigation != nil {
+		add(a.Navigation)
+	}
+	for _, x := range a.Prompts {
+		add(x)
+	}
+	for _, x := range a.Connectors {
+		add(x)
+	}
+	for _, x := range a.Postings {
+		add(x)
+	}
+	for _, x := range a.Conversions {
+		add(x)
+	}
+	for _, x := range a.Inbounds {
+		add(x)
+	}
+	for _, x := range a.PublicForms {
+		add(x)
+	}
+	for _, x := range a.PrintTemplates {
+		add(x)
+	}
+	return out
+}
+
+// Result 是一次校验的结果。
+type Result struct {
+	Docs        []*Document
+	App         *App // 第 2 步通过后才有
+	Diagnostics Diagnostics
+	LastStep    int // 执行到的最后一步
+}
+
+// OK 报告是否没有错误。
+func (r *Result) OK() bool { return !r.Diagnostics.HasErrors() }
+
+// ValidateSource 解析并校验整份 DSL（第 5.16 节第 1–6 步）。某一步出现错误时返回该步及之前的全部诊断，
+// 不再执行后续步骤（后续步骤依赖前面的结构）。警告不阻止后续步骤。
+// 第 7 步（依赖分析）与第 8 步（迁移计划）不在本函数中。
+func ValidateSource(src []byte, opts Options) *Result {
+	docs, ds := Parse(src)
+	return ValidateDocuments(docs, ds, opts)
+}
+
+// ValidateDocuments 校验已解析的文档；parseDiags 为 Parse 返回的诊断。
+func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *Result {
+	if opts.Features == nil {
+		opts.Features = FeaturesM1
+	}
+	if opts.Now.IsZero() {
+		opts.Now = time.Now()
+	}
+	v := &validator{opts: opts, feat: opts.Features, docs: docs}
+	v.ds = append(v.ds, parseDiags...)
+	res := &Result{Docs: docs}
+	steps := []func(){v.step1, v.step2, v.step3, v.step4, v.step5, v.step6, v.step7}
+	for i, step := range steps {
+		if i > 0 && v.ds.HasErrors() {
+			break
+		}
+		step()
+		res.LastStep = i + 1
+	}
+	if res.LastStep >= 2 && v.app != nil {
+		res.App = v.app
+	}
+	v.ds.Sort()
+	res.Diagnostics = v.ds
+	return res
+}
+
+type validator struct {
+	opts  Options
+	feat  *Features
+	docs  []*Document
+	app   *App
+	ds    Diagnostics
+	group string
+	step  int
+}
+
+// report 追加一条诊断。doc 可为 nil。
+func (v *validator) report(sev Severity, code string, doc *Document, ptr string, format string, args ...any) {
+	d := Diagnostic{Severity: sev, Step: v.step, Code: code, Doc: -1, Path: ptr, Message: fmt.Sprintf(format, args...)}
+	if doc != nil {
+		d.Doc, d.Kind, d.Name = doc.Index, doc.Kind(), doc.Name()
+		p := doc.Pos(ptr)
+		d.Line, d.Column = p.Line, p.Column
+	}
+	v.ds = append(v.ds, d)
+}
+
+func (v *validator) errorf(code string, doc *Document, ptr string, format string, args ...any) {
+	v.report(SeverityError, code, doc, ptr, format, args...)
+}
+
+func (v *validator) warnf(code string, doc *Document, ptr string, format string, args ...any) {
+	v.report(SeverityWarning, code, doc, ptr, format, args...)
+}
+
+// res 返回资源 r 的文档。
+func (v *validator) doc(r Resource) *Document { return v.app.docs[r] }
+
+// unsupportedf 在功能 key 尚未支持时报错并返回 true。
+func (v *validator) unsupported(key string, doc *Document, ptr string) bool {
+	if m := v.feat.unsupported(key); m != "" {
+		v.errorf(CodeUnsupported, doc, ptr, "%s 尚未支持（计划于 %s）", key, m)
+		return true
+	}
+	return false
+}
+
+// step1：apiVersion 的组名与版本（语法错误已由 Parse 给出）。
+func (v *validator) step1() {
+	v.step = 1
+	for _, d := range v.docs {
+		av := d.APIVersion()
+		g, ver, ok := ParseAPIVersion(av)
+		if !ok || naming.CheckAPIGroup(g) != nil {
+			v.errorf(CodeAPIVersion, d, "/apiVersion", "apiVersion %q 格式非法，应为 <api-group>/<版本>，例如 %s", av, APIVersion(ExampleAPIGroup, VersionV1))
+			continue
+		}
+		switch {
+		case v.opts.APIGroup != "" && g != v.opts.APIGroup:
+			v.errorf(CodeAPIVersion, d, "/apiVersion", "apiVersion 的组名 %q 与本部署的组名 %q 不一致", g, v.opts.APIGroup)
+		case v.opts.APIGroup == "" && v.group != "" && g != v.group:
+			v.errorf(CodeAPIVersion, d, "/apiVersion", "同一份 DSL 中的组名不一致：%q 与 %q", g, v.group)
+		}
+		if v.group == "" {
+			v.group = g
+		}
+		if !contains(SupportedVersions, ver) {
+			v.errorf(CodeAPIVersion, d, "/apiVersion", "不支持的 DSL 版本 %q，支持：%s", ver, strings.Join(SupportedVersions, "、"))
+		}
+	}
+	if v.opts.APIGroup != "" {
+		v.group = v.opts.APIGroup
+	}
+}
+
+// step2：按 kind 的 JSON Schema 校验结构，并组装 App。
+func (v *validator) step2() {
+	v.step = 2
+	if v.group == "" {
+		v.group = ExampleAPIGroup
+	}
+	vals, err := kindValidators(v.group)
+	if err != nil {
+		v.errorf(CodeStructure, nil, "", "内部错误：%v", err)
+		return
+	}
+	for _, d := range v.docs {
+		k := d.Kind()
+		if _, ok := d.Value.(map[string]any); !ok {
+			v.errorf(CodeStructure, d, "", "资源必须是映射（apiVersion、kind、metadata、spec）")
+			continue
+		}
+		if !k.Known() {
+			v.errorf(CodeStructure, d, "/kind", "未知的 kind %q", k)
+			continue
+		}
+		if !v.feat.Kinds[k] {
+			v.errorf(CodeUnsupported, d, "/kind", "kind %s 尚未支持", k)
+			continue
+		}
+		v.checkDeprecated(d)
+		if err := vals[k].Validate(d.Value); err != nil {
+			for _, ve := range leafErrors(err) {
+				ptr := pointerOf(ve.InstanceLocation)
+				msg := translate(ve)
+				if k, ok := ve.ErrorKind.(*kind.AdditionalProperties); ok {
+					props := v.withoutDeprecated(d, ptr, k.Properties)
+					if len(props) == 0 {
+						continue
+					}
+					msg = "不允许的键 " + quoteList(props)
+				}
+				v.errorf(CodeStructure, d, ptr, "%s", msg)
+			}
+			continue
+		}
+		if d.Resource == nil {
+			msg := "结构不符"
+			if d.DecodeErr != nil {
+				msg += "：" + d.DecodeErr.Error()
+			}
+			v.errorf(CodeStructure, d, "", "%s", msg)
+		}
+	}
+	if v.ds.HasErrors() {
+		return
+	}
+	v.app = buildApp(v.docs, v.opts.AppKey)
+	v.app.group = v.group
+	if v.app.Application == nil {
+		v.errorf(CodeStructure, nil, "", "缺少 Application 资源")
+	}
+	if v.app.Key == "" && v.app.Application != nil {
+		v.app.Key = v.app.Application.Metadata.Name
+	}
+	if v.app.Application != nil {
+		v.checkBrandingStructure(v.app.Application)
+	}
+}
+
+// deprecated 是已废弃的键：路径 → 提示（第 5.16 节第 2 步）。
+var deprecated = map[Kind]map[string]string{
+	KindApplication: {"/spec/mcp/enabled": "Application.spec.mcp.enabled 已废弃，请改用 mcp.stage（stage: off 即关闭应用的 MCP 端点）"},
+	KindObject:      {"/spec/mcp/hidden": "Object.spec.mcp.hidden 已废弃：不生成能力请用 capabilities.disabled；只在界面可用请用 mcp.tier: hidden"},
+}
+
+func (v *validator) checkDeprecated(d *Document) {
+	for ptr, msg := range deprecated[d.Kind()] {
+		if lookup(d.Value, ptr) != nil {
+			v.errorf(CodeDeprecated, d, ptr, "%s", msg)
+		}
+	}
+}
+
+// withoutDeprecated 从 "不允许的键" 中去掉已单独报错的废弃键。
+func (v *validator) withoutDeprecated(d *Document, ptr string, props []string) []string {
+	var out []string
+	for _, p := range props {
+		if _, ok := deprecated[d.Kind()][ptr+"/"+escapePtr(p)]; !ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// lookup 按 JSON Pointer 取通用值中的节点；不存在时返回 nil。
+func lookup(v any, ptr string) any {
+	if ptr == "" {
+		return v
+	}
+	for _, seg := range strings.Split(ptr[1:], "/") {
+		seg = strings.ReplaceAll(strings.ReplaceAll(seg, "~1", "/"), "~0", "~")
+		switch x := v.(type) {
+		case map[string]any:
+			var ok bool
+			if v, ok = x[seg]; !ok {
+				return nil
+			}
+		case []any:
+			var i int
+			if _, err := fmt.Sscanf(seg, "%d", &i); err != nil || i < 0 || i >= len(x) {
+				return nil
+			}
+			v = x[i]
+		default:
+			return nil
+		}
+	}
+	return v
+}
+
+func buildApp(docs []*Document, key string) *App {
+	a := &App{Key: key, docs: map[Resource]*Document{}}
+	for _, d := range docs {
+		r := d.Resource
+		a.docs[r] = d
+		switch x := r.(type) {
+		case *Application:
+			if a.Application == nil {
+				a.Application = x
+			}
+		case *Object:
+			a.Objects = append(a.Objects, x)
+		case *Role:
+			a.Roles = append(a.Roles, x)
+		case *Workflow:
+			a.Workflows = append(a.Workflows, x)
+		case *Approval:
+			a.Approvals = append(a.Approvals, x)
+		case *Action:
+			a.Actions = append(a.Actions, x)
+		case *Script:
+			a.Scripts = append(a.Scripts, x)
+		case *Form:
+			a.Forms = append(a.Forms, x)
+		case *View:
+			a.Views = append(a.Views, x)
+		case *Navigation:
+			if a.Navigation == nil {
+				a.Navigation = x
+			}
+		case *Prompt:
+			a.Prompts = append(a.Prompts, x)
+		case *Connector:
+			a.Connectors = append(a.Connectors, x)
+		case *Posting:
+			a.Postings = append(a.Postings, x)
+		case *Conversion:
+			a.Conversions = append(a.Conversions, x)
+		case *Inbound:
+			a.Inbounds = append(a.Inbounds, x)
+		case *PublicForm:
+			a.PublicForms = append(a.PublicForms, x)
+		case *PrintTemplate:
+			a.PrintTemplates = append(a.PrintTemplates, x)
+		}
+	}
+	return a
+}
+
+func contains[T comparable](xs []T, x T) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}

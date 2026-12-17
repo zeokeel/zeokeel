@@ -1,0 +1,134 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: visit
+  title: 访客预约
+  titles:
+    en-US: Visit
+  description: 一次来访预约。流程：已预约 → 被访人确认 → 到访签到 → 离开；员工为自己的访客预约时无需确认，前台或同事代约时由被访人确认
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [visitor, host, expected_at, purpose]
+    properties:
+      code:
+        type: string
+        title: 预约号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: FK-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      visitor:
+        type: string
+        format: uuid
+        title: 访客
+        x-zeokeel-ref:
+          object: visitor
+          onDelete: restrict
+      host:
+        type: string
+        format: uuid
+        title: 被访人
+        x-zeokeel-type: user
+        default: $me
+      expected_at:
+        type: string
+        format: date-time
+        title: 预计到达
+      expected_end:
+        type: string
+        format: date-time
+        title: 预计离开
+      purpose:
+        type: string
+        title: 来访事由
+        oneOf:
+          - {const: business, title: 商务洽谈}
+          - {const: interview, title: 面试}
+          - {const: delivery, title: 送货}
+          - {const: maintenance, title: 维修服务}
+          - {const: audit, title: 审核检查}
+          - {const: other, title: 其他}
+      people:
+        type: integer
+        title: 来访人数
+        minimum: 1
+        maximum: 50
+        default: 1
+      vehicle_plate:
+        type: string
+        title: 车牌号
+        maxLength: 10
+      meeting_room:
+        type: string
+        title: 接待地点
+        maxLength: 100
+      checkin_count:
+        type: integer
+        title: 签到次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: check_ins
+          aggregate: count
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: booked, title: 已预约}
+          - {const: confirmed, title: 已确认}
+          - {const: arrived, title: 已到访}
+          - {const: left, title: 已离开}
+          - {const: cancelled, title: 已取消}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "!has(self.expected_end) || self.expected_end > self.expected_at"
+        message: 预计离开应晚于预计到达
+        fieldPath: .expected_end
+      - rule: "self.expected_at >= addDays(today(), -30)"
+        message: 预计到达不能早于 30 天前（补登记最多 30 天）
+        fieldPath: .expected_at
+        when: create
+  relations:
+    check_ins:
+      object: check_in
+      field: visit
+      title: 签到记录
+  stateMachine:
+    field: status
+    initial: booked
+    transitions:
+      - name: confirm
+        title: 确认来访
+        from: [booked]
+        to: confirmed
+        approval:
+          name: host_confirm
+          when: "self.host != self.created_by"
+      - name: arrive
+        title: 到访
+        from: [booked, confirmed]
+        to: arrived
+        roles: [reception]
+      - name: leave
+        title: 离开
+        from: [arrived]
+        to: left
+        roles: [reception]
+      - name: cancel
+        title: 取消
+        from: [booked, confirmed]
+        to: cancelled
+  indexes:
+    - fields: [expected_at, status]
+    - fields: [host, expected_at]
+  mcp:
+    descriptions:
+      create: 预约访客。host 为被访人（默认自己），expected_at 为预计到达时间
+      confirm: 确认来访；替他人预约时由被访人在审批中心确认
+      arrive: 访客到访；通常由前台登记签到记录后自动执行

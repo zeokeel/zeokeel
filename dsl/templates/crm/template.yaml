@@ -1,0 +1,22 @@
+name: crm
+title: 客户关系管理
+summary: 客户、商机与合同全流程，大额商机审批，赢单自动建合同
+description: |
+  适合 B2B 销售团队管理客户、联系人、商机、商机明细、跟进记录与合同。
+  包含：公海客户领取；商机阶段状态机（线索 → 需求确认 → 报价 → 谈判 → 赢单 / 输单）；成交金额 ≥ 50 万的大额商机审批；
+  赢单后自动创建合同并通知销售经理与总监；每个工作日提醒当天需要跟进的记录。
+  角色：销售只看自己负责的数据与公海客户；销售经理看下属与本部门；销售总监只读全部。
+  调整建议：在商机阶段中增减阶段时同步修改看板与审批条件；行业、来源等枚举可按本企业实际修改。
+  金额阈值（模板默认值，可在流程中修改）：商机成交金额 ≥ 50 万元需审批（商机「赢单」时的审批条件），≥ 200 万元另经销售总监（「大额商机审批」的步骤条件）。
+category: sales
+industries: [general, manufacturing, services]
+departments: [销售部]
+tags: [销售, 客户, 商机, 合同, 审批]
+icon: briefcase
+color: '#3358D4'
+complexity: advanced
+screenshots:
+  - {file: pipeline.png, caption: 商机看板, page: views/opportunity_pipeline}
+  - {file: customer.png, caption: 客户详情, page: objects/customer/:first}
+  - {file: dashboard.png, caption: 销售仪表盘, page: views/sales_dashboard}
+samples: true

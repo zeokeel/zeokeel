@@ -1,0 +1,220 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: project
+  title: 项目
+  titles:
+    en-US: Project
+  description: 一个项目。状态：规划中 →（提交立项，审批）→ 进行中 ⇄ 暂停 → 已完成 / 已取消；任务完成率、实际工时、未关闭问题数由子记录汇总
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, manager, start_date, end_date]
+    properties:
+      code:
+        type: string
+        title: 项目编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: PRJ-{yyyy}-{seq:4}
+          reset: yearly
+      name:
+        type: string
+        title: 项目名称
+        minLength: 1
+        maxLength: 200
+      type:
+        type: string
+        title: 项目类型
+        default: internal
+        oneOf:
+          - {const: rnd, title: 研发}
+          - {const: delivery, title: 客户交付}
+          - {const: marketing, title: 市场活动}
+          - {const: internal, title: 内部改进}
+          - {const: other, title: 其他}
+      manager:
+        type: string
+        format: uuid
+        title: 项目经理
+        x-zeokeel-type: user
+        default: $me
+      members:
+        type: array
+        title: 项目成员
+        maxItems: 100
+        uniqueItems: true
+        x-zeokeel-type: multiuser
+        items:
+          type: string
+          format: uuid
+      department:
+        type: string
+        format: uuid
+        title: 所属部门
+        x-zeokeel-type: department
+        default: $my_department
+      start_date:
+        type: string
+        format: date
+        title: 计划开始
+      end_date:
+        type: string
+        format: date
+        title: 计划结束
+      duration_days:
+        type: integer
+        title: 计划工期（天）
+        readOnly: true
+        x-zeokeel-formula: "daysBetween(self.start_date, self.end_date) + 1"
+      budget:
+        type: string
+        title: 预算
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      budget_hours:
+        type: string
+        title: 预算工时
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 1
+      task_count:
+        type: integer
+        title: 任务数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tasks
+          aggregate: count
+          filter: "has(child.status) && child.status != 'cancelled'"
+      done_count:
+        type: integer
+        title: 已完成任务
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tasks
+          aggregate: count
+          filter: "has(child.status) && child.status == 'done'"
+      progress:
+        type: number
+        title: 任务完成率
+        description: 已完成任务 ÷ 任务数（不含已取消）
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0"
+      actual_hours:
+        type: string
+        title: 实际工时
+        description: 全部工时记录的小时数合计
+        readOnly: true
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 1
+        x-zeokeel-rollup:
+          relation: timesheets
+          aggregate: sum
+          field: hours
+      hours_usage:
+        type: number
+        title: 工时使用率
+        description: 实际工时 ÷ 预算工时
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "has(self.budget_hours) && self.budget_hours > 0.0 && has(self.actual_hours) ? self.actual_hours / self.budget_hours : 0.0"
+      open_issue_count:
+        type: integer
+        title: 未关闭问题
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: issues
+          aggregate: count
+          filter: "has(child.status) && child.status != 'closed'"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: planning, title: 规划中}
+          - {const: active, title: 进行中}
+          - {const: on_hold, title: 暂停}
+          - {const: completed, title: 已完成}
+          - {const: cancelled, title: 已取消}
+      health:
+        type: string
+        title: 健康度
+        default: green
+        oneOf:
+          - {const: green, title: 正常}
+          - {const: yellow, title: 有风险}
+          - {const: red, title: 严重滞后}
+      goal:
+        type: string
+        title: 项目目标
+        maxLength: 5000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.end_date >= self.start_date"
+        message: 计划结束不能早于计划开始
+        fieldPath: .end_date
+      - rule: "!has(self.budget) || self.budget >= 0.0"
+        message: 预算不能为负数
+        fieldPath: .budget
+      - rule: "!has(self.budget_hours) || self.budget_hours >= 0.0"
+        message: 预算工时不能为负数
+        fieldPath: .budget_hours
+  relations:
+    tasks:
+      object: task
+      field: project
+      title: 任务
+    milestones:
+      object: milestone
+      field: project
+      title: 里程碑
+    timesheets:
+      object: timesheet
+      field: project
+      title: 工时记录
+    issues:
+      object: issue
+      field: project
+      title: 问题
+  stateMachine:
+    field: status
+    initial: planning
+    transitions:
+      - name: submit
+        title: 提交立项
+        from: [planning]
+        to: active
+        requiredFields: [goal]
+        approval:
+          name: project_approval
+      - name: suspend
+        title: 暂停
+        from: [active]
+        to: on_hold
+      - name: resume
+        title: 恢复
+        from: [on_hold]
+        to: active
+      - name: complete
+        title: 结项
+        from: [active]
+        to: completed
+        guard: "self.task_count == self.done_count"
+        guardMessage: 还有未完成的任务，不能结项
+      - name: cancel
+        title: 取消
+        from: [planning, active, on_hold]
+        to: cancelled
+  indexes:
+    - fields: [status, end_date]
+  mcp:
+    descriptions:
+      submit: 提交立项，进入立项审批；审批通过后项目进入进行中
+      complete: 结项；全部任务完成后才能结项

@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contract_detail
+  title: 合同详情
+spec:
+  object: contract
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, type, direction, counterparty, amount, department, owner_id, status]
+      - type: fields
+        title: 期限
+        fields: [start_date, end_date, term_days, sign_date]
+      - type: related
+        title: 收付款计划
+        relation: plans
+      - type: fields
+        title: 收付进度
+        fields: [planned_amount, settled_amount, outstanding, settle_progress]
+      - type: related
+        title: 履约记录
+        relation: performances
+      - type: approvals
+      - type: files
+      - type: history
+  actions: [submit, sign, complete, terminate, cancel]

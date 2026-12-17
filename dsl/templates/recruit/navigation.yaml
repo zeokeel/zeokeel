@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 招聘
+      icon: team
+      children:
+        - {view: job_requisition_table}
+        - {view: candidate_pipeline}
+        - {view: candidate_table}
+        - {view: offer_table}
+    - title: 面试
+      icon: schedule
+      children:
+        - {view: interview_calendar}
+        - {view: interview_table}
+    - title: 入职
+      icon: user-add
+      children:
+        - {view: onboarding_task_board}
+        - {view: onboarding_task_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: recruit_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

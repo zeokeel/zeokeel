@@ -1,0 +1,37 @@
+name: automation_daily_reminder
+category: automation
+request: 每个工作日早上 9 点提醒销售经理查看商机
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Workflow
+    name: daily_reminder
+    path: spec.schedule.cron
+    contains: '9'
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Workflow
+    metadata:
+      name: daily_reminder
+      title: 每日提醒
+    spec:
+      document:
+        dsl: 1.1.0
+        namespace: crm
+        name: daily-reminder
+        version: 1.0.0
+      evaluate:
+        language: cel
+      schedule:
+        cron: 0 9 * * 1-5
+      do:
+      - notify:
+          call: zeokeel:1.0.0@default
+          with:
+            capability: platform.notification.send
+            args:
+              toRole: crm/sales_manager
+              title: 请查看今日商机

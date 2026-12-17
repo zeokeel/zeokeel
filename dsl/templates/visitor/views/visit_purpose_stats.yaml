@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visit_purpose_stats
+  title: 来访事由统计
+spec:
+  object: visit
+  type: dashboard
+  filter:
+    field: status
+    op: ne
+    value: cancelled
+  dashboard:
+    widgets:
+      - type: pie
+        title: 来访事由
+        aggregate:
+          groupBy: [purpose]
+          metrics:
+            - {fn: count, as: n}
+      - type: bar
+        title: 每周预约量
+        aggregate:
+          groupBy:
+            - {field: expected_at, trunc: week}
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: people, as: people}
+          sort:
+            - {field: expected_at, dir: asc}
+      - type: table
+        title: 接待最多的员工
+        aggregate:
+          groupBy: [host]
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: n, dir: desc}
+          limit: 10

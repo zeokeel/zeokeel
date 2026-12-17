@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stock_balance_table
+  title: 库存余额
+spec:
+  object: stock_balance
+  type: table
+  table:
+    columns: [item, warehouse, batch_no, qty, amount, last_in_at, last_out_at]
+    quickFilters: [warehouse, item]
+  sort:
+    - {field: updated_at, dir: desc}

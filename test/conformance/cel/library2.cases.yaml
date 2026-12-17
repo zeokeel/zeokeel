@@ -1,0 +1,128 @@
+# 平台函数库（第 5.15.2 节）的边界值：多时区、跨日、夏令时、闰年、银行家舍入、范围。
+# 默认 now = 2026-12-09T17:30:00Z（上海 2026-12-10 01:30）；美国 2026 年夏令时 3 月 8 日开始、11 月 1 日结束。
+cases:
+  # today()：应用时区当天 00:00
+  - {name: lib2.today.tokyo, expr: "today()", tz: Asia/Tokyo, expect: {timestamp: "2026-12-09T15:00:00Z"}}
+  - {name: lib2.today.los_angeles, expr: "today()", tz: America/Los_Angeles, expect: {timestamp: "2026-12-09T08:00:00Z"}}
+  - {name: lib2.today.kiritimati, expr: "today()", tz: Pacific/Kiritimati, expect: {timestamp: "2026-12-09T10:00:00Z"}}
+  - {name: lib2.today.pago_pago, expr: "today()", tz: Pacific/Pago_Pago, expect: {timestamp: "2026-12-09T11:00:00Z"}}
+  - {name: lib2.today.kolkata_half_hour, expr: "today()", tz: Asia/Kolkata, expect: {timestamp: "2026-12-08T18:30:00Z"}}
+  - {name: lib2.today.kathmandu_45min, expr: "today()", tz: Asia/Kathmandu, expect: {timestamp: "2026-12-08T18:15:00Z"}}
+  - {name: lib2.today.at_midnight, expr: "today()", now: "2026-12-09T16:00:00Z", expect: {timestamp: "2026-12-09T16:00:00Z"}}
+  - {name: lib2.today.before_midnight, expr: "today()", now: "2026-12-09T15:59:59.999Z", expect: {timestamp: "2026-12-08T16:00:00Z"}}
+  - {name: lib2.today.ny_dst_start_day, expr: "today()", tz: America/New_York, now: "2026-03-08T12:00:00Z", expect: {timestamp: "2026-03-08T05:00:00Z"}}
+  - {name: lib2.today.ny_dst_end_day, expr: "today()", tz: America/New_York, now: "2026-11-01T12:00:00Z", expect: {timestamp: "2026-11-01T04:00:00Z"}}
+  - {name: lib2.today.london_summer, expr: "today()", tz: Europe/London, now: "2026-07-01T23:30:00Z", expect: {timestamp: "2026-07-01T23:00:00Z"}}
+  - {name: lib2.today.new_year, expr: "today().getFullYear('Asia/Shanghai')", now: "2026-12-31T16:00:00Z", expect: {int: 2027}}
+  - {name: lib2.today.day_of_week, expr: "today().getDayOfWeek('Asia/Shanghai')", expect: {int: 4}}
+  - {name: lib2.today.get_date, expr: "today().getDate('Asia/Shanghai')", expect: {int: 10}}
+  - {name: lib2.today.get_month, expr: "today().getMonth('Asia/Shanghai')", expect: {int: 11}}
+  - {name: lib2.today.get_hours_zero, expr: "today().getHours('Asia/Shanghai')", expect: {int: 0}}
+  - {name: lib2.today.stable, expr: "today() == today()", expect: {bool: true}}
+  - {name: lib2.today.within_day, expr: "now - today() < duration('24h') && now >= today()", expect: {bool: true}}
+  - {name: lib2.today.elapsed, expr: "now - today() == duration('1h30m')", expect: {bool: true}}
+  # daysBetween(a, b)：应用时区中的日历日之差 b − a
+  - {name: lib2.daysBetween.same_instant, expr: "daysBetween(now, now)", expect: {int: 0}}
+  - {name: lib2.daysBetween.month_cross, expr: "daysBetween(timestamp('2026-01-31T10:00:00+08:00'), timestamp('2026-02-01T09:00:00+08:00'))", expect: {int: 1}}
+  - {name: lib2.daysBetween.year_negative, expr: "daysBetween(timestamp('2027-01-01T00:00:00+08:00'), timestamp('2026-12-31T23:59:59+08:00'))", expect: {int: -1}}
+  - {name: lib2.daysBetween.century, expr: "daysBetween(timestamp('2000-01-01T00:00:00Z'), timestamp('2100-01-01T00:00:00Z'))", tz: UTC, expect: {int: 36525}}
+  - {name: lib2.daysBetween.non_leap_2100, expr: "daysBetween(timestamp('2100-02-28T12:00:00Z'), timestamp('2100-03-01T12:00:00Z'))", tz: UTC, expect: {int: 1}}
+  - {name: lib2.daysBetween.leap_2028, expr: "daysBetween(timestamp('2028-02-28T08:00:00+08:00'), timestamp('2028-02-29T08:00:00+08:00'))", expect: {int: 1}}
+  - {name: lib2.daysBetween.dst_fallback, expr: "daysBetween(timestamp('2026-10-31T12:00:00-04:00'), timestamp('2026-11-02T12:00:00-05:00'))", tz: America/New_York, expect: {int: 2}}
+  - {name: lib2.daysBetween.dst_short_day, expr: "daysBetween(timestamp('2026-03-08T00:00:00-05:00'), timestamp('2026-03-09T00:00:00-04:00'))", tz: America/New_York, expect: {int: 1}}
+  - {name: lib2.daysBetween.dst_long_day, expr: "daysBetween(timestamp('2026-11-01T00:00:00-04:00'), timestamp('2026-11-01T23:59:00-05:00'))", tz: America/New_York, expect: {int: 0}}
+  - {name: lib2.daysBetween.cross_midnight_shanghai, expr: "daysBetween(timestamp('2026-12-09T15:00:00Z'), timestamp('2026-12-09T17:00:00Z'))", expect: {int: 1}}
+  - {name: lib2.daysBetween.cross_midnight_utc, expr: "daysBetween(timestamp('2026-12-09T15:00:00Z'), timestamp('2026-12-09T17:00:00Z'))", tz: UTC, expect: {int: 0}}
+  - {name: lib2.daysBetween.cross_midnight_la, expr: "daysBetween(timestamp('2026-12-09T15:00:00Z'), timestamp('2026-12-09T17:00:00Z'))", tz: America/Los_Angeles, expect: {int: 0}}
+  - {name: lib2.daysBetween.kiritimati, expr: "daysBetween(timestamp('2026-12-09T09:00:00Z'), timestamp('2026-12-09T11:00:00Z'))", tz: Pacific/Kiritimati, expect: {int: 1}}
+  - {name: lib2.daysBetween.pago_pago, expr: "daysBetween(timestamp('2026-12-09T09:00:00Z'), timestamp('2026-12-09T11:00:00Z'))", tz: Pacific/Pago_Pago, expect: {int: 1}}
+  - {name: lib2.daysBetween.kolkata, expr: "daysBetween(timestamp('2026-12-09T18:00:00Z'), timestamp('2026-12-09T18:30:00Z'))", tz: Asia/Kolkata, expect: {int: 1}}
+  - {name: lib2.daysBetween.date_field_year, expr: "daysBetween(self.close_date, self.dt)", self: {close_date: "2026-01-01", dt: "2026-12-31T15:59:59Z"}, expect: {int: 364}}
+  - {name: lib2.daysBetween.antisymmetric, expr: "daysBetween(today(), self.close_date) == -daysBetween(self.close_date, today())", self: {close_date: "2026-03-01"}, expect: {bool: true}}
+  - {name: lib2.daysBetween.addDays_inverse, expr: "daysBetween(now, addDays(now, 45)) == 45", expect: {bool: true}}
+  - {name: lib2.daysBetween.weeks, expr: "daysBetween(today(), self.close_date) / 7", self: {close_date: "2026-12-31"}, expect: {int: 3}}
+  - {name: lib2.daysBetween.one_arg, expr: "daysBetween(now)", expect: {error: compile}}
+  - {name: lib2.daysBetween.string_args, expr: "daysBetween('2026-01-01', '2026-01-02')", expect: {error: compile}}
+  - {name: lib2.daysBetween.null_field, expr: "daysBetween(self.close_date, today())", self: {}, expect: {error: eval}}
+  # addDays(t, n)：应用时区中加 n 个日历日，保持当地钟点
+  - {name: lib2.addDays.zero, expr: "addDays(now, 0) == now", expect: {bool: true}}
+  - {name: lib2.addDays.keeps_clock, expr: "addDays(timestamp('2026-12-10T09:30:15+08:00'), 1)", expect: {timestamp: "2026-12-11T01:30:15Z"}}
+  - {name: lib2.addDays.keeps_millis, expr: "addDays(timestamp('2026-12-10T09:30:15.250+08:00'), -1)", expect: {timestamp: "2026-12-09T01:30:15.250Z"}}
+  - {name: lib2.addDays.leap_day, expr: "addDays(timestamp('2028-02-28T00:00:00+08:00'), 1)", expect: {timestamp: "2028-02-28T16:00:00Z"}}
+  - {name: lib2.addDays.non_leap, expr: "addDays(timestamp('2027-02-28T00:00:00+08:00'), 1)", expect: {timestamp: "2027-02-28T16:00:00Z"}}
+  - {name: lib2.addDays.year_back, expr: "addDays(timestamp('2027-01-01T00:00:00+08:00'), -1)", expect: {timestamp: "2026-12-30T16:00:00Z"}}
+  - {name: lib2.addDays.jan31_plus_28, expr: "addDays(timestamp('2027-01-31T00:00:00+08:00'), 28)", expect: {timestamp: "2027-02-27T16:00:00Z"}}
+  - {name: lib2.addDays.dst_fallback, expr: "addDays(timestamp('2026-10-31T12:00:00-04:00'), 2)", tz: America/New_York, expect: {timestamp: "2026-11-02T17:00:00Z"}}
+  - {name: lib2.addDays.dst_backwards, expr: "addDays(timestamp('2026-03-09T12:00:00-04:00'), -2)", tz: America/New_York, expect: {timestamp: "2026-03-07T17:00:00Z"}}
+  - {name: lib2.addDays.utc_no_shift, expr: "addDays(timestamp('2026-03-07T17:00:00Z'), 2)", tz: UTC, expect: {timestamp: "2026-03-09T17:00:00Z"}}
+  - {name: lib2.addDays.london_dst_end, expr: "addDays(timestamp('2026-10-24T12:00:00+01:00'), 1)", tz: Europe/London, expect: {timestamp: "2026-10-25T12:00:00Z"}}
+  - {name: lib2.addDays.century, expr: "addDays(timestamp('2026-01-01T00:00:00Z'), 36525)", tz: UTC, expect: {timestamp: "2126-01-02T00:00:00Z"}}
+  - {name: lib2.addDays.max_range, expr: "addDays(now, 1000000) > now", expect: {bool: true}}
+  - {name: lib2.addDays.min_range, expr: "addDays(now, -1000000) < now", expect: {bool: true}}
+  - {name: lib2.addDays.out_of_range, expr: "addDays(now, 1000001)", expect: {error: eval}}
+  - {name: lib2.addDays.out_of_range_negative, expr: "addDays(now, -1000001)", expect: {error: eval}}
+  - {name: lib2.addDays.datetime_field, expr: "addDays(self.dt, 7)", self: {dt: "2026-12-01T12:00:00Z"}, expect: {timestamp: "2026-12-08T12:00:00Z"}}
+  - {name: lib2.addDays.int_field, expr: "addDays(now, self.qty)", self: {qty: 3}, expect: {timestamp: "2026-12-12T17:30:00Z"}}
+  - {name: lib2.addDays.null_field, expr: "addDays(self.dt, 1)", self: {}, expect: {error: eval}}
+  - {name: lib2.addDays.string_arg, expr: "addDays('2026-01-01', 1)", expect: {error: compile}}
+  # round(x, n)：以最短十进制表示为准的银行家舍入
+  - {name: lib2.round.zero_half, expr: "round(0.5, 0)", expect: {double: 0}}
+  - {name: lib2.round.one_half, expr: "round(1.5, 0)", expect: {double: 2}}
+  - {name: lib2.round.minus_one_half, expr: "round(-1.5, 0)", expect: {double: -2}}
+  - {name: lib2.round.minus_zero_half, expr: "round(-0.5, 0)", expect: {double: 0}}
+  - {name: lib2.round.eighth_even, expr: "round(0.125, 2)", expect: {double: 0.12}}
+  - {name: lib2.round.three_eighths, expr: "round(0.375, 2)", expect: {double: 0.38}}
+  - {name: lib2.round.shortest_repr, expr: "round(1.005, 2)", expect: {double: 1}}
+  - {name: lib2.round.shortest_repr_odd, expr: "round(1.015, 2)", expect: {double: 1.02}}
+  - {name: lib2.round.two_places_even, expr: "round(2.345, 2)", expect: {double: 2.34}}
+  - {name: lib2.round.two_places_odd, expr: "round(2.355, 2)", expect: {double: 2.36}}
+  - {name: lib2.round.plain, expr: "round(1234.5678, 2)", expect: {double: 1234.57}}
+  - {name: lib2.round.zero, expr: "round(0.0, 3)", expect: {double: 0}}
+  - {name: lib2.round.third, expr: "round(1.0 / 3.0, 4)", expect: {double: 0.3333}}
+  - {name: lib2.round.large, expr: "round(123456789.125, 2)", expect: {double: 123456789.12}}
+  - {name: lib2.round.tens_15, expr: "round(15.0, -1)", expect: {double: 20}}
+  - {name: lib2.round.tens_25, expr: "round(25.0, -1)", expect: {double: 20}}
+  - {name: lib2.round.tens_35, expr: "round(35.0, -1)", expect: {double: 40}}
+  - {name: lib2.round.tens_negative, expr: "round(-25.0, -1)", expect: {double: -20}}
+  - {name: lib2.round.huge, expr: "round(1e20, 2)", expect: {double: 1.0e20}}
+  - {name: lib2.round.max_digits, expr: "round(1.5, 308)", expect: {double: 1.5}}
+  - {name: lib2.round.digits_out_of_range, expr: "round(1.5, 309)", expect: {error: eval}}
+  - {name: lib2.round.min_digits, expr: "round(2.5, -308)", expect: {double: 0}}
+  - {name: lib2.round.infinite, expr: "round(1.0 / 0.0, 0)", expect: {error: eval}}
+  - {name: lib2.round.nan, expr: "round(0.0 / 0.0, 0)", expect: {error: eval}}
+  - {name: lib2.round.field_digits, expr: "round(self.amount, self.qty)", self: {amount: "2.35", qty: 1}, expect: {double: 2.4}}
+  - {name: lib2.round.string_arg, expr: "round('1', 0)", expect: {error: compile}}
+  - {name: lib2.round.one_arg, expr: "round(1.25)", expect: {error: compile}}
+  - {name: lib2.round.double_digits, expr: "round(1.25, 1.0)", expect: {error: compile}}
+  # user.hasRole
+  - {name: lib2.hasRole.no_roles, expr: "user.hasRole('sales')", user: {id: "00000000-0000-0000-0000-0000000000a4", roles: [], departments: []}, expect: {bool: false}}
+  - {name: lib2.hasRole.case_sensitive, expr: "user.hasRole('Sales')", expect: {bool: false}}
+  - {name: lib2.hasRole.empty_name, expr: "user.hasRole('')", expect: {bool: false}}
+  - {name: lib2.hasRole.with_field, expr: "user.hasRole('sales') && self.qty > 0", self: {qty: 1}, expect: {bool: true}}
+  - {name: lib2.hasRole.any_of, expr: "['admin', 'sales'].exists(r, user.hasRole(r))", expect: {bool: true}}
+  - {name: lib2.hasRole.same_as_in_roles, expr: "user.hasRole('sales') == ('sales' in user.roles)", expect: {bool: true}}
+  - {name: lib2.hasRole.int_arg, expr: "user.hasRole(1)", expect: {error: compile}}
+  - {name: lib2.hasRole.global_form, expr: "hasRole('sales')", expect: {error: compile}}
+  # isSubordinateOf / inDepartment（组织关系见 fixtures.yaml）
+  - {name: lib2.isSub.middle, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000a2')", expect: {bool: true}}
+  - {name: lib2.isSub.upward_false, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3')", expect: {bool: false}}
+  - {name: lib2.isSub.unknown_user, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000ff', user.id)", expect: {bool: false}}
+  - {name: lib2.isSub.unknown_manager, expr: "isSubordinateOf(user.id, '00000000-0000-0000-0000-0000000000ff')", expect: {bool: false}}
+  - {name: lib2.isSub.empty_ids, expr: "isSubordinateOf('', '')", expect: {bool: false}}
+  - {name: lib2.isSub.as_other_user, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a3', user.id)", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: []}, expect: {bool: true}}
+  - {name: lib2.isSub.int_arg, expr: "isSubordinateOf(1, user.id)", expect: {error: compile}}
+  - {name: lib2.inDept.middle, expr: "inDepartment('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000d2')", expect: {bool: true}}
+  - {name: lib2.inDept.own_leaf, expr: "inDepartment('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000d3')", expect: {bool: true}}
+  - {name: lib2.inDept.child_not_included, expr: "inDepartment('00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000d3')", expect: {bool: false}}
+  - {name: lib2.inDept.isolated, expr: "inDepartment('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000d4')", expect: {bool: true}}
+  - {name: lib2.inDept.unknown_user, expr: "inDepartment('00000000-0000-0000-0000-0000000000ff', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: false}}
+  - {name: lib2.inDept.unknown_dept, expr: "inDepartment(user.id, '00000000-0000-0000-0000-0000000000df')", expect: {bool: false}}
+  - {name: lib2.inDept.primary, expr: "inDepartment(user.id, user.primaryDepartment)", expect: {bool: true}}
+  - {name: lib2.inDept.any_department, expr: "user.departments.exists(d, inDepartment('00000000-0000-0000-0000-0000000000a3', d))", expect: {bool: true}}
+  - {name: lib2.inDept.null_field, expr: "inDepartment(self.owner_id, user.primaryDepartment)", self: {}, expect: {error: eval}}
+  # distinct(list)：去重并保留首次出现的顺序（ADR-062，跨对象明细校验用）
+  - {name: lib2.distinct.ints, expr: "distinct([3, 1, 3, 2, 1])", expect: {list: [{int: 3}, {int: 1}, {int: 2}]}}
+  - {name: lib2.distinct.strings, expr: "distinct(['a', 'b', 'a'])", expect: {list: [{string: a}, {string: b}]}}
+  - {name: lib2.distinct.empty, expr: "size(distinct([]))", expect: {int: 0}}
+  - {name: lib2.distinct.no_dup, expr: "size(distinct(['x', 'y'])) == 2", expect: {bool: true}}
+  - {name: lib2.distinct.unique_check, expr: "size(distinct(self.tags)) == size(self.tags)", self: {tags: [a, b, a]}, expect: {bool: false}}

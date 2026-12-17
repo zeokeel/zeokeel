@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: asset
+  title: 固定资产
+  titles:
+    en-US: Fixed Assets
+  description: 固定资产台账与全生命周期管理：分类、领用（审批）与归还、维修、盘点；按原值、已用月数直线法计算折旧与净值；保修到期提醒，盘点差异自动标记
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: laptop
+  branding:
+    title: 固定资产
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU1NkNGIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iOCIgeT0iOSIgd2lkdGg9IjMyIiBoZWlnaHQ9IjIyIiByeD0iMyIvPjxwYXRoIGQ9Ik00IDM5aDQwTTE3IDMxbC0yIDhNMzEgMzFsMiA4Ii8+PHBhdGggZD0iTTE4IDIwaDEyIi8+PC9zdmc+
+    primaryColor: '#6E56CF'
+    navLayout: sidebar
+    home: asset_table
+    density: comfortable
+    footer: 由资产管理员维护；资产变动请走领用与归还流程
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

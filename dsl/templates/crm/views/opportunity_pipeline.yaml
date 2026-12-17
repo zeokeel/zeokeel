@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: opportunity_pipeline
+  title: 商机看板
+spec:
+  object: opportunity
+  type: kanban
+  kanban:
+    groupBy: stage
+    card: [name, customer, total, expected_close_date, owner_id]
+  filter:
+    field: stage
+    op: nin
+    value: [lost]
+  sort:
+    - {field: updated_at, dir: desc}
+  actions: [win, lose]

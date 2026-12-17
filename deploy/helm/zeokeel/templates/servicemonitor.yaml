@@ -1,0 +1,24 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+{{- if not .Values.config.observability.metrics_listen }}
+{{- fail "ServiceMonitor 需要 config.observability.metrics_listen（独立指标端口）" }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "zeokeel.fullname" . }}
+  labels:
+    {{- include "zeokeel.labels" . | nindent 4 }}
+    {{- with .Values.metrics.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  # 抓取任务名以 zeokeel 开头，供 ZeoKeelInstanceDown 告警匹配 up{job=~"zeokeel.*"}
+  jobLabel: app.kubernetes.io/name
+  selector:
+    matchLabels:
+      {{- include "zeokeel.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+{{- end }}

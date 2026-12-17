@@ -1,0 +1,15 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: task_calendar
+  title: 任务截止日历
+spec:
+  object: task
+  type: calendar
+  calendar:
+    startField: due_date
+    titleField: title
+  filter:
+    field: status
+    op: ne
+    value: cancelled

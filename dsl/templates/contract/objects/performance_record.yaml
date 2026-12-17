@@ -1,0 +1,91 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: performance_record
+  title: 履约记录
+  titles:
+    en-US: Performance Record
+  description: 合同履行过程中的事件：交付、验收、开票、履约问题等；履约问题需要填写处理措施，记录数汇总到合同
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [contract, kind, record_date, summary]
+    properties:
+      code:
+        type: string
+        title: 记录编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: LY-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      contract:
+        type: string
+        format: uuid
+        title: 合同
+        x-zeokeel-ref:
+          object: contract
+          onDelete: cascade
+      kind:
+        type: string
+        title: 记录类型
+        oneOf:
+          - {const: delivery, title: 交付}
+          - {const: acceptance, title: 验收}
+          - {const: invoice, title: 开票}
+          - {const: change, title: 变更}
+          - {const: issue, title: 履约问题}
+          - {const: other, title: 其他}
+      record_date:
+        type: string
+        format: date
+        title: 发生日期
+        default: $today
+      summary:
+        type: string
+        title: 摘要
+        minLength: 1
+        maxLength: 200
+      detail:
+        type: string
+        title: 详细说明
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      handler:
+        type: string
+        format: uuid
+        title: 记录人
+        x-zeokeel-type: user
+        default: $me
+      measures:
+        type: string
+        title: 处理措施
+        maxLength: 2000
+      resolved:
+        type: boolean
+        title: 已解决
+        default: false
+      files:
+        type: array
+        title: 附件
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 20MiB
+          maxCount: 10
+    x-zeokeel-validations:
+      - rule: "self.kind != 'issue' || (has(self.measures) && size(self.measures) > 0)"
+        message: 履约问题请填写处理措施
+        reason: FieldValueRequired
+        fieldPath: .measures
+      - rule: "self.record_date <= now"
+        message: 发生日期不能晚于今天
+        fieldPath: .record_date
+  indexes:
+    - fields: [contract, record_date]

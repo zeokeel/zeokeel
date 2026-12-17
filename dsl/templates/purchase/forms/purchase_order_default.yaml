@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: purchase_order_default
+  title: 采购订单表单
+spec:
+  object: purchase_order
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/request"}
+          - {type: Control, scope: "#/properties/subject"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/supplier"}
+          - {type: Control, scope: "#/properties/amount"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/order_date"}
+          - {type: Control, scope: "#/properties/expected_date"}
+      - {type: Control, scope: "#/properties/lines"}
+      - {type: Control, scope: "#/properties/contract_files"}
+      - {type: Control, scope: "#/properties/remark"}

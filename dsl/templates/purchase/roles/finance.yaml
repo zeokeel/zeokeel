@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: finance
+  title: 财务
+  titles:
+    en-US: Finance
+  description: 财务：查看全部采购数据，审批大额或超预算的采购申请，导出数据
+spec:
+  permissions:
+    - objects: [supplier, purchase_request, request_line, purchase_order, order_line, goods_receipt, receipt_line]
+      actions: [read, history, export]

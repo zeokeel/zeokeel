@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: leave_request_board
+  title: 请假看板
+spec:
+  object: leave_request
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, owner_id, leave_type, start_date, days]
+  sort:
+    - {field: start_date, dir: asc}

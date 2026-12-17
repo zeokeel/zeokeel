@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: warehouse_table
+  title: 仓库
+spec:
+  object: warehouse
+  type: table
+  table:
+    columns: [code, name, location, keeper, active, in_count, out_count]
+  sort:
+    - {field: code, dir: asc}

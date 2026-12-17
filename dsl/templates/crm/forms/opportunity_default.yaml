@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: opportunity_default
+  title: 商机表单
+spec:
+  object: opportunity
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 基本信息
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/customer"}
+              - {type: Control, scope: "#/properties/contact"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/expected_amount"}
+              - {type: Control, scope: "#/properties/expected_close_date"}
+              - {type: Control, scope: "#/properties/probability"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/source"}
+              - {type: Control, scope: "#/properties/competitors"}
+          - {type: Control, scope: "#/properties/description"}
+      - type: Group
+        label: 折扣
+        rule:
+          effect: DISABLE
+          condition:
+            type: x-zeokeel-cel
+            expression: "has(self.stage) && self.stage in ['won', 'lost']"
+        elements:
+          - {type: Control, scope: "#/properties/discount"}
+          - type: Control
+            scope: "#/properties/discount_reason"
+            rule:
+              effect: SHOW
+              condition:
+                scope: "#/properties/discount"
+                schema: {type: number, exclusiveMinimum: 0.3}
+                failWhenUndefined: true
+      - type: Group
+        label: 成交
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/contract_file"}
+              - {type: Control, scope: "#/properties/won_date"}
+          - {type: Control, scope: "#/properties/lost_reason"}

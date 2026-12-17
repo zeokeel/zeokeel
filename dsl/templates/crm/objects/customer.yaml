@@ -1,0 +1,177 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: customer
+  title: 客户
+  titles:
+    en-US: Customer
+  description: 与本企业有业务往来或潜在往来的企业客户。无负责人的客户属于公海，销售可以领取（assign 给自己）
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, short_name, code, phone, email]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name]
+    properties:
+      code:
+        type: string
+        title: 客户编号
+        x-zeokeel-titles: {en-US: Customer No.}
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: CUS-{yyyy}-{seq:6}
+          reset: yearly
+      name:
+        type: string
+        title: 客户名称
+        x-zeokeel-titles: {en-US: Customer Name}
+        description: 企业全称
+        minLength: 1
+        maxLength: 200
+      short_name:
+        type: string
+        title: 简称
+        x-zeokeel-titles: {en-US: Short Name}
+        maxLength: 50
+      industry:
+        type: string
+        title: 行业
+        x-zeokeel-titles: {en-US: Industry}
+        oneOf:
+          - {const: manufacturing, title: 制造业}
+          - {const: it, title: 信息技术}
+          - {const: finance, title: 金融}
+          - {const: retail, title: 零售}
+          - {const: education, title: 教育}
+          - {const: healthcare, title: 医疗}
+          - {const: government, title: 政府与公共事业}
+          - {const: other, title: 其他}
+      level:
+        type: string
+        title: 客户等级
+        x-zeokeel-titles: {en-US: Level}
+        description: 由销售经理评定
+        default: c
+        oneOf:
+          - {const: a, title: A 重点客户}
+          - {const: b, title: B 普通客户}
+          - {const: c, title: C 潜在客户}
+      source:
+        type: string
+        title: 客户来源
+        x-zeokeel-titles: {en-US: Source}
+        oneOf:
+          - {const: referral, title: 转介绍}
+          - {const: website, title: 官网}
+          - {const: exhibition, title: 展会}
+          - {const: cold_call, title: 电话开发}
+          - {const: partner, title: 合作伙伴}
+          - {const: other, title: 其他}
+      phone:
+        type: string
+        title: 电话
+        x-zeokeel-titles: {en-US: Phone}
+        maxLength: 32
+        x-zeokeel-type: phone
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        x-zeokeel-titles: {en-US: Email}
+        maxLength: 200
+      website:
+        type: string
+        format: uri
+        title: 网址
+        x-zeokeel-titles: {en-US: Website}
+        maxLength: 500
+      region:
+        type: string
+        title: 所在地区
+        x-zeokeel-titles: {en-US: Region}
+        maxLength: 100
+      address:
+        type: string
+        title: 地址
+        x-zeokeel-titles: {en-US: Address}
+        maxLength: 500
+        x-zeokeel-type: longtext
+      tags:
+        type: array
+        title: 标签
+        x-zeokeel-titles: {en-US: Tags}
+        maxItems: 10
+        uniqueItems: true
+        x-zeokeel-type: multienum
+        items:
+          type: string
+          oneOf:
+            - {const: key_account, title: 大客户}
+            - {const: renewal, title: 续约}
+            - {const: new_logo, title: 新客户}
+            - {const: at_risk, title: 流失风险}
+      last_followup_at:
+        type: string
+        format: date-time
+        title: 最近跟进时间
+        x-zeokeel-titles: {en-US: Last Follow-up}
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: followups
+          aggregate: max
+          field: followed_at
+      opportunity_count:
+        type: integer
+        title: 商机数
+        x-zeokeel-titles: {en-US: Opportunities}
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: opportunities
+          aggregate: count
+      won_amount:
+        type: string
+        title: 赢单金额
+        x-zeokeel-titles: {en-US: Won Amount}
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: opportunities
+          aggregate: sum
+          field: total
+          filter: "has(child.stage) && child.stage == 'won'"
+      remark:
+        type: string
+        title: 备注
+        x-zeokeel-titles: {en-US: Remarks}
+        maxLength: 2000
+        x-zeokeel-type: longtext
+  relations:
+    contacts:
+      object: contact
+      field: customer
+      title: 联系人
+    opportunities:
+      object: opportunity
+      field: customer
+      title: 商机
+    followups:
+      object: followup
+      field: customer
+      title: 跟进记录
+    contracts:
+      object: contract
+      field: customer
+      title: 合同
+  indexes:
+    - fields: [name]
+      unique: true
+    - fields: [level, industry]
+  mcp:
+    descriptions:
+      query: 查询客户。owner_id 为空的客户属于公海；客户等级 level 取值 a / b / c
+      assign: 转移客户负责人；对 owner_id 为空的公海客户 assign 给自己即领取

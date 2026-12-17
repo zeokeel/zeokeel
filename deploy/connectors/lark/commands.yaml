@@ -1,0 +1,308 @@
+# 飞书 lark-cli 命令分类表（第 23.3.2.1、23.4.2 节；平台人工维护，ADR-401）。
+# 规则按顺序匹配，取第一条命中的；match 是 argv 开头的命令词（遇到第一个 - 开头的参数为止）。
+# 表里没有的命令按对外处理（定案 D3），由对外发送闸门多问一次。
+# 已用 lark-cli 1.0.101 的 `schema` 与各业务域 --help 核对（r7pack，ADR-420；命令清单快照 deploy/testdata/lark-cli-commands.txt）。
+# kind：read 只读 / self_write 只改自己的东西 / outbound 别人会收到或受影响 / blocked 不允许助理执行。
+# 对外命令的 target / content / confirm_flag 由 connector_send（r7gate）使用。
+
+# ---- 平台统一管理：登录、配置、升级不给助理 ----
+- {match: [auth], kind: blocked, reason: 飞书的登录授权由平台统一管理，请让员工在「连接器」页授权}
+- {match: [config], kind: blocked, reason: 飞书命令行的配置由平台统一管理}
+- {match: [update], kind: blocked, reason: 连接器程序由管理员统一升级}
+- {match: [upgrade], kind: blocked, reason: 连接器程序由管理员统一升级}
+- {match: [schema], kind: read, title: 查看命令参数}
+
+# ---- 第一版不开放的业务域（第 23.4.2 节）----
+- {match: [base], kind: blocked, reason: 飞书多维表格暂未开放给助理}
+- {match: [slides], kind: blocked, reason: 飞书幻灯片暂未开放给助理}
+- {match: [attendance], kind: blocked, reason: 飞书考勤暂未开放给助理}
+- {match: [okr], kind: blocked, reason: 飞书 OKR 暂未开放给助理}
+- {match: [event], kind: blocked, reason: 事件订阅不对助理开放}
+
+# ---- 通用 OpenAPI：无法从命令名判断，一律按对外处理 ----
+- {match: [api], kind: outbound, title: 直接调用飞书开放接口}
+
+# ---- 消息 im ----
+- {match: [im, +chat-list], kind: read, title: 查看群列表}
+- {match: [im, +chat-search], kind: read, title: 搜索群}
+- {match: [im, +chat-members-list], kind: read, title: 查看群成员}
+- {match: [im, +chat-messages-list], kind: read, title: 查看聊天记录}
+- {match: [im, +threads-messages-list], kind: read, title: 查看话题消息}
+- {match: [im, +messages-mget], kind: read, title: 查看消息}
+- {match: [im, +messages-search], kind: read, title: 搜索消息}
+- {match: [im, +messages-read-status], kind: read, title: 查看消息已读情况}
+- {match: [im, +message-read-users], kind: read, title: 查看已读的人}
+- {match: [im, +messages-resources-download], kind: read, title: 下载消息里的文件}
+- {match: [im, +flag-list], kind: read, title: 查看标记的消息}
+- {match: [im, +feed-shortcut-list], kind: read, title: 查看置顶会话}
+- {match: [im, +feed-group-list], kind: read, title: 查看会话分组}
+- {match: [im, +feed-group-list-item], kind: read, title: 查看分组里的会话}
+- {match: [im, +feed-group-query-item], kind: read, title: 查看分组里的会话}
+- {match: [im, messages, read_status], kind: read, title: 查看消息已读情况}
+- {match: [im, messages, read_users], kind: read, title: 查看已读的人}
+- {match: [im, chat.moderation, get], kind: read, title: 查看群发言权限}
+- {match: [im, chat.join_requests, list], kind: read, title: 查看入群申请}
+- {match: [im, chat.user_setting, batch_query], kind: read, title: 查看我的会话设置}
+- {match: [im, chats, get], kind: read, title: 查看群信息}
+- {match: [im, chats, link], kind: read, title: 查看群分享链接}
+- {match: [im, reactions, list], kind: read, title: 查看表情回复}
+- {match: [im, reactions, batch_query], kind: read, title: 查看表情回复}
+- {match: [im, pins, list], kind: read, title: 查看置顶消息}
+- {match: [im, +flag-create], kind: self_write, title: 标记消息}
+- {match: [im, +flag-cancel], kind: self_write, title: 取消标记}
+- {match: [im, +feed-shortcut-create], kind: self_write, title: 置顶会话}
+- {match: [im, +feed-shortcut-remove], kind: self_write, title: 取消置顶会话}
+- {match: [im, chat.user_setting, batch_update], kind: self_write, title: 修改我的会话设置}
+- {match: [im, images, create], kind: self_write, title: 上传图片}
+- {match: [im, files, create], kind: self_write, title: 上传文件}
+- match: [im, +messages-send]
+  kind: outbound
+  title: 发消息
+  target: {flags: [--chat-id, --user-id], resolve: lark_id}
+  content: {flags: [--text, --markdown, --content, --file, --image]}
+  identity_flag: --as
+- match: [im, +messages-reply]
+  kind: outbound
+  title: 回复消息
+  target: {flags: [--message-id], resolve: lark_message}
+  content: {flags: [--text, --markdown, --content, --file, --image]}
+- {match: [im, messages, forward], kind: outbound, title: 转发消息}
+- {match: [im, messages, merge_forward], kind: outbound, title: 合并转发消息}
+- {match: [im, threads, forward], kind: outbound, title: 转发话题}
+- {match: [im, messages, urgent_app], kind: outbound, title: 加急消息}
+- {match: [im, messages, urgent_phone], kind: outbound, title: 电话加急}
+- {match: [im, messages, urgent_sms], kind: outbound, title: 短信加急}
+- {match: [im, +messages-edit], kind: outbound, title: 修改已发出的消息}
+- {match: [im, messages, patch], kind: outbound, title: 更新消息卡片}
+- {match: [im, messages, delete], kind: outbound, title: 撤回消息}
+- {match: [im, reactions, create], kind: outbound, title: 回复表情}
+- {match: [im, reactions, delete], kind: outbound, title: 撤销表情回复}
+- {match: [im, pins, create], kind: outbound, title: 置顶消息}
+- {match: [im, pins, delete], kind: outbound, title: 取消置顶消息}
+- {match: [im, +chat-create], kind: outbound, title: 建群并拉人}
+- {match: [im, chats, create], kind: outbound, title: 建群并拉人}
+- {match: [im, chats, update], kind: outbound, title: 修改群信息}
+- {match: [im, chat.members], kind: outbound, title: 调整群成员}
+- {match: [im, +chat-update], kind: outbound, title: 修改群信息}
+- {match: [im, chat.managers], kind: outbound, title: 调整群管理员}
+- {match: [im, chat.moderation], kind: outbound, title: 修改群发言权限}
+- {match: [im, chat.join_requests], kind: outbound, title: 处理入群申请}
+
+# ---- 邮件 mail：发送类命令不带 --confirm-send 只存草稿 ----
+- {match: [mail, +triage], kind: read, title: 查看收件箱}
+- {match: [mail, +message], kind: read, title: 读邮件}
+- {match: [mail, +messages], kind: read, title: 查看邮件}
+- {match: [mail, +thread], kind: read, title: 查看邮件往来}
+- {match: [mail, +rule-list], kind: read, title: 查看收信规则}
+- {match: [mail, +rule-get], kind: read, title: 查看收信规则}
+- {match: [mail, user_mailbox.drafts, list], kind: read, title: 查看草稿}
+- {match: [mail, user_mailbox.drafts, get], kind: read, title: 查看草稿}
+- {match: [mail, +signature], kind: read, title: 查看签名}
+- {match: [mail, +lint-html], kind: read, title: 检查邮件格式}
+- {match: [mail, +watch], kind: read, title: 查看新邮件}
+- {match: [mail, user_mailboxes, profile], kind: read, title: 查看邮箱信息}
+- match: [mail, +send]
+  when_flags: [--confirm-send]
+  kind: outbound
+  title: 发邮件
+  target: {flags: [--to, --cc, --bcc]}
+  content: {flags: [--subject, --body, --body-file, --attach]}
+  confirm_flag: --confirm-send
+- match: [mail, +reply]
+  when_flags: [--confirm-send]
+  kind: outbound
+  title: 回复邮件
+  target: {flags: [--message-id, --to, --cc, --bcc]}
+  content: {flags: [--body, --body-file, --attach]}
+  confirm_flag: --confirm-send
+- match: [mail, +reply-all]
+  when_flags: [--confirm-send]
+  kind: outbound
+  title: 回复全部
+  target: {flags: [--message-id, --to, --cc, --bcc]}
+  content: {flags: [--body, --body-file, --attach]}
+  confirm_flag: --confirm-send
+- match: [mail, +forward]
+  when_flags: [--confirm-send]
+  kind: outbound
+  title: 转发邮件
+  target: {flags: [--to, --cc, --bcc]}
+  content: {flags: [--body, --body-file, --attach]}
+  confirm_flag: --confirm-send
+- {match: [mail, +send], kind: self_write, title: 存邮件草稿}
+- {match: [mail, +reply], kind: self_write, title: 存回复草稿}
+- {match: [mail, +reply-all], kind: self_write, title: 存回复草稿}
+- {match: [mail, +forward], kind: self_write, title: 存转发草稿}
+- {match: [mail, +draft-send], kind: outbound, title: 发出草稿}
+- {match: [mail, user_mailbox.drafts, send], kind: outbound, title: 发出草稿}
+- {match: [mail, +send-receipt], kind: outbound, title: 发送已读回执}
+- {match: [mail, +share-to-chat], kind: outbound, title: 把邮件分享到群聊}
+- {match: [mail, +draft-create], kind: self_write, title: 新建邮件草稿}
+- {match: [mail, +draft-edit], kind: self_write, title: 修改邮件草稿}
+- {match: [mail, +template-create], kind: self_write, title: 新建邮件模板}
+- {match: [mail, +template-update], kind: self_write, title: 修改邮件模板}
+- {match: [mail, +message-modify], kind: self_write, title: 整理邮件（已读、标签、移动）}
+- {match: [mail, +thread-modify], kind: self_write, title: 整理邮件往来}
+- {match: [mail, +decline-receipt], kind: self_write, title: 忽略已读回执请求}
+- {match: [mail, +rule-create], kind: self_write, title: 新建收信规则}
+- {match: [mail, +rule-update], kind: self_write, title: 修改收信规则}
+- {match: [mail, +rule-enable], kind: self_write, title: 启用收信规则}
+- {match: [mail, +rule-disable], kind: self_write, title: 停用收信规则}
+- {match: [mail, +rule-reorder], kind: self_write, title: 调整收信规则顺序}
+- {match: [mail, +rule-delete], kind: self_write, title: 删除收信规则}
+- {match: [mail, +message-trash], kind: self_write, title: 删除邮件, confirm_flag: --yes}
+- {match: [mail, +thread-trash], kind: self_write, title: 删除邮件往来, confirm_flag: --yes}
+
+# ---- 日历 calendar ----
+- {match: [calendar, +agenda], kind: read, title: 查看日程}
+- {match: [calendar, +meeting], kind: read, title: 查看会议}
+- {match: [calendar, +freebusy], kind: read, title: 查看空闲时间}
+- {match: [calendar, +room-find], kind: read, title: 找会议室}
+- {match: [calendar, +suggestion], kind: read, title: 推荐会议时间}
+- {match: [calendar, +list-attendees], kind: read, title: 查看参会人}
+- {match: [calendar, +get], kind: read, title: 查看日程详情}
+- {match: [calendar, +search-event], kind: read, title: 搜索日程}
+- {match: [calendar, +delete], kind: self_write, title: 删除我的日程, confirm_flag: --yes}
+- {match: [calendar, +rsvp], kind: self_write, title: 回复日程邀请}
+- {match: [calendar, +join-event], kind: self_write, title: 加入日程}
+- match: [calendar, +create]
+  kind: outbound
+  title: 创建日程并邀请参会人
+  target: {flags: [--attendee, --attendees, --attendee-ids]}
+  content: {flags: [--summary, --start, --end, --description]}
+- match: [calendar, +update]
+  kind: outbound
+  title: 修改日程
+  target: {flags: [--attendee, --attendees, --add-attendees, --remove-attendees]}
+  content: {flags: [--summary, --start, --end, --description]}
+- {match: [calendar, +transfer], kind: outbound, title: 转让日程组织者, confirm_flag: --yes}
+
+# ---- 审批 approval ----
+- {match: [approval, approvals, search], kind: read, title: 查找审批}
+- {match: [approval, approvals, get], kind: read, title: 查看审批定义}
+- {match: [approval, tasks, query], kind: read, title: 查看待我审批}
+- {match: [approval, instances, get], kind: read, title: 查看审批单}
+- {match: [approval, instances, initiated], kind: read, title: 查看我发起的审批}
+- {match: [approval, instances, create], kind: outbound, title: 发起审批, confirm_flag: --yes}
+- {match: [approval, instances, cancel], kind: outbound, title: 撤回审批, confirm_flag: --yes}
+- {match: [approval, instances, cc], kind: outbound, title: 抄送审批}
+- {match: [approval, tasks, approve], kind: outbound, title: 同意审批, confirm_flag: --yes}
+- {match: [approval, tasks, reject], kind: outbound, title: 拒绝审批, confirm_flag: --yes}
+- {match: [approval, tasks, transfer], kind: outbound, title: 转交审批, confirm_flag: --yes}
+- {match: [approval, tasks, add_sign], kind: outbound, title: 审批加签, confirm_flag: --yes}
+- {match: [approval, tasks, rollback], kind: outbound, title: 审批退回, confirm_flag: --yes}
+- {match: [approval, tasks, remind], kind: outbound, title: 催办审批}
+
+# ---- 文档 / 云盘 / 知识库（读和对内写；权限与分享类按对外处理，命令名未逐条核实 R7）----
+- {match: [docs, +fetch], kind: read, title: 读文档}
+- {match: [docs, +search], kind: read, title: 搜索文档}
+- {match: [docs, +create], kind: self_write, title: 新建文档}
+- {match: [docs, +media-download], kind: read, title: 下载文档里的图片和附件}
+- {match: [docs, +media-preview], kind: read, title: 预览文档里的图片}
+- {match: [docs, +resource-download], kind: read, title: 下载文档里的资源}
+- {match: [docs, +history-list], kind: read, title: 查看文档历史版本}
+- {match: [docs, +update], kind: self_write, title: 编辑文档}
+- {match: [docs, +media-insert], kind: self_write, title: 往文档里插入图片}
+- {match: [docs, +media-upload], kind: self_write, title: 上传文档图片}
+- {match: [docs, +history-revert], kind: self_write, title: 恢复文档历史版本}
+- {match: [drive, +search], kind: read, title: 搜索云盘}
+- {match: [drive, files, list], kind: read, title: 查看云盘文件}
+- {match: [drive, +download], kind: read, title: 下载云盘文件}
+- {match: [drive, +inspect], kind: read, title: 查看云盘文件信息}
+- {match: [drive, +preview], kind: read, title: 预览云盘文件}
+- {match: [drive, +status], kind: read, title: 查看同步状态}
+- {match: [drive, +member-list], kind: read, title: 查看文件协作者}
+- {match: [drive, +permission-get-setting], kind: read, title: 查看文件权限设置}
+- {match: [drive, +list-comments], kind: read, title: 查看评论}
+- {match: [drive, +list-replies], kind: read, title: 查看评论回复}
+- {match: [drive, +batch-query-comments], kind: read, title: 查看评论}
+- {match: [drive, +version-history], kind: read, title: 查看文件历史版本}
+- {match: [drive, +version-get], kind: read, title: 查看文件历史版本}
+- {match: [drive, +export-download], kind: read, title: 下载导出的文件}
+- {match: [drive, permission.public, get], kind: read, title: 查看文件公开设置}
+- {match: [drive, +upload], kind: self_write, title: 上传到云盘}
+- {match: [drive, +export], kind: self_write, title: 导出云盘文件}
+- {match: [drive, +import], kind: self_write, title: 导入文件为在线文档}
+- {match: [drive, +create-folder], kind: self_write, title: 新建文件夹}
+- {match: [drive, +create-shortcut], kind: self_write, title: 新建快捷方式}
+- {match: [drive, +copy], kind: self_write, title: 复制云盘文件}
+- {match: [drive, +move], kind: self_write, title: 移动云盘文件}
+- {match: [drive, +update-title], kind: self_write, title: 重命名云盘文件}
+- {match: [drive, +member-add], kind: outbound, title: 添加文件协作者}
+- {match: [drive, +member-remove], kind: outbound, title: 移除文件协作者}
+- {match: [drive, +apply-permission], kind: outbound, title: 申请文件权限}
+- {match: [drive, +add-comment], kind: outbound, title: 发表评论}
+- {match: [drive, +add-reply], kind: outbound, title: 回复评论}
+- {match: [drive, +delete], kind: outbound, title: 删除云盘文件}
+- {match: [drive, permission.public], kind: outbound, title: 修改文件公开设置}
+- {match: [drive, permission.members], kind: outbound, title: 修改文件协作者}
+- {match: [wiki, +space-list], kind: read, title: 查看知识库}
+- {match: [wiki, +node-list], kind: read, title: 查看知识库目录}
+- {match: [wiki, +node-get], kind: read, title: 查看知识库页面}
+- {match: [wiki, +member-list], kind: read, title: 查看知识库成员}
+- {match: [wiki, spaces, list], kind: read, title: 查看知识库}
+- {match: [wiki, spaces, get], kind: read, title: 查看知识库}
+- {match: [wiki, nodes, list], kind: read, title: 查看知识库目录}
+- {match: [wiki, members, list], kind: read, title: 查看知识库成员}
+- {match: [wiki, +node-create], kind: self_write, title: 新建知识库页面}
+- {match: [wiki, +node-copy], kind: self_write, title: 复制知识库页面}
+- {match: [wiki, +move], kind: self_write, title: 移动知识库页面}
+- {match: [wiki, +move-to-drive], kind: self_write, title: 把知识库页面移到云盘}
+- {match: [wiki, +space-create], kind: self_write, title: 新建知识库}
+- {match: [wiki, +node-delete], kind: outbound, title: 删除知识库页面}
+- {match: [wiki, +delete-space], kind: outbound, title: 删除知识库}
+- {match: [wiki, +member-add], kind: outbound, title: 添加知识库成员}
+- {match: [wiki, +member-remove], kind: outbound, title: 移除知识库成员}
+- {match: [wiki, spaces, get_node], kind: read, title: 查看知识库页面}
+
+# ---- 任务 task ----
+- {match: [task, +get-my-tasks], kind: read, title: 查看我的任务}
+- {match: [task, +get-related-tasks], kind: read, title: 查看与我相关的任务}
+- {match: [task, +tasklist-search], kind: read, title: 搜索任务清单}
+- {match: [task, tasks, get], kind: read, title: 查看任务详情}
+- {match: [task, tasks, list], kind: read, title: 查看任务}
+- {match: [task, tasklists, list], kind: read, title: 查看任务清单}
+- {match: [task, +search], kind: read, title: 搜索任务}
+- {match: [task, +create], when_flags: [--assignee, --assignees, --member, --members, --follower], kind: outbound, title: 给别人分配任务}
+- {match: [task, +update], when_flags: [--assignee, --assignees, --member, --members, --follower], kind: outbound, title: 给别人分配任务}
+- {match: [task, +create], kind: self_write, title: 新建我的任务}
+- {match: [task, +update], kind: self_write, title: 修改我的任务}
+- {match: [task, +complete], kind: self_write, title: 完成任务}
+- {match: [task, +reopen], kind: self_write, title: 重新打开任务}
+- {match: [task, +reminder], kind: self_write, title: 设置任务提醒}
+- {match: [task, +set-ancestor], kind: self_write, title: 调整任务层级}
+- {match: [task, +upload-attachment], kind: self_write, title: 给任务上传附件}
+- {match: [task, +tasklist-create], kind: self_write, title: 新建任务清单}
+- {match: [task, +tasklist-task-add], kind: self_write, title: 把任务加入清单}
+- {match: [task, +assign], kind: outbound, title: 给别人分配任务}
+- {match: [task, +followers], kind: outbound, title: 调整任务关注人}
+- {match: [task, +comment], kind: outbound, title: 评论任务}
+- {match: [task, +tasklist-members], kind: outbound, title: 调整任务清单成员}
+
+# ---- 通讯录 contact（只查询）----
+- {match: [contact, +search-user], kind: read, title: 查同事}
+- {match: [contact, +get-user], kind: read, title: 查看同事信息}
+- {match: [contact, +search-bot], kind: read, title: 查机器人}
+- {match: [contact, user_profiles, batch_query], kind: read, title: 查看同事信息}
+# ---- 妙记、视频会议（只读）----
+- {match: [minutes, +search], kind: read, title: 搜索妙记}
+- {match: [minutes, +detail], kind: read, title: 查看妙记}
+- {match: [minutes, +summary], kind: read, title: 查看妙记总结}
+- {match: [minutes, +todo], kind: read, title: 查看妙记待办}
+- {match: [minutes, +download], kind: read, title: 下载妙记}
+- {match: [vc, +search], kind: read, title: 搜索会议记录}
+- {match: [vc, +detail], kind: read, title: 查看会议详情}
+- {match: [vc, +recording], kind: read, title: 查看会议录制}
+- {match: [vc, +meeting-events], kind: read, title: 查看会议事件}
+- {match: [vc, +meeting-list-active], kind: read, title: 查看进行中的会议}
+- {match: [minutes, +update], kind: self_write, title: 修改妙记}
+- {match: [minutes, +word-replace], kind: self_write, title: 替换妙记文字}
+- {match: [minutes, +speaker-replace], kind: self_write, title: 修改妙记发言人}
+- {match: [minutes, +upload], kind: self_write, title: 上传音视频生成妙记}
+- {match: [minutes, +apply-permission], kind: outbound, title: 申请妙记权限}
+- {match: [vc, +meeting-invite], kind: outbound, title: 邀请别人入会}
+- {match: [vc, +meeting-message-send], kind: outbound, title: 在会议里发消息}
+- {match: [vc, +meeting-end], kind: outbound, title: 结束会议}
+- {match: [vc, +meeting-join], kind: outbound, title: 加入会议}
+- {match: [vc, +meeting-leave], kind: outbound, title: 离开会议}
+- {match: [vc, +meeting-countdown], kind: outbound, title: 设置会议倒计时}

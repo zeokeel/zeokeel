@@ -1,0 +1,87 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: visitor
+  title: 访客
+  titles:
+    en-US: Visitor
+  description: 来访人员档案：姓名、单位、联系方式；可标记黑名单；来访次数由预约汇总
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, company]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, phone]
+    properties:
+      name:
+        type: string
+        title: 姓名
+        minLength: 1
+        maxLength: 50
+      phone:
+        type: string
+        title: 手机号
+        maxLength: 11
+        x-zeokeel-sensitive: true
+      company:
+        type: string
+        title: 单位
+        maxLength: 200
+      id_number:
+        type: string
+        title: 证件号码
+        maxLength: 18
+        x-zeokeel-sensitive: true
+      blacklisted:
+        type: boolean
+        title: 黑名单
+        default: false
+      blacklist_reason:
+        type: string
+        title: 列入黑名单原因
+        maxLength: 500
+      visit_count:
+        type: integer
+        title: 来访次数
+        description: 已签到或已离开的预约数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: visits
+          aggregate: count
+          filter: "has(child.status) && child.status in ['arrived', 'left']"
+      last_visit_at:
+        type: string
+        format: date-time
+        title: 最近预约时间
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: visits
+          aggregate: max
+          field: expected_at
+      display_name:
+        type: string
+        title: 显示名
+        readOnly: true
+        x-zeokeel-formula: "has(self.company) ? self.name + '（' + self.company + '）' : self.name"
+    x-zeokeel-validations:
+      - rule: "self.phone.matches('^1[0-9]{10}$')"
+        message: 手机号应为 11 位数字
+        fieldPath: .phone
+      - rule: "!has(self.id_number) || self.id_number.matches('^[0-9]{17}[0-9X]$')"
+        message: 证件号码应为 18 位身份证号
+        fieldPath: .id_number
+      - rule: "!has(self.blacklisted) || !self.blacklisted || (has(self.blacklist_reason) && size(self.blacklist_reason) > 0)"
+        message: 列入黑名单时请填写原因
+        reason: FieldValueRequired
+        fieldPath: .blacklist_reason
+  relations:
+    visits:
+      object: visit
+      field: visitor
+      title: 预约
+  indexes:
+    - fields: [phone]
+      unique: true
+    - fields: [name]

@@ -1,0 +1,83 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: request_line
+  title: 申请明细
+  titles:
+    en-US: Request Line
+  description: 采购申请中的一种物品或服务：数量 × 预估单价 = 小计，汇总到采购申请；已转订单数量由"生成采购订单"回写
+spec:
+  titleField: item_name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [request, item_name, quantity, unit_price]
+    properties:
+      request:
+        type: string
+        format: uuid
+        title: 采购申请
+        x-zeokeel-ref:
+          object: purchase_request
+          onDelete: cascade
+      item_name:
+        type: string
+        title: 物品名称
+        minLength: 1
+        maxLength: 200
+      spec_model:
+        type: string
+        title: 规格型号
+        maxLength: 200
+      quantity:
+        type: integer
+        title: 数量
+        minimum: 1
+        default: 1
+      unit:
+        type: string
+        title: 单位
+        default: pcs
+        oneOf:
+          - {const: pcs, title: 个}
+          - {const: set, title: 套}
+          - {const: box, title: 箱}
+          - {const: kg, title: 千克}
+          - {const: m, title: 米}
+          - {const: service, title: 项}
+      unit_price:
+        type: string
+        title: 预估单价
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      subtotal:
+        type: string
+        title: 小计
+        description: 数量 × 预估单价
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "double(self.quantity) * self.unit_price"
+      converted_qty:
+        type: integer
+        title: 已转订单数量
+        readOnly: true
+        default: 0
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "self.unit_price >= 0.0"
+        message: 单价不能为负数
+        fieldPath: .unit_price
+  indexes:
+    - fields: [request, item_name]
+  constraints:
+    - name: converted_within_quantity
+      rule: "!has(self.converted_qty) || self.converted_qty <= self.quantity"
+      message: 转换数量超过剩余数量
+  capabilities:
+    disabled: [aggregate]          # 明细合计已由采购申请的汇总字段提供

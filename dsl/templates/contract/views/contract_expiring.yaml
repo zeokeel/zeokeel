@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contract_expiring
+  title: 即将到期合同
+spec:
+  object: contract
+  type: table
+  table:
+    columns: [code, name, counterparty, amount, end_date, term_days, owner_id]
+    quickFilters: [counterparty, owner_id]
+  filter:
+    and:
+      - {field: status, op: eq, value: active}
+      - {field: end_date, op: relative_date, value: 'next_n_days:30'}
+  sort:
+    - {field: end_date, dir: asc}
+  actions: [complete]

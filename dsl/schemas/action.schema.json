@@ -1,0 +1,599 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ActionMCP": {
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": [
+            "core",
+            "extended",
+            "hidden"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ActionRun": {
+      "properties": {
+        "workflow": {
+          "type": "string"
+        },
+        "script": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "maxProperties": 1,
+      "minProperties": 1
+    },
+    "ActionSpec": {
+      "properties": {
+        "object": {
+          "type": "string",
+          "description": "省略表示应用级动作"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "query",
+            "mutation"
+          ]
+        },
+        "input": {
+          "$ref": "#/$defs/Schema"
+        },
+        "output": {
+          "$ref": "#/$defs/Schema"
+        },
+        "risk": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "confirm": {
+          "type": "string",
+          "enum": [
+            "none",
+            "human",
+            "approval"
+          ]
+        },
+        "destructive": {
+          "type": "boolean",
+          "description": "默认 true"
+        },
+        "mcp": {
+          "$ref": "#/$defs/ActionMCP",
+          "description": "仅应用级动作"
+        },
+        "run": {
+          "$ref": "#/$defs/ActionRun"
+        },
+        "ui": {
+          "$ref": "#/$defs/ActionUI",
+          "description": "站点上的按钮设置（ADR-050）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "run"
+      ]
+    },
+    "ActionUI": {
+      "properties": {
+        "confirmText": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "执行前的确认文案"
+        },
+        "bulk": {
+          "type": "boolean",
+          "description": "仅对象级动作：列表中可对选中的多条记录执行"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Autonumber": {
+      "properties": {
+        "format": {
+          "type": "string",
+          "description": "如 OPP-{yyyy}-{seq:6}"
+        },
+        "reset": {
+          "type": "string",
+          "enum": [
+            "never",
+            "yearly",
+            "monthly"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "format"
+      ]
+    },
+    "DBSpec": {
+      "properties": {
+        "notNull": {
+          "type": "boolean"
+        },
+        "column": {
+          "type": "string",
+          "description": "禁止使用：物理列名一律等于字段名"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "EnumOption": {
+      "properties": {
+        "const": true,
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "const"
+      ]
+    },
+    "FileSpec": {
+      "properties": {
+        "accept": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "MIME 列表"
+        },
+        "maxSize": {
+          "type": "string",
+          "description": "如 20MiB"
+        },
+        "maxCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "multifile 的最大数量，默认 20"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Lookup": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "本对象的 ref 字段名，或 parent"
+        },
+        "field": {
+          "type": "string",
+          "description": "目标记录的字段名"
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "默认 true；false 时为只读快照"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref",
+        "field"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Properties": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Schema"
+      },
+      "type": "object"
+    },
+    "RefSpec": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "跨应用时的目标应用 key（P1）"
+        },
+        "onDelete": {
+          "type": "string",
+          "enum": [
+            "restrict",
+            "setNull",
+            "cascade"
+          ],
+          "description": "默认 restrict"
+        },
+        "match": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "级联选择：\u003c目标对象字段\u003e: \u003c本对象字段\u003e"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object"
+      ]
+    },
+    "Rollup": {
+      "properties": {
+        "relation": {
+          "type": "string"
+        },
+        "aggregate": {
+          "type": "string",
+          "enum": [
+            "count",
+            "sum",
+            "min",
+            "max",
+            "avg"
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "string",
+          "description": "CEL 可翻译子集，变量 child"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "sync",
+            "async"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "relation",
+        "aggregate"
+      ]
+    },
+    "Schema": {
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "array",
+            "object"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "date",
+            "date-time",
+            "time",
+            "uuid",
+            "email",
+            "uri"
+          ]
+        },
+        "enum": {
+          "items": true,
+          "type": "array"
+        },
+        "oneOf": {
+          "items": {
+            "$ref": "#/$defs/EnumOption"
+          },
+          "type": "array"
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "exclusiveMinimum": {
+          "type": "number"
+        },
+        "exclusiveMaximum": {
+          "type": "number"
+        },
+        "multipleOf": {
+          "type": "number"
+        },
+        "minItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uniqueItems": {
+          "type": "boolean"
+        },
+        "items": {
+          "$ref": "#/$defs/Schema"
+        },
+        "default": true,
+        "readOnly": {
+          "type": "boolean"
+        },
+        "examples": {
+          "items": true,
+          "type": "array"
+        },
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "properties": {
+          "$ref": "#/$defs/Properties"
+        },
+        "x-zeokeel-id": {
+          "type": "string",
+          "description": "字段的稳定 ID（fld_ 前缀）"
+        },
+        "x-zeokeel-type": {
+          "type": "string",
+          "description": "逻辑类型，见第 5.5.4 节"
+        },
+        "x-zeokeel-precision": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 1
+        },
+        "x-zeokeel-scale": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 0
+        },
+        "x-zeokeel-ref": {
+          "$ref": "#/$defs/RefSpec"
+        },
+        "x-zeokeel-file": {
+          "$ref": "#/$defs/FileSpec"
+        },
+        "x-zeokeel-lookup": {
+          "$ref": "#/$defs/Lookup",
+          "description": "带值：从关联记录拷贝字段值（ADR-064）"
+        },
+        "x-zeokeel-formula": {
+          "type": "string",
+          "description": "同行计算公式（CEL）"
+        },
+        "x-zeokeel-rollup": {
+          "$ref": "#/$defs/Rollup"
+        },
+        "x-zeokeel-autonumber": {
+          "$ref": "#/$defs/Autonumber"
+        },
+        "x-zeokeel-sensitive": {
+          "type": "boolean"
+        },
+        "x-zeokeel-encrypted": {
+          "type": "boolean",
+          "description": "P2：字段值加密存储，等值过滤经盲索引（第 5.5.10 节）"
+        },
+        "x-zeokeel-db": {
+          "$ref": "#/$defs/DBSpec"
+        },
+        "x-zeokeel-validations": {
+          "items": {
+            "$ref": "#/$defs/ValidationRule"
+          },
+          "type": "array"
+        },
+        "x-zeokeel-ui": {
+          "$ref": "#/$defs/UIHint"
+        },
+        "x-zeokeel-titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "多语言显示名：BCP 47 语言标记 → 显示名，缺省回落 title"
+        }
+      },
+      "type": "object"
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "UIHint": {
+      "properties": {
+        "widget": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/UILocation",
+          "description": "widget: location 的参数"
+        },
+        "watermark": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "widget: camera 的照片水印：time、user、location"
+        },
+        "currency": {
+          "type": "string",
+          "description": "money 字段的币种：ISO 4217 三位大写代码，缺省 CNY"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UILocation": {
+      "properties": {
+        "maxAccuracy": {
+          "type": "number",
+          "description": "可接受的最大定位误差（米），超出时提示重新定位"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ValidationRule": {
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "messageExpression": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "FieldValueInvalid",
+            "FieldValueRequired",
+            "FieldValueForbidden",
+            "FieldValueDuplicate"
+          ]
+        },
+        "fieldPath": {
+          "type": "string"
+        },
+        "optionalOldSelf": {
+          "type": "boolean"
+        },
+        "when": {
+          "type": "string",
+          "enum": [
+            "create",
+            "update",
+            "always"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rule",
+        "message"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Action"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ActionSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Action（paas.example.com DSL）"
+}

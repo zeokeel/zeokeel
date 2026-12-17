@@ -1,0 +1,41 @@
+name: automation_new_customer_notify
+category: automation
+request: 新建客户时通知销售经理
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Workflow
+    name: notify_new_customer
+    path: spec.schedule.on.one.with.subject
+    equals: crm/customer
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Workflow
+    metadata:
+      name: notify_new_customer
+      title: 新客户通知
+    spec:
+      document:
+        dsl: 1.1.0
+        namespace: crm
+        name: notify-new-customer
+        version: 1.0.0
+      evaluate:
+        language: cel
+      schedule:
+        'on':
+          one:
+            with:
+              type: com.example.paas.record.created
+              subject: crm/customer
+      do:
+      - notify:
+          call: zeokeel:1.0.0@default
+          with:
+            capability: platform.notification.send
+            args:
+              toRole: crm/sales_manager
+              title: ${ "新客户：" + event.data.record.name }

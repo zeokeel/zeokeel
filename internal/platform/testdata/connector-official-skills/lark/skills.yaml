@@ -1,0 +1,5 @@
+source: https://github.com/larksuite/cli/tree/v1.0.101/skills
+license: MIT
+skills:
+  - {name: im, dir: lark-im, title: 飞书消息}
+  - {name: calendar, dir: lark-calendar, title: 飞书日历}

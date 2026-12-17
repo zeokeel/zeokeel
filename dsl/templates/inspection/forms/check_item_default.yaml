@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: check_item_default
+  title: 检查项表单
+spec:
+  object: check_item
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/plan"}
+          - {type: Control, scope: "#/properties/seq"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/key_item"}
+      - {type: Control, scope: "#/properties/standard"}
+      - {type: Control, scope: "#/properties/method"}
+      - type: HorizontalLayout
+        rule:
+          effect: SHOW
+          condition:
+            scope: "#/properties/method"
+            schema: {const: measure}
+            failWhenUndefined: true
+        elements:
+          - {type: Control, scope: "#/properties/lower_limit"}
+          - {type: Control, scope: "#/properties/upper_limit"}
+          - {type: Control, scope: "#/properties/unit"}

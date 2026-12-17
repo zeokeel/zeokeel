@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: project_approval
+  title: 立项审批
+  description: 项目经理提交立项后，由项目经理的部门负责人审批，预算 20 万元以上的项目再由管理层审批；通过后项目进入进行中
+spec:
+  object: project
+  steps:
+    - name: department_leader
+      title: 部门负责人
+      assignees:
+        - departmentLeaderOf: self.manager
+      mode: single
+    - name: executive
+      title: 管理层
+      when: "has(self.budget) && self.budget >= 200000.0"
+      assignees:
+        - role: executive
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  lockRecord: true

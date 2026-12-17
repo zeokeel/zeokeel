@@ -1,0 +1,13 @@
+# 相对方示例
+- {_id: "cp1", name: "上海华星科技有限公司", type: "customer", credit_code: "91310000MA00XYZ0QW", legal_rep: "张华", contact_name: "张华", phone: "021-60000000", address: "上海市徐汇区漕河泾开发区 10 号"}
+- {_id: "cp2", name: "北京智远信息技术有限公司", type: "customer", credit_code: "91311111MA01XYZ1QW", legal_rep: "李明", contact_name: "李明", phone: "021-60012345", address: "上海市徐汇区漕河泾开发区 11 号"}
+- {_id: "cp3", name: "广州万达贸易有限公司", type: "customer", credit_code: "91312222MA02XYZ2QW", legal_rep: "陈静", contact_name: "陈静", phone: "021-60024690", address: "上海市徐汇区漕河泾开发区 12 号"}
+- {_id: "cp4", name: "杭州云帆软件有限公司", type: "partner", credit_code: "91313333MA03XYZ3QW", legal_rep: "王磊", contact_name: "王磊", phone: "021-60037035", address: "上海市徐汇区漕河泾开发区 13 号"}
+- {_id: "cp5", name: "苏州精工机械制造有限公司", type: "supplier", credit_code: "91314444MA04XYZ4QW", legal_rep: "刘强", contact_name: "刘强", phone: "021-60049380", address: "上海市徐汇区漕河泾开发区 14 号"}
+- {_id: "cp6", name: "深圳鹏程物流有限公司", type: "supplier", credit_code: "91315555MA05XYZ5QW", legal_rep: "赵敏", contact_name: "赵敏", phone: "021-60061725", address: "上海市徐汇区漕河泾开发区 15 号"}
+- {_id: "cp7", name: "南京金陵物业管理有限公司", type: "supplier", credit_code: "91316666MA06XYZ6QW", legal_rep: "孙丽", contact_name: "孙丽", phone: "021-60074070", address: "上海市徐汇区漕河泾开发区 16 号"}
+- {_id: "cp8", name: "成都天府律师事务所", type: "other", credit_code: "91317777MA07XYZ7QW", legal_rep: "周涛", contact_name: "周涛", phone: "021-60086415", address: "上海市徐汇区漕河泾开发区 17 号"}
+- {_id: "cp9", name: "武汉长江电子有限公司", type: "customer", credit_code: "91318888MA08XYZ8QW", legal_rep: "吴昊", contact_name: "吴昊", phone: "021-60098760", address: "上海市徐汇区漕河泾开发区 18 号"}
+- {_id: "cp10", name: "天津渤海建设工程有限公司", type: "customer", credit_code: "91319999MA09XYZ9QW", legal_rep: "郑凯", contact_name: "郑凯", phone: "021-60111105", address: "上海市徐汇区漕河泾开发区 19 号"}
+- {_id: "cp11", name: "宁波海通包装有限公司", type: "supplier", credit_code: "91321110MA10XYZ0QW", legal_rep: "冯雪", contact_name: "冯雪", phone: "021-60123450", address: "上海市徐汇区漕河泾开发区 20 号"}
+- {_id: "cp12", name: "重庆山城数据服务有限公司", type: "partner", credit_code: "91322221MA11XYZ1QW", legal_rep: "何平", contact_name: "何平", phone: "021-60135795", address: "上海市徐汇区漕河泾开发区 21 号"}

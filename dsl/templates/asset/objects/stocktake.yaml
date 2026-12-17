@@ -1,0 +1,100 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stocktake
+  title: 盘点单
+  titles:
+    en-US: Stocktake
+  description: 一次资产盘点（按部门或地点）。逐项登记盘点结果，完成后汇总差异条数并通知资产管理员
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, planned_date]
+    properties:
+      code:
+        type: string
+        title: 盘点单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: PD-{yyyy}-{seq:4}
+          reset: yearly
+      name:
+        type: string
+        title: 盘点名称
+        minLength: 1
+        maxLength: 200
+      department:
+        type: string
+        format: uuid
+        title: 盘点部门
+        x-zeokeel-type: department
+      location:
+        type: string
+        title: 盘点地点
+        maxLength: 200
+      planned_date:
+        type: string
+        format: date
+        title: 计划日期
+      line_count:
+        type: integer
+        title: 盘点条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      diff_count:
+        type: integer
+        title: 差异条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+          filter: "has(child.has_diff) && child.has_diff"
+      accuracy:
+        type: number
+        title: 账实相符率
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.line_count == 0 ? 0.0 : round(double(self.line_count - self.diff_count) / double(self.line_count), 4)"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 计划中}
+          - {const: in_progress, title: 盘点中}
+          - {const: completed, title: 已完成}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "has(self.department) || has(self.location)"
+        message: 请填写盘点部门或盘点地点
+        fieldPath: .location
+  relations:
+    lines:
+      object: stocktake_line
+      field: stocktake
+      title: 盘点明细
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: start
+        title: 开始盘点
+        from: [draft]
+        to: in_progress
+        roles: [asset_admin]
+      - name: complete
+        title: 完成盘点
+        from: [in_progress]
+        to: completed
+        guard: "self.line_count > 0"
+        guardMessage: 至少需要一条盘点明细
+        roles: [asset_admin]
+  indexes:
+    - fields: [status, planned_date]

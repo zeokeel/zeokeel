@@ -1,0 +1,43 @@
+name: automation_lost_notify
+category: automation
+request: 商机输单时通知销售经理并带上输单原因
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Workflow
+    name: notify_lost
+    path: spec.schedule.on.one.with.data.transition
+    equals: lose
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Workflow
+    metadata:
+      name: notify_lost
+      title: 输单通知
+    spec:
+      document:
+        dsl: 1.1.0
+        namespace: crm
+        name: notify-lost
+        version: 1.0.0
+      evaluate:
+        language: cel
+      schedule:
+        'on':
+          one:
+            with:
+              type: com.example.paas.record.transitioned
+              subject: crm/opportunity
+              data:
+                transition: lose
+      do:
+      - notify:
+          call: zeokeel:1.0.0@default
+          with:
+            capability: platform.notification.send
+            args:
+              toRole: crm/sales_manager
+              title: ${ "输单：" + event.data.record.name + "，原因：" + event.data.record.lost_reason }

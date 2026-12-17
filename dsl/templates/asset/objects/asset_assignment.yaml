@@ -1,0 +1,99 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: asset_assignment
+  title: 领用单
+  titles:
+    en-US: Asset Assignment
+  description: 员工申请领用一件资产：部门负责人与资产管理员审批，资产管理员发放后资产自动转为在用；归还时资产自动转为闲置（损坏则转维修）
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [asset, reason]
+    properties:
+      code:
+        type: string
+        title: 领用单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: LY-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      asset:
+        type: string
+        format: uuid
+        title: 资产
+        x-zeokeel-ref:
+          object: asset
+          onDelete: restrict
+      reason:
+        type: string
+        title: 领用事由
+        minLength: 1
+        maxLength: 500
+      expected_return:
+        type: string
+        format: date
+        title: 预计归还日期
+      returned_on:
+        type: string
+        format: date
+        title: 归还日期
+      return_condition:
+        type: string
+        title: 归还状况
+        oneOf:
+          - {const: good, title: 完好}
+          - {const: damaged, title: 损坏}
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: issued, title: 已发放}
+          - {const: returned, title: 已归还}
+          - {const: cancelled, title: 已取消}
+    x-zeokeel-validations:
+      - rule: "!has(self.expected_return) || self.expected_return >= today()"
+        message: 预计归还日期不能早于今天
+        fieldPath: .expected_return
+        when: create
+      - rule: "!has(self.returned_on) || self.returned_on <= now"
+        message: 归还日期不能晚于今天
+        fieldPath: .returned_on
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        approval:
+          name: assignment_approval
+      - name: issue
+        title: 发放
+        from: [approved]
+        to: issued
+        roles: [asset_admin]
+      - name: return_asset
+        title: 归还
+        from: [issued]
+        to: returned
+        requiredFields: [returned_on, return_condition]
+        roles: [asset_admin]
+      - name: cancel
+        title: 取消
+        from: [draft, approved]
+        to: cancelled
+  indexes:
+    - fields: [status]
+    - fields: [asset]
+  mcp:
+    descriptions:
+      submit: 提交领用申请进入审批（部门负责人 → 资产管理员）
+      issue: 资产管理员发放；发放后资产自动领用给申请人
+      return_asset: 办理归还；需要归还日期与归还状况，损坏的资产自动送修

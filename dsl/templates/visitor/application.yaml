@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: visitor
+  title: 访客登记
+  titles:
+    en-US: Visitor Management
+  description: 访客预约、被访人确认、前台签到与签离；到访时通知被访人，黑名单访客提醒安保，每天早上推送今日访客，晚上提醒未签离访客
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: idcard
+  branding:
+    title: 访客登记
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU1NkNGIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iOSIgeT0iOCIgd2lkdGg9IjMwIiBoZWlnaHQ9IjM0IiByeD0iNCIvPjxwYXRoIGQ9Ik0xOSA4VjVoMTB2MyIvPjxjaXJjbGUgY3g9IjI0IiBjeT0iMjEiIHI9IjUiLz48cGF0aCBkPSJNMTYgMzVhOCA4IDAgMCAxIDE2IDAiLz48L3N2Zz4=
+    primaryColor: '#6E56CF'
+    navLayout: top
+    home: visit_today
+    density: comfortable
+    footer: 由行政前台维护；访客须登记后入园
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

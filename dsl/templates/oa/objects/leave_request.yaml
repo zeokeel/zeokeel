@@ -1,0 +1,128 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: leave_request
+  title: 请假申请
+  titles:
+    en-US: Leave Request
+  description: 员工请假申请。申请人即负责人（owner_id）；提交后由直属上级审批，超过 3 天再由人事会签
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [leave_type, start_date, end_date, days, reason]
+    properties:
+      code:
+        type: string
+        title: 申请编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: LV-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      leave_type:
+        type: string
+        title: 请假类型
+        oneOf:
+          - {const: annual, title: 年假}
+          - {const: personal, title: 事假}
+          - {const: sick, title: 病假}
+          - {const: compensatory, title: 调休}
+          - {const: marriage, title: 婚假}
+          - {const: maternity, title: 产假}
+          - {const: paternity, title: 陪产假}
+          - {const: bereavement, title: 丧假}
+      start_date:
+        type: string
+        format: date
+        title: 开始日期
+      end_date:
+        type: string
+        format: date
+        title: 结束日期
+      days:
+        type: string
+        title: 请假天数
+        description: 以 0.5 天为单位
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 5
+        x-zeokeel-scale: 1
+      workdays:
+        type: integer
+        title: 工作日天数
+        description: 起止日期之间的工作日天数（按工作日历扣除周末、法定节假日并计入调休上班日），供填写请假天数参考
+        readOnly: true
+        x-zeokeel-formula: "workdaysBetween(self.start_date, addDays(self.end_date, 1))"
+      reason:
+        type: string
+        title: 请假事由
+        minLength: 1
+        maxLength: 1000
+        x-zeokeel-type: longtext
+      handover_to:
+        type: string
+        format: uuid
+        title: 工作交接人
+        x-zeokeel-type: user
+      attachments:
+        type: array
+        title: 证明材料
+        description: 病假等需要的证明材料
+        maxItems: 5
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 10MiB
+          maxCount: 5
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: cancelled, title: 已取消}
+    x-zeokeel-validations:
+      - rule: "self.end_date >= self.start_date"
+        message: 结束日期不能早于开始日期
+        fieldPath: .end_date
+      - rule: "self.days > 0.0 && self.days <= double(daysBetween(self.start_date, self.end_date) + 1)"
+        message: 请假天数必须大于 0，且不超过起止日期之间的天数
+        fieldPath: .days
+      - rule: "self.leave_type != 'sick' || self.days <= 1.0 || has(self.attachments)"
+        message: 病假超过 1 天需要上传证明材料
+        reason: FieldValueRequired
+        fieldPath: .attachments
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        approval:
+          name: leave_approval
+      - name: cancel
+        title: 取消
+        from: [draft]
+        to: cancelled
+      - name: revoke
+        title: 销假
+        from: [approved]
+        to: cancelled
+        guard: "self.start_date > now"
+        guardMessage: 假期已开始，不能撤销
+        input:
+          type: object
+          required: [revoke_reason]
+          properties:
+            revoke_reason: {type: string, title: 撤销原因, maxLength: 500}
+  indexes:
+    - fields: [status, start_date]
+  mcp:
+    descriptions:
+      submit: 提交请假申请进入审批；审批通过后状态变为已批准

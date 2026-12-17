@@ -1,0 +1,19 @@
+# 收付款计划示例（全部以待收付状态新建；已填实际日期的表示已到账待财务确认）
+- {_id: "pp1", contract: "@ct1", title: "首付款 30%", direction: "income", plan_date: "$today-190", amount: "204000.00", actual_date: "$today-188", invoice_no: "44030000"}
+- {_id: "pp2", contract: "@ct1", title: "上线款 40%", direction: "income", plan_date: "$today-20", amount: "272000.00"}
+- {_id: "pp3", contract: "@ct1", title: "验收款 30%", direction: "income", plan_date: "$today+90", amount: "204000.00"}
+- {_id: "pp4", contract: "@ct2", title: "上半年服务费", direction: "income", plan_date: "$today-140", amount: "120000.00", actual_date: "$today-139", invoice_no: "44030813"}
+- {_id: "pp5", contract: "@ct2", title: "下半年服务费", direction: "income", plan_date: "$today+30", amount: "120000.00"}
+- {_id: "pp6", contract: "@ct3", title: "预付款 50%", direction: "income", plan_date: "$today-110", amount: "625000.00", actual_date: "$today-110", invoice_no: "44031355"}
+- {_id: "pp7", contract: "@ct3", title: "到货款 50%", direction: "income", plan_date: "$today-5", amount: "625000.00"}
+- {_id: "pp8", contract: "@ct5", title: "第一批零部件款", direction: "expense", plan_date: "$today-60", amount: "344000.00", actual_date: "$today-55", invoice_no: "44031897"}
+- {_id: "pp9", contract: "@ct5", title: "第二批零部件款", direction: "expense", plan_date: "$today+40", amount: "516000.00"}
+- {_id: "pp10", contract: "@ct6", title: "运输服务费", direction: "expense", plan_date: "$today+10", amount: "360000.00"}
+- {_id: "pp11", contract: "@ct7", title: "第一年租金", direction: "expense", plan_date: "$today-690", amount: "720000.00", actual_date: "$today-690", invoice_no: "44032710"}
+- {_id: "pp12", contract: "@ct7", title: "第二年租金", direction: "expense", plan_date: "$today-325", amount: "720000.00", actual_date: "$today-320", invoice_no: "44032981"}
+- {_id: "pp13", contract: "@ct8", title: "顾问费", direction: "expense", plan_date: "$today-330", amount: "120000.00", actual_date: "$today-328", invoice_no: "44033252"}
+- {_id: "pp14", contract: "@ct9", title: "货款", direction: "income", plan_date: "$today-15", amount: "420000.00"}
+- {_id: "pp15", contract: "@ct10", title: "工程预付款 20%", direction: "income", plan_date: "$today-40", amount: "460000.00", actual_date: "$today-38", invoice_no: "44033794"}
+- {_id: "pp16", contract: "@ct10", title: "进度款 50%", direction: "income", plan_date: "$today+100", amount: "1150000.00"}
+- {_id: "pp17", contract: "@ct10", title: "竣工款 30%", direction: "income", plan_date: "$today+300", amount: "690000.00"}
+- {_id: "pp18", contract: "@ct11", title: "材料款", direction: "expense", plan_date: "$today+20", amount: "95000.00"}

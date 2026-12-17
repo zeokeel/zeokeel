@@ -1,0 +1,10 @@
+name: create_itsm
+template: itsm
+request: IT 工单系统：员工提交 IT 问题，按类别自动分派处理人，超时提醒，处理完由提交人确认关闭，还要有知识库。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: ticket}
+    - {type: resource, kind: Object, name: service_category}
+    - {type: resource, kind: Object, name: kb_article}
+    - {type: complete_app}

@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales_director
+  title: 销售总监
+  titles:
+    en-US: Sales Director
+  description: 销售总监：只读查看全部客户与商机，审批大额商机
+spec:
+  permissions:
+    - objects: [customer, contact, opportunity, opportunity_line, followup, contract]
+      actions: [read, history]

@@ -1,0 +1,33 @@
+/*
+ * /admin/audit 筛选区：窄屏（< 768）每个筛选项占满一行，选择器与日期范围自适应卡片宽度，不横向溢出。
+ */
+@media (max-width: 767px) {
+  .zk-audit-filters.ant-form-inline {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    row-gap: 8px;
+  }
+  .zk-audit-filters.ant-form-inline .ant-form-item {
+    width: 100%;
+    margin-inline-end: 0;
+  }
+  .zk-audit-filters .ant-form-item-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .zk-audit-filters .ant-form-item-label {
+    padding-bottom: 4px;
+    text-align: start;
+  }
+  .zk-audit-filters .ant-form-item-control {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+  }
+  .zk-audit-filters .ant-select,
+  .zk-audit-filters .ant-picker {
+    width: 100% !important;
+    max-width: 100%;
+  }
+}

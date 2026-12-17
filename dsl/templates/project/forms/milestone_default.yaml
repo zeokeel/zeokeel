@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: milestone_default
+  title: 里程碑表单
+spec:
+  object: milestone
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/project"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/due_date"}
+          - {type: Control, scope: "#/properties/reached_date"}
+      - {type: Control, scope: "#/properties/description"}

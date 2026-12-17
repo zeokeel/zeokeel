@@ -1,0 +1,35 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: requester
+  title: 领用人
+  titles:
+    en-US: Requester
+  description: 员工：查看在用物品与库存（看不到单价与库存金额），填写自己的出库领用单并提交审批；草稿可修改
+spec:
+  permissions:
+    - objects: [item]
+      actions: [read]
+      rows:
+        - filter: "self.active == true"
+      fields:
+        deny: [purchase_price, stock_value]
+    - objects: [warehouse]
+      actions: [read]
+    - objects: [stock_out]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+    - objects: [stock_out]
+      actions: [update, delete, submit]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+    - objects: [stock_out]
+      actions: [cancel]
+      rows:
+        - scope: owner
+    - objects: [stock_out_line]
+      actions: [read, update]
+      fields:
+        readOnly: [unit_cost]

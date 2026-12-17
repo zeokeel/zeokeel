@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ActionUI": {
+      "properties": {
+        "confirmText": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "执行前的确认文案"
+        },
+        "bulk": {
+          "type": "boolean",
+          "description": "仅对象级动作：列表中可对选中的多条记录执行"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ConversionLines": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "源对象的组成关系名"
+        },
+        "to": {
+          "type": "string",
+          "description": "目标对象的组成关系名"
+        },
+        "where": {
+          "type": "string",
+          "description": "CEL：为假的源明细不转换（变量 line、self）"
+        },
+        "quantity": {
+          "$ref": "#/$defs/ConversionQuantity",
+          "description": "部分转换：数量字段"
+        },
+        "map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "目标明细字段 → CEL（line 为源明细，self 为源单据）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "ConversionQuantity": {
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "源明细的数量字段"
+        },
+        "converted": {
+          "type": "string",
+          "description": "源明细的已转数量字段（回写）"
+        },
+        "target": {
+          "type": "string",
+          "description": "目标明细的数量字段"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "source",
+        "converted",
+        "target"
+      ]
+    },
+    "ConversionSpec": {
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "源对象"
+        },
+        "to": {
+          "type": "string",
+          "description": "目标对象"
+        },
+        "when": {
+          "type": "string",
+          "description": "CEL：源单据可转换的条件（self 为源单据）"
+        },
+        "map": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "目标表头字段 → CEL（self 为源单据）"
+        },
+        "lines": {
+          "$ref": "#/$defs/ConversionLines"
+        },
+        "reverseOn": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "目标对象的流转名：执行时冲回已转数量（目标删除总是冲回）"
+        },
+        "ui": {
+          "$ref": "#/$defs/ActionUI",
+          "description": "站点上的按钮设置（ADR-050）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Conversion"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ConversionSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Conversion（paas.example.com DSL）"
+}

@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: project
+  title: 项目与任务
+  titles:
+    en-US: Project Management
+  description: 项目、里程碑、任务、工时与问题：任务完成率与工时自动汇总为项目进度；项目提交立项需要审批；任务看板与截止日历推进，逾期提醒；里程碑达成通知项目成员
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: project
+  branding:
+    title: 项目管理
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjN0M2QTBBIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iNiIgeT0iNyIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM0IiByeD0iNCIvPjxwYXRoIGQ9Ik0xOCA3djM0TTMwIDd2MzRNMTAgMTRoNE0yMiAxNGg0TTM0IDE0aDRNMTAgMjBoNE0yMiAyMGg0Ii8+PC9zdmc+
+    primaryColor: '#7C6A0A'
+    navLayout: sidebar
+    home: task_mine
+    density: comfortable
+    footer: 由项目管理办公室维护
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

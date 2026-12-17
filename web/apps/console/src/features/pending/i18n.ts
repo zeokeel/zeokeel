@@ -1,0 +1,63 @@
+// 待我处理（ADR-246）：/todo 顶部分组、AI 工作台 "待我处理" 抽屉、工作台提示行的文案。
+export const messages = {
+  'zh-CN': {
+    myPending: {
+      title: '待我处理',
+      pill: '{{count}} 件待我处理',
+      empty: '没有需要你处理的事',
+      emptyHint: '助理在等你、待你确认的操作和待办都会出现在这里。',
+      viewAll: '查看全部',
+      assistant: '助理在等你',
+      confirmations: '待你确认',
+      todos: '待办与审批',
+      handle: '去处理',
+      review: '查看并确认',
+      from: '来自 {{name}}',
+      expires: '{{time}}到期',
+      browser: '浏览器里有 {{count}} 个请求等你允许',
+      browserGo: '去处理',
+      kind: {
+        question: '在问你',
+        command: '想执行命令',
+        confirm: '等你确认',
+        blocked: '已暂停',
+      },
+      hint: {
+        assistant: '{{count}} 个对话在等你',
+        confirmations: '{{count}} 项待确认',
+        todos: '{{count}} 件待办',
+      },
+      risk: { low: '低风险', medium: '中风险', high: '高风险', critical: '重大操作' },
+    },
+  },
+  'en-US': {
+    myPending: {
+      title: 'Needs my action',
+      pill: '{{count}} need your action',
+      empty: 'Nothing needs your action',
+      emptyHint: 'Questions from your assistant, operations to confirm and tasks show up here.',
+      viewAll: 'View all',
+      assistant: 'Your assistant is waiting',
+      confirmations: 'To confirm',
+      todos: 'Tasks and approvals',
+      handle: 'Handle',
+      review: 'Review',
+      from: 'From {{name}}',
+      expires: 'Due {{time}}',
+      browser: '{{count}} browser requests waiting for you',
+      browserGo: 'Review',
+      kind: {
+        question: 'Question',
+        command: 'Command',
+        confirm: 'Confirm',
+        blocked: 'Paused',
+      },
+      hint: {
+        assistant: '{{count}} conversations waiting',
+        confirmations: '{{count}} to confirm',
+        todos: '{{count}} tasks',
+      },
+      risk: { low: 'Low risk', medium: 'Medium risk', high: 'High risk', critical: 'Critical' },
+    },
+  },
+}

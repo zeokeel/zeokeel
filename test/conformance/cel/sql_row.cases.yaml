@@ -1,0 +1,174 @@
+# CEL → SQL：行级条件（第 8.6 节 "行级条件" 列）。每条用例在 PG 19 上分别以查询编译器形式
+# （表别名 t、绑定参数）与 RLS 形式（无别名、内联字面量、会话变量）执行，并与 Go 求值比对。
+# 求值出错（例如访问 NULL 字段）在行级条件中视为 false，对应 SQL 的 NULL。
+cases:
+  # self.<字段> 与比较运算
+  - {name: row.cmp.int_gt, expr: "self.qty > 5", self: {qty: 7}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.int_le, expr: "self.qty <= 5", self: {qty: 7}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.int_eq, expr: "self.qty == 7", self: {qty: 7}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.int_ne, expr: "self.qty != 7", self: {qty: 7}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.int_negative, expr: "self.qty > -3", self: {qty: -2}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.money_gt, expr: "self.amount > 100.5", self: {amount: "100.51"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.money_eq, expr: "self.amount == 99.99", self: {amount: "99.99"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.percent_lt, expr: "self.rate < 0.125", self: {rate: 0.12}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.bool_eq, expr: "self.ok == true", self: {ok: true}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.bool_direct, expr: "self.ok", self: {ok: false}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.text_eq, expr: "self.stage == 'won'", self: {stage: won}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.text_ne, expr: "self.stage != 'won'", self: {stage: lost}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.text_lt_codepoint, expr: "self.name < 'a'", self: {name: B}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.text_ge_codepoint, expr: "self.name >= 'b'", self: {name: B}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.text_unicode, expr: "self.name > 'z'", self: {name: 商机}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.text_quote, expr: "self.name == \"O'Brien\"", self: {name: "O'Brien"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.text_backslash, expr: "self.name == 'a\\\\b'", self: {name: 'a\b'}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.uuid_literal, expr: "self.customer == '00000000-0000-0000-0000-00000000c001'", self: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.uuid_order, expr: "self.customer < '00000000-0000-0000-0000-00000000c002'", self: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.time, expr: "self.at >= '09:00:00'", self: {at: "09:30:00"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.time_lt, expr: "self.at < '09:00:00'", self: {at: "10:00:00"}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.date_vs_datetime, expr: "self.close_date <= self.dt", self: {close_date: "2026-12-10", dt: "2026-12-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.date_vs_datetime_before, expr: "self.close_date > self.dt", self: {close_date: "2026-12-10", dt: "2026-12-09T15:59:59Z"}, sql: row, expect: {bool: true}}
+  - {name: row.cmp.datetime_fields, expr: "self.dt < self.dt", self: {dt: "2026-12-09T15:59:59Z"}, sql: row, expect: {bool: false}}
+  - {name: row.cmp.field_field, expr: "self.qty == self.row_version", self: {qty: 3, row_version: 3}, sql: row, expect: {bool: true}}
+  # NULL 语义
+  - {name: row.null.eq_false, expr: "self.qty == 1", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.ne_false, expr: "self.qty != 1", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.not_eq_false, expr: "!(self.qty == 1)", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.or_true, expr: "self.qty == 1 || self.stage == 'won'", self: {stage: won}, sql: row, expect: {bool: true}}
+  - {name: row.null.or_both_null, expr: "self.qty == 1 || self.stage == 'won'", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.and_false, expr: "self.qty == 1 && self.stage == 'won'", self: {stage: lost}, sql: row, expect: {bool: false}}
+  - {name: row.null.and_true_null, expr: "self.qty == 1 && self.stage == 'won'", self: {stage: won}, sql: row, expect: {error: eval}}
+  - {name: row.null.in_list, expr: "self.stage in ['a', 'b']", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.multi_in, expr: "'a' in self.tags", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.size, expr: "size(self.name) > 0", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.like, expr: "self.name.startsWith('a')", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.null.arith, expr: "self.qty + 1 > 0", self: {}, sql: row, expect: {error: eval}}
+  # has / !has
+  - {name: row.has.true, expr: "has(self.owner_id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: true}}
+  - {name: row.has.false, expr: "has(self.owner_id)", self: {}, sql: row, expect: {bool: false}}
+  - {name: row.not_has.public_pool, expr: "!has(self.owner_id)", self: {}, sql: row, expect: {bool: true}}
+  - {name: row.not_has.owned, expr: "!has(self.owner_id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: false}}
+  - {name: row.has.empty_string, expr: "has(self.name)", self: {name: ""}, sql: row, expect: {bool: true}}
+  - {name: row.has.guard, expr: "has(self.qty) && self.qty > 1", self: {}, sql: row, expect: {bool: false}}
+  - {name: row.has.guard_or, expr: "!has(self.qty) || self.qty > 1", self: {}, sql: row, expect: {bool: true}}
+  # user.id / user.departments
+  - {name: row.user.owner_eq, expr: "self.owner_id == user.id", self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {bool: true}}
+  - {name: row.user.owner_ne, expr: "self.owner_id == user.id", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: false}}
+  - {name: row.user.created_by, expr: "self.created_by == user.id || self.owner_id == user.id", self: {created_by: "00000000-0000-0000-0000-0000000000a1", owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: true}}
+  - {name: row.user.dept_in, expr: "self.dept in user.departments", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, expect: {bool: true}}
+  - {name: row.user.dept_not_in, expr: "self.dept in user.departments", self: {dept: "00000000-0000-0000-0000-0000000000d2"}, sql: row, expect: {bool: false}}
+  - {name: row.user.no_depts, expr: "self.dept in user.departments", user: {id: "00000000-0000-0000-0000-0000000000a4", roles: [], departments: []}, self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, expect: {bool: false}}
+  - {name: row.user.in_members, expr: "user.id in self.members", self: {members: ["00000000-0000-0000-0000-0000000000a2", "00000000-0000-0000-0000-0000000000a1"]}, sql: row, expect: {bool: true}}
+  - {name: row.user.not_in_members, expr: "user.id in self.members", self: {members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: row, expect: {bool: false}}
+  - {name: row.user.empty_members, expr: "user.id in self.members", self: {members: []}, sql: row, expect: {bool: false}}
+  # 逻辑运算
+  - {name: row.logic.and, expr: "self.qty > 1 && self.ok", self: {qty: 2, ok: true}, sql: row, expect: {bool: true}}
+  - {name: row.logic.or, expr: "self.qty > 5 || self.ok", self: {qty: 2, ok: false}, sql: row, expect: {bool: false}}
+  - {name: row.logic.not, expr: "!(self.qty > 5)", self: {qty: 2}, sql: row, expect: {bool: true}}
+  - {name: row.logic.nested, expr: "(self.qty > 1 || self.stage == 'x') && !(self.ok == false)", self: {qty: 0, stage: x, ok: true}, sql: row, expect: {bool: true}}
+  - {name: row.logic.literal_true, expr: "true", sql: row, expect: {bool: true}}
+  - {name: row.logic.literal_false_or, expr: "false || self.ok", self: {ok: true}, sql: row, expect: {bool: true}}
+  # 算术
+  - {name: row.arith.int_add, expr: "self.qty + 1 == 4", self: {qty: 3}, sql: row, expect: {bool: true}}
+  - {name: row.arith.int_sub_mul, expr: "self.qty * 3 - 2 == 7", self: {qty: 3}, sql: row, expect: {bool: true}}
+  - {name: row.arith.int_div_trunc, expr: "self.qty / 2 == 3", self: {qty: 7}, sql: row, expect: {bool: true}}
+  - {name: row.arith.int_div_negative, expr: "self.qty / 2 == -3", self: {qty: -7}, sql: row, expect: {bool: true}}
+  - {name: row.arith.int_div_zero, expr: "10 / self.qty > 0", self: {qty: 0}, sql: row, expect: {error: eval}}
+  - {name: row.arith.money_mul, expr: "self.amount * 2.0 > 100.0", self: {amount: "50.01"}, sql: row, expect: {bool: true}}
+  - {name: row.arith.money_div, expr: "self.amount / 4.0 == 2.5", self: {amount: "10"}, sql: row, expect: {bool: true}}
+  - {name: row.arith.money_sub, expr: "self.amount - 0.5 == 9.5", self: {amount: "10"}, sql: row, expect: {bool: true}}
+  - {name: row.arith.percent_times_money, expr: "self.amount * self.rate >= 25.0", self: {amount: "100", rate: 0.25}, sql: row, expect: {bool: true}}
+  - {name: row.arith.negate, expr: "-self.qty == -4", self: {qty: 4}, sql: row, expect: {bool: true}}
+  # in 列表字面量
+  - {name: row.in.list_hit, expr: "self.stage in ['won', 'lost']", self: {stage: lost}, sql: row, expect: {bool: true}}
+  - {name: row.in.list_miss, expr: "self.stage in ['won', 'lost']", self: {stage: open}, sql: row, expect: {bool: false}}
+  - {name: row.in.list_int, expr: "self.qty in [1, 2, 3]", self: {qty: 2}, sql: row, expect: {bool: true}}
+  - {name: row.in.list_uuid, expr: "self.owner_id in ['00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3']", self: {owner_id: "00000000-0000-0000-0000-0000000000a3"}, sql: row, expect: {bool: true}}
+  - {name: row.in.list_single, expr: "self.stage in ['won']", self: {stage: won}, sql: row, expect: {bool: true}}
+  - {name: row.in.not_in, expr: "!(self.stage in ['won'])", self: {stage: open}, sql: row, expect: {bool: true}}
+  - {name: row.in.list_with_field, expr: "'won' in [self.stage, 'x']", self: {stage: won}, sql: row, expect: {bool: true}}
+  # x in self.<multi 字段>
+  - {name: row.multi.in_hit, expr: "'vip' in self.tags", self: {tags: [new, vip]}, sql: row, expect: {bool: true}}
+  - {name: row.multi.in_miss, expr: "'vip' in self.tags", self: {tags: [new]}, sql: row, expect: {bool: false}}
+  - {name: row.multi.field_in_multi, expr: "self.stage in self.tags", self: {stage: new, tags: [new]}, sql: row, expect: {bool: true}}
+  - {name: row.multi.uuid_literal_in, expr: "'00000000-0000-0000-0000-0000000000a2' in self.members", self: {members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: row, expect: {bool: true}}
+  # startsWith / endsWith / contains（LIKE，转义 % _ \）
+  - {name: row.like.starts, expr: "self.name.startsWith('Acme')", self: {name: Acme Corp}, sql: row, expect: {bool: true}}
+  - {name: row.like.starts_miss, expr: "self.name.startsWith('acme')", self: {name: Acme Corp}, sql: row, expect: {bool: false}}
+  - {name: row.like.ends, expr: "self.name.endsWith('Corp')", self: {name: Acme Corp}, sql: row, expect: {bool: true}}
+  - {name: row.like.contains, expr: "self.name.contains('me C')", self: {name: Acme Corp}, sql: row, expect: {bool: true}}
+  - {name: row.like.percent_literal, expr: "self.name.contains('50%')", self: {name: "折扣 50% 以上"}, sql: row, expect: {bool: true}}
+  - {name: row.like.percent_not_wildcard, expr: "self.name.startsWith('a%')", self: {name: abc}, sql: row, expect: {bool: false}}
+  - {name: row.like.underscore_not_wildcard, expr: "self.name.endsWith('_c')", self: {name: abc}, sql: row, expect: {bool: false}}
+  - {name: row.like.underscore_literal, expr: "self.name.endsWith('_c')", self: {name: a_c}, sql: row, expect: {bool: true}}
+  - {name: row.like.backslash, expr: "self.name.contains('\\\\')", self: {name: 'a\b'}, sql: row, expect: {bool: true}}
+  - {name: row.like.empty, expr: "self.name.startsWith('')", self: {name: x}, sql: row, expect: {bool: true}}
+  - {name: row.like.unicode, expr: "self.name.contains('商机')", self: {name: 重点商机A}, sql: row, expect: {bool: true}}
+  - {name: row.like.field_pattern, expr: "self.name.startsWith(self.stage)", self: {name: "a%bc", stage: "a%"}, sql: row, expect: {bool: true}}
+  - {name: row.like.field_pattern_wild, expr: "self.name.startsWith(self.stage)", self: {name: "abc", stage: "a%"}, sql: row, expect: {bool: false}}
+  - {name: row.like.field_contains_underscore, expr: "self.name.contains(self.stage)", self: {name: "xa_y", stage: "a_"}, sql: row, expect: {bool: true}}
+  - {name: row.like.field_ends_backslash, expr: "self.name.endsWith(self.stage)", self: {name: 'x\y', stage: '\y'}, sql: row, expect: {bool: true}}
+  - {name: row.like.uuid_prefix, expr: "self.customer.startsWith('00000000-0000')", self: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: row, expect: {bool: true}}
+  # size
+  - {name: row.size.text, expr: "size(self.name) == 4", self: {name: 商机ab}, sql: row, expect: {bool: true}}
+  - {name: row.size.text_member, expr: "self.name.size() > 3", self: {name: abc}, sql: row, expect: {bool: false}}
+  - {name: row.size.text_empty, expr: "size(self.name) == 0", self: {name: ""}, sql: row, expect: {bool: true}}
+  - {name: row.size.multi, expr: "size(self.tags) == 2", self: {tags: [a, b]}, sql: row, expect: {bool: true}}
+  - {name: row.size.multi_empty, expr: "size(self.tags) == 0", self: {tags: []}, sql: row, expect: {bool: true}}
+  - {name: row.size.multiuser, expr: "size(self.members) >= 1", self: {members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: row, expect: {bool: true}}
+  # round
+  - {name: row.round.half_even, expr: "round(self.amount, 0) == 2.0", self: {amount: "2.5"}, sql: row, expect: {bool: true}}
+  - {name: row.round.half_even_odd, expr: "round(self.amount, 0) == 4.0", self: {amount: "3.5"}, sql: row, expect: {bool: true}}
+  - {name: row.round.one_place, expr: "round(self.amount, 1) == 2.6", self: {amount: "2.65"}, sql: row, expect: {bool: true}}
+  - {name: row.round.negative_value, expr: "round(self.amount, 1) == -2.6", self: {amount: "-2.65"}, sql: row, expect: {bool: true}}
+  - {name: row.round.percent, expr: "round(self.rate, 2) == 0.12", self: {rate: 0.125}, sql: row, expect: {bool: true}}
+  - {name: row.round.negative_n, expr: "round(self.amount, -1) == 20.0", self: {amount: "25"}, sql: row, expect: {bool: true}}
+  # today / addDays / daysBetween（应用时区）
+  - {name: row.date.today_eq, expr: "self.close_date == today()", self: {close_date: "2026-12-10"}, sql: row, expect: {bool: true}}
+  - {name: row.date.today_lt, expr: "self.close_date < today()", self: {close_date: "2026-12-09"}, sql: row, expect: {bool: true}}
+  - {name: row.date.today_utc, expr: "self.close_date == today()", tz: UTC, self: {close_date: "2026-12-09"}, sql: row, expect: {bool: true}}
+  - {name: row.date.today_ny, expr: "self.close_date < today()", tz: America/New_York, self: {close_date: "2026-12-09"}, sql: row, expect: {bool: false}}
+  - {name: row.date.datetime_ge_today, expr: "self.dt >= today()", self: {dt: "2026-12-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.datetime_lt_today, expr: "self.dt < today()", self: {dt: "2026-12-09T15:59:59Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.addDays_today, expr: "self.close_date <= addDays(today(), 7)", self: {close_date: "2026-12-17"}, sql: row, expect: {bool: true}}
+  - {name: row.date.addDays_today_out, expr: "self.close_date <= addDays(today(), 7)", self: {close_date: "2026-12-18"}, sql: row, expect: {bool: false}}
+  - {name: row.date.addDays_negative, expr: "self.close_date >= addDays(today(), -30)", self: {close_date: "2026-11-10"}, sql: row, expect: {bool: true}}
+  - {name: row.date.addDays_datetime, expr: "addDays(self.dt, 1) > today()", self: {dt: "2026-12-09T00:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.addDays_dst, expr: "addDays(self.dt, 2) == self.dt", tz: America/New_York, self: {dt: "2026-03-07T17:00:00Z"}, sql: row, expect: {bool: false}}
+  - {name: row.date.addDays_dst_value, expr: "addDays(self.dt, 2) > self.dt", tz: America/New_York, self: {dt: "2026-03-07T17:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.addDays_field_date, expr: "addDays(self.close_date, 3) == today()", self: {close_date: "2026-12-07"}, sql: row, expect: {bool: true}}
+  - {name: row.date.daysBetween_overdue, expr: "daysBetween(self.close_date, today()) > 30", self: {close_date: "2026-11-01"}, sql: row, expect: {bool: true}}
+  - {name: row.date.daysBetween_exact, expr: "daysBetween(today(), self.close_date) == 21", self: {close_date: "2026-12-31"}, sql: row, expect: {bool: true}}
+  - {name: row.date.daysBetween_datetime, expr: "daysBetween(self.dt, today()) == 1", self: {dt: "2026-12-09T15:59:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.daysBetween_mixed, expr: "daysBetween(self.close_date, self.dt) == 0", self: {close_date: "2026-12-10", dt: "2026-12-10T15:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.daysBetween_mixed_next, expr: "daysBetween(self.close_date, self.dt) == 1", self: {close_date: "2026-12-10", dt: "2026-12-10T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row.date.null, expr: "self.close_date < today()", self: {}, sql: row, expect: {error: eval}}
+  # isSubordinateOf / inDepartment
+  - {name: row.org.subordinate, expr: "isSubordinateOf(self.owner_id, user.id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a3"}, sql: row, expect: {bool: true}}
+  - {name: row.org.not_subordinate_self, expr: "isSubordinateOf(self.owner_id, user.id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {bool: false}}
+  - {name: row.org.subordinate_or_own, expr: "self.owner_id == user.id || isSubordinateOf(self.owner_id, user.id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {bool: true}}
+  - {name: row.org.subordinate_other_user, expr: "isSubordinateOf(self.owner_id, user.id)", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: []}, self: {owner_id: "00000000-0000-0000-0000-0000000000a3"}, sql: row, expect: {bool: true}}
+  - {name: row.org.subordinate_literal, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a3', self.owner_id)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: true}}
+  - {name: row.org.subordinate_null, expr: "isSubordinateOf(self.owner_id, user.id)", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.org.in_dept_sub, expr: "inDepartment(self.owner_id, '00000000-0000-0000-0000-0000000000d1')", self: {owner_id: "00000000-0000-0000-0000-0000000000a3"}, sql: row, expect: {bool: true}}
+  - {name: row.org.in_dept_no, expr: "inDepartment(self.owner_id, '00000000-0000-0000-0000-0000000000d2')", self: {owner_id: "00000000-0000-0000-0000-0000000000a4"}, sql: row, expect: {bool: false}}
+  - {name: row.org.in_dept_field, expr: "inDepartment(self.owner_id, self.dept)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2", dept: "00000000-0000-0000-0000-0000000000d2"}, sql: row, expect: {bool: true}}
+  - {name: row.org.in_dept_primary_like, expr: "inDepartment(self.owner_id, '00000000-0000-0000-0000-0000000000d3')", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: false}}
+  # 组合（典型 Role filter）
+  - {name: row.combo.public_or_mine, expr: "!has(self.owner_id) || self.owner_id == user.id", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: false}}
+  - {name: row.combo.team_open_deals, expr: "self.stage in ['open', 'negotiation'] && (self.owner_id == user.id || isSubordinateOf(self.owner_id, user.id))", self: {stage: open, owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: true}}
+  - {name: row.combo.big_recent, expr: "self.amount >= 10000.0 && self.close_date >= addDays(today(), -90) && 'key' in self.tags", self: {amount: "12000", close_date: "2026-10-01", tags: [key]}, sql: row, expect: {bool: true}}
+  - {name: row.reject.primary_department_arg, expr: "self.dept in user.departments || user.id in self.members || inDepartment(self.owner_id, user.primaryDepartment) == false", self: {dept: "00000000-0000-0000-0000-0000000000d4"}, sql: row, sqlReject: true, expect: {error: eval}}
+  # 不在子集中的结构：翻译必须拒绝
+  - {name: row.reject.macro, expr: "self.tags.exists(t, t == 'vip')", self: {tags: [vip]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.matches, expr: "self.name.matches('^A')", self: {name: A}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.hasRole, expr: "user.hasRole('sales')", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.now, expr: "self.dt < now", self: {dt: "2026-01-01T00:00:00Z"}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.json, expr: "self.meta.level == 'gold'", self: {meta: {level: gold}}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.modulo, expr: "self.qty % 2 == 0", self: {qty: 4}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.string_concat, expr: "self.name + 'x' == 'ax'", self: {name: a}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.user_roles, expr: "'sales' in user.roles", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.timestamp_fn, expr: "self.dt > timestamp('2026-01-01T00:00:00Z')", self: {dt: "2026-06-01T00:00:00Z"}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.round_var_digits, expr: "round(self.amount, self.qty) > 1.0", self: {amount: "5", qty: 1}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.non_bool, expr: "self.qty", self: {qty: 1}, sql: row, sqlReject: true, expect: {int: 1}}
+  - {name: row.reject.ternary, expr: "self.ok ? true : false", self: {ok: true}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.list_equality, expr: "self.tags == ['a']", self: {tags: [a]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row.reject.primary_department, expr: "self.dept == user.primaryDepartment", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, sqlReject: true, expect: {bool: true}}

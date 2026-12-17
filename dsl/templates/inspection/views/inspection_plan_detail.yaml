@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: inspection_plan_detail
+  title: 巡检计划详情
+spec:
+  object: inspection_plan
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 计划
+        fields: [code, name, area, inspection_type, frequency, inspector, department, start_date, end_date, status]
+      - type: related
+        title: 检查项
+        relation: check_items
+      - type: related
+        title: 巡检任务
+        relation: tasks
+      - type: history
+  actions: [activate, pause, retire]

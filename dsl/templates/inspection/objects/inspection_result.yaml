@@ -1,0 +1,71 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: inspection_result
+  title: 检查结果
+  titles:
+    en-US: Inspection Result
+  description: 巡检任务中对一个检查项的判定（合格 / 不合格 / 不适用），可附实测值与现场照片。判定为不合格时系统自动生成整改单并通知质量主管
+spec:
+  titleField: check_item
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [task, check_item, result]
+    properties:
+      task:
+        type: string
+        format: uuid
+        title: 巡检任务
+        x-zeokeel-ref:
+          object: inspection_task
+          onDelete: cascade
+      check_item:
+        type: string
+        format: uuid
+        title: 检查项
+        x-zeokeel-ref:
+          object: check_item
+          onDelete: restrict
+      result:
+        type: string
+        title: 判定
+        oneOf:
+          - {const: pass, title: 合格}
+          - {const: fail, title: 不合格}
+          - {const: na, title: 不适用}
+      measured_value:
+        type: string
+        title: 实测值
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 3
+      checked_at:
+        type: string
+        format: date-time
+        title: 检查时间
+        default: $now
+      photos:
+        type: array
+        title: 现场照片
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-type: multifile
+        x-zeokeel-file:
+          accept: [image/jpeg, image/png]
+          maxSize: 10MiB
+          maxCount: 9
+      remark:
+        type: string
+        title: 问题描述
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "self.result != 'fail' || has(self.remark)"
+        message: 不合格时请描述问题
+        reason: FieldValueRequired
+        fieldPath: .remark
+  indexes:
+    - fields: [task, check_item]
+      unique: true
+    - fields: [result, checked_at]

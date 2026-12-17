@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_board
+  title: 工单看板
+spec:
+  object: ticket
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, title, priority, assignee, due_at]
+  sort:
+    - {field: due_at, dir: asc}
+  actions: [dispatch, start, resolve, confirm]

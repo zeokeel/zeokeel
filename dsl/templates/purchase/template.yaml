@@ -1,0 +1,20 @@
+name: purchase
+title: 采购申请
+summary: 采购申请分级审批，自动生成订单，到货验收闭环
+description: |
+  适合需要规范日常采购的企业：办公用品、IT 设备、原材料、外包服务等。
+  包含供应商、采购申请、申请明细、采购订单与到货验收五个对象；明细小计自动汇总为申请金额，验收金额汇总到订单。
+  流程：申请提交后部门经理审批，金额超过 2 万元或超预算再经财务审批，超过 10 万元财务会签；批准后自动生成采购订单草稿并通知采购员；采购员选定供应商下单，到货验收全部合格后订单自动完成；每个工作日提醒超过交期未到货的订单。
+  调整方式：修改「采购审批」的金额线；在供应商名录中维护评级。
+  金额阈值（模板默认值，可在流程中修改）：超过 2 万元或超预算加财务审批，超过 10 万元财务会签（「采购审批」的步骤条件）。
+category: procurement
+industries: [general, manufacturing, retail, construction]
+tags: [采购, 审批, 供应商, 订单, 验收]
+icon: shopping-cart
+color: '#B54708'
+complexity: advanced
+screenshots:
+  - {file: board.png, caption: 订单状态看板, page: views/purchase_order_board}
+  - {file: request.png, caption: 采购申请, page: objects/purchase_request/:first}
+  - {file: dashboard.png, caption: 采购统计, page: views/purchase_stats}
+samples: true

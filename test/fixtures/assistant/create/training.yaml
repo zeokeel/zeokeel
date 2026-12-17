@@ -1,0 +1,8 @@
+name: create_training
+request: 员工培训管理：HR 发布培训课程，员工报名，培训后考核成绩并收集反馈，统计每人培训学时。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

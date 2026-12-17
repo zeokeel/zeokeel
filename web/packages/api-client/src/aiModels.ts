@@ -1,0 +1,121 @@
+// 多模型（第 21.15 节，ADR-279、ADR-280）：管理端 "AI 模型" 页的 "更多模型" 卡片。仅平台管理员、仅界面。
+// 员工侧没有任何模型选择；平台按用途自动选用，未指定的用途用默认模型。
+import type { AssistantProvider } from './assistantAdmin.ts'
+import type { ApiClient } from './client.ts'
+
+type Caller = Pick<ApiClient, 'call'>
+type MutOpts = { idempotencyKey?: string }
+
+/** 可按用途指定模型的用途（顺序即界面顺序）。 */
+export const AI_MODEL_PURPOSES = ['personal', 'data', 'build', 'routine', 'light'] as const
+export type AiModelPurpose = (typeof AI_MODEL_PURPOSES)[number]
+
+/** 一个模型（默认模型来自 assistant.* 设置；密钥只给是否已设置）。 */
+export interface AiModelView {
+  key: string
+  /** 名称；空时界面显示模型名。 */
+  title: string
+  provider: AssistantProvider | ''
+  baseUrl: string
+  model: string
+  maxOutputTokens?: number | null
+  apiKeySet: boolean
+  isDefault: boolean
+  configured?: boolean
+  /** 当前有生效价目（计费 price_missing 联动）。 */
+  priced?: boolean
+  /** 实际使用该模型的用途。 */
+  usedFor?: AiModelPurpose[]
+  /** 支持读图（生效值，ADR-430）；旧后端缺失。 */
+  vision?: boolean
+  /** 读图开关是否为按协议与型号推断的值（管理员未设置）。 */
+  visionAuto?: boolean
+}
+
+export interface AiModelListOutput {
+  models: AiModelView[]
+  /** 用途 → 模型 key（只含有效的指定）。 */
+  routes: Partial<Record<AiModelPurpose, string>>
+  lightAuto: boolean
+  purposes: AiModelPurpose[]
+}
+
+export interface AiModelSaveInput {
+  /** 省略 = 新增。 */
+  key?: string
+  title?: string
+  provider: AssistantProvider
+  baseUrl: string
+  model: string
+  maxOutputTokens?: number | null
+  /** 新增必填；修改时省略保留原密钥。 */
+  apiKey?: string
+  /** 支持读图（ADR-430）：null = 恢复推断；省略 = 修改时不变、新增时推断。 */
+  vision?: boolean | null
+}
+
+/** 默认模型 "支持读图" 的设置键（经 platform.settings.update 写入，ADR-430）。 */
+export const ASSISTANT_SUPPORTS_VISION = 'assistant.supports_vision'
+
+const VISION_HINTS = [
+  'gpt-4o',
+  'gpt-4.1',
+  'gpt-4-turbo',
+  'gpt-5',
+  'vision',
+  '-vl',
+  'qvq',
+  'omni',
+  'gemini',
+  'claude',
+  'glm-4v',
+  'glm-4.1v',
+  'glm-4.5v',
+  'llava',
+  'pixtral',
+  'internvl',
+  'minicpm-v',
+  'kimi-vl',
+  'step-1v',
+  'doubao-seed',
+  'llama-4',
+  'mistral-medium',
+  'mistral-small-3',
+]
+const O_SERIES = /(^|\/)o[134](-|$)/
+
+/**
+ * 按协议与型号推断模型能否读图（ADR-430，第 21.15 节；与后端 platform.InferAIModelVision 同一规则）：
+ * anthropic 一律支持；openai_compatible 按模型名中的已知视觉模型片段判断；其他不支持。
+ */
+export function inferModelVision(provider: string, model: string): boolean {
+  if (provider === 'anthropic') return true
+  if (provider !== 'openai_compatible') return false
+  const m = model.trim().toLowerCase()
+  if (m === '') return false
+  return VISION_HINTS.some((h) => m.includes(h)) || O_SERIES.test(m)
+}
+
+export function listAiModels(client: Caller, opts: { signal?: AbortSignal } = {}): Promise<AiModelListOutput> {
+  return client.call<AiModelListOutput>('platform.ai_model.list', {}, opts.signal ? { signal: opts.signal } : {})
+}
+
+export function saveAiModel(client: Caller, input: AiModelSaveInput, opts: MutOpts = {}): Promise<AiModelView> {
+  return client.call<AiModelView>('platform.ai_model.save', { ...input }, opts)
+}
+
+export function deleteAiModel(client: Caller, key: string, opts: MutOpts = {}): Promise<{ key: string }> {
+  return client.call<{ key: string }>('platform.ai_model.delete', { key }, opts)
+}
+
+export function setDefaultAiModel(client: Caller, key: string, opts: MutOpts = {}): Promise<{ key: string }> {
+  return client.call<{ key: string }>('platform.ai_model.set_default', { key }, opts)
+}
+
+export function setAiModelRoutes(
+  client: Caller,
+  input: { routes: Partial<Record<AiModelPurpose, string>>; lightAuto?: boolean },
+  opts: MutOpts = {},
+): Promise<AiModelListOutput> {
+  return client.call<AiModelListOutput>('platform.ai_model.routes.set', { ...input }, opts)
+}

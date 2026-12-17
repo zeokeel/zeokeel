@@ -1,0 +1,11 @@
+# 费用类别示例
+- {_id: "cat_travel", code: "TRAVEL", name: "差旅费", single_limit: "3000.00", need_invoice: true}
+- {_id: "cat_transport", code: "TRANS", name: "市内交通", single_limit: "500.00", need_invoice: true}
+- {_id: "cat_meal", code: "MEAL", name: "工作餐", single_limit: "300.00", need_invoice: false}
+- {_id: "cat_entertain", code: "ENT", name: "业务招待", single_limit: "5000.00", need_invoice: true}
+- {_id: "cat_office", code: "OFFICE", name: "办公用品", single_limit: "2000.00", need_invoice: true}
+- {_id: "cat_training", code: "TRAIN", name: "培训费", single_limit: "10000.00", need_invoice: true}
+- {_id: "cat_comm", code: "COMM", name: "通讯费", single_limit: "300.00", need_invoice: true}
+- {_id: "cat_postage", code: "POST", name: "快递邮寄", single_limit: "200.00", need_invoice: false}
+- {_id: "cat_meeting", code: "MEET", name: "会议费", single_limit: "20000.00", need_invoice: true}
+- {_id: "cat_other", code: "OTHER", name: "其他费用", need_invoice: true}

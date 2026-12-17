@@ -1,0 +1,114 @@
+/* 输入框 / @ # 引用：标签与弹层（ADR-346）。颜色全部取主题变量，深色模式自动适配。 */
+.zk-ref-anchor {
+  position: relative;
+}
+.zk-ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zk-space-1);
+  padding-inline: var(--zk-space-1);
+}
+.zk-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 240px;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--zk-color-primary) 10%, var(--zk-color-bg-container));
+  border: 1px solid color-mix(in srgb, var(--zk-color-primary) 25%, var(--zk-color-border));
+  color: var(--zk-color-text);
+  font-size: var(--zk-font-size-xs);
+}
+.zk-ref-chip-kind {
+  color: var(--zk-color-primary);
+  flex: none;
+}
+.zk-ref-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-ref-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--zk-color-text-tertiary);
+  cursor: pointer;
+  flex: none;
+}
+.zk-ref-chip button:hover,
+.zk-ref-chip button:focus-visible {
+  background: var(--zk-color-fill-hover, rgba(0, 0, 0, 0.06));
+  color: var(--zk-color-text);
+}
+.zk-ref-picker {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--zk-space-1);
+  border: 1px solid var(--zk-color-border);
+  border-radius: 12px;
+  background: var(--zk-color-bg-elevated, var(--zk-color-bg-container));
+  box-shadow: var(--zk-shadow-md);
+}
+.zk-ref-picker[data-place="below"] {
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.zk-ref-group {
+  padding: 6px 8px 2px;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ref-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--zk-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.zk-ref-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--zk-color-primary) 12%, transparent);
+}
+.zk-ref-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-ref-option-hint {
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ref-note {
+  padding: 6px 8px;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ref-keys {
+  border-top: 1px solid var(--zk-color-split, var(--zk-color-border));
+  margin-top: 4px;
+}

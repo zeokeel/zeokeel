@@ -1,0 +1,27 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: interviewer
+  title: 面试官
+  titles:
+    en-US: Interviewer
+  description: 面试官：只看分配给自己的面试安排，查看候选人简历（看不到联系方式与薪资），填写评分与反馈
+spec:
+  permissions:
+    - objects: [interview]
+      actions: [read, history]
+      rows:
+        - scope: field
+          field: interviewer
+    - objects: [interview]
+      actions: [update]
+      rows:
+        - scope: field
+          field: interviewer
+      when: "self.result == 'pending'"
+      fields:
+        readOnly: [candidate, interviewer, scheduled_at, round]
+    - objects: [candidate]
+      actions: [read]
+      fields:
+        deny: [phone, email, expected_salary, reject_reason]

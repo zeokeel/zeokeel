@@ -1,0 +1,30 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: itsm
+  title: IT 工单
+  titles:
+    en-US: IT Service Desk
+  description: IT 服务台：员工按服务类别提交工单，系统按类别自动分派给默认处理人与处理组并按工作日历计算首次响应与解决时限；处理人记录处理过程、给出解决方案，请求人确认后关闭（可重开）；到期前提醒、超时通知处理人与 IT 主管；知识库沉淀常见问题
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  calendar: default
+  icon: tool
+  branding:
+    title: IT 服务台
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMEU3Qzg2IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMjd2LTRhMTUgMTUgMCAwIDEgMzAgMHY0Ii8+PHJlY3QgeD0iNiIgeT0iMjYiIHdpZHRoPSI4IiBoZWlnaHQ9IjEyIiByeD0iMyIvPjxyZWN0IHg9IjM0IiB5PSIyNiIgd2lkdGg9IjgiIGhlaWdodD0iMTIiIHJ4PSIzIi8+PHBhdGggZD0iTTM4IDM4YzAgNC00IDUtMTAgNSIvPjwvc3ZnPg==
+    primaryColor: '#0E7C86'
+    navLayout: top
+    home: ticket_mine
+    density: comfortable
+    footer: 由信息部维护；紧急故障请同时电话联系服务台
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

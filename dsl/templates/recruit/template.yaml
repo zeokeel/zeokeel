@@ -1,0 +1,22 @@
+name: recruit
+title: 招聘与入职
+summary: 招聘需求审批、候选人管道、面试安排与反馈、Offer 审批、入职任务清单
+description: |
+  适合企业人事部门管理从招聘需求到新员工入职的全过程，包含招聘需求、候选人、面试记录、Offer、入职任务五个对象。
+  用人部门提出招聘需求，经部门负责人与人事审批后开放招聘；候选人按 已投递 → 筛选 → 面试 → Offer → 已录用 / 淘汰 推进，看板展示候选人管道。
+  面试安排后自动通知面试官，面试官只能看到分配给自己的面试并填写评分；Offer 单独审批（高薪由人事会签），候选人接受后才能确认入职。
+  确认入职时自动生成签合同、开账号、备设备、安排工位、入职培训等入职任务，工作日每天提醒即将到期的任务。
+  调整建议：按本企业流程修改招聘原因、面试轮次与入职任务清单；Offer 会签金额线按薪酬制度调整。
+  金额阈值（模板默认值，可在流程中修改）：Offer 月薪 ≥ 3 万元由人事会签（「Offer 审批」的步骤条件）。
+category: hr
+industries: [general, services, manufacturing]
+departments: [人力资源部, 人事行政部]
+tags: [招聘, 面试, Offer, 入职, 候选人]
+icon: user-add
+color: '#C2255C'
+complexity: standard
+screenshots:
+  - {file: pipeline.png, caption: 候选人管道, page: views/candidate_pipeline}
+  - {file: interview.png, caption: 面试日历, page: views/interview_calendar}
+  - {file: funnel.png, caption: 招聘漏斗, page: views/recruit_stats}
+samples: true

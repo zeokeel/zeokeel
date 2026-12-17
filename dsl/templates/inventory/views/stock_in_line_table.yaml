@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stock_in_line_table
+  title: 入库明细
+spec:
+  object: stock_in_line
+  type: table
+  table:
+    columns: [stock_in, item, quantity, unit_price, amount, batch_no]
+    quickFilters: [item]
+  sort:
+    - {field: created_at, dir: desc}

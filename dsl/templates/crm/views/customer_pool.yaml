@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: customer_pool
+  title: 公海客户
+spec:
+  object: customer
+  type: table
+  table:
+    columns: [code, name, level, industry, region, source, created_at]
+    quickFilters: [level, industry]
+  filter:
+    field: owner_id
+    op: is_null
+    value: true
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [claim]                      # 选中客户后可领取

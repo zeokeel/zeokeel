@@ -1,0 +1,3 @@
+# 沙箱 rootfs 构建时用 pip 安装的 Python 包（ADR-363）：只放 Debian trixie 没有打包的；依赖一律由 apt 提供
+# （build-rootfs.sh 以 --no-deps --require-hashes --only-binary=:all: 安装）。哈希取自 PyPI 官方 JSON 的 wheel sha256。
+python-pptx==1.0.2 --hash=sha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba

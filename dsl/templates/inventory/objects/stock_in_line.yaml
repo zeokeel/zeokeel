@@ -1,0 +1,69 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stock_in_line
+  title: 入库明细
+  titles:
+    en-US: Stock In Line
+  description: 入库单中的一种物品：数量 × 单价 = 金额（单价默认带出物品参考单价）。随入库单一起保存，入库单确认时计入库存余额
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [stock_in, item, quantity]
+    properties:
+      stock_in:
+        type: string
+        format: uuid
+        title: 入库单
+        x-zeokeel-ref:
+          object: stock_in
+          onDelete: cascade
+      item:
+        type: string
+        format: uuid
+        title: 物品
+        x-zeokeel-ref:
+          object: item
+          onDelete: restrict
+      quantity:
+        type: integer
+        title: 数量
+        minimum: 1
+        maximum: 1000000
+      unit_price:
+        type: string
+        title: 单价
+        x-zeokeel-type: money
+        x-zeokeel-lookup: {ref: item, field: purchase_price}
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      amount:
+        type: string
+        title: 金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.unit_price) ? double(self.quantity) * self.unit_price : 0.0"
+      batch_no:
+        type: string
+        title: 批次号
+        maxLength: 64
+      summary:
+        type: string
+        title: 摘要
+        readOnly: true
+        x-zeokeel-formula: "'入库 ' + string(self.quantity)"
+    x-zeokeel-validations:
+      - rule: "!has(self.unit_price) || self.unit_price >= 0.0"
+        message: 单价不能为负数
+        fieldPath: .unit_price
+      - rule: "!has(ref.item.active) || ref.item.active"
+        message: 该物品已停用，不能入库
+        fieldPath: .item
+  indexes:
+    - fields: [stock_in, item]
+  capabilities:
+    disabled: [aggregate]          # 明细合计已由单据的汇总字段提供；同时使 core 层工具数不超过 30

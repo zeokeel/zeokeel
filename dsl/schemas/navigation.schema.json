@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "NavItem": {
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/NavItem"
+          },
+          "type": "array"
+        },
+        "view": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "builtin": {
+          "type": "string",
+          "enum": [
+            "my_tasks",
+            "my_approvals",
+            "notifications"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "NavigationSpec": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/NavItem"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "items"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Navigation"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/NavigationSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Navigation（paas.example.com DSL）"
+}

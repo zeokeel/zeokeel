@@ -1,0 +1,28 @@
+name: view_opportunity_kanban
+category: view
+request: 增加按阶段分组的商机看板
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: View
+    name: opportunity_pipeline
+    path: spec.kanban.groupBy
+    equals: stage
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: View
+    metadata:
+      name: opportunity_pipeline
+      title: 商机看板
+    spec:
+      object: opportunity
+      type: kanban
+      kanban:
+        groupBy: stage
+        card:
+        - name
+        - customer
+        - amount

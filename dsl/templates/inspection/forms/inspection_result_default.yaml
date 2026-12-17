@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: inspection_result_default
+  title: 检查结果表单
+spec:
+  object: inspection_result
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/task"}
+          - {type: Control, scope: "#/properties/check_item"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/result"}
+          - {type: Control, scope: "#/properties/measured_value"}
+          - {type: Control, scope: "#/properties/checked_at"}
+      - type: Control
+        scope: "#/properties/remark"
+        rule:
+          effect: SHOW
+          condition:
+            scope: "#/properties/result"
+            schema: {const: fail}
+            failWhenUndefined: true
+      - {type: Control, scope: "#/properties/photos"}

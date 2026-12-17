@@ -1,0 +1,97 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: counterparty
+  title: 相对方
+  titles:
+    en-US: Counterparty
+  description: 签约的另一方（客户、供应商、合作伙伴）。合同数与履约中合同金额由合同汇总
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, credit_code, contact_name, phone]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, type]
+    properties:
+      code:
+        type: string
+        title: 相对方编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: CP-{seq:5}
+      name:
+        type: string
+        title: 名称
+        minLength: 1
+        maxLength: 200
+      type:
+        type: string
+        title: 类型
+        oneOf:
+          - {const: customer, title: 客户}
+          - {const: supplier, title: 供应商}
+          - {const: partner, title: 合作伙伴}
+          - {const: other, title: 其他}
+      credit_code:
+        type: string
+        title: 统一社会信用代码
+        maxLength: 18
+      legal_rep:
+        type: string
+        title: 法定代表人
+        maxLength: 50
+      contact_name:
+        type: string
+        title: 联系人
+        maxLength: 50
+      phone:
+        type: string
+        title: 联系电话
+        maxLength: 32
+        x-zeokeel-type: phone
+      address:
+        type: string
+        title: 地址
+        maxLength: 500
+      bank_account:
+        type: string
+        title: 银行账号
+        maxLength: 64
+        x-zeokeel-sensitive: true
+      contract_count:
+        type: integer
+        title: 合同数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: contracts
+          aggregate: count
+      active_amount:
+        type: string
+        title: 履约中合同金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: contracts
+          aggregate: sum
+          field: amount
+          filter: "has(child.status) && child.status == 'active'"
+    x-zeokeel-validations:
+      - rule: "!has(self.credit_code) || self.credit_code.matches('^[0-9A-Z]{18}$')"
+        message: 统一社会信用代码应为 18 位数字或大写字母
+        fieldPath: .credit_code
+      - rule: "size(self.name) >= 2"
+        message: 名称至少 2 个字
+        fieldPath: .name
+  relations:
+    contracts:
+      object: contract
+      field: counterparty
+      title: 合同
+  indexes:
+    - fields: [name]
+      unique: true

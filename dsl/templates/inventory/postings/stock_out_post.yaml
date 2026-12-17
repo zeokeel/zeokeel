@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Posting
+metadata:
+  name: stock_out_post
+  title: 出库过账
+  description: 出库单确认时从对应仓库、批次的库存余额中扣减数量与金额（库存不足时整张单据不能确认）；冲销时退回
+spec:
+  object: stock_out
+  on: [confirm]
+  reverseOn: [reverse]
+  for: lines
+  where: "line.quantity > 0"
+  target: stock_balance
+  key:
+    item: "line.item"
+    warehouse: "self.warehouse"
+    batch_no: "line.?batch_no"
+  create: true
+  increment:
+    qty: "-line.quantity"
+    amount: "has(line.amount) ? -line.amount : 0.0"
+  set:
+    last_out_at: "now"

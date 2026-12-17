@@ -1,0 +1,105 @@
+# 每种逻辑类型（第 5.5.4 节）在 CEL 中的类型与 JSON 表示转换。object: item 含 deal 以外的类型。
+cases:
+  # longtext / richtext：string
+  - {name: type.longtext.size, expr: "size(self.notes)", object: item, self: {notes: "第一行\n第二行"}, expect: {int: 7}}
+  - {name: type.longtext.newline, expr: "self.notes.contains('\\n')", object: item, self: {notes: "a\nb"}, expect: {bool: true}}
+  - {name: type.longtext.null, expr: "has(self.notes)", object: item, self: {notes: null}, expect: {bool: false}}
+  - {name: type.longtext.value, expr: "self.notes", object: item, self: {notes: "  空格保留  "}, expect: {string: "  空格保留  "}}
+  - {name: type.richtext.html, expr: "self.body.startsWith('<p>') && self.body.endsWith('</p>')", object: item, self: {body: "<p>你好</p>"}, expect: {bool: true}}
+  - {name: type.richtext.size_counts_tags, expr: "size(self.body)", object: item, self: {body: "<b>x</b>"}, expect: {int: 8}}
+  - {name: type.richtext.compare, expr: "self.body == '<p></p>'", object: item, self: {body: "<p></p>"}, expect: {bool: true}}
+  # decimal：JSON 为十进制字符串（显式类型）或数字（number 推断），CEL 中为 double
+  - {name: type.decimal.string, expr: "self.price", object: item, self: {price: "123.456789"}, expect: {double: 123.456789}}
+  - {name: type.decimal.number_json, expr: "self.price", object: item, self: {price: 12.5}, expect: {double: 12.5}}
+  - {name: type.decimal.int_json, expr: "self.price", object: item, self: {price: 3}, expect: {double: 3}}
+  - {name: type.decimal.compare, expr: "self.price > 123.45", object: item, self: {price: "123.456"}, expect: {bool: true}}
+  - {name: type.decimal.binary_inexact, expr: "self.price == 0.1 + 0.2", object: item, self: {price: "0.3"}, expect: {bool: false}}
+  - {name: type.decimal.trailing_zeros, expr: "self.price == 0.1", object: item, self: {price: "0.100000"}, expect: {bool: true}}
+  - {name: type.decimal.negative_zero, expr: "self.price == 0.0", object: item, self: {price: "-0.000000"}, expect: {bool: true}}
+  - {name: type.decimal.tiny_negative, expr: "self.price < 0.0", object: item, self: {price: "-0.000001"}, expect: {bool: true}}
+  - {name: type.decimal.max_scale, expr: "self.price", object: item, self: {price: "999999999999.999999"}, expect: {double: 999999999999.999999}}
+  - {name: type.decimal.int_compare_compile, expr: "self.price > 1", object: item, expect: {error: compile}}
+  - {name: type.money.beyond_15_digits, expr: "self.amount == 10000000000000000.0", self: {amount: "9999999999999999.99"}, expect: {bool: true}}
+  - {name: type.money.cents, expr: "self.amount * 100.0", self: {amount: "0.07"}, expect: {double: 7.000000000000001}}
+  - {name: type.money.round_cents, expr: "round(self.amount * 100.0, 0)", self: {amount: "0.07"}, expect: {double: 7}}
+  - {name: type.percent.bounds, expr: "self.rate >= 0.0 && self.rate <= 1.0", self: {rate: 1}, expect: {bool: true}}
+  - {name: type.percent.zero, expr: "self.rate == 0.0", self: {rate: 0}, expect: {bool: true}}
+  # phone / url / email / autonumber：string
+  - {name: type.phone.matches, expr: "self.phone.matches('^\\\\+?[0-9-]+$')", object: item, self: {phone: "+86-10-12345678"}, expect: {bool: true}}
+  - {name: type.phone.prefix, expr: "self.phone.startsWith('+86')", object: item, self: {phone: "+8613800000000"}, expect: {bool: true}}
+  - {name: type.phone.size, expr: "size(self.phone) <= 30", object: item, self: {phone: "13800000000"}, expect: {bool: true}}
+  - {name: type.url.https, expr: "self.site.startsWith('https://')", object: item, self: {site: "http://example.com"}, expect: {bool: false}}
+  - {name: type.url.domain, expr: "self.site.contains('.example.')", object: item, self: {site: "https://www.example.cn/a"}, expect: {bool: true}}
+  - {name: type.url.matches, expr: "self.site.matches('^https?://[^/]+')", object: item, self: {site: "https://a.b/c"}, expect: {bool: true}}
+  - {name: type.email.domain, expr: "self.contact.endsWith('@example.com')", object: item, self: {contact: "x@example.com"}, expect: {bool: true}}
+  - {name: type.email.lowercase_compare, expr: "self.contact == 'X@example.com'", object: item, self: {contact: "x@example.com"}, expect: {bool: false}}
+  - {name: type.email.deal, expr: "self.email.contains('@')", self: {email: "a@b"}, expect: {bool: true}}
+  - {name: type.autonumber.prefix, expr: "self.code.startsWith('INV-')", object: item, self: {code: "INV-000123"}, expect: {bool: true}}
+  - {name: type.autonumber.eq, expr: "self.code == 'INV-000123'", object: item, self: {code: "INV-000123"}, expect: {bool: true}}
+  - {name: type.autonumber.has_new, expr: "has(self.code)", object: item, self: {}, expect: {bool: false}}
+  # user / department / ref / file：string（UUID）
+  - {name: type.user.is_me, expr: "self.assignee == user.id", object: item, self: {assignee: "00000000-0000-0000-0000-0000000000a1"}, expect: {bool: true}}
+  - {name: type.user.subordinate, expr: "isSubordinateOf(self.assignee, user.id)", object: item, self: {assignee: "00000000-0000-0000-0000-0000000000a3"}, expect: {bool: true}}
+  - {name: type.user.size, expr: "size(self.assignee)", object: item, self: {assignee: "00000000-0000-0000-0000-0000000000a3"}, expect: {int: 36}}
+  - {name: type.department.my_dept, expr: "self.dept in user.departments", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, expect: {bool: true}}
+  - {name: type.department.primary, expr: "self.dept == user.primaryDepartment", self: {dept: "00000000-0000-0000-0000-0000000000d2"}, expect: {bool: false}}
+  - {name: type.department.in_dept, expr: "inDepartment(user.id, self.dept)", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, expect: {bool: true}}
+  - {name: type.ref.value, expr: "self.customer", self: {customer: "00000000-0000-0000-0000-00000000c001"}, expect: {string: "00000000-0000-0000-0000-00000000c001"}}
+  - {name: type.ref.system_id, expr: "self.id != self.customer", self: {id: "00000000-0000-0000-0000-00000000f001", customer: "00000000-0000-0000-0000-00000000c001"}, expect: {bool: true}}
+  - {name: type.file.has, expr: "has(self.attachment)", object: item, self: {attachment: "00000000-0000-0000-0000-0000000000f1"}, expect: {bool: true}}
+  - {name: type.file.null, expr: "has(self.attachment)", object: item, self: {attachment: null}, expect: {bool: false}}
+  - {name: type.file.value, expr: "self.attachment.endsWith('f1')", object: item, self: {attachment: "00000000-0000-0000-0000-0000000000f1"}, expect: {bool: true}}
+  # multiref / multifile / multienum / multiuser：list(string)
+  - {name: type.multiref.size, expr: "size(self.related)", object: item, self: {related: ["00000000-0000-0000-0000-00000000c001", "00000000-0000-0000-0000-00000000c002"]}, expect: {int: 2}}
+  - {name: type.multiref.in, expr: "'00000000-0000-0000-0000-00000000c002' in self.related", object: item, self: {related: ["00000000-0000-0000-0000-00000000c002"]}, expect: {bool: true}}
+  - {name: type.multiref.empty, expr: "has(self.related) && self.related == []", object: item, self: {related: []}, expect: {bool: true}}
+  - {name: type.multiref.all, expr: "self.related.all(r, size(r) == 36)", object: item, self: {related: ["00000000-0000-0000-0000-00000000c001"]}, expect: {bool: true}}
+  - {name: type.multifile.empty, expr: "size(self.files) == 0", object: item, self: {files: []}, expect: {bool: true}}
+  - {name: type.multifile.null, expr: "has(self.files)", object: item, self: {}, expect: {bool: false}}
+  - {name: type.multifile.index, expr: "self.files[0]", object: item, self: {files: ["00000000-0000-0000-0000-0000000000f1"]}, expect: {string: "00000000-0000-0000-0000-0000000000f1"}}
+  - {name: type.multienum.value, expr: "self.labels", object: item, self: {labels: [x, y]}, expect: {list: [{string: x}, {string: y}]}}
+  - {name: type.multienum.index_oob, expr: "self.labels[2]", object: item, self: {labels: [x, y]}, expect: {error: eval}}
+  - {name: type.multienum.concat, expr: "self.tags + ['z']", self: {tags: [a]}, expect: {list: [{string: a}, {string: z}]}}
+  - {name: type.multiuser.size, expr: "size(self.members)", self: {members: ["00000000-0000-0000-0000-0000000000a2", "00000000-0000-0000-0000-0000000000a3"]}, expect: {int: 2}}
+  - {name: type.multiuser.all_subordinates, expr: "self.members.all(m, isSubordinateOf(m, user.id))", self: {members: ["00000000-0000-0000-0000-0000000000a2", "00000000-0000-0000-0000-0000000000a3"]}, expect: {bool: true}}
+  - {name: type.multiuser.int_in_compile, expr: "1 in self.members", expect: {error: compile}}
+  # time：string HH:MM:SS
+  - {name: type.time.compare, expr: "self.at < '12:00:00'", self: {at: "09:30:00"}, expect: {bool: true}}
+  - {name: type.time.size, expr: "size(self.at)", self: {at: "23:59:59"}, expect: {int: 8}}
+  - {name: type.time.prefix, expr: "self.at.startsWith('09:')", self: {at: "09:30:00"}, expect: {bool: true}}
+  - {name: type.time.midnight, expr: "self.at == '00:00:00'", self: {at: "00:00:00"}, expect: {bool: true}}
+  # date：应用时区当日 00:00
+  - {name: type.date.utc, expr: "self.due", object: item, tz: UTC, self: {due: "2026-02-28"}, expect: {timestamp: "2026-02-28T00:00:00Z"}}
+  - {name: type.date.new_york_dst, expr: "self.due", object: item, tz: America/New_York, self: {due: "2026-03-08"}, expect: {timestamp: "2026-03-08T05:00:00Z"}}
+  - {name: type.date.new_york_after_dst, expr: "self.due", object: item, tz: America/New_York, self: {due: "2026-03-09"}, expect: {timestamp: "2026-03-09T04:00:00Z"}}
+  - {name: type.date.kolkata, expr: "self.due", object: item, tz: Asia/Kolkata, self: {due: "2026-12-10"}, expect: {timestamp: "2026-12-09T18:30:00Z"}}
+  - {name: type.date.leap, expr: "self.due.getDate('Asia/Shanghai')", object: item, self: {due: "2028-02-29"}, expect: {int: 29}}
+  - {name: type.date.is_today, expr: "self.due == today()", object: item, self: {due: "2026-12-10"}, expect: {bool: true}}
+  - {name: type.date.diff, expr: "self.due - today() == duration('48h')", object: item, self: {due: "2026-12-12"}, expect: {bool: true}}
+  # datetime
+  - {name: type.datetime.offset, expr: "self.dt", self: {dt: "2026-12-10T00:00:00-05:00"}, expect: {timestamp: "2026-12-10T05:00:00Z"}}
+  - {name: type.datetime.millis, expr: "self.dt.getMilliseconds()", self: {dt: "2026-12-10T00:00:00.123Z"}, expect: {int: 123}}
+  - {name: type.datetime.hours_app_tz, expr: "self.dt.getHours('Asia/Shanghai')", self: {dt: "2026-12-09T16:30:00Z"}, expect: {int: 0}}
+  - {name: type.datetime.system_created_at, expr: "self.created_at < self.updated_at", self: {created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z"}, expect: {bool: true}}
+  - {name: type.datetime.soft_deleted, expr: "has(self.deleted_at)", self: {}, expect: {bool: false}}
+  # integer
+  - {name: type.integer.max, expr: "self.level", object: item, self: {level: 9223372036854775807}, expect: {int: 9223372036854775807}}
+  - {name: type.integer.overflow, expr: "self.level + 1", object: item, self: {level: 9223372036854775807}, expect: {error: eval}}
+  - {name: type.integer.min_negate_overflow, expr: "-self.level", object: item, self: {level: -9223372036854775808}, expect: {error: eval}}
+  - {name: type.integer.mul_overflow, expr: "self.level * 2", object: item, self: {level: 4611686018427387904}, expect: {error: eval}}
+  - {name: type.integer.zero, expr: "self.level == 0", object: item, self: {level: 0}, expect: {bool: true}}
+  - {name: type.integer.to_double, expr: "double(self.level) / 2.0", object: item, self: {level: 5}, expect: {double: 2.5}}
+  # boolean
+  - {name: type.boolean.false_present, expr: "has(self.ok) && !self.ok", self: {ok: false}, expect: {bool: true}}
+  - {name: type.boolean.compare, expr: "self.ok != false", self: {ok: true}, expect: {bool: true}}
+  - {name: type.boolean.int_compile, expr: "self.ok == 1", expect: {error: compile}}
+  # json：map(string, dyn)
+  - {name: type.json.nested, expr: "self.meta.a.b", self: {meta: {a: {b: deep}}}, expect: {string: deep}}
+  - {name: type.json.list, expr: "self.meta.tags[1]", self: {meta: {tags: [x, y]}}, expect: {string: y}}
+  - {name: type.json.int, expr: "self.meta.n + 1", self: {meta: {n: 2}}, expect: {int: 3}}
+  - {name: type.json.double, expr: "self.meta.x == 1.5", self: {meta: {x: 1.5}}, expect: {bool: true}}
+  - {name: type.json.bool, expr: "self.meta.flag", self: {meta: {flag: true}}, expect: {bool: true}}
+  - {name: type.json.key_in, expr: "'k' in self.meta", self: {meta: {k: 1}}, expect: {bool: true}}
+  - {name: type.json.size, expr: "size(self.meta)", self: {meta: {a: 1, b: 2}}, expect: {int: 2}}
+  - {name: type.json.empty, expr: "self.meta == {}", self: {meta: {}}, expect: {bool: true}}
+  - {name: type.json.type_mismatch, expr: "self.meta.n + 1", self: {meta: {n: x}}, expect: {error: eval}}

@@ -1,0 +1,60 @@
+# CEL 标准库（cel-spec v0.25.1）在平台环境中的行为：Go 与 JS 必须一致。
+cases:
+  - {name: std.int.add, expr: "1 + 2 * 3", expect: {int: 7}}
+  - {name: std.int.div_trunc, expr: "-7 / 2", expect: {int: -3}}
+  - {name: std.int.mod, expr: "7 % 3", expect: {int: 1}}
+  - {name: std.int.div_zero, expr: "1 / 0", expect: {error: eval}}
+  - {name: std.int.overflow, expr: "9223372036854775807 + 1", expect: {error: eval}}
+  - {name: std.double.arith, expr: "1.5 * 2.0 - 0.5", expect: {double: 2.5}}
+  - {name: std.double.div_zero, expr: "1.0 / 0.0 > 1e308", expect: {bool: true}}
+  - {name: std.mixed_type_add, expr: "1 + 1.0", expect: {error: compile}}
+  - {name: std.cmp.int, expr: "3 > 2 && 2 >= 2 && 1 < 2 && 2 <= 2 && 1 != 2", expect: {bool: true}}
+  - {name: std.cmp.string_codepoint, expr: "'B' < 'a'", expect: {bool: true}}
+  - {name: std.string.concat, expr: "'ab' + 'cd'", expect: {string: abcd}}
+  - {name: std.string.size_unicode, expr: "size('商机ab')", expect: {int: 4}}
+  - {name: std.string.startsWith, expr: "'hello'.startsWith('he')", expect: {bool: true}}
+  - {name: std.string.endsWith, expr: "'hello'.endsWith('lo')", expect: {bool: true}}
+  - {name: std.string.contains, expr: "'hello'.contains('ell')", expect: {bool: true}}
+  - {name: std.string.matches_re2, expr: "'abc123'.matches('^[a-z]+[0-9]+$')", expect: {bool: true}}
+  - {name: std.string.matches_global, expr: "matches('2026-12-10', '^\\\\d{4}-\\\\d{2}-\\\\d{2}$')", expect: {bool: true}}
+  - {name: std.string.to_int, expr: "int('42') + 1", expect: {int: 43}}
+  - {name: std.string.to_int_bad, expr: "int('x')", expect: {error: eval}}
+  - {name: std.string.from_double, expr: "string(2.5)", expect: {string: "2.5"}}
+  - {name: std.string.from_int, expr: "string(-3)", expect: {string: "-3"}}
+  - {name: std.double.from_int, expr: "double(3) / 2.0", expect: {double: 1.5}}
+  - {name: std.int.from_double_trunc, expr: "int(2.9)", expect: {int: 2}}
+  - {name: std.list.size, expr: "size([1, 2, 3])", expect: {int: 3}}
+  - {name: std.list.in, expr: "2 in [1, 2, 3]", expect: {bool: true}}
+  - {name: std.list.not_in, expr: "!('x' in ['a', 'b'])", expect: {bool: true}}
+  - {name: std.list.concat, expr: "[1] + [2, 3]", expect: {list: [{int: 1}, {int: 2}, {int: 3}]}}
+  - {name: std.list.index, expr: "[10, 20][1]", expect: {int: 20}}
+  - {name: std.list.index_oob, expr: "[10, 20][5]", expect: {error: eval}}
+  - {name: std.macro.all, expr: "[1, 2, 3].all(x, x > 0)", expect: {bool: true}}
+  - {name: std.macro.exists, expr: "[1, 2, 3].exists(x, x == 2)", expect: {bool: true}}
+  - {name: std.macro.exists_one, expr: "[1, 2, 2].exists_one(x, x == 2)", expect: {bool: false}}
+  - {name: std.macro.map, expr: "[1, 2].map(x, x * 10)", expect: {list: [{int: 10}, {int: 20}]}}
+  - {name: std.macro.filter, expr: "[1, 2, 3, 4].filter(x, x % 2 == 0)", expect: {list: [{int: 2}, {int: 4}]}}
+  - {name: std.map.literal, expr: "{'a': 1}['a']", expect: {int: 1}}
+  - {name: std.map.missing_key, expr: "{'a': 1}['b']", expect: {error: eval}}
+  - {name: std.map.in, expr: "'a' in {'a': 1}", expect: {bool: true}}
+  - {name: std.ternary, expr: "1 > 2 ? 'x' : 'y'", expect: {string: y}}
+  - {name: std.logic.error_absorb_or, expr: "1 / 0 == 1 || true", expect: {bool: true}}
+  - {name: std.logic.error_absorb_and, expr: "false && 1 / 0 == 1", expect: {bool: false}}
+  - {name: std.logic.error_propagates, expr: "1 / 0 == 1 || false", expect: {error: eval}}
+  - {name: std.timestamp.parse, expr: "timestamp('2026-12-10T00:00:00+08:00')", expect: {timestamp: "2026-12-09T16:00:00Z"}}
+  - {name: std.timestamp.compare, expr: "timestamp('2026-01-01T00:00:00Z') < timestamp('2026-01-02T00:00:00Z')", expect: {bool: true}}
+  - {name: std.timestamp.add_duration, expr: "timestamp('2026-01-01T00:00:00Z') + duration('36h')", expect: {timestamp: "2026-01-02T12:00:00Z"}}
+  - {name: std.timestamp.diff, expr: "timestamp('2026-01-02T00:00:00Z') - timestamp('2026-01-01T00:00:00Z') == duration('24h')", expect: {bool: true}}
+  - {name: std.timestamp.getFullYear_tz, expr: "timestamp('2026-12-31T20:00:00Z').getFullYear('Asia/Shanghai')", expect: {int: 2027}}
+  - {name: std.timestamp.getHours_tz, expr: "now.getHours('Asia/Shanghai')", expect: {int: 1}}
+  - {name: std.timestamp.getDayOfWeek, expr: "timestamp('2026-12-10T00:00:00Z').getDayOfWeek()", expect: {int: 4}}
+  - {name: std.timestamp.bad, expr: "timestamp('not a time')", expect: {error: eval}}
+  - {name: std.optional.none, expr: "optional.none().hasValue()", expect: {bool: false}}
+  - {name: std.optional.of_value, expr: "optional.of(5).value()", expect: {int: 5}}
+  - {name: std.optional.orValue, expr: "optional.none().orValue(3)", expect: {int: 3}}
+  - {name: std.optional.none_value_error, expr: "optional.none().value()", expect: {error: eval}}
+  - {name: std.type.compile_error, expr: "'a' > 1", expect: {error: compile}}
+  - {name: std.syntax_error, expr: "1 +", expect: {error: compile}}
+  - {name: std.undeclared, expr: "foo == 1", expect: {error: compile}}
+  - {name: std.null.eq, expr: "null == null", expect: {bool: true}}
+  - {name: std.bool.not, expr: "!true", expect: {bool: false}}

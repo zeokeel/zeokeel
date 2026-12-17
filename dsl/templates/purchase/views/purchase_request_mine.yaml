@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_request_mine
+  title: 我的采购申请
+spec:
+  object: purchase_request
+  type: table
+  table:
+    columns: [code, title, category, lines_total, over_budget, required_date, status]
+    quickFilters: [status]
+  filter:
+    field: owner_id
+    op: eq
+    value: $me
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [submit, cancel]

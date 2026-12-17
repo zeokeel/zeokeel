@@ -1,0 +1,51 @@
+# 示例数据（第 14.8.1 节）：warehouse
+- _id: 'wh1'
+  code: 'WH-01'
+  name: '总部中心仓'
+  location: '上海市浦东新区张江路 100 号'
+  active: true
+- _id: 'wh2'
+  code: 'WH-02'
+  name: '华北仓'
+  location: '北京市大兴区物流园 8 号'
+  active: true
+- _id: 'wh3'
+  code: 'WH-03'
+  name: '华南仓'
+  location: '广州市黄埔区开发大道 66 号'
+  active: true
+- _id: 'wh4'
+  code: 'WH-04'
+  name: '西南仓'
+  location: '成都市双流区航空港 12 号'
+  active: true
+- _id: 'wh5'
+  code: 'WH-05'
+  name: '办公用品库'
+  location: '总部 B1 层'
+  active: true
+- _id: 'wh6'
+  code: 'WH-06'
+  name: '备件库'
+  location: '工厂 2 号楼'
+  active: true
+- _id: 'wh7'
+  code: 'WH-07'
+  name: '原料库'
+  location: '工厂 1 号楼'
+  active: true
+- _id: 'wh8'
+  code: 'WH-08'
+  name: '成品库'
+  location: '工厂 3 号楼'
+  active: true
+- _id: 'wh9'
+  code: 'WH-09'
+  name: '退货暂存区'
+  location: '总部 B1 层东侧'
+  active: false
+- _id: 'wh10'
+  code: 'WH-10'
+  name: '华东前置仓'
+  location: '杭州市余杭区仓前街道 9 号'
+  active: true

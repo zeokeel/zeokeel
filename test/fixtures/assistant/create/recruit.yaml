@@ -1,0 +1,13 @@
+name: create_recruit
+template: recruit
+request: 招聘管理：部门提招聘需求要审批，候选人经过筛选、面试、offer，offer 需审批，录用后生成入职任务。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: job_requisition}
+    - {type: resource, kind: Object, name: candidate}
+    - {type: resource, kind: Object, name: interview}
+    - {type: resource, kind: Object, name: offer}
+    - {type: approval, object: job_requisition}
+    - {type: approval, object: offer}
+    - {type: complete_app}

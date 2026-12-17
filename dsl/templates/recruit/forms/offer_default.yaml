@@ -1,0 +1,27 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: offer_default
+  title: Offer 表单
+spec:
+  object: offer
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/candidate"}
+          - {type: Control, scope: "#/properties/position"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/monthly_salary"}
+          - {type: Control, scope: "#/properties/months_per_year"}
+          - {type: Control, scope: "#/properties/annual_package"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/probation_months"}
+          - {type: Control, scope: "#/properties/onboard_date"}
+      - {type: Control, scope: "#/properties/offer_file"}
+      - {type: Control, scope: "#/properties/decline_reason"}
+      - {type: Control, scope: "#/properties/remark"}

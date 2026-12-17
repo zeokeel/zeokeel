@@ -1,0 +1,24 @@
+name: itsm
+title: IT 工单
+summary: IT 报修与服务请求：按类别自动分派、按工作时间计算 SLA、请求人确认关闭、知识库
+description: |
+  适合企业 IT 部门受理员工的报修与服务请求，包含服务类别、工单、处理记录与知识库四个对象。
+  员工按服务类别提交工单，系统自动写入类别的处理组与处理时限，并分派给类别的默认处理人；没有默认处理人时通知 IT 主管手工分派。
+  工单状态：新建 → 已分派 → 处理中 → 待确认 → 已关闭，请求人确认关闭并评价，未解决可重开。
+  服务时限按工作日历计算（只计工作时间）：首次响应按优先级 30 分钟到 4 小时，解决时限取类别的处理时限；到期前 1 小时提醒处理人，超时通知处理人与 IT 主管。
+  法定节假日与调休请管理员在「平台管理 · 工作日历」中导入。
+  对外入口：公开报修页（无需账号，验证邮箱后提交，凭进度链接查看处理结果）；服务台邮箱（邮件网关推送，新邮件建工单，回复追加到原工单）。
+  角色：请求人只看自己的工单；处理人看分派给自己和本处理组的工单；IT 主管管理全部工单与服务目录。
+  调整建议：按本企业的服务目录修改服务类别与处理时限；处理组设为负责的 IT 部门或小组。
+category: it
+industries: [general, manufacturing, services, retail]
+departments: [IT 部, 信息中心]
+tags: [IT, 工单, 报修, 服务台, SLA, 知识库]
+icon: tool
+color: '#0E7C86'
+complexity: standard
+screenshots:
+  - {file: board.png, caption: 工单看板, page: views/ticket_board}
+  - {file: ticket.png, caption: 工单详情与处理记录, page: objects/ticket/:first}
+  - {file: dashboard.png, caption: SLA 与工单量统计, page: views/ticket_stats}
+samples: true

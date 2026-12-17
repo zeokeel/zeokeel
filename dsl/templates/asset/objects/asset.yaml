@@ -1,0 +1,223 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: asset
+  title: 资产
+  titles:
+    en-US: Asset
+  description: 一件固定资产。状态：闲置、在用、维修中、已报废。按原值、残值率、使用年限与已用月数（直线法）计算累计折旧与净值，每月 1 日自动刷新
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, serial_no, brand_model]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, category, purchase_date, original_value, useful_life_months]
+    properties:
+      code:
+        type: string
+        title: 资产编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: FA-{yyyy}-{seq:5}
+          reset: yearly
+      name:
+        type: string
+        title: 资产名称
+        minLength: 1
+        maxLength: 200
+      category:
+        type: string
+        format: uuid
+        title: 资产类别
+        x-zeokeel-ref:
+          object: asset_category
+          onDelete: restrict
+      brand_model:
+        type: string
+        title: 品牌型号
+        maxLength: 200
+      serial_no:
+        type: string
+        title: 序列号
+        maxLength: 100
+      purchase_date:
+        type: string
+        format: date
+        title: 购置日期
+      original_value:
+        type: string
+        title: 原值
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      useful_life_months:
+        type: integer
+        title: 使用年限（月）
+        minimum: 1
+        maximum: 600
+        default: 60
+      salvage_rate:
+        type: number
+        title: 残值率
+        minimum: 0
+        maximum: 1
+        default: 0.05
+        x-zeokeel-type: percent
+      valued_at:
+        type: string
+        format: date-time
+        title: 计价时间
+        description: 计算已用月数的截止时间；每月 1 日由流程刷新
+        default: $now
+      months_used:
+        type: integer
+        title: 已用月数
+        description: 购置日期到计价时间的整月数（按 30 天计），不超过使用年限
+        readOnly: true
+        x-zeokeel-formula: "!has(self.valued_at) || daysBetween(self.purchase_date, self.valued_at) <= 0 ? 0 : (daysBetween(self.purchase_date, self.valued_at) / 30 > self.useful_life_months ? self.useful_life_months : daysBetween(self.purchase_date, self.valued_at) / 30)"
+      monthly_depreciation:
+        type: string
+        title: 月折旧额
+        description: 原值 × (1 − 残值率) ÷ 使用年限（直线法）
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "round(self.original_value * (1.0 - (has(self.salvage_rate) ? self.salvage_rate : 0.0)) / double(self.useful_life_months), 2)"
+      accumulated_depreciation:
+        type: string
+        title: 累计折旧
+        description: 月折旧额 × 已用月数
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "round(self.monthly_depreciation * double(self.months_used), 2)"
+      net_value:
+        type: string
+        title: 净值
+        description: 原值 − 累计折旧
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "self.original_value - self.accumulated_depreciation"
+      warranty_until:
+        type: string
+        format: date
+        title: 保修截止
+      location:
+        type: string
+        title: 存放地点
+        maxLength: 200
+      department:
+        type: string
+        format: uuid
+        title: 使用部门
+        x-zeokeel-type: department
+      custodian:
+        type: string
+        format: uuid
+        title: 使用人
+        x-zeokeel-type: user
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: idle, title: 闲置}
+          - {const: in_use, title: 在用}
+          - {const: repair, title: 维修中}
+          - {const: scrapped, title: 已报废}
+      maintenance_count:
+        type: integer
+        title: 维修次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: maintenances
+          aggregate: count
+      maintenance_cost:
+        type: string
+        title: 累计维修费用
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: maintenances
+          aggregate: sum
+          field: cost
+      scrap_reason:
+        type: string
+        title: 报废原因
+        maxLength: 500
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.original_value >= 0.0"
+        message: 原值不能为负数
+        fieldPath: .original_value
+      - rule: "self.purchase_date <= now"
+        message: 购置日期不能晚于今天
+        fieldPath: .purchase_date
+      - rule: "!has(self.warranty_until) || self.warranty_until >= self.purchase_date"
+        message: 保修截止不能早于购置日期
+        fieldPath: .warranty_until
+  relations:
+    maintenances:
+      object: maintenance
+      field: asset
+      title: 维修记录
+    assignments:
+      object: asset_assignment
+      field: asset
+      title: 领用记录
+    stocktake_lines:
+      object: stocktake_line
+      field: asset
+      title: 盘点记录
+  stateMachine:
+    field: status
+    initial: idle
+    transitions:
+      - name: check_out
+        title: 领用出库
+        from: [idle]
+        to: in_use
+        requiredFields: [custodian]
+        roles: [asset_admin]
+      - name: check_in
+        title: 归还入库
+        from: [in_use]
+        to: idle
+        roles: [asset_admin]
+      - name: send_repair
+        title: 送修
+        from: [idle, in_use]
+        to: repair
+        roles: [asset_admin]
+      - name: finish_repair
+        title: 修复
+        from: [repair]
+        to: idle
+        roles: [asset_admin]
+      - name: scrap
+        title: 报废
+        from: [idle, repair]
+        to: scrapped
+        requiredFields: [scrap_reason]
+        roles: [asset_admin]
+  indexes:
+    - fields: [serial_no]
+      unique: true
+    - fields: [status]
+    - fields: [warranty_until]
+  mcp:
+    descriptions:
+      query: 查询资产台账。status 取 idle（闲置）/ in_use（在用）/ repair（维修中）/ scrapped（已报废）；net_value 为净值
+      check_out: 把闲置资产领用给使用人（custodian）；员工领用一般通过领用单审批后自动办理

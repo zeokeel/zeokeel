@@ -1,0 +1,81 @@
+# 示例数据（第 14.8.1 节）：contract
+- _id: ct1
+  name: 华东精密 MES 生产执行系统 合同
+  opportunity: '@opp1'
+  customer: '@cus1'
+  amount: '80000.00'
+  sign_date: $today-12
+  start_date: $today-4
+  end_date: $today+272
+- _id: ct2
+  name: 星河云 数据中台实施服务 合同
+  opportunity: '@opp2'
+  customer: '@cus2'
+  amount: '150000.00'
+  sign_date: $today-1
+  start_date: $today-2
+  end_date: $today+307
+- _id: ct3
+  name: 瑞丰银行 云服务器年度订阅 合同
+  opportunity: '@opp3'
+  customer: '@cus3'
+  amount: '36000.00'
+  sign_date: $today-35
+  start_date: $today-5
+  end_date: $today+356
+- _id: ct4
+  name: 百佳超市 零售会员系统 合同
+  opportunity: '@opp4'
+  customer: '@cus4'
+  amount: '60000.00'
+  sign_date: $today-37
+  start_date: $today-5
+  end_date: $today+232
+- _id: ct5
+  name: 明德教育 在线课程平台 合同
+  opportunity: '@opp5'
+  customer: '@cus5'
+  amount: '45000.00'
+  sign_date: $today-45
+  start_date: $today-8
+  end_date: $today+358
+- _id: ct6
+  name: 康宁医疗 医疗设备管理系统 合同
+  opportunity: '@opp6'
+  customer: '@cus6'
+  amount: '90000.00'
+  sign_date: $today-42
+  start_date: $today-10
+  end_date: $today+389
+- _id: ct7
+  name: 城投智慧 智慧园区平台 合同
+  opportunity: '@opp7'
+  customer: '@cus7'
+  amount: '300000.00'
+  sign_date: $today-4
+  start_date: $today-7
+  end_date: $today+399
+- _id: ct8
+  name: 远航物流 运输管理系统 合同
+  opportunity: '@opp8'
+  customer: '@cus8'
+  amount: '70000.00'
+  sign_date: $today-56
+  start_date: $today-10
+  end_date: $today+343
+- _id: ct9
+  name: 新锐汽配 质量追溯系统 合同
+  opportunity: '@opp9'
+  customer: '@cus9'
+  amount: '55000.00'
+  sign_date: $today-26
+  start_date: $today-6
+  end_date: $today+302
+- _id: ct10
+  name: 蓝海电商 电商中台 合同
+  opportunity: '@opp10'
+  customer: '@cus10'
+  amount: '120000.00'
+  sign_date: $today-26
+  start_date: $today-1
+  end_date: $today+323

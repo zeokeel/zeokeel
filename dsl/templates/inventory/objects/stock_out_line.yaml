@@ -1,0 +1,73 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stock_out_line
+  title: 出库明细
+  titles:
+    en-US: Stock Out Line
+  description: 出库单中的一种物品与数量（成本单价默认带出物品参考单价）。随出库单一起保存，出库单确认时从库存余额中扣减，库存不足时不能确认
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [stock_out, item, quantity]
+    properties:
+      stock_out:
+        type: string
+        format: uuid
+        title: 出库单
+        x-zeokeel-ref:
+          object: stock_out
+          onDelete: cascade
+      item:
+        type: string
+        format: uuid
+        title: 物品
+        x-zeokeel-ref:
+          object: item
+          onDelete: restrict
+      quantity:
+        type: integer
+        title: 数量
+        minimum: 1
+        maximum: 1000000
+      batch_no:
+        type: string
+        title: 批次号
+        maxLength: 64
+      unit_cost:
+        type: string
+        title: 成本单价
+        x-zeokeel-type: money
+        x-zeokeel-lookup: {ref: item, field: purchase_price}
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      amount:
+        type: string
+        title: 金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.unit_cost) ? double(self.quantity) * self.unit_cost : 0.0"
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+      summary:
+        type: string
+        title: 摘要
+        readOnly: true
+        x-zeokeel-formula: "'出库 ' + string(self.quantity)"
+    x-zeokeel-validations:
+      - rule: "!has(self.unit_cost) || self.unit_cost >= 0.0"
+        message: 成本单价不能为负数
+        fieldPath: .unit_cost
+      - rule: "!has(ref.item.active) || ref.item.active"
+        message: 该物品已停用，不能出库
+        fieldPath: .item
+  indexes:
+    - fields: [stock_out, item]
+  capabilities:
+    disabled: [aggregate]          # 明细合计已由单据的汇总字段提供；同时使 core 层工具数不超过 30

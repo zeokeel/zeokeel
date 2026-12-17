@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: goods_receipt_default
+  title: 到货验收表单
+spec:
+  object: goods_receipt
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/purchase_order"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/received_on"}
+          - {type: Control, scope: "#/properties/amount"}
+          - {type: Control, scope: "#/properties/result"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/inspector"}
+          - {type: Control, scope: "#/properties/delivery_no"}
+      - {type: Control, scope: "#/properties/lines"}
+      - {type: Control, scope: "#/properties/files"}
+      - {type: Control, scope: "#/properties/remark"}

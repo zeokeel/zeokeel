@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_claim_board
+  title: 报销看板
+spec:
+  object: expense_claim
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, title, owner_id, amount]
+  filter:
+    field: status
+    op: ne
+    value: cancelled
+  sort:
+    - {field: updated_at, dir: desc}
+  actions: [pay]

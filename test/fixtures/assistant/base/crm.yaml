@@ -1,0 +1,318 @@
+# 评测集的初始 DSL：精简的客户关系管理应用（第 14.4 节）
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: crm
+  title: 客户关系管理
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+---
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: customer
+  title: 客户
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+    - name
+    properties:
+      name:
+        type: string
+        title: 客户名称
+        minLength: 1
+        maxLength: 200
+      level:
+        type: string
+        title: 客户等级
+        default: c
+        oneOf:
+        - const: a
+          title: A 重点客户
+        - const: b
+          title: B 普通客户
+        - const: c
+          title: C 潜在客户
+      industry:
+        type: string
+        title: 行业
+        oneOf:
+        - const: it
+          title: 信息技术
+        - const: finance
+          title: 金融
+        - const: other
+          title: 其他
+      phone:
+        type: string
+        title: 电话
+        maxLength: 32
+        x-zeokeel-type: phone
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        maxLength: 200
+      credit_limit:
+        type: string
+        title: 信用额度
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+  relations:
+    opportunities:
+      object: opportunity
+      field: customer
+      title: 商机
+    followups:
+      object: followup
+      field: customer
+      title: 跟进记录
+---
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: opportunity
+  title: 商机
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+    - name
+    - customer
+    properties:
+      name:
+        type: string
+        title: 商机名称
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-ref:
+          object: customer
+          onDelete: restrict
+      stage:
+        type: string
+        title: 阶段
+        oneOf:
+        - const: lead
+          title: 线索
+        - const: quoting
+          title: 报价
+        - const: won
+          title: 赢单
+        - const: lost
+          title: 输单
+      amount:
+        type: string
+        title: 金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      discount:
+        type: number
+        title: 折扣
+        minimum: 0
+        maximum: 1
+      discount_reason:
+        type: string
+        title: 折扣理由
+        maxLength: 500
+      expected_close_date:
+        type: string
+        format: date
+        title: 预计成交日期
+      lost_reason:
+        type: string
+        title: 输单原因
+        maxLength: 500
+    x-zeokeel-validations:
+    - rule: '!has(self.discount) || self.discount <= 0.3 || (has(self.discount_reason) && size(self.discount_reason) > 0)'
+      message: 折扣超过 30% 必须填写折扣理由
+      reason: FieldValueRequired
+      fieldPath: .discount_reason
+  stateMachine:
+    field: stage
+    initial: lead
+    transitions:
+    - name: quote
+      title: 报价
+      from:
+      - lead
+      to: quoting
+    - name: win
+      title: 赢单
+      from:
+      - quoting
+      to: won
+    - name: lose
+      title: 输单
+      from:
+      - lead
+      - quoting
+      to: lost
+      requiredFields:
+      - lost_reason
+  relations:
+    followups:
+      object: followup
+      field: opportunity
+      title: 跟进记录
+---
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: followup
+  title: 跟进记录
+spec:
+  titleField: content
+  schema:
+    type: object
+    required:
+    - customer
+    - content
+    properties:
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-ref:
+          object: customer
+          onDelete: cascade
+      opportunity:
+        type: string
+        format: uuid
+        title: 商机
+        x-zeokeel-ref:
+          object: opportunity
+          onDelete: setNull
+      content:
+        type: string
+        title: 跟进内容
+        maxLength: 2000
+        x-zeokeel-type: longtext
+      followed_at:
+        type: string
+        format: date-time
+        title: 跟进时间
+      method:
+        type: string
+        title: 跟进方式
+        oneOf:
+        - const: call
+          title: 电话
+        - const: visit
+          title: 拜访
+        - const: email
+          title: 邮件
+---
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales
+  title: 销售
+spec:
+  permissions:
+  - objects:
+    - customer
+    actions:
+    - read
+    - create
+    - update
+    rows:
+    - scope: owner
+  - objects:
+    - opportunity
+    - followup
+    actions:
+    - read
+    - create
+    - update
+    rows:
+    - scope: owner
+  - objects:
+    - opportunity
+    actions:
+    - quote
+    - win
+    - lose
+    rows:
+    - scope: owner
+---
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales_manager
+  title: 销售经理
+spec:
+  permissions:
+  - objects:
+    - customer
+    - opportunity
+    - followup
+    actions:
+    - read
+    - create
+    - update
+    - delete
+    rows:
+    - scope: subordinates
+  - objects:
+    - opportunity
+    actions:
+    - quote
+    - win
+    - lose
+    rows:
+    - scope: subordinates
+---
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: customer_table
+  title: 客户列表
+spec:
+  object: customer
+  type: table
+  table:
+    columns:
+    - name
+    - level
+    - industry
+    - phone
+    pageSize: 50
+    quickFilters:
+    - level
+  sort:
+  - field: updated_at
+    dir: desc
+---
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: opportunity_table
+  title: 商机列表
+spec:
+  object: opportunity
+  type: table
+  table:
+    columns:
+    - name
+    - customer
+    - stage
+    - amount
+    pageSize: 50
+  sort:
+  - field: updated_at
+    dir: desc

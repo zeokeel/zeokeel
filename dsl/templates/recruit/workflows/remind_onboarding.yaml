@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_onboarding
+  title: 入职任务提醒
+  description: 每个工作日上午 9 点，提醒人事未来 3 天内到期、尚未完成的入职任务
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: recruit
+    name: remind-onboarding
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findUpcoming:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: recruit.onboarding_task.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: todo}
+                - {field: due_date, op: relative_date, value: 'next_n_days:3'}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - remind:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: recruit/hr
+            title: ${ "有 " + string(context.n) + " 项入职任务将在 3 天内到期，请尽快办理" }

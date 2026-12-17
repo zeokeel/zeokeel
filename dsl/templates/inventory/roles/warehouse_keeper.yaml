@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: warehouse_keeper
+  title: 仓管员
+  titles:
+    en-US: Warehouse Keeper
+  description: 仓管员：维护物品资料（不能改单价），录入并确认入库单，确认已批准的出库单；单据确认后不能再修改
+spec:
+  permissions:
+    - objects: [warehouse]
+      actions: [read]
+    - objects: [item]
+      actions: [read, create, update, history]
+      fields:
+        readOnly: [purchase_price]
+    - objects: [stock_in, stock_in_line, stock_balance]
+      actions: [read, create, history, export]
+    - objects: [stock_in]
+      actions: [update, delete]
+      when: "self.status == 'draft'"
+    - objects: [stock_in]
+      actions: [confirm, void]
+    - objects: [stock_out]
+      actions: [read, history, export]
+      rows:
+        - filter: "self.status != 'draft'"
+    - objects: [stock_out]
+      actions: [confirm]
+      rows:
+        - filter: "self.status == 'approved'"

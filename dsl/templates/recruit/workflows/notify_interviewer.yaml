@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_interviewer
+  title: 面试安排通知
+  description: 新建面试记录后通知面试官
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: recruit
+    name: notify-interviewer
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: recruit/interview
+  do:
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.interviewer] }
+            title: ${ "面试安排：" + string(event.data.record.scheduled_at) }
+            body: 请在面试结束后填写评分与反馈
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: interview
+              id: ${ event.data.record.id }

@@ -1,0 +1,65 @@
+name: enum_followup_method_wechat
+category: enum
+request: 跟进方式增加微信
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: field
+    object: followup
+    name: method
+    enum:
+    - call
+    - visit
+    - email
+    - wechat
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Object
+    metadata:
+      name: followup
+      title: 跟进记录
+    spec:
+      titleField: content
+      schema:
+        type: object
+        required:
+        - customer
+        - content
+        properties:
+          customer:
+            type: string
+            format: uuid
+            title: 客户
+            x-zeokeel-ref:
+              object: customer
+              onDelete: cascade
+          opportunity:
+            type: string
+            format: uuid
+            title: 商机
+            x-zeokeel-ref:
+              object: opportunity
+              onDelete: setNull
+          content:
+            type: string
+            title: 跟进内容
+            maxLength: 2000
+            x-zeokeel-type: longtext
+          followed_at:
+            type: string
+            format: date-time
+            title: 跟进时间
+          method:
+            type: string
+            title: 跟进方式
+            oneOf:
+            - const: call
+              title: 电话
+            - const: visit
+              title: 拜访
+            - const: email
+              title: 邮件
+            - const: wechat
+              title: 微信

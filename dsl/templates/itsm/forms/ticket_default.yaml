@@ -1,0 +1,47 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: ticket_default
+  title: 工单表单
+spec:
+  object: ticket
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/title"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/category"}
+          - {type: Control, scope: "#/properties/priority"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/location"}
+          - {type: Control, scope: "#/properties/contact_phone"}
+      - {type: Control, scope: "#/properties/description"}
+      - {type: Control, scope: "#/properties/attachments"}
+      - type: Group
+        label: 处理
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('agent') || user.hasRole('it_manager')"
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/assignee"}
+              - {type: Control, scope: "#/properties/support_group"}
+              - {type: Control, scope: "#/properties/sla_hours"}
+          - {type: Control, scope: "#/properties/resolution"}
+          - {type: Control, scope: "#/properties/kb_article"}
+      - type: Group
+        label: 评价
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "has(self.status) && self.status in ['to_confirm', 'closed']"
+        elements:
+          - {type: Control, scope: "#/properties/satisfaction"}
+          - {type: Control, scope: "#/properties/feedback"}

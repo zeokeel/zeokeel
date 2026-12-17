@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Conversion
+metadata:
+  name: to_receipt
+  title: 登记到货
+  description: 由已下单的采购订单生成到货验收单：按未到货数量带出明细（可调整为本次实际到货数量），到货数量回写到订单明细；验收单删除时冲回
+spec:
+  from: purchase_order
+  to: goods_receipt
+  when: "self.status == 'issued'"
+  map:
+    purchase_order: "self.id"
+  lines:
+    from: lines
+    to: lines
+    where: "line.quantity - (has(line.received_qty) ? line.received_qty : 0) > 0"
+    quantity: {source: quantity, converted: received_qty, target: quantity}
+    map:
+      item_name: "line.item_name"
+      unit_price: "line.unit_price"
+      order_line: "line.id"
+  ui:
+    confirmText: 将按未到货数量生成验收单，可在对话框中调整本次到货数量

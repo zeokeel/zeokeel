@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: performance_record_table
+  title: 履约记录
+spec:
+  object: performance_record
+  type: table
+  table:
+    columns: [code, contract, kind, record_date, summary, handler, resolved]
+    quickFilters: [kind, resolved, contract]
+  sort:
+    - {field: record_date, dir: desc}

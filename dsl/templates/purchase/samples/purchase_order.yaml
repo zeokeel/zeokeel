@@ -1,0 +1,11 @@
+# 采购订单示例（全部以草稿新建）
+- {_id: "po1", request: "@req1", subject: "市场部 2027 年度办公用品", supplier: "@sup1", order_date: "$today-35", expected_date: "$today-5"}
+- {_id: "po2", request: "@req2", subject: "研发部新员工笔记本电脑", supplier: "@sup2", order_date: "$today-30", expected_date: "$today-20"}
+- {_id: "po3", request: "@req3", subject: "生产线钢材补货", supplier: "@sup4", order_date: "$today-25", expected_date: "$today-18"}
+- {_id: "po4", request: "@req4", subject: "仓库包装材料采购", supplier: "@sup12", order_date: "$today-23", expected_date: "$today-9"}
+- {_id: "po5", request: "@req5", subject: "年度物流服务框架", supplier: "@sup6", order_date: "$today-20", expected_date: "$today+0"}
+- {_id: "po6", request: "@req6", subject: "财务系统实施服务", supplier: "@sup8", order_date: "$today-17", expected_date: "$today+28"}
+- {_id: "po7", request: "@req7", subject: "办公区保洁外包", supplier: "@sup9", order_date: "$today-15", expected_date: "$today+0"}
+- {_id: "po8", request: "@req8", subject: "会议室显示屏更换", supplier: "@sup11", order_date: "$today-13", expected_date: "$today+7"}
+- {_id: "po9", request: "@req9", subject: "铝型材样品采购", supplier: "@sup5", order_date: "$today-10", expected_date: "$today+0"}
+- {_id: "po10", request: "@req10", subject: "行政部文具补充", supplier: "@sup10", order_date: "$today-7", expected_date: "$today+0"}

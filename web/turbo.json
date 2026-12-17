@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["ZEOKEEL_BRAND_DIR", "ZEOKEEL_BRAND_ASSETS_DIR"],
+  "tasks": {
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "test": {}
+  }
+}

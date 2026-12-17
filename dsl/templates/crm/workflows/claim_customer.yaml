@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: claim_customer
+  title: 领取公海客户
+  description: 由动作 "领取" 同步调用：把公海客户的负责人改为当前用户（以调用者身份执行，只能领取有权领取的客户）
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: crm
+    name: claim-customer
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  do:
+    - load:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.customer.get
+          args:
+            id: ${ input.id }
+        export:
+          as: '${ {"customer": output} }'
+    - assignToMe:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.customer.assign
+          args:
+            id: ${ input.id }
+            row_version: ${ context.customer.row_version }
+            owner_id: ${ user.id }

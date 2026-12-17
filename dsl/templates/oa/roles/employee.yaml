@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: employee
+  title: 员工
+  titles:
+    en-US: Employee
+  description: 全体员工：发起并查看自己的请假、报销、用印申请；草稿可以修改和删除
+spec:
+  permissions:
+    - objects: [leave_request, expense_claim, seal_request]
+      actions: [read, create, history, submit, cancel]
+      rows:
+        - scope: owner
+    - objects: [leave_request, expense_claim, seal_request]
+      actions: [update, delete]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+    - objects: [leave_request]
+      actions: [revoke]
+      rows:
+        - scope: owner

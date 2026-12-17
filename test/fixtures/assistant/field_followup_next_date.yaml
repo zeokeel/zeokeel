@@ -1,0 +1,63 @@
+name: field_followup_next_date
+category: field
+request: 跟进记录增加下次跟进日期
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: field
+    object: followup
+    titleContains: 下次跟进
+    logicalType: date
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Object
+    metadata:
+      name: followup
+      title: 跟进记录
+    spec:
+      titleField: content
+      schema:
+        type: object
+        required:
+        - customer
+        - content
+        properties:
+          customer:
+            type: string
+            format: uuid
+            title: 客户
+            x-zeokeel-ref:
+              object: customer
+              onDelete: cascade
+          opportunity:
+            type: string
+            format: uuid
+            title: 商机
+            x-zeokeel-ref:
+              object: opportunity
+              onDelete: setNull
+          content:
+            type: string
+            title: 跟进内容
+            maxLength: 2000
+            x-zeokeel-type: longtext
+          followed_at:
+            type: string
+            format: date-time
+            title: 跟进时间
+          method:
+            type: string
+            title: 跟进方式
+            oneOf:
+            - const: call
+              title: 电话
+            - const: visit
+              title: 拜访
+            - const: email
+              title: 邮件
+          next_followup_date:
+            type: string
+            format: date
+            title: 下次跟进日期

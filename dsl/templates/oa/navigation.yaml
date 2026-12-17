@@ -1,0 +1,37 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 我的申请
+      icon: profile
+      children:
+        - {view: my_leave_request}
+        - {view: my_expense_claim}
+        - {view: my_seal_request}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 请假
+      icon: calendar
+      children:
+        - {view: leave_request_table}
+        - {view: leave_request_board}
+        - {view: leave_calendar}
+        - {view: oa_dashboard}
+    - title: 报销
+      icon: account-book
+      children:
+        - {view: expense_claim_table}
+        - {view: expense_claim_board}
+    - title: 用印
+      icon: safety-certificate
+      children:
+        - {view: seal_request_table}
+        - {view: seal_request_board}
+        - {view: seal_calendar}
+    - title: 通知
+      icon: bell
+      builtin: notifications

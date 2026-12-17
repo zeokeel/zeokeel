@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: payment_plan_default
+  title: 收付款计划表单
+spec:
+  object: payment_plan
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/contract"}
+      - {type: Control, scope: "#/properties/title"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/plan_date"}
+          - {type: Control, scope: "#/properties/amount"}
+          - {type: Control, scope: "#/properties/direction"}
+      - type: Group
+        label: 到账确认
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('finance')"
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/actual_date"}
+              - {type: Control, scope: "#/properties/invoice_no"}
+          - {type: Control, scope: "#/properties/voucher"}

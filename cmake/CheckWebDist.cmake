@@ -1,0 +1,8 @@
+get_filename_component(REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(_dist "${REPO_ROOT}/internal/web/dist")
+if(NOT EXISTS "${_dist}/index.html" OR NOT EXISTS "${_dist}/m/index.html")
+  message(FATAL_ERROR "web-build 之后缺少 ${_dist}/index.html 或 ${_dist}/m/index.html")
+endif()
+if(NOT EXISTS "${REPO_ROOT}/internal/web/mcpapp/mcpapp.js")
+  message(FATAL_ERROR "web-build 之后缺少 ${REPO_ROOT}/internal/web/mcpapp/mcpapp.js（MCP Apps 页面未构建）")
+endif()

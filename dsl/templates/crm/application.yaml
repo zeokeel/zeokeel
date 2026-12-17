@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: crm
+  title: 客户关系管理
+  titles:
+    en-US: CRM
+  description: 管理客户、联系人、商机、合同与跟进记录；销售看自己负责的数据，经理看下属与本部门的数据
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: briefcase
+  branding:
+    title: 销售管理
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMzM1OEQ0IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iNiIgeT0iMTUiIHdpZHRoPSIzNiIgaGVpZ2h0PSIyNSIgcng9IjQiLz48cGF0aCBkPSJNMTcgMTV2LTRhMyAzIDAgMCAxIDMtM2g4YTMgMyAwIDAgMSAzIDN2NE02IDI1aDM2TTIyIDI1djRoNHYtNCIvPjwvc3ZnPg==
+    primaryColor: '#3358D4'
+    navLayout: top
+    home: opportunity_pipeline
+    density: comfortable
+    footer: 由销售运营维护；客户与商机数据仅限内部使用
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

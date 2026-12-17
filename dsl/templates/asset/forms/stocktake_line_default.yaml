@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stocktake_line_default
+  title: 盘点明细表单
+spec:
+  object: stocktake_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/stocktake"}
+          - {type: Control, scope: "#/properties/asset"}
+      - {type: Control, scope: "#/properties/book_location"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/found"}
+          - {type: Control, scope: "#/properties/condition"}
+      - type: Control
+        scope: "#/properties/actual_location"
+        rule:
+          effect: SHOW
+          condition:
+            scope: "#/properties/found"
+            schema: {const: true}
+            failWhenUndefined: true
+      - {type: Control, scope: "#/properties/remark"}

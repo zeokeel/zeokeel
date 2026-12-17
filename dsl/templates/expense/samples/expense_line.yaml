@@ -1,0 +1,25 @@
+# 费用明细示例
+- {_id: "line1", claim: "@claim1", category: "@cat_travel", summary: "北京往返高铁票", occurred_on: "$today-22", amount: "1106.00", tax_rate: 0.09, city: "北京", invoice_no: "24310000"}
+- {_id: "line2", claim: "@claim1", category: "@cat_travel", summary: "北京酒店住宿 3 晚", occurred_on: "$today-21", amount: "1680.00", tax_rate: 0.06, city: "北京", invoice_no: "24310137"}
+- {_id: "line3", claim: "@claim1", category: "@cat_transport", summary: "北京市内打车", occurred_on: "$today-21", amount: "236.50", tax_rate: 0.03, city: "北京", invoice_no: "24310274"}
+- {_id: "line4", claim: "@claim2", category: "@cat_office", summary: "打印纸与文具", occurred_on: "$today-19", amount: "864.00", tax_rate: 0.13, city: "上海", invoice_no: "24310411"}
+- {_id: "line5", claim: "@claim2", category: "@cat_office", summary: "会议白板两块", occurred_on: "$today-19", amount: "1290.00", tax_rate: 0.13, city: "上海", invoice_no: "24310548"}
+- {_id: "line6", claim: "@claim3", category: "@cat_meeting", summary: "展位搭建费", occurred_on: "$today-16", amount: "15800.00", tax_rate: 0.06, city: "深圳", invoice_no: "24310685"}
+- {_id: "line7", claim: "@claim3", category: "@cat_travel", summary: "深圳往返机票", occurred_on: "$today-17", amount: "2380.00", tax_rate: 0.09, city: "深圳", invoice_no: "24310822"}
+- {_id: "line8", claim: "@claim3", category: "@cat_meal", summary: "展会期间工作餐", occurred_on: "$today-16", amount: "268.00", tax_rate: 0.0, city: "深圳"}
+- {_id: "line9", claim: "@claim4", category: "@cat_training", summary: "外部讲师课酬", occurred_on: "$today-15", amount: "8000.00", tax_rate: 0.03, city: "上海", invoice_no: "24311096"}
+- {_id: "line10", claim: "@claim4", category: "@cat_meal", summary: "培训茶歇", occurred_on: "$today-15", amount: "280.00", tax_rate: 0.06, city: "上海"}
+- {_id: "line11", claim: "@claim5", category: "@cat_entertain", summary: "客户答谢晚宴", occurred_on: "$today-13", amount: "4680.00", tax_rate: 0.06, city: "上海", invoice_no: "24311370"}
+- {_id: "line12", claim: "@claim5", category: "@cat_transport", summary: "送客户返程打车", occurred_on: "$today-13", amount: "158.00", tax_rate: 0.03, city: "上海", invoice_no: "24311507"}
+- {_id: "line13", claim: "@claim6", category: "@cat_transport", summary: "项目现场往返地铁", occurred_on: "$today-11", amount: "96.00", tax_rate: 0.0, city: "上海", invoice_no: "24311644"}
+- {_id: "line14", claim: "@claim6", category: "@cat_transport", summary: "项目现场往返打车", occurred_on: "$today-10", amount: "312.00", tax_rate: 0.03, city: "上海", invoice_no: "24311781"}
+- {_id: "line15", claim: "@claim7", category: "@cat_comm", summary: "10 月手机话费", occurred_on: "$today-40", amount: "198.00", tax_rate: 0.09, city: "上海", invoice_no: "24311918"}
+- {_id: "line16", claim: "@claim7", category: "@cat_comm", summary: "11 月手机话费", occurred_on: "$today-10", amount: "205.00", tax_rate: 0.09, city: "上海", invoice_no: "24312055"}
+- {_id: "line17", claim: "@claim8", category: "@cat_travel", summary: "杭州往返高铁", occurred_on: "$today-9", amount: "442.00", tax_rate: 0.09, city: "杭州", invoice_no: "24312192"}
+- {_id: "line18", claim: "@claim8", category: "@cat_travel", summary: "杭州住宿 1 晚", occurred_on: "$today-9", amount: "520.00", tax_rate: 0.06, city: "杭州", invoice_no: "24312329"}
+- {_id: "line19", claim: "@claim9", category: "@cat_meeting", summary: "年会场地定金", occurred_on: "$today-7", amount: "12000.00", tax_rate: 0.06, city: "上海", invoice_no: "24312466"}
+- {_id: "line20", claim: "@claim10", category: "@cat_travel", summary: "广州往返机票", occurred_on: "$today-6", amount: "1960.00", tax_rate: 0.09, city: "广州", invoice_no: "24312603"}
+- {_id: "line21", claim: "@claim10", category: "@cat_meal", summary: "技术交流工作餐", occurred_on: "$today-5", amount: "186.00", tax_rate: 0.0, city: "广州"}
+- {_id: "line22", claim: "@claim11", category: "@cat_postage", summary: "合同顺丰快递", occurred_on: "$today-4", amount: "46.00", tax_rate: 0.06, city: "上海", invoice_no: "24312877"}
+- {_id: "line23", claim: "@claim11", category: "@cat_postage", summary: "发票邮寄", occurred_on: "$today-3", amount: "23.00", tax_rate: 0.06, city: "上海", invoice_no: "24313014"}
+- {_id: "line24", claim: "@claim12", category: "@cat_meal", summary: "销售团队工作餐", occurred_on: "$today-2", amount: "276.00", tax_rate: 0.0, city: "上海"}

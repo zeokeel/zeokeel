@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: finance
+  title: 财务
+  titles:
+    en-US: Finance
+  description: 财务：审核合同金额与收付条款（第二道审批），确认收付款，维护相对方银行账号，导出数据
+spec:
+  permissions:
+    - objects: [contract, payment_plan, counterparty, performance_record]
+      actions: [read, history, export]
+    - objects: [payment_plan]
+      actions: [update, confirm]
+      when: "self.status == 'planned'"
+      fields:
+        readOnly: [contract, title, plan_date, amount, direction]
+    - objects: [counterparty]
+      actions: [update]
+      fields:
+        readOnly: [name, type, credit_code]

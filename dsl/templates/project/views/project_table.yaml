@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: project_table
+  title: 项目列表
+spec:
+  object: project
+  type: table
+  table:
+    columns: [code, name, type, manager, start_date, end_date, progress, actual_hours, open_issue_count, health, status]
+    quickFilters: [status, type, health, manager]
+  sort:
+    - {field: end_date, dir: asc}
+  actions: [submit, suspend, resume, complete]

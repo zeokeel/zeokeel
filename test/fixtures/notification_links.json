@@ -1,0 +1,33 @@
+{
+  "说明": "通知链接（第 4.5.5 节；平台页面链接 {page}，ADR-245）→ 站点路由。后端 workflow.NotificationURL（IM 工作通知，ADR-084）与前端 notificationPath 共用这份用例；path 为站内路径，null 表示不可打开。",
+  "cases": [
+    {"link": {"app": "a1", "object": "o1", "id": "r/1"}, "path": "/a/a1/objects/o1/r%2F1"},
+    {"link": {"app": "a1", "object": "o1"}, "path": "/a/a1/objects/o1"},
+    {"link": {"app": "a1"}, "path": "/a/a1"},
+    {"link": {"app": "a1", "object": "approval", "id": "i1"}, "path": "/a/a1/approvals?instance=i1"},
+    {"link": {"app": "a1", "object": "approval", "id": "i 1"}, "path": "/a/a1/approvals?instance=i%201"},
+    {"link": {"app": "a1", "object": "approval"}, "path": "/a/a1/approvals"},
+    {"link": {"app": ""}, "path": null},
+    {"link": {"app": "../x"}, "path": null},
+    {"link": {"app": "a1", "object": "Bad-Name", "id": "1"}, "path": null},
+    {"link": null, "path": null},
+    {"link": {"page": "assistant", "conversation": "c1", "task": "t1"}, "path": "/assistant/c/c1?task=t1"},
+    {"link": {"page": "assistant", "conversation": "c 1"}, "path": "/assistant/c/c%201"},
+    {"link": {"page": "assistant", "task": "t1"}, "path": "/assistant/tasks/t1"},
+    {"link": {"page": "assistant"}, "path": "/assistant"},
+    {"link": {"page": "confirm", "id": "x1"}, "path": "/confirm/x1"},
+    {"link": {"page": "confirm"}, "path": "/todo"},
+    {"link": {"page": "todo"}, "path": "/todo"},
+    {"link": {"page": "me_usage"}, "path": "/me/usage"},
+    {"link": {"page": "me_tokens"}, "path": "/me/api-tokens"},
+    {"link": {"page": "admin_billing", "tab": "budgets"}, "path": "/admin/billing?tab=budgets"},
+    {"link": {"page": "admin_billing"}, "path": "/admin/billing"},
+    {"link": {"page": "admin_billing", "tab": "Bad Tab"}, "path": "/admin/billing"},
+    {"link": {"page": "admin_handover"}, "path": "/admin/handover"},
+    {"link": {"page": "admin_clients"}, "path": "/admin/oauth-clients"},
+    {"link": {"page": "admin_connectors"}, "path": "/admin/integrations/connectors"},
+    {"link": {"page": "assistant_files"}, "path": "/assistant/files"},
+    {"link": {"page": "assistant_routines"}, "path": "/assistant/routines"},
+    {"link": {"page": "nowhere"}, "path": null}
+  ]
+}

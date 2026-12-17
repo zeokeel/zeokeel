@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: inspection_task_detail
+  title: 巡检任务详情
+spec:
+  object: inspection_task
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 任务
+        fields: [code, plan, inspector, planned_date, started_at, finished_at, status, result_count, fail_count, pass_rate, summary]
+      - type: related
+        title: 检查结果
+        relation: results
+      - type: related
+        title: 整改单
+        relation: nonconformances
+      - type: history
+  actions: [start, complete, miss]

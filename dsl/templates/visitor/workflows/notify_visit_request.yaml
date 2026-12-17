@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_visit_request
+  title: 自助预约提醒
+  description: 访客通过公开预约页提交申请后，通知前台核对并联系被访人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: notify-visit-request
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: visitor/visit_request
+  do:
+    - notifyReception:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/reception
+            title: ${ "新的自助预约：" + event.data.record.name + " 拜访 " + event.data.record.host_name }
+            body: 请联系被访人确认，并登记正式预约或婉拒
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: visit_request
+              id: ${ event.data.record.id }

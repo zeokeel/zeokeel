@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: reception
+  title: 前台
+  titles:
+    en-US: Reception
+  description: 前台：管理访客档案与黑名单，代为预约，处理访客的自助预约，登记签到与签离，导出访客记录
+spec:
+  permissions:
+    - objects: [visitor]
+      actions: [read, create, update, history, export]
+    - objects: [visit]
+      actions: [read, create, update, history, export, confirm, arrive, leave, cancel]
+    - objects: [visit]
+      actions: [delete]
+      when: "self.status == 'cancelled'"
+    - objects: [check_in]
+      actions: [read, create, history, export, sign_out]
+    - objects: [check_in]
+      actions: [update]
+      when: "self.status == 'in'"
+    - objects: [visit_request]
+      actions: [read, update, history, export, accept, decline]
+      fields:
+        readOnly: [name, phone, email, company, host_name, expected_at, purpose, people, vehicle_plate]

@@ -1,0 +1,36 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: hiring_manager
+  title: 用人经理
+  titles:
+    en-US: Hiring Manager
+  description: 用人部门经理：提出招聘需求，查看候选人（看不到联系方式与薪资），推进筛选与面试，审批 Offer，跟进本部门新员工的入职任务
+spec:
+  permissions:
+    - objects: [job_requisition]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+        - scope: department
+    - objects: [job_requisition]
+      actions: [update, submit, close]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+    - objects: [candidate]
+      actions: [read, history, screen, invite, reject]
+      fields:
+        deny: [phone, email, expected_salary]
+    - objects: [interview]
+      actions: [read, create, update]
+    - objects: [offer]
+      actions: [read]
+      fields:
+        deny: [monthly_salary, annual_package]
+    - objects: [onboarding_task]
+      actions: [read, complete]
+      rows:
+        - scope: field
+          field: assignee
+        - scope: created_by_me

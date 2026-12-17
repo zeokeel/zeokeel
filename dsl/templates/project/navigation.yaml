@@ -1,0 +1,37 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 我的工作
+      icon: check-square
+      children:
+        - {view: task_mine}
+        - {view: timesheet_mine}
+        - {view: task_calendar}
+    - title: 项目
+      icon: project
+      children:
+        - {view: project_table}
+        - {view: task_gantt}
+        - {view: milestone_table}
+        - {view: issue_table}
+    - title: 任务
+      icon: unordered-list
+      children:
+        - {view: task_board}
+        - {view: task_table}
+        - {view: timesheet_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: project_stats}
+        - {view: timesheet_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

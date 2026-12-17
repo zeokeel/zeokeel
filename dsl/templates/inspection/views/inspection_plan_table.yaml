@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: inspection_plan_table
+  title: 巡检计划
+spec:
+  object: inspection_plan
+  type: table
+  table:
+    columns: [code, name, area, inspection_type, frequency, inspector, item_count, task_count, status]
+    quickFilters: [status, frequency, inspection_type]
+  sort:
+    - {field: code, dir: asc}
+  actions: [activate, pause, retire]

@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ApprovalBranch": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "assignees": {
+          "items": {
+            "$ref": "#/$defs/Assignee"
+          },
+          "type": "array",
+          "minItems": 1
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "single",
+            "all",
+            "any"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "assignees"
+      ]
+    },
+    "ApprovalSpec": {
+      "properties": {
+        "object": {
+          "type": "string",
+          "description": "能力审批（capability_ 前缀）时可省略"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/ApprovalStep"
+          },
+          "type": "array",
+          "minItems": 1
+        },
+        "onReject": {
+          "$ref": "#/$defs/OnReject",
+          "description": "字符串（back_to_initiator | back_to_previous | terminate）或对象 {to, resubmit}（ADR-074）"
+        },
+        "allowWithdraw": {
+          "type": "boolean"
+        },
+        "timeout": {
+          "$ref": "#/$defs/ApprovalTimeout",
+          "description": "P1"
+        },
+        "lockRecord": {
+          "type": "boolean"
+        },
+        "dedupe": {
+          "type": "string",
+          "enum": [
+            "none",
+            "adjacent",
+            "all"
+          ],
+          "description": "同一人已在相邻（adjacent）或任意之前（all）步骤同意时自动跳过；默认 none（ADR-072）"
+        },
+        "selfApprove": {
+          "type": "string",
+          "enum": [
+            "exclude",
+            "skip",
+            "keep"
+          ],
+          "description": "发起人出现在审批人中：exclude（默认，去掉，为空则挂起）| skip（只剩发起人时跳过该步）| keep（发起人也审批）"
+        },
+        "allowDelegate": {
+          "type": "boolean",
+          "description": "默认 true：审批人委托期内待办交给受托人（ADR-075）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "steps"
+      ]
+    },
+    "ApprovalStep": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "assignees": {
+          "items": {
+            "$ref": "#/$defs/Assignee"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "与 parallel 二选一"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "single",
+            "all",
+            "any"
+          ]
+        },
+        "parallel": {
+          "items": {
+            "$ref": "#/$defs/ApprovalBranch"
+          },
+          "type": "array",
+          "minItems": 2,
+          "description": "步骤内并行的分支（最多 10 个），与 assignees 二选一"
+        },
+        "join": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ],
+          "description": "并行分支全部完成（all，默认）或任一完成（any）后进入下一步"
+        },
+        "cc": {
+          "items": {
+            "$ref": "#/$defs/Assignee"
+          },
+          "type": "array",
+          "description": "抄送人（最多 20 项）"
+        },
+        "ccOn": {
+          "type": "string",
+          "enum": [
+            "enter",
+            "approved",
+            "finished"
+          ],
+          "description": "抄送时机：进入步骤（默认）、审批通过、审批结束"
+        },
+        "editableFields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "本步审批人同意时可填写的字段（最多 20 个）"
+        },
+        "approverRequired": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "editableFields 中必填的字段"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "ApprovalTimeout": {
+      "properties": {
+        "after": {
+          "type": "string",
+          "description": "时长，如 48h、3d"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "remind",
+            "auto_approve",
+            "auto_reject",
+            "escalate"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "after",
+        "action"
+      ]
+    },
+    "Assignee": {
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "指定人的用户 ID"
+        },
+        "role": {
+          "type": "string",
+          "description": "应用角色名"
+        },
+        "managerOf": {
+          "type": "string",
+          "description": "CEL，结果为用户 ID"
+        },
+        "departmentLeaderOf": {
+          "type": "string",
+          "description": "CEL，结果为用户 ID"
+        },
+        "field": {
+          "type": "string",
+          "description": "记录中 user / multiuser 字段名"
+        },
+        "expr": {
+          "type": "string",
+          "description": "CEL，结果为用户 ID 列表"
+        },
+        "managerChain": {
+          "$ref": "#/$defs/ManagerChain",
+          "description": "逐级上级，展开为串行子步骤"
+        },
+        "leaderChain": {
+          "$ref": "#/$defs/LeaderChain",
+          "description": "逐级部门负责人，展开为串行子步骤"
+        },
+        "departmentLeader": {
+          "$ref": "#/$defs/DepartmentRef",
+          "description": "部门的负责人"
+        },
+        "position": {
+          "$ref": "#/$defs/PositionRef",
+          "description": "担任岗位的人"
+        },
+        "roleInDepartment": {
+          "$ref": "#/$defs/RoleInDepartment",
+          "description": "按部门授予的角色中覆盖该部门的成员"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "maxProperties": 1,
+      "minProperties": 1
+    },
+    "DepartmentRef": {
+      "properties": {
+        "department": {
+          "type": "string",
+          "description": "CEL，结果为部门 ID；默认发起人主部门"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "LeaderChain": {
+      "properties": {
+        "department": {
+          "type": "string",
+          "description": "CEL，结果为部门 ID；默认发起人主部门"
+        },
+        "untilLevel": {
+          "$ref": "#/$defs/LevelExpr"
+        },
+        "maxLevels": {
+          "type": "integer",
+          "maximum": 20,
+          "minimum": 1
+        },
+        "includeSupervisor": {
+          "type": "boolean",
+          "description": "最后加上该部门的分管领导"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "LevelExpr": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "ManagerChain": {
+      "properties": {
+        "of": {
+          "type": "string",
+          "description": "CEL，结果为用户 ID；默认发起人"
+        },
+        "from": {
+          "type": "integer",
+          "maximum": 10,
+          "minimum": 1,
+          "description": "从第几级上级开始，默认 1（直属上级）"
+        },
+        "untilLevel": {
+          "$ref": "#/$defs/LevelExpr",
+          "description": "审到职级达到该值的人为止（含）"
+        },
+        "maxLevels": {
+          "type": "integer",
+          "maximum": 20,
+          "minimum": 1,
+          "description": "最多级数，默认 10"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "OnReject": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "back_to_initiator",
+            "back_to_previous",
+            "terminate"
+          ]
+        },
+        {
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "description": "any_previous | initiator | previous | \u003c步骤名\u003e"
+            },
+            "resubmit": {
+              "type": "string",
+              "enum": [
+                "from_start",
+                "to_returner"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "to"
+          ]
+        }
+      ]
+    },
+    "PositionRef": {
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "department": {
+          "type": "string",
+          "description": "CEL，结果为部门 ID；省略为全部门"
+        },
+        "includeChildren": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ]
+    },
+    "RoleInDepartment": {
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "department": {
+          "type": "string",
+          "description": "CEL，结果为部门 ID；默认发起人主部门"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "role"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Approval"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ApprovalSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Approval（paas.example.com DSL）"
+}

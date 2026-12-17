@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: buyer
+  title: 采购员
+  titles:
+    en-US: Buyer
+  description: 采购员：维护供应商名录，查看已提交的采购申请，处理采购订单（下单、取消）并登记验收
+spec:
+  permissions:
+    - objects: [supplier]
+      actions: [read, create, update, history, export]
+    - objects: [purchase_request]
+      actions: [read, history, export, close, to_order]
+      rows:
+        - filter: "self.status != 'draft'"
+    - objects: [purchase_order]
+      actions: [read, create, history, export, cancel, to_receipt]
+    - objects: [purchase_order]
+      actions: [update, issue]
+      when: "self.status == 'draft'"
+      fields:
+        readOnly: [request]
+    - objects: [goods_receipt]
+      actions: [read, create, update, history, export]

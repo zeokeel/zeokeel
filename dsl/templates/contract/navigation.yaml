@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 合同
+      icon: file-protect
+      children:
+        - {view: contract_table}
+        - {view: contract_expiring}
+        - {view: contract_board}
+        - {view: counterparty_table}
+    - title: 收付款与履约
+      icon: transaction
+      children:
+        - {view: payment_plan_table}
+        - {view: payment_plan_calendar}
+        - {view: performance_record_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: contract_stats}
+        - {view: collection_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

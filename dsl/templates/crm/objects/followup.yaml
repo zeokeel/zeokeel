@@ -1,0 +1,87 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: followup
+  title: 跟进记录
+  titles:
+    en-US: Follow-up
+  description: 对客户的一次跟进（电话、拜访、会议等），可关联商机与联系人
+spec:
+  titleField: subject
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [subject, customer, method, followed_at]
+    properties:
+      subject:
+        type: string
+        title: 主题
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-ref:
+          object: customer
+          onDelete: cascade
+      opportunity:
+        type: string
+        format: uuid
+        title: 商机
+        x-zeokeel-ref:
+          object: opportunity
+          onDelete: setNull
+          match: {customer: customer}       # 只能选该客户的商机
+      contact:
+        type: string
+        format: uuid
+        title: 联系人
+        x-zeokeel-ref:
+          object: contact
+          onDelete: setNull
+          match: {customer: customer}       # 只能选该客户的联系人
+      method:
+        type: string
+        title: 跟进方式
+        oneOf:
+          - {const: phone, title: 电话}
+          - {const: visit, title: 拜访}
+          - {const: meeting, title: 会议}
+          - {const: wechat, title: 微信}
+          - {const: email, title: 邮件}
+          - {const: other, title: 其他}
+      followed_at:
+        type: string
+        format: date-time
+        title: 跟进时间
+      content:
+        type: string
+        title: 跟进内容
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      next_action:
+        type: string
+        title: 下一步计划
+        maxLength: 500
+      next_followup_date:
+        type: string
+        format: date
+        title: 下次跟进日期
+      attachments:
+        type: array
+        title: 附件
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          maxSize: 20MiB
+          maxCount: 10
+    x-zeokeel-validations:
+      - rule: "!has(self.next_followup_date) || daysBetween(self.followed_at, self.next_followup_date) >= 0"
+        message: 下次跟进日期不能早于本次跟进时间
+        fieldPath: .next_followup_date
+  indexes:
+    - fields: [customer, followed_at]

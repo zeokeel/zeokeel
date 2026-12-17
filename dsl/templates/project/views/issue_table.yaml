@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: issue_table
+  title: 问题列表
+spec:
+  object: issue
+  type: table
+  table:
+    columns: [code, title, project, kind, severity, assignee, due_date, overdue, status]
+    quickFilters: [status, kind, severity, project]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [start, resolve, close, reopen]

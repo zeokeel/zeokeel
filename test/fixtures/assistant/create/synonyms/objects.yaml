@@ -1,0 +1,53 @@
+# 新建应用评测的对象同义名表（tools/aieval 使用，见 tools/aieval/synonyms.go）。
+# 用例名 → 断言中的期望对象名 → 业务上等价的候选名（按优先顺序）。候选 DSL 中没有期望对象而有某个候选名的对象时，
+# 引用该期望对象的断言（resource、approval 等）改用实际名字判断；评测报告区分精确名通过与同义名通过。
+# 只收业务上确实等价的名字（同一业务单据的常见英文叫法）；含义更宽或可能指别的对象的名字不收。
+# 只有 complete_app 断言的用例（模板之外的 8 个需求）不涉及对象名。
+create_asset:
+  asset_category: [category]
+  asset_assignment: [assignment, asset_issue, asset_requisition, asset_checkout]
+  stocktake: [asset_stocktake, stock_take, inventory_check]
+create_contract:
+  counterparty: [contract_party]
+  payment_plan: [payment_schedule, contract_payment_plan]
+create_crm:
+  customer: [account]
+  opportunity: [deal]
+  followup: [follow_up, followup_record, follow_up_record]
+create_expense:
+  expense_claim: [expense_report, reimbursement, reimbursement_claim]
+  expense_line: [expense_item, expense_detail, claim_line]
+  payment: [expense_payment, reimbursement_payment]
+create_inspection:
+  inspection_plan: [patrol_plan]
+  inspection_task: [inspection, patrol_task]
+  nonconformance: [nonconformity, rectification, rectification_order, corrective_action]
+create_inventory:
+  item: [product, material, goods, sku]
+  stock_in: [inbound, inbound_order, stock_in_order]
+  stock_out: [outbound, outbound_order, stock_out_order]
+create_itsm:
+  ticket: [it_ticket, incident, work_order]
+  service_category: [ticket_category, it_category, category]
+  kb_article: [knowledge_article, knowledge_base_article, kb]
+create_oa:
+  leave_request: [leave, leave_application]
+  expense_claim: [expense_report, reimbursement, reimbursement_claim]
+  seal_request: [seal_application, seal_use_request, seal_usage, stamp_request]
+create_project:
+  task: [project_task]
+  milestone: [project_milestone]
+  timesheet: [time_entry, timesheet_entry, worklog, work_log]
+create_purchase:
+  supplier: [vendor]
+  purchase_request: [purchase_requisition, procurement_request]
+  request_line: [purchase_request_line, purchase_request_item, request_item]
+  goods_receipt: [receipt, goods_receiving, receiving]
+create_recruit:
+  job_requisition: [requisition, hiring_request, recruitment_request, headcount_request]
+  candidate: [applicant]
+  offer: [job_offer]
+create_visitor:
+  visit: [visit_appointment, visit_request, appointment]
+  visitor: [guest]
+  check_in: [checkin, visit_check_in, visitor_check_in, sign_in]

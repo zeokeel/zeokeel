@@ -1,0 +1,667 @@
+# lark-cli 1.0.101 的命令清单（r7pack 在真实沙箱里由 `lark-cli schema` 与各业务域 --help 导出，不联网）。
+approval approvals get
+approval approvals search
+approval instances cancel
+approval instances cc
+approval instances create
+approval instances get
+approval instances initiated
+approval tasks add_sign
+approval tasks approve
+approval tasks query
+approval tasks reject
+approval tasks remind
+approval tasks rollback
+approval tasks transfer
+attendance user_tasks query
+base +advperm-disable
+base +advperm-enable
+base +app-block-create
+base +app-block-get
+base +app-block-get-data
+base +app-block-list
+base +app-block-update
+base +app-create
+base +app-get
+base +app-page-create
+base +app-page-delete
+base +app-page-get
+base +app-page-list
+base +app-page-update
+base +base-block-create
+base +base-block-delete
+base +base-block-list
+base +base-block-move
+base +base-block-rename
+base +base-copy
+base +base-create
+base +base-get
+base +button-rule-bind
+base +button-rule-get
+base +button-rule-unbind
+base +dashboard-arrange
+base +dashboard-block-create
+base +dashboard-block-delete
+base +dashboard-block-get
+base +dashboard-block-get-data
+base +dashboard-block-list
+base +dashboard-block-update
+base +dashboard-create
+base +dashboard-delete
+base +dashboard-get
+base +dashboard-list
+base +dashboard-share-get
+base +dashboard-share-update
+base +dashboard-update
+base +data-query
+base +field-create
+base +field-delete
+base +field-extension-get
+base +field-extension-update
+base +field-extension-update-cells
+base +field-get
+base +field-list
+base +field-search-options
+base +field-update
+base +form-create
+base +form-delete
+base +form-detail
+base +form-get
+base +form-list
+base +form-questions-create
+base +form-questions-delete
+base +form-questions-list
+base +form-questions-update
+base +form-share-get
+base +form-share-update
+base +form-submit
+base +form-update
+base +record-batch-create
+base +record-batch-update
+base +record-delete
+base +record-download-attachment
+base +record-get
+base +record-history-list
+base +record-list
+base +record-remove-attachment
+base +record-search
+base +record-share-link-create
+base +record-upload-attachment
+base +record-upsert
+base +role-create
+base +role-delete
+base +role-get
+base +role-list
+base +role-update
+base +table-copy
+base +table-copy-status
+base +table-create
+base +table-delete
+base +table-get
+base +table-list
+base +table-update
+base +template-categories
+base +template-list
+base +template-search
+base +title-resolve
+base +url-resolve
+base +view-create
+base +view-delete
+base +view-get
+base +view-get-card
+base +view-get-filter
+base +view-get-group
+base +view-get-sort
+base +view-get-timebar
+base +view-get-visible-fields
+base +view-list
+base +view-rename
+base +view-set-card
+base +view-set-filter
+base +view-set-group
+base +view-set-sort
+base +view-set-timebar
+base +view-set-visible-fields
+base +workflow-create
+base +workflow-disable
+base +workflow-enable
+base +workflow-get
+base +workflow-list
+base +workflow-update
+base +workspace-create
+base +workspace-entity-list
+base +workspace-move-in
+calendar +agenda
+calendar +create
+calendar +delete
+calendar +freebusy
+calendar +get
+calendar +join-event
+calendar +list-attendees
+calendar +meeting
+calendar +room-find
+calendar +rsvp
+calendar +search-event
+calendar +suggestion
+calendar +transfer
+calendar +update
+calendar calendars create
+calendar calendars delete
+calendar calendars get
+calendar calendars list
+calendar calendars patch
+calendar calendars primary
+calendar calendars search
+calendar event.attendees batch_delete
+calendar event.attendees create
+calendar event.attendees list
+calendar events create
+calendar events delete
+calendar events get
+calendar events instance_view
+calendar events patch
+calendar events search_event
+calendar events share_info
+calendar freebusys list
+contact +get-user
+contact +search-bot
+contact +search-user
+contact user_profiles batch_query
+docs +create
+docs +fetch
+docs +history-list
+docs +history-revert
+docs +history-revert-status
+docs +media-download
+docs +media-insert
+docs +media-preview
+docs +media-upload
+docs +resource-delete
+docs +resource-download
+docs +resource-update
+docs +script
+docs +search
+docs +update
+docs +whiteboard-update
+drive +add-comment
+drive +add-reply
+drive +apply-permission
+drive +batch-query-comments
+drive +copy
+drive +cover
+drive +create-folder
+drive +create-shortcut
+drive +delete
+drive +delete-reply
+drive +download
+drive +export
+drive +export-download
+drive +import
+drive +inspect
+drive +list-comments
+drive +list-replies
+drive +member-add
+drive +member-list
+drive +member-remove
+drive +move
+drive +permission-get-setting
+drive +preview
+drive +pull
+drive +push
+drive +react-reply
+drive +resolve-comment
+drive +restore-comment
+drive +search
+drive +secure-label-list
+drive +secure-label-update
+drive +status
+drive +sync
+drive +update-reply
+drive +update-title
+drive +upload
+drive +version-delete
+drive +version-get
+drive +version-history
+drive +version-revert
+drive file.comment.reply.reactions update_reaction
+drive file.comment.replys create
+drive file.comment.replys delete
+drive file.comment.replys list
+drive file.comment.replys update
+drive file.comments batch_query
+drive file.comments create_v2
+drive file.comments list
+drive file.comments patch
+drive file.statistics get
+drive file.view_records list
+drive files copy
+drive files create_folder
+drive files list
+drive files patch
+drive metas batch_query
+drive permission.members auth
+drive permission.members create
+drive permission.members transfer_owner
+drive permission.public get
+drive permission.public patch
+drive quota_details get
+drive user remove_subscription
+drive user subscription
+drive user subscription_status
+im +chat-create
+im +chat-list
+im +chat-members-list
+im +chat-messages-list
+im +chat-search
+im +chat-update
+im +feed-group-list
+im +feed-group-list-item
+im +feed-group-query-item
+im +feed-shortcut-create
+im +feed-shortcut-list
+im +feed-shortcut-remove
+im +flag-cancel
+im +flag-create
+im +flag-list
+im +message-read-users
+im +messages-edit
+im +messages-mget
+im +messages-read-status
+im +messages-reply
+im +messages-resources-download
+im +messages-search
+im +messages-send
+im +threads-messages-list
+im chat.join_requests handle
+im chat.join_requests list
+im chat.managers add_managers
+im chat.managers delete_managers
+im chat.members bots
+im chat.members create
+im chat.members delete
+im chat.members get
+im chat.moderation get
+im chat.moderation update
+im chat.nickname delete
+im chat.nickname get
+im chat.nickname update
+im chat.user_setting batch_query
+im chat.user_setting batch_update
+im chats create
+im chats get
+im chats link
+im chats update
+im feed.groups batch_add_item
+im feed.groups batch_query
+im feed.groups batch_remove_item
+im feed.groups create
+im feed.groups delete
+im feed.groups update
+im files create
+im files folder
+im images create
+im messages delete
+im messages forward
+im messages merge_forward
+im messages patch
+im messages read_status
+im messages read_users
+im messages urgent_app
+im messages urgent_phone
+im messages urgent_sms
+im pins create
+im pins delete
+im pins list
+im reactions batch_query
+im reactions create
+im reactions delete
+im reactions list
+im threads forward
+mail +decline-receipt
+mail +draft-create
+mail +draft-edit
+mail +draft-send
+mail +forward
+mail +lint-html
+mail +message
+mail +message-modify
+mail +message-trash
+mail +messages
+mail +reply
+mail +reply-all
+mail +rule-create
+mail +rule-delete
+mail +rule-disable
+mail +rule-enable
+mail +rule-get
+mail +rule-list
+mail +rule-reorder
+mail +rule-update
+mail +send
+mail +send-receipt
+mail +share-to-chat
+mail +signature
+mail +template-create
+mail +template-update
+mail +thread
+mail +thread-modify
+mail +thread-trash
+mail +triage
+mail +watch
+mail multi_entity search
+mail user_mailbox.drafts cancel_scheduled_send
+mail user_mailbox.drafts create
+mail user_mailbox.drafts delete
+mail user_mailbox.drafts get
+mail user_mailbox.drafts list
+mail user_mailbox.drafts send
+mail user_mailbox.drafts update
+mail user_mailbox.event subscribe
+mail user_mailbox.event subscription
+mail user_mailbox.event unsubscribe
+mail user_mailbox.folders create
+mail user_mailbox.folders delete
+mail user_mailbox.folders get
+mail user_mailbox.folders list
+mail user_mailbox.folders patch
+mail user_mailbox.labels create
+mail user_mailbox.labels delete
+mail user_mailbox.labels get
+mail user_mailbox.labels list
+mail user_mailbox.labels patch
+mail user_mailbox.mail_contacts create
+mail user_mailbox.mail_contacts delete
+mail user_mailbox.mail_contacts list
+mail user_mailbox.mail_contacts patch
+mail user_mailbox.message.attachments download_url
+mail user_mailbox.messages batch_get
+mail user_mailbox.messages batch_modify
+mail user_mailbox.messages batch_trash
+mail user_mailbox.messages get
+mail user_mailbox.messages list
+mail user_mailbox.messages modify
+mail user_mailbox.messages send_status
+mail user_mailbox.messages trash
+mail user_mailbox.rules create
+mail user_mailbox.rules delete
+mail user_mailbox.rules list
+mail user_mailbox.rules reorder
+mail user_mailbox.rules update
+mail user_mailbox.sent_messages get_recall_detail
+mail user_mailbox.sent_messages recall
+mail user_mailbox.settings send_as
+mail user_mailbox.template.attachments download_url
+mail user_mailbox.templates create
+mail user_mailbox.templates delete
+mail user_mailbox.templates get
+mail user_mailbox.templates list
+mail user_mailbox.templates update
+mail user_mailbox.threads batch_modify
+mail user_mailbox.threads batch_trash
+mail user_mailbox.threads get
+mail user_mailbox.threads list
+mail user_mailbox.threads modify
+mail user_mailbox.threads trash
+mail user_mailboxes accessible_mailboxes
+mail user_mailboxes profile
+mail user_mailboxes search
+mindnotes nodes create
+mindnotes nodes list
+minutes +apply-permission
+minutes +detail
+minutes +download
+minutes +search
+minutes +speaker-replace
+minutes +summary
+minutes +todo
+minutes +update
+minutes +upload
+minutes +word-replace
+minutes minutes get
+okr +batch-create
+okr +comment-create
+okr +comment-delete
+okr +comment-detail
+okr +comment-get
+okr +comment-list
+okr +comment-patch
+okr +comment-reopen
+okr +comment-solve
+okr +create
+okr +cycle-detail
+okr +cycle-list
+okr +drop-draft
+okr +indicator-update
+okr +patch
+okr +progress-create
+okr +progress-delete
+okr +progress-get
+okr +progress-list
+okr +progress-update
+okr +publish-draft
+okr +reorder
+okr +upload-image
+okr +weight
+okr alignments delete
+okr alignments get
+okr categories list
+okr cycle.objectives create
+okr cycle.objectives list
+okr cycles list
+okr cycles objectives_position
+okr cycles objectives_weight
+okr indicators patch
+okr key_result.indicators list
+okr key_results delete
+okr key_results get
+okr key_results patch
+okr objective.alignments create
+okr objective.alignments list
+okr objective.indicators list
+okr objective.key_results create
+okr objective.key_results list
+okr objectives delete
+okr objectives get
+okr objectives key_results_position
+okr objectives key_results_weight
+okr objectives patch
+sheets +batch-chart-create
+sheets +batch-chart-update
+sheets +batch-update
+sheets +cells-batch-clear
+sheets +cells-batch-set-style
+sheets +cells-clear
+sheets +cells-get
+sheets +cells-merge
+sheets +cells-replace
+sheets +cells-search
+sheets +cells-set
+sheets +cells-set-image
+sheets +cells-set-style
+sheets +cells-unmerge
+sheets +changeset-get
+sheets +chart-config-update
+sheets +chart-create
+sheets +chart-create-basic
+sheets +chart-data-update
+sheets +chart-delete
+sheets +chart-list
+sheets +chart-update
+sheets +cols-resize
+sheets +cond-format-create
+sheets +cond-format-delete
+sheets +cond-format-list
+sheets +cond-format-result-get
+sheets +cond-format-update
+sheets +csv-get
+sheets +csv-put
+sheets +dim-delete
+sheets +dim-freeze
+sheets +dim-group
+sheets +dim-hide
+sheets +dim-insert
+sheets +dim-move
+sheets +dim-ungroup
+sheets +dim-unhide
+sheets +dropdown-delete
+sheets +dropdown-get
+sheets +dropdown-set
+sheets +dropdown-update
+sheets +filter-create
+sheets +filter-delete
+sheets +filter-list
+sheets +filter-update
+sheets +filter-view-create
+sheets +filter-view-delete
+sheets +filter-view-list
+sheets +filter-view-update
+sheets +float-image-create
+sheets +float-image-delete
+sheets +float-image-list
+sheets +float-image-update
+sheets +formula-verify
+sheets +history-list
+sheets +history-revert
+sheets +history-revert-status
+sheets +pivot-create
+sheets +pivot-delete
+sheets +pivot-list
+sheets +pivot-update
+sheets +range-copy
+sheets +range-fill
+sheets +range-move
+sheets +range-sort
+sheets +revision-get
+sheets +rows-resize
+sheets +sheet-copy
+sheets +sheet-create
+sheets +sheet-delete
+sheets +sheet-hide
+sheets +sheet-hide-gridline
+sheets +sheet-info
+sheets +sheet-move
+sheets +sheet-rename
+sheets +sheet-set-tab-color
+sheets +sheet-show-gridline
+sheets +sheet-unhide
+sheets +sparkline-create
+sheets +sparkline-delete
+sheets +sparkline-list
+sheets +sparkline-update
+sheets +styles-put
+sheets +table-get
+sheets +table-put
+sheets +workbook-create
+sheets +workbook-export
+sheets +workbook-import
+sheets +workbook-info
+sheets spreadsheet.sheet.filters create
+sheets spreadsheet.sheet.filters delete
+sheets spreadsheet.sheet.filters get
+sheets spreadsheet.sheet.filters update
+sheets spreadsheet.sheets find
+sheets spreadsheets create
+sheets spreadsheets get
+sheets spreadsheets patch
+slides xml_presentation.history list
+slides xml_presentation.history revert
+slides xml_presentation.history revert_status
+slides xml_presentation.slide create
+slides xml_presentation.slide delete
+slides xml_presentation.slide get
+slides xml_presentation.slide replace
+slides xml_presentation.slide_image list
+slides xml_presentation.slide_image render
+slides xml_presentations create
+slides xml_presentations get
+task +assign
+task +comment
+task +complete
+task +create
+task +followers
+task +get-my-tasks
+task +get-related-tasks
+task +reminder
+task +reopen
+task +search
+task +set-ancestor
+task +tasklist-create
+task +tasklist-members
+task +tasklist-search
+task +tasklist-task-add
+task +update
+task +upload-attachment
+task agent register_agent
+task agent update_agent_profile
+task agent_task_step_info append_task_steps
+task comments create
+task comments delete
+task comments get
+task comments list
+task comments patch
+task custom_field_options create
+task custom_field_options patch
+task custom_fields add
+task custom_fields create
+task custom_fields get
+task custom_fields list
+task custom_fields patch
+task custom_fields remove
+task members add
+task members remove
+task sections create
+task sections delete
+task sections get
+task sections list
+task sections patch
+task sections tasks
+task subtasks create
+task subtasks list
+task tasklists add_members
+task tasklists create
+task tasklists delete
+task tasklists get
+task tasklists list
+task tasklists patch
+task tasklists remove_members
+task tasklists tasks
+task tasks create
+task tasks delete
+task tasks get
+task tasks list
+task tasks patch
+vc +detail
+vc +meeting-countdown
+vc +meeting-end
+vc +meeting-events
+vc +meeting-invite
+vc +meeting-join
+vc +meeting-leave
+vc +meeting-list-active
+vc +meeting-message-send
+vc +recording
+vc +search
+vc meeting get
+wiki +delete-space
+wiki +member-add
+wiki +member-list
+wiki +member-remove
+wiki +move
+wiki +move-to-drive
+wiki +node-copy
+wiki +node-create
+wiki +node-delete
+wiki +node-get
+wiki +node-list
+wiki +space-create
+wiki +space-list
+wiki members create
+wiki members delete
+wiki members list
+wiki nodes copy
+wiki nodes create
+wiki nodes list
+wiki spaces create
+wiki spaces get
+wiki spaces get_node
+wiki spaces list

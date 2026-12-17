@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_approval_result
+  title: 审批结果通知
+  description: 请假、报销、用印审批结束后，通知申请人审批结果
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: oa
+    name: notify-approval-result
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+  do:
+    - pickTitle:
+        switch:
+          - approved:
+              when: ${ event.data.result == "approved" }
+              then: notifyApproved
+          - rejected:
+              when: ${ event.data.result == "rejected" }
+              then: notifyRejected
+          - other:
+              then: end
+    - notifyApproved:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: 你的申请已审批通过
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: '${ event.subject.endsWith("/leave_approval") ? "leave_request" : event.subject.endsWith("/expense_approval") ? "expense_claim" : "seal_request" }'
+              id: ${ event.data.record.id }
+        then: end
+    - notifyRejected:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: 你的申请被驳回
+            body: 请在申请详情中查看审批意见，修改后可以重新提交
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: '${ event.subject.endsWith("/leave_approval") ? "leave_request" : event.subject.endsWith("/expense_approval") ? "expense_claim" : "seal_request" }'
+              id: ${ event.data.record.id }

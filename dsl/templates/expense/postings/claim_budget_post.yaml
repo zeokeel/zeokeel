@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Posting
+metadata:
+  name: claim_budget_post
+  title: 报销占用预算
+  description: 报销单批准时按部门、申请年度、费用类别把明细金额计入预算已占用（未配置预算或预算不足时不能批准）；作废时退回
+spec:
+  object: expense_claim
+  on: [approve]
+  reverseOn: [cancel]
+  for: lines
+  target: budget
+  key:
+    department: "self.?department"
+    year: "has(self.apply_date) ? self.apply_date.getFullYear() : now.getFullYear()"
+    category: "line.category"
+  create: false
+  increment:
+    used: "line.amount"

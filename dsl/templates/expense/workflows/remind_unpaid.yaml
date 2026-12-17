@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_unpaid
+  title: 待付款提醒
+  description: 每个工作日上午 10 点，提醒财务处理已批准、尚未付款的报销单
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: expense
+    name: remind-unpaid
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 10 * * 1-5'
+  do:
+    - findApproved:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: expense.expense_claim.query
+          args:
+            filter:
+              field: status
+              op: eq
+              value: approved
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - remind:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: expense/finance
+            title: ${ "有 " + string(context.n) + " 张已批准的报销单等待付款" }

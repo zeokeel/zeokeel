@@ -1,0 +1,150 @@
+# 企业微信 wecom-cli 命令分类表（第 23.3.2.3、23.4.2 节；平台人工维护，ADR-401）。
+# 命令目录由企业微信云端下发（R4），仓库文档只能确认到"服务 + 能力"一级；下面的方法名以官方文档为准，
+# 联调时用 `wecom-cli <服务> --help` 核对补全。表里没有的命令按对外处理（定案 D3）。
+# 命令形式：wecom-cli <服务> [资源…] <方法> [--参数 值 …] [--json '<JSON>']。企业微信错误也写在 stdout。
+
+# ---- 平台统一管理 ----
+- {match: [auth], kind: blocked, reason: 企业微信机器人的凭据由管理员在平台统一配置}
+- {match: [cache], kind: blocked, reason: 命令行缓存由平台统一管理}
+- {match: [doctor], kind: read, title: 检查企业微信连接}
+- {match: [schema], kind: read, title: 查看命令参数}
+
+# ---- 通用 OpenAPI ----
+- {match: [api], kind: outbound, title: 直接调用企业微信接口}
+
+# ---- 身份 identity ----
+- {match: [identity, whoami], kind: read, title: 查看机器人和授权人}
+
+# ---- 消息 message：只能发给授权人或机器人最近 10 个会话 ----
+- {match: [message, aibot, sessions, list], kind: read, title: 查看机器人最近的会话}
+- match: [message, aibot, send]
+  kind: outbound
+  title: 发消息
+  target: {flags: [--chat_id, --chat-id, --json], resolve: wecom_sessions}
+  content: {flags: [--json, --markdown, --content]}
+
+# ---- 邮件 mail ----
+- {match: [mail, search], kind: read, title: 搜索邮件}
+- {match: [mail, get], kind: read, title: 读邮件}
+- {match: [mail, list], kind: read, title: 查看邮件}
+- match: [mail, send]
+  kind: outbound
+  title: 发邮件
+  target: {flags: [--json, --to]}
+  content: {flags: [--json, --subject, --content]}
+
+# ---- 按企业微信官方技能（wecom-cli 1.3.6，提交 e65c6a0）里的命令名核对（r7pack，ADR-420）----
+# 企业微信的命令目录由云端下发，离线拿不到；官方技能原文是能拿到的最权威的命令清单（deploy/testdata/official-skill-commands.txt）。
+# 日程：参与人写在 --json 里，平台看不出有没有邀请别人，创建 / 修改 / 取消一律按对外处理（员工确认）。
+- {match: [calendar, schedules, list], kind: read, title: 查看日程}
+- {match: [calendar, schedules, get], kind: read, title: 查看日程详情}
+- {match: [calendar, schedules, search], kind: read, title: 搜索日程}
+- {match: [calendar, schedules, free], kind: read, title: 查看空闲时间}
+- {match: [calendar, schedules, create], kind: outbound, title: 创建日程（可能邀请参与人）}
+- {match: [calendar, schedules, update], kind: outbound, title: 修改日程（参与人会收到通知）}
+- {match: [calendar, schedules, cancel], kind: outbound, title: 取消日程（参与人会收到通知）}
+- {match: [meeting, search], kind: read, title: 搜索会议}
+- {match: [meeting, original], kind: read, title: 查看会议原始记录}
+- {match: [meeting, rooms], kind: read, title: 查看会议室}
+- {match: [todo, finish], kind: self_write, title: 完成待办}
+- {match: [doc, contents, get], kind: read, title: 读文档}
+- {match: [doc, minds, get], kind: read, title: 读脑图}
+- {match: [doc, flowcharts, pages, list], kind: read, title: 读流程图}
+- {match: [doc, contents], kind: self_write, title: 编辑文档内容}
+- {match: [doc, names, update], kind: self_write, title: 重命名文档}
+- {match: [doc, members], kind: outbound, title: 修改文档成员权限}
+- {match: [doc, rules], kind: outbound, title: 修改文档访问规则}
+- {match: [sheet, cells, get], kind: read, title: 读表格}
+- {match: [sheet, cells, find], kind: read, title: 在表格里查找}
+- {match: [sheet, info, get], kind: read, title: 查看表格信息}
+- {match: [sheet, workbook, get], kind: read, title: 查看表格信息}
+- {match: [sheet, merge, get], kind: read, title: 查看合并单元格}
+- {match: [sheet, version, get], kind: read, title: 查看表格版本}
+- {match: [sheet, version, list], kind: read, title: 查看表格版本}
+- {match: [sheet, cf, list], kind: read, title: 查看条件格式}
+- {match: [sheet, filter, list], kind: read, title: 查看筛选}
+- {match: [sheet, protects, list], kind: read, title: 查看保护范围}
+- {match: [sheet, validation, list], kind: read, title: 查看数据校验}
+- {match: [sheet, float, image, list], kind: read, title: 查看浮动图片}
+- {match: [sheet, table, style, list], kind: read, title: 查看表格样式}
+- {match: [sheet], kind: self_write, title: 编辑表格}
+- {match: [smartsheet, records, list], kind: read, title: 读智能表格记录}
+- {match: [smartsheet, records, query], kind: read, title: 查询智能表格记录}
+- {match: [smartsheet, sheets, list], kind: read, title: 查看智能表格子表}
+- {match: [smartsheet, fields, list], kind: read, title: 查看智能表格字段}
+- {match: [smartsheet, views, list], kind: read, title: 查看智能表格视图}
+- {match: [smartsheet, charts, list], kind: read, title: 查看智能表格图表}
+- {match: [smartsheet, files, download], kind: read, title: 下载智能表格附件}
+- {match: [smartsheet], kind: self_write, title: 编辑智能表格}
+- {match: [smartpage, pages, get], kind: read, title: 读智能文档}
+- {match: [smartpage, databases, get], kind: read, title: 读智能文档数据}
+- {match: [smartpage, files, download], kind: read, title: 下载智能文档附件}
+- {match: [smartpage], kind: self_write, title: 编辑智能文档}
+- {match: [disk, files, list], kind: read, title: 查看微盘}
+- {match: [disk, files, get], kind: read, title: 查看文件信息}
+- {match: [disk, files, search], kind: read, title: 搜索微盘}
+- {match: [disk, files, download], kind: read, title: 下载微盘文件}
+- {match: [disk, files], kind: self_write, title: 上传或整理微盘文件}
+- {match: [disk, folders], kind: self_write, title: 整理微盘文件夹}
+- {match: [media, extract], kind: read, title: 提取文件内容}
+- {match: [parser, office, convert], kind: read, title: 转换文件格式}
+
+# ---- 通讯录 contact（只查询）----
+- {match: [contact], kind: read, title: 搜索同事}
+
+# ---- 日程 calendar ----
+- {match: [calendar, list], kind: read, title: 查看日程}
+- {match: [calendar, get], kind: read, title: 查看日程详情}
+- {match: [calendar, search], kind: read, title: 搜索日程}
+- {match: [calendar, freebusy], kind: read, title: 查看空闲时间}
+- {match: [calendar, room], kind: read, title: 查看会议室}
+- {match: [calendar, create], when_flags: [--attendees, --participants], kind: outbound, title: 创建日程并邀请参与人}
+- {match: [calendar, update], when_flags: [--attendees, --participants], kind: outbound, title: 修改日程参与人}
+- {match: [calendar, create], kind: self_write, title: 创建我的日程}
+- {match: [calendar, update], kind: self_write, title: 修改我的日程}
+- {match: [calendar, cancel], kind: self_write, title: 取消我的日程}
+- {match: [calendar, book_room], kind: self_write, title: 预订会议室}
+
+# ---- 会议 meeting ----
+- {match: [meeting, list], kind: read, title: 查看会议}
+- {match: [meeting, get], kind: read, title: 查看会议详情}
+- {match: [meeting, minutes], kind: read, title: 查看会议纪要}
+- {match: [meeting, transcript], kind: read, title: 查看会议转写}
+- {match: [meeting, create], kind: outbound, title: 预约会议}
+- {match: [meeting, update], kind: outbound, title: 修改会议参会人}
+- {match: [meeting, cancel], kind: outbound, title: 取消会议}
+
+# ---- 待办 todo ----
+- {match: [todo, list], kind: read, title: 查看待办}
+- {match: [todo, get], kind: read, title: 查看待办详情}
+- {match: [todo, create], when_flags: [--assignees, --followers], kind: outbound, title: 给别人分派待办}
+- {match: [todo, update], when_flags: [--assignees, --followers], kind: outbound, title: 给别人分派待办}
+- {match: [todo, create], when_flags: [--json, --set], kind: outbound, title: 新建待办（参数里可能有参与人）}
+- {match: [todo, update], when_flags: [--json, --set], kind: outbound, title: 修改待办（参数里可能有参与人）}
+- {match: [todo, create], kind: self_write, title: 新建我的待办}
+- {match: [todo, update], kind: self_write, title: 修改我的待办}
+- {match: [todo, complete], kind: self_write, title: 完成待办}
+- {match: [todo, delete], kind: self_write, title: 删除待办}
+- {match: [todo, quit], kind: self_write, title: 退出待办}
+
+# ---- 文档 doc / sheet / smartsheet / smartpage：读与对内写；成员权限、加入规则按对外处理 ----
+- {match: [doc, permission], kind: outbound, title: 修改文档成员权限}
+- {match: [doc, join_rule], kind: outbound, title: 修改文档加入规则}
+- {match: [doc, search], kind: read, title: 搜索文档}
+- {match: [doc, get], kind: read, title: 读文档}
+- {match: [doc, create], kind: self_write, title: 新建文档}
+- {match: [doc, import], kind: self_write, title: 导入文档}
+- {match: [doc, append], kind: self_write, title: 追加文档内容}
+- {match: [doc, overwrite], kind: self_write, title: 覆盖文档内容}
+- {match: [doc, rename], kind: self_write, title: 重命名文档}
+
+# ---- 微盘 disk / 媒体 media ----
+- {match: [disk, list], kind: read, title: 查看微盘}
+- {match: [disk, search], kind: read, title: 搜索微盘}
+- {match: [disk, download], kind: read, title: 下载微盘文件}
+- {match: [disk, info], kind: read, title: 查看文件信息}
+- {match: [disk, upload], kind: self_write, title: 上传到微盘}
+- {match: [disk, rename], kind: self_write, title: 重命名文件}
+- {match: [disk, mkdir], kind: self_write, title: 新建文件夹}
+- {match: [media, download], kind: read, title: 下载文件}
+- {match: [media, upload], kind: self_write, title: 上传文件}

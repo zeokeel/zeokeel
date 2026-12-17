@@ -1,0 +1,31 @@
+name: role_finance_readonly
+category: role
+request: 新增财务角色，可以查看全部客户和商机但不能修改
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: resource
+    kind: Role
+    name: finance
+  - type: path
+    kind: Role
+    name: finance
+    path: spec.permissions[0].actions
+    contains: read
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Role
+    metadata:
+      name: finance
+      title: 财务
+    spec:
+      permissions:
+      - objects:
+        - customer
+        - opportunity
+        actions:
+        - read
+        rows:
+        - scope: all

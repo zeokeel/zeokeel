@@ -1,0 +1,71 @@
+#!/bin/sh
+# 假的飞书 lark-cli（测试用）：模拟退出码（0 成功 / 3 授权 / 4 网络）与错误信封（写在 stderr）。
+# 个人授权的登录状态写在 $HOME（平台指向员工工作区的专用目录）；测试在宿主上写 $HOME/fake-approve（ok / deny / expire）模拟员工的选择。
+args="$*"
+case "$args" in
+"auth login --no-wait --json --recommend")
+  echo '{"verification_url":"https://accounts.feishu.cn/oauth/v1/device/verify?user_code=LKAB-1234","device_code":"dev-123","expires_in":600,"hint":"请在浏览器打开链接完成授权"}'
+  exit 0 ;;
+"auth login --device-code dev-123 --json")
+  i=0
+  while [ $i -lt 100 ]; do
+    if [ -f "$HOME/fake-approve" ]; then
+      case "$(cat "$HOME/fake-approve")" in
+      ok) echo "user-token" > "$HOME/.lark-token"; echo '{"ok":true,"identity":"user"}'; exit 0 ;;
+      deny) echo '{"ok":false,"error":{"type":"auth","message":"access_denied: user denied"}}' >&2; exit 3 ;;
+      expire) echo '{"ok":false,"error":{"type":"auth","message":"expired_token"}}' >&2; exit 3 ;;
+      esac
+    fi
+    i=$((i+1)); sleep 0.1
+  done
+  echo '{"ok":false,"error":{"type":"auth","message":"timed out"}}' >&2; exit 3 ;;
+esac
+# 对外发送闸门（r7gate）：--dry-run 只校验不执行；查人 / 查群 / 查消息用于把 ID 换成名称；__fail / __flaky 模拟发送失败。
+case " $args " in
+*" --dry-run "*)
+  case "$args" in
+  *badarg*) echo '{"ok":false,"error":{"type":"validation","message":"--text 不能为空"}}' >&2; exit 2 ;;
+  esac
+  echo '{"ok":true,"dry_run":true,"request":{"method":"POST","url":"/open-apis/im/v1/messages"}}'
+  exit 0 ;;
+esac
+case "$1 $2" in
+"contact +get-user")
+  case "$4" in
+  ou_1) n="张三" ;; ou_2) n="李四" ;; ou_3) n="王五" ;;
+  *) echo '{"ok":false,"error":{"type":"api","message":"用户不存在"}}' >&2; exit 1 ;;
+  esac
+  printf '{"ok":true,"data":{"user":{"name":"%s","open_id":"%s"}}}\n' "$n" "$4"
+  exit 0 ;;
+"im chats")
+  case "$5" in
+  oc_1) echo '{"ok":true,"data":{"name":"产品评审群","chat_id":"oc_1"}}'; exit 0 ;;
+  esac
+  echo '{"ok":false,"error":{"type":"api","message":"群不存在或机器人不在群里"}}' >&2; exit 1 ;;
+"im +messages-send")
+  case "$args" in
+  *__fail*) echo '{"ok":false,"error":{"type":"api","message":"对方已离职，消息发不出去"}}' >&2; exit 1 ;;
+  *__flaky*)
+    if [ ! -f "$HOME/flaky-sent" ]; then
+      touch "$HOME/flaky-sent"
+      echo '{"ok":false,"error":{"type":"api","message":"发送太频繁，请稍后再试"}}' >&2; exit 1
+    fi ;;
+  esac
+  echo '{"ok":true,"data":{"message_id":"om_new"}}'
+  exit 0 ;;
+esac
+case "$1 $2" in
+"calendar +agenda")
+  printf '{"ok":true,"data":{"items":[{"summary":"周会","start":"2026-12-17T10:00:00+08:00"}]},"as":"%s","home":"%s","has_secret":%s}\n' \
+    "$LARKSUITE_CLI_DEFAULT_AS" "$HOME" "$([ -n "$LARKSUITE_CLI_APP_SECRET" ] && echo true || echo false)"
+  exit 0 ;;
+"im +messages-search")
+  case "$args" in
+  *expired*) echo '{"ok":false,"error":{"type":"auth","message":"token invalid","hint":"run auth login"}}' >&2; exit 3 ;;
+  *offline*) echo '{"ok":false,"error":{"type":"network","message":"dial tcp: i/o timeout"}}' >&2; exit 4 ;;
+  *badarg*) echo '{"ok":false,"error":{"type":"validation","message":"--page-size 必须是数字"}}' >&2; exit 2 ;;
+  esac
+  echo '{"ok":true,"data":{"messages":[{"sender":"张三","content":"明天的会改到下午"}]}}'
+  exit 0 ;;
+esac
+echo "{\"ok\":true,\"argv\":\"$args\"}"

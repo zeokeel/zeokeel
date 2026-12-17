@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_table
+  title: 全部工单
+spec:
+  object: ticket
+  type: table
+  table:
+    columns: [code, title, category, priority, owner_id, assignee, status, due_at, resolve_sla, created_at]
+    quickFilters: [status, priority, category, assignee]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [dispatch, start, resolve, reopen]

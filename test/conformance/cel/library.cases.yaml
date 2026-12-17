@@ -1,0 +1,64 @@
+# 平台函数库（第 5.15.2 节）与 user 变量。默认 now = 2026-12-09T17:30:00Z（上海 2026-12-10 01:30）。
+cases:
+  # today()：应用时区当天 00:00
+  - {name: lib.today.shanghai, expr: "today()", expect: {timestamp: "2026-12-09T16:00:00Z"}}
+  - {name: lib.today.utc, expr: "today()", tz: UTC, expect: {timestamp: "2026-12-09T00:00:00Z"}}
+  - {name: lib.today.new_york, expr: "today()", tz: America/New_York, expect: {timestamp: "2026-12-09T05:00:00Z"}}
+  - {name: lib.today.le_now, expr: "today() <= now", expect: {bool: true}}
+  - {name: lib.today.date_field_eq, expr: "self.close_date == today()", self: {close_date: "2026-12-10"}, expect: {bool: true}}
+  - {name: lib.today.date_field_utc, expr: "self.close_date == today()", tz: UTC, self: {close_date: "2026-12-09"}, expect: {bool: true}}
+  - {name: lib.today.year, expr: "today().getFullYear('Asia/Shanghai')", expect: {int: 2026}}
+  - {name: lib.today.no_args_only, expr: "today(1)", expect: {error: compile}}
+  # daysBetween(a, b)：应用时区中的日历日之差 b − a
+  - {name: lib.daysBetween.zero, expr: "daysBetween(now, today())", expect: {int: 0}}
+  - {name: lib.daysBetween.positive, expr: "daysBetween(today(), self.close_date)", self: {close_date: "2026-12-31"}, expect: {int: 21}}
+  - {name: lib.daysBetween.negative, expr: "daysBetween(self.close_date, today())", self: {close_date: "2026-12-31"}, expect: {int: -21}}
+  - {name: lib.daysBetween.calendar_not_24h, expr: "daysBetween(timestamp('2026-12-10T15:59:00Z'), timestamp('2026-12-10T16:01:00Z'))", expect: {int: 1}}
+  - {name: lib.daysBetween.same_day_23h, expr: "daysBetween(timestamp('2026-12-09T16:00:00Z'), timestamp('2026-12-10T15:59:59Z'))", expect: {int: 0}}
+  - {name: lib.daysBetween.utc_tz, expr: "daysBetween(timestamp('2026-12-10T15:59:00Z'), timestamp('2026-12-10T16:01:00Z'))", tz: UTC, expect: {int: 0}}
+  - {name: lib.daysBetween.year_cross, expr: "daysBetween(timestamp('2026-12-31T00:00:00+08:00'), timestamp('2027-01-01T00:00:00+08:00'))", expect: {int: 1}}
+  - {name: lib.daysBetween.leap, expr: "daysBetween(timestamp('2028-02-28T12:00:00+08:00'), timestamp('2028-03-01T12:00:00+08:00'))", expect: {int: 2}}
+  - {name: lib.daysBetween.dst, expr: "daysBetween(timestamp('2026-03-07T12:00:00-05:00'), timestamp('2026-03-09T12:00:00-04:00'))", tz: America/New_York, expect: {int: 2}}
+  - {name: lib.daysBetween.datetime_field, expr: "daysBetween(self.dt, now)", self: {dt: "2026-12-01T03:00:00Z"}, expect: {int: 9}}
+  - {name: lib.daysBetween.type_error, expr: "daysBetween(1, 2)", expect: {error: compile}}
+  # addDays(t, n)：应用时区中加 n 个日历日
+  - {name: lib.addDays.today_plus_7, expr: "addDays(today(), 7)", expect: {timestamp: "2026-12-16T16:00:00Z"}}
+  - {name: lib.addDays.minus, expr: "addDays(today(), -10)", expect: {timestamp: "2026-11-29T16:00:00Z"}}
+  - {name: lib.addDays.month_end, expr: "addDays(timestamp('2027-01-31T00:00:00+08:00'), 1)", expect: {timestamp: "2027-01-31T16:00:00Z"}}
+  - {name: lib.addDays.dst_keeps_wall_clock, expr: "addDays(timestamp('2026-03-07T12:00:00-05:00'), 2)", tz: America/New_York, expect: {timestamp: "2026-03-09T16:00:00Z"}}
+  - {name: lib.addDays.date_field, expr: "addDays(self.close_date, 1) == timestamp('2026-12-11T00:00:00+08:00')", self: {close_date: "2026-12-10"}, expect: {bool: true}}
+  - {name: lib.addDays.compare, expr: "self.close_date < addDays(today(), 30)", self: {close_date: "2026-12-20"}, expect: {bool: true}}
+  - {name: lib.addDays.type_error, expr: "addDays(today(), 1.5)", expect: {error: compile}}
+  # round(x, n)：银行家舍入
+  - {name: lib.round.half_even_down, expr: "round(2.5, 0)", expect: {double: 2}}
+  - {name: lib.round.half_even_up, expr: "round(3.5, 0)", expect: {double: 4}}
+  - {name: lib.round.negative, expr: "round(-2.5, 0)", expect: {double: -2}}
+  - {name: lib.round.two_places, expr: "round(2.675, 2)", expect: {double: 2.68}}
+  - {name: lib.round.two_places_even, expr: "round(2.665, 2)", expect: {double: 2.66}}
+  - {name: lib.round.not_half, expr: "round(1.2351, 3)", expect: {double: 1.235}}
+  - {name: lib.round.negative_n, expr: "round(1250.0, -2)", expect: {double: 1200}}
+  - {name: lib.round.field, expr: "round(self.amount * 1.1, 1)", self: {amount: "10.25"}, expect: {double: 11.3}}
+  - {name: lib.round.int_arg_compile_error, expr: "round(2, 0)", expect: {error: compile}}
+  # user 与 hasRole
+  - {name: lib.user.id, expr: "user.id", expect: {string: "00000000-0000-0000-0000-0000000000a1"}}
+  - {name: lib.user.roles, expr: "user.roles", expect: {list: [{string: sales}]}}
+  - {name: lib.user.departments, expr: "size(user.departments)", expect: {int: 1}}
+  - {name: lib.user.primary, expr: "user.primaryDepartment", expect: {string: "00000000-0000-0000-0000-0000000000d1"}}
+  - {name: lib.user.no_primary, expr: "has(user.primaryDepartment)", user: {id: "00000000-0000-0000-0000-0000000000a4", roles: [], departments: []}, expect: {bool: false}}
+  - {name: lib.user.unknown_field, expr: "user.name", expect: {error: compile}}
+  - {name: lib.hasRole.true, expr: "user.hasRole('sales')", expect: {bool: true}}
+  - {name: lib.hasRole.false, expr: "user.hasRole('sales_manager')", expect: {bool: false}}
+  - {name: lib.hasRole.multi, expr: "user.hasRole('sales_manager')", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [sales, sales_manager], departments: []}, expect: {bool: true}}
+  - {name: lib.hasRole.in_when, expr: "!has(self.rate) || self.rate <= 0.2 || user.hasRole('sales_manager')", self: {rate: 0.3}, expect: {bool: false}}
+  # isSubordinateOf / inDepartment（组织关系见 fixtures.yaml）
+  - {name: lib.isSub.direct, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a2', user.id)", expect: {bool: true}}
+  - {name: lib.isSub.indirect, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a3', user.id)", expect: {bool: true}}
+  - {name: lib.isSub.self_false, expr: "isSubordinateOf(user.id, user.id)", expect: {bool: false}}
+  - {name: lib.isSub.reverse_false, expr: "isSubordinateOf(user.id, '00000000-0000-0000-0000-0000000000a2')", expect: {bool: false}}
+  - {name: lib.isSub.unrelated, expr: "isSubordinateOf('00000000-0000-0000-0000-0000000000a4', user.id)", expect: {bool: false}}
+  - {name: lib.inDept.direct, expr: "inDepartment(user.id, '00000000-0000-0000-0000-0000000000d1')", expect: {bool: true}}
+  - {name: lib.inDept.sub_department, expr: "inDepartment('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: true}}
+  - {name: lib.inDept.parent_not_included, expr: "inDepartment(user.id, '00000000-0000-0000-0000-0000000000d2')", expect: {bool: false}}
+  - {name: lib.inDept.other_tree, expr: "inDepartment('00000000-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: false}}
+  - {name: lib.inDept.owner_field, expr: "inDepartment(self.owner_id, user.primaryDepartment)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, expect: {bool: true}}
+  - {name: lib.inDept.type_error, expr: "inDepartment(1, 'x')", expect: {error: compile}}

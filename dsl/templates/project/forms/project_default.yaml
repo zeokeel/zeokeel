@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: project_default
+  title: 项目表单
+spec:
+  object: project
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/type"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/manager"}
+          - {type: Control, scope: "#/properties/department"}
+      - {type: Control, scope: "#/properties/members"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/start_date"}
+          - {type: Control, scope: "#/properties/end_date"}
+          - {type: Control, scope: "#/properties/duration_days"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/budget"}
+          - {type: Control, scope: "#/properties/budget_hours"}
+          - {type: Control, scope: "#/properties/health"}
+      - {type: Control, scope: "#/properties/goal"}

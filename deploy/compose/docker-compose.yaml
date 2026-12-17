@@ -1,0 +1,118 @@
+# 单机部署示例（规格第 15.3.1 节）：zeokeel + PostgreSQL 19。
+#
+# 首次安装（第 15.3.2 节）：
+#   1. cp .env.example .env，按注释填写；mkdir -p secrets
+#   2. 生成 KEK 与首个平台管理员密码（容器以 uid 65532 运行，需要能读取）：
+#        openssl rand -base64 32 > secrets/kek
+#        printf '%s' '<zeokeel_admin 数据库密码>' > secrets/db_admin_password
+#        printf '%s' '<首个平台管理员密码>' > secrets/platform_admin_password
+#        sudo chown 65532:65532 secrets/* && chmod 0400 secrets/*
+#        chmod 0444 secrets/db_admin_password          # 还要给 db 容器（uid 999）的 initdb 脚本读取
+#   3. docker compose up -d db                       # 首次启动时 initdb/ 脚本创建 zeokeel_admin 与数据库 zeokeel
+#   4. docker compose run --rm init                  # zeokeel init；migrator / runtime 密码写入 secrets 卷
+#   5. docker compose run --rm zeokeel doctor --config /etc/zeokeel/zeokeel.yaml
+#   6. docker compose up -d zeokeel
+#   7. 在前面配置反向代理（TLS 终止，转发 X-Forwarded-For / X-Forwarded-Proto），并把 PUBLIC_URL 设为对外地址。
+#
+# 升级（第 15.4 节）：备份 → 更新 ZEOKEEL_IMAGE → docker compose run --rm upgrade --dry-run
+#   → docker compose run --rm upgrade → docker compose up -d zeokeel
+#
+# 镜像不含 shell 与 curl（distroless），因此不定义容器内健康检查；由反向代理或外部探活访问 /readyz。
+name: zeokeel
+
+x-zeokeel: &zeokeel
+  image: ${ZEOKEEL_IMAGE:-zeokeel:dev}
+  build:
+    context: ../..
+    dockerfile: deploy/Dockerfile
+  read_only: true
+  tmpfs: [/tmp]
+  volumes:
+    - ./zeokeel.yaml:/etc/zeokeel/zeokeel.yaml:ro
+    - files:/var/lib/zeokeel/files
+    - db-credentials:/var/lib/zeokeel/secrets
+  environment:
+    ZEOKEEL_SERVER__PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:19.0
+    restart: unless-stopped
+    # 平台登录角色必须使用 SCRAM（第 2.1 节）；镜像默认 pg_hba 对网络连接使用 scram-sha-256。
+    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中设置 POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      DB_ADMIN_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_admin_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d zeokeel"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  init:
+    <<: *zeokeel
+    profiles: [init]
+    restart: "no"
+    secrets: [kek, db_admin_password, platform_admin_password]
+    command:
+      - init
+      - --config
+      - /etc/zeokeel/zeokeel.yaml
+      - --api-group
+      - ${API_GROUP:?请在 .env 中设置 API_GROUP}
+      - --admin-url                                   # 第 15.2 节：连接串不得含密码
+      - postgres://zeokeel_admin@db:5432/zeokeel?sslmode=disable
+      - --admin-db-password-file
+      - /run/secrets/db_admin_password
+      - --admin-username
+      - ${PLATFORM_ADMIN_USERNAME:-admin}
+      - --admin-password-file
+      - /run/secrets/platform_admin_password
+      - --migrator-password-file
+      - /var/lib/zeokeel/secrets/migrator_pw
+      - --runtime-password-file
+      - /var/lib/zeokeel/secrets/runtime_pw
+
+  upgrade:
+    <<: *zeokeel
+    profiles: [upgrade]
+    restart: "no"
+    secrets: [kek, db_admin_password]
+    entrypoint:
+      - /app/zeokeel
+      - upgrade
+      - --config
+      - /etc/zeokeel/zeokeel.yaml
+      - --admin-url
+      - postgres://zeokeel_admin@db:5432/zeokeel?sslmode=disable
+      - --admin-db-password-file
+      - /run/secrets/db_admin_password
+
+  zeokeel:
+    <<: *zeokeel
+    restart: unless-stopped
+    secrets: [kek]
+    command: ["serve", "--config", "/etc/zeokeel/zeokeel.yaml"]
+    ports:
+      - "${LISTEN_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
+  files:
+  db-credentials:
+
+secrets:
+  kek:
+    file: ./secrets/kek
+  db_admin_password:
+    file: ./secrets/db_admin_password
+  platform_admin_password:
+    file: ./secrets/platform_admin_password

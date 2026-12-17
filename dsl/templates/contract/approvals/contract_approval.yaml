@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: contract_approval
+  title: 合同审批
+  description: 法务审查 → 财务审核 → 合同金额 50 万元及以上再由分管领导审批；3 天未处理提醒审批人
+spec:
+  object: contract
+  steps:
+    - name: legal
+      title: 法务审查
+      assignees:
+        - role: legal
+      mode: any
+    - name: finance
+      title: 财务审核
+      assignees:
+        - role: finance
+      mode: any
+    - name: manager
+      title: 分管领导
+      when: "self.amount >= 500000.0"
+      assignees:
+        - role: manager
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 3d
+    action: remind
+  lockRecord: true

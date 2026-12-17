@@ -1,0 +1,21 @@
+# 订单明细示例（由申请明细转换而来）
+- {_id: "ol1", order: "@po1", item_name: "A4 复印纸", spec_model: "70g 500 张/包", quantity: 80, unit_price: "22.50", source_line: "@rl1"}
+- {_id: "ol2", order: "@po1", item_name: "中性笔", spec_model: "0.5mm 黑色", quantity: 50, unit_price: "18.00", source_line: "@rl2"}
+- {_id: "ol3", order: "@po1", item_name: "文件夹", spec_model: "A4 双夹", quantity: 100, unit_price: "6.80", source_line: "@rl3"}
+- {_id: "ol4", order: "@po2", item_name: "笔记本电脑", spec_model: "ThinkPad T14 i7/32G/1T", quantity: 8, unit_price: "7299.00", source_line: "@rl4"}
+- {_id: "ol5", order: "@po2", item_name: "扩展坞", spec_model: "USB-C 多口", quantity: 8, unit_price: "399.00", source_line: "@rl5"}
+- {_id: "ol6", order: "@po3", item_name: "冷轧钢板", spec_model: "SPCC 1.0mm", quantity: 20000, unit_price: "5.60", source_line: "@rl6"}
+- {_id: "ol7", order: "@po3", item_name: "镀锌钢管", spec_model: "DN25", quantity: 800, unit_price: "18.50", source_line: "@rl7"}
+- {_id: "ol8", order: "@po4", item_name: "瓦楞纸箱", spec_model: "五层 60×40×40", quantity: 2000, unit_price: "3.20", source_line: "@rl8"}
+- {_id: "ol9", order: "@po4", item_name: "缠绕膜", spec_model: "50cm", quantity: 50, unit_price: "32.00", source_line: "@rl9"}
+- {_id: "ol10", order: "@po5", item_name: "整车物流服务", spec_model: "华东区月度", quantity: 12, unit_price: "3500.00", source_line: "@rl10"}
+- {_id: "ol11", order: "@po6", item_name: "财务系统实施", spec_model: "总账与报表模块", quantity: 1, unit_price: "168000.00", source_line: "@rl11"}
+- {_id: "ol12", order: "@po6", item_name: "数据迁移服务", spec_model: "历史三年账务", quantity: 1, unit_price: "22000.00", source_line: "@rl12"}
+- {_id: "ol13", order: "@po7", item_name: "保洁外包服务", spec_model: "办公区 2000㎡ 年度", quantity: 12, unit_price: "2400.00", source_line: "@rl13"}
+- {_id: "ol14", order: "@po8", item_name: "会议显示屏", spec_model: "86 寸触控一体机", quantity: 2, unit_price: "11800.00", source_line: "@rl14"}
+- {_id: "ol15", order: "@po8", item_name: "无线投屏器", spec_model: "四路", quantity: 2, unit_price: "680.00", source_line: "@rl15"}
+- {_id: "ol16", order: "@po9", item_name: "铝型材样品", spec_model: "6063-T5 多规格", quantity: 50, unit_price: "42.00", source_line: "@rl16"}
+- {_id: "ol17", order: "@po9", item_name: "表面处理", spec_model: "阳极氧化", quantity: 1, unit_price: "1200.00", source_line: "@rl17"}
+- {_id: "ol18", order: "@po10", item_name: "便利贴", spec_model: "76×76 黄色", quantity: 40, unit_price: "4.50", source_line: "@rl18"}
+- {_id: "ol19", order: "@po10", item_name: "订书机", spec_model: "标准型", quantity: 10, unit_price: "25.00", source_line: "@rl19"}
+- {_id: "ol20", order: "@po10", item_name: "白板笔", spec_model: "黑红蓝", quantity: 30, unit_price: "16.00", source_line: "@rl20"}

@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stocktake_default
+  title: 盘点单表单
+spec:
+  object: stocktake
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/name"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/department"}
+          - {type: Control, scope: "#/properties/location"}
+          - {type: Control, scope: "#/properties/planned_date"}
+      - {type: Control, scope: "#/properties/remark"}

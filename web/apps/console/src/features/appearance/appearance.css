@@ -1,0 +1,329 @@
+/* 有背景图时：外壳的玻璃样式与液态玻璃材质统一在随主题注入的 glass.ts（ADR-442），这里只负责背景层本身。 */
+
+/* 外壳背景层（ADR-436）：固定在最底层；模糊时向外扩出模糊半径的两倍，避免边缘发虚透出底色 */
+.zk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--zk-color-bg-layout);
+}
+.zk-backdrop-img {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.zk-backdrop-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--zk-color-bg-layout);
+}
+/* 背景层在负 z-index：body 的底色会盖住它，有背景时 body 透明（页面底色仍由 html 提供） */
+html[data-zk-bg="image"] body {
+  background: transparent;
+}
+
+/* 外观设置页（/me/appearance） */
+.zk-ap-preview,
+.zk-ap-preview *,
+.zk-ap-thumb,
+.zk-ap-thumb * {
+  box-sizing: border-box;
+}
+.zk-ap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--zk-space-6);
+  align-items: start;
+  max-width: 1200px;
+}
+.zk-ap-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-4);
+  min-width: 0;
+}
+.zk-ap-aside {
+  position: sticky;
+  top: var(--zk-space-6);
+}
+@media (max-width: 1199px) {
+  .zk-ap-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .zk-ap-aside {
+    position: static;
+    order: -1;
+    max-width: 480px;
+  }
+}
+.zk-ap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--zk-space-4) var(--zk-space-3);
+}
+.zk-ap-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--zk-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.zk-ap-tile:focus-visible {
+  outline: none;
+}
+.zk-ap-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--zk-radius-card);
+  background: var(--zk-color-bg-layout);
+  box-shadow: inset 0 0 0 1px var(--zk-color-border);
+  transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-ap-tile:hover .zk-ap-thumb {
+  box-shadow: inset 0 0 0 1px var(--zk-color-text-tertiary);
+}
+.zk-ap-tile:focus-visible .zk-ap-thumb {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+.zk-ap-tile[aria-checked="true"] .zk-ap-thumb {
+  box-shadow:
+    0 0 0 2px var(--zk-color-bg-container),
+    0 0 0 4px var(--zk-color-primary);
+}
+.zk-ap-thumb-img,
+.zk-ap-thumb-dim {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
+.zk-ap-thumb-dim {
+  background: var(--zk-color-bg-layout);
+}
+.zk-ap-thumb-side {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 26%;
+  background: var(--zk-color-bg-sider);
+  box-shadow: 1px 0 0 var(--zk-color-split);
+}
+.zk-ap-thumb-sheet {
+  position: absolute;
+  inset: 0 0 0 26%;
+  padding: 10% 10%;
+  display: flex;
+  flex-direction: column;
+  gap: 6%;
+}
+[data-image="true"] > .zk-ap-thumb-side {
+  inset: 8% auto 8% 4%;
+  width: 20%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--zk-color-bg-sider) var(--zk-glass-shell), transparent);
+  box-shadow: 0 0 0 1px var(--zk-glass-line);
+}
+[data-image="true"] > .zk-ap-thumb-sheet {
+  inset: 8% 4% 8% 27%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--zk-color-bg-container) var(--zk-glass-sheet), transparent);
+  box-shadow: 0 0 0 1px var(--zk-glass-line);
+}
+.zk-ap-thumb-line {
+  display: block;
+  height: 4px;
+  width: 72%;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--zk-color-text-tertiary) 35%, transparent);
+}
+.zk-ap-thumb-line-short {
+  width: 44%;
+}
+.zk-ap-thumb-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-lg);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--zk-color-border);
+  outline: 1px dashed var(--zk-color-border);
+  outline-offset: -1px;
+}
+.zk-ap-tile-label {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-height: 22px;
+}
+.zk-ap-tile-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-xs);
+  line-height: 18px;
+}
+.zk-ap-tile-check {
+  margin-inline-start: auto;
+  color: var(--zk-color-primary);
+}
+.zk-ap-custom {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--zk-space-2);
+  margin-top: var(--zk-space-5);
+}
+/* 全站默认背景的按钮：一行排开，放不下再换行 */
+.zk-ap-site-actions {
+  margin-top: var(--zk-space-5);
+}
+.zk-ap-note {
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+}
+.zk-ap-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-1);
+  width: 100%;
+  max-width: 420px;
+  margin-top: var(--zk-space-3);
+}
+.zk-ap-slider {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--zk-space-3);
+}
+.zk-ap-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--zk-space-4);
+}
+
+/* 大预览 */
+.zk-ap-preview {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--zk-radius-panel);
+  background: var(--zk-color-bg-layout);
+  box-shadow: inset 0 0 0 1px var(--zk-color-border);
+}
+.zk-ap-preview-side {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 10px;
+  background: var(--zk-color-bg-sider);
+  box-shadow: 1px 0 0 var(--zk-color-split);
+}
+.zk-ap-preview-pill {
+  height: 18px;
+  border-radius: 6px;
+  background: var(--zk-color-fill-hover);
+}
+.zk-ap-preview-item {
+  height: 10px;
+  width: 80%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--zk-color-text-tertiary) 30%, transparent);
+}
+.zk-ap-preview-item[data-active="true"] {
+  width: 100%;
+  height: 18px;
+  background: var(--zk-color-fill-active);
+}
+.zk-ap-preview-sheet {
+  position: absolute;
+  inset: 0 0 0 28%;
+  padding: 18px 16px;
+  background: var(--zk-color-bg-container);
+}
+.zk-ap-preview[data-image="true"] .zk-ap-preview-side {
+  inset: 8px auto 8px 8px;
+  width: 26%;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--zk-color-bg-sider) var(--zk-glass-shell), transparent);
+  box-shadow: var(--zk-glass-edge), var(--zk-glass-sheet-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+}
+.zk-ap-preview[data-image="true"] .zk-ap-preview-sheet {
+  inset: 8px 8px 8px calc(26% + 16px);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--zk-color-bg-container) var(--zk-glass-sheet), transparent);
+  box-shadow: var(--zk-glass-edge), var(--zk-glass-sheet-shadow);
+}
+.zk-ap-preview-title {
+  color: var(--zk-color-text);
+  font-weight: var(--zk-font-weight-semibold);
+}
+.zk-ap-preview-sub {
+  margin-bottom: 12px;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+}
+.zk-ap-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--zk-color-border);
+  border-radius: var(--zk-radius-card);
+  background: var(--zk-color-bg-container);
+}
+.zk-ap-preview-menu {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 46%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--zk-radius-panel);
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-xs);
+  background: color-mix(in srgb, var(--zk-color-bg-elevated) var(--zk-glass-menu), transparent);
+  box-shadow: var(--zk-glass-edge), var(--zk-glass-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(16px) saturate(var(--zk-glass-saturate));
+}
+html[data-zk-glass="off"] .zk-ap-preview[data-image="true"] .zk-ap-preview-side,
+html[data-zk-glass="off"] .zk-ap-preview .zk-ap-preview-menu {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 纯色（默认）也是液态玻璃（ADR-442）：预览与缩略图在背景层没有图片时铺环境光，透出玻璃面板 */
+.zk-ap-thumb[data-ambient="true"],
+.zk-ap-preview[data-ambient="true"] {
+  background: var(--zk-glass-ambient);
+  background-size: cover;
+}
+.zk-ap-preview[data-ambient="true"] .zk-ap-preview-side,
+.zk-ap-preview[data-ambient="true"] .zk-ap-preview-sheet {
+  background: color-mix(in srgb, var(--zk-color-bg-container) var(--zk-glass-sheet), transparent);
+  box-shadow: var(--zk-glass-edge), var(--zk-glass-sheet-shadow);
+}
+.zk-ap-preview[data-ambient="true"] .zk-ap-preview-side {
+  background: color-mix(in srgb, var(--zk-color-bg-sider) var(--zk-glass-shell), transparent);
+}

@@ -1,0 +1,11 @@
+name: create_contract
+template: contract
+request: 合同管理：合同经法务、财务和分管领导审批，管理收付款计划和履约记录，合同到期前 30 天提醒。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: contract}
+    - {type: resource, kind: Object, name: counterparty}
+    - {type: resource, kind: Object, name: payment_plan}
+    - {type: approval, object: contract}
+    - {type: complete_app}

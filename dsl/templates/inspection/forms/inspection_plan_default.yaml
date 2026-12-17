@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: inspection_plan_default
+  title: 巡检计划表单
+spec:
+  object: inspection_plan
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/inspection_type"}
+      - {type: Control, scope: "#/properties/area"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/frequency"}
+          - {type: Control, scope: "#/properties/inspector"}
+          - {type: Control, scope: "#/properties/department"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/start_date"}
+          - {type: Control, scope: "#/properties/end_date"}
+      - {type: Control, scope: "#/properties/remark"}

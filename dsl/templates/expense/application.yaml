@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: expense
+  title: 费用报销
+  titles:
+    en-US: Expense
+  description: 员工在线提交报销单与费用明细，明细金额自动汇总；部门经理审批，5000 元以上再经 CFO 审批；批准后通知财务付款，付款后通知申请人
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: wallet
+  branding:
+    title: 费用报销
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE3RjRCIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTExIDZoMjZ2MzZsLTQuMy0zLTQuNCAzLTQuMy0zLTQuMyAzLTQuNC0zTDExIDQyeiIvPjxwYXRoIGQ9Ik0xOCAxNmgxMk0xOCAyM2gxMk0xOCAzMGg3Ii8+PC9zdmc+
+    primaryColor: '#1A7F4B'
+    navLayout: top
+    home: expense_claim_mine
+    density: comfortable
+    footer: 由财务部维护；报销须附合规发票
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

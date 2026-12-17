@@ -1,0 +1,13 @@
+# 报销单示例（全部以草稿新建）
+- {_id: "claim1", title: "11 月北京客户拜访差旅", project: "华东大区拓展", apply_date: "$today-20", advance_amount: "0", payee_name: "张伟", payee_bank: "招商银行上海分行", payee_account: "6214830212345678"}
+- {_id: "claim2", title: "市场部办公用品采购", apply_date: "$today-18", advance_amount: "0", payee_name: "李娜", payee_bank: "工商银行北京海淀支行", payee_account: "6222020200112233"}
+- {_id: "claim3", title: "深圳展会参展费用", project: "2027 春季展会", apply_date: "$today-15", advance_amount: "2000.00", payee_name: "王强", payee_bank: "建设银行深圳南山支行", payee_account: "6217003320001234"}
+- {_id: "claim4", title: "新员工培训讲师费", project: "人才发展计划", apply_date: "$today-14", advance_amount: "0", payee_name: "刘洋", payee_bank: "中国银行杭州分行", payee_account: "6216610800012345"}
+- {_id: "claim5", title: "客户答谢晚宴", project: "重点客户维护", apply_date: "$today-12", advance_amount: "0", payee_name: "张伟", payee_bank: "招商银行上海分行", payee_account: "6214830212345678"}
+- {_id: "claim6", title: "上海项目驻场交通费", project: "智慧园区一期", apply_date: "$today-10", advance_amount: "0", payee_name: "李娜", payee_bank: "工商银行北京海淀支行", payee_account: "6222020200112233"}
+- {_id: "claim7", title: "季度通讯费报销", apply_date: "$today-9", advance_amount: "0", payee_name: "王强", payee_bank: "建设银行深圳南山支行", payee_account: "6217003320001234"}
+- {_id: "claim8", title: "杭州供应商审核出差", project: "供应链优化", apply_date: "$today-8", advance_amount: "500.00", payee_name: "刘洋", payee_bank: "中国银行杭州分行", payee_account: "6216610800012345"}
+- {_id: "claim9", title: "年会场地预订", project: "2026 年会", apply_date: "$today-6", advance_amount: "5000.00", payee_name: "张伟", payee_bank: "招商银行上海分行", payee_account: "6214830212345678"}
+- {_id: "claim10", title: "广州技术交流差旅", apply_date: "$today-5", advance_amount: "0", payee_name: "李娜", payee_bank: "工商银行北京海淀支行", payee_account: "6222020200112233"}
+- {_id: "claim11", title: "寄送合同快递费", apply_date: "$today-3", advance_amount: "0", payee_name: "王强", payee_bank: "建设银行深圳南山支行", payee_account: "6217003320001234"}
+- {_id: "claim12", title: "销售团队月度工作餐", apply_date: "$today-1", advance_amount: "0", payee_name: "刘洋", payee_bank: "中国银行杭州分行", payee_account: "6216610800012345"}

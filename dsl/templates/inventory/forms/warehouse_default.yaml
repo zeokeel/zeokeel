@@ -1,0 +1,20 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: warehouse_default
+  title: 仓库表单
+spec:
+  object: warehouse
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/code"}
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/active"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/keeper"}
+          - {type: Control, scope: "#/properties/location"}

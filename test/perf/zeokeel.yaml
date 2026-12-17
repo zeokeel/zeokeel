@@ -1,0 +1,20 @@
+# 夜间性能测试配置模板（test/perf/init.sh 把下面的目录与端口占位符替换为实际值后写到 $PERF_DIR/zeokeel.yaml）。
+# 监听 127.0.0.1:8080 与 ci.yml 中 datagen 的 -base、test/perf/startup.sh 的默认就绪地址、k6 的 BASE_URL 一致。
+# public_url 必须是域名（WebAuthn 规则），本机用 localhost；压测客户端须发 Origin: http://localhost:8080（datagen -origin / k6 ORIGIN）。
+server:
+  listen: "127.0.0.1:8080"
+  public_url: "http://localhost:8080"
+  trusted_proxies: ["127.0.0.1/32"]
+database:
+  url: "postgres://zeokeel_runtime@127.0.0.1:@PG_PORT@/zeokeel?sslmode=disable"
+  runtime_password_file: "@PERF_DIR@/runtime_pw"
+  migrator_url: "postgres://zeokeel_migrator@127.0.0.1:@PG_PORT@/zeokeel?sslmode=disable"
+  migrator_password_file: "@PERF_DIR@/migrator_pw"
+security:
+  kek_file: "@PERF_DIR@/kek"
+files:
+  backend: local
+  local:
+    dir: "@PERF_DIR@/files"
+observability:
+  log_level: warn

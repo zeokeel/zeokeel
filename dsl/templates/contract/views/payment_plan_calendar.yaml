@@ -1,0 +1,15 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: payment_plan_calendar
+  title: 收付款日历
+spec:
+  object: payment_plan
+  type: calendar
+  calendar:
+    startField: plan_date
+    titleField: title
+  filter:
+    field: status
+    op: eq
+    value: planned

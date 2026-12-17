@@ -1,0 +1,25 @@
+迁移计划（应用 crm）
+风险：高（high）
+
+变更：
+  1. [高] 字段 customer.note 类型变更 text → bigint
+
+步骤：
+  [online（不持有长时间锁）]
+    #1 backup customer
+      CREATE TABLE IF NOT EXISTS "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e401" (LIKE "app_crm"."customer" INCLUDING DEFAULTS)
+      TRUNCATE "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e401"
+      INSERT INTO "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e401" SELECT * FROM "app_crm"."customer"
+      INSERT INTO "app_crm_sys"."trash" (id, kind, object_id, field_id, original_name, trash_name, removed_constraints, definition, migration_id,
+        deleted_by, deleted_at, purge_after, status)
+      SELECT uuidv7(), 'backup', 'obj_01JF8Z6X3T8ZK4MNT9Q2W7E401', NULL, 'customer', 'bak_2v4x6z8b1c_t9q2w7e401', '[]'::jsonb, NULL, m.id, m.created_by, now(), now() + interval '30 days', 'trashed'
+        FROM "app_crm_sys"."migration" m WHERE m.id = 'mig_01JG2K8M4N6P8R0T2V4X6Z8B1C'
+         AND NOT EXISTS (SELECT 1 FROM "app_crm_sys"."trash" x WHERE x.migration_id = m.id AND x.kind = 'backup' AND x.trash_name = 'bak_2v4x6z8b1c_t9q2w7e401')
+  [switch（切换并发布），事务 1]
+    #2 alter_type customer
+      ALTER TABLE "app_crm"."customer" ALTER COLUMN "note" TYPE bigint USING CASE WHEN pg_input_is_valid(("note")::text, 'bigint') THEN (("note")::text)::bigint END
+    #3 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 类型变更会重写表，与 REPACK 一样不是 MVCC 安全的：重写提交前开始的长事务（如 BI 工具的可重复读事务）在提交后读取该表会看到空表
+  - 备份反映复制时刻的数据；复制之后到 switch 之间的写入不在备份中

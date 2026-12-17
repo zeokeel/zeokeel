@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_request_detail
+  title: 采购申请详情
+spec:
+  object: purchase_request
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 申请信息
+        fields: [code, title, category, owner_id, department, required_date, budget_amount, lines_total, over_budget, preferred_supplier, status, reason]
+      - type: related
+        title: 采购明细
+        relation: lines
+      - type: related
+        title: 采购订单
+        relation: orders
+      - type: approvals
+      - type: history
+  actions: [submit, to_order, close, cancel]

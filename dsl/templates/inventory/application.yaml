@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: inventory
+  title: 库存管理
+  titles:
+    en-US: Inventory
+  description: 进销存简版：物品、仓库、入库单与出库单；入库、出库确认后明细逐行过账并锁定，物品的入库、出库数量与当前库存自动汇总；领用出库需要审批；低于安全库存自动提醒并每日汇总
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: database
+  branding:
+    title: 库存管理
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQjU0NzA4IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTI0IDUgNDEgMTR2MjBMMjQgNDMgNyAzNFYxNHoiLz48cGF0aCBkPSJNNyAxNGwxNyA5IDE3LTlNMjQgMjN2MjBNMTUuNSA5LjVsMTcgOSIvPjwvc3ZnPg==
+    primaryColor: '#B54708'
+    navLayout: sidebar
+    home: item_table
+    density: comfortable
+    footer: 由仓储部维护；出入库以确认后的单据为准
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

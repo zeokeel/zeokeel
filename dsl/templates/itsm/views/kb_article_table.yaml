@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: kb_article_table
+  title: 知识库
+spec:
+  object: kb_article
+  type: table
+  table:
+    columns: [code, title, topic, keywords, published, ticket_count, updated_at]
+    quickFilters: [topic, published]
+  sort:
+    - {field: updated_at, dir: desc}

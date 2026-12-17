@@ -1,0 +1,766 @@
+package platform
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/zeokeel/zeokeel/internal/contract"
+	"github.com/zeokeel/zeokeel/internal/store"
+)
+
+// 多模型（第 21.15 节，ADR-279、ADR-280）：员工不选模型，平台按用途自动选用。
+// 默认模型仍是 assistant.* 设置（存储与写法不变）；其他模型存 platform.ai_model（迁移 0029）。
+// 能力仅界面、仅平台管理员（authz.go 未登记 = platform_admin）。
+
+//go:embed ai_model.sql
+var aiModelSQLText string
+
+var aiModelSQL = parseNamedSQL(aiModelSQLText)
+
+func aiModelQ(name string) string { return namedQ(aiModelSQL, "ai_model.sql", name) }
+
+// 多模型相关的设置键（settings.update 只读，经 platform.ai_model.* 修改）。
+const (
+	SettingAIModelKey    = "assistant.model_key"    // 默认模型的 key（缺省 default）
+	SettingAIModelTitle  = "assistant.model_title"  // 默认模型的名称（缺省空 = 显示模型名）
+	SettingAIModelRoutes = "assistant.model_routes" // {用途: 模型 key}
+	SettingAILightAuto   = "assistant.light_auto"   // 轻任务自动用最便宜的已定价模型
+	// SettingAssistantVision 是默认模型的 "支持读图" 开关（布尔；未设置 = 推断，ADR-430）。
+	SettingAssistantVision = "assistant.supports_vision"
+
+	settingAssistantAPIKey = "assistant.api_key"
+	// aiModelSecretPurpose 与 assistant.api_key 的加密用途相同（secretSettings），密文可在默认模型与 ai_model 之间原样搬移。
+	aiModelSecretPurpose = "assistant"
+	defaultAIModelKey    = "default"
+	maxAIModels          = 20
+	maxAIModelTitle      = 40
+	aiModelDefaultOutput = 16000 // 与 assistant.DefaultMaxOutputTokens 一致
+)
+
+// AIModelPurposes 是可按用途指定模型的用途（顺序即界面顺序）。
+var AIModelPurposes = []string{"personal", "data", "build", "routine", "light"}
+
+// AIModelConfig 是一个模型的接入配置；KeyCipher 为密文（不出平台，由 cmd 解密后调用模型）。
+type AIModelConfig struct {
+	Key             string
+	Title           string
+	Provider        string
+	BaseURL         string
+	KeyCipher       string
+	Model           string
+	MaxOutputTokens *int
+	IsDefault       bool
+	// Vision 是 "支持读图" 开关（ADR-430）：nil = 按协议与型号推断。
+	Vision *bool
+}
+
+// SupportsVision 返回生效的 "支持读图"：显式开关优先，否则按协议与型号推断。
+func (m *AIModelConfig) SupportsVision() bool {
+	if m == nil {
+		return false
+	}
+	if m.Vision != nil {
+		return *m.Vision
+	}
+	return InferAIModelVision(m.Provider, m.Model)
+}
+
+// aiModelVisionHints 是 OpenAI 兼容协议下视为支持读图的模型名片段（小写，第 21.15 节；前端 inferModelVision 同一清单）。
+var aiModelVisionHints = []string{"gpt-4o", "gpt-4.1", "gpt-4-turbo", "gpt-5", "vision", "-vl", "qvq", "omni", "gemini", "claude",
+	"glm-4v", "glm-4.1v", "glm-4.5v", "llava", "pixtral", "internvl", "minicpm-v", "kimi-vl", "step-1v", "doubao-seed", "llama-4",
+	"mistral-medium", "mistral-small-3"}
+
+// aiModelOSeriesRe 匹配 o1 / o3 / o4 系列（名称或 / 之后以它们开头，其后为结尾或 -）。
+var aiModelOSeriesRe = regexp.MustCompile(`(^|/)o[134](-|$)`)
+
+// InferAIModelVision 按协议与型号推断模型是否支持读图（ADR-430）：Anthropic 一律支持；OpenAI 兼容按模型名判断。
+func InferAIModelVision(provider, model string) bool {
+	switch provider {
+	case "anthropic":
+		return true
+	case "openai_compatible":
+		m := strings.ToLower(strings.TrimSpace(model))
+		if m == "" {
+			return false
+		}
+		for _, h := range aiModelVisionHints {
+			if strings.Contains(m, h) {
+				return true
+			}
+		}
+		return aiModelOSeriesRe.MatchString(m)
+	}
+	return false
+}
+
+func scanAIModel(row pgx.Row) (*AIModelConfig, error) {
+	var m AIModelConfig
+	if err := row.Scan(&m.Key, &m.Title, &m.Provider, &m.BaseURL, &m.KeyCipher, &m.Model, &m.MaxOutputTokens, &m.Vision); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func listAIModelsTx(ctx context.Context, tx pgx.Tx) ([]*AIModelConfig, error) {
+	rows, err := tx.Query(ctx, aiModelQ("list"))
+	if err != nil {
+		return nil, fmt.Errorf("读取模型列表: %w", err)
+	}
+	defer rows.Close()
+	var out []*AIModelConfig
+	for rows.Next() {
+		m, err := scanAIModel(rows)
+		if err != nil {
+			return nil, fmt.Errorf("读取模型列表: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func getAIModelTx(ctx context.Context, tx pgx.Tx, key string, forUpdate bool) (*AIModelConfig, error) {
+	q := "get"
+	if forUpdate {
+		q = "get_for_update"
+	}
+	m, err := scanAIModel(tx.QueryRow(ctx, aiModelQ(q), key))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("读取模型 %s: %w", key, err)
+	}
+	return m, nil
+}
+
+// settingStr 读取字符串设置；不存在时返回空串。
+func settingStr(ctx context.Context, tx pgx.Tx, key string) (string, error) {
+	v, err := store.GetSettingString(ctx, tx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	return v, err
+}
+
+// defaultAIModelTx 读取默认模型（assistant.* 设置）；KeyCipher 为已保存的密文。
+func defaultAIModelTx(ctx context.Context, tx pgx.Tx) (*AIModelConfig, error) {
+	m := &AIModelConfig{IsDefault: true}
+	for key, dst := range map[string]*string{settingAssistantProvider: &m.Provider, settingAssistantBaseURL: &m.BaseURL,
+		settingAssistantModel: &m.Model, settingAssistantAPIKey: &m.KeyCipher, SettingAIModelKey: &m.Key, SettingAIModelTitle: &m.Title} {
+		v, err := settingStr(ctx, tx, key)
+		if err != nil {
+			return nil, err
+		}
+		*dst = v
+	}
+	if m.Key == "" {
+		m.Key = defaultAIModelKey
+	}
+	raw, err := store.GetSetting(ctx, tx, settingAssistantOutput)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		var n int
+		if json.Unmarshal(raw, &n) == nil {
+			m.MaxOutputTokens = &n
+		}
+	}
+	raw, err = store.GetSetting(ctx, tx, SettingAssistantVision)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		var v bool
+		if json.Unmarshal(raw, &v) == nil {
+			m.Vision = &v
+		}
+	}
+	return m, nil
+}
+
+func aiModelRoutesTx(ctx context.Context, tx pgx.Tx) (map[string]string, bool, error) {
+	routes := map[string]string{}
+	raw, err := store.GetSetting(ctx, tx, SettingAIModelRoutes)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, false, err
+	default:
+		if err := json.Unmarshal(raw, &routes); err != nil {
+			return nil, false, fmt.Errorf("解析设置 %s: %w", SettingAIModelRoutes, err)
+		}
+	}
+	lightAuto := false
+	raw, err = store.GetSetting(ctx, tx, SettingAILightAuto)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, false, err
+	default:
+		_ = json.Unmarshal(raw, &lightAuto)
+	}
+	return routes, lightAuto, nil
+}
+
+// pricedModelsTx 返回给定模型名中当前有生效价目的及其输入 + 输出单价（micros / 百万 token）。
+func pricedModelsTx(ctx context.Context, tx pgx.Tx, models []string, now time.Time) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(models) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, aiModelQ("priced_models"), models, now)
+	if err != nil {
+		return nil, fmt.Errorf("读取模型价目: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, sum string
+		if err := rows.Scan(&id, &sum); err != nil {
+			return nil, err
+		}
+		v, err := parseBillingRate(sum)
+		if err != nil {
+			return nil, fmt.Errorf("解析价目 %s: %w", id, err)
+		}
+		out[id] = v
+	}
+	return out, rows.Err()
+}
+
+// ResolveAIModelTx 解析本次模型调用使用的模型：modelKey 非空时按 key（测试连接）；否则按用途。
+// 返回 nil 表示使用默认模型（assistant.*）；指向已删除模型的用途回落到默认模型。
+func ResolveAIModelTx(ctx context.Context, tx pgx.Tx, purpose, modelKey string, now time.Time) (*AIModelConfig, error) {
+	defKey, err := settingStr(ctx, tx, SettingAIModelKey)
+	if err != nil {
+		return nil, err
+	}
+	if defKey == "" {
+		defKey = defaultAIModelKey
+	}
+	if modelKey != "" {
+		if modelKey == defKey {
+			return nil, nil
+		}
+		m, err := getAIModelTx(ctx, tx, modelKey, false)
+		if err != nil {
+			return nil, err
+		}
+		if m == nil {
+			return nil, contract.Errorf(contract.CodeNotFound, "模型 %s 不存在或已删除", modelKey)
+		}
+		return m, nil
+	}
+	if purpose == "" {
+		return nil, nil
+	}
+	routes, lightAuto, err := aiModelRoutesTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if key := routes[purpose]; key != "" {
+		if key == defKey {
+			return nil, nil
+		}
+		return getAIModelTx(ctx, tx, key, false) // 已删除 → nil（默认模型）
+	}
+	if purpose != "light" || !lightAuto {
+		return nil, nil
+	}
+	return cheapestAIModelTx(ctx, tx, now)
+}
+
+// cheapestAIModelTx 在默认模型与全部 ai_model 中选当前价目最低者（并列取默认模型、再按 key）；都没有价目时用默认模型。
+func cheapestAIModelTx(ctx context.Context, tx pgx.Tx, now time.Time) (*AIModelConfig, error) {
+	def, err := defaultAIModelTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	extras, err := listAIModelsTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	names := []string{def.Model}
+	for _, m := range extras {
+		names = append(names, m.Model)
+	}
+	prices, err := pricedModelsTx(ctx, tx, names, now)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(extras, func(i, j int) bool { return extras[i].Key < extras[j].Key })
+	var best *AIModelConfig
+	bestPrice, ok := prices[def.Model]
+	found := ok && def.Model != ""
+	for _, m := range extras {
+		p, ok := prices[m.Model]
+		if !ok {
+			continue
+		}
+		if !found || p < bestPrice {
+			best, bestPrice, found = m, p, true
+		}
+	}
+	return best, nil
+}
+
+// aiModelsInUseTx 返回在用的模型名（去重、保序）：默认模型 + 被用途指定且仍存在的模型（计费前置检查，ADR-280）。
+func aiModelsInUseTx(ctx context.Context, tx pgx.Tx, defaultModel string) ([]string, error) {
+	var out []string
+	add := func(m string) {
+		if m != "" && !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	add(defaultModel)
+	routes, _, err := aiModelRoutesTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range AIModelPurposes {
+		if k := routes[p]; k != "" {
+			m, err := getAIModelTx(ctx, tx, k, false)
+			if err != nil {
+				return nil, err
+			}
+			if m != nil {
+				add(m.Model)
+			}
+		}
+	}
+	return out, nil
+}
+
+// ---------- 能力 ----------
+
+const aiModelViewSchema = `{"type":"object","properties":{"key":{"type":"string"},"title":{"type":"string"},` +
+	`"provider":{"type":"string"},"baseUrl":{"type":"string"},"model":{"type":"string"},"maxOutputTokens":{"type":["integer","null"]},` +
+	`"apiKeySet":{"type":"boolean"},"isDefault":{"type":"boolean"},"configured":{"type":"boolean"},"priced":{"type":"boolean"},` +
+	`"vision":{"type":"boolean","description":"是否支持读图（生效值，ADR-430）"},"visionAuto":{"type":"boolean","description":"是否为按协议与型号推断的值"},` +
+	`"usedFor":{"type":"array","items":{"type":"string"}}},"required":["key","provider","model","isDefault"]}`
+
+func (s *Service) aiModelSpecs() []contract.CapabilitySpec {
+	purposeEnum := `{"type":"string","enum":["` + strings.Join(AIModelPurposes, `","`) + `"]}`
+	keyS := `{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$"}`
+	listOut := outSchema(prop("models", `{"type":"array","items":`+aiModelViewSchema+`}`)+","+
+		prop("routes", `{"type":"object","additionalProperties":{"type":"string"}}`)+","+
+		prop("lightAuto", `{"type":"boolean"}`)+","+prop("purposes", `{"type":"array","items":`+purposeEnum+`}`),
+		"models", "routes", "lightAuto", "purposes")
+	list := querySpec("platform.ai_model.list", "AI 模型列表",
+		"列出默认模型（assistant.* 设置）与其他模型：名称、提供方、地址、模型名、是否已设置密钥（不含密钥）、当前是否有生效价目、被哪些用途使用；以及按用途的指定与轻任务自动选择开关。",
+		"", listOut, s.aiModelList, ex("列出模型", `{}`, ""))
+	uiOnly(&list)
+
+	saveIn := prop("key", keyS) + "," + prop("title", `{"type":"string","maxLength":40}`) + "," +
+		prop("provider", `{"type":"string","enum":["openai_compatible","anthropic"]}`) + "," +
+		prop("baseUrl", `{"type":"string","maxLength":500}`) + "," + prop("model", `{"type":"string","maxLength":200}`) + "," +
+		prop("maxOutputTokens", `{"type":["integer","null"],"minimum":1024,"maximum":131072}`) + "," +
+		prop("apiKey", `{"type":"string","minLength":1,"maxLength":4096}`) + "," +
+		prop("vision", `{"type":["boolean","null"],"description":"支持读图（ADR-430）：省略 = 新增时按协议与型号推断、修改时不变；null = 恢复推断"}`)
+	save := mutationSpec("platform.ai_model.save", "保存 AI 模型",
+		"新增（不给 key）或修改（给 key）一个非默认模型；新增时 apiKey 必填，修改时省略 apiKey 保留原密钥。密钥加密保存、永不回显。默认模型请用 platform.settings.update 修改 assistant.*。",
+		contract.RiskMedium, false, saveIn, aiModelViewSchema, []string{"provider", "baseUrl", "model"}, s.aiModelSave,
+		ex("新增一个便宜的模型", `{"title":"快速","provider":"openai_compatible","baseUrl":"https://llm.example.com/v1","model":"qwen-turbo","apiKey":"sk-..."}`, ""))
+	save.SecretInput = []string{"apiKey"}
+	uiOnly(&save)
+
+	del := mutationSpec("platform.ai_model.delete", "删除 AI 模型",
+		"删除一个非默认模型，并清除指向它的用途指定（这些用途改用默认模型）。默认模型不能删除。",
+		contract.RiskMedium, true, prop("key", keyS), outSchema(prop("key", `{"type":"string"}`), "key"), []string{"key"}, s.aiModelDelete,
+		ex("删除模型", `{"key":"m0a1b2c3e"}`, ""))
+	uiOnly(&del)
+
+	setDef := mutationSpec("platform.ai_model.set_default", "设为默认模型",
+		"把一个模型设为默认：与当前默认模型交换（各自的接入配置与密钥原样搬移，按用途的指定不变）。",
+		contract.RiskMedium, false, prop("key", keyS), outSchema(prop("key", `{"type":"string"}`), "key"), []string{"key"}, s.aiModelSetDefault,
+		ex("设为默认", `{"key":"m0a1b2c3d"}`, ""))
+	uiOnly(&setDef)
+
+	routes := mutationSpec("platform.ai_model.routes.set", "按用途选用模型",
+		"设置各用途使用的模型（routes 整体替换；值为空串或省略的用途使用默认模型），以及轻任务是否自动用最便宜的已定价模型（lightAuto）。",
+		contract.RiskMedium, false,
+		prop("routes", `{"type":"object","propertyNames":`+purposeEnum+`,"additionalProperties":{"type":"string","maxLength":32}}`)+","+
+			prop("lightAuto", `{"type":"boolean"}`),
+		listOut, []string{"routes"}, s.aiModelRoutesSet,
+		ex("定时任务用便宜的模型", `{"routes":{"routine":"m0a1b2c3d"},"lightAuto":true}`, ""))
+	uiOnly(&routes)
+	return []contract.CapabilitySpec{list, save, del, setDef, routes}
+}
+
+// aiModelListTx 组装列表输出。
+func aiModelListTx(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]any, error) {
+	def, err := defaultAIModelTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	extras, err := listAIModelsTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	routes, lightAuto, err := aiModelRoutesTx(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	all := append([]*AIModelConfig{def}, extras...)
+	names := make([]string, 0, len(all))
+	exists := map[string]bool{}
+	for _, m := range all {
+		names = append(names, m.Model)
+		exists[m.Key] = true
+	}
+	prices, err := pricedModelsTx(ctx, tx, names, now)
+	if err != nil {
+		return nil, err
+	}
+	// 每个用途实际使用的模型 key（指向已删除模型的用途 = 默认模型）
+	effective := map[string]string{}
+	cleanRoutes := map[string]string{}
+	for _, p := range AIModelPurposes {
+		k := routes[p]
+		if k != "" && exists[k] {
+			effective[p] = k
+			cleanRoutes[p] = k
+			continue
+		}
+		if p == "light" && lightAuto {
+			effective[p] = "" // 自动选择，不归属任何一行
+			continue
+		}
+		effective[p] = def.Key
+	}
+	models := make([]map[string]any, 0, len(all))
+	for _, m := range all {
+		used := []string{}
+		for _, p := range AIModelPurposes {
+			if effective[p] == m.Key {
+				used = append(used, p)
+			}
+		}
+		_, priced := prices[m.Model]
+		v := map[string]any{"key": m.Key, "title": m.Title, "provider": m.Provider, "baseUrl": m.BaseURL, "model": m.Model,
+			"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
+			"configured": m.Provider != "" && m.BaseURL != "" && m.KeyCipher != "" && (m.Model != "" || m.Provider == "anthropic"),
+			"priced":     priced && m.Model != "", "usedFor": used, "vision": m.SupportsVision(), "visionAuto": m.Vision == nil}
+		models = append(models, v)
+	}
+	return map[string]any{"models": models, "routes": cleanRoutes, "lightAuto": lightAuto, "purposes": AIModelPurposes}, nil
+}
+
+func (s *Service) aiModelList(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+	var out map[string]any
+	err := s.read(ctx, c, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = aiModelListTx(ctx, tx, s.d.Now())
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &contract.Result{Value: out, Text: fmt.Sprintf("共 %d 个模型", len(out["models"].([]map[string]any)))}, nil
+}
+
+func aiModelView(m *AIModelConfig) map[string]any {
+	return map[string]any{"key": m.Key, "title": m.Title, "provider": m.Provider, "baseUrl": m.BaseURL, "model": m.Model,
+		"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
+		"vision": m.SupportsVision(), "visionAuto": m.Vision == nil}
+}
+
+func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+	var in struct {
+		Key             string `json:"key"`
+		Title           string `json:"title"`
+		Provider        string `json:"provider"`
+		BaseURL         string `json:"baseUrl"`
+		Model           string `json:"model"`
+		MaxOutputTokens *int   `json:"maxOutputTokens"`
+		APIKey          string `json:"apiKey"`
+		// Vision：省略（len = 0）= 新增推断 / 修改不变；null = 恢复推断；布尔 = 显式开关（ADR-430）。
+		Vision json.RawMessage `json:"vision"`
+	}
+	if err := decodeArgs(c, &in); err != nil {
+		return nil, err
+	}
+	visionGiven, vision, verr := parseOptionalBool(in.Vision)
+	if verr != nil {
+		return nil, validation("vision", reasonInvalid, "支持读图必须是是 / 否")
+	}
+	in.Title, in.BaseURL, in.Model, in.APIKey = strings.TrimSpace(in.Title), strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model), strings.TrimSpace(in.APIKey)
+	for field, kv := range map[string][2]any{"provider": {settingAssistantProvider, in.Provider}, "baseUrl": {settingAssistantBaseURL, in.BaseURL},
+		"model": {settingAssistantModel, in.Model}} {
+		if _, msg := validateAssistantSetting(kv[0].(string), kv[1]); msg != "" {
+			return nil, validation(field, reasonInvalid, msg)
+		}
+	}
+	if len([]rune(in.Title)) > maxAIModelTitle {
+		return nil, validation("title", reasonInvalid, "名称最长 40 个字")
+	}
+	if in.MaxOutputTokens != nil {
+		if _, msg := validateAssistantSetting(settingAssistantOutput, float64(*in.MaxOutputTokens)); msg != "" {
+			return nil, validation("maxOutputTokens", reasonInvalid, msg)
+		}
+	}
+	if in.Key == "" && in.APIKey == "" {
+		return nil, validation("apiKey", reasonRequired, "新增模型需要填写 API Key")
+	}
+	var cipher string
+	if in.APIKey != "" {
+		if s.d.EncryptSecret == nil {
+			return nil, contract.Errorf(contract.CodeUnavailable, "密钥加密服务未启用")
+		}
+		enc, err := s.d.EncryptSecret(aiModelSecretPurpose, in.APIKey)
+		if err != nil {
+			return nil, fmt.Errorf("加密模型 API Key: %w", err)
+		}
+		cipher = enc
+	}
+	auditArgs := map[string]any{"key": in.Key, "title": in.Title, "provider": in.Provider, "baseUrl": in.BaseURL, "model": in.Model,
+		"maxOutputTokens": in.MaxOutputTokens}
+	if visionGiven {
+		auditArgs["vision"] = vision
+	}
+	if cipher != "" {
+		auditArgs["apiKey"] = maskedValue
+	}
+	logArgs, _ := json.Marshal(auditArgs)
+	var view map[string]any
+	res, err := s.mutate(ctx, c, func(ctx context.Context, tx pgx.Tx) (*outcome, error) {
+		by, now := c.Principal.UserID, s.d.Now()
+		defKey, err := settingStr(ctx, tx, SettingAIModelKey)
+		if err != nil {
+			return nil, err
+		}
+		if defKey == "" {
+			defKey = defaultAIModelKey
+		}
+		key := in.Key
+		switch {
+		case key == defKey:
+			return nil, validation("key", reasonInvalid, "默认模型请在页面上方的默认模型设置中修改")
+		case key == "":
+			var n int
+			if err := tx.QueryRow(ctx, aiModelQ("count")).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n >= maxAIModels {
+				return nil, validation("key", reasonInvalid, fmt.Sprintf("最多添加 %d 个模型", maxAIModels))
+			}
+			id := strings.ReplaceAll(s.d.NewID().String(), "-", "")
+			key = "m" + id[len(id)-8:]
+			if _, err := tx.Exec(ctx, aiModelQ("insert"), key, in.Title, in.Provider, in.BaseURL, cipher, in.Model, in.MaxOutputTokens, by, now, vision); err != nil {
+				return nil, fmt.Errorf("新增模型: %w", err)
+			}
+		default:
+			old, err := getAIModelTx(ctx, tx, key, true)
+			if err != nil {
+				return nil, err
+			}
+			if old == nil {
+				return nil, contract.Errorf(contract.CodeNotFound, "模型 %s 不存在或已删除", key)
+			}
+			if _, err := tx.Exec(ctx, aiModelQ("update"), key, in.Title, in.Provider, in.BaseURL, cipher, in.Model, in.MaxOutputTokens, by, now,
+				visionGiven, vision); err != nil {
+				return nil, fmt.Errorf("修改模型: %w", err)
+			}
+		}
+		m, err := getAIModelTx(ctx, tx, key, false)
+		if err != nil {
+			return nil, err
+		}
+		view = aiModelView(m)
+		sum := map[string]any{"key": key, "model": in.Model}
+		return &outcome{Value: view, Ident: sum, Summary: sum, AuditArgs: logArgs}, nil
+	})
+	if err != nil || res != nil {
+		return res, err
+	}
+	return result(view), nil
+}
+
+func (s *Service) aiModelDelete(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+	var in struct {
+		Key string `json:"key"`
+	}
+	if err := decodeArgs(c, &in); err != nil {
+		return nil, err
+	}
+	return s.mutate(ctx, c, func(ctx context.Context, tx pgx.Tx) (*outcome, error) {
+		m, err := getAIModelTx(ctx, tx, in.Key, true)
+		if err != nil {
+			return nil, err
+		}
+		if m == nil {
+			defKey, err := settingStr(ctx, tx, SettingAIModelKey)
+			if err != nil {
+				return nil, err
+			}
+			if in.Key == defKey || (defKey == "" && in.Key == defaultAIModelKey) {
+				return nil, validation("key", reasonInvalid, "默认模型不能删除；请先把其他模型设为默认")
+			}
+			return nil, contract.Errorf(contract.CodeNotFound, "模型 %s 不存在或已删除", in.Key)
+		}
+		if _, err := tx.Exec(ctx, aiModelQ("delete"), in.Key); err != nil {
+			return nil, fmt.Errorf("删除模型: %w", err)
+		}
+		routes, _, err := aiModelRoutesTx(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		changed := false
+		for p, k := range routes {
+			if k == in.Key {
+				delete(routes, p)
+				changed = true
+			}
+		}
+		if changed {
+			if err := store.PutSetting(ctx, tx, SettingAIModelRoutes, routes, c.Principal.UserID.String(), s.d.Now()); err != nil {
+				return nil, err
+			}
+		}
+		out := map[string]any{"key": in.Key}
+		return &outcome{Value: out, Summary: map[string]any{"key": in.Key, "model": m.Model}}, nil
+	})
+}
+
+func (s *Service) aiModelSetDefault(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+	var in struct {
+		Key string `json:"key"`
+	}
+	if err := decodeArgs(c, &in); err != nil {
+		return nil, err
+	}
+	return s.mutate(ctx, c, func(ctx context.Context, tx pgx.Tx) (*outcome, error) {
+		// 与 settings.update 写 assistant.* 串行化，避免交换过程中被并发修改。
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('platform.ai_model:default'))`); err != nil {
+			return nil, err
+		}
+		next, err := getAIModelTx(ctx, tx, in.Key, true)
+		if err != nil {
+			return nil, err
+		}
+		if next == nil {
+			return nil, contract.Errorf(contract.CodeNotFound, "模型 %s 不存在或已删除（或已是默认模型）", in.Key)
+		}
+		cur, err := defaultAIModelTx(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		by, now := c.Principal.UserID, s.d.Now()
+		if _, err := tx.Exec(ctx, aiModelQ("delete"), next.Key); err != nil {
+			return nil, fmt.Errorf("交换默认模型: %w", err)
+		}
+		// 当前默认模型完整时写成一行（密文原样搬移，不解密）；不完整（从未配置）时直接被替换。
+		if cur.Provider != "" && cur.BaseURL != "" && cur.KeyCipher != "" && cur.Model != "" {
+			if _, err := tx.Exec(ctx, aiModelQ("insert"), cur.Key, cur.Title, cur.Provider, cur.BaseURL, cur.KeyCipher, cur.Model,
+				cur.MaxOutputTokens, by, now, cur.Vision); err != nil {
+				return nil, fmt.Errorf("保存原默认模型: %w", err)
+			}
+		}
+		out := aiModelDefaultOutput
+		if next.MaxOutputTokens != nil {
+			out = *next.MaxOutputTokens
+		}
+		for key, v := range map[string]any{settingAssistantProvider: next.Provider, settingAssistantBaseURL: next.BaseURL,
+			settingAssistantModel: next.Model, settingAssistantAPIKey: next.KeyCipher, settingAssistantOutput: out,
+			SettingAIModelKey: next.Key, SettingAIModelTitle: next.Title} {
+			if err := store.PutSetting(ctx, tx, key, v, by.String(), now); err != nil {
+				return nil, fmt.Errorf("写入默认模型设置 %s: %w", key, err)
+			}
+		}
+		// "支持读图" 随模型移动（ADR-430）：推断值（NULL）对应删除设置。
+		if next.Vision != nil {
+			if err := store.PutSetting(ctx, tx, SettingAssistantVision, *next.Vision, by.String(), now); err != nil {
+				return nil, fmt.Errorf("写入默认模型设置 %s: %w", SettingAssistantVision, err)
+			}
+		} else if _, err := tx.Exec(ctx, aiModelQ("delete_setting"), SettingAssistantVision); err != nil {
+			return nil, fmt.Errorf("清除默认模型设置 %s: %w", SettingAssistantVision, err)
+		}
+		res := map[string]any{"key": next.Key}
+		return &outcome{Value: res, Summary: map[string]any{"key": next.Key, "model": next.Model, "previous": cur.Model}}, nil
+	})
+}
+
+func (s *Service) aiModelRoutesSet(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+	var in struct {
+		Routes    map[string]string `json:"routes"`
+		LightAuto *bool             `json:"lightAuto"`
+	}
+	if err := decodeArgs(c, &in); err != nil {
+		return nil, err
+	}
+	for p := range in.Routes {
+		if !slices.Contains(AIModelPurposes, p) {
+			return nil, validation("routes", reasonInvalid, "未知用途 "+p)
+		}
+	}
+	var view map[string]any
+	res, err := s.mutate(ctx, c, func(ctx context.Context, tx pgx.Tx) (*outcome, error) {
+		def, err := defaultAIModelTx(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		clean := map[string]string{}
+		for p, k := range in.Routes {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			if k != def.Key {
+				m, err := getAIModelTx(ctx, tx, k, false)
+				if err != nil {
+					return nil, err
+				}
+				if m == nil {
+					return nil, validation("routes", reasonNotFound, fmt.Sprintf("用途 %s 指定的模型不存在", p))
+				}
+			}
+			clean[p] = k
+		}
+		by, now := c.Principal.UserID.String(), s.d.Now()
+		if err := store.PutSetting(ctx, tx, SettingAIModelRoutes, clean, by, now); err != nil {
+			return nil, err
+		}
+		if in.LightAuto != nil {
+			if err := store.PutSetting(ctx, tx, SettingAILightAuto, *in.LightAuto, by, now); err != nil {
+				return nil, err
+			}
+		}
+		if view, err = aiModelListTx(ctx, tx, now); err != nil {
+			return nil, err
+		}
+		sum := map[string]any{"routes": clean, "lightAuto": view["lightAuto"]}
+		return &outcome{Value: view, Ident: sum, Summary: sum}, nil
+	})
+	if err != nil || res != nil {
+		return res, err
+	}
+	return result(view), nil
+}
+
+// parseOptionalBool 解析可省略、可为 null 的布尔：省略 → given=false；null → (true, nil)；布尔 → (true, &v)。
+func parseOptionalBool(raw json.RawMessage) (given bool, v *bool, err error) {
+	t := strings.TrimSpace(string(raw))
+	if t == "" {
+		return false, nil, nil
+	}
+	if t == "null" {
+		return true, nil, nil
+	}
+	var b bool
+	if err := json.Unmarshal(raw, &b); err != nil {
+		return false, nil, err
+	}
+	return true, &b, nil
+}

@@ -1,0 +1,14 @@
+迁移计划（应用 crm）
+风险：中（medium）
+
+变更：
+  1. [中] 字段 customer.close_date 类型变更 date → timestamptz
+
+步骤：
+  [switch（切换并发布），事务 1]
+    #1 alter_type customer
+      ALTER TABLE "app_crm"."customer" ALTER COLUMN "close_date" TYPE timestamptz USING ("close_date"::timestamp AT TIME ZONE 'Asia/Shanghai')
+    #2 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 类型变更会重写表，与 REPACK 一样不是 MVCC 安全的：重写提交前开始的长事务（如 BI 工具的可重复读事务）在提交后读取该表会看到空表

@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: customer
+  title: 客户
+spec:
+  titleField: name
+  schema:
+    type: object
+    required: [name]
+    properties:
+      name: {type: string, title: 客户名称, maxLength: 200}
+      level:
+        type: string
+        title: 客户等级
+        oneOf:
+          - {const: a, title: A}
+          - {const: b, title: B}
+      discount: {type: number, title: 折扣}
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - {name: submit, title: 提交, from: [draft], to: submitted}
+---
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales
+spec:
+  permissions:
+    - objects: [customer]
+      actions: [read]

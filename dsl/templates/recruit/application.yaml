@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: recruit
+  title: 招聘与入职
+  titles:
+    en-US: Recruiting & Onboarding
+  description: 从招聘需求到新员工入职：部门提出招聘需求并审批；人事管理候选人管道与面试安排；Offer 单独审批；录用后自动生成入职任务清单并逐项办理
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: user-add
+  branding:
+    title: 招聘管理
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQzIyNTVDIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMjAiIGN5PSIxNiIgcj0iNyIvPjxwYXRoIGQ9Ik02IDQxYTE0IDE0IDAgMCAxIDI4IDBNMzggMTh2MTJNMzIgMjRoMTIiLz48L3N2Zz4=
+    primaryColor: '#C2255C'
+    navLayout: top
+    home: candidate_pipeline
+    density: comfortable
+    footer: 由人力资源部维护；候选人信息请勿外传
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

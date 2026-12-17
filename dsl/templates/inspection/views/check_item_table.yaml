@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: check_item_table
+  title: 检查项
+spec:
+  object: check_item
+  type: table
+  table:
+    columns: [plan, seq, name, standard, method, lower_limit, upper_limit, unit, key_item, fail_count]
+    quickFilters: [plan, key_item]
+  sort:
+    - {field: seq, dir: asc}

@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_task_assigned
+  title: 任务分派通知
+  description: 新建任务指定了负责人时通知负责人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: project
+    name: notify-task-assigned
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: project/task
+  do:
+    - notify:
+        if: ${ has(event.data.record.assignee) && event.data.record.assignee != event.data.record.created_by }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.assignee] }
+            title: ${ "新任务：" + event.data.record.title }
+            body: '${ has(event.data.record.due_date) ? "截止日期 " + string(event.data.record.due_date) : "未设置截止日期" }'
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: task
+              id: ${ event.data.record.id }

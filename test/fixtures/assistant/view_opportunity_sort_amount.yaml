@@ -1,0 +1,37 @@
+name: view_opportunity_sort_amount
+category: view
+request: 商机列表按金额从大到小排序
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: View
+    name: opportunity_table
+    path: spec.sort[0].field
+    equals: amount
+  - type: path
+    kind: View
+    name: opportunity_table
+    path: spec.sort[0].dir
+    equals: desc
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: View
+    metadata:
+      name: opportunity_table
+      title: 商机列表
+    spec:
+      object: opportunity
+      type: table
+      table:
+        columns:
+        - name
+        - customer
+        - stage
+        - amount
+        pageSize: 50
+      sort:
+      - field: amount
+        dir: desc

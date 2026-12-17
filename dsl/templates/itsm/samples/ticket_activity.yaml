@@ -1,0 +1,81 @@
+# 示例数据（第 14.8.1 节）：ticket_activity
+- ticket: '@tk1'
+  kind: remote
+  summary: 远程查看蓝屏日志
+  detail: 发现显卡驱动版本过旧，已回滚驱动
+  occurred_at: $now-1h
+  spent_minutes: 30
+- ticket: '@tk1'
+  kind: note
+  summary: 用户反馈已恢复
+  occurred_at: $now-2d
+  spent_minutes: 0
+- ticket: '@tk2'
+  kind: onsite
+  summary: 现场清除打印队列
+  detail: 取消脱机模式并重启打印服务
+  occurred_at: $now-3h
+  spent_minutes: 20
+- ticket: '@tk3'
+  kind: note
+  summary: 已从库存领出 2 台笔记本
+  occurred_at: $now-4d
+  spent_minutes: 10
+- ticket: '@tk3'
+  kind: onsite
+  summary: 安装系统与常用软件
+  detail: 安装办公软件、杀毒与 VPN 客户端
+  occurred_at: $now-5h
+  spent_minutes: 120
+- ticket: '@tk5'
+  kind: phone
+  summary: 电话确认登录环境
+  detail: 用户同时在两台电脑登录，已说明
+  occurred_at: $now-1d
+  spent_minutes: 10
+- ticket: '@tk7'
+  kind: onsite
+  summary: 检查楼层无线控制器
+  detail: AP 供电交换机故障，已更换备用交换机
+  occurred_at: $now-7h
+  spent_minutes: 90
+- ticket: '@tk7'
+  kind: escalate
+  summary: 升级网络供应商
+  detail: 联系供应商排查交换机硬件
+  occurred_at: $now-3d
+  spent_minutes: 15
+- ticket: '@tk8'
+  kind: remote
+  summary: 重新绑定动态口令
+  occurred_at: $now-9h
+  spent_minutes: 20
+- ticket: '@tk10'
+  kind: phone
+  summary: 核实身份后解锁账号
+  occurred_at: $now-5d
+  spent_minutes: 5
+- ticket: '@tk12'
+  kind: onsite
+  summary: 更换 HDMI 线
+  detail: 原线缆接口损坏，已更换并测试
+  occurred_at: $now-11h
+  spent_minutes: 15
+- ticket: '@tk13'
+  kind: remote
+  summary: 清理启动项与临时文件
+  detail: 释放磁盘空间 30GB
+  occurred_at: $now-2d
+  spent_minutes: 40
+- ticket: '@tk15'
+  kind: remote
+  summary: 修复邮箱账户配置
+  detail: 重建 OST 文件后恢复收发
+  occurred_at: $now-13h
+  spent_minutes: 35
+- ticket: '@tk16'
+  kind: escalate
+  summary: 提交厂商技术支持
+  detail: 报表模板存在缺陷，等待厂商补丁
+  occurred_at: $now-4d
+  spent_minutes: 10

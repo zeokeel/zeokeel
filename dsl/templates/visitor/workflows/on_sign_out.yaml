@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: on_sign_out
+  title: 签离后结束来访
+  description: 签到记录签离后，预约自动转为已离开
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: on-sign-out
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: visitor/check_in
+          data:
+            transition: sign_out
+  do:
+    - loadVisit:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visit.get
+          args:
+            id: ${ event.data.record.visit }
+        export:
+          as: '${ {"visit": output} }'
+    - leave:
+        if: ${ context.visit.status == "arrived" }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visit.leave
+          args:
+            id: ${ context.visit.id }
+            row_version: ${ context.visit.row_version }

@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visit_request_table
+  title: 自助预约
+spec:
+  object: visit_request
+  type: table
+  table:
+    columns: [code, name, company, host_name, expected_at, purpose, people, status]
+    quickFilters: [status, purpose]
+  sort:
+    - {field: expected_at, dir: asc}
+  actions: [accept, decline]

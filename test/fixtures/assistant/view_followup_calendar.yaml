@@ -1,0 +1,25 @@
+name: view_followup_calendar
+category: view
+request: 跟进记录增加日历视图，按跟进时间显示
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: View
+    name: followup_calendar
+    path: spec.type
+    equals: calendar
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: View
+    metadata:
+      name: followup_calendar
+      title: 跟进日历
+    spec:
+      object: followup
+      type: calendar
+      calendar:
+        startField: followed_at
+        titleField: content

@@ -1,0 +1,101 @@
+# 示例数据（第 14.8.1 节）：opportunity
+- _id: opp1
+  name: 华东精密 MES 生产执行系统
+  customer: '@cus1'
+  contact: '@con1'
+  expected_amount: '80000.00'
+  expected_close_date: $today+84
+  probability: 0.8
+  source: exhibition
+  discount: 0.1
+- _id: opp2
+  name: 星河云 数据中台实施服务
+  customer: '@cus2'
+  contact: '@con2'
+  expected_amount: '150000.00'
+  expected_close_date: $today+48
+  probability: 0.4
+  source: website
+- _id: opp3
+  name: 瑞丰银行 云服务器年度订阅
+  customer: '@cus3'
+  contact: '@con3'
+  expected_amount: '36000.00'
+  expected_close_date: $today+41
+  probability: 0.2
+  source: existing
+- _id: opp4
+  name: 百佳超市 零售会员系统
+  customer: '@cus4'
+  contact: '@con4'
+  expected_amount: '60000.00'
+  expected_close_date: $today+48
+  probability: 0.8
+  source: exhibition
+  discount: 0.1
+- _id: opp5
+  name: 明德教育 在线课程平台
+  customer: '@cus5'
+  contact: '@con5'
+  expected_amount: '45000.00'
+  expected_close_date: $today+67
+  probability: 0.6
+  source: existing
+- _id: opp6
+  name: 康宁医疗 医疗设备管理系统
+  customer: '@cus6'
+  contact: '@con6'
+  expected_amount: '90000.00'
+  expected_close_date: $today+19
+  probability: 0.2
+  source: existing
+- _id: opp7
+  name: 城投智慧 智慧园区平台
+  customer: '@cus7'
+  contact: '@con7'
+  expected_amount: '300000.00'
+  expected_close_date: $today+63
+  probability: 0.4
+  source: exhibition
+  discount: 0.1
+- _id: opp8
+  name: 远航物流 运输管理系统
+  customer: '@cus8'
+  contact: '@con8'
+  expected_amount: '70000.00'
+  expected_close_date: $today+29
+  probability: 0.8
+  source: partner
+- _id: opp9
+  name: 新锐汽配 质量追溯系统
+  customer: '@cus9'
+  contact: '@con9'
+  expected_amount: '55000.00'
+  expected_close_date: $today+15
+  probability: 0.2
+  source: existing
+- _id: opp10
+  name: 蓝海电商 电商中台
+  customer: '@cus10'
+  contact: '@con10'
+  expected_amount: '120000.00'
+  expected_close_date: $today+83
+  probability: 0.6
+  source: exhibition
+  discount: 0.1
+- _id: opp11
+  name: 同创软件 协同办公套件
+  customer: '@cus11'
+  contact: '@con11'
+  expected_amount: '20000.00'
+  expected_close_date: $today+54
+  probability: 0.8
+  source: existing
+- _id: opp12
+  name: 嘉禾食品 食品安全追溯
+  customer: '@cus12'
+  contact: '@con12'
+  expected_amount: '40000.00'
+  expected_close_date: $today+68
+  probability: 0.2
+  source: referral

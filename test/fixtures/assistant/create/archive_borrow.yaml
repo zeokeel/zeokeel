@@ -1,0 +1,8 @@
+name: create_archive_borrow
+request: 档案借阅：员工借阅纸质档案需档案管理员审批，记录借出与归还，逾期未还提醒，查看档案借阅历史。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

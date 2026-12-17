@@ -1,0 +1,44 @@
+apiVersion: paas.example.com/v1
+kind: PrintTemplate
+metadata:
+  name: expense_claim_print
+  title: 费用报销单
+  titles:
+    en-US: Expense Claim Form
+  description: 粘贴发票后提交财务的纸质报销单：费用明细、大写金额、收款信息与审批签字栏
+spec:
+  object: expense_claim
+  mode: record
+  paper: {size: A4, orientation: landscape, margin: "12mm 14mm"}
+  lines: [lines]
+  css: |
+    .ec-info { width: 100%; margin: 6px 0 8px; }
+    .ec-info td { border: none; padding: 2px 0; }
+    .ec-lines th { white-space: nowrap; }
+    .ec-lines td.seq { width: 40px; text-align: center; }
+    .ec-cn { letter-spacing: 1px; }
+    .ec-pay td { background: #fafafa; }
+    .ec-paste { margin-top: 6px; font-size: 11px; color: #555; }
+  body: |
+    <div class="zk-header"><span class="zk-company">{{default "（请在平台设置中填写站点名称）" .company}}</span>{{if .record.code}}<span>{{barcode .record.code}}</span>{{end}}</div>
+    <h1>费用报销单</h1>
+    <table class="ec-info"><tr>
+      <td>单号：{{.record.code}}</td><td>申请日期：{{date .record.apply_date}}</td>
+      <td>报销人：{{.record.created_by.name}}</td><td>归属部门：{{.record.department.name}}</td>
+      <td>关联项目：{{default "—" .record.project}}</td><td>状态：{{label "status" .record.status}}</td>
+    </tr><tr><td colspan="6">报销事由：{{.record.title}}</td></tr></table>
+    <table class="ec-lines">
+      <thead><tr><th>序号</th><th>发生日期</th><th>费用类别</th><th>摘要</th><th>城市</th><th>发票号</th><th>税额（元）</th><th>金额（元）</th></tr></thead>
+      <tbody>
+      {{range $i, $l := .lines.lines}}<tr><td class="seq">{{seq $i}}</td><td>{{date $l.occurred_on}}</td><td>{{$l.category.title}}</td><td>{{$l.summary}}</td><td>{{$l.city}}</td><td>{{$l.invoice_no}}</td><td class="zk-num">{{money $l.tax_amount}}</td><td class="zk-num">{{money $l.amount}}</td></tr>
+      {{end}}</tbody>
+      <tfoot>
+        <tr class="zk-total"><td colspan="7">报销合计（小写）</td><td class="zk-num">¥{{money .record.total_amount}}</td></tr>
+        <tr class="zk-total"><td colspan="2">报销合计（大写）</td><td colspan="6" class="ec-cn">{{rmb .record.total_amount}}</td></tr>
+        <tr class="ec-pay"><td colspan="2">冲抵借款</td><td class="zk-num" colspan="2">¥{{money .record.advance_amount}}</td><td colspan="2">应付金额</td><td colspan="2" class="zk-num">¥{{money .record.payable}}（{{rmb .record.payable}}）</td></tr>
+        <tr class="ec-pay"><td colspan="2">收款人</td><td colspan="2">{{.record.payee_name}}</td><td>开户行</td><td>{{.record.payee_bank}}</td><td>账号</td><td>{{.record.payee_account}}</td></tr>
+      </tfoot>
+    </table>
+    <p class="ec-paste">附单据 {{with .lines.lines}}{{len .}}{{else}}0{{end}} 张；发票请按明细顺序粘贴在本单背面。</p>
+    <div class="zk-sign"><div>报销人：</div><div>部门负责人：</div><div>财务审核：</div><div>出纳：</div><div>领款人：</div></div>
+    <div class="zk-footer"><span>打印人：{{.user.name}}</span><span>打印时间：{{datetime .now}}</span></div>

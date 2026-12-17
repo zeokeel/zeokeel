@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: offer_approval
+  title: Offer 审批
+  description: 用人经理确认，人事审核薪资；月薪 3 万元以上由人事全员会签
+spec:
+  object: offer
+  steps:
+    - name: hiring_manager
+      title: 用人经理
+      assignees:
+        - role: hiring_manager
+      mode: any
+    - name: hr
+      title: 人事审核
+      assignees:
+        - role: hr
+      mode: any
+    - name: hr_all
+      title: 人事会签
+      when: "self.monthly_salary >= 30000.0"
+      assignees:
+        - role: hr
+      mode: all
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 2d
+    action: remind
+  lockRecord: true

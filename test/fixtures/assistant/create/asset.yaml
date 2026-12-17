@@ -1,0 +1,12 @@
+name: create_asset
+template: asset
+request: 固定资产管理：登记资产原值并按月计算净值，员工领用需审批，归还更新状态，保修到期前提醒，定期盘点。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: asset}
+    - {type: resource, kind: Object, name: asset_category}
+    - {type: resource, kind: Object, name: asset_assignment}
+    - {type: resource, kind: Object, name: stocktake}
+    - {type: approval, object: asset_assignment}
+    - {type: complete_app}

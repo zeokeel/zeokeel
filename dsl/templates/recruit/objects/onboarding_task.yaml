@@ -1,0 +1,95 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: onboarding_task
+  title: 入职任务
+  titles:
+    en-US: Onboarding Task
+  description: 新员工入职清单中的一项（签合同、开账号、备设备、入职培训等）；候选人确认入职时自动生成，完成情况汇总为候选人的入职进度
+spec:
+  titleField: title
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [candidate, title, category]
+    properties:
+      code:
+        type: string
+        title: 任务编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: RZ-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      candidate:
+        type: string
+        format: uuid
+        title: 新员工
+        x-zeokeel-ref:
+          object: candidate
+          onDelete: cascade
+      title:
+        type: string
+        title: 任务
+        minLength: 1
+        maxLength: 200
+      category:
+        type: string
+        title: 类别
+        oneOf:
+          - {const: contract, title: 劳动合同}
+          - {const: account, title: 账号与权限}
+          - {const: equipment, title: 办公设备}
+          - {const: training, title: 入职培训}
+          - {const: workspace, title: 工位与门禁}
+          - {const: other, title: 其他}
+      assignee:
+        type: string
+        format: uuid
+        title: 负责人
+        x-zeokeel-type: user
+      due_date:
+        type: string
+        format: date
+        title: 截止日期
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: todo, title: 待办}
+          - {const: done, title: 已完成}
+          - {const: skipped, title: 不适用}
+      done_on:
+        type: string
+        format: date
+        title: 完成日期
+      note:
+        type: string
+        title: 说明
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "!has(self.status) || self.status != 'skipped' || has(self.note)"
+        message: 标记为不适用时请填写说明
+        reason: FieldValueRequired
+        fieldPath: .note
+  stateMachine:
+    field: status
+    initial: todo
+    transitions:
+      - name: complete
+        title: 完成
+        from: [todo]
+        to: done
+        requiredFields: [done_on]
+      - name: skip
+        title: 不适用
+        from: [todo]
+        to: skipped
+        requiredFields: [note]
+      - name: reopen
+        title: 重新打开
+        from: [done, skipped]
+        to: todo
+  indexes:
+    - fields: [candidate, status]
+    - fields: [status, due_date]

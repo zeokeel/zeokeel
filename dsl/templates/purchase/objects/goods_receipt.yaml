@@ -1,0 +1,99 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: goods_receipt
+  title: 到货验收
+  titles:
+    en-US: Goods Receipt
+  description: 对采购订单的一次到货验收，由订单"登记到货"按未到货数量带出明细；验收金额由明细汇总，合格（含部分合格）的金额汇总为订单的已验收金额，全部明细到货时订单自动完成
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [purchase_order, received_on, result]
+    properties:
+      code:
+        type: string
+        title: 验收单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: GR-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      purchase_order:
+        type: string
+        format: uuid
+        title: 采购订单
+        x-zeokeel-ref:
+          object: purchase_order
+          onDelete: restrict
+      received_on:
+        type: string
+        format: date
+        title: 到货日期
+        default: $today
+      amount:
+        type: string
+        title: 验收金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: amount
+      result:
+        type: string
+        title: 验收结论
+        default: accepted
+        oneOf:
+          - {const: accepted, title: 全部合格}
+          - {const: partial, title: 部分合格}
+          - {const: rejected, title: 拒收}
+      inspector:
+        type: string
+        format: uuid
+        title: 验收人
+        x-zeokeel-type: user
+        default: $me
+      delivery_no:
+        type: string
+        title: 送货单号
+        maxLength: 64
+      files:
+        type: array
+        title: 验收单与发票
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 20MiB
+          maxCount: 10
+      remark:
+        type: string
+        title: 验收说明
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "self.received_on <= now"
+        message: 到货日期不能晚于今天
+        fieldPath: .received_on
+      - rule: "self.result == 'accepted' || (has(self.remark) && size(self.remark) > 0)"
+        message: 部分合格或拒收时请填写验收说明
+        reason: FieldValueRequired
+        fieldPath: .remark
+  relations:
+    lines:
+      object: receipt_line
+      field: receipt
+      title: 验收明细
+      composition: true
+      maxItems: 200
+  capabilities:
+    disabled: [aggregate]          # 验收金额已汇总到采购订单
+  indexes:
+    - fields: [purchase_order, received_on]

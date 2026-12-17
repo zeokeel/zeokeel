@@ -1,0 +1,157 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: nonconformance
+  title: 整改单
+  titles:
+    en-US: Nonconformance
+  description: 巡检发现的不合格问题及其整改。状态：待整改 → 整改中 → 待复核 → 已关闭；质量主管指派整改人与期限，整改人提交整改措施后由质量主管复核，关闭需审批，复核不通过退回整改
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, severity, description]
+    properties:
+      code:
+        type: string
+        title: 整改单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: NC-{yyyy}-{seq:4}
+          reset: yearly
+      title:
+        type: string
+        title: 问题
+        minLength: 1
+        maxLength: 200
+      task:
+        type: string
+        format: uuid
+        title: 来源巡检任务
+        x-zeokeel-ref:
+          object: inspection_task
+          onDelete: setNull
+      source_result:
+        type: string
+        format: uuid
+        title: 来源检查结果
+        x-zeokeel-ref:
+          object: inspection_result
+          onDelete: setNull
+      check_item:
+        type: string
+        format: uuid
+        title: 检查项
+        x-zeokeel-ref:
+          object: check_item
+          onDelete: setNull
+      severity:
+        type: string
+        title: 严重程度
+        default: minor
+        oneOf:
+          - {const: minor, title: 一般}
+          - {const: major, title: 严重}
+          - {const: critical, title: 重大}
+      description:
+        type: string
+        title: 问题描述
+        maxLength: 2000
+        x-zeokeel-type: longtext
+      rectifier:
+        type: string
+        format: uuid
+        title: 整改人
+        x-zeokeel-type: user
+      due_date:
+        type: string
+        format: date
+        title: 整改期限
+      root_cause:
+        type: string
+        title: 原因分析
+        maxLength: 2000
+        x-zeokeel-type: longtext
+      corrective_action:
+        type: string
+        title: 整改措施
+        maxLength: 2000
+        x-zeokeel-type: longtext
+      rectified_on:
+        type: string
+        format: date
+        title: 整改完成日期
+      evidence:
+        type: array
+        title: 整改照片
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-type: multifile
+        x-zeokeel-file:
+          accept: [image/jpeg, image/png, application/pdf]
+          maxSize: 10MiB
+          maxCount: 9
+      days_late:
+        type: integer
+        title: 逾期天数
+        description: 整改完成日期晚于期限的天数，提前或按期为 0
+        readOnly: true
+        x-zeokeel-formula: "has(self.rectified_on) && has(self.due_date) && self.rectified_on > self.due_date ? daysBetween(self.due_date, self.rectified_on) : 0"
+      review_note:
+        type: string
+        title: 复核意见
+        maxLength: 1000
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: open, title: 待整改}
+          - {const: rectifying, title: 整改中}
+          - {const: pending_review, title: 待复核}
+          - {const: closed, title: 已关闭}
+    x-zeokeel-validations:
+      - rule: "!has(self.due_date) || self.due_date >= today()"
+        message: 整改期限不能早于今天
+        fieldPath: .due_date
+        when: create
+      - rule: "self.severity == 'minor' || has(self.due_date) || self.status == 'open'"
+        message: 严重及以上问题指派后必须有整改期限（自动生成的整改单在指派时设定）
+        reason: FieldValueRequired
+        fieldPath: .due_date
+  stateMachine:
+    field: status
+    initial: open
+    transitions:
+      - name: dispatch
+        title: 指派整改
+        from: [open]
+        to: rectifying
+        requiredFields: [rectifier, due_date]
+      - name: submit_review
+        title: 提交复核
+        from: [rectifying]
+        to: pending_review
+        requiredFields: [root_cause, corrective_action, rectified_on]
+      - name: send_back
+        title: 退回整改
+        from: [pending_review]
+        to: rectifying
+        requiredFields: [review_note]
+      - name: close
+        title: 复核关闭
+        from: [pending_review]
+        to: closed
+        approval:
+          name: nonconformance_close_approval
+  indexes:
+    - fields: [status, due_date]
+    - fields: [rectifier, status]
+  mcp:
+    descriptions:
+      dispatch: 指派整改人并设定整改期限，整改人会收到通知
+      close: 复核通过后提交关闭审批；重大问题还需部门负责人审批

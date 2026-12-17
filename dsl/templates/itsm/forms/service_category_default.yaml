@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: service_category_default
+  title: 服务类别表单
+spec:
+  object: service_category
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/group"}
+          - {type: Control, scope: "#/properties/active"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/default_assignee"}
+          - {type: Control, scope: "#/properties/support_group"}
+          - {type: Control, scope: "#/properties/sla_hours"}
+      - {type: Control, scope: "#/properties/description"}

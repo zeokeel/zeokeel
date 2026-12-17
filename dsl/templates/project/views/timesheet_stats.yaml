@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: timesheet_stats
+  title: 工时统计
+spec:
+  object: timesheet
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 本月工时
+        aggregate:
+          filter: {field: work_date, op: relative_date, value: this_month}
+          metrics:
+            - {fn: sum, field: hours, as: hours}
+      - type: line
+        title: 每周工时
+        aggregate:
+          filter: {field: work_date, op: relative_date, value: 'last_n_days:90'}
+          groupBy:
+            - {field: work_date, trunc: week}
+          metrics:
+            - {fn: sum, field: hours, as: hours}
+          sort:
+            - {field: work_date, dir: asc}
+      - type: bar
+        title: 各项目工时
+        aggregate:
+          groupBy: [project]
+          metrics:
+            - {fn: sum, field: hours, as: hours}
+          sort:
+            - {field: hours, dir: desc}
+          limit: 15
+      - type: table
+        title: 成员工时
+        aggregate:
+          filter: {field: work_date, op: relative_date, value: this_month}
+          groupBy: [member]
+          metrics:
+            - {fn: sum, field: hours, as: hours}
+            - {fn: count, as: n}
+          sort:
+            - {field: hours, dir: desc}
+          limit: 50

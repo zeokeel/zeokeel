@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_overdue
+  title: 逾期到货提醒
+  description: 每个工作日上午 9 点，提醒采购员跟进已下单、超过约定交期仍未完成的采购订单
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: purchase
+    name: remind-overdue
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findOverdue:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: purchase.purchase_order.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: issued}
+                - {field: expected_date, op: lt, value: $today}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - remind:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: purchase/buyer
+            title: ${ "有 " + string(context.n) + " 张采购订单已超过约定交期仍未到货" }

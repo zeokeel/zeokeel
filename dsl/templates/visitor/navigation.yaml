@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 今日
+      icon: calendar
+      children:
+        - {view: visit_today}
+        - {view: visit_board}
+    - title: 访客
+      icon: idcard
+      children:
+        - {view: visit_table}
+        - {view: visit_request_table}
+        - {view: check_in_table}
+        - {view: visitor_table}
+        - {view: visitor_blacklist}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: visit_stats}
+        - {view: visit_purpose_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

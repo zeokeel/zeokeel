@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_out_approval
+  title: 出库审批结果通知
+  description: 出库审批通过后通知仓管员备货，驳回时通知领用人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inventory
+    name: notify-out-approval
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: inventory/stock_out_approval
+  do:
+    - route:
+        switch:
+          - approved:
+              when: ${ event.data.result == "approved" }
+              then: notifyKeeper
+          - rejected:
+              when: ${ event.data.result == "rejected" }
+              then: notifyRejected
+          - other:
+              then: end
+    - notifyKeeper:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inventory/warehouse_keeper
+            title: ${ "待出库：" + event.data.record.code }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: stock_out
+              id: ${ event.data.record.id }
+        then: end
+    - notifyRejected:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "出库单 " + event.data.record.code + " 被驳回" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: stock_out
+              id: ${ event.data.record.id }

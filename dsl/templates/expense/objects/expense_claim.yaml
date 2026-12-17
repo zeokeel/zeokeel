@@ -1,0 +1,187 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: expense_claim
+  title: 报销单
+  titles:
+    en-US: Expense Claim
+  description: 一次报销申请。明细金额汇总为报销总额，扣除借款冲抵后为应付金额；状态：草稿 → 已提交 → 审批中 → 已批准 → 已付款，审批驳回为已驳回，可修改后重新提交；明细随报销单一起保存；批准时按部门、年度、费用类别占用预算（预算不足时不能批准），作废时退回
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code, payee_name]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title]
+    properties:
+      code:
+        type: string
+        title: 报销单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: BX-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      title:
+        type: string
+        title: 报销事由
+        minLength: 1
+        maxLength: 200
+      department:
+        type: string
+        format: uuid
+        title: 费用归属部门
+        x-zeokeel-type: department
+        default: $my_department
+      project:
+        type: string
+        title: 关联项目
+        maxLength: 200
+      apply_date:
+        type: string
+        format: date
+        title: 申请日期
+        default: $today
+      line_count:
+        type: integer
+        title: 明细条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      total_amount:
+        type: string
+        title: 报销总额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: amount
+      advance_amount:
+        type: string
+        title: 借款冲抵
+        description: 已预支的备用金，从报销总额中扣除
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        default: "0"
+      payable:
+        type: string
+        title: 应付金额
+        description: 报销总额 − 借款冲抵
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "self.total_amount - (has(self.advance_amount) ? self.advance_amount : 0.0)"
+      paid_amount:
+        type: string
+        title: 已付金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: payments
+          aggregate: sum
+          field: amount
+      payee_name:
+        type: string
+        title: 收款人
+        maxLength: 50
+      payee_account:
+        type: string
+        title: 收款账号
+        maxLength: 64
+        x-zeokeel-sensitive: true
+      payee_bank:
+        type: string
+        title: 开户行
+        maxLength: 100
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: submitted, title: 已提交}
+          - {const: in_approval, title: 审批中}
+          - {const: approved, title: 已批准}
+          - {const: paid, title: 已付款}
+          - {const: rejected, title: 已驳回}
+          - {const: cancelled, title: 已作废}
+      paid_on:
+        type: string
+        format: date
+        title: 付款日期
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.advance_amount) || self.advance_amount >= 0.0"
+        message: 借款冲抵不能为负数
+        fieldPath: .advance_amount
+      - rule: "!has(self.paid_on) || !has(self.apply_date) || self.paid_on >= self.apply_date"
+        message: 付款日期不能早于申请日期
+        fieldPath: .paid_on
+  relations:
+    lines:
+      object: expense_line
+      field: claim
+      title: 费用明细
+      composition: true
+      maxItems: 200
+      editableWhen: "self.status in ['draft', 'rejected']"
+    payments:
+      object: payment
+      field: claim
+      title: 付款记录
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交
+        from: [draft, rejected]
+        to: submitted
+        guard: "self.line_count > 0 && self.payable >= 0.0"
+        guardMessage: 至少需要一条费用明细，且借款冲抵不能超过报销总额
+        requiredFields: [payee_name, payee_account]
+      - name: review
+        title: 进入审批
+        from: [submitted]
+        to: in_approval
+      - name: approve
+        title: 批准
+        from: [in_approval]
+        to: approved
+        approval:
+          name: claim_approval
+      - name: reject
+        title: 驳回
+        from: [in_approval, submitted]
+        to: rejected
+      - name: pay
+        title: 确认付款
+        from: [approved]
+        to: paid
+        requiredFields: [paid_on]
+        roles: [finance]
+      - name: cancel
+        title: 作废
+        from: [approved]
+        to: cancelled
+        roles: [finance]
+  indexes:
+    - fields: [status, apply_date]
+  mcp:
+    descriptions:
+      submit: 提交报销单；需要至少一条费用明细并填写收款人与收款账号。提交后自动进入审批
+      approve: 审批通过后自动执行；一般由流程发起，不需要手工调用
+      pay: 财务确认付款；需要填写付款日期
+      cancel: 作废已批准但未付款的报销单，退回占用的预算

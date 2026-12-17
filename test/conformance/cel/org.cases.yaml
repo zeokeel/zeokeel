@@ -1,0 +1,27 @@
+# M3 组织函数（ADR-070、077）：deptUnder(dept, ancestor) 与 user.level（组织关系见 fixtures.yaml：d1 ⊃ d2 ⊃ d3，d4 独立）。
+cases:
+  - {name: org.deptUnder.self, expr: "deptUnder('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: true}}
+  - {name: org.deptUnder.child, expr: "deptUnder('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: true}}
+  - {name: org.deptUnder.grandchild, expr: "deptUnder('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: true}}
+  - {name: org.deptUnder.parent_false, expr: "deptUnder('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d3')", expect: {bool: false}}
+  - {name: org.deptUnder.other_tree, expr: "deptUnder('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000000d1')", expect: {bool: false}}
+  - {name: org.deptUnder.unknown, expr: "deptUnder('00000000-0000-0000-0000-0000000000df', '00000000-0000-0000-0000-0000000000df')", expect: {bool: false}}
+  - {name: org.deptUnder.empty, expr: "deptUnder('', '')", expect: {bool: false}}
+  - {name: org.deptUnder.primary, expr: "deptUnder(self.dept, user.primaryDepartment)", self: {dept: "00000000-0000-0000-0000-0000000000d3"}, expect: {bool: true}}
+  - {name: org.deptUnder.any_department, expr: "user.departments.exists(d, deptUnder(self.dept, d))", self: {dept: "00000000-0000-0000-0000-0000000000d4"}, expect: {bool: false}}
+  - {name: org.deptUnder.null_field, expr: "deptUnder(self.dept, user.primaryDepartment)", self: {}, expect: {error: eval}}
+  - {name: org.deptUnder.int_arg, expr: "deptUnder(1, 'x')", expect: {error: compile}}
+  - {name: org.deptUnder.one_arg, expr: "deptUnder('x')", expect: {error: compile}}
+  # user.level：职级（主岗位职级）；没有岗位时为 0
+  - {name: org.level.default_zero, expr: "user.level == 0", expect: {bool: true}}
+  - {name: org.level.compare, expr: "user.level >= 5", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], level: 7}, expect: {bool: true}}
+  - {name: org.level.arith, expr: "user.level + 1", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], level: 7}, expect: {int: 8}}
+  - {name: org.level.not_double, expr: "user.level > 1.5", expect: {error: compile}}
+  - {name: org.level.amount_rule, expr: "self.amount <= 20000.0 || user.level >= 7", self: {amount: "30000"}, user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], level: 5}, expect: {bool: false}}
+  # 行级 SQL：deptUnder 可翻译为部门闭包表查询；user.level 不可翻译
+  - {name: row.org.deptUnder_field, expr: "deptUnder(self.dept, '00000000-0000-0000-0000-0000000000d1')", self: {dept: "00000000-0000-0000-0000-0000000000d3"}, sql: row, expect: {bool: true}}
+  - {name: row.org.deptUnder_self_dept, expr: "deptUnder(self.dept, self.dept)", self: {dept: "00000000-0000-0000-0000-0000000000d4"}, sql: row, expect: {bool: true}}
+  - {name: row.org.deptUnder_sibling, expr: "deptUnder(self.dept, '00000000-0000-0000-0000-0000000000d4')", self: {dept: "00000000-0000-0000-0000-0000000000d2"}, sql: row, expect: {bool: false}}
+  - {name: row.org.deptUnder_reverse, expr: "deptUnder('00000000-0000-0000-0000-0000000000d1', self.dept)", self: {dept: "00000000-0000-0000-0000-0000000000d2"}, sql: row, expect: {bool: false}}
+  - {name: row.org.deptUnder_null, expr: "deptUnder(self.dept, '00000000-0000-0000-0000-0000000000d1')", self: {}, sql: row, expect: {error: eval}}
+  - {name: row.org.level_rejected, expr: "user.level >= 5", sql: row, sqlReject: true, expect: {bool: false}}

@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: seal_calendar
+  title: 用印日历
+spec:
+  object: seal_request
+  type: calendar
+  calendar:
+    startField: use_date
+    endField: return_date
+    titleField: document_name
+  filter:
+    field: status
+    op: in
+    value: [approved, used]

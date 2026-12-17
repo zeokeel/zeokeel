@@ -1,0 +1,17 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stocktake_diff
+  title: 盘点差异
+spec:
+  object: stocktake_line
+  type: table
+  table:
+    columns: [stocktake, asset, book_location, found, actual_location, condition, result, remark]
+    quickFilters: [stocktake]
+  filter:
+    field: has_diff
+    op: eq
+    value: true
+  sort:
+    - {field: created_at, dir: desc}

@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: task_table
+  title: 任务列表
+spec:
+  object: task
+  type: table
+  table:
+    columns: [code, title, project, milestone, assignee, priority, due_date, overdue_days, status, estimate_hours, actual_hours]
+    quickFilters: [status, priority, assignee, project]
+  sort:
+    - {field: due_date, dir: asc}
+  actions: [begin, submit, accept, rework]

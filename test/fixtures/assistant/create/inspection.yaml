@@ -1,0 +1,11 @@
+name: create_inspection
+template: inspection
+request: 质量巡检：按计划定时生成巡检任务，巡检项不合格自动生成整改单，整改完成需复核审批后关闭。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: inspection_plan}
+    - {type: resource, kind: Object, name: inspection_task}
+    - {type: resource, kind: Object, name: nonconformance}
+    - {type: approval, object: nonconformance}
+    - {type: complete_app}

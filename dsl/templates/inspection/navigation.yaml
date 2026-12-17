@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 巡检
+      icon: safety
+      children:
+        - {view: inspection_task_calendar}
+        - {view: inspection_task_table}
+        - {view: inspection_result_table}
+    - title: 整改
+      icon: tool
+      children:
+        - {view: nonconformance_board}
+        - {view: nonconformance_table}
+    - title: 计划与标准
+      icon: profile
+      children:
+        - {view: inspection_plan_table}
+        - {view: check_item_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: quality_stats}
+        - {view: nonconformance_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

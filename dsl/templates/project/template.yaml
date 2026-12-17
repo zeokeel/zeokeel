@@ -1,0 +1,22 @@
+name: project
+title: 项目与任务
+summary: 项目立项审批、里程碑与任务看板、工时填报、问题跟踪，任务完成率与工时自动汇总
+description: |
+  适合研发、交付、市场等团队管理项目全过程，包含项目、里程碑、任务、工时记录与问题五个对象。
+  项目经理提交立项后由部门负责人审批，预算 20 万元以上再由管理层审批；任务按 待开始 → 进行中 → 待验收 → 已完成 推进，
+  任务完成率、实际工时、未关闭问题数自动汇总到项目；工作日每天提醒逾期与明天到期的任务；里程碑达成后通知全体项目成员，严重问题通知项目经理。
+  角色：项目经理管理自己负责的项目与本部门的任务；项目成员处理分配给自己的任务并填报工时；管理层只读查看全部数据与报表。
+  调整建议：按本企业的项目类型修改枚举；立项审批的金额门槛可在审批步骤条件中调整。
+  金额阈值（模板默认值，可在流程中修改）：项目预算 ≥ 20 万元加管理层审批（「立项审批」的步骤条件）。
+category: project
+industries: [general, manufacturing, services, construction]
+departments: [项目管理部, 研发部, 交付部]
+tags: [项目, 任务, 里程碑, 工时, 看板, 审批]
+icon: project
+color: '#7C6A0A'
+complexity: advanced
+screenshots:
+  - {file: board.png, caption: 任务看板, page: views/task_board}
+  - {file: calendar.png, caption: 任务截止日历, page: views/task_calendar}
+  - {file: dashboard.png, caption: 项目进度与工时统计, page: views/project_stats}
+samples: true

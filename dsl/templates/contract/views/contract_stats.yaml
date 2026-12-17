@@ -1,0 +1,50 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contract_stats
+  title: 合同统计
+spec:
+  object: contract
+  type: dashboard
+  filter:
+    field: status
+    op: in
+    value: [approved, active, completed]
+  dashboard:
+    widgets:
+      - type: metric
+        title: 履约中合同金额
+        aggregate:
+          filter: {field: status, op: eq, value: active}
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+      - type: metric
+        title: 未收付金额
+        aggregate:
+          filter: {field: status, op: eq, value: active}
+          metrics:
+            - {fn: sum, field: outstanding, as: amount}
+      - type: line
+        title: 月度签约金额
+        aggregate:
+          groupBy:
+            - {field: sign_date, trunc: month}
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+          sort:
+            - {field: sign_date, dir: asc}
+      - type: pie
+        title: 合同类型
+        aggregate:
+          groupBy: [type]
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+      - type: bar
+        title: 相对方合同金额排行
+        aggregate:
+          groupBy: [counterparty]
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+          sort:
+            - {field: amount, dir: desc}
+          limit: 10

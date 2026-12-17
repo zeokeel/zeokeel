@@ -1,0 +1,43 @@
+{
+  "name": "@zeokeel/console",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ant-design/icons": "6.3.4",
+    "@tanstack/react-query": "5.108.7",
+    "@zeokeel/api-client": "workspace:*",
+    "@zeokeel/assistant": "workspace:*",
+    "@zeokeel/brand": "workspace:*",
+    "@zeokeel/cel": "workspace:*",
+    "@zeokeel/designer": "workspace:*",
+    "@zeokeel/dsl-editor": "workspace:*",
+    "@zeokeel/i18n": "workspace:*",
+    "@zeokeel/jsonforms-antd": "workspace:*",
+    "@zeokeel/renderer": "workspace:*",
+    "@zeokeel/schema-types": "workspace:*",
+    "@zeokeel/ui": "workspace:*",
+    "antd": "6.7.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.4",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@babel/core": "8.1.5",
+    "@rolldown/plugin-babel": "0.3.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

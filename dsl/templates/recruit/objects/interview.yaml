@@ -1,0 +1,86 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: interview
+  title: 面试记录
+  titles:
+    en-US: Interview
+  description: 一轮面试的安排与反馈；评分（1–5）汇总为候选人的面试平均分。面试官只能看到分配给自己的面试
+spec:
+  titleField: round
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [candidate, round, interviewer, scheduled_at]
+    properties:
+      candidate:
+        type: string
+        format: uuid
+        title: 候选人
+        x-zeokeel-ref:
+          object: candidate
+          onDelete: cascade
+      round:
+        type: string
+        title: 轮次
+        oneOf:
+          - {const: phone, title: 电话面试}
+          - {const: first, title: 初试}
+          - {const: second, title: 复试}
+          - {const: final, title: 终面}
+          - {const: hr, title: 人事面}
+      interviewer:
+        type: string
+        format: uuid
+        title: 面试官
+        x-zeokeel-type: user
+      scheduled_at:
+        type: string
+        format: date-time
+        title: 面试时间
+      duration_minutes:
+        type: integer
+        title: 时长（分钟）
+        minimum: 10
+        maximum: 480
+        default: 60
+      ends_at:
+        type: string
+        format: date-time
+        title: 结束时间
+        readOnly: true
+        x-zeokeel-formula: "self.scheduled_at + duration(string(has(self.duration_minutes) ? self.duration_minutes : 60) + 'm')"
+      mode:
+        type: string
+        title: 方式
+        default: onsite
+        oneOf:
+          - {const: onsite, title: 现场}
+          - {const: video, title: 视频}
+          - {const: phone, title: 电话}
+      score:
+        type: integer
+        title: 评分
+        description: 1–5 分
+        minimum: 1
+        maximum: 5
+      result:
+        type: string
+        title: 结论
+        default: pending
+        oneOf:
+          - {const: pending, title: 待反馈}
+          - {const: pass, title: 通过}
+          - {const: fail, title: 不通过}
+      feedback:
+        type: string
+        title: 面试反馈
+        maxLength: 5000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.result == 'pending' || has(self.score)"
+        message: 给出结论时请同时评分
+        reason: FieldValueRequired
+        fieldPath: .score
+  indexes:
+    - fields: [interviewer, scheduled_at]

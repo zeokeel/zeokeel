@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: check_blacklist
+  title: 黑名单提醒
+  description: 新建预约时检查访客是否在黑名单，是则通知安保与前台
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: check-blacklist
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: visitor/visit
+  do:
+    - loadVisitor:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visitor.get
+          args:
+            id: ${ event.data.record.visitor }
+        export:
+          as: '${ {"person": output} }'
+    - notifySecurity:
+        if: ${ has(context.person.blacklisted) && context.person.blacklisted }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/security
+            title: ${ "黑名单访客预约：" + context.person.name + "（预约 " + event.data.record.code + "）" }
+            body: 请在到访时拦截并联系被访人
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: visit
+              id: ${ event.data.record.id }
+    - notifyReception:
+        if: ${ has(context.person.blacklisted) && context.person.blacklisted }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/reception
+            title: ${ "黑名单访客预约：" + context.person.name + "（预约 " + event.data.record.code + "）" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: visit
+              id: ${ event.data.record.id }

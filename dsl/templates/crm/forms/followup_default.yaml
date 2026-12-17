@@ -1,0 +1,30 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: followup_default
+  title: 跟进记录表单
+spec:
+  object: followup
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/subject"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/customer"}
+          - {type: Control, scope: "#/properties/contact"}
+          - {type: Control, scope: "#/properties/opportunity"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/method"}
+          - {type: Control, scope: "#/properties/followed_at"}
+      - {type: Control, scope: "#/properties/content"}
+      - type: Group
+        label: 下一步
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/next_action"}
+              - {type: Control, scope: "#/properties/next_followup_date"}
+      - {type: Control, scope: "#/properties/attachments"}

@@ -1,0 +1,122 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: issue
+  title: 问题
+  titles:
+    en-US: Issue
+  description: 项目中的缺陷、风险、变更或疑问。状态：待处理 → 处理中 → 已解决 → 已关闭（可重开）；严重问题自动通知项目经理
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, project, kind, severity]
+    properties:
+      code:
+        type: string
+        title: 问题编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: ISS-{seq:5}
+      title:
+        type: string
+        title: 问题标题
+        minLength: 1
+        maxLength: 200
+      project:
+        type: string
+        format: uuid
+        title: 所属项目
+        x-zeokeel-ref:
+          object: project
+          onDelete: cascade
+      task:
+        type: string
+        format: uuid
+        title: 关联任务
+        x-zeokeel-ref:
+          object: task
+          onDelete: setNull
+      kind:
+        type: string
+        title: 类型
+        default: bug
+        oneOf:
+          - {const: bug, title: 缺陷}
+          - {const: risk, title: 风险}
+          - {const: change, title: 需求变更}
+          - {const: question, title: 疑问}
+      severity:
+        type: string
+        title: 严重程度
+        default: major
+        oneOf:
+          - {const: critical, title: 严重}
+          - {const: major, title: 一般}
+          - {const: minor, title: 轻微}
+      assignee:
+        type: string
+        format: uuid
+        title: 处理人
+        x-zeokeel-type: user
+      due_date:
+        type: string
+        format: date
+        title: 要求解决日期
+      description:
+        type: string
+        title: 问题描述
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      resolution:
+        type: string
+        title: 解决方案
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      overdue:
+        type: boolean
+        title: 已逾期
+        description: 超过要求解决日期仍未解决
+        readOnly: true
+        x-zeokeel-formula: "has(self.due_date) && self.due_date < today() && (!has(self.status) || self.status in ['open', 'processing'])"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: open, title: 待处理}
+          - {const: processing, title: 处理中}
+          - {const: resolved, title: 已解决}
+          - {const: closed, title: 已关闭}
+    x-zeokeel-validations:
+      - rule: "self.severity != 'critical' || (has(self.description) && size(self.description) >= 10)"
+        message: 严重问题请写明影响范围（问题描述至少 10 个字）
+        reason: FieldValueRequired
+        fieldPath: .description
+  stateMachine:
+    field: status
+    initial: open
+    transitions:
+      - name: start
+        title: 开始处理
+        from: [open]
+        to: processing
+        requiredFields: [assignee]
+      - name: resolve
+        title: 已解决
+        from: [processing]
+        to: resolved
+        requiredFields: [resolution]
+      - name: close
+        title: 关闭
+        from: [resolved]
+        to: closed
+      - name: reopen
+        title: 重开
+        from: [resolved, closed]
+        to: processing
+  indexes:
+    - fields: [project, status]

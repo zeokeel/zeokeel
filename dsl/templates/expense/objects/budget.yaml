@@ -1,0 +1,84 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: budget
+  title: 费用预算
+  titles:
+    en-US: Expense Budget
+  description: 每个部门每年每个费用类别的预算额度；报销单批准时自动占用，作废时退回。已占用不能超过预算额度，超出时报销单不能批准
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [year, category, amount]
+    properties:
+      department:
+        type: string
+        format: uuid
+        title: 部门
+        description: 留空表示未归属部门的报销使用的预算
+        x-zeokeel-type: department
+        default: $my_department
+      year:
+        type: integer
+        title: 年度
+        minimum: 2000
+        maximum: 2100
+      category:
+        type: string
+        format: uuid
+        title: 费用类别
+        x-zeokeel-ref:
+          object: expense_category
+          onDelete: restrict
+      amount:
+        type: string
+        title: 预算额度
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      used:
+        type: string
+        title: 已占用
+        description: 已批准报销单的金额合计，由系统自动累计
+        readOnly: true
+        default: "0"
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      remaining:
+        type: string
+        title: 剩余额度
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "self.amount - (has(self.used) ? self.used : 0.0)"
+      summary:
+        type: string
+        title: 摘要
+        readOnly: true
+        x-zeokeel-formula: "string(self.year) + ' 年预算'"
+      remark:
+        type: string
+        title: 说明
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "self.amount >= 0.0"
+        message: 预算额度不能为负数
+        fieldPath: .amount
+  indexes:
+    - fields: [department, year, category]
+      unique: true
+      nullsNotDistinct: true
+  constraints:
+    - name: within_budget
+      rule: "!has(self.used) || self.used <= self.amount"
+      messageExpression: "'预算余额不足：' + ref.category.name + ' ' + string(self.year) + ' 年预算剩余 ' + string(self.amount - (has(oldSelf.used) ? oldSelf.used : 0.0)) + ' 元'"
+  capabilities:
+    disabled: [aggregate]
+  mcp:
+    tier: extended
+    descriptions:
+      query: 查询各部门、年度、费用类别的预算额度与已占用金额

@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: supplier_table
+  title: 供应商名录
+spec:
+  object: supplier
+  type: table
+  table:
+    columns: [code, name, category, rating, contact_name, phone, order_count, purchase_total]
+    quickFilters: [category, rating]
+  sort:
+    - {field: name, dir: asc}

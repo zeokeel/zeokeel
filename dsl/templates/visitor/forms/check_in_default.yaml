@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: check_in_default
+  title: 签到表单
+  description: 单列布局，适合前台用平板或手机登记
+spec:
+  object: check_in
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/visit"}
+      - {type: Control, scope: "#/properties/badge_no"}
+      - {type: Control, scope: "#/properties/id_checked"}
+      - {type: Control, scope: "#/properties/gate"}
+      - {type: Control, scope: "#/properties/checkin_at"}
+      - {type: Control, scope: "#/properties/checkout_at"}
+      - {type: Control, scope: "#/properties/remark"}

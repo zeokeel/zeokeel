@@ -1,0 +1,27 @@
+apiVersion: paas.example.com/v1
+kind: Conversion
+metadata:
+  name: to_order
+  title: 生成采购订单
+  description: 由已批准的采购申请生成采购订单草稿：按未转数量带出明细（可在对话框中调整，支持分批），已转数量回写到申请明细；订单删除或取消时冲回
+spec:
+  from: purchase_request
+  to: purchase_order
+  when: "self.status == 'approved'"
+  map:
+    request: "self.id"
+    subject: "self.title"
+    supplier: "self.?preferred_supplier"
+  lines:
+    from: lines
+    to: lines
+    where: "line.quantity - (has(line.converted_qty) ? line.converted_qty : 0) > 0"
+    quantity: {source: quantity, converted: converted_qty, target: quantity}
+    map:
+      item_name: "line.item_name"
+      spec_model: "line.?spec_model"
+      unit_price: "line.unit_price"
+      source_line: "line.id"
+  reverseOn: [cancel]
+  ui:
+    confirmText: 将按未转数量生成采购订单草稿，可在对话框中调整数量

@@ -1,0 +1,12 @@
+name: create_oa
+template: oa
+request: 公司行政办公系统：员工请假、报销、用印都要在线申请并由部门经理审批，审批结果通知申请人。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: leave_request}
+    - {type: resource, kind: Object, name: expense_claim}
+    - {type: resource, kind: Object, name: seal_request}
+    - {type: approval, object: leave_request}
+    - {type: approval, object: seal_request}
+    - {type: complete_app}

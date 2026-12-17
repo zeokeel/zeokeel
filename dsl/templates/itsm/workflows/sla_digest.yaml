@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: sla_digest
+  title: 超时工单日报
+  description: 每个工作日 9:00 向 IT 主管汇总已超过解决时限、尚未解决的工单（单张工单到期前与超时时的提醒由服务时限自动发送）
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: itsm
+    name: sla-digest
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findBreached:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket.query
+          args:
+            filter:
+              and:
+                - {field: status, op: in, value: [new, assigned, in_progress]}
+                - {field: resolve_sla, op: eq, value: breached}
+            fields: [id, code, title, assignee]
+            limit: 200
+        export:
+          as: '${ {"breached": output.items} }'
+    - summary:
+        if: ${ size(context.breached) > 0 && isWorkday(now) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: itsm/it_manager
+            title: ${ "当前有 " + string(size(context.breached)) + " 张工单已超过解决时限" }

@@ -1,0 +1,44 @@
+apiVersion: paas.example.com/v1
+kind: PrintTemplate
+metadata:
+  name: purchase_order_print
+  title: 采购订单
+  titles:
+    en-US: Purchase Order
+  description: 发给供应商的正式采购订单：供需双方信息、订单明细、大写金额与签章栏
+spec:
+  object: purchase_order
+  mode: record
+  paper: {size: A4, orientation: portrait, margin: "14mm 12mm"}
+  expand: [supplier, request]
+  lines: [lines]
+  css: |
+    .po-parties { display: flex; gap: 12px; margin: 8px 0 10px; }
+    .po-parties > div { flex: 1; border: 0.5pt solid #333; padding: 6px 8px; line-height: 1.7; }
+    .po-parties h3 { font-size: 12px; margin: 0 0 2px; border-bottom: 0.5pt solid #999; }
+    .po-lines th { white-space: nowrap; }
+    .po-lines td.seq { width: 40px; text-align: center; }
+    .po-cn { letter-spacing: 1px; }
+    .po-note { margin-top: 8px; font-size: 11px; }
+  body: |
+    <div class="zk-header"><span class="zk-company">{{default "（请在平台设置中填写站点名称）" .company}}</span>{{if .record.code}}<span>{{barcode .record.code}}</span>{{end}}</div>
+    <h1>采购订单</h1>
+    <div class="zk-meta"><span>订单号：{{.record.code}}</span><span>下单日期：{{date .record.order_date}}</span><span>约定交期：{{date .record.expected_date}}</span><span>状态：{{label "status" .record.status}}</span></div>
+    <div class="po-parties">
+      <div><h3>供应商</h3>{{.record.supplier.title}}<br>联系人：{{.record.supplier.contact_name}}　电话：{{.record.supplier.phone}}<br>地址：{{.record.supplier.address}}</div>
+      <div><h3>采购方</h3>{{.company}}<br>采购内容：{{.record.subject}}<br>依据申请：{{.record.request.title}}</div>
+    </div>
+    <table class="po-lines">
+      <thead><tr><th>序号</th><th>物品名称</th><th>规格型号</th><th>数量</th><th>单价（元）</th><th>金额（元）</th></tr></thead>
+      <tbody>
+      {{range $i, $l := .lines.lines}}<tr><td class="seq">{{seq $i}}</td><td>{{$l.item_name}}</td><td>{{$l.spec_model}}</td><td class="zk-num">{{number $l.quantity}}</td><td class="zk-num">{{money $l.unit_price}}</td><td class="zk-num">{{money $l.subtotal}}</td></tr>
+      {{end}}</tbody>
+      <tfoot>
+        <tr class="zk-total"><td colspan="5">合计金额（小写）</td><td class="zk-num">¥{{money .record.amount}}</td></tr>
+        <tr class="zk-total"><td colspan="2">合计金额（大写）</td><td colspan="4" class="po-cn">{{rmb .record.amount}}</td></tr>
+      </tfoot>
+    </table>
+    {{if .record.remark}}<p class="po-note">备注：{{.record.remark}}</p>{{end}}
+    <p class="po-note">请按约定交期送货，随货附送货单并注明本订单号；到货验收合格后按合同约定付款。</p>
+    <div class="zk-sign"><div>采购员：</div><div>部门负责人：</div><div>财务：</div><div>供应商确认（盖章）：</div></div>
+    <div class="zk-footer"><span>打印人：{{.user.name}}</span><span>打印时间：{{datetime .now}}</span></div>

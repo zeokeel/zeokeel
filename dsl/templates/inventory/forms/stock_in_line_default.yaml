@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stock_in_line_default
+  title: 入库明细表单
+spec:
+  object: stock_in_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/stock_in"}
+      - {type: Control, scope: "#/properties/item"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/quantity"}
+          - {type: Control, scope: "#/properties/unit_price"}
+          - {type: Control, scope: "#/properties/amount"}
+      - {type: Control, scope: "#/properties/batch_no"}

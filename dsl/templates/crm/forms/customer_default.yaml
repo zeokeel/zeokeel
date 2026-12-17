@@ -1,0 +1,35 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: customer_default
+  title: 客户表单
+spec:
+  object: customer
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 基本信息
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/name"}
+              - {type: Control, scope: "#/properties/short_name"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/industry"}
+              - {type: Control, scope: "#/properties/level"}
+              - {type: Control, scope: "#/properties/source"}
+          - {type: Control, scope: "#/properties/tags"}
+      - type: Group
+        label: 联系方式
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/phone"}
+              - {type: Control, scope: "#/properties/email"}
+              - {type: Control, scope: "#/properties/website"}
+          - {type: Control, scope: "#/properties/region"}
+          - {type: Control, scope: "#/properties/address"}
+      - {type: Control, scope: "#/properties/remark"}

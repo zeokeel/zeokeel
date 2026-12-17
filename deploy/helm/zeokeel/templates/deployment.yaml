@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "zeokeel.fullname" . }}
+  labels:
+    {{- include "zeokeel.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "zeokeel.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "zeokeel.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "zeokeel.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- include "zeokeel.podSecurityContext" . | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: zeokeel
+          image: {{ include "zeokeel.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve", "--config", "/etc/zeokeel/zeokeel.yaml"]
+          {{- if .Values.runtime.sandbox.enabled }}
+          env:
+            - name: ZEOKEEL_RUNTIME__ENABLED
+              value: "true"
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+            {{- if .Values.config.observability.metrics_listen }}
+            - name: metrics
+              containerPort: {{ .Values.service.metricsPort }}
+            {{- end }}
+          # /healthz：进程存活；/readyz：数据库可连接、快照已加载、未处于关闭中（第 15.9 节）
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          securityContext:
+            {{- include "zeokeel.containerSecurityContext" . | nindent 12 }}
+          resources:
+            {{- if and .Values.runtime.sandbox.enabled .Values.runtime.sandbox.diskImage.deviceResource }}
+            {{- /* 磁盘硬限制：申请设备插件暴露的 loop 设备扩展资源（ADR-298，values.yaml runtime.sandbox.diskImage） */}}
+            {{- toYaml (merge (dict "limits" (dict .Values.runtime.sandbox.diskImage.deviceResource "1")) .Values.resources) | nindent 12 }}
+            {{- else }}
+            {{- toYaml .Values.resources | nindent 12 }}
+            {{- end }}
+          volumeMounts:
+            {{- include "zeokeel.volumeMounts" . | nindent 12 }}
+      volumes:
+        {{- include "zeokeel.volumes" . | nindent 8 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

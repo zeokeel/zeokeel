@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: dept_manager
+  title: 部门经理
+  titles:
+    en-US: Department Manager
+  description: 部门经理：查看本部门与下属的采购申请（审批在审批中心进行），看不到供应商银行账号
+spec:
+  permissions:
+    - objects: [purchase_request]
+      actions: [read, history]
+      rows:
+        - scope: department
+        - scope: subordinates
+    - objects: [purchase_order, goods_receipt]
+      actions: [read]
+    - objects: [supplier]
+      actions: [read]
+      fields:
+        deny: [bank_account]

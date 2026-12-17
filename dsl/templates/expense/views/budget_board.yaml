@@ -1,0 +1,90 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: budget_board
+  title: 预算执行驾驶舱
+  titles:
+    en-US: Budget Execution
+  description: 本年度各费用类别的预算与已批准报销对比，执行率超过 100% 的类别需要关注
+spec:
+  object: budget
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 本年度预算
+        aggregate:
+          filter: {field: year, op: eq, value: $this_year}
+          metrics:
+            - {fn: sum, field: amount, as: budget}
+      - type: metric
+        title: 本年度已报销
+        object: expense_line
+        aggregate:
+          filter:
+            and:
+              - {field: claim.status, op: in, value: [approved, paid]}
+              - {field: occurred_on, op: relative_date, value: this_year}
+          metrics:
+            - {fn: sum, field: amount, as: spent}
+      - type: metric
+        title: 待审批报销单
+        object: expense_claim
+        aggregate:
+          filter: {field: status, op: in, value: [submitted, in_approval]}
+          metrics:
+            - {fn: count, as: n}
+      - type: bar
+        title: 各类别预算与实际
+        sources:
+          b:
+            object: budget
+            aggregate:
+              groupBy: [category]
+              filter: {field: year, op: eq, value: $this_year}
+              metrics:
+                - {fn: sum, field: amount, as: budget}
+          s:
+            object: expense_line
+            aggregate:
+              groupBy: [category]
+              filter:
+                and:
+                  - {field: claim.status, op: in, value: [approved, paid]}
+                  - {field: occurred_on, op: relative_date, value: this_year}
+              metrics:
+                - {fn: sum, field: amount, as: spent}
+        join: category
+      - type: table
+        title: 预算执行率
+        sources:
+          b:
+            object: budget
+            aggregate:
+              groupBy: [category]
+              filter: {field: year, op: eq, value: $this_year}
+              metrics:
+                - {fn: sum, field: amount, as: budget}
+          s:
+            object: expense_line
+            aggregate:
+              groupBy: [category]
+              filter:
+                and:
+                  - {field: claim.status, op: in, value: [approved, paid]}
+                  - {field: occurred_on, op: relative_date, value: this_year}
+              metrics:
+                - {fn: sum, field: amount, as: spent}
+        join: category
+        computed:
+          - {as: remaining, title: 剩余额度, expr: "budget - spent", format: money}
+          - {as: rate, title: 执行率, expr: "budget > 0.0 ? spent / budget : 0.0", format: percent}
+      - type: pivot
+        title: 各类别月度报销
+        object: expense_line
+        pivot:
+          rows: [category]
+          columns: [{field: occurred_on, trunc: month}]
+          metrics: [{fn: sum, field: amount, as: amount}]
+          totals: {rows: true, columns: true}
+          maxColumns: 12

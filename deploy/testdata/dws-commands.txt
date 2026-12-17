@@ -1,0 +1,709 @@
+# dws 1.0.72 的命令清单（r7pack 在真实沙箱里由 `dws schema <产品>` 导出，不联网）；只含 chat calendar todo oa report doc contact mail ding drive。
+calendar +agenda
+calendar +attendee-list
+calendar +book
+calendar +book-list
+calendar +book-search
+calendar +cancel-event
+calendar +conflicts
+calendar +create
+calendar +free
+calendar +free-slots
+calendar +freebusy
+calendar +get
+calendar +invite
+calendar +my-free
+calendar +next-event
+calendar +reschedule
+calendar +room-find
+calendar +room-groups
+calendar +room-search
+calendar +rsvp
+calendar +search-event
+calendar +suggest-time
+calendar +suggestion
+calendar +today
+calendar +tomorrow
+calendar +update
+calendar +week
+calendar acl list
+calendar attachment add
+calendar attendee add
+calendar attendee delete
+calendar attendee list
+calendar book get
+calendar book list
+calendar book search
+calendar busy search
+calendar event create
+calendar event delete
+calendar event get
+calendar event instances
+calendar event list
+calendar event respond
+calendar event share-info
+calendar event suggest
+calendar event update
+calendar room add
+calendar room delete
+calendar room list-groups
+calendar room search
+chat +at-me
+chat +bot-find
+chat +bot-search
+chat +broadcast
+chat +category-add-conversation
+chat +category-create
+chat +category-delete
+chat +category-list
+chat +category-list-conversations
+chat +category-remove-conversation
+chat +category-rename
+chat +chat-add-bot
+chat +chat-audit-join
+chat +chat-batch-audit-join
+chat +chat-bots
+chat +chat-create
+chat +chat-dismiss
+chat +chat-get-by-id
+chat +chat-invite-url
+chat +chat-list
+chat +chat-list-all
+chat +chat-list-join-requests
+chat +chat-list-mine
+chat +chat-members-get
+chat +chat-members-list
+chat +chat-messages
+chat +chat-mute
+chat +chat-mute-member
+chat +chat-quit
+chat +chat-remove-bot
+chat +chat-role-add
+chat +chat-role-list
+chat +chat-role-query-user
+chat +chat-role-remove
+chat +chat-role-remove-user
+chat +chat-role-set-user
+chat +chat-role-update
+chat +chat-search
+chat +chat-set-admin
+chat +chat-set-history
+chat +chat-transfer-owner
+chat +chat-update
+chat +chat-update-alias
+chat +chat-update-icon
+chat +chat-update-nick
+chat +chat-update-settings
+chat +conversation-clear-all-red-point
+chat +conversation-clear-messages
+chat +conversation-clear-red-point
+chat +conversation-hide
+chat +conversation-info
+chat +conversation-list
+chat +conversation-list-top
+chat +conversation-mark-read
+chat +conversation-mark-unread
+chat +conversation-mute
+chat +conversation-set-top
+chat +dm
+chat +feed-group-query-item
+chat +feed-shortcut-create
+chat +feed-shortcut-remove
+chat +flag-cancel
+chat +flag-create
+chat +flag-list
+chat +group-members
+chat +messages-add-emoji
+chat +messages-add-text-emotion
+chat +messages-batch-recall-by-bot
+chat +messages-batch-send-by-bot
+chat +messages-combine-forward
+chat +messages-create-text-emotion
+chat +messages-edit
+chat +messages-forward
+chat +messages-forward-topic
+chat +messages-list
+chat +messages-list-direct
+chat +messages-list-pin
+chat +messages-list-unread-conversations
+chat +messages-mget
+chat +messages-query-send-status
+chat +messages-read-status
+chat +messages-recall
+chat +messages-recall-by-bot
+chat +messages-remove-emoji
+chat +messages-remove-text-emotion
+chat +messages-reply
+chat +messages-resource-download
+chat +messages-resource-folder
+chat +messages-resource-url
+chat +messages-send
+chat +messages-send-by-bot
+chat +messages-send-by-webhook
+chat +messages-send-card
+chat +messages-set-pin
+chat +messages-set-top
+chat +messages-unset-pin
+chat +messages-unset-top
+chat +messages-update-card
+chat +my-groups
+chat +recent-conversations
+chat +search-msg
+chat +send-to-group
+chat +thread-replies
+chat +unread-chats
+chat bot find
+chat bot search
+chat category add-conv
+chat category batch-info
+chat category create
+chat category create-smart
+chat category delete
+chat category list
+chat category list-by-conv
+chat category list-conversations
+chat category remove-conv
+chat category rename
+chat chmod
+chat clear-all-red-point
+chat clear-messages
+chat clear-red-point
+chat conversation-file upload
+chat conversation-info
+chat crypto decrypt
+chat data-auth cross-org
+chat emotion favorite
+chat emotion list
+chat emotion send
+chat group audit-join-validation
+chat group batch-audit-join-validation
+chat group bots
+chat group create
+chat group dismiss
+chat group get-by-group-id
+chat group get-info-by-invite-url
+chat group get-mute-config
+chat group invite-url
+chat group join-by-group-id
+chat group join-by-invite-url
+chat group list-all
+chat group list-join-validations
+chat group list-my-groups
+chat group members add
+chat group members add-bot
+chat group members list-by-ids
+chat group members remove
+chat group members remove-bot
+chat group notice create
+chat group notice edit
+chat group notice get
+chat group notice list
+chat group quit
+chat group rename
+chat group set-admin
+chat group set-history
+chat group share-invite
+chat group transfer-owner
+chat group update-alias
+chat group update-icon
+chat group update-nick
+chat group update-settings
+chat group upgrade-to-external
+chat group user-settings query
+chat group user-settings set
+chat group-mute
+chat group-mute-member
+chat group-role add
+chat group-role list
+chat group-role query-user
+chat group-role remove
+chat group-role remove-user
+chat group-role set-user
+chat group-role update
+chat hide
+chat list-all-conversations
+chat list-top-conversations
+chat mark-read
+chat mark-unread
+chat message add-emoji
+chat message add-favorite
+chat message add-text-emotion
+chat message combine-forward
+chat message create-text-emotion
+chat message download-media
+chat message edit
+chat message forward
+chat message list
+chat message list-all
+chat message list-by-ids
+chat message list-by-sender
+chat message list-direct
+chat message list-emotion-replies
+chat message list-favorites
+chat message list-focused
+chat message list-mentions
+chat message list-pin-msg
+chat message list-unread-conversations
+chat message query-send-status
+chat message read-status
+chat message recall
+chat message recall-by-bot
+chat message remove-emoji
+chat message remove-favorite
+chat message remove-text-emotion
+chat message reply
+chat message search
+chat message search-advanced
+chat message send
+chat message send-a2ui-card
+chat message send-by-bot
+chat message send-by-webhook
+chat message send-card
+chat message set-pin-msg
+chat message set-top-msg
+chat message unset-pin-msg
+chat message unset-top-msg
+chat message update-a2ui-card
+chat message update-card
+chat message update-text-emotion
+chat mute
+chat mute-at-all
+chat mute-red-envelope
+chat search
+chat search-common
+chat set-top
+chat text translate
+chat thread add-emoji
+chat thread add-text-emotion
+chat thread create-group
+chat thread forward
+chat thread list
+chat thread list-emotion-replies
+chat thread list-replies
+chat thread promote
+chat thread recall-message
+chat thread remove-emoji
+chat thread remove-text-emotion
+chat thread reply
+chat thread send
+chat thread update-text-emotion
+chat toolbar add
+chat toolbar create-custom
+chat toolbar hide
+chat toolbar list
+chat toolbar remove-custom
+chat toolbar sort
+chat toolbar update-custom
+contact +by-mobile
+contact +dept-members
+contact +friend-list
+contact +friend-remove
+contact +friend-request-accept
+contact +friend-request-list
+contact +friend-request-reject
+contact +friend-request-send
+contact +get-roster
+contact +list-dept-members
+contact +list-followings
+contact +list-role-members
+contact +list-roles
+contact +list-roster-fields
+contact +list-sub-depts
+contact +lookup
+contact +me
+contact +org
+contact +resolve-dept
+contact +search-mobile
+contact +search-user
+contact +team
+contact account create
+contact account update
+contact dept create
+contact dept get-info
+contact dept invite-audit
+contact dept list-children
+contact dept list-members
+contact dept search
+contact dept update
+contact exclusive-account disable
+contact exclusive-account enable
+contact ext-field create
+contact ext-field delete
+contact ext-field list
+contact ext-field update
+contact label add-members
+contact label create
+contact label delete
+contact label remove-members
+contact label update
+contact label update-member-scope
+contact org apply-approve
+contact org apply-block
+contact org apply-list
+contact org apply-reject
+contact org apply-remove
+contact org create
+contact org invite-audit
+contact org invite-info
+contact org invite-list
+contact org invite-switch
+contact relation list-my-followings
+contact user dismission search
+contact user get
+contact user get-by-dingtalk-id
+contact user get-by-open-dingtalk-id
+contact user get-open-dingtalk-id
+contact user get-self
+contact user invite
+contact user profile fields
+contact user profile get
+contact user search
+contact user search-mobile
+contact user update
+contact user update-ownness
+contact user update-self
+ding +list
+ding +recall-personal
+ding +receiver-status
+ding +send-by-message
+ding +send-personal
+ding message recall
+ding message send
+doc +access-change
+doc +access-grant
+doc +access-revoke
+doc +background-delete
+doc +background-update
+doc +checkpoint-update
+doc +comment-create
+doc +comment-delete
+doc +comment-list
+doc +comment-reply
+doc +comment-update
+doc +copy
+doc +create
+doc +create-from-template
+doc +create-with-media
+doc +doc-append
+doc +download-overwrite
+doc +export
+doc +export-get
+doc +export-submit
+doc +fetch
+doc +find-doc
+doc +grant-and-share
+doc +history-list
+doc +history-revert
+doc +history-save
+doc +import
+doc +inspect
+doc +list
+doc +media-download
+doc +media-insert
+doc +media-list
+doc +media-preview
+doc +media-upload
+doc +move
+doc +resource-delete
+doc +resource-download
+doc +resource-update
+doc +review
+doc +script
+doc +search
+doc +share
+doc +share-doc
+doc +template-list
+doc +template-search
+doc +update
+doc +version-list
+doc +version-revert
+doc +version-save
+doc block delete
+doc block insert
+doc block list
+doc block update
+doc comment batch-query
+doc comment create
+doc comment create-inline
+doc comment delete
+doc comment list
+doc comment list-replies
+doc comment react-reply
+doc comment reply
+doc comment resolve
+doc comment restore
+doc comment update
+doc copy
+doc create
+doc delete
+doc download
+doc export get
+doc file create
+doc folder create
+doc import get
+doc info
+doc list
+doc media download
+doc media insert
+doc media upload
+doc move
+doc permission add
+doc permission list
+doc permission remove
+doc permission update
+doc read
+doc rename
+doc search
+doc style background clear
+doc style background set
+doc style cover clear
+doc style cover set
+doc style get
+doc template apply
+doc template list
+doc template search
+doc update
+doc upload
+doc version list
+doc version revert
+doc version save
+doc whiteboard insert
+drive +copy
+drive +cover
+drive +create-folder
+drive +create-shortcut
+drive +delete
+drive +download
+drive +find-file
+drive +info
+drive +inspect
+drive +list
+drive +move
+drive +publish-get
+drive +publish-set
+drive +publish-unset
+drive +recent
+drive +recycle-list
+drive +recycle-restore
+drive +rename
+drive +search
+drive +search-docs
+drive +star-add
+drive +star-list
+drive +star-remove
+drive +stats
+drive +upload
+drive +version-download
+drive +version-get
+drive +version-history
+drive +version-revert
+drive comment batch-query
+drive comment create
+drive comment create-v2
+drive comment delete
+drive comment list
+drive comment list-replies
+drive comment list-v2
+drive comment react-reply
+drive comment reply
+drive comment resolve
+drive comment restore
+drive comment update
+drive commit
+drive copy
+drive cover
+drive delete
+drive download
+drive download-version
+drive export
+drive export get
+drive info
+drive list
+drive list-spaces
+drive mkdir
+drive move
+drive permission add
+drive permission apply
+drive permission apply-info
+drive permission get-setting
+drive permission list
+drive permission remove
+drive permission set-share-scope
+drive permission transfer-owner
+drive permission update
+drive publish get
+drive publish set
+drive publish unset
+drive pull
+drive push
+drive quota
+drive quota apps
+drive recent
+drive recycle list
+drive recycle restore
+drive rename
+drive revert
+drive search
+drive shortcut
+drive star add
+drive star list
+drive star remove
+drive stats
+drive status
+drive sync
+drive task get
+drive upload
+drive upload-info
+mail +contact-list
+mail +draft-create
+mail +draft-edit
+mail +find-mail-user
+mail +folder-list
+mail +message
+mail +messages
+mail +recent-mail
+mail +search-mail
+mail +tag-list
+mail +template-create
+mail +template-list
+mail +template-update
+mail +thread
+mail +thread-list
+mail +triage
+mail +unread-mail
+mail +user-search
+mail attachment download
+mail attachment list
+mail calendar list
+mail calendar-event list
+mail contact batch-delete
+mail contact create
+mail contact list
+mail contact update
+mail draft create
+mail draft send
+mail draft update
+mail folder create
+mail folder delete
+mail folder list
+mail folder update
+mail mailbox list
+mail mailbox shared-with-me
+mail message batch-delete
+mail message batch-move
+mail message export
+mail message forward
+mail message get
+mail message list
+mail message reply
+mail message reply-all
+mail message search
+mail message send
+mail message share-to-chat
+mail tag list
+mail template create
+mail template delete
+mail template get
+mail template list
+mail template update
+mail thread get
+mail user batch-get
+mail user get
+mail user search
+oa +approve-by
+oa +done-approvals
+oa +list-cc
+oa +list-executed
+oa +list-forms
+oa +list-pending
+oa +list-submitted
+oa +my-initiated
+oa +pending
+oa +search-forms
+oa approval approve
+oa approval attachment authorize-download
+oa approval attachment authorize-preview
+oa approval attachment download-url
+oa approval attachment upload
+oa approval create-instance
+oa approval detail
+oa approval forecast-process
+oa approval form-schema
+oa approval image upload
+oa approval list-by-admin
+oa approval list-cc
+oa approval list-executed
+oa approval list-forms
+oa approval list-initiated
+oa approval list-pending
+oa approval list-submitted
+oa approval oa-cc-noticer
+oa approval oa-comments
+oa approval records
+oa approval redirect-task
+oa approval reject
+oa approval revoke
+oa approval tasks
+oa approval template create
+oa approval template detail
+oa approval template list
+oa approval template update
+report +inbox-list
+report +outbox-list
+report +report-latest
+report +scheduled-cancel
+report +scheduled-list
+report +template-search
+report entry get
+report entry stats
+report entry submit
+report inbox list
+report outbox list
+report scheduled cancel
+report scheduled list
+report template get
+report template list
+todo +assign
+todo +assign-multi
+todo +comment
+todo +complete
+todo +create
+todo +created-todos
+todo +due-today
+todo +get
+todo +get-my-tasks
+todo +get-related-tasks
+todo +list-attachment
+todo +list-comment
+todo +list-sub
+todo +overdue
+todo +remind
+todo +reminder
+todo +reopen
+todo +search
+todo +todo-done
+todo +update
+todo +upload-attachment
+todo comment add
+todo comment delete
+todo comment list
+todo tag add
+todo tag create
+todo tag delete
+todo tag list
+todo tag update
+todo task add-attachment
+todo task add-executor
+todo task add-participant
+todo task add-reminder
+todo task create
+todo task create-sub
+todo task delete
+todo task done
+todo task get
+todo task list
+todo task list-attachment
+todo task remove-executor
+todo task remove-participant
+todo task reset-reminder
+todo task update

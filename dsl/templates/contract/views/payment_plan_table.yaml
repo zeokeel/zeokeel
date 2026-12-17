@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: payment_plan_table
+  title: 收付款计划
+spec:
+  object: payment_plan
+  type: table
+  table:
+    columns: [code, contract, title, direction, plan_date, amount, actual_date, days_late, status]
+    quickFilters: [status, direction, contract]
+  sort:
+    - {field: plan_date, dir: asc}
+  actions: [confirm, void]

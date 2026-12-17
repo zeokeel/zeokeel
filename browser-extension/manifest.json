@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "ZeoKeel 浏览器助手",
+  "version": "0.2.0",
+  "description": "ZeoKeel 浏览器助手：让你的个人助理在你允许的网站上读取网页、帮你操作；每个网站首次使用、每次提交数据都会先问你。",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "debugger",
+    "tabs",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "src/service-worker.js"
+  },
+  "action": {
+    "default_title": "ZeoKeel 浏览器助手",
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

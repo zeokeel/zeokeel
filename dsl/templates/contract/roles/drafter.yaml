@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: drafter
+  title: 合同起草人
+  titles:
+    en-US: Drafter
+  description: 业务人员：起草、提交、签署自己承办的合同，维护本人合同的收付款计划与履约记录，维护相对方（看不到银行账号）
+spec:
+  permissions:
+    - objects: [contract, payment_plan, performance_record]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+    - objects: [contract]
+      actions: [update, delete]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+    - objects: [contract]
+      actions: [submit, sign, complete, cancel, terminate]
+      rows:
+        - scope: owner
+    - objects: [payment_plan]
+      actions: [update, void]
+      rows:
+        - scope: owner
+      when: "self.status == 'planned'"
+      fields:
+        readOnly: [actual_date, voucher]
+    - objects: [performance_record]
+      actions: [update]
+      rows:
+        - scope: owner
+    - objects: [counterparty]
+      actions: [read, create, update]
+      fields:
+        deny: [bank_account]

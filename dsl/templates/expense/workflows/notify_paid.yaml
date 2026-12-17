@@ -1,0 +1,36 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_paid
+  title: 付款通知
+  description: 财务确认付款后通知申请人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: expense
+    name: notify-paid
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: expense/expense_claim
+          data:
+            transition: pay
+  do:
+    - notifyOwner:
+        if: ${ has(event.data.record.owner_id) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.owner_id] }
+            title: ${ "报销款已支付：" + event.data.record.code }
+            body: ${ "付款日期 " + string(event.data.record.paid_on) }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: expense_claim
+              id: ${ event.data.record.id }

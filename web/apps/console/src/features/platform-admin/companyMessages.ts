@@ -1,0 +1,71 @@
+// 组织内多公司与分级管理员的文案（ADR-095、ADR-096），由 i18n.ts 合并到平台管理的文案中。
+export const companyZhCN = {
+  company: {
+    subtitle:
+      '把部门标记为公司后，业务数据可以按公司隔离：员工默认只看本公司（及下属公司）的数据。人员、审批和应用仍然共用。',
+    isCompany: '是公司',
+    tag: '公司',
+    belongsTo: '所属公司',
+    none: '—',
+    edit: '公司信息',
+    legalName: '法定名称',
+    shortName: '简称',
+    taxId: '统一社会信用代码',
+    address: '注册地址',
+    unmarkConfirm: '取消后，该部门下的数据将归入上级公司的范围。确定取消？',
+    empty: '还没有部门',
+    emptyHint: '公司由部门标记而来：先在 “部门” 中新建部门（如集团总部、各子公司），再回到这里把它标记为公司。',
+    goDepartments: '去新建部门',
+    saved: '已保存',
+  },
+  orgAdmin: {
+    role: '分级管理员',
+    scope: '管理范围',
+    scopeHint: '只能选择你管理范围内更下级的部门；对方只能管理这个部门及其下级',
+    scopeHintAdmin: '对方只能管理所选部门及其下级部门中的人员、部门和用户组',
+    scopePlaceholder: '选择对方负责管理的部门',
+    noDepartments: '还没有部门，请先新建部门，再指定分级管理员的管理范围',
+    goDepartments: '去新建部门',
+    scopeRequired: '请选择管理范围',
+    scopeTag: '管理：{{name}}',
+    banner: '你是分级管理员，只能管理 {{names}} 及其下级部门中的人员、部门和用户组。',
+    ownerDept: '归属部门',
+    ownerDeptHint: '分级管理员只能管理归属在自己范围内的用户组',
+  },
+}
+
+export const companyEnUS: typeof companyZhCN = {
+  company: {
+    subtitle:
+      'Mark departments as companies to separate business data by company: people see their own company (and its subsidiaries) by default. People, approvals and apps stay shared.',
+    isCompany: 'Company',
+    tag: 'Company',
+    belongsTo: 'Company',
+    none: '—',
+    edit: 'Company details',
+    legalName: 'Legal name',
+    shortName: 'Short name',
+    taxId: 'Tax ID',
+    address: 'Registered address',
+    unmarkConfirm: "Data under this department will fall under the parent company's scope. Continue?",
+    saved: 'Saved',
+    empty: 'No departments yet',
+    emptyHint:
+      'Companies are marked from departments: create departments (headquarters, subsidiaries) first, then mark them as companies here.',
+    goDepartments: 'Create departments',
+  },
+  orgAdmin: {
+    role: 'Delegated admin',
+    scope: 'Manages',
+    scopeHint: 'Pick a department below your own scope; they can only manage that department and below',
+    scopeHintAdmin: 'They can only manage people, departments and groups in the chosen department and below',
+    scopePlaceholder: 'Choose the department they manage',
+    noDepartments: 'No departments yet. Create departments first, then choose what the delegated admin manages',
+    goDepartments: 'Create departments',
+    scopeRequired: 'Choose what they manage',
+    scopeTag: 'Manages: {{name}}',
+    banner: 'You are a delegated admin. You can only manage people, departments and groups in {{names}} and below.',
+    ownerDept: 'Owning department',
+    ownerDeptHint: 'Delegated admins can only manage groups owned within their scope',
+  },
+}

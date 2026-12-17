@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stock_in_default
+  title: 入库单表单
+spec:
+  object: stock_in
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/warehouse"}
+          - {type: Control, scope: "#/properties/reason"}
+          - {type: Control, scope: "#/properties/in_date"}
+      - {type: Control, scope: "#/properties/supplier"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/line_count"}
+          - {type: Control, scope: "#/properties/total_qty"}
+          - {type: Control, scope: "#/properties/total_amount"}
+      - {type: Control, scope: "#/properties/lines"}
+      - {type: Control, scope: "#/properties/remark"}

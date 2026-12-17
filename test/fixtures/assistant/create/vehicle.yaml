@@ -1,0 +1,8 @@
+name: create_vehicle
+request: 公司车辆管理：员工申请用车需要部门经理审批，行政派车，记录出车里程和加油费用，车辆保险到期提醒。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

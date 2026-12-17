@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: payment_table
+  title: 付款记录
+spec:
+  object: payment
+  type: table
+  table:
+    columns: [code, claim, amount, paid_on, method, bank_ref, status]
+    quickFilters: [method, status]
+  sort:
+    - {field: paid_on, dir: desc}
+  actions: [void]

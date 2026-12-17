@@ -1,0 +1,13 @@
+# 采购申请示例（全部以草稿新建）
+- {_id: "req1", title: "市场部 2027 年度办公用品", category: "office", required_date: "$today+30", budget_amount: "20000.00", preferred_supplier: "@sup1", reason: "按部门年度预算执行"}
+- {_id: "req2", title: "研发部新员工笔记本电脑", category: "it", required_date: "$today+10", budget_amount: "60000.00", preferred_supplier: "@sup2", reason: "按部门年度预算执行"}
+- {_id: "req3", title: "生产线钢材补货", category: "material", required_date: "$today+7", budget_amount: "150000.00", preferred_supplier: "@sup4", reason: "按部门年度预算执行"}
+- {_id: "req4", title: "仓库包装材料采购", category: "material", required_date: "$today+14", budget_amount: "8000.00", preferred_supplier: "@sup12", reason: "按部门年度预算执行"}
+- {_id: "req5", title: "年度物流服务框架", category: "logistics", required_date: "$today+20", preferred_supplier: "@sup6", reason: "按部门年度预算执行"}
+- {_id: "req6", title: "财务系统实施服务", category: "service", required_date: "$today+45", budget_amount: "200000.00", preferred_supplier: "@sup8", reason: "按部门年度预算执行"}
+- {_id: "req7", title: "办公区保洁外包", category: "service", required_date: "$today+15", budget_amount: "30000.00", preferred_supplier: "@sup9", reason: "按部门年度预算执行"}
+- {_id: "req8", title: "会议室显示屏更换", category: "it", required_date: "$today+20", budget_amount: "25000.00", preferred_supplier: "@sup11", reason: "按部门年度预算执行"}
+- {_id: "req9", title: "铝型材样品采购", category: "material", required_date: "$today+10", budget_amount: "5000.00", preferred_supplier: "@sup5", reason: "按部门年度预算执行"}
+- {_id: "req10", title: "行政部文具补充", category: "office", required_date: "$today+7", budget_amount: "3000.00", preferred_supplier: "@sup10", reason: "按部门年度预算执行"}
+- {_id: "req11", title: "测试服务器扩容", category: "it", required_date: "$today+30", budget_amount: "80000.00", reason: "按部门年度预算执行"}
+- {_id: "req12", title: "展会物料快递", category: "logistics", required_date: "$today+5", budget_amount: "2000.00", reason: "按部门年度预算执行"}

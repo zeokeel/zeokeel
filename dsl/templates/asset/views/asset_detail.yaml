@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_detail
+  title: 资产详情
+spec:
+  object: asset
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, category, brand_model, serial_no, status, custodian, department, location, warranty_until]
+      - type: fields
+        title: 价值与折旧
+        fields: [purchase_date, original_value, useful_life_months, salvage_rate, months_used, monthly_depreciation, accumulated_depreciation, net_value]
+      - type: related
+        title: 领用记录
+        relation: assignments
+      - type: related
+        title: 维修记录
+        relation: maintenances
+      - type: history
+  actions: [check_out, check_in, send_repair, finish_repair, scrap]

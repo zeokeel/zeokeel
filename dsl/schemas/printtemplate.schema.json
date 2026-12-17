@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "PrintPaper": {
+      "properties": {
+        "size": {
+          "type": "string",
+          "pattern": "^(A3|A4|A5|Letter|[0-9]+(\\.[0-9])?x[0-9]+(\\.[0-9])?mm)$",
+          "description": "A4、A5、A3、Letter 或 \u003c宽\u003ex\u003c高\u003emm，默认 A4"
+        },
+        "orientation": {
+          "type": "string",
+          "enum": [
+            "portrait",
+            "landscape"
+          ]
+        },
+        "margin": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9])?mm( [0-9]+(\\.[0-9])?mm)*$",
+          "description": "CSS margin 写法，单位 mm，如 12mm 10mm"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PrintTemplateSpec": {
+      "properties": {
+        "object": {
+          "type": "string",
+          "description": "打印的对象"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "record",
+            "list"
+          ],
+          "description": "默认 record"
+        },
+        "paper": {
+          "$ref": "#/$defs/PrintPaper"
+        },
+        "expand": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 5,
+          "description": "展开的关联字段（ref），模板中写 .record.\u003c字段\u003e.\u003c目标字段\u003e"
+        },
+        "lines": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 5,
+          "description": "读取的组成关系（明细），模板中写 .lines.\u003c关系名\u003e"
+        },
+        "css": {
+          "type": "string",
+          "maxLength": 16384,
+          "description": "样式；不能 @import，url() 只能是 data: 地址"
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Go html/template 模板"
+        },
+        "watermark": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "只对这些角色显示入口；不放宽读权限"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "body"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "PrintTemplate"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/PrintTemplateSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "PrintTemplate（paas.example.com DSL）"
+}

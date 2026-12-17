@@ -1,0 +1,27 @@
+# docker compose 示例使用的配置（完整说明见 deploy/config/zeokeel.example.yaml）。
+# server.public_url 由 .env 中的 PUBLIC_URL 经环境变量 ZEOKEEL_SERVER__PUBLIC_URL 覆盖。
+server:
+  listen: ":8080"
+  public_url: "http://localhost:8080"
+  roles: [api, worker]
+  trusted_proxies: ["127.0.0.1/32", "172.16.0.0/12"]   # 宿主机与 compose 网络中的反向代理
+  timezone: "Asia/Shanghai"
+
+database:
+  # compose 内部网络，未启用 TLS；数据库在其他主机时改为 sslmode=verify-full。
+  url: "postgres://zeokeel_runtime@db:5432/zeokeel?sslmode=disable"
+  runtime_password_file: /var/lib/zeokeel/secrets/runtime_pw
+  migrator_url: "postgres://zeokeel_migrator@db:5432/zeokeel?sslmode=disable"
+  migrator_password_file: /var/lib/zeokeel/secrets/migrator_pw
+
+security:
+  kek_file: /run/secrets/kek
+
+files:
+  backend: local
+  local:
+    dir: /var/lib/zeokeel/files
+
+observability:
+  log_level: info
+  log_format: json

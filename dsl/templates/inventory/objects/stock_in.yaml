@@ -1,0 +1,123 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stock_in
+  title: 入库单
+  titles:
+    en-US: Stock In
+  description: 一次入库（采购、生产、退回、盘盈）。表头与明细一起保存；确认时同一事务内计入各仓库、批次的库存余额，单据锁定不可修改；确认后可由主管冲销
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [warehouse, reason, in_date]
+    properties:
+      code:
+        type: string
+        title: 入库单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: RK-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      warehouse:
+        type: string
+        format: uuid
+        title: 仓库
+        x-zeokeel-ref:
+          object: warehouse
+          onDelete: restrict
+      reason:
+        type: string
+        title: 入库类型
+        oneOf:
+          - {const: purchase, title: 采购入库}
+          - {const: production, title: 生产入库}
+          - {const: return, title: 退回入库}
+          - {const: adjust, title: 盘盈调整}
+      in_date:
+        type: string
+        format: date
+        title: 入库日期
+        default: $today
+      supplier:
+        type: string
+        title: 供应商 / 来源
+        maxLength: 200
+      line_count:
+        type: integer
+        title: 明细条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      total_qty:
+        type: integer
+        title: 入库总数量
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: quantity
+      total_amount:
+        type: string
+        title: 入库金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: amount
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: confirmed, title: 已确认}
+          - {const: voided, title: 已作废}
+          - {const: reversed, title: 已冲销}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "self.in_date <= now"
+        message: 入库日期不能晚于今天
+        fieldPath: .in_date
+  relations:
+    lines:
+      object: stock_in_line
+      field: stock_in
+      title: 入库明细
+      composition: true
+      maxItems: 200
+      editableWhen: "self.status == 'draft'"
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: confirm
+        title: 确认入库
+        from: [draft]
+        to: confirmed
+        guard: "self.line_count > 0"
+        guardMessage: 至少需要一条入库明细
+        roles: [warehouse_keeper, manager]
+      - name: void
+        title: 作废
+        from: [draft]
+        to: voided
+      - name: reverse
+        title: 冲销入库
+        from: [confirmed]
+        to: reversed
+        roles: [manager]
+  indexes:
+    - fields: [status, in_date]
+  mcp:
+    descriptions:
+      confirm: 确认入库；确认时明细计入库存余额，单据不可再修改
+      reverse: 冲销已确认的入库单，从库存余额中扣回

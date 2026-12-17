@@ -1,0 +1,13 @@
+# 合同示例（全部以起草状态新建）
+- {_id: "ct1", name: "华星科技 ERP 实施合同", type: "service", direction: "income", counterparty: "@cp1", amount: "680000.00", start_date: "$today-200", end_date: "$today+165", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct2", name: "智远信息年度运维服务", type: "service", direction: "income", counterparty: "@cp2", amount: "240000.00", start_date: "$today-150", end_date: "$today+215", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct3", name: "万达贸易设备销售合同", type: "sales", direction: "income", counterparty: "@cp3", amount: "1250000.00", start_date: "$today-120", end_date: "$today+60", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct4", name: "云帆软件渠道合作协议", type: "other", direction: "none", counterparty: "@cp4", amount: "0.00", start_date: "$today-300", end_date: "$today+25", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct5", name: "精工机械零部件采购框架", type: "purchase", direction: "expense", counterparty: "@cp5", amount: "860000.00", start_date: "$today-90", end_date: "$today+275", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct6", name: "鹏程物流年度运输服务", type: "service", direction: "expense", counterparty: "@cp6", amount: "360000.00", start_date: "$today-330", end_date: "$today+20", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct7", name: "金陵物业办公楼租赁", type: "lease", direction: "expense", counterparty: "@cp7", amount: "1440000.00", start_date: "$today-700", end_date: "$today+28", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct8", name: "天府律所常年法律顾问", type: "service", direction: "expense", counterparty: "@cp8", amount: "120000.00", start_date: "$today-340", end_date: "$today+10", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct9", name: "长江电子模块销售合同", type: "sales", direction: "income", counterparty: "@cp9", amount: "420000.00", start_date: "$today-60", end_date: "$today+120", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct10", name: "渤海建设厂房改造工程", type: "sales", direction: "income", counterparty: "@cp10", amount: "2300000.00", start_date: "$today-45", end_date: "$today+320", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct11", name: "海通包装材料采购", type: "purchase", direction: "expense", counterparty: "@cp11", amount: "95000.00", start_date: "$today-30", end_date: "$today+150", key_terms: "付款方式、交付标准与违约责任见合同正文"}
+- {_id: "ct12", name: "山城数据保密协议", type: "nda", direction: "none", counterparty: "@cp12", amount: "0.00", start_date: "$today-10", end_date: "$today+720", key_terms: "付款方式、交付标准与违约责任见合同正文"}

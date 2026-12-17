@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: pm
+  title: 项目经理
+  titles:
+    en-US: Project Manager
+  description: 项目经理：创建项目，管理自己创建或担任项目经理的项目；管理本部门的里程碑、任务、问题，验收任务，查看本部门工时
+spec:
+  permissions:
+    - objects: [project]
+      actions: [read, create, history, export]
+      rows:
+        - scope: owner
+        - scope: field
+          field: manager
+    - objects: [project]
+      actions: [update]
+      rows:
+        - scope: owner
+        - scope: field
+          field: manager
+      when: "self.status in ['planning', 'active', 'on_hold']"
+    - objects: [project]
+      actions: [submit, suspend, resume, complete, cancel]
+      rows:
+        - scope: owner
+        - scope: field
+          field: manager
+    - objects: [milestone, task, issue]
+      actions: [read, create, update, delete, history, export]
+      rows:
+        - scope: department
+        - scope: created_by_me
+    - objects: [milestone]
+      actions: [complete, reopen]
+      rows:
+        - scope: department
+        - scope: created_by_me
+    - objects: [task]
+      actions: [begin, submit, accept, rework, cancel]
+      rows:
+        - scope: department
+        - scope: created_by_me
+    - objects: [issue]
+      actions: [start, resolve, close, reopen]
+      rows:
+        - scope: department
+        - scope: created_by_me
+    - objects: [timesheet]
+      actions: [read, create, history, export]
+      rows:
+        - scope: department
+        - scope: owner

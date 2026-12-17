@@ -1,0 +1,17 @@
+# 平台选用的钉钉官方技能（第 23.5.3.2 节，ADR-419）。官方原文（仓库 skills/multi/）由构建脚本按 sources.lock 原样下载到包内 skills/<dir>/，
+# 平台不改；这里只写选用哪些（与分类表覆盖的业务域一致）和给员工看的中文名。load_skill 时平台附加说明 platform-overlay.md 拼在官方正文之前。
+# 未选用：dingtalk-shared（安装与登录，由附加说明覆盖）、dingtalk-aicard、dingtalk-aisearch、dingtalk-event、dingtalk-tag、dingtalk-wiki
+#        （不在分类表覆盖的业务域，或是开发者用途）。
+source: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli/tree/v1.0.72/skills/multi
+license: Apache-2.0
+skills:
+  - {name: chat, dir: dingtalk-chat, title: 钉钉消息}
+  - {name: calendar, dir: dingtalk-calendar, title: 钉钉日程与会议室}
+  - {name: todo, dir: dingtalk-todo, title: 钉钉待办}
+  - {name: contact, dir: dingtalk-contact, title: 钉钉通讯录}
+  - {name: doc, dir: dingtalk-doc, title: 钉钉文档}
+  - {name: drive, dir: dingtalk-drive, title: 钉盘}
+  - {name: mail, dir: dingtalk-mail, title: 钉钉邮箱}
+  - {name: minutes, dir: dingtalk-minutes, title: 钉钉听记}
+  - {name: aitable, dir: dingtalk-aitable, title: 钉钉 AI 表格}
+  - {name: misc, dir: dingtalk-misc, title: 钉钉审批、日志与其他}

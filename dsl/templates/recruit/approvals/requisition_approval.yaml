@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: requisition_approval
+  title: 招聘需求审批
+  description: 用人部门负责人审批后由人事确认编制
+spec:
+  object: job_requisition
+  steps:
+    - name: department_leader
+      title: 部门负责人
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: hr
+      title: 人事
+      assignees:
+        - role: hr
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  lockRecord: true

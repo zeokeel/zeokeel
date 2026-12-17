@@ -1,0 +1,101 @@
+# ZeoKeel 配置文件示例（规格第 15.1 节）。默认路径 /etc/zeokeel/zeokeel.yaml，或 --config 指定。
+#
+# 优先级（低 → 高）：内置默认值 → 本文件 → 环境变量（ZEOKEEL_ 前缀，"." 换成 "__"，
+# 如 ZEOKEEL_DATABASE__URL）→ 命令行参数。启动时校验全部配置，任何错误都拒绝启动并列出全部问题。
+# 敏感项（数据库密码、KEK、S3 密钥、SMTP 密码）只能以 *_file 形式从文件读取。
+# 会话超时、附件 MIME 白名单等业务设置在此给默认值，运行时可在 platform.setting 中覆盖。
+
+server:
+  listen: ":8080"
+  public_url: "https://zeokeel.example.com"      # 必须；OAuth、MCP 资源标识、邮件链接都依赖它
+  roles: [api, worker]                           # 单实例同时承担 api 与 worker
+  trusted_proxies: ["10.0.0.0/8"]                # 信任 X-Forwarded-For 的来源（反向代理地址）
+  allowed_origins: []                            # MCP 浏览器客户端额外允许的 Origin
+  shutdown_timeout: 30s
+  timezone: "Asia/Shanghai"                      # 平台内置定时任务的时间按此时区解释（第 11.6 节）
+
+database:
+  # 运行时与迁移使用两个登录角色（第 4.2.1 节）；密码由 zeokeel init 生成并写入下面的文件。
+  url: "postgres://zeokeel_runtime@db.example.com:5432/zeokeel?sslmode=verify-full"
+  runtime_password_file: /run/secrets/runtime_pw
+  migrator_url: "postgres://zeokeel_migrator@db.example.com:5432/zeokeel?sslmode=verify-full"
+  migrator_password_file: /run/secrets/migrator_pw
+  pool:
+    runtime_max: 0                               # 0 = max(8, 4 × CPU)；所有实例连接池之和 ≤ max_connections × 70%
+    worker_max: 8
+    migrator_max: 4
+
+security:
+  kek_file: /run/secrets/kek                     # openssl rand -base64 32 > kek；离线保管，丢失后加密数据无法恢复
+  # KEK 轮换期间（zeokeel rotate-kek）同时列出新旧版本，与 kek_file 二选一（第 4.4 节）：
+  # kek_files:
+  #   - {version: 1, file: /run/secrets/kek_v1}
+  #   - {version: 2, file: /run/secrets/kek_v2}
+  session_idle_timeout: 8h
+  session_absolute_timeout: 168h
+  reauth_window: 5m
+  # outbound_allowlist 已废弃（ADR-027）：出站请求默认允许内网地址，旧配置中保留该项不报错，但不再生效
+
+worker:
+  concurrency:                                   # 每个队列每实例的并发数（第 11.1.2 节）
+    default: 8
+    outbox: 8
+    workflow: 8
+    webhook: 4
+    backfill: 1
+    import: 2
+    maintenance: 1
+
+history:
+  mask_sensitive: true                           # 敏感字段在变更历史中保存为 "***"
+
+files:
+  backend: local                                 # local | s3；多实例本地存储时 dir 必须是共享文件系统
+  public_url: ""                                 # 推荐配置独立文件域名，如 "https://files.example.com"
+  local:
+    dir: /var/lib/zeokeel/files
+  s3:
+    endpoint: ""
+    region: ""
+    bucket: ""
+    prefix: "zeokeel"
+    access_key_id_file: ""
+    secret_access_key_file: ""
+    force_path_style: false
+  max_size: 100MiB
+  mime_allowlist:
+    - image/png
+    - image/jpeg
+    - image/gif
+    - image/webp
+    - application/pdf
+    - text/plain
+    - text/csv
+    - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+    - application/vnd.openxmlformats-officedocument.presentationml.presentation
+    - application/zip
+
+migration:
+  small_table_rows: 100000
+  small_table_bytes: 100MB
+  backfill_batch: 500
+  backfill_sleep: 50ms
+
+mail:
+  smtp_host: ""
+  smtp_port: 587
+  username: ""
+  password_file: ""
+  from: "ZeoKeel <noreply@example.com>"
+  tls: starttls                                  # none | starttls | tls
+
+observability:
+  log_level: info                                # debug | info | warn | error
+  log_format: json                               # json | text
+  metrics_listen: ""                             # 为空时 /metrics 挂在主端口，仅允许 trusted_proxies 访问
+  otlp_endpoint: ""                              # 为空时不导出追踪
+  trace_sample_ratio: 0.05
+
+assistant:
+  enabled: false                                 # 模型参数在 platform.setting（第 14.2 节）

@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_stats
+  title: 采购统计
+spec:
+  object: purchase_order
+  type: dashboard
+  filter:
+    field: status
+    op: in
+    value: [issued, completed]
+  dashboard:
+    widgets:
+      - type: metric
+        title: 本年采购金额
+        aggregate:
+          filter: {field: order_date, op: relative_date, value: this_year}
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+      - type: metric
+        title: 在途订单
+        aggregate:
+          filter: {field: status, op: eq, value: issued}
+          metrics:
+            - {fn: count, as: n}
+      - type: line
+        title: 月度采购金额
+        aggregate:
+          groupBy:
+            - {field: order_date, trunc: month}
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+          sort:
+            - {field: order_date, dir: asc}
+      - type: bar
+        title: 供应商采购额排行
+        aggregate:
+          groupBy: [supplier]
+          metrics:
+            - {fn: sum, field: amount, as: amount}
+          sort:
+            - {field: amount, dir: desc}
+          limit: 10
+      - type: table
+        title: 供应商月度采购额
+        aggregate:
+          groupBy:
+            - supplier
+            - {field: order_date, trunc: month}
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: amount, as: amount}
+          limit: 100

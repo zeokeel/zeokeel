@@ -1,0 +1,20 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: host_confirm
+  title: 被访人确认
+  description: 前台或同事代为预约时，由被访人确认是否接待
+spec:
+  object: visit
+  steps:
+    - name: host
+      title: 被访人
+      assignees:
+        - field: host
+      mode: single
+  onReject: terminate
+  allowWithdraw: true
+  timeout:
+    after: 4h
+    action: remind
+  lockRecord: true

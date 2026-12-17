@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_assigned
+  title: 我处理的工单
+spec:
+  object: ticket
+  type: table
+  table:
+    columns: [code, title, category, priority, owner_id, status, due_at]
+    quickFilters: [status, priority]
+  filter:
+    and:
+      - {field: assignee, op: eq, value: $me}
+      - {field: status, op: in, value: [assigned, in_progress]}
+  sort:
+    - {field: due_at, dir: asc}
+  actions: [start, resolve]

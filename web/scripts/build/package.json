@@ -1,0 +1,21 @@
+{
+  "name": "@zeokeel/build",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "构建期共享的 Vite 插件（gzip 预压缩、Service Worker 生成），桌面端与移动端共用（第 12.2 节、ADR-045、ADR-433）",
+  "exports": {
+    "./precompress": "./precompress.ts",
+    "./pwa": "./pwa.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

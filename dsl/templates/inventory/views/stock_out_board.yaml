@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stock_out_board
+  title: 出库进度
+spec:
+  object: stock_out
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, purpose, owner_id, total_qty, out_date]
+  filter:
+    field: status
+    op: ne
+    value: cancelled
+  sort:
+    - {field: out_date, dir: asc}
+  actions: [confirm]

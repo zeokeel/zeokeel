@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_followups
+  title: 跟进提醒
+  description: 每个工作日早上 9 点，提醒今天需要跟进的记录的负责人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: crm
+    name: remind-followups
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findDue:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.followup.query
+          args:
+            filter:
+              field: next_followup_date
+              op: relative_date
+              value: today
+            limit: 200
+        export:
+          as: '${ {"due": output.items} }'
+    - remind:
+        for:
+          each: item
+          in: ${ context.due }
+        do:
+          - send:
+              if: ${ has(task.item.owner_id) }
+              call: zeokeel:1.0.0@default
+              with:
+                capability: platform.notification.send
+                args:
+                  toUsers: ${ [task.item.owner_id] }
+                  title: ${ "今日跟进：" + task.item.subject }
+                  link:
+                    app: ${ workflow.definition.document.namespace }
+                    object: followup
+                    id: ${ task.item.id }

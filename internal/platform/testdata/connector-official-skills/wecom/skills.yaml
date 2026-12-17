@@ -1,0 +1,4 @@
+source: https://example.invalid/wecom/skills
+license: MIT
+skills:
+  - {name: message, dir: wecomcli-message, title: 企业微信消息}

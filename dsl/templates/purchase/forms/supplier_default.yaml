@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: supplier_default
+  title: 供应商表单
+spec:
+  object: supplier
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/category"}
+          - {type: Control, scope: "#/properties/rating"}
+      - {type: Control, scope: "#/properties/credit_code"}
+      - type: Group
+        label: 联系方式
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/contact_name"}
+              - {type: Control, scope: "#/properties/phone"}
+              - {type: Control, scope: "#/properties/email"}
+          - {type: Control, scope: "#/properties/address"}
+      - {type: Control, scope: "#/properties/bank_account"}
+      - {type: Control, scope: "#/properties/remark"}

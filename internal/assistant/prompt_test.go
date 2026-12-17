@@ -1,0 +1,87 @@
+package assistant
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func fullPromptInput() promptInput {
+	return promptInput{
+		App: "crm",
+		Knowledge: Knowledge{DSLSummary: "DSL_SUMMARY_MARKER", Workflow: "WORKFLOW_MARKER", CELFunctions: "CEL_MARKER",
+			TemplateCatalog: "TEMPLATE_MARKER"},
+		Schemas:  "SCHEMA_MARKER",
+		CapIndex: "CAPINDEX_MARKER",
+		Channels: []ChannelInfo{{Name: "sales_bot", Type: "wecom", Kinds: []string{"automation"}}},
+		Objects:  []objectInfo{{Name: "customer", Title: "客户"}}, AllowData: true, ClarifyExhausted: true,
+		CurrentDSL: "CURRENT_DSL_MARKER", NewApp: true, Description: "DESCRIPTION_MARKER", MaxFixRounds: 3,
+	}
+}
+
+// 系统提示词的组成与顺序（第 14.3.1 节）：静态内容（说明、DSL 摘要、工作流与脚本、CEL、JSON Schema）在前，
+// 随轮次 / 用户 / 应用变化的内容（本轮设置、可调用能力索引、模板目录、应用描述、对象、当前 DSL）在后，利于提示缓存。
+func TestSystemPromptSectionOrder(t *testing.T) {
+	sys := buildSystemPrompt(fullPromptInput())
+	order := []string{"## 工作流程", "## 设计约定", "## DSL 规范摘要", "DSL_SUMMARY_MARKER", "## 工作流与脚本", "WORKFLOW_MARKER",
+		"## CEL 函数库", "CEL_MARKER", "## 各 kind 的 JSON Schema", "SCHEMA_MARKER", "## 本轮设置", clarifyLimitNote,
+		"## 可调用能力索引", "CAPINDEX_MARKER", "sales_bot（wecom", "## 新应用", "TEMPLATE_MARKER", "## 应用描述", "DESCRIPTION_MARKER",
+		"## 本应用的对象", "## 当前 DSL", "CURRENT_DSL_MARKER"}
+	last := -1
+	for _, s := range order {
+		i := strings.Index(sys, s)
+		require.GreaterOrEqual(t, i, 0, "缺少 %q", s)
+		assert.Greater(t, i, last, "%q 的位置不对", s)
+		last = i
+	}
+	assert.Contains(t, sys, ToolCapabilityDescribe)
+}
+
+// 静态前缀与轮次无关：不同用户 / 不同数据开关 / 不同能力索引的请求共享同一前缀（提示缓存）。
+func TestSystemPromptStaticPrefixStable(t *testing.T) {
+	a := fullPromptInput()
+	b := fullPromptInput()
+	b.AllowData, b.ClarifyExhausted, b.CapIndex, b.Channels, b.Objects = false, false, "OTHER", nil, nil
+	pa, pb := buildSystemPrompt(a), buildSystemPrompt(b)
+	cut := strings.Index(pa, "## 本轮设置")
+	require.Greater(t, cut, 0)
+	assert.Equal(t, pa[:cut], pb[:cut])
+}
+
+func TestSystemPromptOmitsEmptySections(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3})
+	for _, s := range []string{"## DSL 规范摘要", "## 工作流与脚本", "## CEL 函数库", "## 可调用能力索引", "通知渠道"} {
+		assert.NotContains(t, sys, s)
+	}
+	assert.Contains(t, sys, "## 本轮设置")
+}
+
+// 整套应用较大时分多次 propose_changes 提交（第 14.3.1 节、第 14.3.2 节）：每次的资源数按单次输出上限估算。
+func TestSystemPromptSplitsLargeProposals(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3, MaxOutputTokens: 16000, NewApp: true})
+	assert.Contains(t, sys, "单次输出上限约 16000 tokens")
+	assert.Contains(t, sys, "分多次 propose_changes 提交，每次不超过约 8 个资源")
+	assert.Contains(t, sys, "累积为一个提议")
+	assert.NotContains(t, sys, "请一次生成完整可用的应用")
+	sys = buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3, MaxOutputTokens: 4096})
+	assert.Contains(t, sys, "每次不超过约 2 个资源")
+}
+
+// 分批提交的完成信号与修复轮次（第 14.3.2 节、ADR-034）：提示词说明 final、待定引用与修正指引。
+func TestSystemPromptExplainsBatchesAndFinal(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3, MaxOutputTokens: 16000, NewApp: true})
+	assert.Contains(t, sys, "final: true")
+	assert.Contains(t, sys, "pending")
+	assert.Contains(t, sys, "不计修复轮次")
+	assert.Contains(t, sys, "hint")
+	assert.Contains(t, sys, "每个对象的 Form 与 table 类型的 View")
+}
+
+// 回复面向业务用户（ADR-040）：用业务语言说明变更，不展示 SQL / DDL、表名列名与内部 ID、哈希。
+func TestSystemPromptBusinessLanguage(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3})
+	assert.Contains(t, sys, "不要在回复中展示 SQL、DDL")
+	assert.Contains(t, sys, "plan.summary")
+}

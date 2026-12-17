@@ -1,0 +1,48 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_assignee
+  title: 分派通知
+  description: 工单分派或改派后通知处理人；P1 紧急工单同时通知 IT 主管
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: itsm
+    name: notify-assignee
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: itsm/ticket
+          data:
+            transition: dispatch
+  do:
+    - notify:
+        if: ${ has(event.data.record.assignee) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.assignee] }
+            title: ${ "派给你的工单 " + event.data.record.code + "：" + event.data.record.title }
+            body: ${ "处理时限 " + string(event.data.record.sla_hours) + " 小时" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: ticket
+              id: ${ event.data.record.id }
+    - notifyP1:
+        if: ${ event.data.record.priority == "p1" }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: itsm/it_manager
+            title: ${ "【P1 紧急】" + event.data.record.title }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: ticket
+              id: ${ event.data.record.id }

@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: request_line_table
+  title: 申请明细
+spec:
+  object: request_line
+  type: table
+  table:
+    columns: [request, item_name, spec_model, quantity, converted_qty, unit, unit_price, subtotal]
+  sort:
+    - {field: created_at, dir: desc}

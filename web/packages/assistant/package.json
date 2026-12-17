@@ -1,0 +1,36 @@
+{
+  "name": "@zeokeel/assistant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zeokeel/api-client": "workspace:*",
+    "@zeokeel/dsl-editor": "workspace:*",
+    "@zeokeel/i18n": "workspace:*",
+    "@zeokeel/ui": "workspace:*",
+    "@ant-design/icons": "6.3.4",
+    "@assistant-ui/react": "0.15.38",
+    "antd": "6.7.3",
+    "zustand": "5.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

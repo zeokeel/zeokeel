@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_seal_return
+  title: 印章归还提醒
+  description: 每天早上 9 点提醒印章管理员跟进已外带、尚未归还的印章
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: oa
+    name: remind-seal-return
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * *'
+  do:
+    - findOut:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: oa.seal_request.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: used}
+                - {field: take_out, op: eq, value: true}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"out": size(output.items)} }'
+    - remind:
+        if: ${ context.out > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: oa/seal_admin
+            title: ${ "有 " + string(context.out) + " 枚外带印章尚未归还" }

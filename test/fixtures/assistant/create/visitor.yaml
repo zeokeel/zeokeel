@@ -1,0 +1,11 @@
+name: create_visitor
+template: visitor
+request: 访客登记：员工预约访客，被访人确认，前台签到并通知被访人，保安查看当日访客。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: visit}
+    - {type: resource, kind: Object, name: visitor}
+    - {type: resource, kind: Object, name: check_in}
+    - {type: approval, object: visit}
+    - {type: complete_app}

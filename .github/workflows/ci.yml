@@ -1,0 +1,432 @@
+# CI 流水线（规格第 17.4 节）：检查 → 安全 → 测试 → 端到端 → 构建；夜间任务另行调度。
+# 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验本文件中的 node-version）。
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 18 * * *"          # 每天 02:00（UTC+8）：夜间任务 + 每日 govulncheck / pnpm audit（第 2.7 节）
+  workflow_dispatch:
+  workflow_call:                   # release.yml 在发布前复用全部检查
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+
+jobs:
+  # ---------- 检查（阻止合并） ----------
+  check-go:
+    name: 检查 / Go
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: Go 检查（gofmt + go vet + archcheck + speccheck + staticcheck，CMake 并发）
+        run: cmake --build build -j --target check-go
+
+  check-web:
+    name: 检查 / 前端
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端检查（Biome + TypeScript + 扩展测试/打包，CMake 并发）
+        run: cmake --build build -j --target check-web
+
+  # ---------- 安全（高危阻止合并） ----------
+  security:
+    name: 安全
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 安全检查（govulncheck + pnpm audit + 许可证，CMake 并发）
+        run: cmake --build build -j --target test-security
+
+  # ---------- 测试（阻止合并） ----------
+  test-go:
+    name: 测试 / Go（分片 ${{ matrix.shard }}）
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      # 单元、集成（PG 19）、契约（registrytest.CheckExamples）、一致性（test/conformance）、Go 端到端（test/e2e）都在 ./... 中；
+      # CMake 按包测试规模把 ./... 分片（四台 runner 并发），分片内 -p 1 避免本机抢核。
+      - name: CMake 配置（当前分片）
+        run: cmake -S . -B build -DZEOKEEL_TEST_SHARDS=4 -DZEOKEEL_TEST_SHARD=${{ matrix.shard }}
+      - name: go test（CMake 分片 ${{ matrix.shard }}）
+        run: cmake --build build -j --target test-go
+
+  test-web:
+    name: 测试 / 前端单元（vitest）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端测试（CMake / turbo 并发）
+        run: cmake --build build -j --target test-web
+
+  # ---------- 沙箱真实集成（root；缺口 P0-4，ADR-298；规格 15.3.3、18 MV3 安全门） ----------
+  # test-go 以普通用户运行，internal/sandbox 与 internal/platform 中需要 root 的真实沙箱用例（user namespace、overlay、
+  # pivot_root、cgroup v2、veth/nftables、loop 磁盘镜像）都会 Skip。本 job 在 GitHub ubuntu 虚机上用 sudo 以 root 运行它们
+  # （不是容器，也不使用 privileged 容器）；临时目录必须是 0755（沙箱以非特权 uid 进入，/root 与 0700 目录会造成假失败）。
+  # 真实 rootfs 用例（资源视图 free/nproc/df、磁盘镜像 ENOSPC）需要 ZEOKEEL_TEST_REAL_ROOTFS：只在夜间/手动触发时用
+  # deploy/rootfs/build-rootfs.sh 现场产出（需外网），也可改为下载发布产物 zeokeel-rootfs-<日期>.tar 并按 .sha256 校验。
+  # 暂不列入 build 的 needs（先观察稳定性）；关键真实用例被跳过时本 job 失败，避免"全绿但什么都没跑"。
+  test-sandbox-root:
+    name: 测试 / 沙箱真实集成（root）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SBX_TMP: /var/tmp/zeokeel-gotmp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: 宿主前置（ip/nft、e2fsprogs、loop、userns、0755 临时目录）
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends iproute2 nftables e2fsprogs
+          sudo modprobe loop || true
+          # Ubuntu 24.04 默认限制非特权 user namespace（AppArmor），沙箱 init 以非特权 uid 运行
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          stat -fc %T /sys/fs/cgroup
+          sudo install -d -m 0755 "$SBX_TMP"
+      - run: docker pull postgres:19.0
+      - name: 真实 rootfs（可选：夜间/手动触发）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          sudo deploy/rootfs/build-rootfs.sh --out "$SBX_TMP/zeokeel-rootfs.tar"
+          sha=$(sha256sum "$SBX_TMP/zeokeel-rootfs.tar" | cut -c1-64)
+          sudo install -d -m 0755 "$SBX_TMP/rootfs" "$SBX_TMP/rootfs/$sha"
+          sudo tar -xf "$SBX_TMP/zeokeel-rootfs.tar" -C "$SBX_TMP/rootfs/$sha"
+          echo "ZEOKEEL_TEST_REAL_ROOTFS=$SBX_TMP/rootfs" >> "$GITHUB_ENV"
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: go test（sudo：internal/sandbox 全部 + internal/platform 的 TestSandboxEngine*/TestRuntime*，CMake target）
+        run: cmake --build build --target test-sandbox-root
+      - name: 关键真实用例不得被跳过
+        run: |
+          set -euo pipefail
+          if grep -E -- '--- SKIP: (TestIntegrationBasicAndFilesystem|TestIntegrationHardeningNegatives|TestIntegrationNetVethNftRedirect|TestRuntimeRealSandboxExec|TestRuntimeRealSandboxNetworkRedirect)\b' sandbox-root.log; then
+            echo "::error::关键的真实沙箱用例被跳过（见上方 SKIP 原因），本 job 视为失败"
+            exit 1
+          fi
+          # 真实 cgroup 限额（pids.max）依赖 runner 的 cgroup 委派方式，跳过时只告警
+          if grep -E -- '--- SKIP: (TestIntegrationCgroupPidsLimit|TestCgroupPrepareRealCapability)\b' sandbox-root.log; then
+            echo "::warning::真实 cgroup 限额用例被跳过：本 runner 的 cgroup 不可委派，资源限额需在验收环境（sandbox-compose.sh / sandbox-kind.sh）确认"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sandbox-root-log
+          path: sandbox-root.log
+          if-no-files-found: ignore
+
+  # ---------- 端到端（阻止合并） ----------
+  e2e:
+    name: 端到端 / Playwright（Chromium）
+    needs: [check-go, check-web]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 构建前端与二进制（CMake 前后端并行）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build -j --target zeokeel
+      - run: docker pull postgres:19.0
+      # Playwright 套件在 test/e2e/playwright（独立的 pnpm 包）：mock 项目用静态服务器托管 internal/web/dist；
+      # real 项目由 globalSetup 用 bin/zeokeel + postgres:19.0 完成首次安装，并启动 fakellm / extsink（第 17.3 节 9–15）。
+      # 监听 securitypolicyviolation，出现 CSP 违规即失败（第 17.1 节）。
+      - name: 安装 Playwright 与 Chromium（CMake target）
+        run: cmake --build build --target playwright-install
+      - name: Playwright（mock + real）
+        env:
+          ZEOKEEL_E2E_BIN: ${{ github.workspace }}/bin/zeokeel
+          CI: "true"
+        run: cmake --build build --target test-playwright
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: test/e2e/playwright/playwright-report/
+          if-no-files-found: ignore
+
+  # ---------- 构建（阻止发布） ----------
+  build:
+    name: 构建 / 多架构二进制 + 镜像 + SBOM
+    needs: [check-go, check-web, security, test-go, test-web, e2e]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置（固定版本/提交/时间戳）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
+            -DZEOKEEL_VERSION="$(git describe --tags --always)" \
+            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
+            -DZEOKEEL_SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+      - name: 前端（CMake）
+        run: cmake --build build -j --target web-build
+      - name: MCP Apps 打包产物由 web-build 生成（不入库）
+        run: test -s internal/web/mcpapp/mcpapp.js
+      - name: 二进制（linux amd64/arm64，可复现）+ THIRD_PARTY_NOTICES
+        run: cmake --build build -j --target dist
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: 容器镜像（linux/amd64,linux/arm64；不推送）
+        run: cmake --build build --target image-oci
+      - name: SBOM（SPDX）
+        uses: anchore/sbom-action@v0
+        with:
+          path: dist
+          format: spdx-json
+          output-file: dist/zeokeel.spdx.json
+          upload-artifact: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            dist/THIRD_PARTY_NOTICES
+            dist/zeokeel.spdx.json
+          retention-days: 14
+
+  # ---------- 夜间（生成报告，回退时提缺陷） ----------
+  nightly-fuzz:
+    name: 夜间 / 模糊测试（每个目标 10 分钟）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: fuzz（CMake target / test/fuzz/run.sh）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_FUZZTIME=10m
+          cmake --build build --target fuzz
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: nightly-fuzz-crashers
+          path: "**/testdata/fuzz/"
+          if-no-files-found: ignore
+
+  nightly-chaos:
+    name: 夜间 / 混沌测试
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: docker pull postgres:19.0
+      - name: chaos（CMake target：迁移中途杀进程、主备切换、网络中断）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build --target chaos
+
+  nightly-perf:
+    name: 夜间 / 性能（k6）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PG_SUPERUSER_PASSWORD: perf-superuser
+      PERF_DIR: ${{ github.workspace }}/.perf
+      RESULT_DIR: test/perf/results/nightly
+      MANIFEST: test/perf/results/nightly/manifest.json
+      RUN_LABEL: nightly
+      # 结果库；未配置时 run.sh 只检查阈值不入库
+      ZEOKEEL_PERF_RESULTS_DSN: ${{ secrets.ZEOKEEL_PERF_RESULTS_DSN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 安装 k6（版本见第 2 章 2.2.5 节）
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: 2.4.0
+      - name: 构建
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build -j --target zeokeel
+      - name: PostgreSQL 19、zeokeel_admin 与 zeokeel init（test/perf/init.sh，配置见 test/perf/zeokeel.yaml）
+        run: sh test/perf/init.sh
+      - name: 造数据（datagen：50 个应用、5000 用户）
+        run: |
+          set -euo pipefail
+          . test/lib/common.sh
+          bin/zeokeel serve --config "$PERF_DIR/zeokeel.yaml" > "$RESULT_DIR/datagen-serve.log" 2>&1 &
+          echo $! > "$PERF_DIR/serve.pid"
+          wait_ready http://127.0.0.1:8080/readyz 120
+          ZEOKEEL_PERF_ADMIN_PASSWORD="$(cat "$PERF_DIR/platform_admin_password")" cmake --build build --target perf-datagen
+          kill "$(cat "$PERF_DIR/serve.pid")"; wait "$(cat "$PERF_DIR/serve.pid")" 2>/dev/null || true
+      - name: 启动时间（test/perf/startup.sh，≤ 10 秒）
+        run: sh test/perf/startup.sh bin/zeokeel "$PERF_DIR/zeokeel.yaml"
+      - name: k6 场景（CMake target perf）
+        run: |
+          set -euo pipefail
+          . test/lib/common.sh
+          bin/zeokeel serve --config "$PERF_DIR/zeokeel.yaml" > "$RESULT_DIR/serve.log" 2>&1 &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          wait_ready http://127.0.0.1:8080/readyz 120
+          ADMIN_PASSWORD="$(cat "$PERF_DIR/platform_admin_password")" cmake --build build --target perf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-perf
+          path: test/perf/results/nightly/
+          if-no-files-found: ignore
+
+  # v2 端到端稳定性（WP10 验收：e2e 9–15 连续 10 次无抖动）：只在手动触发时运行，耗时较长。
+  e2e-v2-stability:
+    name: 端到端 / v2 9–15 连续 10 次
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 构建前端（移动端 302 断言需要嵌入 dist/m）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build -j --target web-build
+      - run: docker pull postgres:19.0
+      - name: go test -count=10（e2e 9–15）
+        run: cmake --build build --target test-e2e-v2-stability
+
+  # AI 助手评测集（第 17.4 节夜间）分两部分：
+  #   1. 离线检查（始终运行）：go test ./internal/assistant -run Eval —— 每个评测用例的参考答案满足用例断言并通过 DSL 校验，
+  #      不调用模型；
+  #   2. 模型在线评测：需要仓库变量 ZEOKEEL_EVAL_URL（运行中的 zeokeel 实例地址）与 secret ZEOKEEL_EVAL_PASSWORD（管理员密码），
+  #      入口 test/assistant-eval/run.sh → tools/aieval（通过公开 HTTP 接口驱动实例，模型由平台服务端配置；脚本不接触模型密钥）。
+  nightly-assistant-eval:
+    name: 夜间 / AI 助手评测集
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: 离线检查（参考答案满足断言并通过 DSL 校验）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build --target test-assistant-eval
+      - id: eval_ready
+        name: 检查在线评测配置（ZEOKEEL_EVAL_URL 变量 + ZEOKEEL_EVAL_PASSWORD secret）
+        env:
+          EVAL_URL: ${{ vars.ZEOKEEL_EVAL_URL }}
+          EVAL_PASSWORD: ${{ secrets.ZEOKEEL_EVAL_PASSWORD }}
+        run: |
+          if [ -n "$EVAL_URL" ] && [ -n "$EVAL_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 ZEOKEEL_EVAL_URL / ZEOKEEL_EVAL_PASSWORD，跳过模型在线评测（离线检查已运行）"
+          fi
+      - name: 模型在线评测（配置了实例地址与管理员密码才运行）
+        if: steps.eval_ready.outputs.ready == 'true'
+        env:
+          ZEOKEEL_EVAL_URL: ${{ vars.ZEOKEEL_EVAL_URL }}
+          ZEOKEEL_EVAL_PASSWORD: ${{ secrets.ZEOKEEL_EVAL_PASSWORD }}
+          ZEOKEEL_EVAL_INSECURE: ${{ vars.ZEOKEEL_EVAL_INSECURE }}
+          ZEOKEEL_EVAL_ONLY: ${{ vars.ZEOKEEL_EVAL_ONLY }}
+        run: |
+          pw="$RUNNER_TEMP/zeokeel-eval-admin-pw"
+          printf '%s' "$ZEOKEEL_EVAL_PASSWORD" > "$pw"
+          chmod 600 "$pw"
+          ZEOKEEL_EVAL_PASSWORD_FILE="$pw" test/assistant-eval/run.sh reports/assistant-eval
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-assistant-eval
+          path: reports/
+          if-no-files-found: ignore

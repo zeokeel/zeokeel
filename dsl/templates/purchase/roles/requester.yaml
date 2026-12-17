@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: requester
+  title: 申请人
+  titles:
+    en-US: Requester
+  description: 全体员工：发起并查看自己的采购申请与明细，草稿可以修改和删除；查看自己申请对应的订单并登记到货验收
+spec:
+  permissions:
+    - objects: [purchase_request]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+    - objects: [purchase_request]
+      actions: [update, delete, submit, cancel]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+    - objects: [purchase_order]
+      actions: [read]
+      rows:
+        - filter: "self.status != 'draft'"
+      fields:
+        deny: [contract_files]
+    - objects: [goods_receipt]
+      actions: [read, create]
+      rows:
+        - scope: owner
+    - objects: [supplier]
+      actions: [read]
+      fields:
+        deny: [bank_account]

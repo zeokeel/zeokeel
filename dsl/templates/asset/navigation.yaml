@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 资产
+      icon: laptop
+      children:
+        - {view: asset_table}
+        - {view: asset_board}
+        - {view: asset_warranty}
+        - {view: maintenance_table}
+    - title: 领用
+      icon: solution
+      children:
+        - {view: asset_assignment_table}
+    - title: 盘点
+      icon: audit
+      children:
+        - {view: stocktake_table}
+        - {view: stocktake_line_table}
+        - {view: stocktake_diff}
+    - title: 基础资料
+      icon: setting
+      children:
+        - {view: asset_category_tree}
+        - {view: asset_category_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: asset_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: timesheet_table
+  title: 工时记录
+spec:
+  object: timesheet
+  type: table
+  table:
+    columns: [work_date, member, project, task, hours, overtime, description]
+    quickFilters: [project, member]
+  sort:
+    - {field: work_date, dir: desc}

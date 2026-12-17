@@ -1,0 +1,70 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: on_approval_completed
+  title: 审批结果处理
+  description: 审批通过时通知财务待付款与申请人；驳回或撤回时把报销单置为已驳回并通知申请人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: expense
+    name: on-approval-completed
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: expense/claim_approval
+  do:
+    - route:
+        switch:
+          - approved:
+              when: ${ event.data.result == "approved" }
+              then: notifyFinance
+          - other:
+              then: markRejected
+    - notifyFinance:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: expense/finance
+            title: ${ "待付款：" + event.data.record.code + " " + event.data.record.title }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: expense_claim
+              id: ${ event.data.record.id }
+    - notifyApplicant:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "报销单 " + event.data.record.code + " 已批准，等待财务付款" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: expense_claim
+              id: ${ event.data.record.id }
+        then: end
+    - markRejected:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: expense.expense_claim.reject
+          args:
+            id: ${ event.data.record.id }
+            row_version: ${ event.data.record.row_version }
+    - notifyRejected:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: '${ event.data.result == "withdrawn" ? "报销单 " + event.data.record.code + " 已撤回" : "报销单 " + event.data.record.code + " 被驳回" }'
+            body: 请在报销单详情中查看审批意见，修改后可以重新提交
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: expense_claim
+              id: ${ event.data.record.id }

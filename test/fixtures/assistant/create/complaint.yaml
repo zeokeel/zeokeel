@@ -1,0 +1,8 @@
+name: create_complaint
+request: 客户投诉处理：客服登记投诉，指派责任部门处理，超过 48 小时未处理升级，结案需客服主管确认并回访。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

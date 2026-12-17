@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stock_out_line_default
+  title: 出库明细表单
+spec:
+  object: stock_out_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/stock_out"}
+      - {type: Control, scope: "#/properties/item"}
+      - {type: Control, scope: "#/properties/batch_no"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/quantity"}
+          - type: Control
+            scope: "#/properties/unit_cost"
+            rule:
+              effect: SHOW
+              condition:
+                type: x-zeokeel-cel
+                expression: "user.hasRole('manager') || user.hasRole('warehouse_keeper')"

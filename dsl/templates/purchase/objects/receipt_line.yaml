@@ -1,0 +1,60 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: receipt_line
+  title: 验收明细
+  titles:
+    en-US: Receipt Line
+  description: 一次到货验收中的一种物品与到货数量；由订单明细带出，保存后回写订单明细的已到货数量，删除验收单时自动冲回
+spec:
+  titleField: item_name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [receipt, item_name, quantity]
+    properties:
+      receipt:
+        type: string
+        format: uuid
+        title: 到货验收
+        x-zeokeel-ref:
+          object: goods_receipt
+          onDelete: cascade
+      order_line:
+        type: string
+        format: uuid
+        title: 订单明细
+        x-zeokeel-ref:
+          object: order_line
+          onDelete: setNull
+      item_name:
+        type: string
+        title: 物品名称
+        minLength: 1
+        maxLength: 200
+      quantity:
+        type: integer
+        title: 到货数量
+        minimum: 1
+      unit_price:
+        type: string
+        title: 单价
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      amount:
+        type: string
+        title: 金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.unit_price) ? double(self.quantity) * self.unit_price : 0.0"
+    x-zeokeel-validations:
+      - rule: "!has(self.unit_price) || self.unit_price >= 0.0"
+        message: 单价不能为负数
+        fieldPath: .unit_price
+  capabilities:
+    disabled: [aggregate]
+  mcp:
+    tier: extended                 # 明细通过所属单据读取

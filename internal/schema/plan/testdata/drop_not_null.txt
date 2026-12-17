@@ -1,0 +1,11 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 字段 customer.phone 取消 notNull
+
+步骤：
+  [switch（切换并发布），事务 1]
+    #1 drop_not_null customer
+      ALTER TABLE "app_crm"."customer" DROP CONSTRAINT IF EXISTS "nn_t9q2w7e401_t9q2w7e404"
+    #2 publish：写入物理快照、发布 DSL 版本、通知各实例

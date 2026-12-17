@@ -1,0 +1,23 @@
+name: asset
+title: 固定资产
+summary: 资产台账、领用审批与归还、维修、盘点，自动计算折旧与净值
+description: |
+  适合行政或 IT 部门管理电脑、办公设备、车辆、生产设备等固定资产。
+  包含：资产类别（汇总各类数量、原值与净值）；资产台账（原值、已用月数、月折旧、累计折旧、净值公式，状态：闲置 / 在用 / 维修中 / 已报废）；
+  领用单（部门负责人与资产管理员审批，发放后资产自动转为在用，归还时自动转为闲置，损坏则自动送修）；维修记录（次数与费用汇总到资产）；
+  盘点单与盘点明细（盘亏、损坏、位置不符自动标记为差异，完成后通知资产管理员）。
+  定时：每天提醒 30 天内保修到期的资产；每月 1 日刷新折旧计价时间。
+  角色：资产管理员管理全部；员工只看闲置资产与自己在用的资产，看不到原值与折旧；部门负责人只读本部门资产并审批领用。
+  调整建议：资产类别与折旧年限按企业会计政策设置；如需财务审批可在领用审批中增加步骤。
+category: admin
+industries: [general, manufacturing, services]
+departments: [行政部, IT 部, 财务部]
+tags: [资产, 固定资产, 领用, 折旧, 盘点, 审批]
+icon: laptop
+color: '#6E56CF'
+complexity: advanced
+screenshots:
+  - {file: assets.png, caption: 资产台账, page: views/asset_table}
+  - {file: board.png, caption: 资产状态看板, page: views/asset_board}
+  - {file: dashboard.png, caption: 资产价值仪表盘, page: views/asset_stats}
+samples: true

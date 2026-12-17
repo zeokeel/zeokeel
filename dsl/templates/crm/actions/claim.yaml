@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: Action
+metadata:
+  name: claim
+  title: 领取
+  titles:
+    en-US: Claim
+  description: 从公海领取客户，由自己负责跟进（把客户负责人改为当前用户）。只能领取没有负责人的公海客户
+spec:
+  object: customer
+  kind: mutation
+  risk: low
+  destructive: false
+  ui:
+    confirmText: 领取后由你负责跟进这些客户，其他销售将看不到它们。确定领取？
+    bulk: true                          # 公海列表中可一次领取多个客户
+  run:
+    workflow: claim_customer

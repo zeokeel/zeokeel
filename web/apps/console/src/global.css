@@ -1,0 +1,8 @@
+/* 全局重置：清除浏览器默认边距（antd 不重置 body）。 */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}

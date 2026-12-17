@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: request_approval
+  title: 采购审批
+  description: 部门经理审批；申请金额超过 2 万元或超出预算时再经财务审批；超过 10 万元时财务全员会签
+spec:
+  object: purchase_request
+  steps:
+    - name: dept_manager
+      title: 部门经理
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: finance
+      title: 财务审批
+      when: "(self.lines_total > 20000.0 && self.lines_total <= 100000.0) || (self.over_budget && self.lines_total <= 100000.0)"
+      assignees:
+        - role: finance
+      mode: any
+    - name: finance_all
+      title: 财务会签
+      when: "self.lines_total > 100000.0"
+      assignees:
+        - role: finance
+      mode: all
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 2d
+    action: remind
+  lockRecord: true

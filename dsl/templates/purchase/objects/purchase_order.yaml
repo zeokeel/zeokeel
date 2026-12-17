@@ -1,0 +1,161 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: purchase_order
+  title: 采购订单
+  titles:
+    en-US: Purchase Order
+  description: 由已批准的采购申请生成（按申请明细带出，订单金额由订单明细汇总）；采购员选定供应商、确认交期后下单，到货验收全部明细后完成。状态：草稿 → 已下单 → 已完成 / 已取消
+spec:
+  titleField: code
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [subject, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [request]
+    properties:
+      code:
+        type: string
+        title: 订单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: PO-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      request:
+        type: string
+        format: uuid
+        title: 采购申请
+        x-zeokeel-ref:
+          object: purchase_request
+          onDelete: restrict
+      subject:
+        type: string
+        title: 采购内容
+        maxLength: 200
+      supplier:
+        type: string
+        format: uuid
+        title: 供应商
+        x-zeokeel-ref:
+          object: supplier
+          onDelete: restrict
+      amount:
+        type: string
+        title: 订单金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: subtotal
+      order_date:
+        type: string
+        format: date
+        title: 下单日期
+      expected_date:
+        type: string
+        format: date
+        title: 约定交期
+      received_amount:
+        type: string
+        title: 已验收金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: receipts
+          aggregate: sum
+          field: amount
+          filter: "child.result != 'rejected'"
+      receipt_count:
+        type: integer
+        title: 验收次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: receipts
+          aggregate: count
+      outstanding:
+        type: string
+        title: 待到货金额
+        description: 订单金额 − 已验收金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "(has(self.amount) ? self.amount : 0.0) - (has(self.received_amount) ? self.received_amount : 0.0)"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: issued, title: 已下单}
+          - {const: completed, title: 已完成}
+          - {const: cancelled, title: 已取消}
+      contract_files:
+        type: array
+        title: 订单合同
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 20MiB
+          maxCount: 10
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.expected_date) || !has(self.order_date) || self.expected_date >= self.order_date"
+        message: 约定交期不能早于下单日期
+        fieldPath: .expected_date
+  relations:
+    lines:
+      object: order_line
+      field: order
+      title: 订单明细
+      composition: true
+      maxItems: 200
+      editableWhen: "self.status == 'draft'"
+    receipts:
+      object: goods_receipt
+      field: purchase_order
+      title: 到货验收
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: issue
+        title: 下单
+        from: [draft]
+        to: issued
+        guard: "self.amount > 0.0"
+        guardMessage: 订单金额必须大于 0
+        requiredFields: [supplier, order_date, expected_date]
+        roles: [buyer]
+      - name: complete
+        title: 完成
+        from: [issued]
+        to: completed
+        guard: "children.lines.all(l, has(l.received_qty) && l.received_qty >= l.quantity)"
+        guardMessage: 还有订单明细未全部到货验收
+      - name: cancel
+        title: 取消
+        from: [draft, issued]
+        to: cancelled
+        roles: [buyer]
+  indexes:
+    - fields: [status, expected_date]
+    - fields: [supplier, order_date]
+  mcp:
+    descriptions:
+      issue: 采购员下单；需要选择供应商并填写下单日期与约定交期
+      complete: 订单完成；全部明细验收后由流程自动执行

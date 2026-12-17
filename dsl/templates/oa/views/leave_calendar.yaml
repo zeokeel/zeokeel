@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: leave_calendar
+  title: 请假日历
+spec:
+  object: leave_request
+  type: calendar
+  calendar:
+    startField: start_date
+    endField: end_date
+    titleField: code
+  filter:
+    field: status
+    op: eq
+    value: approved

@@ -1,0 +1,181 @@
+/* 处理过程一行（第 21.3.4.6 节，ADR-367）：弱化的一行摘要，展开后是带竖线的时间线；只用 --zk-* 变量。 */
+
+.zk-process {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+  min-width: 0;
+}
+.zk-process-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 3px var(--zk-space-2);
+  margin-inline-start: calc(-1 * var(--zk-space-2));
+  border: 0;
+  border-radius: var(--zk-radius-control);
+  background: transparent;
+  color: var(--zk-color-text-secondary);
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  line-height: 20px;
+  min-height: 32px;
+  text-align: start;
+  cursor: pointer;
+}
+.zk-process-summary:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-process-summary:focus-visible {
+  outline: 2px solid var(--zk-color-primary);
+  outline-offset: 1px;
+}
+.zk-process-icon {
+  flex: 0 0 14px;
+  display: inline-flex;
+  justify-content: center;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-process-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-process-meta {
+  flex: none;
+  color: var(--zk-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.zk-process-chevron {
+  flex: none;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-process-summary[aria-expanded="true"] .zk-process-chevron,
+.zk-process-thinking-head[aria-expanded="true"] .zk-process-chevron {
+  transform: rotate(90deg);
+}
+
+/* 运行中：文字带一道柔和的光泽，表示还在进行 */
+@keyframes zk-process-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+.zk-process-live {
+  background:
+    linear-gradient(
+      90deg,
+      var(--zk-color-text-secondary) 0%,
+      var(--zk-color-text-secondary) 40%,
+      var(--zk-color-text) 50%,
+      var(--zk-color-text-secondary) 60%,
+      var(--zk-color-text-secondary) 100%
+    )
+    0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: zk-process-shimmer 2.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zk-process-live {
+    animation: none;
+    color: var(--zk-color-text-secondary);
+    background: none;
+  }
+}
+
+.zk-process-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-inline-start: 6px;
+  padding: 2px 0 4px 15px;
+  border-inline-start: 1px solid var(--zk-color-split);
+}
+.zk-process-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: var(--zk-font-size-xs);
+}
+
+/* 思考片段：一行计时，原文点开才显示，弱化 */
+.zk-process-thinking {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 0;
+}
+.zk-process-thinking-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  cursor: pointer;
+}
+.zk-process-thinking-head:hover {
+  color: var(--zk-color-text-secondary);
+}
+.zk-process-thinking-head:focus-visible {
+  outline: 2px solid var(--zk-color-primary);
+  outline-offset: 1px;
+}
+.zk-process-thought-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--zk-color-text-quaternary, var(--zk-color-text-tertiary));
+  opacity: 0.7;
+}
+.zk-process-thinking-body {
+  margin-inline-start: 22px;
+  padding: 4px 0 4px 10px;
+  border-inline-start: 2px solid var(--zk-color-split);
+  font-size: var(--zk-font-size-xs);
+  line-height: 1.6;
+  color: var(--zk-color-text-tertiary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.zk-process-thinking-body[data-running="true"] {
+  max-height: 7.2em;
+  overflow: hidden;
+}
+.zk-process-thinking-note {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--zk-font-size-xs);
+  font-style: italic;
+  opacity: 0.85;
+}
+
+/* 中间说明（之后还有回答）：弱化的小号正文 */
+.zk-process-text {
+  padding: 3px 0 3px 22px;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+}
+.zk-process-text p {
+  margin: 0;
+}

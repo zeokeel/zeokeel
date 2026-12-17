@@ -1,0 +1,41 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 库存
+      icon: database
+      children:
+        - {view: item_table}
+        - {view: stock_balance_table}
+        - {view: item_low_stock}
+    - title: 入库
+      icon: import
+      children:
+        - {view: stock_in_table}
+        - {view: stock_in_calendar}
+        - {view: stock_in_line_table}
+    - title: 出库
+      icon: export
+      children:
+        - {view: stock_out_table}
+        - {view: stock_out_board}
+        - {view: stock_out_line_table}
+    - title: 基础资料
+      icon: setting
+      children:
+        - {view: warehouse_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: stock_in_stats}
+        - {view: stock_out_stats}
+        - {view: item_stats}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 通知
+      icon: bell
+      builtin: notifications

@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stocktake_table
+  title: 盘点单
+spec:
+  object: stocktake
+  type: table
+  table:
+    columns: [code, name, department, location, planned_date, line_count, diff_count, accuracy, status]
+    quickFilters: [status]
+  sort:
+    - {field: planned_date, dir: desc}
+  actions: [start, complete]

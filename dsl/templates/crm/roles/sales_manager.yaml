@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales_manager
+  title: 销售经理
+  titles:
+    en-US: Sales Manager
+  description: 销售团队负责人：查看和管理自己、下属及本部门成员负责的数据；分配客户；删除与恢复记录
+spec:
+  permissions:
+    - objects: [customer, contact, opportunity, opportunity_line, followup, contract]
+      actions: [read, create, update, delete, restore, assign, history, share]
+      rows:
+        - scope: owner
+        - scope: subordinates
+        - scope: department
+    - objects: [customer]
+      actions: [read, assign, claim]         # 公海客户：查看、领取并分配给团队成员
+      rows:
+        - filter: "!has(self.owner_id)"
+    - objects: [opportunity]
+      actions: [qualify, quote, negotiate, win, lose, reopen]
+      rows:
+        - scope: owner
+        - scope: subordinates
+        - scope: department
+    - objects: [contract]
+      actions: [sign, complete, terminate]
+      rows:
+        - scope: owner
+        - scope: subordinates
+        - scope: department

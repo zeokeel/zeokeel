@@ -1,0 +1,9 @@
+# 组织内多公司（ADR-095）：user.company 为主公司（没有时不存在），user.companies 为所属公司列表（省略为空）。
+cases:
+  - {name: company.primary, expr: "user.company", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], company: "00000000-0000-0000-0000-0000000000c1", companies: ["00000000-0000-0000-0000-0000000000c1"]}, expect: {string: "00000000-0000-0000-0000-0000000000c1"}}
+  - {name: company.has_false, expr: "has(user.company)", expect: {bool: false}}
+  - {name: company.has_true, expr: "has(user.company)", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], company: "00000000-0000-0000-0000-0000000000c1"}, expect: {bool: true}}
+  - {name: company.list_default_empty, expr: "size(user.companies) == 0", expect: {bool: true}}
+  - {name: company.list_in, expr: "'00000000-0000-0000-0000-0000000000c2' in user.companies", user: {id: "00000000-0000-0000-0000-0000000000a2", roles: [], departments: [], companies: ["00000000-0000-0000-0000-0000000000c1", "00000000-0000-0000-0000-0000000000c2"]}, expect: {bool: true}}
+  - {name: company.not_int, expr: "user.company == 1", expect: {error: compile}}
+  - {name: row.company.rejected, expr: "self.dept in user.companies", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, sqlReject: true, expect: {bool: false}}

@@ -1,0 +1,77 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: maintenance
+  title: 维修记录
+  titles:
+    en-US: Maintenance
+  description: 资产的一次维修或保养：故障描述、维修单位、费用；次数与费用汇总到资产
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [asset, fault, repair_date]
+    properties:
+      code:
+        type: string
+        title: 维修单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: WX-{yyyy}-{seq:5}
+          reset: yearly
+      asset:
+        type: string
+        format: uuid
+        title: 资产
+        x-zeokeel-ref:
+          object: asset
+          onDelete: cascade
+      fault:
+        type: string
+        title: 故障描述
+        minLength: 1
+        maxLength: 500
+      kind:
+        type: string
+        title: 类型
+        default: repair
+        oneOf:
+          - {const: repair, title: 维修}
+          - {const: maintenance, title: 保养}
+          - {const: upgrade, title: 升级}
+      repair_date:
+        type: string
+        format: date
+        title: 维修日期
+        default: $today
+      vendor:
+        type: string
+        title: 维修单位
+        maxLength: 200
+      in_warranty:
+        type: boolean
+        title: 保内维修
+        default: false
+      cost:
+        type: string
+        title: 维修费用
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        default: "0"
+      result:
+        type: string
+        title: 处理结果
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.cost) || self.cost >= 0.0"
+        message: 维修费用不能为负数
+        fieldPath: .cost
+      - rule: "!has(self.in_warranty) || !self.in_warranty || !has(self.cost) || self.cost == 0.0"
+        message: 保内维修不应产生费用
+        fieldPath: .cost
+  indexes:
+    - fields: [asset, repair_date]

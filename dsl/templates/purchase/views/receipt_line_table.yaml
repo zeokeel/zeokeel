@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: receipt_line_table
+  title: 验收明细
+spec:
+  object: receipt_line
+  type: table
+  table:
+    columns: [receipt, order_line, item_name, quantity, unit_price, amount]
+  sort:
+    - {field: created_at, dir: desc}

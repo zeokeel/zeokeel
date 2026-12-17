@@ -1,0 +1,8 @@
+name: create_store_audit
+request: 连锁门店巡店：督导按检查表巡店打分，发现问题拍照记录并要求店长限期整改，统计各门店得分排名。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

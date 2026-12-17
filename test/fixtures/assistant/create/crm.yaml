@@ -1,0 +1,13 @@
+name: create_crm
+template: crm
+request: 做一个销售客户管理系统：管理客户、联系人和商机，商机按阶段推进，大额商机要审批，赢单后自动生成合同，销售要记录跟进。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: customer}
+    - {type: resource, kind: Object, name: contact}
+    - {type: resource, kind: Object, name: opportunity}
+    - {type: resource, kind: Object, name: followup}
+    - {type: resource, kind: Object, name: contract}
+    - {type: approval, object: opportunity}
+    - {type: complete_app}

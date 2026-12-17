@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visitor_table
+  title: 访客档案
+spec:
+  object: visitor
+  type: table
+  table:
+    columns: [name, company, phone, visit_count, last_visit_at, blacklisted]
+    quickFilters: [blacklisted]
+  sort:
+    - {field: last_visit_at, dir: desc}

@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: receipt_line_default
+  title: 验收明细表单
+spec:
+  object: receipt_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/receipt"}
+      - {type: Control, scope: "#/properties/order_line"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/item_name"}
+          - {type: Control, scope: "#/properties/quantity"}
+          - {type: Control, scope: "#/properties/unit_price"}
+          - {type: Control, scope: "#/properties/amount"}

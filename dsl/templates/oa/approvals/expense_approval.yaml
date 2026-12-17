@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: expense_approval
+  title: 报销审批
+  description: 直属上级审批；金额超过 5000 元由部门负责人审批；最后由财务审核
+spec:
+  object: expense_claim
+  steps:
+    - name: manager
+      title: 直属上级
+      assignees:
+        - managerOf: self.owner_id
+      mode: single
+    - name: department_leader
+      title: 部门负责人
+      when: "self.amount > 5000.0"
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: finance
+      title: 财务审核
+      assignees:
+        - role: finance
+      mode: any
+  onReject: back_to_previous
+  allowWithdraw: true
+  lockRecord: true

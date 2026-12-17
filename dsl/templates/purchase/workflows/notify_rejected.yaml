@@ -1,0 +1,35 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_rejected
+  title: 审批驳回通知
+  description: 采购申请被驳回时通知申请人修改后重新提交
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: purchase
+    name: notify-rejected
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: purchase/request_approval
+          data:
+            result: rejected
+  do:
+    - notifyRequester:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "采购申请 " + event.data.record.code + " 被驳回" }
+            body: 请在申请详情中查看审批意见，修改后可以重新提交
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: purchase_request
+              id: ${ event.data.record.id }

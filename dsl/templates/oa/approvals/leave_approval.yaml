@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: leave_approval
+  title: 请假审批
+  description: 直属上级审批；超过 3 天由部门负责人审批；超过 5 天或婚假、产假再由人事审批
+spec:
+  object: leave_request
+  steps:
+    - name: manager
+      title: 直属上级
+      assignees:
+        - managerOf: self.owner_id
+      mode: single
+    - name: department_leader
+      title: 部门负责人
+      when: "self.days > 3.0"
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: hr
+      title: 人事
+      when: "self.days > 5.0 || self.leave_type in ['marriage', 'maternity', 'paternity']"
+      assignees:
+        - role: hr
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  lockRecord: true

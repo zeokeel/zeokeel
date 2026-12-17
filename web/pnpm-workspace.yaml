@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - scripts/*
+
+minimumReleaseAgeExclude:
+  - "@types/node@26.6.12"
+  - react-router@8.5.4
+
+saveExact: true

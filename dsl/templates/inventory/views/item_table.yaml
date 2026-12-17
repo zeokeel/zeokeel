@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: item_table
+  title: 库存台账
+spec:
+  object: item
+  type: table
+  table:
+    columns: [sku, name, spec_model, category, unit, on_hand, safety_stock, low_stock]
+    quickFilters: [category, low_stock, active]
+  sort:
+    - {field: name, dir: asc}

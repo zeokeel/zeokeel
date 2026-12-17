@@ -1,0 +1,3240 @@
+{
+  "app": "project",
+  "content": {
+    "resources": [
+      {
+        "kind": "Application",
+        "spec": {
+          "mcp": { "stage": "write_confirm", "exposure": "progressive", "approvalDecideConfirm": "human" },
+          "icon": "project",
+          "timezone": "Asia/Shanghai",
+          "retention": { "aliasDays": 30, "trashDays": 30 },
+          "defaultLocale": "zh-CN",
+          "recordHistory": { "enabled": true }
+        },
+        "metadata": {
+          "id": "app_01M9HRX2XYVT6DZN756FW8XA6V",
+          "name": "project",
+          "title": "项目与任务",
+          "titles": { "en-US": "Project Management" },
+          "description": "项目、里程碑、任务、工时与问题：任务完成率与工时自动汇总为项目进度；项目提交立项需要审批；任务看板与截止日历推进，逾期提醒；里程碑达成通知项目成员"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Approval",
+        "spec": {
+          "steps": [
+            {
+              "mode": "single",
+              "name": "department_leader",
+              "title": "部门负责人",
+              "assignees": [{ "departmentLeaderOf": "self.manager" }]
+            },
+            {
+              "mode": "any",
+              "name": "executive",
+              "when": "has(self.budget) && self.budget >= 200000.0",
+              "title": "管理层",
+              "assignees": [{ "role": "executive" }]
+            }
+          ],
+          "object": "project",
+          "onReject": "back_to_initiator",
+          "lockRecord": true,
+          "allowWithdraw": true
+        },
+        "metadata": {
+          "id": "apv_01M9HRX2XZ7RW9M6R1929HY0ZG",
+          "name": "project_approval",
+          "title": "立项审批",
+          "description": "项目经理提交立项后，由项目经理的部门负责人审批，预算 20 万元以上的项目再由管理层审批；通过后项目进入进行中"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "issue",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/title" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/task" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/kind" },
+                  { "type": "Control", "scope": "#/properties/severity" },
+                  { "type": "Control", "scope": "#/properties/assignee" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              { "type": "Control", "scope": "#/properties/resolution" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R194F4FAM6", "name": "issue_default", "title": "问题表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "milestone",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/project" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/due_date" },
+                  { "type": "Control", "scope": "#/properties/reached_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R1986MTR9A", "name": "milestone_default", "title": "里程碑表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "project",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/type" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/manager" },
+                  { "type": "Control", "scope": "#/properties/department" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/members" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" },
+                  { "type": "Control", "scope": "#/properties/duration_days" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/budget" },
+                  { "type": "Control", "scope": "#/properties/budget_hours" },
+                  { "type": "Control", "scope": "#/properties/health" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/goal" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R199KB7E49", "name": "project_default", "title": "项目表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "task",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/title" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/milestone" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/assignee" },
+                  { "type": "Control", "scope": "#/properties/priority" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/estimate_hours" },
+                  { "type": "Control", "scope": "#/properties/actual_hours" },
+                  { "type": "Control", "scope": "#/properties/hours_variance" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              { "type": "Control", "scope": "#/properties/deliverables" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R19ACN503V", "name": "task_default", "title": "任务表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "timesheet",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/task" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/work_date" },
+                  { "type": "Control", "scope": "#/properties/hours" },
+                  { "type": "Control", "scope": "#/properties/member" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R19C297MZW", "name": "timesheet_default", "title": "工时记录表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Navigation",
+        "spec": {
+          "items": [
+            {
+              "icon": "check-square",
+              "title": "我的工作",
+              "children": [{ "view": "task_mine" }, { "view": "timesheet_mine" }, { "view": "task_calendar" }]
+            },
+            {
+              "icon": "project",
+              "title": "项目",
+              "children": [{ "view": "project_table" }, { "view": "milestone_table" }, { "view": "issue_table" }]
+            },
+            {
+              "icon": "unordered-list",
+              "title": "任务",
+              "children": [{ "view": "task_board" }, { "view": "task_table" }, { "view": "timesheet_table" }]
+            },
+            {
+              "icon": "bar-chart",
+              "title": "统计",
+              "children": [{ "view": "project_stats" }, { "view": "timesheet_stats" }]
+            },
+            { "icon": "audit", "title": "我的审批", "builtin": "my_approvals" },
+            { "icon": "bell", "title": "通知", "builtin": "notifications" }
+          ]
+        },
+        "metadata": { "id": "nav_01M9HRX2Y1B01H0T2CG53EKPC0", "name": "main", "title": "主菜单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["title", "project", "kind", "severity"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "问题编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756PG8EGTK",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "format": "ISS-{seq:5}" }
+              },
+              "kind": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "bug", "title": "缺陷" },
+                  { "const": "risk", "title": "风险" },
+                  { "const": "change", "title": "需求变更" },
+                  { "const": "question", "title": "疑问" }
+                ],
+                "title": "类型",
+                "default": "bug",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756WVR24VE"
+              },
+              "task": {
+                "type": "string",
+                "title": "关联任务",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756T44K2YV",
+                "x-zeokeel-ref": { "object": "task", "onDelete": "setNull" }
+              },
+              "title": {
+                "type": "string",
+                "title": "问题标题",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756RZ2Y3WK"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "open", "title": "待处理" },
+                  { "const": "processing", "title": "处理中" },
+                  { "const": "resolved", "title": "已解决" },
+                  { "const": "closed", "title": "已关闭" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757DEDX8QZ"
+              },
+              "overdue": {
+                "type": "boolean",
+                "title": "已逾期",
+                "readOnly": true,
+                "description": "超过要求解决日期仍未解决",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757AS1TJ66",
+                "x-zeokeel-formula": "has(self.due_date) && self.due_date < today() && (!has(self.status) || self.status in ['open', 'processing'])"
+              },
+              "project": {
+                "type": "string",
+                "title": "所属项目",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756SXVNPZQ",
+                "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" }
+              },
+              "assignee": {
+                "type": "string",
+                "title": "处理人",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756YJQEXDX",
+                "x-zeokeel-type": "user"
+              },
+              "due_date": {
+                "type": "string",
+                "title": "要求解决日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7572DNA82P"
+              },
+              "severity": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "critical", "title": "严重" },
+                  { "const": "major", "title": "一般" },
+                  { "const": "minor", "title": "轻微" }
+                ],
+                "title": "严重程度",
+                "default": "major",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756XHZJRVB"
+              },
+              "resolution": {
+                "type": "string",
+                "title": "解决方案",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7576TJS3QA",
+                "x-zeokeel-type": "longtext"
+              },
+              "description": {
+                "type": "string",
+                "title": "问题描述",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7575N5H0XN",
+                "x-zeokeel-type": "longtext"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "self.severity != 'critical' || (has(self.description) && size(self.description) >= 10)",
+                "reason": "FieldValueRequired",
+                "message": "严重问题请写明影响范围（问题描述至少 10 个字）",
+                "fieldPath": ".description"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2XYVT6DZN757P1DVA8S", "fields": ["project", "status"] }],
+          "titleField": "title",
+          "stateMachine": {
+            "field": "status",
+            "initial": "open",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2XYVT6DZN757G8KSJNP",
+                "to": "processing",
+                "from": ["open"],
+                "name": "start",
+                "title": "开始处理",
+                "requiredFields": ["assignee"]
+              },
+              {
+                "id": "trn_01M9HRX2XYVT6DZN757JWTFZZP",
+                "to": "resolved",
+                "from": ["processing"],
+                "name": "resolve",
+                "title": "已解决",
+                "requiredFields": ["resolution"]
+              },
+              {
+                "id": "trn_01M9HRX2XYVT6DZN757N2EEC9H",
+                "to": "closed",
+                "from": ["resolved"],
+                "name": "close",
+                "title": "关闭"
+              },
+              {
+                "id": "trn_01M9HRX2XYVT6DZN757N3KZCTJ",
+                "to": "processing",
+                "from": ["resolved", "closed"],
+                "name": "reopen",
+                "title": "重开"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2XYVT6DZN756JWKMJBN",
+          "name": "issue",
+          "title": "问题",
+          "titles": { "en-US": "Issue" },
+          "description": "项目中的缺陷、风险、变更或疑问。状态：待处理 → 处理中 → 已解决 → 已关闭（可重开）；严重问题自动通知项目经理"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["project", "name", "due_date"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "title": "里程碑名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757VZZKHF9"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [{ "const": "pending", "title": "未达成" }, { "const": "reached", "title": "已达成" }],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75898CKMV0"
+              },
+              "project": {
+                "type": "string",
+                "title": "所属项目",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757TMKFMSE",
+                "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" }
+              },
+              "due_date": {
+                "type": "string",
+                "title": "计划日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757ZEVPG4H"
+              },
+              "progress": {
+                "type": "number",
+                "title": "完成率",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75891VJJGF",
+                "x-zeokeel-type": "percent",
+                "x-zeokeel-formula": "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0"
+              },
+              "done_count": {
+                "type": "integer",
+                "title": "已完成任务",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7587FTDQ02",
+                "x-zeokeel-rollup": {
+                  "filter": "has(child.status) && child.status == 'done'",
+                  "relation": "tasks",
+                  "aggregate": "count"
+                }
+              },
+              "task_count": {
+                "type": "integer",
+                "title": "关联任务",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7584SRKS0C",
+                "x-zeokeel-rollup": {
+                  "filter": "has(child.status) && child.status != 'cancelled'",
+                  "relation": "tasks",
+                  "aggregate": "count"
+                }
+              },
+              "description": {
+                "type": "string",
+                "title": "交付标准",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758CEKGG91",
+                "x-zeokeel-type": "longtext"
+              },
+              "reached_date": {
+                "type": "string",
+                "title": "实际达成日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7582ACXQBY"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.reached_date) || self.reached_date <= today()",
+                "message": "实际达成日期不能晚于今天",
+                "fieldPath": ".reached_date"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2XYVT6DZN758JBEH2SR", "fields": ["project", "due_date"] }],
+          "relations": { "tasks": { "field": "milestone", "title": "关联任务", "object": "task" } },
+          "titleField": "name",
+          "stateMachine": {
+            "field": "status",
+            "initial": "pending",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2XYVT6DZN758DAR9XAF",
+                "to": "reached",
+                "from": ["pending"],
+                "name": "complete",
+                "guard": "self.task_count == self.done_count",
+                "title": "标记达成",
+                "guardMessage": "还有未完成的关联任务，不能标记达成",
+                "requiredFields": ["reached_date"]
+              },
+              {
+                "id": "trn_01M9HRX2XYVT6DZN758H9P1HH4",
+                "to": "pending",
+                "from": ["reached"],
+                "name": "reopen",
+                "title": "撤销达成"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2XYVT6DZN757S3WBX6A",
+          "name": "milestone",
+          "title": "里程碑",
+          "titles": { "en-US": "Milestone" },
+          "description": "项目的关键节点。关联任务全部完成后由项目经理标记达成，达成后通知项目成员"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "submit": "提交立项，进入立项审批；审批通过后项目进入进行中",
+              "complete": "结项；全部任务完成后才能结项"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "manager", "start_date", "end_date"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "项目编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758QCP2KXT",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "yearly", "format": "PRJ-{yyyy}-{seq:4}" }
+              },
+              "goal": {
+                "type": "string",
+                "title": "项目目标",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15XGCD1CY",
+                "x-zeokeel-type": "longtext"
+              },
+              "name": {
+                "type": "string",
+                "title": "项目名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758TMVSHCM"
+              },
+              "type": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "rnd", "title": "研发" },
+                  { "const": "delivery", "title": "客户交付" },
+                  { "const": "marketing", "title": "市场活动" },
+                  { "const": "internal", "title": "内部改进" },
+                  { "const": "other", "title": "其他" }
+                ],
+                "title": "项目类型",
+                "default": "internal",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758TN6Q56D"
+              },
+              "budget": {
+                "type": "string",
+                "title": "预算",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7594MN1X5N",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "health": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "green", "title": "正常" },
+                  { "const": "yellow", "title": "有风险" },
+                  { "const": "red", "title": "严重滞后" }
+                ],
+                "title": "健康度",
+                "default": "green",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15W48EM3W"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "planning", "title": "规划中" },
+                  { "const": "active", "title": "进行中" },
+                  { "const": "on_hold", "title": "暂停" },
+                  { "const": "completed", "title": "已完成" },
+                  { "const": "cancelled", "title": "已取消" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15T486VWV"
+              },
+              "manager": {
+                "type": "string",
+                "title": "项目经理",
+                "format": "uuid",
+                "default": "$me",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758XN2NDBK",
+                "x-zeokeel-type": "user"
+              },
+              "members": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "项目成员",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7590NMEENS",
+                "x-zeokeel-type": "multiuser"
+              },
+              "end_date": {
+                "type": "string",
+                "title": "计划结束",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7593QX4JBQ"
+              },
+              "progress": {
+                "type": "number",
+                "title": "任务完成率",
+                "readOnly": true,
+                "description": "已完成任务 ÷ 任务数（不含已取消）",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759D9WR1QJ",
+                "x-zeokeel-type": "percent",
+                "x-zeokeel-formula": "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0"
+              },
+              "department": {
+                "type": "string",
+                "title": "所属部门",
+                "format": "uuid",
+                "default": "$my_department",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7591Z495QS",
+                "x-zeokeel-type": "department"
+              },
+              "done_count": {
+                "type": "integer",
+                "title": "已完成任务",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759B6ABMTB",
+                "x-zeokeel-rollup": {
+                  "filter": "has(child.status) && child.status == 'done'",
+                  "relation": "tasks",
+                  "aggregate": "count"
+                }
+              },
+              "start_date": {
+                "type": "string",
+                "title": "计划开始",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7592M9ZEFH"
+              },
+              "task_count": {
+                "type": "integer",
+                "title": "任务数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759AA9FQKS",
+                "x-zeokeel-rollup": {
+                  "filter": "has(child.status) && child.status != 'cancelled'",
+                  "relation": "tasks",
+                  "aggregate": "count"
+                }
+              },
+              "hours_usage": {
+                "type": "number",
+                "title": "工时使用率",
+                "readOnly": true,
+                "description": "实际工时 ÷ 预算工时",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15NA9F9K8",
+                "x-zeokeel-type": "percent",
+                "x-zeokeel-formula": "has(self.budget_hours) && self.budget_hours > 0.0 && has(self.actual_hours) ? self.actual_hours / self.budget_hours : 0.0"
+              },
+              "actual_hours": {
+                "type": "string",
+                "title": "实际工时",
+                "readOnly": true,
+                "description": "全部工时记录的小时数合计",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15HMMY336",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-rollup": { "field": "hours", "relation": "timesheets", "aggregate": "sum" },
+                "x-zeokeel-precision": 12
+              },
+              "budget_hours": {
+                "type": "string",
+                "title": "预算工时",
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759850XED2",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-precision": 12
+              },
+              "duration_days": {
+                "type": "integer",
+                "title": "计划工期（天）",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75944MJBTE",
+                "x-zeokeel-formula": "daysBetween(self.start_date, self.end_date) + 1"
+              },
+              "open_issue_count": {
+                "type": "integer",
+                "title": "未关闭问题",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15RY5ZAZK",
+                "x-zeokeel-rollup": {
+                  "filter": "has(child.status) && child.status != 'closed'",
+                  "relation": "issues",
+                  "aggregate": "count"
+                }
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "self.end_date >= self.start_date",
+                "message": "计划结束不能早于计划开始",
+                "fieldPath": ".end_date"
+              },
+              {
+                "rule": "!has(self.budget) || self.budget >= 0.0",
+                "message": "预算不能为负数",
+                "fieldPath": ".budget"
+              },
+              {
+                "rule": "!has(self.budget_hours) || self.budget_hours >= 0.0",
+                "message": "预算工时不能为负数",
+                "fieldPath": ".budget_hours"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2XZ7RW9M6R16A9MSPHV", "fields": ["status", "end_date"] }],
+          "relations": {
+            "tasks": { "field": "project", "title": "任务", "object": "task" },
+            "issues": { "field": "project", "title": "问题", "object": "issue" },
+            "milestones": { "field": "project", "title": "里程碑", "object": "milestone" },
+            "timesheets": { "field": "project", "title": "工时记录", "object": "timesheet" }
+          },
+          "titleField": "name",
+          "stateMachine": {
+            "field": "status",
+            "initial": "planning",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R15Z76VJS8",
+                "to": "active",
+                "from": ["planning"],
+                "name": "submit",
+                "title": "提交立项",
+                "approval": { "name": "project_approval" },
+                "requiredFields": ["goal"]
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R161K73523",
+                "to": "on_hold",
+                "from": ["active"],
+                "name": "suspend",
+                "title": "暂停"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R164AH5MYJ",
+                "to": "active",
+                "from": ["on_hold"],
+                "name": "resume",
+                "title": "恢复"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R165XYRFKN",
+                "to": "completed",
+                "from": ["active"],
+                "name": "complete",
+                "guard": "self.task_count == self.done_count",
+                "title": "结项",
+                "guardMessage": "还有未完成的任务，不能结项"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R1680P4H3E",
+                "to": "cancelled",
+                "from": ["planning", "active", "on_hold"],
+                "name": "cancel",
+                "title": "取消"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2XYVT6DZN758NPVPVQK",
+          "name": "project",
+          "title": "项目",
+          "titles": { "en-US": "Project" },
+          "description": "一个项目。状态：规划中 →（提交立项，审批）→ 进行中 ⇄ 暂停 → 已完成 / 已取消；任务完成率、实际工时、未关闭问题数由子记录汇总"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "accept": "项目经理验收通过，任务完成并计入项目完成率",
+              "create": "新建任务；project 为项目 ID，assignee 为负责人",
+              "submit": "负责人完成任务后提交验收"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["title", "project"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "任务编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CEJQWAP",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "format": "T-{seq:6}" }
+              },
+              "title": {
+                "type": "string",
+                "title": "任务名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CFZA2MT"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "todo", "title": "待开始" },
+                  { "const": "in_progress", "title": "进行中" },
+                  { "const": "review", "title": "待验收" },
+                  { "const": "done", "title": "已完成" },
+                  { "const": "cancelled", "title": "已取消" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R171NRRMPP"
+              },
+              "project": {
+                "type": "string",
+                "title": "所属项目",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CTWPBC5",
+                "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" }
+              },
+              "assignee": {
+                "type": "string",
+                "title": "负责人",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16HMCEPG9",
+                "x-zeokeel-type": "user"
+              },
+              "due_date": {
+                "type": "string",
+                "title": "截止日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16R93E9YJ"
+              },
+              "priority": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "urgent", "title": "紧急" },
+                  { "const": "high", "title": "高" },
+                  { "const": "medium", "title": "中" },
+                  { "const": "low", "title": "低" }
+                ],
+                "title": "优先级",
+                "default": "medium",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16MZWRG9X"
+              },
+              "milestone": {
+                "type": "string",
+                "title": "里程碑",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16G37179M",
+                "x-zeokeel-ref": { "object": "milestone", "onDelete": "setNull" }
+              },
+              "start_date": {
+                "type": "string",
+                "title": "开始日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16Q96A5AV"
+              },
+              "description": {
+                "type": "string",
+                "title": "任务描述",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R172325H7T",
+                "x-zeokeel-type": "longtext"
+              },
+              "actual_hours": {
+                "type": "string",
+                "title": "实际工时",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16WT4DYY3",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-rollup": { "field": "hours", "relation": "timesheets", "aggregate": "sum" },
+                "x-zeokeel-precision": 8
+              },
+              "deliverables": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "交付物",
+                "maxItems": 20,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R173VK98V9",
+                "x-zeokeel-file": { "maxSize": "50MiB", "maxCount": 20 },
+                "x-zeokeel-type": "multifile"
+              },
+              "overdue_days": {
+                "type": "integer",
+                "title": "逾期天数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16XYMG7B7",
+                "x-zeokeel-formula": "has(self.due_date) && self.due_date < today() && (!has(self.status) || !(self.status in ['done', 'cancelled'])) ? daysBetween(self.due_date, today()) : 0"
+              },
+              "estimate_hours": {
+                "type": "string",
+                "title": "预估工时",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16TDK19V5",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-precision": 8
+              },
+              "hours_variance": {
+                "type": "string",
+                "title": "工时偏差",
+                "readOnly": true,
+                "description": "实际工时 − 预估工时",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16XHBD6FD",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-formula": "(has(self.actual_hours) ? self.actual_hours : 0.0) - (has(self.estimate_hours) ? self.estimate_hours : 0.0)",
+                "x-zeokeel-precision": 8
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.start_date) || !has(self.due_date) || self.due_date >= self.start_date",
+                "message": "截止日期不能早于开始日期",
+                "fieldPath": ".due_date"
+              },
+              {
+                "rule": "!has(self.estimate_hours) || (self.estimate_hours >= 0.0 && self.estimate_hours <= 2000.0)",
+                "message": "预估工时应在 0–2000 小时之间",
+                "fieldPath": ".estimate_hours"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRX2XZ7RW9M6R17H7N4EXY", "fields": ["project", "status"] },
+            { "id": "idx_01M9HRX2XZ7RW9M6R17JJXV7ZH", "fields": ["assignee", "due_date"] }
+          ],
+          "relations": {
+            "issues": { "field": "task", "title": "问题", "object": "issue" },
+            "timesheets": { "field": "task", "title": "工时记录", "object": "timesheet" }
+          },
+          "titleField": "title",
+          "stateMachine": {
+            "field": "status",
+            "initial": "todo",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R176YN1SRQ",
+                "to": "in_progress",
+                "from": ["todo"],
+                "name": "begin",
+                "title": "开始",
+                "requiredFields": ["assignee"]
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R178Z41P0B",
+                "to": "review",
+                "from": ["in_progress"],
+                "name": "submit",
+                "title": "提交验收"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R17C7XKFSH",
+                "to": "done",
+                "from": ["review"],
+                "name": "accept",
+                "title": "验收通过"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R17ER7BD6Y",
+                "to": "in_progress",
+                "from": ["review"],
+                "name": "rework",
+                "title": "退回修改"
+              },
+              {
+                "id": "trn_01M9HRX2XZ7RW9M6R17FVEJ7JN",
+                "to": "cancelled",
+                "from": ["todo", "in_progress"],
+                "name": "cancel",
+                "title": "取消"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2XZ7RW9M6R16B32SJVV",
+          "name": "task",
+          "title": "任务",
+          "titles": { "en-US": "Task" },
+          "description": "项目中的一项工作。状态：待开始 → 进行中 → 待验收 → 已完成（可退回、可取消）；实际工时由工时记录汇总"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["task", "project", "work_date", "hours"],
+            "properties": {
+              "task": {
+                "type": "string",
+                "title": "任务",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17S53EYVK",
+                "x-zeokeel-ref": { "object": "task", "onDelete": "restrict" }
+              },
+              "hours": {
+                "type": "string",
+                "title": "工时（小时）",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R185QQ9PP2",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 1,
+                "x-zeokeel-precision": 5
+              },
+              "member": {
+                "type": "string",
+                "title": "填报人",
+                "format": "uuid",
+                "default": "$me",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17ZKQ0D5T",
+                "x-zeokeel-type": "user"
+              },
+              "project": {
+                "type": "string",
+                "title": "项目",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17VNB1G1S",
+                "x-zeokeel-ref": { "object": "project", "onDelete": "restrict" }
+              },
+              "overtime": {
+                "type": "boolean",
+                "title": "加班",
+                "readOnly": true,
+                "description": "单日工时超过 8 小时",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R189C6Z4QN",
+                "x-zeokeel-formula": "self.hours > 8.0"
+              },
+              "work_date": {
+                "type": "string",
+                "title": "工作日期",
+                "format": "date",
+                "default": "$today",
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R1833V498J"
+              },
+              "description": {
+                "type": "string",
+                "title": "工作内容",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R18BZJTZB4"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "self.hours > 0.0 && self.hours <= 24.0",
+                "message": "工时应大于 0 且不超过 24 小时",
+                "fieldPath": ".hours"
+              },
+              { "rule": "self.work_date <= today()", "message": "不能填报未来日期的工时", "fieldPath": ".work_date" }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRX2XZ7RW9M6R18DGYHHJX", "fields": ["project", "work_date"] },
+            { "id": "idx_01M9HRX2XZ7RW9M6R18DHQXXEQ", "fields": ["member", "work_date"] }
+          ],
+          "titleField": "description"
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2XZ7RW9M6R17P2NK00J",
+          "name": "timesheet",
+          "title": "工时记录",
+          "titles": { "en-US": "Timesheet" },
+          "description": "成员在某天为某个任务投入的工时，汇总到任务与项目的实际工时"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "actions": ["read", "history", "export"],
+              "objects": ["project", "milestone", "task", "timesheet", "issue"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2XZ7RW9M6R18FA1W7PY",
+          "name": "executive",
+          "title": "管理层",
+          "titles": { "en-US": "Executive" },
+          "description": "管理层：只读查看全部项目、里程碑、任务、工时与问题及统计报表；参与立项审批"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "field": "members", "scope": "field" }, { "field": "manager", "scope": "field" }],
+              "fields": { "deny": ["budget"] },
+              "actions": ["read"],
+              "objects": ["project"]
+            },
+            { "actions": ["read"], "objects": ["milestone"] },
+            {
+              "rows": [{ "field": "assignee", "scope": "field" }, { "scope": "created_by_me" }],
+              "actions": ["read", "create", "history"],
+              "objects": ["task"]
+            },
+            {
+              "rows": [{ "field": "assignee", "scope": "field" }],
+              "when": "self.status in ['todo', 'in_progress']",
+              "fields": { "readOnly": ["project", "assignee", "estimate_hours"] },
+              "actions": ["update", "begin", "submit"],
+              "objects": ["task"]
+            },
+            {
+              "rows": [{ "scope": "owner" }],
+              "fields": { "readOnly": ["member"] },
+              "actions": ["read", "create"],
+              "objects": ["timesheet"]
+            },
+            {
+              "rows": [{ "scope": "owner" }],
+              "when": "daysBetween(self.work_date, today()) <= 7",
+              "actions": ["update", "delete"],
+              "objects": ["timesheet"]
+            },
+            {
+              "rows": [{ "scope": "created_by_me" }, { "field": "assignee", "scope": "field" }],
+              "actions": ["read", "create", "history"],
+              "objects": ["issue"]
+            },
+            {
+              "rows": [{ "field": "assignee", "scope": "field" }],
+              "actions": ["update", "start", "resolve"],
+              "objects": ["issue"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2XZ7RW9M6R18K1DNTJJ",
+          "name": "member",
+          "title": "项目成员",
+          "titles": { "en-US": "Member" },
+          "description": "项目成员：查看参与的项目（不含预算），处理分配给自己的任务并提交验收，填报自己的工时，提出与处理问题"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "scope": "owner" }, { "field": "manager", "scope": "field" }],
+              "actions": ["read", "create", "history", "export"],
+              "objects": ["project"]
+            },
+            {
+              "rows": [{ "scope": "owner" }, { "field": "manager", "scope": "field" }],
+              "when": "self.status in ['planning', 'active', 'on_hold']",
+              "actions": ["update"],
+              "objects": ["project"]
+            },
+            {
+              "rows": [{ "scope": "owner" }, { "field": "manager", "scope": "field" }],
+              "actions": ["submit", "suspend", "resume", "complete", "cancel"],
+              "objects": ["project"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "created_by_me" }],
+              "actions": ["read", "create", "update", "delete", "history", "export"],
+              "objects": ["milestone", "task", "issue"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "created_by_me" }],
+              "actions": ["complete", "reopen"],
+              "objects": ["milestone"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "created_by_me" }],
+              "actions": ["begin", "submit", "accept", "rework", "cancel"],
+              "objects": ["task"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "created_by_me" }],
+              "actions": ["start", "resolve", "close", "reopen"],
+              "objects": ["issue"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "owner" }],
+              "actions": ["read", "create", "history", "export"],
+              "objects": ["timesheet"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2XZ7RW9M6R18MM5MYQH",
+          "name": "pm",
+          "title": "项目经理",
+          "titles": { "en-US": "Project Manager" },
+          "description": "项目经理：创建项目，管理自己创建或担任项目经理的项目；管理本部门的里程碑、任务、问题，验收任务，查看本部门工时"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "title", "project", "kind", "severity", "assignee", "due_date", "overdue", "status"],
+            "quickFilters": ["status", "kind", "severity", "project"]
+          },
+          "object": "issue",
+          "actions": ["start", "resolve", "close", "reopen"]
+        },
+        "metadata": { "id": "viw_01M9HRX2XZ7RW9M6R19CMXEPVH", "name": "issue_table", "title": "问题列表" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "due_date" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "name",
+              "project",
+              "due_date",
+              "reached_date",
+              "task_count",
+              "done_count",
+              "progress",
+              "status"
+            ],
+            "quickFilters": ["project", "status"]
+          },
+          "object": "milestone",
+          "actions": ["complete", "reopen"]
+        },
+        "metadata": { "id": "viw_01M9HRX2XZ7RW9M6R19DGN8TKA", "name": "milestone_table", "title": "里程碑" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "name", "type", "manager", "members", "department", "status", "health", "goal"]
+              },
+              {
+                "type": "fields",
+                "title": "计划与进度",
+                "fields": [
+                  "start_date",
+                  "end_date",
+                  "duration_days",
+                  "budget",
+                  "task_count",
+                  "done_count",
+                  "progress",
+                  "budget_hours",
+                  "actual_hours",
+                  "hours_usage",
+                  "open_issue_count"
+                ]
+              },
+              { "type": "related", "title": "里程碑", "relation": "milestones" },
+              { "type": "related", "title": "任务", "relation": "tasks" },
+              { "type": "related", "title": "问题", "relation": "issues" },
+              { "type": "related", "title": "工时记录", "relation": "timesheets" },
+              { "type": "approvals" },
+              { "type": "history" }
+            ]
+          },
+          "object": "project",
+          "actions": ["submit", "suspend", "resume", "complete", "cancel"]
+        },
+        "metadata": { "id": "viw_01M9HRX2Y0GTX068AAHY660M99", "name": "project_detail", "title": "项目详情" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "task",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "未完成任务",
+                "aggregate": {
+                  "filter": { "op": "in", "field": "status", "value": ["todo", "in_progress", "review"] },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "已逾期任务",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "op": "in", "field": "status", "value": ["todo", "in_progress"] },
+                      { "op": "lt", "field": "due_date", "value": "$today" }
+                    ]
+                  },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各项目任务进度",
+                "aggregate": {
+                  "filter": { "op": "ne", "field": "status", "value": "cancelled" },
+                  "groupBy": ["project", "status"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "pie",
+                "title": "任务状态",
+                "aggregate": { "groupBy": ["status"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "table",
+                "title": "各项目预估与实际工时",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "actual" }],
+                  "limit": 20,
+                  "groupBy": ["project"],
+                  "metrics": [
+                    { "as": "n", "fn": "count" },
+                    { "as": "estimate", "fn": "sum", "field": "estimate_hours" },
+                    { "as": "actual", "fn": "sum", "field": "actual_hours" }
+                  ]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周完成任务数",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "updated_at" }],
+                  "filter": { "op": "eq", "field": "status", "value": "done" },
+                  "groupBy": [{ "field": "updated_at", "trunc": "week" }],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFHVQN099", "name": "project_stats", "title": "项目进度" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "end_date" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "name",
+              "type",
+              "manager",
+              "start_date",
+              "end_date",
+              "progress",
+              "actual_hours",
+              "open_issue_count",
+              "health",
+              "status"
+            ],
+            "quickFilters": ["status", "type", "health", "manager"]
+          },
+          "object": "project",
+          "actions": ["submit", "suspend", "resume", "complete"]
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFKMMEH3Q", "name": "project_table", "title": "项目列表" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "due_date" }],
+          "type": "kanban",
+          "filter": { "op": "ne", "field": "status", "value": "cancelled" },
+          "kanban": { "card": ["code", "title", "assignee", "priority", "due_date"], "groupBy": "status" },
+          "object": "task",
+          "actions": ["begin", "submit", "accept", "rework"]
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFMZW2Y0Q", "name": "task_board", "title": "任务看板" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "calendar",
+          "filter": { "op": "ne", "field": "status", "value": "cancelled" },
+          "object": "task",
+          "calendar": { "startField": "due_date", "titleField": "title" }
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFNNG8MNY", "name": "task_calendar", "title": "任务截止日历" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "due_date" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "title", "project", "priority", "due_date", "overdue_days", "status", "actual_hours"],
+            "quickFilters": ["status", "priority"]
+          },
+          "filter": {
+            "and": [
+              { "op": "eq", "field": "assignee", "value": "$me" },
+              { "op": "nin", "field": "status", "value": ["done", "cancelled"] }
+            ]
+          },
+          "object": "task",
+          "actions": ["begin", "submit"]
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFQNGSKYA", "name": "task_mine", "title": "我的任务" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "due_date" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "title",
+              "project",
+              "milestone",
+              "assignee",
+              "priority",
+              "due_date",
+              "overdue_days",
+              "status",
+              "estimate_hours",
+              "actual_hours"
+            ],
+            "quickFilters": ["status", "priority", "assignee", "project"]
+          },
+          "object": "task",
+          "actions": ["begin", "submit", "accept", "rework"]
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFRFTN972", "name": "task_table", "title": "任务列表" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "work_date" }],
+          "type": "table",
+          "table": { "columns": ["work_date", "project", "task", "hours", "description"], "quickFilters": ["project"] },
+          "filter": { "op": "eq", "field": "member", "value": "$me" },
+          "object": "timesheet"
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFVC1CGQ9", "name": "timesheet_mine", "title": "我的工时" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "timesheet",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月工时",
+                "aggregate": {
+                  "filter": { "op": "relative_date", "field": "work_date", "value": "this_month" },
+                  "metrics": [{ "as": "hours", "fn": "sum", "field": "hours" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周工时",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "work_date" }],
+                  "filter": { "op": "relative_date", "field": "work_date", "value": "last_n_days:90" },
+                  "groupBy": [{ "field": "work_date", "trunc": "week" }],
+                  "metrics": [{ "as": "hours", "fn": "sum", "field": "hours" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各项目工时",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "hours" }],
+                  "limit": 15,
+                  "groupBy": ["project"],
+                  "metrics": [{ "as": "hours", "fn": "sum", "field": "hours" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "成员工时",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "hours" }],
+                  "limit": 50,
+                  "filter": { "op": "relative_date", "field": "work_date", "value": "this_month" },
+                  "groupBy": ["member"],
+                  "metrics": [{ "as": "hours", "fn": "sum", "field": "hours" }, { "as": "n", "fn": "count" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFYJM0MVS", "name": "timesheet_stats", "title": "工时统计" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "work_date" }],
+          "type": "table",
+          "table": {
+            "columns": ["work_date", "member", "project", "task", "hours", "overtime", "description"],
+            "quickFilters": ["project", "member"]
+          },
+          "object": "timesheet"
+        },
+        "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CG1D8ZGPJ", "name": "timesheet_table", "title": "工时记录" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "route": {
+                "switch": [
+                  { "critical": { "then": "loadProject", "when": "${ event.data.record.severity == \"critical\" }" } },
+                  { "other": { "then": "end" } }
+                ]
+              }
+            },
+            {
+              "loadProject": {
+                "call": "zeokeel:1.0.0@default",
+                "with": { "args": { "id": "${ event.data.record.project }" }, "capability": "project.project.get" },
+                "export": { "as": "${ {\"p\": output} }" }
+              }
+            },
+            {
+              "notify": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "issue"
+                    },
+                    "title": "${ \"【严重问题】\" + context.p.name + \"：\" + event.data.record.title }",
+                    "toUsers": "${ [context.p.manager] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-critical-issue", "version": "1.0.0", "namespace": "project" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": { "one": { "with": { "type": "com.example.paas.record.created", "subject": "project/issue" } } }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2XZ7RW9M6R18P5F8356",
+          "name": "notify_critical_issue",
+          "title": "严重问题通知",
+          "description": "提出严重程度为“严重”的问题时，通知所属项目的项目经理"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "loadProject": {
+                "call": "zeokeel:1.0.0@default",
+                "with": { "args": { "id": "${ event.data.record.project }" }, "capability": "project.project.get" },
+                "export": { "as": "${ {\"p\": output} }" }
+              }
+            },
+            {
+              "notify": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "body": "${ \"计划日期 \" + string(event.data.record.due_date) + \"，项目任务完成率 \" + string(int(context.p.progress * 100.0)) + \"%\" }",
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "milestone"
+                    },
+                    "title": "${ \"里程碑已达成：\" + context.p.name + \" · \" + event.data.record.name }",
+                    "toUsers": "${ has(context.p.members) ? [context.p.manager] + context.p.members : [context.p.manager] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": {
+            "dsl": "1.1.0",
+            "name": "notify-milestone-reached",
+            "version": "1.0.0",
+            "namespace": "project"
+          },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "complete" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "project/milestone"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2XZ7RW9M6R18PNFPPT9",
+          "name": "notify_milestone_reached",
+          "title": "里程碑达成通知",
+          "description": "里程碑标记达成后，读取所属项目，通知项目经理与全体项目成员"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "notify": {
+                "if": "${ has(event.data.record.assignee) && event.data.record.assignee != event.data.record.created_by }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "body": "${ has(event.data.record.due_date) ? \"截止日期 \" + string(event.data.record.due_date) : \"未设置截止日期\" }",
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "task"
+                    },
+                    "title": "${ \"新任务：\" + event.data.record.title }",
+                    "toUsers": "${ [event.data.record.assignee] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-task-assigned", "version": "1.0.0", "namespace": "project" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": { "one": { "with": { "type": "com.example.paas.record.created", "subject": "project/task" } } }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2XZ7RW9M6R18TMMCBDE",
+          "name": "notify_task_assigned",
+          "title": "任务分派通知",
+          "description": "新建任务指定了负责人时通知负责人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "notify": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "task"
+                    },
+                    "title": "${ \"任务待验收：\" + event.data.record.title }",
+                    "toUsers": "${ [event.data.record.created_by] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-task-review", "version": "1.0.0", "namespace": "project" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "submit" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "project/task"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2XZ7RW9M6R18YHEJGM5",
+          "name": "notify_task_review",
+          "title": "待验收通知",
+          "description": "任务提交验收后通知任务创建人验收"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findOverdue": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 200,
+                    "fields": ["id", "code", "title", "assignee", "due_date"],
+                    "filter": {
+                      "and": [
+                        { "op": "in", "field": "status", "value": ["todo", "in_progress"] },
+                        { "op": "lt", "field": "due_date", "value": "$today" }
+                      ]
+                    }
+                  },
+                  "capability": "project.task.query"
+                },
+                "export": { "as": "${ {\"overdue\": output.items} }" }
+              }
+            },
+            {
+              "remindOverdue": {
+                "do": [
+                  {
+                    "send": {
+                      "if": "${ has(task.item.assignee) }",
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": {
+                          "body": "${ \"截止日期 \" + string(task.item.due_date) }",
+                          "link": {
+                            "id": "${ task.item.id }",
+                            "app": "${ workflow.definition.document.namespace }",
+                            "object": "task"
+                          },
+                          "title": "${ \"任务已逾期：\" + task.item.code + \" \" + task.item.title }",
+                          "toUsers": "${ [task.item.assignee] }"
+                        },
+                        "capability": "platform.notification.send"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.overdue }", "each": "item" }
+              }
+            },
+            {
+              "findDue": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 200,
+                    "fields": ["id", "code", "title", "assignee"],
+                    "filter": {
+                      "and": [
+                        { "op": "in", "field": "status", "value": ["todo", "in_progress"] },
+                        { "op": "relative_date", "field": "due_date", "value": "next_n_days:1" }
+                      ]
+                    }
+                  },
+                  "capability": "project.task.query"
+                },
+                "export": { "as": "${ {\"due\": output.items} }" }
+              }
+            },
+            {
+              "remindDue": {
+                "do": [
+                  {
+                    "send": {
+                      "if": "${ has(task.item.assignee) }",
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": {
+                          "link": {
+                            "id": "${ task.item.id }",
+                            "app": "${ workflow.definition.document.namespace }",
+                            "object": "task"
+                          },
+                          "title": "${ \"任务即将到期：\" + task.item.code + \" \" + task.item.title }",
+                          "toUsers": "${ [task.item.assignee] }"
+                        },
+                        "capability": "platform.notification.send"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.due }", "each": "item" }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "remind-overdue-tasks", "version": "1.0.0", "namespace": "project" },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 9 * * 1-5" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2XZ7RW9M6R18ZHE6SJE",
+          "name": "remind_overdue_tasks",
+          "title": "任务逾期提醒",
+          "description": "每个工作日上午 9 点，提醒负责人已过截止日期、尚未完成的任务，以及明天到期的任务"
+        },
+        "apiVersion": "paas.example.com/v1"
+      }
+    ]
+  },
+  "manifest": {
+    "etag": "\"bc1c97ac7e5a289fbfdbe1ecbc667598\"",
+    "snapshot": 1,
+    "timeZone": "Asia/Shanghai",
+    "user": { "id": "01a2638d-f645-7910-9607-35e0fbee25ca", "roles": ["admin"], "departments": [] },
+    "objects": {
+      "issue": {
+        "id": "obj_01M9HRX2XYVT6DZN756JWKMJBN",
+        "title": "问题",
+        "titleField": "title",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["title", "project", "kind", "severity"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "self.severity != 'critical' || (has(self.description) && size(self.description) >= 10)",
+              "message": "严重问题请写明影响范围（问题描述至少 10 个字）",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".description"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "问题编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756PG8EGTK",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "ISS-{seq:5}" },
+              "x-zeokeel-access": "read"
+            },
+            "title": {
+              "type": "string",
+              "title": "问题标题",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756RZ2Y3WK",
+              "x-zeokeel-access": "write"
+            },
+            "project": {
+              "type": "string",
+              "title": "所属项目",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756SXVNPZQ",
+              "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "task": {
+              "type": "string",
+              "title": "关联任务",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756T44K2YV",
+              "x-zeokeel-ref": { "object": "task", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "kind": {
+              "type": "string",
+              "title": "类型",
+              "oneOf": [
+                { "const": "bug", "title": "缺陷" },
+                { "const": "risk", "title": "风险" },
+                { "const": "change", "title": "需求变更" },
+                { "const": "question", "title": "疑问" }
+              ],
+              "default": "bug",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756WVR24VE",
+              "x-zeokeel-access": "write"
+            },
+            "severity": {
+              "type": "string",
+              "title": "严重程度",
+              "oneOf": [
+                { "const": "critical", "title": "严重" },
+                { "const": "major", "title": "一般" },
+                { "const": "minor", "title": "轻微" }
+              ],
+              "default": "major",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756XHZJRVB",
+              "x-zeokeel-access": "write"
+            },
+            "assignee": {
+              "type": "string",
+              "title": "处理人",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN756YJQEXDX",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "due_date": {
+              "type": "string",
+              "title": "要求解决日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7572DNA82P",
+              "x-zeokeel-access": "write"
+            },
+            "description": {
+              "type": "string",
+              "title": "问题描述",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7575N5H0XN",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "resolution": {
+              "type": "string",
+              "title": "解决方案",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7576TJS3QA",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "overdue": {
+              "type": "boolean",
+              "title": "已逾期",
+              "description": "超过要求解决日期仍未解决",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757AS1TJ66",
+              "x-zeokeel-formula": "has(self.due_date) && self.due_date < today() && (!has(self.status) || self.status in ['open', 'processing'])",
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "open", "title": "待处理" },
+                { "const": "processing", "title": "处理中" },
+                { "const": "resolved", "title": "已解决" },
+                { "const": "closed", "title": "已关闭" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757DEDX8QZ",
+              "x-zeokeel-access": "read"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "open",
+          "transitions": [
+            {
+              "name": "start",
+              "title": "开始处理",
+              "from": ["open"],
+              "to": "processing",
+              "requiredFields": ["assignee"]
+            },
+            {
+              "name": "resolve",
+              "title": "已解决",
+              "from": ["processing"],
+              "to": "resolved",
+              "requiredFields": ["resolution"]
+            },
+            { "name": "close", "title": "关闭", "from": ["resolved"], "to": "closed" },
+            { "name": "reopen", "title": "重开", "from": ["resolved", "closed"], "to": "processing" }
+          ]
+        },
+        "history": true
+      },
+      "milestone": {
+        "id": "obj_01M9HRX2XYVT6DZN757S3WBX6A",
+        "title": "里程碑",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["project", "name", "due_date"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.reached_date) || self.reached_date <= today()",
+              "message": "实际达成日期不能晚于今天",
+              "fieldPath": ".reached_date"
+            }
+          ],
+          "properties": {
+            "project": {
+              "type": "string",
+              "title": "所属项目",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757TMKFMSE",
+              "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "name": {
+              "type": "string",
+              "title": "里程碑名称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757VZZKHF9",
+              "x-zeokeel-access": "write"
+            },
+            "due_date": {
+              "type": "string",
+              "title": "计划日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN757ZEVPG4H",
+              "x-zeokeel-access": "write"
+            },
+            "reached_date": {
+              "type": "string",
+              "title": "实际达成日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7582ACXQBY",
+              "x-zeokeel-access": "write"
+            },
+            "task_count": {
+              "type": "integer",
+              "title": "关联任务",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7584SRKS0C",
+              "x-zeokeel-rollup": {
+                "relation": "tasks",
+                "aggregate": "count",
+                "filter": "has(child.status) && child.status != 'cancelled'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "done_count": {
+              "type": "integer",
+              "title": "已完成任务",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7587FTDQ02",
+              "x-zeokeel-rollup": {
+                "relation": "tasks",
+                "aggregate": "count",
+                "filter": "has(child.status) && child.status == 'done'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "progress": {
+              "type": "number",
+              "title": "完成率",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75891VJJGF",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-formula": "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0",
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [{ "const": "pending", "title": "未达成" }, { "const": "reached", "title": "已达成" }],
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75898CKMV0",
+              "x-zeokeel-access": "read"
+            },
+            "description": {
+              "type": "string",
+              "title": "交付标准",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758CEKGG91",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "pending",
+          "transitions": [
+            {
+              "name": "complete",
+              "title": "标记达成",
+              "from": ["pending"],
+              "to": "reached",
+              "requiredFields": ["reached_date"]
+            },
+            { "name": "reopen", "title": "撤销达成", "from": ["reached"], "to": "pending" }
+          ]
+        },
+        "relations": { "tasks": { "object": "task", "field": "milestone", "title": "关联任务" } },
+        "history": true
+      },
+      "project": {
+        "id": "obj_01M9HRX2XYVT6DZN758NPVPVQK",
+        "title": "项目",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "manager", "start_date", "end_date"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "self.end_date >= self.start_date",
+              "message": "计划结束不能早于计划开始",
+              "fieldPath": ".end_date"
+            },
+            { "rule": "!has(self.budget) || self.budget >= 0.0", "message": "预算不能为负数", "fieldPath": ".budget" },
+            {
+              "rule": "!has(self.budget_hours) || self.budget_hours >= 0.0",
+              "message": "预算工时不能为负数",
+              "fieldPath": ".budget_hours"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "项目编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758QCP2KXT",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "PRJ-{yyyy}-{seq:4}", "reset": "yearly" },
+              "x-zeokeel-access": "read"
+            },
+            "name": {
+              "type": "string",
+              "title": "项目名称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758TMVSHCM",
+              "x-zeokeel-access": "write"
+            },
+            "type": {
+              "type": "string",
+              "title": "项目类型",
+              "oneOf": [
+                { "const": "rnd", "title": "研发" },
+                { "const": "delivery", "title": "客户交付" },
+                { "const": "marketing", "title": "市场活动" },
+                { "const": "internal", "title": "内部改进" },
+                { "const": "other", "title": "其他" }
+              ],
+              "default": "internal",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758TN6Q56D",
+              "x-zeokeel-access": "write"
+            },
+            "manager": {
+              "type": "string",
+              "title": "项目经理",
+              "format": "uuid",
+              "default": "$me",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN758XN2NDBK",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "members": {
+              "type": "array",
+              "title": "项目成员",
+              "maxItems": 100,
+              "uniqueItems": true,
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7590NMEENS",
+              "x-zeokeel-type": "multiuser",
+              "x-zeokeel-access": "write"
+            },
+            "department": {
+              "type": "string",
+              "title": "所属部门",
+              "format": "uuid",
+              "default": "$my_department",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7591Z495QS",
+              "x-zeokeel-type": "department",
+              "x-zeokeel-access": "write"
+            },
+            "start_date": {
+              "type": "string",
+              "title": "计划开始",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7592M9ZEFH",
+              "x-zeokeel-access": "write"
+            },
+            "end_date": {
+              "type": "string",
+              "title": "计划结束",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7593QX4JBQ",
+              "x-zeokeel-access": "write"
+            },
+            "duration_days": {
+              "type": "integer",
+              "title": "计划工期（天）",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN75944MJBTE",
+              "x-zeokeel-formula": "daysBetween(self.start_date, self.end_date) + 1",
+              "x-zeokeel-access": "read"
+            },
+            "budget": {
+              "type": "string",
+              "title": "预算",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN7594MN1X5N",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "budget_hours": {
+              "type": "string",
+              "title": "预算工时",
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759850XED2",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 12,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-access": "write"
+            },
+            "task_count": {
+              "type": "integer",
+              "title": "任务数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759AA9FQKS",
+              "x-zeokeel-rollup": {
+                "relation": "tasks",
+                "aggregate": "count",
+                "filter": "has(child.status) && child.status != 'cancelled'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "done_count": {
+              "type": "integer",
+              "title": "已完成任务",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759B6ABMTB",
+              "x-zeokeel-rollup": {
+                "relation": "tasks",
+                "aggregate": "count",
+                "filter": "has(child.status) && child.status == 'done'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "progress": {
+              "type": "number",
+              "title": "任务完成率",
+              "description": "已完成任务 ÷ 任务数（不含已取消）",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XYVT6DZN759D9WR1QJ",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-formula": "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0",
+              "x-zeokeel-access": "read"
+            },
+            "actual_hours": {
+              "type": "string",
+              "title": "实际工时",
+              "description": "全部工时记录的小时数合计",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15HMMY336",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 12,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-rollup": { "relation": "timesheets", "aggregate": "sum", "field": "hours" },
+              "x-zeokeel-access": "read"
+            },
+            "hours_usage": {
+              "type": "number",
+              "title": "工时使用率",
+              "description": "实际工时 ÷ 预算工时",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15NA9F9K8",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-formula": "has(self.budget_hours) && self.budget_hours > 0.0 && has(self.actual_hours) ? self.actual_hours / self.budget_hours : 0.0",
+              "x-zeokeel-access": "read"
+            },
+            "open_issue_count": {
+              "type": "integer",
+              "title": "未关闭问题",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15RY5ZAZK",
+              "x-zeokeel-rollup": {
+                "relation": "issues",
+                "aggregate": "count",
+                "filter": "has(child.status) && child.status != 'closed'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "planning", "title": "规划中" },
+                { "const": "active", "title": "进行中" },
+                { "const": "on_hold", "title": "暂停" },
+                { "const": "completed", "title": "已完成" },
+                { "const": "cancelled", "title": "已取消" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15T486VWV",
+              "x-zeokeel-access": "read"
+            },
+            "health": {
+              "type": "string",
+              "title": "健康度",
+              "oneOf": [
+                { "const": "green", "title": "正常" },
+                { "const": "yellow", "title": "有风险" },
+                { "const": "red", "title": "严重滞后" }
+              ],
+              "default": "green",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15W48EM3W",
+              "x-zeokeel-access": "write"
+            },
+            "goal": {
+              "type": "string",
+              "title": "项目目标",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R15XGCD1CY",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "planning",
+          "transitions": [
+            { "name": "submit", "title": "提交立项", "from": ["planning"], "to": "active", "requiredFields": ["goal"] },
+            { "name": "suspend", "title": "暂停", "from": ["active"], "to": "on_hold" },
+            { "name": "resume", "title": "恢复", "from": ["on_hold"], "to": "active" },
+            { "name": "complete", "title": "结项", "from": ["active"], "to": "completed" },
+            { "name": "cancel", "title": "取消", "from": ["planning", "active", "on_hold"], "to": "cancelled" }
+          ]
+        },
+        "relations": {
+          "issues": { "object": "issue", "field": "project", "title": "问题" },
+          "milestones": { "object": "milestone", "field": "project", "title": "里程碑" },
+          "tasks": { "object": "task", "field": "project", "title": "任务" },
+          "timesheets": { "object": "timesheet", "field": "project", "title": "工时记录" }
+        },
+        "history": true
+      },
+      "task": {
+        "id": "obj_01M9HRX2XZ7RW9M6R16B32SJVV",
+        "title": "任务",
+        "titleField": "title",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["title", "project"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.start_date) || !has(self.due_date) || self.due_date >= self.start_date",
+              "message": "截止日期不能早于开始日期",
+              "fieldPath": ".due_date"
+            },
+            {
+              "rule": "!has(self.estimate_hours) || (self.estimate_hours >= 0.0 && self.estimate_hours <= 2000.0)",
+              "message": "预估工时应在 0–2000 小时之间",
+              "fieldPath": ".estimate_hours"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "任务编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CEJQWAP",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "T-{seq:6}" },
+              "x-zeokeel-access": "read"
+            },
+            "title": {
+              "type": "string",
+              "title": "任务名称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CFZA2MT",
+              "x-zeokeel-access": "write"
+            },
+            "project": {
+              "type": "string",
+              "title": "所属项目",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16CTWPBC5",
+              "x-zeokeel-ref": { "object": "project", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "milestone": {
+              "type": "string",
+              "title": "里程碑",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16G37179M",
+              "x-zeokeel-ref": { "object": "milestone", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "assignee": {
+              "type": "string",
+              "title": "负责人",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16HMCEPG9",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "priority": {
+              "type": "string",
+              "title": "优先级",
+              "oneOf": [
+                { "const": "urgent", "title": "紧急" },
+                { "const": "high", "title": "高" },
+                { "const": "medium", "title": "中" },
+                { "const": "low", "title": "低" }
+              ],
+              "default": "medium",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16MZWRG9X",
+              "x-zeokeel-access": "write"
+            },
+            "start_date": {
+              "type": "string",
+              "title": "开始日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16Q96A5AV",
+              "x-zeokeel-access": "write"
+            },
+            "due_date": {
+              "type": "string",
+              "title": "截止日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16R93E9YJ",
+              "x-zeokeel-access": "write"
+            },
+            "estimate_hours": {
+              "type": "string",
+              "title": "预估工时",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16TDK19V5",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 8,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-access": "write"
+            },
+            "actual_hours": {
+              "type": "string",
+              "title": "实际工时",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16WT4DYY3",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 8,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-rollup": { "relation": "timesheets", "aggregate": "sum", "field": "hours" },
+              "x-zeokeel-access": "read"
+            },
+            "hours_variance": {
+              "type": "string",
+              "title": "工时偏差",
+              "description": "实际工时 − 预估工时",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16XHBD6FD",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 8,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-formula": "(has(self.actual_hours) ? self.actual_hours : 0.0) - (has(self.estimate_hours) ? self.estimate_hours : 0.0)",
+              "x-zeokeel-access": "read"
+            },
+            "overdue_days": {
+              "type": "integer",
+              "title": "逾期天数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R16XYMG7B7",
+              "x-zeokeel-formula": "has(self.due_date) && self.due_date < today() && (!has(self.status) || !(self.status in ['done', 'cancelled'])) ? daysBetween(self.due_date, today()) : 0",
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "todo", "title": "待开始" },
+                { "const": "in_progress", "title": "进行中" },
+                { "const": "review", "title": "待验收" },
+                { "const": "done", "title": "已完成" },
+                { "const": "cancelled", "title": "已取消" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R171NRRMPP",
+              "x-zeokeel-access": "read"
+            },
+            "description": {
+              "type": "string",
+              "title": "任务描述",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R172325H7T",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "deliverables": {
+              "type": "array",
+              "title": "交付物",
+              "maxItems": 20,
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R173VK98V9",
+              "x-zeokeel-type": "multifile",
+              "x-zeokeel-file": { "maxSize": "50MiB", "maxCount": 20 },
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "todo",
+          "transitions": [
+            { "name": "begin", "title": "开始", "from": ["todo"], "to": "in_progress", "requiredFields": ["assignee"] },
+            { "name": "submit", "title": "提交验收", "from": ["in_progress"], "to": "review" },
+            { "name": "accept", "title": "验收通过", "from": ["review"], "to": "done" },
+            { "name": "rework", "title": "退回修改", "from": ["review"], "to": "in_progress" },
+            { "name": "cancel", "title": "取消", "from": ["todo", "in_progress"], "to": "cancelled" }
+          ]
+        },
+        "relations": {
+          "issues": { "object": "issue", "field": "task", "title": "问题" },
+          "timesheets": { "object": "timesheet", "field": "task", "title": "工时记录" }
+        },
+        "history": true
+      },
+      "timesheet": {
+        "id": "obj_01M9HRX2XZ7RW9M6R17P2NK00J",
+        "title": "工时记录",
+        "titleField": "description",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["task", "project", "work_date", "hours"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "self.hours > 0.0 && self.hours <= 24.0",
+              "message": "工时应大于 0 且不超过 24 小时",
+              "fieldPath": ".hours"
+            },
+            { "rule": "self.work_date <= today()", "message": "不能填报未来日期的工时", "fieldPath": ".work_date" }
+          ],
+          "properties": {
+            "task": {
+              "type": "string",
+              "title": "任务",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17S53EYVK",
+              "x-zeokeel-ref": { "object": "task", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "project": {
+              "type": "string",
+              "title": "项目",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17VNB1G1S",
+              "x-zeokeel-ref": { "object": "project", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "member": {
+              "type": "string",
+              "title": "填报人",
+              "format": "uuid",
+              "default": "$me",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R17ZKQ0D5T",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "work_date": {
+              "type": "string",
+              "title": "工作日期",
+              "format": "date",
+              "default": "$today",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R1833V498J",
+              "x-zeokeel-access": "write"
+            },
+            "hours": {
+              "type": "string",
+              "title": "工时（小时）",
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R185QQ9PP2",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 5,
+              "x-zeokeel-scale": 1,
+              "x-zeokeel-access": "write"
+            },
+            "overtime": {
+              "type": "boolean",
+              "title": "加班",
+              "description": "单日工时超过 8 小时",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R189C6Z4QN",
+              "x-zeokeel-formula": "self.hours > 8.0",
+              "x-zeokeel-access": "read"
+            },
+            "description": {
+              "type": "string",
+              "title": "工作内容",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRX2XZ7RW9M6R18BZJTZB4",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "history": true
+      }
+    },
+    "objectIds": {
+      "obj_01M9HRX2XYVT6DZN756JWKMJBN": "issue",
+      "obj_01M9HRX2XYVT6DZN757S3WBX6A": "milestone",
+      "obj_01M9HRX2XYVT6DZN758NPVPVQK": "project",
+      "obj_01M9HRX2XZ7RW9M6R16B32SJVV": "task",
+      "obj_01M9HRX2XZ7RW9M6R17P2NK00J": "timesheet"
+    },
+    "navigation": {
+      "items": [
+        {
+          "title": "我的工作",
+          "icon": "check-square",
+          "children": [{ "view": "task_mine" }, { "view": "timesheet_mine" }, { "view": "task_calendar" }]
+        },
+        {
+          "title": "项目",
+          "icon": "project",
+          "children": [{ "view": "project_table" }, { "view": "milestone_table" }, { "view": "issue_table" }]
+        },
+        {
+          "title": "任务",
+          "icon": "unordered-list",
+          "children": [{ "view": "task_board" }, { "view": "task_table" }, { "view": "timesheet_table" }]
+        },
+        {
+          "title": "统计",
+          "icon": "bar-chart",
+          "children": [{ "view": "project_stats" }, { "view": "timesheet_stats" }]
+        },
+        { "title": "我的审批", "icon": "audit", "builtin": "my_approvals" },
+        { "title": "通知", "icon": "bell", "builtin": "notifications" }
+      ]
+    },
+    "views": {
+      "issue_table": {
+        "id": "viw_01M9HRX2XZ7RW9M6R19CMXEPVH",
+        "title": "问题列表",
+        "spec": {
+          "object": "issue",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "project" },
+              { "field": "kind" },
+              { "field": "severity" },
+              { "field": "assignee" },
+              { "field": "due_date" },
+              { "field": "overdue" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "kind", "severity", "project"]
+          },
+          "sort": [{ "field": "created_at", "dir": "desc" }],
+          "actions": ["start", "resolve", "close", "reopen"]
+        }
+      },
+      "milestone_table": {
+        "id": "viw_01M9HRX2XZ7RW9M6R19DGN8TKA",
+        "title": "里程碑",
+        "spec": {
+          "object": "milestone",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "name" },
+              { "field": "project" },
+              { "field": "due_date" },
+              { "field": "reached_date" },
+              { "field": "task_count" },
+              { "field": "done_count" },
+              { "field": "progress" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["project", "status"]
+          },
+          "sort": [{ "field": "due_date", "dir": "asc" }],
+          "actions": ["complete", "reopen"]
+        }
+      },
+      "project_detail": {
+        "id": "viw_01M9HRX2Y0GTX068AAHY660M99",
+        "title": "项目详情",
+        "spec": {
+          "object": "project",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "name", "type", "manager", "members", "department", "status", "health", "goal"]
+              },
+              {
+                "type": "fields",
+                "title": "计划与进度",
+                "fields": [
+                  "start_date",
+                  "end_date",
+                  "duration_days",
+                  "budget",
+                  "task_count",
+                  "done_count",
+                  "progress",
+                  "budget_hours",
+                  "actual_hours",
+                  "hours_usage",
+                  "open_issue_count"
+                ]
+              },
+              { "type": "related", "title": "里程碑", "relation": "milestones" },
+              { "type": "related", "title": "任务", "relation": "tasks" },
+              { "type": "related", "title": "问题", "relation": "issues" },
+              { "type": "related", "title": "工时记录", "relation": "timesheets" },
+              { "type": "approvals" },
+              { "type": "history" }
+            ]
+          },
+          "actions": ["submit", "suspend", "resume", "complete", "cancel"]
+        }
+      },
+      "project_stats": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFHVQN099",
+        "title": "项目进度",
+        "spec": {
+          "object": "task",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "未完成任务",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "in", "value": ["todo", "in_progress", "review"] },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "已逾期任务",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "field": "status", "op": "in", "value": ["todo", "in_progress"] },
+                      { "field": "due_date", "op": "lt", "value": "$today" }
+                    ]
+                  },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各项目任务进度",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "ne", "value": "cancelled" },
+                  "groupBy": ["project", "status"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "pie",
+                "title": "任务状态",
+                "aggregate": { "groupBy": ["status"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "table",
+                "title": "各项目预估与实际工时",
+                "aggregate": {
+                  "groupBy": ["project"],
+                  "limit": 20,
+                  "metrics": [
+                    { "as": "n", "fn": "count" },
+                    { "as": "estimate", "field": "estimate_hours", "fn": "sum" },
+                    { "as": "actual", "field": "actual_hours", "fn": "sum" }
+                  ],
+                  "sort": [{ "dir": "desc", "field": "actual" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周完成任务数",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "eq", "value": "done" },
+                  "groupBy": [{ "field": "updated_at", "trunc": "week" }],
+                  "metrics": [{ "as": "n", "fn": "count" }],
+                  "sort": [{ "dir": "asc", "field": "updated_at" }]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "project_table": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFKMMEH3Q",
+        "title": "项目列表",
+        "spec": {
+          "object": "project",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name" },
+              { "field": "type" },
+              { "field": "manager" },
+              { "field": "start_date" },
+              { "field": "end_date" },
+              { "field": "progress" },
+              { "field": "actual_hours" },
+              { "field": "open_issue_count" },
+              { "field": "health" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "type", "health", "manager"]
+          },
+          "sort": [{ "field": "end_date", "dir": "asc" }],
+          "actions": ["submit", "suspend", "resume", "complete"]
+        }
+      },
+      "task_board": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFMZW2Y0Q",
+        "title": "任务看板",
+        "spec": {
+          "object": "task",
+          "type": "kanban",
+          "kanban": { "groupBy": "status", "card": ["code", "title", "assignee", "priority", "due_date"] },
+          "filter": { "field": "status", "op": "ne", "value": "cancelled" },
+          "sort": [{ "field": "due_date", "dir": "asc" }],
+          "actions": ["begin", "submit", "accept", "rework"]
+        }
+      },
+      "task_calendar": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFNNG8MNY",
+        "title": "任务截止日历",
+        "spec": {
+          "object": "task",
+          "type": "calendar",
+          "calendar": { "startField": "due_date", "titleField": "title" },
+          "filter": { "field": "status", "op": "ne", "value": "cancelled" }
+        }
+      },
+      "task_mine": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFQNGSKYA",
+        "title": "我的任务",
+        "spec": {
+          "object": "task",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "project" },
+              { "field": "priority" },
+              { "field": "due_date" },
+              { "field": "overdue_days" },
+              { "field": "status" },
+              { "field": "actual_hours" }
+            ],
+            "quickFilters": ["status", "priority"]
+          },
+          "filter": {
+            "and": [
+              { "field": "assignee", "op": "eq", "value": "$me" },
+              { "field": "status", "op": "nin", "value": ["done", "cancelled"] }
+            ]
+          },
+          "sort": [{ "field": "due_date", "dir": "asc" }],
+          "actions": ["begin", "submit"]
+        }
+      },
+      "task_table": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFRFTN972",
+        "title": "任务列表",
+        "spec": {
+          "object": "task",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "project" },
+              { "field": "milestone" },
+              { "field": "assignee" },
+              { "field": "priority" },
+              { "field": "due_date" },
+              { "field": "overdue_days" },
+              { "field": "status" },
+              { "field": "estimate_hours" },
+              { "field": "actual_hours" }
+            ],
+            "quickFilters": ["status", "priority", "assignee", "project"]
+          },
+          "sort": [{ "field": "due_date", "dir": "asc" }],
+          "actions": ["begin", "submit", "accept", "rework"]
+        }
+      },
+      "timesheet_mine": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFVC1CGQ9",
+        "title": "我的工时",
+        "spec": {
+          "object": "timesheet",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "work_date" },
+              { "field": "project" },
+              { "field": "task" },
+              { "field": "hours" },
+              { "field": "description" }
+            ],
+            "quickFilters": ["project"]
+          },
+          "filter": { "field": "member", "op": "eq", "value": "$me" },
+          "sort": [{ "field": "work_date", "dir": "desc" }]
+        }
+      },
+      "timesheet_stats": {
+        "id": "viw_01M9HRX2Y1B01H0T2CFYJM0MVS",
+        "title": "工时统计",
+        "spec": {
+          "object": "timesheet",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月工时",
+                "aggregate": {
+                  "filter": { "field": "work_date", "op": "relative_date", "value": "this_month" },
+                  "metrics": [{ "as": "hours", "field": "hours", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周工时",
+                "aggregate": {
+                  "filter": { "field": "work_date", "op": "relative_date", "value": "last_n_days:90" },
+                  "groupBy": [{ "field": "work_date", "trunc": "week" }],
+                  "metrics": [{ "as": "hours", "field": "hours", "fn": "sum" }],
+                  "sort": [{ "dir": "asc", "field": "work_date" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各项目工时",
+                "aggregate": {
+                  "groupBy": ["project"],
+                  "limit": 15,
+                  "metrics": [{ "as": "hours", "field": "hours", "fn": "sum" }],
+                  "sort": [{ "dir": "desc", "field": "hours" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "成员工时",
+                "aggregate": {
+                  "filter": { "field": "work_date", "op": "relative_date", "value": "this_month" },
+                  "groupBy": ["member"],
+                  "limit": 50,
+                  "metrics": [{ "as": "hours", "field": "hours", "fn": "sum" }, { "as": "n", "fn": "count" }],
+                  "sort": [{ "dir": "desc", "field": "hours" }]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "timesheet_table": {
+        "id": "viw_01M9HRX2Y1B01H0T2CG1D8ZGPJ",
+        "title": "工时记录",
+        "spec": {
+          "object": "timesheet",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "work_date" },
+              { "field": "member" },
+              { "field": "project" },
+              { "field": "task" },
+              { "field": "hours" },
+              { "field": "overtime" },
+              { "field": "description" }
+            ],
+            "quickFilters": ["project", "member"]
+          },
+          "sort": [{ "field": "work_date", "dir": "desc" }]
+        }
+      }
+    },
+    "forms": {
+      "issue_default": {
+        "id": "frm_01M9HRX2XZ7RW9M6R194F4FAM6",
+        "title": "问题表单",
+        "spec": {
+          "object": "issue",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/title" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/task" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/kind" },
+                  { "type": "Control", "scope": "#/properties/severity" },
+                  { "type": "Control", "scope": "#/properties/assignee" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              { "type": "Control", "scope": "#/properties/resolution" }
+            ]
+          }
+        }
+      },
+      "milestone_default": {
+        "id": "frm_01M9HRX2XZ7RW9M6R1986MTR9A",
+        "title": "里程碑表单",
+        "spec": {
+          "object": "milestone",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/project" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/due_date" },
+                  { "type": "Control", "scope": "#/properties/reached_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" }
+            ]
+          }
+        }
+      },
+      "project_default": {
+        "id": "frm_01M9HRX2XZ7RW9M6R199KB7E49",
+        "title": "项目表单",
+        "spec": {
+          "object": "project",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/type" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/manager" },
+                  { "type": "Control", "scope": "#/properties/department" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/members" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" },
+                  { "type": "Control", "scope": "#/properties/duration_days" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/budget" },
+                  { "type": "Control", "scope": "#/properties/budget_hours" },
+                  { "type": "Control", "scope": "#/properties/health" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/goal" }
+            ]
+          }
+        }
+      },
+      "task_default": {
+        "id": "frm_01M9HRX2XZ7RW9M6R19ACN503V",
+        "title": "任务表单",
+        "spec": {
+          "object": "task",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/title" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/milestone" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/assignee" },
+                  { "type": "Control", "scope": "#/properties/priority" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/estimate_hours" },
+                  { "type": "Control", "scope": "#/properties/actual_hours" },
+                  { "type": "Control", "scope": "#/properties/hours_variance" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              { "type": "Control", "scope": "#/properties/deliverables" }
+            ]
+          }
+        }
+      },
+      "timesheet_default": {
+        "id": "frm_01M9HRX2XZ7RW9M6R19C297MZW",
+        "title": "工时记录表单",
+        "spec": {
+          "object": "timesheet",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/project" },
+                  { "type": "Control", "scope": "#/properties/task" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/work_date" },
+                  { "type": "Control", "scope": "#/properties/hours" },
+                  { "type": "Control", "scope": "#/properties/member" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" }
+            ]
+          }
+        }
+      }
+    },
+    "savedViews": [],
+    "app": {
+      "key": "project",
+      "title": "项目与任务",
+      "description": "项目、里程碑、任务、工时与问题：任务完成率与工时自动汇总为项目进度；项目提交立项需要审批；任务看板与截止日历推进，逾期提醒；里程碑达成通知项目成员",
+      "icon": "project",
+      "branding": {
+        "title": "项目与任务",
+        "primaryColor": "#3358D4",
+        "navLayout": "sidebar",
+        "home": "auto",
+        "density": "comfortable"
+      },
+      "env": "prod",
+      "launched": true
+    }
+  }
+}

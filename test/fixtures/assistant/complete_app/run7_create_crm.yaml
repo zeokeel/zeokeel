@@ -1,0 +1,1147 @@
+apiVersion: paas.trial.local/v1
+kind: Application
+metadata:
+  name: ev1x3h6l
+  id: app_01M9K18EKHSYWSVDFSTTS2MJ77
+  title: "评测 create_crm"
+  description: "做一个销售客户管理系统：管理客户、联系人和商机，商机按阶段推进，大额商机要审批，赢单后自动生成合同，销售要记录跟进。"
+spec:
+  timezone: Asia/Shanghai
+---
+apiVersion: paas.trial.local/v1
+kind: Approval
+metadata:
+  name: big_deal_approval
+  id: apv_01M9K1DEWCGEJNED17YXWKHFZ3
+  title: 大额商机审批
+  description: 商机金额达到 10 万时，赢单需销售经理审批；达 50 万需销售总监再加签
+spec:
+  object: opportunity
+  steps:
+    - name: manager_review
+      title: 销售经理审批
+      assignees:
+        - {role: sales_manager}
+      mode: single
+    - name: director_review
+      title: 销售总监审批
+      when: "self.expected_amount >= 500000.0"
+      assignees:
+        - {role: sales_director}
+      mode: single
+  onReject: back_to_initiator
+  allowWithdraw: true
+  lockRecord: false
+---
+apiVersion: paas.trial.local/v1
+kind: Form
+metadata:
+  name: contact_form
+  id: frm_01M9K1JCWSE1T6TS3S7Z6HNRRY
+  title: 联系人表单
+spec:
+  object: contact
+  purpose:
+    - create
+    - edit
+    - view
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 基本信息
+        elements:
+          - type: Control
+            scope: "#/properties/name"
+          - type: Control
+            scope: "#/properties/customer"
+          - type: Control
+            scope: "#/properties/position"
+      - type: Group
+        label: 联系方式
+        elements:
+          - type: Control
+            scope: "#/properties/phone"
+          - type: Control
+            scope: "#/properties/email"
+          - type: Control
+            scope: "#/properties/is_primary"
+      - type: Control
+        scope: "#/properties/remark"
+---
+apiVersion: paas.trial.local/v1
+kind: Form
+metadata:
+  name: contract_form
+  id: frm_01M9K1JCWSE1T6TS3S875TDFX7
+  title: 合同表单
+spec:
+  object: contract
+  purpose:
+    - create
+    - edit
+    - view
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 合同信息
+        elements:
+          - type: Control
+            scope: "#/properties/code"
+          - type: Control
+            scope: "#/properties/name"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/customer"
+              - type: Control
+                scope: "#/properties/opportunity"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/amount"
+              - type: Control
+                scope: "#/properties/status"
+      - type: Group
+        label: 有效期
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/sign_date"
+              - type: Control
+                scope: "#/properties/start_date"
+              - type: Control
+                scope: "#/properties/end_date"
+      - type: Control
+        scope: "#/properties/remark"
+---
+apiVersion: paas.trial.local/v1
+kind: Form
+metadata:
+  name: customer_form
+  id: frm_01M9K1JCWSE1T6TS3S7VF9D6WC
+  title: 客户表单
+spec:
+  object: customer
+  purpose:
+    - create
+    - edit
+    - view
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 基本信息
+        elements:
+          - type: Control
+            scope: "#/properties/name"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/industry"
+              - type: Control
+                scope: "#/properties/level"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/region"
+              - type: Control
+                scope: "#/properties/phone"
+          - type: Control
+            scope: "#/properties/website"
+          - type: Control
+            scope: "#/properties/address"
+      - type: Group
+        label: 业务统计
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/opportunity_count"
+              - type: Control
+                scope: "#/properties/won_amount"
+      - type: Control
+        scope: "#/properties/remark"
+---
+apiVersion: paas.trial.local/v1
+kind: Form
+metadata:
+  name: followup_form
+  id: frm_01M9K1JCWSE1T6TS3S84GWCCDD
+  title: 跟进记录表单
+spec:
+  object: followup
+  purpose:
+    - create
+    - edit
+    - view
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 跟进对象
+        elements:
+          - type: Control
+            scope: "#/properties/subject"
+          - type: Control
+            scope: "#/properties/customer"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/opportunity"
+              - type: Control
+                scope: "#/properties/contact"
+      - type: Group
+        label: 跟进内容
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/method"
+              - type: Control
+                scope: "#/properties/followed_at"
+          - type: Control
+            scope: "#/properties/content"
+          - type: Control
+            scope: "#/properties/next_action"
+          - type: Control
+            scope: "#/properties/next_follow_at"
+---
+apiVersion: paas.trial.local/v1
+kind: Form
+metadata:
+  name: opportunity_form
+  id: frm_01M9K1JCWSE1T6TS3S816SY4Q0
+  title: 商机表单
+spec:
+  object: opportunity
+  purpose:
+    - create
+    - edit
+    - view
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 商机信息
+        elements:
+          - type: Control
+            scope: "#/properties/code"
+          - type: Control
+            scope: "#/properties/name"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/customer"
+              - type: Control
+                scope: "#/properties/contact"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/source"
+              - type: Control
+                scope: "#/properties/probability"
+      - type: Group
+        label: 金额与时间
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/expected_amount"
+              - type: Control
+                scope: "#/properties/expected_close_date"
+          - type: Control
+            scope: "#/properties/total"
+          - type: HorizontalLayout
+            elements:
+              - type: Control
+                scope: "#/properties/discount"
+              - type: Control
+                scope: "#/properties/discount_reason"
+      - type: Group
+        label: 竞争与结果
+        elements:
+          - type: Control
+            scope: "#/properties/competitors"
+          - type: Control
+            scope: "#/properties/won_date"
+            rule:
+              effect: SHOW
+              condition:
+                type: x-zeokeel-cel
+                expression: "has(self.stage) && self.stage == 'won'"
+          - type: Control
+            scope: "#/properties/lost_reason"
+            rule:
+              effect: SHOW
+              condition:
+                type: x-zeokeel-cel
+                expression: "has(self.stage) && self.stage == 'lost'"
+          - type: Control
+            scope: "#/properties/description"
+---
+apiVersion: paas.trial.local/v1
+kind: Navigation
+metadata:
+  name: main_nav
+  id: nav_01M9K1HTYMPRSCR5S1JZ9MH2C5
+  title: 主菜单
+spec:
+  items:
+    - title: 客户管理
+      children:
+        - view: customer_table
+---
+apiVersion: paas.trial.local/v1
+kind: Object
+metadata:
+  name: contact
+  id: obj_01M9K1CTS9SXXNEGNJQXWXQVPT
+  title: 联系人
+  description: 客户下的关键联系人
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+      - name
+      - customer
+    properties:
+      name:
+        type: string
+        title: 姓名
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR002KXHN
+        minLength: 1
+        maxLength: 100
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR3X08W2V
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: customer, onDelete: cascade}
+      position:
+        type: string
+        title: 职务
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR3YM83Q8
+        maxLength: 100
+      phone:
+        type: string
+        title: 手机
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR66S0ABC
+        x-zeokeel-type: phone
+      email:
+        type: string
+        title: 邮箱
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR9DPXZP7
+        format: email
+        x-zeokeel-type: email
+      is_primary:
+        type: boolean
+        title: 主要联系人
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJR9RZ5C2E
+        x-zeokeel-type: boolean
+        default: false
+      remark:
+        type: string
+        title: 备注
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJRC7Y9M1P
+        x-zeokeel-type: longtext
+        maxLength: 1000
+  indexes:
+    - id: idx_01M9K1CTS9SXXNEGNJRF4693JF
+      fields: [name]
+  search:
+    fields: [name, phone]
+---
+apiVersion: paas.trial.local/v1
+kind: Object
+metadata:
+  name: contract
+  id: obj_01M9K1CTS9SXXNEGNJTF2C9WM4
+  title: 合同
+  description: 赢单后自动生成的销售合同
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+      - name
+      - customer
+      - opportunity
+      - amount
+    properties:
+      code:
+        type: string
+        title: 合同编号
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJTGZYRCBV
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber: {format: 'CT-{yyyy}-{seq:5}', reset: yearly}
+      name:
+        type: string
+        title: 合同名称
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJTKX1PAGM
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJTPB2NF8E
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: customer, onDelete: restrict}
+      opportunity:
+        type: string
+        format: uuid
+        title: 关联商机
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WP1GFZ6ZB
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: opportunity, onDelete: restrict}
+      amount:
+        type: string
+        title: 合同金额
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WP3R3S2JA
+        x-zeokeel-type: money
+      status:
+        type: string
+        title: 合同状态
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WP5SANGBK
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: active, title: 已生效}
+          - {const: terminated, title: 已终止}
+      sign_date:
+        type: string
+        title: 签订日期
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WP7W5JXEZ
+        format: date
+        x-zeokeel-type: date
+      start_date:
+        type: string
+        title: 生效日期
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WP9EG3070
+        format: date
+        x-zeokeel-type: date
+      end_date:
+        type: string
+        title: 到期日期
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WPAFV8M7E
+        format: date
+        x-zeokeel-type: date
+      remark:
+        type: string
+        title: 备注
+        x-zeokeel-id: fld_01M9K1CTSBC9VJ0T6WPCXZTJ63
+        x-zeokeel-type: longtext
+        maxLength: 2000
+    x-zeokeel-validations:
+      - rule: "!has(self.start_date) || !has(self.end_date) || self.end_date >= self.start_date"
+        message: 到期日期不能早于生效日期
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: activate
+        id: trn_01M9K1CTSBC9VJ0T6WPFDNBNR2
+        title: 签署生效
+        from: [draft]
+        to: active
+        requiredFields: [sign_date]
+      - name: terminate
+        id: trn_01M9K1CTSBC9VJ0T6WPHMKKNKK
+        title: 终止合同
+        from: [active]
+        to: terminated
+  indexes:
+    - id: idx_01M9K1CTSBC9VJ0T6WPKHQS3JD
+      fields: [name]
+  search:
+    fields: [name, code]
+---
+apiVersion: paas.trial.local/v1
+kind: Object
+metadata:
+  name: customer
+  id: obj_01M9K1CTS9SXXNEGNJQ7R878KK
+  title: 客户
+  description: 客户主数据，汇总其商机数量与累计赢单金额
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+      - name
+    properties:
+      name:
+        type: string
+        title: 客户名称
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQ9WXQ2T3
+        minLength: 1
+        maxLength: 200
+      industry:
+        type: string
+        title: 所属行业
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQAZ6P1EX
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: manufacturing, title: 制造业}
+          - {const: internet, title: 互联网}
+          - {const: finance, title: 金融}
+          - {const: retail, title: 零售}
+          - {const: education, title: 教育}
+          - {const: government, title: 政府与事业单位}
+          - {const: other, title: 其他}
+      level:
+        type: string
+        title: 客户等级
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQC3Q8CME
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: key, title: 重点客户}
+          - {const: normal, title: 普通客户}
+          - {const: potential, title: 潜在客户}
+      region:
+        type: string
+        title: 所在地区
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQEN25JWR
+        maxLength: 100
+      phone:
+        type: string
+        title: 客户电话
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQF5CFWRD
+        x-zeokeel-type: phone
+      website:
+        type: string
+        title: 官网
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQF9MVDKP
+        format: uri
+        x-zeokeel-type: url
+      address:
+        type: string
+        title: 地址
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQH38JNBS
+        x-zeokeel-type: longtext
+        maxLength: 500
+      remark:
+        type: string
+        title: 备注
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQM86M6BC
+        x-zeokeel-type: longtext
+        maxLength: 2000
+      opportunity_count:
+        type: integer
+        title: 商机数
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQPNPTHVC
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: opportunities
+          aggregate: count
+          mode: sync
+      won_amount:
+        type: string
+        title: 累计赢单金额
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJQSN1C3XJ
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-rollup:
+          relation: opportunities
+          aggregate: sum
+          field: total
+          filter: "child.stage == 'won'"
+          mode: sync
+  relations:
+    contacts: {object: contact, field: customer, title: 联系人}
+    opportunities: {object: opportunity, field: customer, title: 商机}
+    followups: {object: followup, field: customer, title: 跟进记录}
+    contracts: {object: contract, field: customer, title: 合同}
+  indexes:
+    - id: idx_01M9K1CTS9SXXNEGNJQX6F3HSB
+      fields: [name]
+  search:
+    fields: [name, region]
+---
+apiVersion: paas.trial.local/v1
+kind: Object
+metadata:
+  name: followup
+  id: obj_01M9K1CTS9SXXNEGNJSW8W2TVG
+  title: 跟进记录
+  description: 销售对客户与商机的跟进记录
+spec:
+  titleField: subject
+  schema:
+    type: object
+    required:
+      - subject
+      - customer
+      - method
+      - followed_at
+    properties:
+      subject:
+        type: string
+        title: 跟进主题
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJSXC67979
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJSXRRM1X6
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: customer, onDelete: restrict}
+      opportunity:
+        type: string
+        format: uuid
+        title: 相关商机
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJSZTADW3G
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: opportunity, onDelete: setNull}
+      contact:
+        type: string
+        format: uuid
+        title: 联系人
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJT2N1Z8TS
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: contact, onDelete: setNull}
+      method:
+        type: string
+        title: 跟进方式
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJT4XMCTSZ
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: call, title: 电话}
+          - {const: visit, title: 上门拜访}
+          - {const: wechat, title: 微信}
+          - {const: email, title: 邮件}
+          - {const: meeting, title: 会议}
+          - {const: other, title: 其他}
+      followed_at:
+        type: string
+        title: 跟进时间
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJT82MYE1E
+        format: date-time
+        x-zeokeel-type: datetime
+      content:
+        type: string
+        title: 跟进内容
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJT8JWFEMR
+        x-zeokeel-type: longtext
+        maxLength: 5000
+      next_action:
+        type: string
+        title: 下一步计划
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJTC11G9BS
+        maxLength: 500
+      next_follow_at:
+        type: string
+        title: 下次跟进日期
+        x-zeokeel-id: fld_01M9K1CTS9SXXNEGNJTD8XYQMV
+        format: date
+        x-zeokeel-type: date
+  indexes:
+    - id: idx_01M9K1CTS9SXXNEGNJTDC4N355
+      fields: [followed_at]
+    - id: idx_01M9K1CTS9SXXNEGNJTDH2T2V3
+      fields: [customer]
+  search:
+    fields: [subject]
+---
+apiVersion: paas.trial.local/v1
+kind: Object
+metadata:
+  name: opportunity
+  id: obj_01M9K1DEWCGEJNED17X23FQH01
+  title: 商机
+  description: 销售商机，按阶段推进，金额达 10 万需审批后赢单
+spec:
+  titleField: name
+  schema:
+    type: object
+    required:
+      - name
+      - customer
+    properties:
+      code:
+        type: string
+        title: 商机编号
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17X4GK2K0D
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber: {format: 'OPP-{yyyy}-{seq:6}', reset: yearly}
+      name:
+        type: string
+        title: 商机名称
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17X6RWEKD5
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XACG6PWV
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: customer, onDelete: restrict}
+      contact:
+        type: string
+        format: uuid
+        title: 关键联系人
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XB79Y4TW
+        x-zeokeel-type: ref
+        x-zeokeel-ref: {object: contact, onDelete: setNull}
+      stage:
+        type: string
+        title: 阶段
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XE9RBX35
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: lead, title: 线索}
+          - {const: requirement, title: 需求确认}
+          - {const: quoting, title: 报价}
+          - {const: negotiating, title: 谈判}
+          - {const: won, title: 赢单}
+          - {const: lost, title: 输单}
+      expected_amount:
+        type: string
+        title: 预计金额
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XEPV8RKV
+        x-zeokeel-type: money
+      total:
+        type: string
+        title: 预计成交金额
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XJKEG1V5
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-formula: "has(self.expected_amount) ? double(self.expected_amount) * (1.0 - (has(self.discount) ? self.discount : 0.0)) : 0.0"
+      expected_close_date:
+        type: string
+        title: 预计成交日期
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XJTHG5JV
+        format: date
+        x-zeokeel-type: date
+      probability:
+        type: number
+        title: 赢率
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XMRKT92Z
+        x-zeokeel-type: percent
+        minimum: 0
+        maximum: 1
+      discount:
+        type: number
+        title: 整单折扣
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XPXQH5SW
+        x-zeokeel-type: percent
+        minimum: 0
+        maximum: 1
+      discount_reason:
+        type: string
+        title: 折扣理由
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XRCH9XDM
+        maxLength: 500
+      source:
+        type: string
+        title: 商机来源
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XV6GQK3N
+        x-zeokeel-type: enum
+        oneOf:
+          - {const: referral, title: 转介绍}
+          - {const: website, title: 官网}
+          - {const: exhibition, title: 展会}
+          - {const: cold_call, title: 电话开发}
+          - {const: partner, title: 合作伙伴}
+          - {const: existing, title: 老客户}
+      competitors:
+        type: string
+        title: 竞争对手
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17XZ2C2DNF
+        maxLength: 500
+      won_date:
+        type: string
+        title: 赢单日期
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17Y2DABAN1
+        format: date
+        x-zeokeel-type: date
+      lost_reason:
+        type: string
+        title: 输单原因
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17Y5F50R6D
+        maxLength: 500
+      description:
+        type: string
+        title: 需求描述
+        x-zeokeel-id: fld_01M9K1DEWCGEJNED17Y63RNG0R
+        x-zeokeel-type: longtext
+        maxLength: 5000
+    x-zeokeel-validations:
+      - rule: "!has(self.discount) || self.discount <= 0.2 || has(self.discount_reason)"
+        message: 折扣超过 20% 时必须填写折扣理由
+        reason: FieldValueRequired
+        fieldPath: ".discount_reason"
+  relations:
+    contracts: {object: contract, field: opportunity, title: 合同}
+  stateMachine:
+    field: stage
+    initial: lead
+    transitions:
+      - name: qualify
+        id: trn_01M9K1DEWCGEJNED17Y8HMZAG1
+        title: 确认需求
+        from: [lead]
+        to: requirement
+      - name: quote
+        id: trn_01M9K1DEWCGEJNED17YBQQ0Y0F
+        title: 提交报价
+        from: [requirement]
+        to: quoting
+      - name: negotiate
+        id: trn_01M9K1DEWCGEJNED17YFAGW6JQ
+        title: 进入谈判
+        from: [quoting]
+        to: negotiating
+      - name: win
+        id: trn_01M9K1DEWCGEJNED17YHB36CZG
+        title: 赢单
+        from: [quoting, negotiating]
+        to: won
+        requiredFields: [expected_amount]
+        approval:
+          name: big_deal_approval
+          when: "has(self.expected_amount) && self.expected_amount >= 100000.0"
+      - name: lose
+        id: trn_01M9K1DEWCGEJNED17YHSVWVNM
+        title: 输单
+        from: ["*"]
+        to: lost
+        requiredFields: [lost_reason]
+      - name: reopen
+        id: trn_01M9K1DEWCGEJNED17YM9BERQ6
+        title: 重新激活
+        from: [lost]
+        to: lead
+  indexes:
+    - id: idx_01M9K1DEWCGEJNED17YPD66BRG
+      fields: [name]
+    - id: idx_01M9K1DEWCGEJNED17YQ6XE5AZ
+      fields: [expected_close_date]
+  search:
+    fields: [name, code]
+---
+apiVersion: paas.trial.local/v1
+kind: Role
+metadata:
+  name: sales
+  id: rol_01M9K1DEWCGEJNED17YR050ZT7
+  title: 销售
+  description: 销售代表：维护自己负责的客户、联系人、商机与跟进，可发起赢单审批
+spec:
+  permissions:
+    - objects: [customer]
+      actions: [read, create, update, delete, export]
+      rows:
+        - {scope: owner}
+        - {scope: created_by_me}
+    - objects: [contact]
+      actions: [read, create, update, delete]
+    - objects: [opportunity]
+      actions: [read, create, update, delete, qualify, quote, negotiate, win, lose, reopen]
+      rows:
+        - {scope: owner}
+        - {scope: created_by_me}
+    - objects: [followup]
+      actions: [read, create, update, delete]
+    - objects: [contract]
+      actions: [read]
+      rows:
+        - {scope: owner}
+        - {scope: created_by_me}
+---
+apiVersion: paas.trial.local/v1
+kind: Role
+metadata:
+  name: sales_director
+  id: rol_01M9K1DEWCGEJNED17YWX0JJT1
+  title: 销售总监
+  description: 全局查看与维护所有客户、商机与合同，审批大额商机
+spec:
+  permissions:
+    - objects: [customer, contact, opportunity, followup, contract]
+      actions: ["*"]
+      rows:
+        - {scope: all}
+---
+apiVersion: paas.trial.local/v1
+kind: Role
+metadata:
+  name: sales_manager
+  id: rol_01M9K1DEWCGEJNED17YTP4CMY1
+  title: 销售经理
+  description: 查看并维护下属负责的客户、商机与合同，审批大额商机
+spec:
+  permissions:
+    - objects: [customer]
+      actions: [read, create, update, delete, export, assign]
+      rows:
+        - {scope: subordinates}
+    - objects: [contact]
+      actions: [read, create, update, delete]
+    - objects: [opportunity]
+      actions: [read, create, update, delete, assign, qualify, quote, negotiate, win, lose, reopen]
+      rows:
+        - {scope: subordinates}
+    - objects: [followup]
+      actions: [read, create, update]
+    - objects: [contract]
+      actions: [read, update, activate, terminate]
+      rows:
+        - {scope: subordinates}
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: contact_table
+  id: viw_01M9K1JJYPV6G9S870J5EKVMT6
+  title: 联系人列表
+spec:
+  object: contact
+  type: table
+  table:
+    columns:
+      - name
+      - customer
+      - position
+      - phone
+      - email
+      - is_primary
+    pageSize: 50
+  sort:
+    - field: name
+      dir: asc
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: contract_table
+  id: viw_01M9K1JJYPV6G9S870JBQMC94C
+  title: 合同列表
+spec:
+  object: contract
+  type: table
+  table:
+    columns:
+      - code
+      - name
+      - customer
+      - opportunity
+      - amount
+      - status
+      - sign_date
+      - end_date
+    pageSize: 50
+  sort:
+    - field: sign_date
+      dir: desc
+  actions:
+    - activate
+    - terminate
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: customer_table
+  id: viw_01M9K1HTYMPRSCR5S1JY3V90VW
+  title: 客户列表
+spec:
+  object: customer
+  type: table
+  table:
+    columns:
+      - name
+      - industry
+      - level
+      - region
+      - opportunity_count
+      - won_amount
+    pageSize: 50
+  sort:
+    - field: updated_at
+      dir: desc
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: followup_calendar
+  id: viw_01M9K1JJYPV6G9S870JBCJ7TKF
+  title: 跟进日历
+spec:
+  object: followup
+  type: calendar
+  calendar:
+    startField: followed_at
+    titleField: subject
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: followup_table
+  id: viw_01M9K1JJYPV6G9S870J9C1PDCJ
+  title: 跟进记录
+spec:
+  object: followup
+  type: table
+  table:
+    columns:
+      - subject
+      - customer
+      - opportunity
+      - method
+      - followed_at
+      - next_follow_at
+      - owner_id
+    pageSize: 50
+  sort:
+    - field: followed_at
+      dir: desc
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: opportunity_detail
+  id: viw_01M9K1JJYPV6G9S870JD49RP7A
+  title: 商机详情
+spec:
+  object: opportunity
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 商机信息
+        fields:
+          - code
+          - name
+          - customer
+          - contact
+          - stage
+          - expected_amount
+          - total
+          - discount
+          - expected_close_date
+          - probability
+      - type: related
+        title: 合同
+        relation: contracts
+      - type: approvals
+        title: 审批记录
+      - type: history
+        title: 变更历史
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: opportunity_kanban
+  id: viw_01M9K1JJYPV6G9S870J984Y8JT
+  title: 商机阶段看板
+spec:
+  object: opportunity
+  type: kanban
+  kanban:
+    groupBy: stage
+    card:
+      - name
+      - customer
+      - total
+      - expected_close_date
+      - owner_id
+  sort:
+    - field: expected_close_date
+      dir: asc
+---
+apiVersion: paas.trial.local/v1
+kind: View
+metadata:
+  name: opportunity_table
+  id: viw_01M9K1JJYPV6G9S870J743RB42
+  title: 商机列表
+spec:
+  object: opportunity
+  type: table
+  table:
+    columns:
+      - code
+      - name
+      - customer
+      - stage
+      - expected_amount
+      - total
+      - probability
+      - expected_close_date
+      - owner_id
+    pageSize: 50
+  sort:
+    - field: expected_close_date
+      dir: asc
+  actions:
+    - qualify
+    - quote
+    - negotiate
+    - win
+    - lose
+---
+apiVersion: paas.trial.local/v1
+kind: Workflow
+metadata:
+  name: win_create_contract
+  id: flw_01M9K1DEWCGEJNED17YYDXH13K
+  title: 赢单自动生成合同
+  description: 商机赢单后自动创建合同草稿并通知销售负责人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: ev1x3h6l
+    name: win-create-contract
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: local.trial.paas.record.transitioned
+          subject: ev1x3h6l/opportunity
+          data: {transition: win}
+  do:
+    - checkContract:
+        call: zeokeel
+        with:
+          capability: ev1x3h6l.contract.query
+          args:
+            filter: {field: opportunity, op: eq, value: '${ event.data.record.id }'}
+            fields: [id]
+            limit: 1
+    - decide:
+        switch:
+          - alreadyExists: {when: '${ size(output.items) > 0 }', then: exit}
+          - create: {then: continue}
+    - createContract:
+        call: zeokeel
+        with:
+          capability: ev1x3h6l.contract.create
+          args:
+            name: '${ event.data.record.name + "-销售合同" }'
+            opportunity: '${ event.data.record.id }'
+            customer: '${ event.data.record.customer }'
+            amount: '${ has(event.data.record.total) ? string(double(event.data.record.total)) : "0.00" }'
+            sign_date: '${ has(event.data.record.won_date) ? event.data.record.won_date : string(today()) }'
+    - notifyOwner:
+        if: '${ has(event.data.record.owner_id) }'
+        call: zeokeel
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: '${ [event.data.record.owner_id] }'
+            title: '${ "赢单成功，已生成合同：" + event.data.record.name }'
+            body: '${ "合同金额：" + string(double(event.data.record.total)) }'
+            link: {app: ev1x3h6l, object: contract, id: '${ output.id }'}

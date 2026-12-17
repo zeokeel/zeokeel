@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: purchase
+  title: 采购申请
+  titles:
+    en-US: Purchasing
+  description: 部门提出采购申请并填写明细，按金额分级审批；批准后自动生成采购订单草稿，采购员选定供应商下单，到货验收后订单完成；逾期未到货自动提醒
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: shopping-cart
+  branding:
+    title: 采购申请
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQjU0NzA4IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTUgOGg2bDUgMjJoMjJsNC0xNUgxNCIvPjxjaXJjbGUgY3g9IjE5IiBjeT0iMzgiIHI9IjMiLz48Y2lyY2xlIGN4PSIzNSIgY3k9IjM4IiByPSIzIi8+PC9zdmc+
+    primaryColor: '#B54708'
+    navLayout: top
+    home: purchase_request_mine
+    density: comfortable
+    footer: 由采购部维护；采购须先申请后下单
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

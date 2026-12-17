@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: finance
+  title: 财务
+  titles:
+    en-US: Finance
+  description: 财务：查看全部报销单，维护费用类别，登记付款并确认付款，导出数据
+spec:
+  permissions:
+    - objects: [expense_claim, expense_line]
+      actions: [read, history, export]
+    - objects: [expense_claim]
+      actions: [update, pay, cancel]
+      when: "self.status == 'approved'"
+      fields:
+        readOnly: [title, department, project, apply_date, advance_amount, payee_name, payee_account, payee_bank]
+    - objects: [expense_category, budget]
+      actions: [read, create, update, history]
+    - objects: [payment]
+      actions: [read, create, history, export, void]

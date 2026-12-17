@@ -1,0 +1,8 @@
+apiVersion: v2
+name: zeokeel
+description: ZeoKeel（规格第 15.3.1 节 Kubernetes 形态）。运行时只依赖外部 PostgreSQL 19。
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+license: MIT
+keywords: [zeokeel, mcp, low-code]

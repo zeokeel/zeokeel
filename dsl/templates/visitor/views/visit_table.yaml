@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visit_table
+  title: 访客预约
+spec:
+  object: visit
+  type: table
+  table:
+    columns: [code, visitor, host, expected_at, purpose, people, meeting_room, status]
+    quickFilters: [status, purpose, host]
+  sort:
+    - {field: expected_at, dir: desc}
+  actions: [confirm, arrive, leave, cancel]

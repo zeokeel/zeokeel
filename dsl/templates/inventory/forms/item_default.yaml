@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: item_default
+  title: 物品表单
+spec:
+  object: item
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/spec_model"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/category"}
+          - {type: Control, scope: "#/properties/unit"}
+          - {type: Control, scope: "#/properties/barcode"}
+      - type: Group
+        label: 库存
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/purchase_price"}
+              - {type: Control, scope: "#/properties/safety_stock"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/on_hand"}
+              - {type: Control, scope: "#/properties/stock_value"}
+              - {type: Control, scope: "#/properties/low_stock"}
+      - {type: Control, scope: "#/properties/active"}
+      - {type: Control, scope: "#/properties/remark"}

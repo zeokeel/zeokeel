@@ -1,0 +1,94 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: milestone
+  title: 里程碑
+  titles:
+    en-US: Milestone
+  description: 项目的关键节点。关联任务全部完成后由项目经理标记达成，达成后通知项目成员
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [project, name, due_date]
+    properties:
+      project:
+        type: string
+        format: uuid
+        title: 所属项目
+        x-zeokeel-ref:
+          object: project
+          onDelete: cascade
+      name:
+        type: string
+        title: 里程碑名称
+        minLength: 1
+        maxLength: 200
+      due_date:
+        type: string
+        format: date
+        title: 计划日期
+      reached_date:
+        type: string
+        format: date
+        title: 实际达成日期
+      task_count:
+        type: integer
+        title: 关联任务
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tasks
+          aggregate: count
+          filter: "has(child.status) && child.status != 'cancelled'"
+      done_count:
+        type: integer
+        title: 已完成任务
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tasks
+          aggregate: count
+          filter: "has(child.status) && child.status == 'done'"
+      progress:
+        type: number
+        title: 完成率
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.task_count > 0 ? double(self.done_count) / double(self.task_count) : 0.0"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: pending, title: 未达成}
+          - {const: reached, title: 已达成}
+      description:
+        type: string
+        title: 交付标准
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.reached_date) || self.reached_date <= today()"
+        message: 实际达成日期不能晚于今天
+        fieldPath: .reached_date
+  relations:
+    tasks:
+      object: task
+      field: milestone
+      title: 关联任务
+  stateMachine:
+    field: status
+    initial: pending
+    transitions:
+      - name: complete
+        title: 标记达成
+        from: [pending]
+        to: reached
+        requiredFields: [reached_date]
+        guard: "self.task_count == self.done_count"
+        guardMessage: 还有未完成的关联任务，不能标记达成
+      - name: reopen
+        title: 撤销达成
+        from: [reached]
+        to: pending
+  indexes:
+    - fields: [project, due_date]

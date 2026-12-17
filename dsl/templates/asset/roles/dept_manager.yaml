@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: dept_manager
+  title: 部门负责人
+  titles:
+    en-US: Department Manager
+  description: 部门负责人：只读查看本部门的资产、下属与本部门的领用单和本部门的盘点；审批本部门的领用
+spec:
+  permissions:
+    - objects: [asset_category]
+      actions: [read]
+    - objects: [asset]
+      actions: [read, history, export]
+      rows:
+        - filter: "has(self.department) && self.department in user.departments"
+    - objects: [asset_assignment]
+      actions: [read, history]
+      rows:
+        - scope: subordinates
+        - scope: department
+    - objects: [maintenance]
+      actions: [read]
+    - objects: [stocktake]
+      actions: [read]
+      rows:
+        - filter: "has(self.department) && self.department in user.departments"
+    - objects: [stocktake_line]
+      actions: [read]

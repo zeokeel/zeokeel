@@ -1,0 +1,132 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: expense_claim
+  title: 费用报销
+  titles:
+    en-US: Expense Claim
+  description: 员工费用报销。提交后由直属上级审批，金额超过 5000 元时由部门负责人审批，最后由财务审核并付款
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, expense_type, amount, occurred_on]
+    properties:
+      code:
+        type: string
+        title: 报销单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: EXP-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      title:
+        type: string
+        title: 报销事由
+        minLength: 1
+        maxLength: 200
+      expense_type:
+        type: string
+        title: 费用类型
+        oneOf:
+          - {const: travel, title: 差旅}
+          - {const: transport, title: 市内交通}
+          - {const: meal, title: 餐饮}
+          - {const: entertainment, title: 业务招待}
+          - {const: office, title: 办公用品}
+          - {const: training, title: 培训}
+          - {const: other, title: 其他}
+      amount:
+        type: string
+        title: 报销金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      occurred_on:
+        type: string
+        format: date
+        title: 发生日期
+      department:
+        type: string
+        format: uuid
+        title: 费用归属部门
+        x-zeokeel-type: department
+      project:
+        type: string
+        title: 关联项目
+        maxLength: 200
+      invoice_count:
+        type: integer
+        title: 发票张数
+        minimum: 0
+        default: 0
+      invoices:
+        type: array
+        title: 发票与凭证
+        maxItems: 20
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png, application/ofd]
+          maxSize: 10MiB
+          maxCount: 20
+      payee_account:
+        type: string
+        title: 收款账号
+        maxLength: 64
+        x-zeokeel-sensitive: true
+      description:
+        type: string
+        title: 费用说明
+        maxLength: 2000
+        x-zeokeel-type: longtext
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: paid, title: 已付款}
+          - {const: cancelled, title: 已取消}
+      paid_on:
+        type: string
+        format: date
+        title: 付款日期
+    x-zeokeel-validations:
+      - rule: "self.amount > 0.0"
+        message: 报销金额必须大于 0
+        fieldPath: .amount
+      - rule: "self.occurred_on <= now"
+        message: 发生日期不能晚于今天
+        fieldPath: .occurred_on
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        requiredFields: [invoices]
+        approval:
+          name: expense_approval
+      - name: cancel
+        title: 取消
+        from: [draft]
+        to: cancelled
+      - name: pay
+        title: 确认付款
+        from: [approved]
+        to: paid
+        requiredFields: [paid_on]
+        roles: [finance]
+  indexes:
+    - fields: [status, occurred_on]
+  mcp:
+    descriptions:
+      submit: 提交报销单进入审批；需要先上传发票与凭证

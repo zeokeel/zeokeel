@@ -1,0 +1,934 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Autonumber": {
+      "properties": {
+        "format": {
+          "type": "string",
+          "description": "如 OPP-{yyyy}-{seq:6}"
+        },
+        "reset": {
+          "type": "string",
+          "enum": [
+            "never",
+            "yearly",
+            "monthly"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "format"
+      ]
+    },
+    "CompanySpec": {
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "department 字段名，取值须为公司部门"
+        },
+        "default": {
+          "type": "string",
+          "enum": [
+            "primary",
+            "none"
+          ],
+          "description": "primary（默认）：新建时为空则取创建者的主公司；none：不填"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "field"
+      ]
+    },
+    "Constraint": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string",
+          "description": "CEL；变量 self、oldSelf（可选）、ref、children、parent、now"
+        },
+        "message": {
+          "type": "string"
+        },
+        "messageExpression": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "rule"
+      ]
+    },
+    "DBSpec": {
+      "properties": {
+        "notNull": {
+          "type": "boolean"
+        },
+        "column": {
+          "type": "string",
+          "description": "禁止使用：物理列名一律等于字段名"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "EnumOption": {
+      "properties": {
+        "const": true,
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "const"
+      ]
+    },
+    "FileSpec": {
+      "properties": {
+        "accept": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "MIME 列表"
+        },
+        "maxSize": {
+          "type": "string",
+          "description": "如 20MiB"
+        },
+        "maxCount": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "multifile 的最大数量，默认 20"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Index": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "稳定 ID（idx_ 前缀）"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "nullsNotDistinct": {
+          "type": "boolean",
+          "description": "仅 unique 索引：空值视为相同"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "fields"
+      ]
+    },
+    "Lookup": {
+      "properties": {
+        "ref": {
+          "type": "string",
+          "description": "本对象的 ref 字段名，或 parent"
+        },
+        "field": {
+          "type": "string",
+          "description": "目标记录的字段名"
+        },
+        "editable": {
+          "type": "boolean",
+          "description": "默认 true；false 时为只读快照"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ref",
+        "field"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "ObjectBI": {
+      "properties": {
+        "includeSensitive": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ObjectCapabilities": {
+      "properties": {
+        "disabled": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "不生成的能力（生成动词）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ObjectMCP": {
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": [
+            "core",
+            "extended",
+            "hidden"
+          ]
+        },
+        "descriptions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "覆盖生成能力的描述，键为生成动词或流转名"
+        },
+        "names": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "覆盖生成能力的 MCP 工具名"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ObjectSearch": {
+      "properties": {
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ObjectSpec": {
+      "properties": {
+        "titleField": {
+          "type": "string",
+          "description": "记录显示名取自哪个字段"
+        },
+        "schema": {
+          "$ref": "#/$defs/Schema",
+          "description": "JSON Schema 2020-12：字段、约束与对象级 CEL 规则"
+        },
+        "relations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Relation"
+          },
+          "type": "object",
+          "description": "反向关系（has_many），不产生列"
+        },
+        "stateMachine": {
+          "$ref": "#/$defs/StateMachine"
+        },
+        "indexes": {
+          "items": {
+            "$ref": "#/$defs/Index"
+          },
+          "type": "array"
+        },
+        "search": {
+          "$ref": "#/$defs/ObjectSearch"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/ObjectCapabilities"
+        },
+        "mcp": {
+          "$ref": "#/$defs/ObjectMCP"
+        },
+        "history": {
+          "type": "boolean",
+          "description": "默认继承 Application.spec.recordHistory.enabled"
+        },
+        "bi": {
+          "$ref": "#/$defs/ObjectBI"
+        },
+        "constraints": {
+          "items": {
+            "$ref": "#/$defs/Constraint"
+          },
+          "type": "array",
+          "description": "对象级约束：汇总、过账、转换回写后也会重新检查"
+        },
+        "sla": {
+          "items": {
+            "$ref": "#/$defs/SLASpec"
+          },
+          "type": "array",
+          "description": "服务时限：按工作日历计时，可暂停、预警、写回截止时间"
+        },
+        "company": {
+          "$ref": "#/$defs/CompanySpec",
+          "description": "组织内多公司：记录所属公司字段"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "titleField",
+        "schema"
+      ]
+    },
+    "Properties": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Schema"
+      },
+      "type": "object"
+    },
+    "RefSpec": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string",
+          "description": "跨应用时的目标应用 key（P1）"
+        },
+        "onDelete": {
+          "type": "string",
+          "enum": [
+            "restrict",
+            "setNull",
+            "cascade"
+          ],
+          "description": "默认 restrict"
+        },
+        "match": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "级联选择：\u003c目标对象字段\u003e: \u003c本对象字段\u003e"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object"
+      ]
+    },
+    "Relation": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "composition": {
+          "type": "boolean",
+          "description": "组成关系：明细随单据一起保存"
+        },
+        "minItems": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "明细最少行数，默认 0"
+        },
+        "maxItems": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 1,
+          "description": "明细最多行数，默认 200，上限 1000"
+        },
+        "editableWhen": {
+          "type": "string",
+          "description": "CEL：明细可编辑的条件，self 为单据"
+        },
+        "orderBy": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "明细排序字段，缺省 created_at,id"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "field"
+      ]
+    },
+    "Rollup": {
+      "properties": {
+        "relation": {
+          "type": "string"
+        },
+        "aggregate": {
+          "type": "string",
+          "enum": [
+            "count",
+            "sum",
+            "min",
+            "max",
+            "avg"
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "string",
+          "description": "CEL 可翻译子集，变量 child"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "sync",
+            "async"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "relation",
+        "aggregate"
+      ]
+    },
+    "SLAAction": {
+      "properties": {
+        "notify": {
+          "$ref": "#/$defs/SLANotify"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SLAFields": {
+      "properties": {
+        "due": {
+          "type": "string",
+          "description": "datetime 字段：写回截止时间"
+        },
+        "state": {
+          "type": "string",
+          "description": "enum 字段：写回状态，取值须含 running、paused、met、breached"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SLANotify": {
+      "properties": {
+        "toField": {
+          "type": "string",
+          "description": "user 字段名：通知该字段中的用户"
+        },
+        "toRole": {
+          "type": "string",
+          "description": "角色名：通知该角色的成员"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "SLASpec": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "SLA 名，对象内唯一（小写字母、数字、下划线）"
+        },
+        "title": {
+          "type": "string"
+        },
+        "calendar": {
+          "type": "string",
+          "description": "平台工作日历名；省略时取 Application.spec.calendar，再省略为 default"
+        },
+        "start": {
+          "type": "string",
+          "description": "CEL bool：何时开始计时，默认 true（创建即开始）"
+        },
+        "pause": {
+          "type": "string",
+          "description": "CEL bool：为真时暂停计时"
+        },
+        "stop": {
+          "type": "string",
+          "description": "CEL bool：为真时停止计时（达成或超时）"
+        },
+        "target": {
+          "type": "string",
+          "description": "CEL duration：目标工作时长，按 self 求值"
+        },
+        "warnBefore": {
+          "type": "string",
+          "description": "到期前多久预警，如 1h、30m"
+        },
+        "fields": {
+          "$ref": "#/$defs/SLAFields",
+          "description": "把截止时间与状态写回记录字段（字段须只读）"
+        },
+        "onWarn": {
+          "$ref": "#/$defs/SLAAction"
+        },
+        "onBreach": {
+          "$ref": "#/$defs/SLAAction"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "stop",
+        "target"
+      ]
+    },
+    "Schema": {
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "array",
+            "object"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "date",
+            "date-time",
+            "time",
+            "uuid",
+            "email",
+            "uri"
+          ]
+        },
+        "enum": {
+          "items": true,
+          "type": "array"
+        },
+        "oneOf": {
+          "items": {
+            "$ref": "#/$defs/EnumOption"
+          },
+          "type": "array"
+        },
+        "minLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "exclusiveMinimum": {
+          "type": "number"
+        },
+        "exclusiveMaximum": {
+          "type": "number"
+        },
+        "multipleOf": {
+          "type": "number"
+        },
+        "minItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maxItems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uniqueItems": {
+          "type": "boolean"
+        },
+        "items": {
+          "$ref": "#/$defs/Schema"
+        },
+        "default": true,
+        "readOnly": {
+          "type": "boolean"
+        },
+        "examples": {
+          "items": true,
+          "type": "array"
+        },
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "properties": {
+          "$ref": "#/$defs/Properties"
+        },
+        "x-zeokeel-id": {
+          "type": "string",
+          "description": "字段的稳定 ID（fld_ 前缀）"
+        },
+        "x-zeokeel-type": {
+          "type": "string",
+          "description": "逻辑类型，见第 5.5.4 节"
+        },
+        "x-zeokeel-precision": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 1
+        },
+        "x-zeokeel-scale": {
+          "type": "integer",
+          "maximum": 1000,
+          "minimum": 0
+        },
+        "x-zeokeel-ref": {
+          "$ref": "#/$defs/RefSpec"
+        },
+        "x-zeokeel-file": {
+          "$ref": "#/$defs/FileSpec"
+        },
+        "x-zeokeel-lookup": {
+          "$ref": "#/$defs/Lookup",
+          "description": "带值：从关联记录拷贝字段值（ADR-064）"
+        },
+        "x-zeokeel-formula": {
+          "type": "string",
+          "description": "同行计算公式（CEL）"
+        },
+        "x-zeokeel-rollup": {
+          "$ref": "#/$defs/Rollup"
+        },
+        "x-zeokeel-autonumber": {
+          "$ref": "#/$defs/Autonumber"
+        },
+        "x-zeokeel-sensitive": {
+          "type": "boolean"
+        },
+        "x-zeokeel-encrypted": {
+          "type": "boolean",
+          "description": "P2：字段值加密存储，等值过滤经盲索引（第 5.5.10 节）"
+        },
+        "x-zeokeel-db": {
+          "$ref": "#/$defs/DBSpec"
+        },
+        "x-zeokeel-validations": {
+          "items": {
+            "$ref": "#/$defs/ValidationRule"
+          },
+          "type": "array"
+        },
+        "x-zeokeel-ui": {
+          "$ref": "#/$defs/UIHint"
+        },
+        "x-zeokeel-titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "多语言显示名：BCP 47 语言标记 → 显示名，缺省回落 title"
+        }
+      },
+      "type": "object"
+    },
+    "StateMachine": {
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "状态字段名，必须是 enum 类型"
+        },
+        "initial": {
+          "type": "string"
+        },
+        "transitions": {
+          "items": {
+            "$ref": "#/$defs/Transition"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "field",
+        "initial"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "Transition": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID（trn_ 前缀）"
+        },
+        "title": {
+          "type": "string"
+        },
+        "from": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "起始状态列表；\"*\" 表示除 to 以外的所有状态"
+        },
+        "to": {
+          "type": "string"
+        },
+        "guard": {
+          "type": "string",
+          "description": "CEL 守卫条件"
+        },
+        "guardMessage": {
+          "type": "string"
+        },
+        "requiredFields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "input": {
+          "$ref": "#/$defs/Schema",
+          "description": "流转参数的 JSON Schema"
+        },
+        "approval": {
+          "$ref": "#/$defs/TransitionApproval"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title",
+        "from",
+        "to"
+      ]
+    },
+    "TransitionApproval": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Approval 资源名"
+        },
+        "when": {
+          "type": "string",
+          "description": "CEL；省略表示总是需要"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ]
+    },
+    "UIHint": {
+      "properties": {
+        "widget": {
+          "type": "string"
+        },
+        "placeholder": {
+          "type": "string"
+        },
+        "help": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/UILocation",
+          "description": "widget: location 的参数"
+        },
+        "watermark": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "widget: camera 的照片水印：time、user、location"
+        },
+        "currency": {
+          "type": "string",
+          "description": "money 字段的币种：ISO 4217 三位大写代码，缺省 CNY"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UILocation": {
+      "properties": {
+        "maxAccuracy": {
+          "type": "number",
+          "description": "可接受的最大定位误差（米），超出时提示重新定位"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ValidationRule": {
+      "properties": {
+        "rule": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "messageExpression": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "FieldValueInvalid",
+            "FieldValueRequired",
+            "FieldValueForbidden",
+            "FieldValueDuplicate"
+          ]
+        },
+        "fieldPath": {
+          "type": "string"
+        },
+        "optionalOldSelf": {
+          "type": "boolean"
+        },
+        "when": {
+          "type": "string",
+          "enum": [
+            "create",
+            "update",
+            "always"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rule",
+        "message"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Object"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ObjectSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Object（paas.example.com DSL）"
+}

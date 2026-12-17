@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: start_approval
+  title: 提交后发起审批
+  description: 报销单提交后自动进入审批中并发起报销审批（部门经理，超过 5000 元再经 CFO）
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: expense
+    name: start-approval
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: expense/expense_claim
+          data:
+            transition: submit
+  do:
+    - toReview:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: expense.expense_claim.review
+          args:
+            id: ${ event.data.record.id }
+            row_version: ${ event.data.record.row_version }
+        export:
+          as: '${ {"rv": output.row_version} }'
+    - requestApproval:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: expense.expense_claim.approve
+          args:
+            id: ${ event.data.record.id }
+            row_version: ${ context.rv }

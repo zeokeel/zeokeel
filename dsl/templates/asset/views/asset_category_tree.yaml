@@ -1,0 +1,17 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_category_tree
+  title: 类别目录
+  titles:
+    en-US: Category Tree
+  description: 按上级类别逐层展开，查看各类别的资产数量、原值与净值
+spec:
+  object: asset_category
+  type: tree
+  tree:
+    parentField: parent
+    titleField: name
+    columns: [code, asset_count, original_total, net_total, default_life_months]
+    expandDepth: 1
+    orderBy: code

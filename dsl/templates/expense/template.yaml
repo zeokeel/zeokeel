@@ -1,0 +1,20 @@
+name: expense
+title: 费用报销
+summary: 员工在线提交报销，按金额分级审批，财务付款并归档
+description: |
+  适合各类企业的日常费用报销：差旅、交通、招待、办公用品、培训等。
+  包含费用类别、报销单、费用明细与付款记录四个对象；明细金额自动汇总为报销总额，扣除借款冲抵后得到应付金额。
+  流程：员工提交后自动进入审批，部门经理审批，应付金额超过 5000 元再经财务总监（CFO）审批；批准后通知财务付款，付款后通知申请人；每个工作日提醒财务处理待付款单据。
+  调整方式：在费用类别中维护科目与单笔限额；如需改变审批金额线，修改「报销审批」的条件。
+  金额阈值（模板默认值，可在流程中修改）：应付金额超过 5000 元加财务总监审批，超过 2 万元逐级上级审批到总监，超过 5 万元财务会签（「报销审批」的步骤条件）。
+category: finance
+industries: [general, manufacturing, services, retail, construction]
+tags: [报销, 审批, 付款, 费用]
+icon: wallet
+color: '#1A7F4B'
+complexity: standard
+screenshots:
+  - {file: list.png, caption: 我的报销, page: views/expense_claim_mine}
+  - {file: form.png, caption: 填写报销单, page: objects/expense_claim/new}
+  - {file: approval.png, caption: 审批, page: approvals}
+samples: true

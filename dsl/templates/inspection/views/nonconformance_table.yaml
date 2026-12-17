@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: nonconformance_table
+  title: 整改单
+spec:
+  object: nonconformance
+  type: table
+  table:
+    columns: [code, title, severity, check_item, rectifier, due_date, rectified_on, days_late, status]
+    quickFilters: [status, severity, rectifier]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [dispatch, submit_review, send_back, close]

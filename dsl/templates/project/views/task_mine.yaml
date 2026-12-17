@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: task_mine
+  title: 我的任务
+spec:
+  object: task
+  type: table
+  table:
+    columns: [code, title, project, priority, due_date, overdue_days, status, actual_hours]
+    quickFilters: [status, priority]
+  filter:
+    and:
+      - {field: assignee, op: eq, value: $me}
+      - {field: status, op: nin, value: [done, cancelled]}
+  sort:
+    - {field: due_date, dir: asc}
+  actions: [begin, submit]

@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stock_in_table
+  title: 入库单
+spec:
+  object: stock_in
+  type: table
+  table:
+    columns: [code, warehouse, reason, in_date, supplier, line_count, total_qty, total_amount, status]
+    quickFilters: [status, reason, warehouse]
+  sort:
+    - {field: in_date, dir: desc}
+  actions: [confirm, void]

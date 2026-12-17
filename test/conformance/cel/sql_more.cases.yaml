@@ -1,0 +1,217 @@
+# CEL → SQL 补充用例（第 8.6 节）：每种可翻译的列类型、每个翻译分支、时区与跨日、NULL 语义，
+# 以及汇总过滤、USING 的全部结构与拒绝情形。
+cases:
+  # 行级条件：列类型
+  - {name: row2.type.decimal_ge, expr: "self.price >= 0.000001", object: item, self: {price: "0.000001"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.decimal_negative, expr: "self.price < 0.0", object: item, self: {price: "-1.5"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.integer_item, expr: "self.level >= 10", object: item, self: {level: 10}, sql: row, expect: {bool: true}}
+  - {name: row2.type.user_eq, expr: "self.assignee == user.id", object: item, self: {assignee: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.file_has, expr: "has(self.attachment)", object: item, self: {attachment: "00000000-0000-0000-0000-0000000000f1"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.file_eq, expr: "self.attachment == '00000000-0000-0000-0000-0000000000f1'", object: item, self: {attachment: "00000000-0000-0000-0000-0000000000f1"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.department_eq, expr: "self.dept == '00000000-0000-0000-0000-0000000000d1'", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.phone_prefix, expr: "self.phone.startsWith('+86')", object: item, self: {phone: "+8613800000000"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.url_suffix, expr: "self.site.endsWith('.cn')", object: item, self: {site: "https://x.cn"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.autonumber_eq, expr: "self.code == 'INV-0001'", object: item, self: {code: "INV-0001"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.longtext_newline, expr: "self.notes.contains('\\n')", object: item, self: {notes: "a\nb"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.richtext_prefix, expr: "self.body.startsWith('<p>')", object: item, self: {body: "<p>x</p>"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.email_suffix, expr: "self.contact.endsWith('@example.com')", object: item, self: {contact: "a@example.com"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.multienum_item, expr: "'x' in self.labels", object: item, self: {labels: [x]}, sql: row, expect: {bool: true}}
+  - {name: row2.type.time_eq, expr: "self.at == '09:30:00'", self: {at: "09:30:00"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.time_literal_left, expr: "'12:00:00' > self.at", self: {at: "09:30:00"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.date_due_item, expr: "self.due == today()", object: item, self: {due: "2026-12-10"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.date_vs_system_datetime, expr: "self.due <= self.created_at", object: item, self: {due: "2026-12-10", created_at: "2026-12-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.datetime_system, expr: "self.created_at < self.updated_at", self: {created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:01Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.type.not_deleted, expr: "!has(self.deleted_at)", self: {}, sql: row, expect: {bool: true}}
+  # 文本比较：按码点（COLLATE "C"）
+  - {name: row2.text.literal_left, expr: "'a' < self.name", self: {name: B}, sql: row, expect: {bool: false}}
+  - {name: row2.text.le_equal, expr: "self.name <= 'abc'", self: {name: abc}, sql: row, expect: {bool: true}}
+  - {name: row2.text.prefix_shorter, expr: "self.name < 'abc'", self: {name: ab}, sql: row, expect: {bool: true}}
+  - {name: row2.text.astral_vs_bmp, expr: "self.name > 'ﬁ'", self: {name: "😀"}, sql: row, expect: {bool: true}}
+  - {name: row2.text.cjk_codepoint_not_pinyin, expr: "self.name < '乙'", self: {name: 甲}, sql: row, expect: {bool: false}}
+  - {name: row2.text.enum_order, expr: "self.stage >= 'won'", self: {stage: lost}, sql: row, expect: {bool: false}}
+  - {name: row2.text.empty_lt, expr: "self.name < 'a'", self: {name: ""}, sql: row, expect: {bool: true}}
+  - {name: row2.text.case, expr: "self.name == 'ACME'", self: {name: acme}, sql: row, expect: {bool: false}}
+  # 算术
+  - {name: row2.arith.int_div_negative_divisor, expr: "self.qty / -2 == -3", self: {qty: 7}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.int_div_field_zero, expr: "self.qty / self.row_version > 0", self: {qty: 1, row_version: 0}, sql: row, expect: {error: eval}}
+  - {name: row2.arith.decimal_mul, expr: "self.price * 2.0 == 0.5", object: item, self: {price: "0.25"}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.decimal_sub_field, expr: "self.price - self.price == 0.0", object: item, self: {price: "123.456789"}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.int_chain, expr: "(self.qty + 2) * 3 - 1 == 14", self: {qty: 3}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.negate_money, expr: "-self.amount < 0.0", self: {amount: "0.01"}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.negative_literal, expr: "self.amount > -0.5", self: {amount: "0"}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.int_overflow, expr: "self.qty * 2 > 0", self: {qty: 9223372036854775807}, sql: row, expect: {error: eval}}
+  - {name: row2.arith.int_overflow_add, expr: "self.qty + 1 > 0 || self.ok", self: {qty: 9223372036854775807, ok: true}, sql: row, expect: {bool: true}}
+  - {name: row2.arith.int_negate_min, expr: "-self.qty > 0", self: {qty: -9223372036854775808}, sql: row, expect: {error: eval}}
+  - {name: using2.int_overflow, expr: "self.qty * 1000", env: record, self: {qty: 9223372036854775807}, sql: using, expect: {error: eval}}
+  # 逻辑与 NULL 语义（求值出错视为 false）
+  - {name: row2.logic.or_error_absorbed, expr: "self.qty > 0 || self.ok", self: {ok: true}, sql: row, expect: {bool: true}}
+  - {name: row2.logic.and_error_absorbed, expr: "self.qty > 0 && self.ok", self: {ok: false}, sql: row, expect: {bool: false}}
+  - {name: row2.logic.not_error, expr: "!(self.qty > 0)", self: {}, sql: row, expect: {error: eval}}
+  - {name: row2.logic.double_not, expr: "!!self.ok", self: {ok: true}, sql: row, expect: {bool: true}}
+  - {name: row2.logic.not_has_and, expr: "!has(self.owner_id) && self.stage == 'open'", self: {stage: open}, sql: row, expect: {bool: true}}
+  - {name: row2.logic.has_multi_null, expr: "has(self.tags)", self: {}, sql: row, expect: {bool: false}}
+  - {name: row2.logic.has_multi_empty, expr: "has(self.tags)", self: {tags: []}, sql: row, expect: {bool: true}}
+  - {name: row2.logic.literal_false, expr: "false", sql: row, expect: {bool: false}}
+  # in
+  - {name: row2.in.empty_list, expr: "self.stage in []", self: {stage: x}, sql: row, expect: {bool: false}}
+  - {name: row2.in.double_list, expr: "self.amount in [1.5, 2.5]", self: {amount: "2.50"}, sql: row, expect: {bool: true}}
+  - {name: row2.in.list_of_fields, expr: "self.qty in [self.row_version, 5]", self: {qty: 2, row_version: 2}, sql: row, expect: {bool: true}}
+  - {name: row2.in.time_list, expr: "self.at in ['09:00:00', '10:00:00']", self: {at: "10:00:00"}, sql: row, expect: {bool: true}}
+  - {name: row2.in.bool_list, expr: "self.ok in [true]", self: {ok: false}, sql: row, expect: {bool: false}}
+  - {name: row2.in.literal_in_user_departments, expr: "'00000000-0000-0000-0000-0000000000d1' in user.departments", sql: row, expect: {bool: true}}
+  - {name: row2.in.owner_in_members, expr: "self.owner_id in self.members", self: {owner_id: "00000000-0000-0000-0000-0000000000a2", members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: row, expect: {bool: true}}
+  - {name: row2.in.dept_null, expr: "self.dept in user.departments", self: {}, sql: row, expect: {error: eval}}
+  - {name: row2.in.list_null_field, expr: "self.qty in [1, 2]", self: {}, sql: row, expect: {error: eval}}
+  # LIKE
+  - {name: row2.like.time_prefix, expr: "self.at.startsWith('09')", self: {at: "09:30:00"}, sql: row, expect: {bool: true}}
+  - {name: row2.like.uuid_contains, expr: "self.customer.contains('c001')", self: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: row, expect: {bool: true}}
+  - {name: row2.like.literal_target, expr: "'Acme Corp'.startsWith(self.name)", self: {name: Acme}, sql: row, expect: {bool: true}}
+  - {name: row2.like.literal_target_wild, expr: "'Acme Corp'.contains(self.name)", self: {name: "A%p"}, sql: row, expect: {bool: false}}
+  - {name: row2.like.enum_suffix, expr: "self.stage.endsWith('ing')", self: {stage: pending}, sql: row, expect: {bool: true}}
+  - {name: row2.like.self_pattern, expr: "self.name.contains(self.name)", self: {name: "50%_\\"}, sql: row, expect: {bool: true}}
+  - {name: row2.like.quote, expr: "self.name.startsWith(\"O'\")", self: {name: "O'Brien"}, sql: row, expect: {bool: true}}
+  - {name: row2.like.case_sensitive, expr: "self.name.contains('CORP')", self: {name: Acme Corp}, sql: row, expect: {bool: false}}
+  # size
+  - {name: row2.size.emoji, expr: "size(self.name) == 2", self: {name: "😀a"}, sql: row, expect: {bool: true}}
+  - {name: row2.size.multi_member, expr: "self.tags.size() == 1", self: {tags: [a]}, sql: row, expect: {bool: true}}
+  - {name: row2.size.longtext, expr: "size(self.notes) > 3", object: item, self: {notes: "a\nb"}, sql: row, expect: {bool: false}}
+  - {name: row2.size.email, expr: "size(self.contact) <= 100", object: item, self: {contact: "a@b.cn"}, sql: row, expect: {bool: true}}
+  # round
+  - {name: row2.round.decimal_half_even, expr: "round(self.price, 3) == 1.234", object: item, self: {price: "1.2345"}, sql: row, expect: {bool: true}}
+  - {name: row2.round.decimal_above_half, expr: "round(self.price, 0) == 3.0", object: item, self: {price: "2.500001"}, sql: row, expect: {bool: true}}
+  - {name: row2.round.hundreds, expr: "round(self.amount, -2) == 1200.0", self: {amount: "1250"}, sql: row, expect: {bool: true}}
+  - {name: row2.round.expression_arg, expr: "round(self.amount * self.rate, 2) == 2.46", self: {amount: "10", rate: 0.2455}, sql: row, expect: {bool: true}}
+  - {name: row2.round.null, expr: "round(self.amount, 0) > 0.0", self: {}, sql: row, expect: {error: eval}}
+  # today / addDays / daysBetween：应用时区、跨日、夏令时
+  - {name: row2.date.today_kiritimati, expr: "self.close_date == today()", tz: Pacific/Kiritimati, self: {close_date: "2026-12-10"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_pago_pago, expr: "self.close_date == today()", tz: Pacific/Pago_Pago, self: {close_date: "2026-12-09"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_kathmandu, expr: "self.close_date == today()", tz: Asia/Kathmandu, self: {close_date: "2026-12-09"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_at_midnight, expr: "self.close_date == today()", now: "2026-12-09T16:00:00Z", self: {close_date: "2026-12-10"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_before_midnight, expr: "self.close_date > today()", now: "2026-12-09T15:59:59Z", self: {close_date: "2026-12-10"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_dt_ny_dst_day, expr: "self.dt >= today()", tz: America/New_York, now: "2026-03-08T12:00:00Z", self: {dt: "2026-03-08T05:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.today_dt_ny_dst_day_before, expr: "self.dt < today()", tz: America/New_York, now: "2026-03-08T12:00:00Z", self: {dt: "2026-03-08T04:59:59Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_fallback_exact, expr: "addDays(self.dt, 2) == self.created_at", tz: America/New_York, self: {dt: "2026-10-31T16:00:00Z", created_at: "2026-11-02T17:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_spring_exact, expr: "addDays(self.dt, 2) == self.created_at", tz: America/New_York, self: {dt: "2026-03-07T17:00:00Z", created_at: "2026-03-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_utc_exact, expr: "addDays(self.dt, 2) == self.created_at", tz: UTC, self: {dt: "2026-03-07T17:00:00Z", created_at: "2026-03-09T17:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_inverse, expr: "daysBetween(self.dt, addDays(self.dt, 2)) == 2", tz: America/New_York, self: {dt: "2026-03-07T17:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_leap, expr: "addDays(self.close_date, 1) == self.dt", self: {close_date: "2028-02-28", dt: "2028-02-28T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_field_days, expr: "self.close_date == addDays(today(), self.qty)", self: {close_date: "2026-12-12", qty: 2}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_today_vs_dt, expr: "self.dt < addDays(today(), 1)", self: {dt: "2026-12-10T15:59:59Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_today_vs_dt_edge, expr: "self.dt < addDays(today(), 1)", self: {dt: "2026-12-10T16:00:00Z"}, sql: row, expect: {bool: false}}
+  - {name: row2.date.addDays_date_vs_dt, expr: "addDays(self.close_date, 1) <= self.dt", self: {close_date: "2026-12-10", dt: "2026-12-10T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_null_days, expr: "self.close_date < addDays(today(), self.qty)", self: {close_date: "2026-12-10"}, sql: row, expect: {error: eval}}
+  - {name: row2.date.addDays_out_of_range, expr: "self.close_date < addDays(today(), self.qty)", self: {close_date: "2026-12-10", qty: 1000001}, sql: row, expect: {error: eval}}
+  - {name: row2.date.addDays_max_range, expr: "self.close_date < addDays(today(), self.qty)", self: {close_date: "2026-12-10", qty: 1000000}, sql: row, expect: {bool: true}}
+  - {name: row2.date.addDays_int32_overflow, expr: "addDays(self.dt, self.qty) > self.dt", self: {dt: "2026-12-10T00:00:00Z", qty: 10000000000}, sql: row, expect: {error: eval}}
+  - {name: row2.date.addDays_negative_out_of_range, expr: "addDays(self.close_date, -self.qty) < today()", self: {close_date: "2026-12-10", qty: 1000001}, sql: row, expect: {error: eval}}
+  - {name: row2.date.daysBetween_dt_dt_shanghai, expr: "daysBetween(self.created_at, self.dt) == 1", self: {created_at: "2026-12-09T15:59:00Z", dt: "2026-12-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_dt_dt_ny, expr: "daysBetween(self.created_at, self.dt) == 0", tz: America/New_York, self: {created_at: "2026-12-09T15:59:00Z", dt: "2026-12-09T16:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_today_dt, expr: "daysBetween(today(), self.dt) == 0", self: {dt: "2026-12-10T02:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_century, expr: "daysBetween(self.close_date, self.dt) == 36525", tz: UTC, self: {close_date: "2000-01-01", dt: "2100-01-01T00:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_dst_short_day, expr: "daysBetween(self.close_date, self.dt) == 1", tz: America/New_York, self: {close_date: "2026-03-08", dt: "2026-03-09T04:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_negative, expr: "daysBetween(self.dt, today()) < 0", self: {dt: "2026-12-11T00:00:00Z"}, sql: row, expect: {bool: true}}
+  - {name: row2.date.daysBetween_null, expr: "daysBetween(self.close_date, today()) > 0", self: {}, sql: row, expect: {error: eval}}
+  # isSubordinateOf / inDepartment
+  - {name: row2.org.assignee_subordinate, expr: "isSubordinateOf(self.assignee, user.id)", object: item, self: {assignee: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: true}}
+  - {name: row2.org.unknown_owner, expr: "isSubordinateOf(self.owner_id, user.id)", self: {owner_id: "00000000-0000-0000-0000-0000000000ff"}, sql: row, expect: {bool: false}}
+  - {name: row2.org.manager_field, expr: "isSubordinateOf(user.id, self.owner_id)", user: {id: "00000000-0000-0000-0000-0000000000a3", roles: [], departments: []}, self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {bool: true}}
+  - {name: row2.org.no_depth_zero, expr: "isSubordinateOf(self.owner_id, self.created_by)", self: {owner_id: "00000000-0000-0000-0000-0000000000a2", created_by: "00000000-0000-0000-0000-0000000000a2"}, sql: row, expect: {bool: false}}
+  - {name: row2.org.in_dept_literal_user, expr: "inDepartment('00000000-0000-0000-0000-0000000000a3', self.dept)", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, expect: {bool: true}}
+  - {name: row2.org.in_dept_user_id, expr: "inDepartment(user.id, self.dept)", self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: row, expect: {bool: true}}
+  - {name: row2.org.in_dept_parent_excluded, expr: "inDepartment(self.owner_id, self.dept)", self: {owner_id: "00000000-0000-0000-0000-0000000000a1", dept: "00000000-0000-0000-0000-0000000000d2"}, sql: row, expect: {bool: false}}
+  - {name: row2.org.in_dept_null_dept, expr: "inDepartment(self.owner_id, self.dept)", self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: row, expect: {error: eval}}
+  - {name: row2.org.in_dept_other_user, expr: "inDepartment(self.owner_id, '00000000-0000-0000-0000-0000000000d4')", self: {owner_id: "00000000-0000-0000-0000-0000000000a4"}, sql: row, expect: {bool: true}}
+  # 行级条件：拒绝
+  - {name: row2.reject.json_has, expr: "has(self.meta)", self: {}, sql: row, sqlReject: true, expect: {bool: false}}
+  - {name: row2.reject.multiref, expr: "size(self.related) > 0", object: item, self: {related: ["00000000-0000-0000-0000-00000000c001"]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.multifile, expr: "has(self.files)", object: item, self: {}, sql: row, sqlReject: true, expect: {bool: false}}
+  - {name: row2.reject.size_literal, expr: "size('abc') == 3", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.list_equality_literals, expr: "[1, 2] == [1, 2]", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.map_literal, expr: "{'a': 1}['a'] == 1", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.duration, expr: "self.dt + duration('1h') > self.created_at", self: {dt: "2026-01-01T00:00:00Z", created_at: "2026-01-01T00:30:00Z"}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.primary_department_has, expr: "has(user.primaryDepartment)", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.int_conversion, expr: "int(self.amount) > 1", self: {amount: "2.5"}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.optional_select, expr: "self.?qty.orValue(0) > 1", self: {qty: 2}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.size_time, expr: "size(self.at) == 8", self: {at: "09:30:00"}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.compare_multi, expr: "self.tags == self.tags", self: {tags: [a]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.round_var_digits_neg, expr: "round(self.amount, -self.qty) > 0.0", self: {amount: "5", qty: 1}, sql: row, sqlReject: true, expect: {bool: false}}
+  - {name: row2.reject.var_alone, expr: "self == self", sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.bool_like, expr: "self.ok == (self.name.matches('a') || true)", self: {ok: true, name: a}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.index, expr: "self.tags[0] == 'a'", self: {tags: [a]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.reject.like_on_int_list, expr: "self.members.exists(m, m.startsWith('0'))", self: {members: ["00000000-0000-0000-0000-0000000000a1"]}, sql: row, sqlReject: true, expect: {bool: true}}
+  - {name: row2.env.condition_translatable, expr: "self.qty > 0", env: condition, self: {qty: 1}, sql: row, expect: {bool: true}}
+  # 汇总过滤
+  - {name: rollup2.qty_eq, expr: "child.qty == 3", env: rollup, child: {qty: 3}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.qty_ne, expr: "child.qty != 3", env: rollup, child: {qty: 3}, sql: rollup, expect: {bool: false}}
+  - {name: rollup2.rate_ge, expr: "child.rate >= 0.5", env: rollup, child: {rate: 0.5}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.money_le, expr: "child.amount <= 99.99", env: rollup, child: {amount: "100"}, sql: rollup, expect: {bool: false}}
+  - {name: rollup2.decimal_item, expr: "child.price > 0.5", env: rollup, object: item, child: {price: "0.500001"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.not_has_null, expr: "!has(child.amount)", env: rollup, child: {}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.not_deleted, expr: "!has(child.deleted_at) && child.qty > 0", env: rollup, child: {qty: 1}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.in_int, expr: "child.qty in [1, 2]", env: rollup, child: {qty: 2}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.in_empty, expr: "child.stage in []", env: rollup, child: {stage: won}, sql: rollup, expect: {bool: false}}
+  - {name: rollup2.in_uuid, expr: "child.owner_id in ['00000000-0000-0000-0000-0000000000a2']", env: rollup, child: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.or_null_absorbed, expr: "child.qty > 1 || child.ok", env: rollup, child: {ok: true}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.and_null, expr: "child.qty > 1 && child.ok", env: rollup, child: {}, sql: rollup, expect: {error: eval}}
+  - {name: rollup2.endsWith, expr: "child.email.endsWith('.cn')", env: rollup, child: {email: "a@b.cn"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.contains_percent, expr: "child.name.contains('%')", env: rollup, child: {name: "100%"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.contains_field, expr: "child.name.contains(child.stage)", env: rollup, child: {name: "a_b", stage: "_"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.size_member, expr: "child.tags.size() == 0", env: rollup, child: {tags: []}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.size_multiuser, expr: "size(child.members) == 1", env: rollup, child: {members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.date_vs_datetime, expr: "child.close_date <= child.created_at", env: rollup, child: {close_date: "2026-12-10", created_at: "2026-12-09T16:00:00Z"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.date_vs_datetime_ny, expr: "child.close_date <= child.created_at", env: rollup, tz: America/New_York, child: {close_date: "2026-12-10", created_at: "2026-12-09T16:00:00Z"}, sql: rollup, expect: {bool: false}}
+  - {name: rollup2.time_cmp, expr: "child.at < '12:00:00'", env: rollup, child: {at: "11:59:59"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.div, expr: "child.amount / 2.0 > 1.0", env: rollup, child: {amount: "2.02"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.int_div_zero, expr: "child.qty / 0 == 1", env: rollup, child: {qty: 1}, sql: rollup, expect: {error: eval}}
+  - {name: rollup2.negate, expr: "-child.qty < 0", env: rollup, child: {qty: 1}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.round_tens, expr: "round(child.amount, -1) == 10.0", env: rollup, child: {amount: "12"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.bool_eq, expr: "child.ok == false", env: rollup, child: {ok: false}, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.text_ge, expr: "child.name >= 'a'", env: rollup, child: {name: Z}, sql: rollup, expect: {bool: false}}
+  - {name: rollup2.literal_true, expr: "true", env: rollup, sql: rollup, expect: {bool: true}}
+  - {name: rollup2.reject.daysBetween, expr: "daysBetween(child.created_at, child.dt) > 1", env: rollup, child: {created_at: "2026-01-01T00:00:00Z", dt: "2026-01-05T00:00:00Z"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.addDays, expr: "addDays(child.close_date, 1) > child.dt", env: rollup, child: {close_date: "2026-01-01", dt: "2026-01-01T00:00:00Z"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.inDepartment, expr: "inDepartment(child.owner_id, '00000000-0000-0000-0000-0000000000d1')", env: rollup, child: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.user_departments, expr: "child.dept in user.departments", env: rollup, child: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.now, expr: "child.dt < now", env: rollup, child: {dt: "2026-01-01T00:00:00Z"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.matches, expr: "child.name.matches('^a')", env: rollup, child: {name: a}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.json, expr: "child.meta.k == 1", env: rollup, child: {meta: {k: 1}}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.user_id_in_members, expr: "user.id in child.members", env: rollup, child: {members: ["00000000-0000-0000-0000-0000000000a1"]}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup2.reject.non_bool, expr: "child.qty", env: rollup, child: {qty: 1}, sql: rollup, sqlReject: true, expect: {int: 1}}
+  # USING（值结果；求值出错对应 NULL）
+  - {name: using2.decimal_value, expr: "self.price", env: record, object: item, self: {price: "1.5"}, sql: using, expect: {double: 1.5}}
+  - {name: using2.bool_value, expr: "self.ok", env: record, self: {ok: true}, sql: using, expect: {bool: true}}
+  - {name: using2.not_bool, expr: "!self.ok", env: record, self: {ok: true}, sql: using, expect: {bool: false}}
+  - {name: using2.date_value, expr: "self.close_date", env: record, self: {close_date: "2026-12-10"}, sql: using, expect: {timestamp: "2026-12-09T16:00:00Z"}}
+  - {name: using2.datetime_value, expr: "self.dt", env: record, self: {dt: "2026-12-09T16:00:00Z"}, sql: using, expect: {timestamp: "2026-12-09T16:00:00Z"}}
+  - {name: using2.multi_value, expr: "self.tags", env: record, self: {tags: [a, b]}, sql: using, expect: {list: [{string: a}, {string: b}]}}
+  - {name: using2.uuid_value, expr: "self.customer", env: record, self: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: using, expect: {string: "00000000-0000-0000-0000-00000000c001"}}
+  - {name: using2.time_value, expr: "self.at", env: record, self: {at: "09:30:00"}, sql: using, expect: {string: "09:30:00"}}
+  - {name: using2.round_money, expr: "round(self.amount * 1.05, 2)", env: record, self: {amount: "100"}, sql: using, expect: {double: 105}}
+  - {name: using2.round_negative_value, expr: "round(self.amount, 0)", env: record, self: {amount: "-2.5"}, sql: using, expect: {double: -2}}
+  - {name: using2.int_negate, expr: "-self.qty", env: record, self: {qty: 5}, sql: using, expect: {int: -5}}
+  - {name: using2.int_sub, expr: "self.qty - 10", env: record, self: {qty: 3}, sql: using, expect: {int: -7}}
+  - {name: using2.int_div_negative, expr: "self.qty / 2", env: record, self: {qty: -7}, sql: using, expect: {int: -3}}
+  - {name: using2.money_div, expr: "self.amount / 4.0", env: record, self: {amount: "10"}, sql: using, expect: {double: 2.5}}
+  - {name: using2.has_true, expr: "has(self.qty)", env: record, self: {qty: 1}, sql: using, expect: {bool: true}}
+  - {name: using2.not_has, expr: "!has(self.qty)", env: record, self: {}, sql: using, expect: {bool: true}}
+  - {name: using2.in_list_int, expr: "self.qty in [1, 2]", env: record, self: {qty: 2}, sql: using, expect: {bool: true}}
+  - {name: using2.starts, expr: "self.name.startsWith('A')", env: record, self: {name: Acme}, sql: using, expect: {bool: true}}
+  - {name: using2.size_empty_multi, expr: "size(self.tags)", env: record, self: {tags: []}, sql: using, expect: {int: 0}}
+  - {name: using2.date_vs_datetime, expr: "self.close_date <= self.dt", env: record, self: {close_date: "2026-12-10", dt: "2026-12-09T16:00:00Z"}, sql: using, expect: {bool: true}}
+  - {name: using2.round_percent, expr: "round(self.rate * 100.0, 1)", env: record, self: {rate: 0.125}, sql: using, expect: {double: 12.5}}
+  - {name: using2.null_arith, expr: "self.qty + 1", env: record, self: {}, sql: using, expect: {error: eval}}
+  - {name: using2.null_like, expr: "self.name.contains('a')", env: record, self: {}, sql: using, expect: {error: eval}}
+  - {name: using2.text_cmp, expr: "self.name < 'a'", env: record, self: {name: Z}, sql: using, expect: {bool: true}}
+  - {name: using2.and_or, expr: "self.ok && (self.qty > 1 || self.stage == 'x')", env: record, self: {ok: true, qty: 0, stage: x}, sql: using, expect: {bool: true}}
+  - {name: using2.in_multi_uuid, expr: "'00000000-0000-0000-0000-0000000000a2' in self.members", env: record, self: {members: ["00000000-0000-0000-0000-0000000000a2"]}, sql: using, expect: {bool: true}}
+  - {name: using2.int_literal, expr: "0", env: record, sql: using, expect: {int: 0}}
+  - {name: using2.string_literal, expr: "'未知'", env: record, sql: using, expect: {string: 未知}}
+  - {name: using2.reject.daysBetween, expr: "daysBetween(self.close_date, self.dt)", env: record, self: {close_date: "2026-12-10", dt: "2026-12-10T00:00:00Z"}, sql: using, sqlReject: true, expect: {int: 0}}
+  - {name: using2.reject.isSubordinateOf, expr: "isSubordinateOf(self.owner_id, '00000000-0000-0000-0000-0000000000a1')", env: record, self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: using, sqlReject: true, expect: {bool: true}}
+  - {name: using2.reject.user_departments, expr: "self.dept in user.departments", env: record, self: {dept: "00000000-0000-0000-0000-0000000000d1"}, sql: using, sqlReject: true, expect: {bool: true}}
+  - {name: using2.reject.concat, expr: "self.name + '-x'", env: record, self: {name: a}, sql: using, sqlReject: true, expect: {string: a-x}}
+  - {name: using2.reject.ternary, expr: "self.ok ? 1 : 0", env: record, self: {ok: true}, sql: using, sqlReject: true, expect: {int: 1}}
+  - {name: using2.reject.timestamp_literal, expr: "self.dt > timestamp('2026-01-01T00:00:00Z')", env: record, self: {dt: "2026-06-01T00:00:00Z"}, sql: using, sqlReject: true, expect: {bool: true}}
+  - {name: using2.reject.macro, expr: "self.tags.filter(t, t != '')", env: record, self: {tags: [a]}, sql: using, sqlReject: true, expect: {list: [{string: a}]}}
+  - {name: using2.reject.child, expr: "has(self.meta)", env: record, self: {}, sql: using, sqlReject: true, expect: {bool: false}}
+  - {name: using2.reject.double_conv, expr: "double(self.qty)", env: record, self: {qty: 1}, sql: using, sqlReject: true, expect: {double: 1}}

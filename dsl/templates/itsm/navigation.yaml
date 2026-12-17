@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 我的工单
+      icon: user
+      children:
+        - {view: ticket_mine}
+        - {view: ticket_assigned}
+    - title: 工单
+      icon: tool
+      children:
+        - {view: ticket_board}
+        - {view: ticket_table}
+        - {view: ticket_activity_table}
+    - title: 知识库
+      icon: book
+      children:
+        - {view: kb_article_table}
+    - title: 设置
+      icon: setting
+      children:
+        - {view: service_category_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: ticket_stats}
+    - title: 通知
+      icon: bell
+      builtin: notifications

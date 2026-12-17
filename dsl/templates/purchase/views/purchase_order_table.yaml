@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_order_table
+  title: 采购订单
+spec:
+  object: purchase_order
+  type: table
+  table:
+    columns: [code, subject, supplier, amount, order_date, expected_date, received_amount, outstanding, status]
+    quickFilters: [status, supplier]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [issue, cancel]

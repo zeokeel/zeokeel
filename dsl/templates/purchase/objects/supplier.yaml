@@ -1,0 +1,113 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: supplier
+  title: 供应商
+  titles:
+    en-US: Supplier
+  description: 合格供应商名录。采购订单汇总为供应商的订单数与采购总额
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, contact_name, phone]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, category]
+    properties:
+      code:
+        type: string
+        title: 供应商编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: SUP-{seq:5}
+      name:
+        type: string
+        title: 供应商名称
+        minLength: 1
+        maxLength: 200
+      category:
+        type: string
+        title: 供应类别
+        oneOf:
+          - {const: office, title: 办公用品}
+          - {const: it, title: IT 设备与软件}
+          - {const: material, title: 原材料}
+          - {const: service, title: 服务}
+          - {const: logistics, title: 物流}
+          - {const: other, title: 其他}
+      rating:
+        type: string
+        title: 供应商评级
+        default: b
+        oneOf:
+          - {const: a, title: A 优选}
+          - {const: b, title: B 合格}
+          - {const: c, title: C 观察}
+          - {const: blocked, title: 停用}
+      credit_code:
+        type: string
+        title: 统一社会信用代码
+        maxLength: 18
+      contact_name:
+        type: string
+        title: 联系人
+        maxLength: 50
+      phone:
+        type: string
+        title: 联系电话
+        maxLength: 32
+        x-zeokeel-type: phone
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        maxLength: 200
+      address:
+        type: string
+        title: 地址
+        maxLength: 500
+      bank_account:
+        type: string
+        title: 银行账号
+        maxLength: 64
+        x-zeokeel-sensitive: true
+      order_count:
+        type: integer
+        title: 订单数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: orders
+          aggregate: count
+          filter: "has(child.status) && child.status in ['issued', 'completed']"
+      purchase_total:
+        type: string
+        title: 采购总额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: orders
+          aggregate: sum
+          field: amount
+          filter: "has(child.status) && child.status in ['issued', 'completed']"
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.credit_code) || self.credit_code.matches('^[0-9A-Z]{18}$')"
+        message: 统一社会信用代码应为 18 位数字或大写字母
+        fieldPath: .credit_code
+  relations:
+    orders:
+      object: purchase_order
+      field: supplier
+      title: 采购订单
+  indexes:
+    - fields: [name]
+      unique: true
+    - fields: [category, rating]

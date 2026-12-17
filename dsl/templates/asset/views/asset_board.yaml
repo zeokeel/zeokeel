@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_board
+  title: 资产状态看板
+spec:
+  object: asset
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, name, category, custodian, location]
+  sort:
+    - {field: updated_at, dir: desc}
+  actions: [check_in, send_repair, finish_repair]

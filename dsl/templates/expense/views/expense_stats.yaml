@@ -1,0 +1,53 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_stats
+  title: 费用统计
+spec:
+  object: expense_claim
+  type: dashboard
+  filter:
+    field: status
+    op: in
+    value: [approved, paid]
+  dashboard:
+    widgets:
+      - type: metric
+        title: 本月报销金额
+        aggregate:
+          filter: {field: apply_date, op: relative_date, value: this_month}
+          metrics:
+            - {fn: sum, field: payable, as: amount}
+      - type: metric
+        title: 待付款单数
+        aggregate:
+          filter: {field: status, op: eq, value: approved}
+          metrics:
+            - {fn: count, as: n}
+      - type: line
+        title: 月度报销金额
+        aggregate:
+          groupBy:
+            - {field: apply_date, trunc: month}
+          metrics:
+            - {fn: sum, field: payable, as: amount}
+          sort:
+            - {field: apply_date, dir: asc}
+      - type: bar
+        title: 各部门月度费用
+        aggregate:
+          groupBy:
+            - {field: apply_date, trunc: month}
+            - department
+          metrics:
+            - {fn: sum, field: payable, as: amount}
+      - type: table
+        title: 部门费用排行
+        aggregate:
+          groupBy: [department]
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: payable, as: amount}
+          sort:
+            - {field: amount, dir: desc}
+          limit: 20

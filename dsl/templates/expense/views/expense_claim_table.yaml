@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_claim_table
+  title: 全部报销单
+spec:
+  object: expense_claim
+  type: table
+  table:
+    columns: [code, title, owner_id, department, apply_date, payable, paid_amount, status]
+    quickFilters: [status, department, owner_id]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [submit, pay]

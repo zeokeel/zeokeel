@@ -1,0 +1,19 @@
+# 平台选用的企业微信官方技能（第 23.5.3.2 节，ADR-419）。官方原文由构建脚本按 sources.lock 原样下载到包内 skills/<dir>/，平台不改；
+# 这里只写选用哪些（与分类表覆盖的业务域一致）和给员工看的中文名。load_skill 时平台附加说明 platform-overlay.md 拼在官方正文之前。
+# 未选用：wecomcli-shared（安装、初始化与身份，由附加说明覆盖）、wecomcli-media（素材上传下载，供其他技能内部使用）、
+#        wecomcli-pptx（不在分类表覆盖的业务域）。
+source: https://github.com/WecomTeam/wecom-cli/tree/e65c6a09421a5c24d6d539f104c5ea08c229d44f/skills
+license: MIT
+skills:
+  - {name: message, dir: wecomcli-message, title: 企业微信消息}
+  - {name: mail, dir: wecomcli-email, title: 企业微信邮件}
+  - {name: calendar, dir: wecomcli-calendar, title: 企业微信日程}
+  - {name: meeting, dir: wecomcli-meeting, title: 企业微信会议}
+  - {name: todo, dir: wecomcli-todo, title: 企业微信待办}
+  - {name: contact, dir: wecomcli-contact, title: 企业微信通讯录}
+  - {name: doc, dir: wecomcli-doc, title: 企业微信文档}
+  - {name: doc-manage, dir: wecomcli-doc-manage, title: 企业微信文档管理}
+  - {name: smartpage, dir: wecomcli-smartpage, title: 企业微信智能文档}
+  - {name: sheet, dir: wecomcli-sheet, title: 企业微信表格}
+  - {name: smartsheet, dir: wecomcli-smartsheet, title: 企业微信智能表格}
+  - {name: disk, dir: wecomcli-disk, title: 企业微信微盘}

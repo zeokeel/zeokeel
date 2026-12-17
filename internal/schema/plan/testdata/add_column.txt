@@ -1,0 +1,12 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 新增字段 customer.phone（text，可空）
+
+步骤：
+  [expand（与旧运行时兼容的扩展），事务 1]
+    #1 add_column customer
+      ALTER TABLE "app_crm"."customer" ADD COLUMN "phone" text
+  [switch（切换并发布），事务 2]
+    #2 publish：写入物理快照、发布 DSL 版本、通知各实例

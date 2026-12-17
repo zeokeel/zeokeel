@@ -1,0 +1,43 @@
+name: automation_notify_won
+category: automation
+request: 商机赢单后通知销售经理
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Workflow
+    name: notify_won
+    path: spec.schedule.on.one.with.data.transition
+    equals: win
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Workflow
+    metadata:
+      name: notify_won
+      title: 赢单通知
+    spec:
+      document:
+        dsl: 1.1.0
+        namespace: crm
+        name: notify-won
+        version: 1.0.0
+      evaluate:
+        language: cel
+      schedule:
+        'on':
+          one:
+            with:
+              type: com.example.paas.record.transitioned
+              subject: crm/opportunity
+              data:
+                transition: win
+      do:
+      - notify:
+          call: zeokeel:1.0.0@default
+          with:
+            capability: platform.notification.send
+            args:
+              toRole: crm/sales_manager
+              title: ${ "赢单：" + event.data.record.name }

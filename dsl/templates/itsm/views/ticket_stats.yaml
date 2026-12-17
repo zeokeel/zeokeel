@@ -1,0 +1,67 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_stats
+  title: SLA 与工单量
+spec:
+  object: ticket
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 未关闭工单
+        aggregate:
+          filter: {field: status, op: in, value: [new, assigned, in_progress, to_confirm]}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 已超时未解决
+        aggregate:
+          filter:
+            and:
+              - {field: status, op: in, value: [new, assigned, in_progress]}
+              - {field: due_at, op: lt, value: $today}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 平均满意度
+        aggregate:
+          filter: {field: status, op: eq, value: closed}
+          metrics:
+            - {fn: avg, field: satisfaction, as: score}
+      - type: line
+        title: 每周新增工单
+        aggregate:
+          filter: {field: created_at, op: relative_date, value: 'last_n_days:90'}
+          groupBy:
+            - {field: created_at, trunc: week}
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: created_at, dir: asc}
+      - type: bar
+        title: 各服务类别工单量
+        aggregate:
+          groupBy: [category]
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: n, dir: desc}
+          limit: 15
+      - type: pie
+        title: 优先级分布
+        aggregate:
+          groupBy: [priority]
+          metrics:
+            - {fn: count, as: n}
+      - type: table
+        title: 处理人工作量
+        aggregate:
+          groupBy: [assignee]
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: spent_minutes, as: minutes}
+            - {fn: avg, field: satisfaction, as: score}
+          sort:
+            - {field: n, dir: desc}
+          limit: 20

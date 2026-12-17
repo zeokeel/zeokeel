@@ -1,0 +1,49 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: generate_daily_tasks
+  title: 生成每日巡检任务
+  description: 每天早上 7 点，为所有启用中的每日巡检计划生成当天的巡检任务，并通知巡检员
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inspection
+    name: generate-daily-tasks
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 7 * * *'
+  do:
+    - findPlans:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inspection.inspection_plan.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: active}
+                - {field: frequency, op: eq, value: daily}
+            fields: [id, name, inspector]
+            limit: 500
+        export:
+          as: '${ {"plans": output.items} }'
+    - createTasks:
+        for:
+          each: item
+          in: ${ context.plans }
+        do:
+          - create:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: inspection.inspection_task.create
+                args:
+                  plan: ${ task.item.id }
+                  inspector: ${ task.item.inspector }
+          - notify:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: platform.notification.send
+                args:
+                  toUsers: ${ [task.item.inspector] }
+                  title: ${ "今日巡检任务：" + task.item.name }

@@ -1,0 +1,71 @@
+# 示例数据（第 14.8.1 节）：inspection_plan
+- _id: plan1
+  name: 一号车间首件检验
+  area: 一号车间 冲压线
+  inspection_type: quality
+  frequency: daily
+  inspector: $me
+  start_date: $today-31
+- _id: plan2
+  name: 二号车间过程巡检
+  area: 二号车间 装配线
+  inspection_type: quality
+  frequency: daily
+  inspector: $me
+  start_date: $today-32
+- _id: plan3
+  name: 成品仓库巡检
+  area: 成品仓库 A 区
+  inspection_type: quality
+  frequency: weekly
+  inspector: $me
+  start_date: $today-33
+- _id: plan4
+  name: 消防安全巡查
+  area: 厂区全域
+  inspection_type: safety
+  frequency: weekly
+  inspector: $me
+  start_date: $today-34
+- _id: plan5
+  name: 空压机点检
+  area: 动力站 空压机 1#
+  inspection_type: equipment
+  frequency: daily
+  inspector: $me
+  start_date: $today-35
+- _id: plan6
+  name: 注塑机点检
+  area: 注塑车间 3# 机台
+  inspection_type: equipment
+  frequency: daily
+  inspector: $me
+  start_date: $today-36
+- _id: plan7
+  name: 办公区 5S 检查
+  area: 行政楼 2–4 层
+  inspection_type: hygiene
+  frequency: weekly
+  inspector: $me
+  start_date: $today-37
+- _id: plan8
+  name: 来料检验区巡检
+  area: IQC 来料区
+  inspection_type: quality
+  frequency: daily
+  inspector: $me
+  start_date: $today-38
+- _id: plan9
+  name: 配电房安全检查
+  area: 配电房
+  inspection_type: safety
+  frequency: weekly
+  inspector: $me
+  start_date: $today-39
+- _id: plan10
+  name: 食堂卫生检查
+  area: 员工食堂
+  inspection_type: hygiene
+  frequency: daily
+  inspector: $me
+  start_date: $today-40

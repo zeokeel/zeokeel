@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: opportunity_detail
+  title: 商机详情
+spec:
+  object: opportunity
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, customer, contact, stage, expected_amount, expected_close_date, probability, source, owner_id]
+      - type: fields
+        title: 金额
+        fields: [lines_total, discount, discount_reason, total]
+      - type: related
+        title: 商机明细
+        relation: lines
+      - type: related
+        title: 跟进记录
+        relation: followups
+      - type: related
+        title: 合同
+        relation: contracts
+      - type: fields
+        title: 成交
+        fields: [contract_file, won_date, lost_reason]
+      - type: approvals
+      - type: history
+      - type: files
+  actions: [qualify, quote, negotiate, win, lose, reopen]

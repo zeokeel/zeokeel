@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_rectifier
+  title: 整改指派通知
+  description: 整改单指派或退回整改时通知整改人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inspection
+    name: notify-rectifier
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: inspection/nonconformance
+  do:
+    - notify:
+        if: ${ event.data.record.status == "rectifying" && has(event.data.record.rectifier) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.rectifier] }
+            title: ${ "请整改：" + event.data.record.title + "（期限 " + string(event.data.record.due_date) + "）" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: nonconformance
+              id: ${ event.data.record.id }

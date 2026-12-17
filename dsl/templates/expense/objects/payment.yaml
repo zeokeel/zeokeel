@@ -1,0 +1,82 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: payment
+  title: 付款记录
+  titles:
+    en-US: Payment
+  description: 财务对报销单的一笔付款；金额汇总为报销单的已付金额
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [claim, amount, paid_on, method]
+    properties:
+      code:
+        type: string
+        title: 付款编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: FK-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      claim:
+        type: string
+        format: uuid
+        title: 报销单
+        x-zeokeel-ref:
+          object: expense_claim
+          onDelete: restrict
+      amount:
+        type: string
+        title: 付款金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      paid_on:
+        type: string
+        format: date
+        title: 付款日期
+        default: $today
+      method:
+        type: string
+        title: 付款方式
+        default: bank
+        oneOf:
+          - {const: bank, title: 银行转账}
+          - {const: cash, title: 现金}
+          - {const: offset, title: 冲抵借款}
+      bank_ref:
+        type: string
+        title: 银行流水号
+        maxLength: 64
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: done, title: 已付款}
+          - {const: voided, title: 已作废}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "self.amount > 0.0"
+        message: 付款金额必须大于 0
+        fieldPath: .amount
+      - rule: "self.method != 'bank' || (has(self.bank_ref) && size(self.bank_ref) > 0)"
+        message: 银行转账请填写银行流水号
+        reason: FieldValueRequired
+        fieldPath: .bank_ref
+  stateMachine:
+    field: status
+    initial: done
+    transitions:
+      - name: void
+        title: 作废
+        from: [done]
+        to: voided
+        roles: [finance]
+  indexes:
+    - fields: [claim, paid_on]

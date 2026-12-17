@@ -1,0 +1,52 @@
+name: role_sales_delete_followup
+category: role
+request: 销售可以删除自己的跟进记录
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Role
+    name: sales
+    path: spec.permissions[3].actions
+    contains: delete
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Role
+    metadata:
+      name: sales
+      title: 销售
+    spec:
+      permissions:
+      - objects:
+        - customer
+        actions:
+        - read
+        - create
+        - update
+        rows:
+        - scope: owner
+      - objects:
+        - opportunity
+        - followup
+        actions:
+        - read
+        - create
+        - update
+        rows:
+        - scope: owner
+      - objects:
+        - opportunity
+        actions:
+        - quote
+        - win
+        - lose
+        rows:
+        - scope: owner
+      - objects:
+        - followup
+        actions:
+        - delete
+        rows:
+        - scope: owner

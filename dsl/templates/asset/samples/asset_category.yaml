@@ -1,0 +1,76 @@
+# 示例数据（第 14.8.1 节）：asset_category
+- _id: 'grp_it'
+  code: 'IT'
+  name: 'IT 设备'
+  default_life_months: 48
+  description: '电脑、显示器、手机与网络设备'
+- _id: 'grp_office'
+  code: 'OFF'
+  name: '办公设备与家具'
+  default_life_months: 60
+  description: '打印复印、投影会议设备与办公家具'
+- _id: 'grp_prod'
+  code: 'PRD'
+  name: '车辆与生产设备'
+  default_life_months: 96
+  description: '公务车辆与生产设备'
+- _id: 'cat1'
+  parent: '@grp_it'
+  code: 'PC'
+  name: '笔记本电脑'
+  default_life_months: 36
+  description: '笔记本电脑类资产，默认折旧年限 36 个月'
+- _id: 'cat2'
+  parent: '@grp_it'
+  code: 'DT'
+  name: '台式电脑'
+  default_life_months: 48
+  description: '台式电脑类资产，默认折旧年限 48 个月'
+- _id: 'cat3'
+  parent: '@grp_it'
+  code: 'MON'
+  name: '显示器'
+  default_life_months: 60
+  description: '显示器类资产，默认折旧年限 60 个月'
+- _id: 'cat4'
+  parent: '@grp_it'
+  code: 'PHN'
+  name: '手机与平板'
+  default_life_months: 36
+  description: '手机与平板类资产，默认折旧年限 36 个月'
+- _id: 'cat5'
+  parent: '@grp_office'
+  code: 'PRN'
+  name: '打印复印设备'
+  default_life_months: 60
+  description: '打印复印设备类资产，默认折旧年限 60 个月'
+- _id: 'cat6'
+  parent: '@grp_it'
+  code: 'NET'
+  name: '网络设备'
+  default_life_months: 60
+  description: '网络设备类资产，默认折旧年限 60 个月'
+- _id: 'cat7'
+  parent: '@grp_office'
+  code: 'FUR'
+  name: '办公家具'
+  default_life_months: 120
+  description: '办公家具类资产，默认折旧年限 120 个月'
+- _id: 'cat8'
+  parent: '@grp_prod'
+  code: 'VEH'
+  name: '车辆'
+  default_life_months: 96
+  description: '车辆类资产，默认折旧年限 96 个月'
+- _id: 'cat9'
+  parent: '@grp_office'
+  code: 'PRJ'
+  name: '投影与会议设备'
+  default_life_months: 60
+  description: '投影与会议设备类资产，默认折旧年限 60 个月'
+- _id: 'cat10'
+  parent: '@grp_prod'
+  code: 'MAC'
+  name: '生产设备'
+  default_life_months: 120
+  description: '生产设备类资产，默认折旧年限 120 个月'

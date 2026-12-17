@@ -1,0 +1,122 @@
+/* 附件卡片（ADR-431）：输入框上方与已发送消息。颜色全部取主题变量，深色模式自动适配。 */
+.zk-att-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-1);
+}
+.zk-att-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zk-space-2);
+}
+.zk-att-list-end {
+  justify-content: flex-end;
+}
+.zk-att-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  width: 200px;
+  max-width: 100%;
+  min-height: 52px;
+  padding: 6px 28px 6px 6px;
+  border: 1px solid var(--zk-color-border);
+  border-radius: 10px;
+  background: var(--zk-color-bg-container);
+  color: var(--zk-color-text);
+  font: inherit;
+  text-align: start;
+}
+.zk-att-sent {
+  padding-inline-end: 10px;
+  cursor: pointer;
+}
+.zk-att-sent:hover,
+.zk-att-sent:focus-visible {
+  border-color: var(--zk-color-primary);
+}
+.zk-att-card[data-status="failed"] {
+  border-color: var(--zk-color-error);
+}
+.zk-att-thumb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--zk-color-fill-hover);
+}
+.zk-att-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zk-att-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.zk-att-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zk-font-size-base);
+}
+.zk-att-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.zk-att-failed {
+  color: var(--zk-color-error);
+}
+.zk-att-remove {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 点击目标至少 32×32（第八轮审计：20×20 太小） */
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  cursor: pointer;
+}
+.zk-att-remove:hover,
+.zk-att-remove:focus-visible {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-att-hint {
+  display: flex;
+  gap: var(--zk-space-2);
+  align-items: baseline;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+}
+.zk-att-hint .anticon {
+  color: var(--zk-color-info);
+}
+.zk-ai-composer[data-dragging="true"] {
+  border-color: var(--zk-color-primary);
+  background: color-mix(in srgb, var(--zk-color-primary) 6%, var(--zk-color-bg-container));
+}
+/* 窄屏：输入框里的附件按半宽排两列；已发送消息里的卡片保持 200px（容器按内容收缩，半宽会只剩几十像素） */
+@media (max-width: 480px) {
+  .zk-att-area .zk-att-card {
+    width: calc(50% - var(--zk-space-1));
+  }
+}

@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: request_stats
+  title: 申请统计
+spec:
+  object: purchase_request
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: pie
+        title: 采购类别占比
+        aggregate:
+          groupBy: [category]
+          metrics:
+            - {fn: sum, field: lines_total, as: amount}
+      - type: bar
+        title: 各部门申请金额
+        aggregate:
+          groupBy: [department]
+          metrics:
+            - {fn: sum, field: lines_total, as: amount}
+          sort:
+            - {field: amount, dir: desc}
+          limit: 20

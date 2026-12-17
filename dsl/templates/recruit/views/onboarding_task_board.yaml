@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: onboarding_task_board
+  title: 入职任务看板
+spec:
+  object: onboarding_task
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [title, candidate, assignee, due_date]
+  sort:
+    - {field: due_date, dir: asc}
+  actions: [complete, skip, reopen]

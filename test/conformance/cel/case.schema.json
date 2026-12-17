@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "zeokeel/conformance/cel/case.schema.json",
+  "title": "CEL 一致性用例文件（Go 与 JS 共用，规格第 17.1 节）",
+  "description": "每个 *.cases.yaml 文件包含 cases 数组。未给出的 tz、now、env、object、user 取 fixtures.yaml 的 defaults。记录类值（self、oldSelf、child）按第 5.5.4 节的 JSON 表示给出，求值前按对象结构转换为 CEL 值（date → 应用时区当日 00:00 的 timestamp，decimal/money → double，值为 null 的字段不出现）。",
+  "type": "object",
+  "required": ["cases"],
+  "additionalProperties": false,
+  "properties": {
+    "cases": {"type": "array", "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "required": ["name", "expr", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "description": "全局唯一的用例名"},
+        "expr": {"type": "string"},
+        "env": {
+          "enum": ["record", "condition", "rule", "ruleOptional", "field", "fieldOptional", "rollup", "dyn", "workflow"],
+          "description": "变量集合（第 5.15.1 节）。record：self user now（公式、行级条件、表单条件）；condition：另加 input；rule：对象级校验，oldSelf 与 self 同类型；ruleOptional：optionalOldSelf: true，oldSelf 为 optional（未给出 oldSelf 时为 optional.none()）；field / fieldOptional：字段级校验，self 为 field 指定字段的值；rollup：child；dyn：self 为结构未知的 map；workflow：input context output workflow task runtime event"
+        },
+        "object": {"type": "string"},
+        "field": {"type": "string", "description": "env 为 field / fieldOptional 时的字段名"},
+        "tz": {"type": "string"},
+        "now": {"type": "string", "format": "date-time"},
+        "user": {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string"},
+            "roles": {"type": "array", "items": {"type": "string"}},
+            "departments": {"type": "array", "items": {"type": "string"}},
+            "primaryDepartment": {"type": "string"},
+            "level": {"type": "integer"},
+            "company": {"type": "string"},
+            "companies": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "self": {},
+        "oldSelf": {},
+        "child": {"type": "object"},
+        "input": {},
+        "vars": {"type": "object"},
+        "expect": {"$ref": "#/$defs/expect"},
+        "sql": {
+          "enum": ["row", "rollup", "using"],
+          "description": "同时检查 CEL → SQL 翻译（第 8.6 节）：在 PG 19 上执行 SQL 并与 Go 求值结果比对。row / rollup 中求值出错视为 false（SQL 为 NULL）；using 中求值出错对应 SQL NULL"
+        },
+        "sqlReject": {"type": "boolean", "description": "为 true 时翻译必须失败（不在可翻译子集中）"}
+      }
+    },
+    "expect": {
+      "oneOf": [
+        {"type": "object", "required": ["error"], "additionalProperties": false,
+         "properties": {"error": {"enum": ["compile", "eval"]}}},
+        {"$ref": "#/$defs/value"}
+      ]
+    },
+    "value": {
+      "description": "带类型的值：恰好一个键",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "bool": {"type": "boolean"},
+        "int": {"type": "integer"},
+        "double": {"type": "number"},
+        "string": {"type": "string"},
+        "timestamp": {"type": "string", "format": "date-time"},
+        "null": {"const": true},
+        "list": {"type": "array", "items": {"$ref": "#/$defs/value"}},
+        "map": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}}
+      },
+      "additionalProperties": false
+    }
+  }
+}

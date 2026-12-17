@@ -1,0 +1,36 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: asset_admin
+  title: 资产管理员
+  titles:
+    en-US: Asset Admin
+  description: 资产管理员：维护类别与资产台账，审批并发放领用、办理归还、维修、报废，组织盘点
+spec:
+  permissions:
+    - objects: [asset_category, asset, maintenance, stocktake, stocktake_line]
+      actions: [read, create, update, history, export]
+    - objects: [asset_category, maintenance]
+      actions: [delete, restore]
+    - objects: [asset]
+      actions: [check_out, check_in, send_repair, finish_repair, scrap]
+    - objects: [asset]
+      actions: [delete]
+      when: "self.status == 'idle'"
+    - objects: [stocktake]
+      actions: [start, complete]
+    - objects: [stocktake]
+      actions: [delete]
+      when: "self.status != 'completed'"
+    - objects: [stocktake_line]
+      actions: [delete]
+    - objects: [asset_assignment]
+      actions: [read, history, export, issue, return_asset, cancel]
+      rows:
+        - filter: "self.status != 'draft'"
+    - objects: [asset_assignment]
+      actions: [update]
+      rows:
+        - filter: "self.status == 'issued'"
+      fields:
+        readOnly: [asset, reason, expected_return]

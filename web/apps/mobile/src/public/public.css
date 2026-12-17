@@ -1,0 +1,335 @@
+/* 公开表单页（规格第 12.13 节）：手机全宽，桌面居中卡片（最大 640px）；主色取应用品牌 */
+.pf-root {
+  --pf-primary: #1f6feb;
+  --pf-ink: #1c2430;
+  --pf-muted: #5b6573;
+  --pf-faint: #8a93a0;
+  --pf-line: #e6e9ee;
+  --pf-bg: #f4f6f9;
+  --adm-color-primary: var(--pf-primary);
+  position: relative;
+  min-height: 100vh;
+  background: var(--pf-bg);
+  color: var(--pf-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.pf-band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 168px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pf-primary) 16%, white) 0%, var(--pf-bg) 100%);
+}
+.pf-wrap {
+  position: relative;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 0 32px;
+}
+.pf-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+.pf-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+.pf-brand-title {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--pf-ink);
+}
+.pf-card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgb(16 24 40 / 6%),
+    0 8px 24px rgb(16 24 40 / 6%);
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .pf-wrap {
+    padding-top: 12px;
+  }
+  .pf-card {
+    border-radius: 12px;
+    margin: 0 8px;
+  }
+}
+.pf-head {
+  padding: 24px 20px 8px;
+  border-top: 4px solid var(--pf-primary);
+}
+.pf-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.pf-intro {
+  margin: 10px 0 0;
+  color: var(--pf-muted);
+  white-space: pre-line;
+}
+.pf-required-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--pf-faint);
+}
+.pf-form .adm-list-body {
+  border: 0;
+}
+.pf-form .adm-form-item-label {
+  font-weight: 500;
+}
+.pf-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.pf-email {
+  margin: 8px 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--pf-line);
+  border-radius: 12px;
+  background: #fafbfc;
+}
+.pf-email-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--pf-ink);
+}
+.pf-email-head svg {
+  color: var(--pf-primary);
+}
+.pf-email-hint {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+.pf-code-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pf-code-input {
+  flex: 1;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--pf-line);
+  border-radius: 8px;
+  background: #fff;
+  --font-size: 17px;
+  letter-spacing: 0.2em;
+}
+.pf-field-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--adm-color-danger, #e5484d);
+}
+.pf-actions {
+  padding: 20px 16px 24px;
+}
+.pf-actions .adm-button {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.pf-footer {
+  padding: 20px 20px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--pf-faint);
+}
+.pf-footer p {
+  margin: 2px 0;
+}
+.pf-powered {
+  opacity: 0.8;
+}
+.pf-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 240px;
+  color: var(--pf-muted);
+}
+.pf-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--pf-line);
+  border-top-color: var(--pf-primary);
+  border-radius: 50%;
+  animation: pf-spin 0.8s linear infinite;
+}
+@keyframes pf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-spinner {
+    animation: none;
+  }
+}
+.pf-notice,
+.pf-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 24px 40px;
+  text-align: center;
+}
+.pf-notice-icon,
+.pf-success-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin-bottom: 8px;
+}
+.pf-notice-icon {
+  color: var(--pf-muted);
+  background: #eef0f3;
+}
+.pf-notice-error {
+  color: #c2410c;
+  background: #fff1e8;
+}
+.pf-success-icon {
+  width: 64px;
+  height: 64px;
+  color: #fff;
+  background: var(--pf-primary);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--pf-primary) 35%, transparent);
+}
+.pf-notice-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+.pf-notice-desc,
+.pf-success-msg {
+  margin: 0 0 8px;
+  max-width: 420px;
+  color: var(--pf-muted);
+}
+.pf-success-msg {
+  color: var(--pf-ink);
+  font-size: 16px;
+}
+.pf-status-link {
+  width: 100%;
+  max-width: 460px;
+  margin: 8px 0 12px;
+  padding: 14px;
+  border: 1px solid var(--pf-line);
+  border-radius: 12px;
+  background: #fafbfc;
+  text-align: left;
+}
+.pf-status-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+.pf-link-box {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--pf-faint);
+}
+.pf-link-text {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--pf-ink);
+  word-break: break-all;
+}
+.pf-link-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pf-link-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--pf-primary);
+  color: #fff;
+  font-size: 13px;
+  text-decoration: none;
+}
+.pf-status {
+  padding: 24px 20px 28px;
+  border-top: 4px solid var(--pf-primary);
+}
+.pf-eyebrow {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pf-primary);
+}
+.pf-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 10px 0 20px;
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+.pf-times div {
+  display: flex;
+  gap: 6px;
+}
+.pf-times dd,
+.pf-fields dd {
+  margin: 0;
+}
+.pf-fields {
+  margin: 0;
+  border-top: 1px solid var(--pf-line);
+}
+.pf-field {
+  display: grid;
+  grid-template-columns: minmax(88px, 32%) 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--pf-line);
+}
+.pf-field dt {
+  color: var(--pf-muted);
+}
+.pf-field dd {
+  white-space: pre-line;
+  word-break: break-word;
+}
+.pf-tag {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pf-primary) 12%, white);
+  color: var(--pf-primary);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 24px;
+}
+.pf-empty {
+  color: var(--pf-faint);
+}

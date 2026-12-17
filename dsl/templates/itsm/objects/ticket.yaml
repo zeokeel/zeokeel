@@ -1,0 +1,255 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: ticket
+  title: 工单
+  titles:
+    en-US: Ticket
+  description: 一次 IT 报修或服务请求。状态：新建 → 已分派 → 处理中 → 待确认 → 已关闭（可重开）；按服务类别自动分派，首次响应与解决时限按工作日历计时（只计工作时间），到期前提醒、超时通知；解决后由请求人确认关闭
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code, contact_name, contact_phone]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, priority]
+    properties:
+      code:
+        type: string
+        title: 工单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: IT-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      title:
+        type: string
+        title: 问题标题
+        minLength: 1
+        maxLength: 200
+      category:
+        type: string
+        format: uuid
+        title: 服务类别
+        x-zeokeel-ref:
+          object: service_category
+          onDelete: restrict
+      priority:
+        type: string
+        title: 优先级
+        default: p3
+        oneOf:
+          - {const: p1, title: P1 紧急（业务中断）}
+          - {const: p2, title: P2 高}
+          - {const: p3, title: P3 中}
+          - {const: p4, title: P4 低}
+      location:
+        type: string
+        title: 所在位置
+        maxLength: 200
+      contact_name:
+        type: string
+        title: 联系人
+        description: 外部报修或邮件提交时的联系人
+        maxLength: 64
+      contact_phone:
+        type: string
+        title: 联系电话
+        maxLength: 32
+        x-zeokeel-type: phone
+      reporter_email:
+        type: string
+        format: email
+        title: 联系邮箱
+        description: 公开报修与邮件提交时的联系邮箱
+        maxLength: 254
+      source:
+        type: string
+        title: 来源
+        default: internal
+        oneOf:
+          - {const: internal, title: 员工提交}
+          - {const: portal, title: 公开报修}
+          - {const: email, title: 邮件}
+      mail_message_id:
+        type: string
+        title: 来信编号
+        description: 邮件转工单时原邮件的 Message-ID，用于把回复归并到同一工单
+        maxLength: 998
+      description:
+        type: string
+        title: 问题描述
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      attachments:
+        type: array
+        title: 截图与附件
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [image/jpeg, image/png, application/pdf, text/plain]
+          maxSize: 20MiB
+          maxCount: 10
+      assignee:
+        type: string
+        format: uuid
+        title: 处理人
+        x-zeokeel-type: user
+      support_group:
+        type: string
+        format: uuid
+        title: 处理组
+        x-zeokeel-type: department
+      sla_hours:
+        type: integer
+        title: 处理时限（工作小时）
+        description: 分派时取服务类别的处理时限，按工作日历只计工作时间
+        minimum: 1
+        maximum: 720
+        default: 24
+      response_due:
+        type: string
+        format: date-time
+        title: 响应截止
+        description: 按工作日历计算，开始处理前须响应
+        readOnly: true
+      due_at:
+        type: string
+        format: date-time
+        title: 要求完成时间
+        description: 按工作日历计算：提交后只在工作时间计时，提交解决后停止，重开后继续
+        readOnly: true
+      resolve_sla:
+        type: string
+        title: 解决时限
+        readOnly: true
+        oneOf:
+          - {const: running, title: 计时中}
+          - {const: paused, title: 已暂停}
+          - {const: met, title: 按时解决}
+          - {const: breached, title: 已超时}
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: new, title: 新建}
+          - {const: assigned, title: 已分派}
+          - {const: in_progress, title: 处理中}
+          - {const: to_confirm, title: 待确认}
+          - {const: closed, title: 已关闭}
+      resolution:
+        type: string
+        title: 解决方案
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      kb_article:
+        type: string
+        format: uuid
+        title: 参考知识
+        description: 解决时引用的知识库文章
+        x-zeokeel-ref:
+          object: kb_article
+          onDelete: setNull
+      activity_count:
+        type: integer
+        title: 处理记录数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: activities
+          aggregate: count
+      spent_minutes:
+        type: integer
+        title: 累计处理时长（分钟）
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: activities
+          aggregate: sum
+          field: spent_minutes
+      satisfaction:
+        type: integer
+        title: 满意度
+        description: 1–5 分
+        minimum: 1
+        maximum: 5
+      feedback:
+        type: string
+        title: 评价
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "has(self.category) || (has(self.source) && self.source != 'internal')"
+        message: 请选择服务类别
+        reason: FieldValueRequired
+        fieldPath: .category
+      - rule: "self.priority != 'p1' || (has(self.description) && size(self.description) >= 10)"
+        message: P1 紧急工单请在问题描述中写明影响范围（至少 10 个字）
+        reason: FieldValueRequired
+        fieldPath: .description
+      - rule: "!has(self.feedback) || has(self.satisfaction)"
+        message: 填写评价时请同时给出满意度
+        reason: FieldValueRequired
+        fieldPath: .satisfaction
+  sla:
+    - name: response
+      title: 首次响应
+      stop: "self.status in ['in_progress', 'to_confirm', 'closed']"
+      target: "self.priority == 'p1' ? duration('30m') : (self.priority == 'p2' ? duration('1h') : duration('4h'))"
+      fields: {due: response_due}
+      onBreach:
+        notify: {toField: assignee, toRole: it_manager}
+    - name: resolve
+      title: 解决时限
+      stop: "self.status in ['to_confirm', 'closed']"
+      target: "duration(string(has(self.sla_hours) ? self.sla_hours : 24) + 'h')"
+      warnBefore: 1h
+      fields: {due: due_at, state: resolve_sla}
+      onWarn:
+        notify: {toField: assignee}
+      onBreach:
+        notify: {toField: assignee, toRole: it_manager}
+  relations:
+    activities:
+      object: ticket_activity
+      field: ticket
+      title: 处理记录
+  stateMachine:
+    field: status
+    initial: new
+    transitions:
+      - name: dispatch
+        title: 分派
+        from: [new, assigned]
+        to: assigned
+        requiredFields: [assignee]
+        roles: [it_manager, agent]
+      - name: start
+        title: 开始处理
+        from: [assigned]
+        to: in_progress
+      - name: resolve
+        title: 提交解决
+        from: [in_progress]
+        to: to_confirm
+        requiredFields: [resolution]
+      - name: confirm
+        title: 确认关闭
+        from: [to_confirm]
+        to: closed
+        roles: [requester]
+      - name: reopen
+        title: 重开
+        from: [to_confirm, closed]
+        to: in_progress
+  indexes:
+    - fields: [status, priority]
+    - fields: [assignee, status]
+    - fields: [mail_message_id]
+  mcp:
+    descriptions:
+      create: 提交 IT 工单；category 为服务类别 ID，提交后按类别自动分派
+      dispatch: 分派或改派工单给处理人（assignee）
+      resolve: 提交解决方案，工单进入待确认，由请求人确认关闭
+      confirm: 请求人确认问题已解决并关闭工单

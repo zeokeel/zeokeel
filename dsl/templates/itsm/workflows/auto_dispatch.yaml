@@ -1,0 +1,75 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: auto_dispatch
+  title: 按类别自动分派
+  description: 新工单提交后读取服务类别，写入处理组与处理时限，并分派给类别的默认处理人；类别没有默认处理人、或公开报修与邮件提交的工单没有类别时通知 IT 主管手工分派
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: itsm
+    name: auto-dispatch
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: itsm/ticket
+  do:
+    - checkCategory:
+        switch:
+          - noCategory:
+              when: ${ !has(event.data.record.category) }
+              then: notifyManager
+          - other:
+              then: loadCategory
+    - loadCategory:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.service_category.get
+          args:
+            id: ${ event.data.record.category }
+        export:
+          as: '${ {"cat": output, "rv": event.data.record.row_version} }'
+    - setGroup:
+        if: ${ has(context.cat.support_group) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket.update
+          args:
+            id: ${ event.data.record.id }
+            row_version: ${ context.rv }
+            support_group: ${ context.cat.support_group }
+            sla_hours: ${ context.cat.sla_hours }
+        export:
+          as: '${ {"cat": context.cat, "rv": output.row_version} }'
+    - route:
+        switch:
+          - hasAssignee:
+              when: ${ has(context.cat.default_assignee) }
+              then: dispatch
+          - other:
+              then: notifyManager
+    - dispatch:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: itsm.ticket.dispatch
+          args:
+            id: ${ event.data.record.id }
+            row_version: ${ context.rv }
+            assignee: ${ context.cat.default_assignee }
+        then: end
+    - notifyManager:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: itsm/it_manager
+            title: ${ "新工单待分派：" + event.data.record.code + " " + event.data.record.title }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: ticket
+              id: ${ event.data.record.id }

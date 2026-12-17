@@ -1,0 +1,124 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: item
+  title: 物品
+  titles:
+    en-US: Item
+  description: 库存物品（物料、商品、耗材）。当前库存由各仓库、批次的库存余额汇总（入库、出库单确认时过账）；低于安全库存时标记为低库存
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, sku, spec_model, barcode]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, category, unit]
+    properties:
+      sku:
+        type: string
+        title: 物品编码
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: SKU-{seq:6}
+      name:
+        type: string
+        title: 物品名称
+        minLength: 1
+        maxLength: 200
+      spec_model:
+        type: string
+        title: 规格型号
+        maxLength: 200
+      category:
+        type: string
+        title: 分类
+        oneOf:
+          - {const: raw, title: 原材料}
+          - {const: part, title: 零部件}
+          - {const: finished, title: 成品}
+          - {const: office, title: 办公用品}
+          - {const: consumable, title: 耗材}
+          - {const: other, title: 其他}
+      unit:
+        type: string
+        title: 单位
+        oneOf:
+          - {const: pcs, title: 个}
+          - {const: box, title: 箱}
+          - {const: kg, title: 千克}
+          - {const: m, title: 米}
+          - {const: l, title: 升}
+          - {const: set, title: 套}
+          - {const: pack, title: 包}
+      barcode:
+        type: string
+        title: 条码
+        maxLength: 64
+      purchase_price:
+        type: string
+        title: 参考单价
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      safety_stock:
+        type: integer
+        title: 安全库存
+        minimum: 0
+        default: 0
+      on_hand:
+        type: integer
+        title: 当前库存
+        description: 各仓库、批次库存余额之和
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: balances
+          aggregate: sum
+          field: qty
+      stock_value:
+        type: string
+        title: 库存金额
+        description: 当前库存 × 参考单价
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.purchase_price) && has(self.on_hand) ? double(self.on_hand) * self.purchase_price : 0.0"
+      low_stock:
+        type: boolean
+        title: 低库存
+        readOnly: true
+        x-zeokeel-formula: "has(self.safety_stock) && (has(self.on_hand) ? self.on_hand : 0) < self.safety_stock"
+      active:
+        type: boolean
+        title: 在用
+        default: true
+      remark:
+        type: string
+        title: 备注
+        maxLength: 1000
+    x-zeokeel-validations:
+      - rule: "!has(self.purchase_price) || self.purchase_price >= 0.0"
+        message: 参考单价不能为负数
+        fieldPath: .purchase_price
+  relations:
+    balances:
+      object: stock_balance
+      field: item
+      title: 库存余额
+    in_lines:
+      object: stock_in_line
+      field: item
+      title: 入库明细
+    out_lines:
+      object: stock_out_line
+      field: item
+      title: 出库明细
+  indexes:
+    - fields: [barcode]
+      unique: true
+    - fields: [category, name]
+  mcp:
+    descriptions:
+      query: 查询物品与库存。on_hand 为当前库存，low_stock 为 true 表示低于安全库存

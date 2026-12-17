@@ -1,0 +1,78 @@
+import type { Widen } from './widen.ts'
+
+// 对话卡片（第 21.3.4 节，ADR-275～278）：记录 / 列表 / 图表卡片与嵌入表单，桌面工作台、问助理抽屉与手机端共用。
+export const chatCardsZhCN = {
+  chatCards: {
+    open: '打开',
+    verb: { create: '已新建', update: '已更新', transition: '已办理' },
+    loading: '正在读取…',
+    unavailable: '这条记录你现在看不到（可能无权查看或已删除）',
+    listTotal: '共 {{count}} 条',
+    listMore: '{{count}} 条以上',
+    listEmpty: '没有符合条件的记录',
+    listUnavailable: '这些记录你现在看不到（可能无权查看或已删除）',
+    listRest: '还有 {{count}} 条',
+    viewAll: '在应用中查看全部',
+    chart: {
+      showTable: '切换为表格',
+      showChart: '切换为图表',
+      copy: '复制数据',
+      copied: '已复制，可以粘贴到表格里',
+      copyFailed: '复制失败，请切换为表格后手动选择',
+      byAssistant: '由助理整理',
+      truncated: '只显示前 50 组',
+      category: '类目',
+      empty: '统计范围内没有数据',
+      unavailable: '这个统计你现在看不到（可能无权查看）',
+    },
+    form: {
+      submit: '提交',
+      decline: '不填了',
+      submitted: '已提交',
+      declined: '你选择了不填，助理会按现有信息继续',
+      forAction: '用于：{{title}}',
+      failed: '提交失败：{{reason}}',
+      expired: '这张表单已过期，不能再提交',
+      required: '还有必填项没有填写',
+    },
+    filter: { applied: '已按助理的查询条件筛选', clear: '清除' },
+  },
+}
+
+export const chatCardsEnUS: Widen<typeof chatCardsZhCN> = {
+  chatCards: {
+    open: 'Open',
+    verb: { create: 'Created', update: 'Updated', transition: 'Processed' },
+    loading: 'Loading…',
+    unavailable: "You can't see this record right now (no access, or it was deleted)",
+    listTotal: '{{count}} in total',
+    listMore: 'More than {{count}}',
+    listEmpty: 'No matching records',
+    listUnavailable: "You can't see these records right now (no access, or they were deleted)",
+    listRest: '{{count}} more',
+    viewAll: 'View all in the app',
+    chart: {
+      showTable: 'View as table',
+      showChart: 'View as chart',
+      copy: 'Copy data',
+      copied: 'Copied — paste into a spreadsheet',
+      copyFailed: "Couldn't copy. Switch to the table and select it manually",
+      byAssistant: 'Prepared by the assistant',
+      truncated: 'Showing the first 50 groups',
+      category: 'Category',
+      empty: 'No data in this range',
+      unavailable: "You can't see this summary right now (no access)",
+    },
+    form: {
+      submit: 'Submit',
+      decline: 'Skip',
+      submitted: 'Submitted',
+      declined: 'You skipped this form; the assistant will continue with what it has',
+      forAction: 'For: {{title}}',
+      failed: "Couldn't submit: {{reason}}",
+      expired: 'This form has expired and can no longer be submitted',
+      required: 'Some required fields are empty',
+    },
+    filter: { applied: "Filtered by the assistant's query", clear: 'Clear' },
+  },
+}

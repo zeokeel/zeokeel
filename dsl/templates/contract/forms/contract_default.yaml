@@ -1,0 +1,40 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: contract_default
+  title: 合同表单
+spec:
+  object: contract
+  purpose: [create, edit]
+  uischema:
+    type: Categorization
+    elements:
+      - type: Category
+        label: 基本信息
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/type"}
+              - {type: Control, scope: "#/properties/direction"}
+              - {type: Control, scope: "#/properties/counterparty"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/amount"}
+              - {type: Control, scope: "#/properties/department"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/start_date"}
+              - {type: Control, scope: "#/properties/end_date"}
+              - {type: Control, scope: "#/properties/term_days"}
+      - type: Category
+        label: 条款与文本
+        elements:
+          - {type: Control, scope: "#/properties/key_terms"}
+          - {type: Control, scope: "#/properties/draft_files"}
+      - type: Category
+        label: 签署
+        elements:
+          - {type: Control, scope: "#/properties/sign_date"}
+          - {type: Control, scope: "#/properties/signed_file"}
+          - {type: Control, scope: "#/properties/terminate_reason"}

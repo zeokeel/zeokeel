@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contract_board
+  title: 合同看板
+spec:
+  object: contract
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, name, counterparty, amount]
+  filter:
+    field: status
+    op: nin
+    value: [cancelled, terminated]
+  sort:
+    - {field: end_date, dir: asc}
+  actions: [sign, complete]

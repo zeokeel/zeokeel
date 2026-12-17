@@ -1,0 +1,1504 @@
+/* 移动端样式。antd-mobile 使用 CSS 文件（无运行时注入），符合主站 CSP（第 16.2 节）。 */
+:root {
+  --m-bg: var(--adm-color-background-body, #f5f6f8);
+  --m-gap: 12px;
+  --m-error: var(--adm-color-danger, #ff3141);
+}
+html,
+body {
+  margin: 0;
+  /* 明暗跟随主题变量（ADR-147） */
+  background: var(--adm-color-background-body, #f5f6f8);
+  -webkit-text-size-adjust: 100%;
+}
+.m-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.m-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--adm-color-background);
+  border-bottom: 1px solid var(--adm-color-border, #eee);
+  padding-top: env(safe-area-inset-top);
+}
+.m-body {
+  flex: 1;
+  padding-bottom: 88px;
+}
+.m-pad {
+  padding: var(--m-gap);
+}
+.m-row {
+  display: flex;
+  gap: var(--m-gap);
+}
+.m-tabs-layout {
+  min-height: 100vh;
+}
+.m-tabs-content {
+  padding-bottom: 56px;
+}
+.m-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--adm-color-background);
+  border-top: 1px solid var(--adm-color-border, #eee);
+}
+.m-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px var(--m-gap);
+  background: var(--adm-color-background);
+}
+.m-toolbar-search {
+  flex: 1;
+}
+.m-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px var(--m-gap);
+}
+.m-card-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.m-card-fields {
+  margin: 0;
+}
+.m-card-field {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 14px;
+}
+.m-card-field dt {
+  color: var(--adm-color-weak, #666);
+  flex-shrink: 0;
+}
+.m-card-field dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.m-value {
+  color: var(--adm-color-text, #333);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-filter {
+  padding: 16px var(--m-gap);
+}
+.m-filter-field {
+  margin-bottom: 16px;
+}
+.m-filter-title {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.m-filter-actions {
+  display: flex;
+  gap: var(--m-gap);
+}
+.m-form .adm-list-item-description {
+  white-space: pre-wrap;
+}
+.m-error {
+  color: var(--m-error);
+}
+.m-error-summary {
+  /* 吸顶在导航栏下方（NavBar 45px + 1px 边框），长表单滚动时始终可见；错误多时自身滚动 */
+  position: sticky;
+  top: calc(46px + env(safe-area-inset-top));
+  z-index: 5;
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: var(--m-gap);
+  padding: var(--m-gap);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--adm-color-danger) 10%, var(--adm-color-background));
+  color: var(--m-error);
+  font-size: 14px;
+}
+.m-error-summary ul {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+.m-tab-errors {
+  display: inline-block;
+  min-width: 16px;
+  height: 16px;
+  margin-inline-start: 4px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--m-error);
+  color: var(--adm-color-text-light-solid, #fff);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  vertical-align: 2px;
+}
+.m-error-summary a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.m-form [data-field] {
+  scroll-margin-top: 120px;
+  scroll-margin-bottom: 96px;
+}
+.m-trigger {
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--adm-color-text, #333);
+}
+.m-trigger[data-empty] {
+  color: var(--adm-color-light, #999);
+}
+.m-trigger:disabled {
+  color: var(--adm-color-weak, #666);
+}
+.m-readonly {
+  color: var(--adm-color-weak, #666);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-hint {
+  font-size: 12px;
+  color: var(--adm-color-light, #999);
+}
+.m-suffix {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.m-picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px 0 0;
+}
+.m-picker > .adm-search-bar {
+  padding: 0 var(--m-gap) 8px;
+}
+.m-picker-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.m-picker-actions {
+  display: flex;
+  gap: var(--m-gap);
+  padding: 8px var(--m-gap) calc(8px + env(safe-area-inset-bottom));
+}
+.m-picker-actions > * {
+  flex: 1;
+}
+.m-files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.m-file {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.m-file-pick {
+  color: var(--adm-color-primary, #3358d4);
+}
+/* 设备控件（ADR-098） */
+.m-scan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-scan > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.m-scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.m-scanner-video {
+  width: 100%;
+  max-height: 50vh;
+  background: #000;
+  border-radius: 8px;
+}
+.m-location {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.m-file[data-local="true"] > span::after {
+  content: " ⇡";
+  color: var(--adm-color-light, #999);
+}
+.m-pending-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.m-pending-error {
+  font-size: 12px;
+  color: var(--adm-color-danger, #ff3141);
+}
+.m-footer {
+  display: flex;
+  align-items: center;
+  column-gap: var(--m-gap);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  padding: 8px var(--m-gap);
+  background: var(--adm-color-background);
+  border-top: 1px solid var(--adm-color-border, #eee);
+  flex-wrap: wrap;
+}
+.m-footer > .adm-button {
+  flex: 1;
+}
+.m-footer > .adm-safe-area {
+  flex-basis: 100%;
+}
+.m-required-left {
+  flex: none;
+  max-width: 40%;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--adm-color-weak, #666);
+}
+.m-popup-title {
+  padding: 16px var(--m-gap) 8px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+.m-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-gap);
+  padding-bottom: var(--m-gap);
+}
+.m-confirm .adm-list-item-description,
+.m-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-confirm-status {
+  padding: 0 var(--m-gap);
+  color: var(--adm-color-weak, #666);
+}
+.m-confirm > .adm-space {
+  padding: 0 var(--m-gap);
+}
+/* 批量确认卡（第 23.5.7.4 节，ADR-388） */
+.m-batch > div,
+.m-batch > .adm-space {
+  padding: 0 var(--m-gap);
+}
+.m-batch-title {
+  font-weight: 600;
+  font-size: var(--adm-font-size-8, 15px);
+}
+.m-batch-row {
+  display: flex;
+  gap: var(--m-gap);
+}
+.m-batch-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.m-batch-label,
+.m-batch-weak {
+  color: var(--adm-color-weak, #666);
+  flex: none;
+}
+.m-batch-link {
+  border: 0;
+  background: none;
+  color: var(--adm-color-primary);
+  padding: 0 0 0 var(--m-gap);
+  font: inherit;
+  min-height: 32px;
+}
+.m-pre + .m-batch-link {
+  padding-left: 0;
+}
+.m-batch-list {
+  margin: 4px 0;
+  padding-left: 20px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.m-batch-diff {
+  border-left: 3px solid var(--adm-color-border);
+  padding-left: var(--m-gap);
+}
+.m-batch-diff mark {
+  background: color-mix(in srgb, var(--adm-color-warning) 20%, transparent);
+  color: inherit;
+}
+.m-batch-note {
+  font-size: 12px;
+}
+.m-decide {
+  margin: var(--m-gap);
+  padding: var(--m-gap);
+  border-radius: 8px;
+  background: var(--adm-color-background);
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-gap);
+}
+.m-app-tag {
+  margin-right: 6px;
+}
+.m-unread {
+  font-weight: 600;
+}
+.m-notice-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-login {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 15vh 16px 0;
+}
+.m-login-title {
+  margin: 0 0 24px;
+  text-align: center;
+  font-size: 24px;
+}
+/* 产品名下方的主标语（ADR-047）：标题与标语之间收紧，标语与表单之间留白 */
+.m-login-title:has(+ .m-login-tagline) {
+  margin-bottom: 6px;
+}
+.m-login-tagline {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--adm-color-weak, #666);
+}
+.m-conflict {
+  margin: var(--m-gap);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 测试版站点标识（第 12.12.3 节）：顶部色带 + 徽标与应用名 */
+.m-env-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px var(--m-gap);
+  background: var(--zk-color-env-test-bg, #fff7e6);
+  color: var(--zk-color-env-test-text, #b45309);
+  font-size: 13px;
+}
+.m-env-title {
+  font-weight: 500;
+}
+/* —— 移动端不提供的页面（仪表盘）："请在电脑上查看" —— */
+.m-desktop-only {
+  padding: var(--m-gap);
+}
+.m-desktop-only-secondary {
+  display: flex;
+  gap: 8px;
+}
+.m-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 15px;
+}
+.m-link-button-primary {
+  background: var(--adm-color-primary, #3358d4);
+  color: var(--adm-color-text-light-solid, #fff);
+}
+/* —— 看板视图在移动端：按分组字段分段 —— */
+.m-kanban-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.m-kanban-title {
+  font-weight: 600;
+}
+.m-kanban-count {
+  color: var(--adm-color-weak, #697184);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.m-kanban .adm-collapse-panel-content-inner {
+  padding: 0;
+}
+.m-kanban-cards {
+  padding-inline: 0;
+}
+
+/* 底部标签的文字是真实链接（可在新标签页打开），外观与原标题一致 */
+.m-tab-link {
+  color: inherit;
+  text-decoration: none;
+}
+/* 审批链（第 12.6 节）：状态文字取 antd-mobile 的语义色变量 */
+.m-flow-person {
+  padding: 2px 0;
+}
+.m-flow-state {
+  font-size: 12px;
+  color: var(--adm-color-weak, #666);
+}
+.m-flow-approved .m-flow-state {
+  color: var(--adm-color-success);
+}
+.m-flow-rejected .m-flow-state {
+  color: var(--adm-color-danger);
+}
+.m-flow-pending .m-flow-state {
+  color: var(--adm-color-primary);
+}
+.m-flow-returned .m-flow-state {
+  color: var(--adm-color-warning);
+}
+.m-flow-superseded > span:first-child {
+  text-decoration: line-through;
+}
+.m-flow-comment {
+  margin-top: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--adm-color-border);
+  color: var(--adm-color-text-secondary, #666);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-flow-hint {
+  font-size: 12px;
+  color: var(--adm-color-weak, #666);
+}
+.m-flow-lane {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--adm-color-border);
+}
+.m-flow-lane-title {
+  color: var(--adm-color-text-secondary, #666);
+}
+
+/* 树形视图在移动端：逐层列表 + 面包屑（ADR-088） */
+.m-tree-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 8px var(--m-gap);
+  color: var(--adm-color-weak, #697184);
+}
+.m-tree-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.m-tree-up {
+  padding: var(--m-gap);
+  text-align: center;
+}
+
+/* 只供读屏与按标签定位（表单控件的关联 label，a11y） */
+.m-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* 详情的评论区块（ADR-117） */
+.m-comment-body {
+  color: var(--adm-color-text, #333);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.m-mention {
+  color: var(--adm-color-primary);
+}
+.m-comment-meta,
+.m-comment-reply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--adm-color-weak, #999);
+}
+.m-comment-actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+/* 单据转换弹层的明细行（ADR-118） */
+.m-convert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-gap);
+}
+.m-print-frame {
+  width: 100%;
+  height: 55vh;
+  border: 1px solid var(--adm-color-border, #eee);
+  border-radius: 6px;
+  background: var(--adm-color-background);
+}
+.m-text-button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--adm-color-primary);
+}
+/* 底部弹层内的操作栏：随弹层滚动区贴底，不遮住弹层内容 */
+.m-footer.m-popup-footer {
+  position: sticky;
+}
+.m-convert-qty {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--adm-color-border, #ddd);
+  border-radius: 6px;
+}
+/* 检索结果中的命中词（ADR-117） */
+.m-search-hit {
+  background: none;
+  color: var(--adm-color-primary);
+  font-weight: 600;
+}
+
+/* —— "我的" 页（ADR-145）：头像卡片、分组设置、最下方的退出登录 —— */
+.m-me-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: var(--m-gap);
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--adm-color-background);
+}
+.m-me-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--adm-color-wathet);
+  color: var(--adm-color-primary);
+  font-size: 24px;
+  font-weight: 600;
+}
+.m-me-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.m-me-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--adm-color-text);
+  overflow-wrap: anywhere;
+}
+.m-me-sub {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--adm-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.m-me-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.m-me-logout {
+  margin-top: 24px;
+}
+.m-me-logout .adm-list-item-content-main {
+  text-align: center;
+  color: var(--adm-color-danger);
+}
+
+/* 站点状态页（找不到应用、没有权限等）：与 404 同一套线稿插画，略偏上居中（ADR-146） */
+.m-status-page {
+  min-height: 100vh;
+  padding-top: 12vh;
+  box-sizing: border-box;
+}
+/* 看板空分组的简洁占位 */
+.m-kanban-none {
+  padding: 8px var(--m-gap);
+}
+
+/* 个人助理对话（ADR-208） */
+.m-assistant-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 45px);
+}
+.m-assistant-entries {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+.m-bubble {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.m-bubble-mine {
+  align-self: flex-end;
+  margin-left: auto;
+  max-width: 85%;
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: 12px;
+  /* 主色浅底走主题变量：暗色下自动换深色底（fix6 自查发现原变量未定义，暗色下是浅底白字） */
+  background: var(--zk-color-primary-bg-subtle, #eef2fd);
+}
+.m-assistant-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--adm-color-fill-content, #f5f5f5);
+}
+.m-assistant-step-status {
+  color: var(--adm-color-text-secondary);
+}
+/* 文件步骤详情（ADR-314）：改动差异 / 命中文件 */
+.m-file-detail {
+  width: 100%;
+}
+.m-file-detail summary {
+  color: var(--adm-color-primary);
+}
+.m-file-detail ul {
+  margin: 4px 0 0;
+  padding-inline-start: 16px;
+  word-break: break-all;
+}
+.m-file-diff {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-radius: 6px;
+  background: var(--adm-color-background);
+}
+.m-diff-add {
+  color: var(--adm-color-success);
+}
+.m-diff-del {
+  color: var(--adm-color-danger);
+}
+.m-assistant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--adm-color-border);
+  border-radius: 10px;
+  background: var(--adm-color-background);
+}
+.m-assistant-note {
+  font-size: 13px;
+  color: var(--adm-color-weak);
+}
+/* 会话级命令许可（ADR-290）：对话顶部一行，可撤销 */
+.m-assistant-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--adm-color-border);
+  border-radius: 10px;
+  background: var(--adm-color-background);
+  font-size: 13px;
+  color: var(--adm-color-text-secondary);
+}
+/* 通知直达的任务卡片短暂高亮（ADR-247、290） */
+.m-focus-flash {
+  border-radius: 10px;
+  animation: m-focus-flash 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes m-focus-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-color-primary) 35%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-focus-flash {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--adm-color-primary);
+  }
+}
+.m-assistant-effect {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--adm-color-fill-content, #f5f5f5);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.m-assistant-composer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: var(--adm-color-background);
+}
+.m-assistant-error {
+  font-size: 12px;
+  color: var(--adm-color-danger);
+}
+.m-assistant-command {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--adm-color-fill-content, #f5f5f5);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 助理首页（ADR-224）：输入入口与示例 */
+.m-assistant-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-3);
+  padding-top: var(--zk-space-5);
+}
+.m-assistant-hero-title {
+  margin: 0;
+  font-size: var(--zk-font-size-lg);
+  line-height: var(--zk-font-line-height-lg);
+  font-weight: var(--zk-font-weight-semibold);
+  color: var(--zk-color-text);
+}
+.m-assistant-hero-input {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  padding: var(--zk-space-3) var(--zk-space-4);
+  border: 1px solid var(--zk-color-border);
+  border-radius: 16px;
+  background: var(--zk-color-bg-container);
+  color: var(--zk-color-text-tertiary);
+  font: inherit;
+  font-size: var(--zk-font-size-md);
+  text-align: start;
+  box-shadow: var(--zk-shadow-sm);
+}
+.m-assistant-hero-examples {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+}
+.m-assistant-hero-example {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--zk-space-2) var(--zk-space-3);
+  border: 1px solid var(--zk-color-split);
+  border-radius: var(--zk-radius-panel);
+  background: transparent;
+  color: var(--zk-color-text);
+  font: inherit;
+  text-align: start;
+}
+.m-assistant-hero-input:focus-visible,
+.m-assistant-hero-example:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 应用站点 "问助理"（ADR-263）：右下角浮动按钮，有底部标签栏时在其上方 */
+.m-ask-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 19;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 22px;
+  background: var(--adm-color-primary);
+  color: var(--adm-color-white, #fff);
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
+}
+.m-tabs-layout .m-ask-fab {
+  bottom: calc(56px + 16px + env(safe-area-inset-bottom));
+}
+.m-ask-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.m-ask-about {
+  font-size: 13px;
+  color: var(--adm-color-weak);
+}
+.m-assistant-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.m-assistant-composer-row > .adm-text-area {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+}
+/* 胶囊输入框（P13，ADR-352）：回形针在左、圆形发送键在右，整行一个细边框 */
+.m-assistant-composer-row {
+  padding: 0 4px 0 2px;
+  border: 1px solid var(--adm-color-border);
+  border-radius: 22px;
+  background: var(--adm-color-background);
+}
+.m-assistant-composer-row:focus-within {
+  border-color: var(--adm-color-primary);
+}
+.m-send.adm-button {
+  flex: none;
+  align-self: flex-end;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  margin: 4px 0;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (pointer: coarse) {
+  /* 触屏点击目标至少 44×44 */
+  .m-send.adm-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    margin: 0;
+  }
+}
+.m-attach {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--adm-color-text-secondary, var(--adm-color-weak));
+  font-size: 20px;
+}
+.m-attach[disabled] {
+  opacity: 0.5;
+}
+/* 附件卡片（ADR-431）：输入框上方横排可滑动；已发送消息靠右 */
+.m-att-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px 6px;
+}
+.m-att-list {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.m-att-list-end {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.m-att-card {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 168px;
+  max-width: 70vw;
+  padding: 6px 30px 6px 6px;
+  border: 1px solid var(--adm-color-border);
+  border-radius: 10px;
+  background: var(--adm-color-background);
+  color: var(--adm-color-text);
+  text-decoration: none;
+}
+.m-att-sent {
+  padding-right: 10px;
+}
+.m-att-card[data-status="failed"] {
+  border-color: var(--adm-color-danger);
+}
+.m-att-thumb {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--adm-color-fill-content, var(--adm-color-box));
+  color: var(--adm-color-weak);
+  font-size: 18px;
+}
+.m-att-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.m-att-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.m-att-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.m-att-sub {
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+.m-att-card button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-weak);
+  font-size: 18px;
+}
+.m-att-hint {
+  font-size: 12px;
+  color: var(--adm-color-text-secondary, var(--adm-color-weak));
+}
+/* 对话卡片（ADR-275～278）：列表卡片的行 */
+.m-assistant-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--adm-color-border);
+  background: none;
+  color: var(--adm-color-text);
+  font-size: 14px;
+  text-align: left;
+}
+
+/* 步骤折叠与计划卡（ADR-328、330，修 B4）：一行摘要，展开后合并同类；命令为终端样式（明暗主题一致） */
+.m-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.m-steps-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+.m-steps-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--adm-color-border);
+}
+.m-step-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+  padding: 2px 0;
+}
+.m-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+details > summary.m-step-head {
+  list-style: none;
+}
+.m-step-icon {
+  flex: 0 0 14px;
+  text-align: center;
+  color: var(--adm-color-weak);
+}
+.m-steps-running .m-step-icon,
+.m-steps-working {
+  color: var(--adm-color-primary);
+}
+.m-steps-failed {
+  color: var(--adm-color-danger);
+}
+.m-step-row[data-step-state="error"] .m-step-icon,
+.m-step-row[data-step-state="error"] .m-step-state {
+  color: var(--adm-color-danger);
+}
+.m-step-title {
+  color: var(--adm-color-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.m-step-term {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #1e2228;
+  color: #e6e8eb;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.m-step-term-cmd {
+  color: #9ecbff;
+}
+.m-step-term {
+  border: 1px solid var(--adm-color-border);
+}
+.m-step-term-err {
+  color: #ff9b94;
+}
+.m-step-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--adm-color-primary);
+  font: inherit;
+  font-size: 12px;
+  align-self: flex-start;
+}
+.m-plan-card {
+  border: 1px solid var(--adm-color-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--adm-color-background);
+}
+.m-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-plan-progress {
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+.m-plan-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.m-plan-item {
+  display: flex;
+  gap: 6px;
+}
+.m-plan-item[data-item-status="in_progress"] {
+  font-weight: 500;
+}
+.m-plan-item[data-item-status="in_progress"] .m-step-icon {
+  color: var(--adm-color-primary);
+}
+.m-plan-item[data-item-status="done"] {
+  color: var(--adm-color-weak);
+}
+.m-plan-item[data-item-status="done"] .m-step-icon {
+  color: var(--adm-color-success);
+}
+
+/* 流式呈现（第 21.3.4.2 节，ADR-323～325，r6stream）：光标、思考过程、思考态、回到底部、停止 */
+.m-stream-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@keyframes m-stream-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+.m-stream-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--adm-color-primary);
+  animation: m-stream-blink 1s steps(1, end) infinite;
+}
+.m-stream-thinking > summary {
+  font-size: 13px;
+  color: var(--adm-color-weak);
+  cursor: pointer;
+}
+.m-stream-thinking-body {
+  margin-top: 4px;
+  padding-left: 10px;
+  border-left: 2px solid var(--adm-color-border);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--adm-color-weak);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
+@keyframes m-stream-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.m-stream-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.m-stream-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--adm-color-primary);
+  animation: m-stream-pulse 1.2s ease-in-out infinite;
+}
+.m-stream-jump-anchor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -44px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.m-stream-jump {
+  pointer-events: auto;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--adm-color-border);
+  border-radius: 16px;
+  background: var(--adm-color-background);
+  color: var(--adm-color-text);
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
+.m-stream-jump[data-new="true"] {
+  color: var(--adm-color-primary);
+  border-color: var(--adm-color-primary);
+}
+.m-stream-stop {
+  align-self: center;
+  border-radius: 16px;
+}
+.m-stream-stop-square {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: currentColor;
+  vertical-align: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-stream-caret,
+  .m-stream-dot {
+    animation: none;
+  }
+}
+
+/* 输入框引用（ADR-346）：@ / # 按钮与已选标签 */
+.m-weak {
+  color: var(--adm-color-weak);
+  font-size: 13px;
+}
+.m-ref-buttons {
+  display: inline-flex;
+  align-self: flex-end;
+  flex: none;
+}
+.m-ref-btn {
+  width: 30px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-weak);
+  font-size: 18px;
+  font-weight: 600;
+}
+.m-ref-btn:active {
+  color: var(--adm-color-primary);
+}
+.m-ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px 6px;
+}
+.m-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 70vw;
+  height: 28px;
+  padding: 0 2px 0 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--adm-color-primary) 12%, var(--adm-color-background));
+  color: var(--adm-color-text);
+  font-size: 13px;
+}
+.m-ref-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-ref-chip button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--adm-color-weak);
+  font-size: 16px;
+}
+
+/* 回答操作栏（ADR-331）：紧贴回答下方，触屏常显 */
+.m-message-actions {
+  margin-top: 2px;
+}
+.m-message-actions .zk-msg-btn {
+  min-width: 36px;
+  height: 36px;
+}
+
+/* "连接器" 页微信绑定状态（ADR-351、424）：已绑定带绿点，需重新绑定为警示色，未开启为浅灰 */
+.m-wechat-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--adm-font-size-6);
+  color: var(--adm-color-weak);
+}
+.m-wechat-status[data-status="off"] {
+  color: var(--adm-color-light);
+}
+.m-wechat-status[data-status="expired"] {
+  color: var(--adm-color-warning);
+}
+.m-wechat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--adm-color-success);
+}
+
+/* 处理过程一行（第 21.3.4.6 节，ADR-367）：思考片段一行计时、原文点开才显示；中间说明弱化 */
+.m-process .m-steps-summary {
+  font-size: 13px;
+  max-width: 100%;
+  text-align: left;
+}
+.m-process-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-process-meta {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--adm-color-weak);
+}
+.m-process-thinking {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+.m-process-thinking-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+.m-process-thinking-note {
+  font-size: 11px;
+  font-style: italic;
+  opacity: 0.85;
+}
+.m-process-thinking .m-stream-thinking-body {
+  font-size: 12px;
+}
+.m-process-text {
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+
+/* 背景与玻璃（第 12.10.7 节，ADR-439）：手机上背景之上整屏叠一层页面底色（不透明度按文字对比度计算）；
+   顶栏、底部标签栏与弹层为玻璃（模糊半径比桌面小），列表与表单仍是实底 */
+.m-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.m-backdrop-img,
+.m-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+}
+.m-backdrop-scrim {
+  background: var(--adm-color-background-body);
+}
+html[data-zk-bg="image"] body,
+html[data-zk-bg="image"] .m-tabs-layout,
+html[data-zk-bg="image"] .m-page {
+  background: transparent;
+}
+html[data-zk-glass="on"] .m-navbar,
+html[data-zk-glass="on"] .m-tabbar {
+  background: color-mix(in srgb, var(--adm-color-background) var(--zk-glass-menu), transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+}
+html[data-zk-glass="on"] .adm-popup-body,
+html[data-zk-glass="on"] .adm-center-popup-body {
+  background: color-mix(in srgb, var(--adm-color-background) var(--zk-glass-panel), transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+}
+
+/* 手机上的点击目标 ≥ 44×44（WCAG 2.5.5；第八轮审计：全部已读、记一件事、删除 / 编辑、新对话、去授权、处理过程等只有 23–27px 高） */
+.adm-button {
+  min-height: 44px;
+}
+.m-batch-link,
+.m-text-button,
+.m-link-button,
+.m-step-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.m-message-actions .zk-msg-btn {
+  min-width: 44px;
+  height: 44px;
+}

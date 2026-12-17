@@ -1,0 +1,11 @@
+# 付款记录示例
+- {_id: "pay1", claim: "@claim1", amount: "2000.00", paid_on: "$today-3", method: "bank", bank_ref: "TRX202612010000", remark: "财务按审批结果付款"}
+- {_id: "pay2", claim: "@claim2", amount: "2154.00", paid_on: "$today-2", method: "bank", bank_ref: "TRX202612027919", remark: "财务按审批结果付款"}
+- {_id: "pay3", claim: "@claim3", amount: "16448.00", paid_on: "$today-2", method: "bank", bank_ref: "TRX202612035838", remark: "财务按审批结果付款"}
+- {_id: "pay4", claim: "@claim4", amount: "8450.00", paid_on: "$today-1", method: "bank", bank_ref: "TRX202612043757", remark: "财务按审批结果付款"}
+- {_id: "pay5", claim: "@claim5", amount: "4838.00", paid_on: "$today-1", method: "bank", bank_ref: "TRX202612051676", remark: "财务按审批结果付款"}
+- {_id: "pay6", claim: "@claim6", amount: "408.00", paid_on: "$today", method: "cash", remark: "财务按审批结果付款"}
+- {_id: "pay7", claim: "@claim7", amount: "403.00", paid_on: "$today", method: "bank", bank_ref: "TRX202612077514", remark: "财务按审批结果付款"}
+- {_id: "pay8", claim: "@claim8", amount: "962.00", paid_on: "$today", method: "offset", remark: "财务按审批结果付款"}
+- {_id: "pay9", claim: "@claim9", amount: "7000.00", paid_on: "$today", method: "bank", bank_ref: "TRX202612093352", remark: "财务按审批结果付款"}
+- {_id: "pay10", claim: "@claim10", amount: "2146.00", paid_on: "$today", method: "bank", bank_ref: "TRX202612101271", remark: "财务按审批结果付款"}

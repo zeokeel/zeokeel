@@ -1,0 +1,70 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: return_asset
+  title: 归还后更新资产状态
+  description: 领用单归还后，完好的资产转为闲置；损坏的资产直接送修并通知资产管理员登记维修
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: return-asset
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: asset/asset_assignment
+          data:
+            transition: return_asset
+  do:
+    - loadAsset:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.get
+          args:
+            id: ${ event.data.record.asset }
+        export:
+          as: '${ {"asset": output} }'
+    - route:
+        switch:
+          - notInUse:
+              when: ${ context.asset.status != "in_use" }
+              then: end
+          - damaged:
+              when: ${ has(event.data.record.return_condition) && event.data.record.return_condition == "damaged" }
+              then: sendRepair
+          - good:
+              then: checkIn
+    - checkIn:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.check_in
+          args:
+            id: ${ context.asset.id }
+            row_version: ${ context.asset.row_version }
+            comment: ${ "领用单 " + event.data.record.code + " 归还" }
+        then: end
+    - sendRepair:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.send_repair
+          args:
+            id: ${ context.asset.id }
+            row_version: ${ context.asset.row_version }
+            comment: ${ "领用单 " + event.data.record.code + " 归还时损坏" }
+    - notifyAdmin:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: asset/asset_admin
+            title: ${ "归还损坏，已送修：" + context.asset.code + " " + context.asset.name }
+            body: 请登记维修记录
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: asset
+              id: ${ context.asset.id }

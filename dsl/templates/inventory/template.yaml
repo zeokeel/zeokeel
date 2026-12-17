@@ -1,0 +1,23 @@
+name: inventory
+title: 库存管理
+summary: 物品、仓库与出入库单，领用审批，库存自动汇总与低库存提醒
+description: |
+  适合中小企业的仓库、行政库房或门店管理物料、办公用品与成品库存。
+  包含：物品台账（累计入库、累计出库自动汇总，当前库存与库存金额公式，安全库存与低库存标记）；仓库；
+  入库单与明细（确认后逐行过账并锁定）；出库单与明细（领用出库需部门负责人审批，1 万元以上另经仓库主管审批，仓管员确认后过账）。
+  自动化：出库过账后低于安全库存即提醒仓库主管与仓管员；每天早上汇总低库存物品；审批结果通知。
+  角色：仓管员维护物品与入库、确认出库；领用人只看自己的出库单且看不到单价；仓库主管管理全部并导出报表。
+  调整建议：物品分类与单位枚举可按实际修改；审批金额阈值在出库审批中调整。
+  金额阈值（模板默认值，可在流程中修改）：出库金额 ≥ 1 万元加仓库主管审批（「出库审批」的步骤条件）。
+category: procurement
+industries: [general, manufacturing, retail]
+departments: [仓储部, 行政部]
+tags: [库存, 仓库, 入库, 出库, 领用, 审批]
+icon: database
+color: '#B54708'
+complexity: standard
+screenshots:
+  - {file: stock.png, caption: 库存台账, page: views/item_table}
+  - {file: stock_out.png, caption: 出库进度看板, page: views/stock_out_board}
+  - {file: dashboard.png, caption: 出库趋势仪表盘, page: views/stock_out_stats}
+samples: true

@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: employee
+  title: 员工
+  titles:
+    en-US: Employee
+  description: 全体员工：填写并查看自己的报销单与费用明细；报销单在草稿或已驳回时可以修改；看不到付款流水号
+spec:
+  permissions:
+    - objects: [expense_claim]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+    - objects: [expense_claim]
+      actions: [update, delete, submit]
+      rows:
+        - scope: owner
+      when: "self.status in ['draft', 'rejected']"
+      fields:
+        readOnly: [paid_on]
+    - objects: [expense_category]
+      actions: [read]
+      rows:
+        - filter: "self.active == true"
+    - objects: [payment]
+      actions: [read]
+      rows:
+        - scope: owner
+      fields:
+        deny: [bank_ref]

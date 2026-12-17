@@ -1,0 +1,68 @@
+# CEL 一致性用例的共享夹具（规格第 17.1 节、第 5.15 节、第 8.6 节）。
+# Go（test/conformance/cel_test.go）与 JS（web/packages/cel）两端读取同一份数据。
+# 用例文件格式见 case.schema.json。
+defaults:
+  tz: Asia/Shanghai
+  now: "2026-12-09T17:30:00Z"        # 上海时间 2026-12-10 01:30
+  env: condition
+  object: deal
+  user:
+    id: "00000000-0000-0000-0000-0000000000a1"
+    roles: [sales]
+    departments: ["00000000-0000-0000-0000-0000000000d1"]
+    primaryDepartment: "00000000-0000-0000-0000-0000000000d1"
+
+# 对象结构：字段名 → 逻辑类型（第 5.5.4 节）与可选上界。系统列（第 4.7 节）自动加入。
+objects:
+  deal:
+    name: {type: text, maxLength: 100}
+    amount: {type: money}
+    qty: {type: integer}
+    rate: {type: percent}
+    ok: {type: boolean}
+    stage: {type: enum, maxLength: 20}
+    tags: {type: multienum, maxItems: 20}
+    members: {type: multiuser, maxItems: 20}
+    close_date: {type: date}
+    dt: {type: datetime}
+    at: {type: time}
+    dept: {type: department}
+    customer: {type: ref}
+    email: {type: email, maxLength: 100}
+    meta: {type: json}
+  # 其余逻辑类型；部分字段故意不声明 maxLength / maxItems，用于成本估算用例（第 5.15.3 节）
+  item:
+    title: {type: text}                       # 未声明 maxLength：按 4096 估算
+    notes: {type: longtext, maxLength: 2000}
+    body: {type: richtext}
+    price: {type: decimal}
+    phone: {type: phone, maxLength: 30}
+    site: {type: url, maxLength: 200}
+    code: {type: autonumber, maxLength: 20}
+    assignee: {type: user}
+    attachment: {type: file}
+    related: {type: multiref, maxItems: 50}
+    files: {type: multifile}                  # 未声明 maxItems：按 1000 估算
+    labels: {type: multienum}                 # 未声明 maxItems
+    contact: {type: email, maxLength: 100}
+    due: {type: date}
+    level: {type: integer}
+
+# 组织关系（isSubordinateOf / inDepartment）：
+#   a1 ← a2 ← a3（a2 的上级是 a1，a3 的上级是 a2），a4 无上级
+#   d1 ⊃ d2 ⊃ d3，d4 独立
+#   a2 ∈ d2，a3 ∈ d3，a4 ∈ d4，a1 ∈ d1
+org:
+  managers:
+    "00000000-0000-0000-0000-0000000000a2": "00000000-0000-0000-0000-0000000000a1"
+    "00000000-0000-0000-0000-0000000000a3": "00000000-0000-0000-0000-0000000000a2"
+  departments:
+    "00000000-0000-0000-0000-0000000000d1": ""
+    "00000000-0000-0000-0000-0000000000d2": "00000000-0000-0000-0000-0000000000d1"
+    "00000000-0000-0000-0000-0000000000d3": "00000000-0000-0000-0000-0000000000d2"
+    "00000000-0000-0000-0000-0000000000d4": ""
+  members:
+    "00000000-0000-0000-0000-0000000000a1": ["00000000-0000-0000-0000-0000000000d1"]
+    "00000000-0000-0000-0000-0000000000a2": ["00000000-0000-0000-0000-0000000000d2"]
+    "00000000-0000-0000-0000-0000000000a3": ["00000000-0000-0000-0000-0000000000d3"]
+    "00000000-0000-0000-0000-0000000000a4": ["00000000-0000-0000-0000-0000000000d4"]

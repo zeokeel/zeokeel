@@ -1,0 +1,34 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 新建对象 customer（表 customer，12 列）
+
+步骤：
+  [expand（与旧运行时兼容的扩展），事务 1]
+    #1 create_table customer
+      CREATE TABLE "app_crm"."customer" (
+        "id" uuid NOT NULL DEFAULT uuidv7(),
+        "created_at" timestamptz NOT NULL,
+        "created_by" uuid NOT NULL,
+        "updated_at" timestamptz NOT NULL,
+        "updated_by" uuid NOT NULL,
+        "owner_id" uuid,
+        "row_version" bigint NOT NULL DEFAULT 1,
+        "deleted_at" timestamptz,
+        "deleted_by" uuid,
+        "_calc_rev" integer NOT NULL DEFAULT 0,
+        "name" text,
+        "level" text,
+        CONSTRAINT "pk_t9q2w7e401" PRIMARY KEY ("id")
+      )
+      CREATE INDEX "ix_t9q2w7e401_sys_owner" ON "app_crm"."customer" ("owner_id")
+      CREATE INDEX "ix_t9q2w7e401_sys_upd" ON "app_crm"."customer" ("updated_at" DESC)
+      CREATE INDEX "ix_t9q2w7e401_sys_crt" ON "app_crm"."customer" ("created_at" DESC)
+      ALTER TABLE "app_crm"."customer" ENABLE ROW LEVEL SECURITY
+      ALTER TABLE "app_crm"."customer" FORCE ROW LEVEL SECURITY
+      CREATE POLICY "rls_t9q2w7e401" ON "app_crm"."customer" AS PERMISSIVE FOR ALL TO "zeokeel_app_crm_rw"
+        USING (true)
+        WITH CHECK (true)
+  [switch（切换并发布），事务 2]
+    #2 publish：写入物理快照、发布 DSL 版本、通知各实例

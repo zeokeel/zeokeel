@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_detail
+  title: 工单详情
+spec:
+  object: ticket
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 问题
+        fields: [code, title, category, priority, owner_id, location, contact_phone, description]
+      - type: fields
+        title: 处理
+        fields: [status, assignee, support_group, sla_hours, response_due, due_at, resolve_sla, resolution, kb_article, spent_minutes]
+      - type: related
+        title: 处理记录
+        relation: activities
+      - type: fields
+        title: 评价
+        fields: [satisfaction, feedback]
+      - type: files
+      - type: history
+  actions: [dispatch, start, resolve, confirm, reopen]

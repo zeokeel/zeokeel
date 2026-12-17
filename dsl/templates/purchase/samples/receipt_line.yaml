@@ -1,0 +1,23 @@
+# 验收明细示例（按订单明细带出）
+- {_id: "rcl1", receipt: "@gr1", order_line: "@ol1", item_name: "A4 复印纸", quantity: 80, unit_price: "22.50"}
+- {_id: "rcl2", receipt: "@gr1", order_line: "@ol2", item_name: "中性笔", quantity: 50, unit_price: "18.00"}
+- {_id: "rcl3", receipt: "@gr1", order_line: "@ol3", item_name: "文件夹", quantity: 100, unit_price: "6.80"}
+- {_id: "rcl4", receipt: "@gr2", order_line: "@ol4", item_name: "笔记本电脑", quantity: 8, unit_price: "7299.00"}
+- {_id: "rcl5", receipt: "@gr2", order_line: "@ol5", item_name: "扩展坞", quantity: 8, unit_price: "399.00"}
+- {_id: "rcl6", receipt: "@gr3", order_line: "@ol6", item_name: "冷轧钢板", quantity: 10000, unit_price: "5.60"}
+- {_id: "rcl7", receipt: "@gr3", order_line: "@ol7", item_name: "镀锌钢管", quantity: 400, unit_price: "18.50"}
+- {_id: "rcl8", receipt: "@gr4", order_line: "@ol6", item_name: "冷轧钢板", quantity: 10000, unit_price: "5.60"}
+- {_id: "rcl9", receipt: "@gr4", order_line: "@ol7", item_name: "镀锌钢管", quantity: 400, unit_price: "18.50"}
+- {_id: "rcl10", receipt: "@gr5", order_line: "@ol8", item_name: "瓦楞纸箱", quantity: 2000, unit_price: "3.20"}
+- {_id: "rcl11", receipt: "@gr5", order_line: "@ol9", item_name: "缠绕膜", quantity: 50, unit_price: "32.00"}
+- {_id: "rcl12", receipt: "@gr6", order_line: "@ol10", item_name: "整车物流服务", quantity: 6, unit_price: "3500.00"}
+- {_id: "rcl13", receipt: "@gr7", order_line: "@ol10", item_name: "整车物流服务", quantity: 6, unit_price: "3500.00"}
+- {_id: "rcl14", receipt: "@gr8", order_line: "@ol11", item_name: "财务系统实施", quantity: 1, unit_price: "168000.00"}
+- {_id: "rcl15", receipt: "@gr8", order_line: "@ol12", item_name: "数据迁移服务", quantity: 1, unit_price: "22000.00"}
+- {_id: "rcl16", receipt: "@gr9", order_line: "@ol14", item_name: "会议显示屏", quantity: 2, unit_price: "11800.00"}
+- {_id: "rcl17", receipt: "@gr9", order_line: "@ol15", item_name: "无线投屏器", quantity: 2, unit_price: "680.00"}
+- {_id: "rcl18", receipt: "@gr11", order_line: "@ol16", item_name: "铝型材样品", quantity: 50, unit_price: "42.00"}
+- {_id: "rcl19", receipt: "@gr11", order_line: "@ol17", item_name: "表面处理", quantity: 1, unit_price: "1200.00"}
+- {_id: "rcl20", receipt: "@gr12", order_line: "@ol18", item_name: "便利贴", quantity: 40, unit_price: "4.50"}
+- {_id: "rcl21", receipt: "@gr12", order_line: "@ol19", item_name: "订书机", quantity: 10, unit_price: "25.00"}
+- {_id: "rcl22", receipt: "@gr12", order_line: "@ol20", item_name: "白板笔", quantity: 30, unit_price: "16.00"}

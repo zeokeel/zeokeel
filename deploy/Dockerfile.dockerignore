@@ -1,0 +1,21 @@
+# deploy/Dockerfile 的构建上下文排除项（BuildKit 读取与 Dockerfile 同名的 .dockerignore）
+.git
+.github
+**/node_modules
+**/.turbo
+internal/web/dist
+internal/brand/branddata.gen.go
+web/packages/brand/src/brand.gen.json
+browser-extension/icons
+web/**/dist
+bin
+dist
+build
+zeokeel
+*.test
+*.out
+coverage.*
+.env
+*.local.yaml
+deploy/compose/secrets
+deploy/compose/.env

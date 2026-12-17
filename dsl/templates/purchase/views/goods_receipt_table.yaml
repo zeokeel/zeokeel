@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: goods_receipt_table
+  title: 到货验收记录
+spec:
+  object: goods_receipt
+  type: table
+  table:
+    columns: [code, purchase_order, received_on, amount, result, inspector, delivery_no]
+    quickFilters: [result]
+  sort:
+    - {field: received_on, dir: desc}

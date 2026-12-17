@@ -1,0 +1,31 @@
+# 飞书连接器（第 23.5.1、23.5.2 节）。version 由 build-connectors.sh 按 sources.lock 写入。
+name: lark
+title: 飞书
+version: 0.0.0-placeholder
+license: MIT
+vendor: 飞书（Lark Technologies，lark-cli）
+description: 查看和处理你在飞书里的消息、邮件、日程、审批、文档和任务
+identity:
+  modes: [org, personal]
+  default: org
+enterprise_app: feishu
+# 企业凭据（方式 A）：LARKSUITE_CLI_APP_ID / _APP_SECRET，_DEFAULT_AS=bot；
+# 个人授权（方式 B）：同时注入 _DEFAULT_AS=user 与 HOME（员工工作区专用目录，lark-cli 的登录状态与刷新令牌放在这里）。
+env: [LARKSUITE_CLI_APP_ID, LARKSUITE_CLI_APP_SECRET, LARKSUITE_CLI_DEFAULT_AS, HOME]
+domains: [open.feishu.cn, accounts.feishu.cn]
+bin: lark-cli
+abilities:
+  - {name: 查看消息和群聊, kind: read}
+  - {name: 查看邮件, kind: read}
+  - {name: 查看日程和空闲时间, kind: read}
+  - {name: 查看审批, kind: read}
+  - {name: 查看文档和云盘, kind: read}
+  - {name: 查看任务, kind: read}
+  - {name: 查通讯录, kind: read}
+  - {name: 存邮件草稿, kind: self_write}
+  - {name: 改我的日程、回复日程邀请, kind: self_write}
+  - {name: 编辑我的文档和任务, kind: self_write}
+  - {name: 发消息, kind: outbound}
+  - {name: 发邮件, kind: outbound}
+  - {name: 约会议、邀请参会人, kind: outbound}
+  - {name: 发起和处理审批, kind: outbound}

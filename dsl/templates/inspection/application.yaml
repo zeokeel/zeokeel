@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: inspection
+  title: 质量巡检与整改
+  titles:
+    en-US: Quality Inspection
+  description: 按巡检计划自动生成每日 / 每周巡检任务，巡检员逐项填写检查结果；不合格项自动生成整改单，整改人整改后提交复核，质量主管审批关闭
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: safety
+  branding:
+    title: 质量巡检
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNEI2NDc4IiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMTAiIHk9IjgiIHdpZHRoPSIyOCIgaGVpZ2h0PSIzNSIgcng9IjMiLz48cGF0aCBkPSJNMTkgOFY1aDEwdjNNMTcgMjFsMyAzIDYtNk0xNyAzM2wzIDMgNi02TTMwIDIyaDNNMzAgMzRoMyIvPjwvc3ZnPg==
+    primaryColor: '#4B6478'
+    navLayout: top
+    home: inspection_task_calendar
+    density: comfortable
+    footer: 由质量部维护；不合格项须按期整改
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

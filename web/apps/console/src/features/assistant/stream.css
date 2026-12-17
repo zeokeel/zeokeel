@@ -1,0 +1,183 @@
+/* 流式呈现（第 21.3.4.2 节，ADR-323～325）：光标、思考过程、已停止、思考态、回到底部、停止按钮 */
+
+@keyframes zk-stream-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+.zk-stream-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-inline-start: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--zk-color-primary);
+  animation: zk-stream-blink 1s steps(1, end) infinite;
+}
+
+.zk-stream-thinking {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.zk-stream-thinking-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 8px 2px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+  cursor: pointer;
+  border-radius: 6px;
+}
+.zk-stream-thinking-toggle:hover {
+  color: var(--zk-color-text);
+}
+.zk-stream-thinking-toggle:focus-visible {
+  outline: 2px solid var(--zk-color-primary);
+  outline-offset: 2px;
+}
+.zk-stream-thinking-chevron {
+  font-size: var(--zk-font-size-xs);
+  transition: transform 0.15s ease;
+}
+.zk-stream-thinking-toggle[aria-expanded="true"] .zk-stream-thinking-chevron {
+  transform: rotate(90deg);
+}
+.zk-stream-thinking-body {
+  padding: 2px 0 2px 12px;
+  border-inline-start: 2px solid var(--zk-color-split);
+  font-size: var(--zk-font-size-xs);
+  line-height: 1.6;
+  color: var(--zk-color-text-tertiary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.zk-stream-thinking-body[data-running="true"] {
+  max-height: 7.2em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.6em);
+  mask-image: linear-gradient(to bottom, transparent, #000 1.6em);
+}
+.zk-stream-thinking-note {
+  display: block;
+  margin-top: 4px;
+  font-style: italic;
+}
+
+.zk-stream-stopped {
+  align-self: flex-start;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+
+.zk-stream-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+}
+@keyframes zk-stream-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.zk-stream-status-text {
+  background: linear-gradient(
+    90deg,
+    var(--zk-color-text-secondary) 40%,
+    var(--zk-color-text-quaternary, var(--zk-color-text-tertiary)) 50%,
+    var(--zk-color-text-secondary) 60%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: zk-stream-shimmer 2s linear infinite;
+}
+
+.zk-stream-jump-anchor {
+  position: sticky;
+  bottom: 12px;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+}
+.zk-stream-jump {
+  pointer-events: auto;
+  transform: translateY(-100%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--zk-color-border);
+  border-radius: 16px;
+  background: var(--zk-color-bg-elevated, var(--zk-color-bg-container));
+  color: var(--zk-color-text);
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+  cursor: pointer;
+}
+.zk-stream-jump[data-new="true"] {
+  color: var(--zk-color-primary);
+  border-color: var(--zk-color-primary);
+}
+.zk-stream-jump:focus-visible {
+  outline: 2px solid var(--zk-color-primary);
+  outline-offset: 2px;
+}
+
+.zk-stream-keyhint {
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zk-stream-caret,
+  .zk-stream-status-text {
+    animation: none;
+  }
+  .zk-stream-status-text {
+    color: var(--zk-color-text-secondary);
+    background: none;
+  }
+}
+
+/* 发送键：无内容时浅底加深色图标（可辨认但不可点，修 P15）；停止键：主色实心方块 */
+.ant-btn.zk-stream-send[data-empty="true"]:disabled {
+  background: var(--zk-color-fill-active);
+  border-color: transparent;
+  color: var(--zk-color-text-secondary);
+}
+.zk-stream-stop-square {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}

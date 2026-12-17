@@ -1,0 +1,30 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: maintenance_default
+  title: 维修记录表单
+spec:
+  object: maintenance
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/asset"}
+      - {type: Control, scope: "#/properties/fault"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/kind"}
+          - {type: Control, scope: "#/properties/repair_date"}
+          - {type: Control, scope: "#/properties/vendor"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/in_warranty"}
+          - type: Control
+            scope: "#/properties/cost"
+            rule:
+              effect: SHOW
+              condition:
+                scope: "#/properties/in_warranty"
+                schema: {const: false}
+                failWhenUndefined: true
+      - {type: Control, scope: "#/properties/result"}

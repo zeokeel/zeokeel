@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "PublicFormAntiSpam": {
+      "properties": {
+        "proofOfWork": {
+          "type": "integer",
+          "maximum": 22,
+          "minimum": 0,
+          "description": "浏览器工作量证明难度（位），默认 16，0 关闭"
+        },
+        "honeypot": {
+          "type": "boolean",
+          "description": "蜜罐字段，默认 true"
+        },
+        "minSeconds": {
+          "type": "integer",
+          "maximum": 600,
+          "minimum": 0,
+          "description": "最短填写时间（秒），默认 3"
+        },
+        "perIpPerHour": {
+          "type": "integer",
+          "maximum": 10000,
+          "minimum": 1,
+          "description": "每个 IP 每小时最多提交次数，默认 10"
+        },
+        "perDay": {
+          "type": "integer",
+          "maximum": 1000000,
+          "minimum": 1,
+          "description": "每天最多提交总数，默认 500"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PublicFormIdentity": {
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "email"
+          ],
+          "description": "none：匿名；email：需要邮箱验证码"
+        },
+        "emailField": {
+          "type": "string",
+          "description": "mode = email 时保存邮箱的字段（email 类型，须在 fields 中）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "mode"
+      ]
+    },
+    "PublicFormSpec": {
+      "properties": {
+        "object": {
+          "type": "string",
+          "description": "提交后创建记录的对象"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 50,
+          "minItems": 1,
+          "description": "外部人员可填写的字段"
+        },
+        "form": {
+          "type": "string",
+          "description": "布局：同一对象、purpose 含 create 的 Form"
+        },
+        "defaults": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "字段 → CEL 默认值（变量 request）"
+        },
+        "identity": {
+          "$ref": "#/$defs/PublicFormIdentity"
+        },
+        "runAs": {
+          "type": "string",
+          "description": "创建记录的身份：system（默认）或服务账号的用户名"
+        },
+        "antiSpam": {
+          "$ref": "#/$defs/PublicFormAntiSpam"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "是否接受提交，默认 true"
+        },
+        "until": {
+          "type": "string",
+          "format": "date",
+          "description": "截止日期（含当天，应用时区）"
+        },
+        "intro": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "表单上方的说明"
+        },
+        "success": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "提交成功的提示，可用 {字段名} 引用新记录的值"
+        },
+        "submitLabel": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "提交按钮文字，默认 提交"
+        },
+        "status": {
+          "$ref": "#/$defs/PublicFormStatusSpec",
+          "description": "提交后可凭链接查看进度"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "fields"
+      ]
+    },
+    "PublicFormStatusSpec": {
+      "properties": {
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 20,
+          "minItems": 1,
+          "description": "进度页显示的字段"
+        },
+        "days": {
+          "type": "integer",
+          "maximum": 730,
+          "minimum": 1,
+          "description": "进度链接有效天数，默认 180"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "fields"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "PublicForm"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/PublicFormSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "PublicForm（paas.example.com DSL）"
+}

@@ -1,0 +1,11 @@
+language js
+
+// 禁止通过 window.fetch / globalThis.fetch / self.fetch 绕过 noRestrictedGlobals（规格第 2.6 节）。
+`$obj.fetch` where {
+  $obj <: or {
+    `window`,
+    `globalThis`,
+    `self`
+  },
+  register_diagnostic(span=$obj, message="前端只能通过 @zeokeel/api-client 调用后端（规格第 2.6 节）", severity="error")
+}

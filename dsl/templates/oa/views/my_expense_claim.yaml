@@ -1,0 +1,17 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: my_expense_claim
+  title: 我的报销
+spec:
+  object: expense_claim
+  type: table
+  table:
+    columns: [code, title, expense_type, amount, status]
+  filter:
+    field: owner_id
+    op: eq
+    value: $me
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [submit, cancel]

@@ -1,0 +1,121 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: visit_request
+  title: 自助预约
+  titles:
+    en-US: Visit Request
+  description: 访客通过公开预约页自行提交的来访申请。前台核对后联系被访人，确认则登记为正式预约，否则婉拒；处理结果访客可凭进度链接查看
+spec:
+  titleField: code
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, company, host_name]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, phone, host_name, expected_at, purpose]
+    properties:
+      code:
+        type: string
+        title: 申请号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: ZY-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      name:
+        type: string
+        title: 访客姓名
+        minLength: 1
+        maxLength: 50
+      phone:
+        type: string
+        title: 手机号
+        maxLength: 11
+        x-zeokeel-type: phone
+        x-zeokeel-sensitive: true
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        description: 用于接收处理进度
+        maxLength: 254
+      company:
+        type: string
+        title: 单位
+        maxLength: 200
+      host_name:
+        type: string
+        title: 被访人
+        description: 访客填写的被访人姓名与部门
+        minLength: 1
+        maxLength: 100
+      expected_at:
+        type: string
+        format: date-time
+        title: 预计到达
+      purpose:
+        type: string
+        title: 来访事由
+        oneOf:
+          - {const: business, title: 商务洽谈}
+          - {const: interview, title: 面试}
+          - {const: delivery, title: 送货}
+          - {const: maintenance, title: 维修服务}
+          - {const: audit, title: 审核检查}
+          - {const: other, title: 其他}
+      people:
+        type: integer
+        title: 来访人数
+        minimum: 1
+        maximum: 50
+        default: 1
+      vehicle_plate:
+        type: string
+        title: 车牌号
+        maxLength: 10
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+      status:
+        type: string
+        title: 处理状态
+        oneOf:
+          - {const: pending, title: 待处理}
+          - {const: accepted, title: 已接受}
+          - {const: declined, title: 已婉拒}
+      reply:
+        type: string
+        title: 回复访客
+        description: 访客在进度页看到的说明，例如接待地点或婉拒原因
+        maxLength: 500
+      visit:
+        type: string
+        format: uuid
+        title: 正式预约
+        x-zeokeel-ref:
+          object: visit
+          onDelete: setNull
+  stateMachine:
+    field: status
+    initial: pending
+    transitions:
+      - name: accept
+        title: 接受
+        from: [pending]
+        to: accepted
+        requiredFields: [visit]
+        roles: [reception]
+      - name: decline
+        title: 婉拒
+        from: [pending]
+        to: declined
+        requiredFields: [reply]
+        roles: [reception]
+  indexes:
+    - fields: [status, expected_at]
+  mcp:
+    descriptions:
+      accept: 接受访客的自助预约；需要先登记正式预约并填入 visit
+      decline: 婉拒访客的自助预约；需要填写回复 reply

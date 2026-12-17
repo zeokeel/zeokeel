@@ -1,0 +1,41 @@
+{
+  "name": "@zeokeel/designer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/messages.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zeokeel/cel": "workspace:*",
+    "@zeokeel/dsl-editor": "workspace:*",
+    "@zeokeel/i18n": "workspace:*",
+    "@zeokeel/renderer": "workspace:*",
+    "@zeokeel/schema-types": "workspace:*",
+    "@zeokeel/ui": "workspace:*",
+    "@ant-design/icons": "6.3.4",
+    "@marcbachmann/cel-js": "8.0.0",
+    "@xyflow/react": "13.0.3",
+    "antd": "6.7.3",
+    "yaml": "2.9.1"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

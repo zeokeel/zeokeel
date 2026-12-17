@@ -1,0 +1,14 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6F5F3"/><stop offset="1" stop-color="#EEF0F4"/></linearGradient>
+<radialGradient id="a" cx="340" cy="260" r="720" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D4DCEC" stop-opacity=".95"/><stop offset="1" stop-color="#D4DCEC" stop-opacity="0"/></radialGradient>
+<radialGradient id="c" cx="1320" cy="180" r="620" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E2DCE9" stop-opacity=".9"/><stop offset="1" stop-color="#E2DCE9" stop-opacity="0"/></radialGradient>
+<radialGradient id="d" cx="1180" cy="860" r="720" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D6E2DC" stop-opacity=".9"/><stop offset="1" stop-color="#D6E2DC" stop-opacity="0"/></radialGradient>
+<radialGradient id="e" cx="460" cy="920" r="600" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#EAE0D2" stop-opacity=".9"/><stop offset="1" stop-color="#EAE0D2" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#b)"/>
+<rect width="1600" height="1000" fill="url(#e)"/>
+<rect width="1600" height="1000" fill="url(#a)"/>
+<rect width="1600" height="1000" fill="url(#c)"/>
+<rect width="1600" height="1000" fill="url(#d)"/>
+</svg>

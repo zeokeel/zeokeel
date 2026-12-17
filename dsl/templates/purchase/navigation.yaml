@@ -1,0 +1,37 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 采购申请
+      icon: file-add
+      children:
+        - {view: purchase_request_mine}
+        - {view: purchase_request_table}
+        - {view: request_line_table}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 订单与验收
+      icon: shopping-cart
+      children:
+        - {view: purchase_order_board}
+        - {view: purchase_order_table}
+        - {view: purchase_order_to_receive}
+        - {view: order_line_table}
+        - {view: goods_receipt_table}
+        - {view: receipt_line_table}
+    - title: 供应商
+      icon: shop
+      children:
+        - {view: supplier_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: purchase_stats}
+        - {view: request_stats}
+    - title: 通知
+      icon: bell
+      builtin: notifications

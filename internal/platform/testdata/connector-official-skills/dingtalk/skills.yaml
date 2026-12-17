@@ -1,0 +1,4 @@
+source: https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli/tree/v1.0.72/skills/multi
+license: Apache-2.0
+skills:
+  - {name: chat, dir: dingtalk-chat, title: 钉钉消息}

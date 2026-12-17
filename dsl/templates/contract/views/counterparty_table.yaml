@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: counterparty_table
+  title: 相对方
+spec:
+  object: counterparty
+  type: table
+  table:
+    columns: [code, name, type, contact_name, phone, contract_count, active_amount]
+    quickFilters: [type]
+  sort:
+    - {field: name, dir: asc}

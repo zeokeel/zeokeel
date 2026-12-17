@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_order_detail
+  title: 采购订单详情
+spec:
+  object: purchase_order
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 订单信息
+        fields: [code, request, subject, supplier, amount, order_date, expected_date, status]
+      - type: fields
+        title: 到货
+        fields: [received_amount, outstanding, receipt_count]
+      - type: related
+        title: 到货验收
+        relation: receipts
+      - type: history
+  actions: [issue, to_receipt, cancel]

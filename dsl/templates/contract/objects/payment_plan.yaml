@@ -1,0 +1,101 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: payment_plan
+  title: 收付款计划
+  titles:
+    en-US: Payment Plan
+  description: 合同的一笔收款或付款计划；财务确认到账（付款）后计入合同的已收付金额；超过计划日期仍未收付视为逾期
+spec:
+  titleField: title
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [contract, title, plan_date, amount]
+    properties:
+      code:
+        type: string
+        title: 款项编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: SK-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      contract:
+        type: string
+        format: uuid
+        title: 合同
+        x-zeokeel-ref:
+          object: contract
+          onDelete: cascade
+      title:
+        type: string
+        title: 款项名称
+        description: 如 "首付款 30%"
+        minLength: 1
+        maxLength: 100
+      plan_date:
+        type: string
+        format: date
+        title: 计划日期
+      amount:
+        type: string
+        title: 金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      actual_date:
+        type: string
+        format: date
+        title: 实际日期
+      days_late:
+        type: integer
+        title: 延迟天数
+        readOnly: true
+        x-zeokeel-formula: "has(self.actual_date) ? daysBetween(self.plan_date, self.actual_date) : 0"
+      direction:
+        type: string
+        title: 收支方向
+        default: income
+        oneOf:
+          - {const: income, title: 收款}
+          - {const: expense, title: 付款}
+      invoice_no:
+        type: string
+        title: 发票号码
+        maxLength: 32
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: planned, title: 待收付}
+          - {const: done, title: 已收付}
+          - {const: cancelled, title: 已取消}
+      voucher:
+        type: string
+        format: uuid
+        title: 收付款凭证
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 20MiB
+    x-zeokeel-validations:
+      - rule: "self.amount > 0.0"
+        message: 金额必须大于 0
+        fieldPath: .amount
+  stateMachine:
+    field: status
+    initial: planned
+    transitions:
+      - name: confirm
+        title: 确认收付
+        from: [planned]
+        to: done
+        requiredFields: [actual_date]
+        roles: [finance]
+      - name: void
+        title: 取消
+        from: [planned]
+        to: cancelled
+  indexes:
+    - fields: [status, plan_date]

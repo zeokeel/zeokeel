@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Posting
+metadata:
+  name: stock_in_post
+  title: 入库过账
+  description: 入库单确认时把每条明细的数量、金额计入对应仓库、批次的库存余额；冲销时扣回
+spec:
+  object: stock_in
+  on: [confirm]
+  reverseOn: [reverse]
+  for: lines
+  where: "line.quantity > 0"
+  target: stock_balance
+  key:
+    item: "line.item"
+    warehouse: "self.warehouse"
+    batch_no: "line.?batch_no"
+  create: true
+  increment:
+    qty: "line.quantity"
+    amount: "has(line.amount) ? line.amount : 0.0"
+  set:
+    last_in_at: "now"

@@ -1,0 +1,36 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: stocktake_diff
+  title: 盘点差异通知
+  description: 盘点完成后，有差异时通知资产管理员处理（盘亏、损坏、位置不符）
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: stocktake-diff
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: asset/stocktake
+          data:
+            transition: complete
+  do:
+    - notifyAdmin:
+        if: ${ has(event.data.record.diff_count) && event.data.record.diff_count > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: asset/asset_admin
+            title: ${ "盘点 " + event.data.record.name + " 有 " + string(event.data.record.diff_count) + " 条差异" }
+            body: 请核对盘亏、损坏与位置不符的资产，必要时送修、报废或更新存放地点
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: stocktake
+              id: ${ event.data.record.id }

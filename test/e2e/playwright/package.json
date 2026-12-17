@@ -1,0 +1,20 @@
+{
+  "name": "@zeokeel/e2e-playwright",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "scripts": {
+    "test": "playwright test",
+    "test:mock": "playwright test --project=mock",
+    "test:real": "playwright test --project=real",
+    "shots": "SHOTS=1 playwright test --project=shots",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test support/*.test.ts",
+    "install-browser": "node scripts/install-browser.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

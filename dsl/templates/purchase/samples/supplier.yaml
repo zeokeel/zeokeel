@@ -1,0 +1,13 @@
+# 供应商示例
+- {_id: "sup1", name: "得力办公用品有限公司", category: "office", rating: "a", credit_code: "91310100MA100ABC0X", contact_name: "王敏", phone: "021-58881234", address: "上海市浦东新区张江路 100 号"}
+- {_id: "sup2", name: "联想华东分销中心", category: "it", rating: "a", credit_code: "91310101MA101ABC1X", contact_name: "陈刚", phone: "021-61234567", address: "上海市浦东新区张江路 111 号"}
+- {_id: "sup3", name: "华硕电脑授权服务商", category: "it", rating: "b", credit_code: "91310102MA102ABC2X", contact_name: "林涛", phone: "0571-88776655", address: "上海市浦东新区张江路 122 号"}
+- {_id: "sup4", name: "宝钢金属材料公司", category: "material", rating: "a", credit_code: "91310103MA103ABC3X", contact_name: "周磊", phone: "021-26641111", address: "上海市浦东新区张江路 133 号"}
+- {_id: "sup5", name: "长城铝业制品厂", category: "material", rating: "b", credit_code: "91310104MA104ABC4X", contact_name: "赵琳", phone: "0512-65432100", address: "上海市浦东新区张江路 144 号"}
+- {_id: "sup6", name: "顺丰速运企业服务", category: "logistics", rating: "a", credit_code: "91310105MA105ABC5X", contact_name: "孙浩", phone: "95338", address: "上海市浦东新区张江路 155 号"}
+- {_id: "sup7", name: "德邦物流华东区", category: "logistics", rating: "b", credit_code: "91310106MA106ABC6X", contact_name: "钱亮", phone: "021-39001122", address: "上海市浦东新区张江路 166 号"}
+- {_id: "sup8", name: "中科软信息服务", category: "service", rating: "a", credit_code: "91310107MA107ABC7X", contact_name: "吴静", phone: "010-82345678", address: "上海市浦东新区张江路 177 号"}
+- {_id: "sup9", name: "易保保洁服务公司", category: "service", rating: "c", credit_code: "91310108MA108ABC8X", contact_name: "郑红", phone: "021-54321098", address: "上海市浦东新区张江路 188 号"}
+- {_id: "sup10", name: "晨光文具直营店", category: "office", rating: "b", credit_code: "91310109MA109ABC9X", contact_name: "冯雪", phone: "021-67890123", address: "上海市浦东新区张江路 199 号"}
+- {_id: "sup11", name: "华为企业业务代理", category: "it", rating: "a", credit_code: "91310110MA110ABC0X", contact_name: "何伟", phone: "0755-28780808", address: "上海市浦东新区张江路 210 号"}
+- {_id: "sup12", name: "鼎盛包装材料厂", category: "material", rating: "c", credit_code: "91310111MA111ABC1X", contact_name: "许军", phone: "0574-87654321", address: "上海市浦东新区张江路 221 号"}

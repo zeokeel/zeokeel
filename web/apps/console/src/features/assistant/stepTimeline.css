@@ -1,0 +1,233 @@
+/* 步骤时间线与计划卡（第 21.3.4.3、21.3.4.4 节，ADR-327～330）：只用 --zk-* 变量；终端块固定深色（明暗主题都一致）。 */
+
+.zk-step-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 0;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+}
+.zk-step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+button.zk-step-head {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.zk-step-icon {
+  flex: 0 0 14px;
+  width: 14px;
+  font-size: var(--zk-font-size-xs);
+  display: inline-flex;
+  justify-content: center;
+  color: var(--zk-color-text-tertiary);
+}
+.zk-step-row[data-step-state="error"] .zk-step-icon {
+  color: var(--zk-color-error);
+}
+.zk-step-row[data-step-state="waiting"] .zk-step-icon {
+  color: var(--zk-color-warning);
+}
+.zk-step-row[data-step-state="running"] .zk-step-icon {
+  color: var(--zk-color-primary);
+}
+.zk-step-title {
+  color: var(--zk-color-text);
+}
+.zk-step-sub {
+  color: var(--zk-color-text-tertiary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+.zk-step-sub code {
+  font-family: var(--zk-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: var(--zk-font-size-xs);
+}
+.zk-step-time {
+  color: var(--zk-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.zk-step-state-text {
+  color: var(--zk-color-error);
+}
+.zk-step-detail {
+  margin-inline-start: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-1);
+}
+.zk-step-children {
+  margin-inline-start: 7px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--zk-color-split);
+}
+
+/* 终端样式的命令块 */
+.zk-step-term {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--zk-radius-control);
+  /* 终端块的颜色走 token（第八轮审计：硬编码 #1e2228 等；两种主题下语义色对底色 ≥ 4.5:1） */
+  background: var(--zk-color-terminal-bg);
+  color: var(--zk-color-terminal-fg);
+  font-family: var(--zk-font-family-code, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: var(--zk-font-size-xs);
+  line-height: 1.5;
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.zk-step-term-cmd {
+  color: var(--zk-color-terminal-info);
+}
+.zk-step-term-err {
+  color: var(--zk-color-terminal-error);
+}
+.zk-step-term-meta {
+  color: var(--zk-color-terminal-muted);
+}
+.zk-step-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--zk-color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  align-self: flex-start;
+}
+
+@keyframes zk-step-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.zk-step-spin {
+  animation: zk-step-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zk-step-spin {
+    animation: none;
+  }
+}
+
+/* 计划卡 */
+.zk-plan-card {
+  border: 1px solid var(--zk-color-border-secondary, var(--zk-color-split));
+  border-radius: var(--zk-radius-card, 8px);
+  background: var(--zk-color-bg-container);
+  padding: var(--zk-space-2) var(--zk-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-1);
+  max-width: 560px;
+}
+.zk-plan-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-height: 32px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  color: var(--zk-color-text);
+  text-align: start;
+}
+.zk-plan-head .anticon-right {
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-plan-head[aria-expanded="true"] .anticon-right {
+  transform: rotate(90deg);
+}
+.zk-plan-progress {
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.zk-plan-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--zk-color-fill-secondary, var(--zk-color-split));
+  overflow: hidden;
+}
+.zk-plan-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--zk-color-primary);
+  transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-plan-list {
+  list-style: none;
+  margin: var(--zk-space-1) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zk-plan-item {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  font-size: var(--zk-font-size-base);
+  color: var(--zk-color-text);
+  line-height: 1.5;
+}
+.zk-plan-item[data-item-status="in_progress"] {
+  font-weight: var(--zk-font-weight-medium, 500);
+}
+.zk-plan-item[data-item-status="in_progress"] .zk-step-icon {
+  color: var(--zk-color-primary);
+}
+.zk-plan-item[data-item-status="done"] {
+  color: var(--zk-color-text-tertiary);
+}
+.zk-plan-item[data-item-status="done"] .zk-step-icon {
+  color: var(--zk-color-success);
+}
+
+/* 放在最后：避免选择器特异性倒序 */
+button.zk-step-head:hover .zk-step-title {
+  color: var(--zk-color-primary);
+}
+.zk-step-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--zk-color-text-tertiary);
+}
+.zk-timeline-time {
+  flex: 0 0 56px;
+  padding-top: 3px;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.zk-step-head[aria-expanded] .anticon-right {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-step-head[aria-expanded="true"] .anticon-right {
+  transform: rotate(90deg);
+}
+/* 深色主题下终端块与页面底色接近：加一道细边区分 */
+[data-zk-scheme="dark"] .zk-step-term {
+  border: 1px solid var(--zk-color-border);
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": false
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/.turbo",
+      "!**/pnpm-lock.yaml",
+      "!packages/schema-types/src/generated"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "double",
+      "semicolons": "asNeeded",
+      "trailingCommas": "all"
+    }
+  },
+  "plugins": ["./biome-plugins/no-member-fetch.grit"],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "fetch": "前端只能通过 @zeokeel/api-client 调用后端（规格第 2.6 节）",
+              "XMLHttpRequest": "前端只能通过 @zeokeel/api-client 调用后端（规格第 2.6 节）",
+              "EventSource": "前端只能通过 @zeokeel/api-client 调用后端（规格第 2.6 节）"
+            }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/api-client/src/transport.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/dsl-editor/src/schema.ts", "packages/dsl-editor/src/schema.test.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noThenProperty": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/ui/src/**",
+        "apps/console/src/**",
+        "!packages/ui/src/theme/**",
+        "!apps/console/src/features/auth/LoginPage.tsx",
+        "!apps/console/src/features/auth/ConfirmPage.tsx",
+        "!apps/console/src/features/auth/ConsentPage.tsx",
+        "!apps/console/src/features/assistant/AssistantPage.tsx",
+        "!apps/console/src/features/federation/DefDiff.tsx",
+        "!apps/console/src/features/federation/CallbackPage.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx"
+      ],
+      "plugins": ["./biome-plugins/no-hardcoded-style.grit"]
+    }
+  ]
+}

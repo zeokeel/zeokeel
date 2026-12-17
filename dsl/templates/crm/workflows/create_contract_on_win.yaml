@@ -1,0 +1,44 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: create_contract_on_win
+  title: 赢单后创建合同
+  description: 商机赢单（需要审批时在审批通过、流转执行后）自动创建待签订的合同，并交给商机负责人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: crm
+    name: create-contract-on-win
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: crm/opportunity
+          data:
+            transition: win
+  do:
+    - createContract:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.contract.create
+          args:
+            name: ${ event.data.record.name + " 合同" }
+            opportunity: ${ event.data.record.id }
+            customer: ${ event.data.record.customer }
+            amount: '${ has(event.data.record.total) ? event.data.record.total : "0" }'
+            sign_date: ${ event.data.record.won_date }
+        export:
+          as: '${ {"contract": output} }'
+    - assignToOwner:
+        if: ${ has(event.data.record.owner_id) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.contract.assign
+          args:
+            id: ${ context.contract.id }
+            row_version: ${ context.contract.row_version }
+            owner_id: ${ event.data.record.owner_id }

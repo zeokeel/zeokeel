@@ -1,0 +1,49 @@
+name: role_sales_readonly_level
+category: role
+request: 客户等级只能由经理修改，销售只读
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Role
+    name: sales
+    path: spec.permissions[0].fields.readOnly
+    contains: level
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Role
+    metadata:
+      name: sales
+      title: 销售
+    spec:
+      permissions:
+      - objects:
+        - customer
+        actions:
+        - read
+        - create
+        - update
+        rows:
+        - scope: owner
+        fields:
+          readOnly:
+          - level
+      - objects:
+        - opportunity
+        - followup
+        actions:
+        - read
+        - create
+        - update
+        rows:
+        - scope: owner
+      - objects:
+        - opportunity
+        actions:
+        - quote
+        - win
+        - lose
+        rows:
+        - scope: owner

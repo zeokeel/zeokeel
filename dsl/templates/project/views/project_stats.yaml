@@ -1,0 +1,59 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: project_stats
+  title: 项目进度
+spec:
+  object: task
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 未完成任务
+        aggregate:
+          filter: {field: status, op: in, value: [todo, in_progress, review]}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 已逾期任务
+        aggregate:
+          filter:
+            and:
+              - {field: status, op: in, value: [todo, in_progress]}
+              - {field: due_date, op: lt, value: $today}
+          metrics:
+            - {fn: count, as: n}
+      - type: bar
+        title: 各项目任务进度
+        aggregate:
+          filter: {field: status, op: ne, value: cancelled}
+          groupBy: [project, status]
+          metrics:
+            - {fn: count, as: n}
+      - type: pie
+        title: 任务状态
+        aggregate:
+          groupBy: [status]
+          metrics:
+            - {fn: count, as: n}
+      - type: table
+        title: 各项目预估与实际工时
+        aggregate:
+          groupBy: [project]
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: estimate_hours, as: estimate}
+            - {fn: sum, field: actual_hours, as: actual}
+          sort:
+            - {field: actual, dir: desc}
+          limit: 20
+      - type: line
+        title: 每周完成任务数
+        aggregate:
+          filter: {field: status, op: eq, value: done}
+          groupBy:
+            - {field: updated_at, trunc: week}
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: updated_at, dir: asc}

@@ -1,0 +1,87 @@
+-- 任务队列（第 11.1 节、第 4.5.7 节）。除 enqueue 外全部以 zeokeel_platform_rw 执行。
+
+-- name: enqueue
+-- 去重必须写出部分索引的谓词（第 11.1.3 节）。不带 RETURNING：应用 rw 角色只有列 unique_key、status 的 SELECT。
+INSERT INTO platform.job (id, queue, kind, app_key, payload, priority, run_at, max_attempts,
+                          status, unique_key, created_by, created_at, env)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, now(), $11)
+ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN ('queued','running')
+DO NOTHING;
+
+-- name: claim
+UPDATE platform.job SET status = 'running', locked_by = $2,
+       locked_until = now() + interval '60 seconds', attempts = attempts + 1
+ WHERE id IN (SELECT id FROM platform.job
+               WHERE queue = $1 AND status = 'queued' AND run_at <= now()
+               ORDER BY priority DESC, run_at
+               LIMIT $3 FOR UPDATE SKIP LOCKED)
+RETURNING id, queue, kind, coalesce(app_key, ''), payload, priority, run_at, attempts, max_attempts, status,
+          locked_by, locked_until, coalesce(last_error, ''), coalesce(unique_key, ''), created_by, progress, result,
+          created_at, finished_at, env;
+
+-- name: get
+SELECT id, queue, kind, coalesce(app_key, ''), payload, priority, run_at, attempts, max_attempts, status,
+       locked_by, locked_until, coalesce(last_error, ''), coalesce(unique_key, ''), created_by, progress, result,
+       created_at, finished_at, env
+  FROM platform.job WHERE id = $1;
+
+-- name: renew
+UPDATE platform.job SET locked_until = now() + interval '60 seconds'
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: complete
+UPDATE platform.job SET status = 'succeeded', result = $3, finished_at = now(),
+       locked_by = NULL, locked_until = NULL
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: fail
+UPDATE platform.job SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'queued' END,
+       run_at = now() + $4::interval, last_error = $3,
+       finished_at = CASE WHEN attempts >= max_attempts THEN now() END,
+       locked_by = NULL, locked_until = NULL
+ WHERE id = $1 AND locked_by = $2 AND status = 'running'
+RETURNING status;
+
+-- name: fail_now
+UPDATE platform.job SET status = 'failed', last_error = $3, finished_at = now(),
+       locked_by = NULL, locked_until = NULL
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: continue
+-- 续推进不新插入任务：把当前任务行改回 queued（第 11.4.2 节）。
+UPDATE platform.job
+   SET status = 'queued', run_at = $3, attempts = 0,
+       locked_by = NULL, locked_until = NULL,
+       payload = jsonb_set(payload, '{seq}', to_jsonb($4::int)),
+       unique_key = $5
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: release
+-- 优雅退出时归还未完成的任务（第 3.4 节），本次尝试不计数。
+UPDATE platform.job SET status = 'queued', attempts = greatest(attempts - 1, 0),
+       locked_by = NULL, locked_until = NULL
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: cancel
+UPDATE platform.job SET status = 'cancelled', finished_at = now(), locked_by = NULL, locked_until = NULL
+ WHERE id = $1 AND status IN ('queued', 'running');
+
+-- name: progress
+UPDATE platform.job SET progress = $3
+ WHERE id = $1 AND locked_by = $2 AND status = 'running';
+
+-- name: reap
+-- 租约过期的任务改回 queued；attempts 已达上限时改为 failed（第 11.1.2 节）。
+UPDATE platform.job SET
+       status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'queued' END,
+       finished_at = CASE WHEN attempts >= max_attempts THEN now() END,
+       last_error = coalesce(last_error, '租约过期（实例中断）'),
+       locked_by = NULL, locked_until = NULL
+ WHERE status = 'running' AND locked_until < now()
+RETURNING id, status;
+
+-- name: purge
+-- succeeded、cancelled 保留 7 天，failed 保留 30 天。
+DELETE FROM platform.job
+ WHERE (status IN ('succeeded', 'cancelled') AND finished_at < now() - interval '7 days')
+    OR (status = 'failed' AND finished_at < now() - interval '30 days');

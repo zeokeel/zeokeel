@@ -1,0 +1,21 @@
+name: add_phone
+category: field
+request: 给客户增加必填的手机号字段
+initial: base/mini.yaml
+expect:
+  valid: true
+  assertions:
+    - {type: field, object: customer, titleContains: 手机, logicalType: phone, required: true}
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Object
+    metadata: {name: customer, title: 客户}
+    spec:
+      titleField: name
+      schema:
+        type: object
+        required: [name, mobile]
+        properties:
+          name: {type: string, title: 客户名称}
+          mobile: {type: string, title: 手机号, x-zeokeel-type: phone}

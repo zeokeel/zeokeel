@@ -1,0 +1,26 @@
+# 钉钉连接器（第 23.5.1、23.5.2 节）。version 由 build-connectors.sh 按 sources.lock 写入。
+name: dingtalk
+title: 钉钉
+version: 0.0.0-placeholder
+license: Apache-2.0
+vendor: 钉钉（dws，DingTalk Workspace CLI）
+description: 查看和处理你在钉钉里的消息、日程、审批、待办、日志和文档
+identity:
+  modes: [personal]
+# 员工用钉钉账号授权（设备码）；配置与凭据目录放在员工工作区的专用目录，两者同设才隔离。
+env: [DWS_CONFIG_DIR, DWS_KEYCHAIN_DIR, DWS_AGENT_PRODUCT]
+domains: [api.dingtalk.com, mcp.dingtalk.com, login.dingtalk.com]
+bin: dws
+abilities:
+  - {name: 查看消息和群聊, kind: read}
+  - {name: 查看日程和空闲时间, kind: read}
+  - {name: 查看审批, kind: read}
+  - {name: 查看待办、日志, kind: read}
+  - {name: 查看文档和钉盘, kind: read}
+  - {name: 查通讯录, kind: read}
+  - {name: 管理我的待办和日程, kind: self_write}
+  - {name: 编辑我的文档, kind: self_write}
+  - {name: 发消息、DING, kind: outbound}
+  - {name: 约会议、邀请参会人, kind: outbound}
+  - {name: 发起和处理审批, kind: outbound}
+  - {name: 提交日志, kind: outbound}

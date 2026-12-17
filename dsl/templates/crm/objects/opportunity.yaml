@@ -1,0 +1,203 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: opportunity
+  title: 商机
+  titles:
+    en-US: Opportunity
+  description: 一次潜在的销售机会，从线索确认到赢单或输单
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, customer]
+    properties:
+      code:
+        type: string
+        title: 商机编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: OPP-{yyyy}-{seq:6}
+          reset: yearly
+      name:
+        type: string
+        title: 商机名称
+        minLength: 1
+        maxLength: 200
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-ref:
+          object: customer
+          onDelete: restrict
+      contact:
+        type: string
+        format: uuid
+        title: 关键联系人
+        x-zeokeel-ref:
+          object: contact
+          onDelete: setNull
+          match: {customer: customer}       # 只能选该客户的联系人
+      stage:
+        type: string
+        title: 阶段
+        oneOf:
+          - {const: lead, title: 线索}
+          - {const: requirement, title: 需求确认}
+          - {const: quoting, title: 报价}
+          - {const: negotiating, title: 谈判}
+          - {const: won, title: 赢单}
+          - {const: lost, title: 输单}
+      expected_amount:
+        type: string
+        title: 预计金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      expected_close_date:
+        type: string
+        format: date
+        title: 预计成交日期
+      probability:
+        type: number
+        title: 赢率
+        minimum: 0
+        maximum: 1
+        x-zeokeel-type: percent
+      discount:
+        type: number
+        title: 整单折扣
+        description: 0–1 的小数，0.1 表示优惠 10%
+        minimum: 0
+        maximum: 1
+        x-zeokeel-type: percent
+      discount_reason:
+        type: string
+        title: 折扣理由
+        maxLength: 500
+      lines_total:
+        type: string
+        title: 明细合计
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: subtotal
+      total:
+        type: string
+        title: 成交金额
+        description: 明细合计 × (1 − 整单折扣)
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "self.lines_total * (1.0 - (has(self.discount) ? self.discount : 0.0))"
+      source:
+        type: string
+        title: 商机来源
+        oneOf:
+          - {const: referral, title: 转介绍}
+          - {const: website, title: 官网}
+          - {const: exhibition, title: 展会}
+          - {const: cold_call, title: 电话开发}
+          - {const: partner, title: 合作伙伴}
+          - {const: existing, title: 老客户}
+      competitors:
+        type: string
+        title: 竞争对手
+        maxLength: 500
+      contract_file:
+        type: string
+        format: uuid
+        title: 合同扫描件
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 20MiB
+      won_date:
+        type: string
+        format: date
+        title: 赢单日期
+      lost_reason:
+        type: string
+        title: 输单原因
+        maxLength: 500
+        x-zeokeel-type: longtext
+      description:
+        type: string
+        title: 需求描述
+        maxLength: 5000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.discount) || self.discount <= 0.3 || (has(self.discount_reason) && size(self.discount_reason) > 0)"
+        message: 折扣超过 30% 必须填写折扣理由
+        reason: FieldValueRequired
+        fieldPath: .discount_reason
+      - rule: "self.customer == oldSelf.customer || oldSelf.stage == 'lead'"
+        message: 线索阶段之后不能更换客户
+        reason: FieldValueForbidden
+        fieldPath: .customer
+  relations:
+    lines:
+      object: opportunity_line
+      field: opportunity
+      title: 商机明细
+    followups:
+      object: followup
+      field: opportunity
+      title: 跟进记录
+    contracts:
+      object: contract
+      field: opportunity
+      title: 合同
+  stateMachine:
+    field: stage
+    initial: lead
+    transitions:
+      - name: qualify
+        title: 确认需求
+        from: [lead]
+        to: requirement
+      - name: quote
+        title: 报价
+        from: [requirement]
+        to: quoting
+        guard: "self.lines_total > 0.0"
+        guardMessage: 报价前至少需要一条商机明细
+      - name: negotiate
+        title: 进入谈判
+        from: [quoting]
+        to: negotiating
+      - name: win
+        title: 赢单
+        from: [quoting, negotiating]
+        to: won
+        requiredFields: [contract_file, won_date]
+        approval:
+          name: big_deal_approval
+          when: "has(self.total) && self.total >= 500000.0"
+      - name: lose
+        title: 输单
+        from: [lead, requirement, quoting, negotiating]
+        to: lost
+        requiredFields: [lost_reason]
+      - name: reopen
+        title: 重新打开
+        from: [lost]
+        to: lead
+        roles: [sales_manager]
+  indexes:
+    - fields: [customer, stage]
+    - fields: [stage, expected_close_date]
+  mcp:
+    descriptions:
+      query: 查询商机。按阶段筛选用 stage（lead / requirement / quoting / negotiating / won / lost）
+      win: 赢单。需要合同扫描件与赢单日期；成交金额 ≥ 50 万时进入大额商机审批

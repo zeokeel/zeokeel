@@ -1,0 +1,130 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: inspection_plan
+  title: 巡检计划
+  titles:
+    en-US: Inspection Plan
+  description: 定期巡检的安排：巡检区域 / 对象、频率与负责巡检员。启用后系统按频率自动生成巡检任务；检查项挂在计划下
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, area]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, area, frequency, inspector]
+    properties:
+      code:
+        type: string
+        title: 计划编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: XJ-{seq:4}
+      name:
+        type: string
+        title: 计划名称
+        minLength: 1
+        maxLength: 100
+      area:
+        type: string
+        title: 巡检区域 / 对象
+        description: 车间、产线、设备、仓库或门店等
+        minLength: 1
+        maxLength: 200
+      inspection_type:
+        type: string
+        title: 巡检类型
+        default: quality
+        oneOf:
+          - {const: quality, title: 质量巡检}
+          - {const: safety, title: 安全巡检}
+          - {const: equipment, title: 设备点检}
+          - {const: hygiene, title: 环境卫生}
+      frequency:
+        type: string
+        title: 频率
+        oneOf:
+          - {const: daily, title: 每天}
+          - {const: weekly, title: 每周一}
+      inspector:
+        type: string
+        format: uuid
+        title: 巡检员
+        x-zeokeel-type: user
+      department:
+        type: string
+        format: uuid
+        title: 责任部门
+        x-zeokeel-type: department
+        default: $my_department
+      start_date:
+        type: string
+        format: date
+        title: 开始日期
+        default: $today
+      end_date:
+        type: string
+        format: date
+        title: 结束日期
+      item_count:
+        type: integer
+        title: 检查项数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: check_items
+          aggregate: count
+      task_count:
+        type: integer
+        title: 已生成任务
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tasks
+          aggregate: count
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: active, title: 启用}
+          - {const: paused, title: 暂停}
+          - {const: retired, title: 停用}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.end_date) || !has(self.start_date) || self.end_date >= self.start_date"
+        message: 结束日期不能早于开始日期
+        fieldPath: .end_date
+  relations:
+    check_items:
+      object: check_item
+      field: plan
+      title: 检查项
+    tasks:
+      object: inspection_task
+      field: plan
+      title: 巡检任务
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: activate
+        title: 启用
+        from: [draft, paused]
+        to: active
+        guard: "self.item_count > 0"
+        guardMessage: 请先添加检查项
+      - name: pause
+        title: 暂停
+        from: [active]
+        to: paused
+      - name: retire
+        title: 停用
+        from: [draft, active, paused]
+        to: retired
+  indexes:
+    - fields: [status, frequency]

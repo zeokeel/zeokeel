@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: seal_request_table
+  title: 用印记录
+spec:
+  object: seal_request
+  type: table
+  table:
+    columns: [code, document_name, owner_id, seal_type, copies, use_date, take_out, return_date, status]
+    quickFilters: [status, seal_type]
+  sort:
+    - {field: use_date, dir: desc}
+  actions: [submit, cancel, stamp, return_seal]

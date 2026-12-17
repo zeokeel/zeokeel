@@ -1,0 +1,368 @@
+[
+  {
+    "id": "platform.agent.routine.create",
+    "params": ["instruction", "name", "perRecordDaily", "schedule", "timezone", "trigger"]
+  },
+  {
+    "id": "platform.agent.routine.delete",
+    "params": ["routineId"]
+  },
+  {
+    "id": "platform.agent.routine.pause",
+    "params": ["routineId"]
+  },
+  {
+    "id": "platform.agent.routine.resume",
+    "params": ["routineId"]
+  },
+  {
+    "id": "platform.agent.routine.update",
+    "params": ["instruction", "name", "perRecordDaily", "routineId", "schedule", "timezone", "trigger"]
+  },
+  {
+    "id": "platform.agent.task.answer",
+    "params": ["answers", "taskId"]
+  },
+  {
+    "id": "platform.agent.task.cancel",
+    "params": ["taskId"]
+  },
+  {
+    "id": "platform.agent.task.resolve_effect",
+    "params": ["action", "taskId"]
+  },
+  {
+    "id": "platform.agent.task.resume",
+    "params": ["acknowledgeEffects", "taskId"]
+  },
+  {
+    "id": "platform.app.assign_owner",
+    "params": ["app", "reason", "userId"]
+  },
+  {
+    "id": "platform.app.create",
+    "params": ["description", "key", "name", "origin", "stage", "template", "testEnv"]
+  },
+  {
+    "id": "platform.app.delete",
+    "params": ["exportBackup", "key"]
+  },
+  {
+    "id": "platform.app.disable",
+    "params": ["key"]
+  },
+  {
+    "id": "platform.app.discard",
+    "params": ["key"]
+  },
+  {
+    "id": "platform.app.enable",
+    "params": ["key"]
+  },
+  {
+    "id": "platform.app.set_company",
+    "params": ["companyId", "key"]
+  },
+  {
+    "id": "platform.assistant.conversation.delete",
+    "params": ["conversationId"]
+  },
+  {
+    "id": "platform.assistant.file.attach",
+    "params": ["app", "field", "object", "path", "recordId"]
+  },
+  {
+    "id": "platform.billing.account.adjust",
+    "params": ["accountId", "amount", "note"]
+  },
+  {
+    "id": "platform.billing.account.set_budget",
+    "params": ["budget", "ownerId", "ownerType", "period"]
+  },
+  {
+    "id": "platform.billing.account.topup",
+    "params": ["accountId", "amount", "note"]
+  },
+  {
+    "id": "platform.billing.price.set",
+    "params": [
+      "cacheReadPerMtok",
+      "cacheWritePerMtok",
+      "currency",
+      "effectiveFrom",
+      "inputPerMtok",
+      "modelId",
+      "outputPerMtok"
+    ]
+  },
+  {
+    "id": "platform.billing.usage.export",
+    "params": ["app", "departmentId", "from", "includeChildren", "modelId", "purpose", "to", "userId"]
+  },
+  {
+    "id": "platform.browser.policy.set",
+    "params": ["enabled", "restoreDefault", "siteBlocklist"]
+  },
+  {
+    "id": "platform.browser.session.start",
+    "params": ["taskId", "userId"]
+  },
+  {
+    "id": "platform.browser.session.stop",
+    "params": ["sessionId"]
+  },
+  {
+    "id": "platform.calendar.create",
+    "params": ["hours", "name", "timezone", "title", "weekdays"]
+  },
+  {
+    "id": "platform.calendar.delete",
+    "params": ["name"]
+  },
+  {
+    "id": "platform.calendar.import",
+    "params": ["csv", "name", "replaceYear"]
+  },
+  {
+    "id": "platform.calendar.set_days",
+    "params": ["days", "name", "remove"]
+  },
+  {
+    "id": "platform.calendar.update",
+    "params": ["hours", "name", "timezone", "title", "weekdays"]
+  },
+  {
+    "id": "platform.company.set",
+    "params": ["departmentId", "info", "isCompany"]
+  },
+  {
+    "id": "platform.consent.revoke",
+    "params": ["clientId", "resource"]
+  },
+  {
+    "id": "platform.delegate.apply",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.delegate.revoke",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.delegate.set",
+    "params": ["apps", "delegateId", "endsAt", "reason", "startsAt", "userId"]
+  },
+  {
+    "id": "platform.department.archive",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.department.create",
+    "params": ["code", "leaderId", "name", "parentId", "sort"]
+  },
+  {
+    "id": "platform.department.move",
+    "params": ["id", "parentId"]
+  },
+  {
+    "id": "platform.department.update",
+    "params": ["code", "id", "leaderId", "name", "sort", "supervisorId"]
+  },
+  {
+    "id": "platform.group.add_member",
+    "params": ["id", "userIds"]
+  },
+  {
+    "id": "platform.group.create",
+    "params": ["description", "name", "ownerDeptId"]
+  },
+  {
+    "id": "platform.group.delete",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.group.remove_member",
+    "params": ["id", "userIds"]
+  },
+  {
+    "id": "platform.group.update",
+    "params": ["description", "id", "name", "ownerDeptId"]
+  },
+  {
+    "id": "platform.idp.create",
+    "params": ["config", "enabled", "kind", "name", "secret", "sync"]
+  },
+  {
+    "id": "platform.idp.delete",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.idp.update",
+    "params": ["config", "enabled", "id", "name", "secret", "sync"]
+  },
+  {
+    "id": "platform.job.cancel",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.job.retry",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.mcp.grant.delete",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.mcp.grant.set",
+    "params": ["app", "includeSubDepartments", "maxStage", "subjectId", "subjectType", "toolFilter"]
+  },
+  {
+    "id": "platform.notification.mark_all_read",
+    "params": ["app", "kind"]
+  },
+  {
+    "id": "platform.notification.mark_read",
+    "params": ["all", "ids"]
+  },
+  {
+    "id": "platform.notification.preferences.set",
+    "params": ["items"]
+  },
+  {
+    "id": "platform.notification.send",
+    "params": ["body", "link", "title", "toAll", "toDepartments", "toRole", "toUsers"]
+  },
+  {
+    "id": "platform.oauth.client.create",
+    "params": ["confidential", "jwks", "kind", "name", "redirectUris"]
+  },
+  {
+    "id": "platform.oauth.client.policy.update",
+    "params": ["clientId", "policy"]
+  },
+  {
+    "id": "platform.oauth.client.revoke",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.position.archive",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.position.create",
+    "params": ["code", "level", "name"]
+  },
+  {
+    "id": "platform.position.update",
+    "params": ["code", "id", "level", "name"]
+  },
+  {
+    "id": "platform.role.bind",
+    "params": ["role", "scopeDepartmentId", "subjectId", "subjectType"]
+  },
+  {
+    "id": "platform.role.unbind",
+    "params": ["role", "scopeDepartmentId", "subjectId", "subjectType"]
+  },
+  {
+    "id": "platform.runtime.gc",
+    "params": ["dryRun"]
+  },
+  {
+    "id": "platform.runtime.reset",
+    "params": ["runtimeId"]
+  },
+  {
+    "id": "platform.runtime.stop",
+    "params": ["runtimeId"]
+  },
+  {
+    "id": "platform.settings.update",
+    "params": ["key", "secrets", "value", "values"]
+  },
+  {
+    "id": "platform.skill.create",
+    "params": ["name", "scope", "spec"]
+  },
+  {
+    "id": "platform.skill.delete",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.skill.disable",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.skill.enable",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.skill.grant",
+    "params": ["includeSubDepartments", "skillId", "subjectId", "subjectType"]
+  },
+  {
+    "id": "platform.skill.revoke",
+    "params": ["includeSubDepartments", "skillId", "subjectId", "subjectType"]
+  },
+  {
+    "id": "platform.skill.step.confirm",
+    "params": ["skill", "step", "summary"]
+  },
+  {
+    "id": "platform.skill.update",
+    "params": ["name", "scope", "spec"]
+  },
+  {
+    "id": "platform.todo.dismiss",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.todo.push",
+    "params": ["items", "system"]
+  },
+  {
+    "id": "platform.token.revoke",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.user.create",
+    "params": [
+      "departments",
+      "displayName",
+      "email",
+      "locale",
+      "managerId",
+      "password",
+      "phone",
+      "timezone",
+      "username"
+    ]
+  },
+  {
+    "id": "platform.user.disable",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.user.enable",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.user.reset_password",
+    "params": ["id", "password"]
+  },
+  {
+    "id": "platform.user.revoke_sessions",
+    "params": ["id"]
+  },
+  {
+    "id": "platform.user.session.revoke",
+    "params": ["id", "userId"]
+  },
+  {
+    "id": "platform.user.set_positions",
+    "params": ["positions", "userId"]
+  },
+  {
+    "id": "platform.user.update",
+    "params": ["departments", "displayName", "email", "id", "locale", "managerId", "phone", "timezone"]
+  }
+]

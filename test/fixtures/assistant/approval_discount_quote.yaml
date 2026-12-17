@@ -1,0 +1,131 @@
+name: approval_discount_quote
+category: approval
+request: 折扣超过 30% 的商机报价需要销售经理审批
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: Object
+    name: opportunity
+    path: spec.stateMachine.transitions[name=quote].approval.when
+    contains: discount
+  - type: path
+    kind: Object
+    name: opportunity
+    path: spec.stateMachine.transitions[name=quote].approval.name
+    exists: true
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Object
+    metadata:
+      name: opportunity
+      title: 商机
+    spec:
+      titleField: name
+      schema:
+        type: object
+        required:
+        - name
+        - customer
+        properties:
+          name:
+            type: string
+            title: 商机名称
+            minLength: 1
+            maxLength: 200
+          customer:
+            type: string
+            format: uuid
+            title: 客户
+            x-zeokeel-ref:
+              object: customer
+              onDelete: restrict
+          stage:
+            type: string
+            title: 阶段
+            oneOf:
+            - const: lead
+              title: 线索
+            - const: quoting
+              title: 报价
+            - const: won
+              title: 赢单
+            - const: lost
+              title: 输单
+          amount:
+            type: string
+            title: 金额
+            x-zeokeel-type: money
+            x-zeokeel-precision: 18
+            x-zeokeel-scale: 2
+          discount:
+            type: number
+            title: 折扣
+            minimum: 0
+            maximum: 1
+          discount_reason:
+            type: string
+            title: 折扣理由
+            maxLength: 500
+          expected_close_date:
+            type: string
+            format: date
+            title: 预计成交日期
+          lost_reason:
+            type: string
+            title: 输单原因
+            maxLength: 500
+        x-zeokeel-validations:
+        - rule: '!has(self.discount) || self.discount <= 0.3 || (has(self.discount_reason) && size(self.discount_reason) > 0)'
+          message: 折扣超过 30% 必须填写折扣理由
+          reason: FieldValueRequired
+          fieldPath: .discount_reason
+      stateMachine:
+        field: stage
+        initial: lead
+        transitions:
+        - name: quote
+          title: 报价
+          from:
+          - lead
+          to: quoting
+          approval:
+            name: discount_approval
+            when: has(self.discount) && self.discount > 0.3
+        - name: win
+          title: 赢单
+          from:
+          - quoting
+          to: won
+        - name: lose
+          title: 输单
+          from:
+          - lead
+          - quoting
+          to: lost
+          requiredFields:
+          - lost_reason
+      relations:
+        followups:
+          object: followup
+          field: opportunity
+          title: 跟进记录
+    ---
+    apiVersion: paas.example.com/v1
+    kind: Approval
+    metadata:
+      name: discount_approval
+      title: 大折扣审批
+    spec:
+      object: opportunity
+      steps:
+      - name: manager
+        title: 销售经理
+        assignees:
+        - role: sales_manager
+        mode: any
+      onReject: back_to_initiator
+      allowWithdraw: true
+      lockRecord: true

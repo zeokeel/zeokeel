@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_task_review
+  title: 待验收通知
+  description: 任务提交验收后通知任务创建人验收
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: project
+    name: notify-task-review
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: project/task
+          data:
+            transition: submit
+  do:
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "任务待验收：" + event.data.record.title }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: task
+              id: ${ event.data.record.id }

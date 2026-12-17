@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: candidate_table
+  title: 候选人
+spec:
+  object: candidate
+  type: table
+  table:
+    columns: [code, name, requisition, source, education, years_of_experience, avg_score, stage, owner_id]
+    quickFilters: [stage, source, requisition]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [screen, invite, make_offer, hire, reject]

@@ -1,0 +1,95 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: asset_category
+  title: 资产类别
+  titles:
+    en-US: Asset Category
+  description: 资产分类（电脑、办公设备、车辆等）与默认折旧年限；汇总各类别的资产数量、原值与净值
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [code, name]
+    properties:
+      code:
+        type: string
+        title: 类别代码
+        minLength: 1
+        maxLength: 20
+      name:
+        type: string
+        title: 类别名称
+        minLength: 1
+        maxLength: 100
+      parent:
+        type: string
+        format: uuid
+        title: 上级类别
+        description: 用于分层管理类别，例如 "IT 设备 / 笔记本电脑"
+        x-zeokeel-ref:
+          object: asset_category
+          onDelete: restrict
+      default_life_months:
+        type: integer
+        title: 默认使用年限（月）
+        minimum: 1
+        maximum: 600
+        default: 60
+      description:
+        type: string
+        title: 说明
+        maxLength: 500
+      asset_count:
+        type: integer
+        title: 资产数量
+        description: 未报废的资产数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: assets
+          aggregate: count
+          filter: "has(child.status) && child.status != 'scrapped'"
+      original_total:
+        type: string
+        title: 原值合计
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: assets
+          aggregate: sum
+          field: original_value
+          filter: "has(child.status) && child.status != 'scrapped'"
+      net_total:
+        type: string
+        title: 净值合计
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: assets
+          aggregate: sum
+          field: net_value
+          filter: "has(child.status) && child.status != 'scrapped'"
+    x-zeokeel-validations:
+      - rule: "size(self.name) >= 2"
+        message: 类别名称至少 2 个字
+        fieldPath: .name
+      - rule: "self.code.matches('^[A-Z0-9-]+$')"
+        message: 代码只能包含大写字母、数字和连字符
+        fieldPath: .code
+  relations:
+    assets:
+      object: asset
+      field: category
+      title: 资产
+    subcategories:
+      object: asset_category
+      field: parent
+      title: 下级类别
+  indexes:
+    - fields: [code]
+      unique: true

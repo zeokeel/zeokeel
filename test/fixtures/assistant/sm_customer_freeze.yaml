@@ -1,0 +1,115 @@
+name: sm_customer_freeze
+category: state_machine
+request: 客户增加冻结/解冻状态，只有销售经理能操作
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: transition
+    object: customer
+    titleContains: 冻结
+    from:
+    - active
+    to: frozen
+  - type: transition
+    object: customer
+    titleContains: 解冻
+    from:
+    - frozen
+    to: active
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: Object
+    metadata:
+      name: customer
+      title: 客户
+    spec:
+      titleField: name
+      schema:
+        type: object
+        required:
+        - name
+        properties:
+          name:
+            type: string
+            title: 客户名称
+            minLength: 1
+            maxLength: 200
+          level:
+            type: string
+            title: 客户等级
+            default: c
+            oneOf:
+            - const: a
+              title: A 重点客户
+            - const: b
+              title: B 普通客户
+            - const: c
+              title: C 潜在客户
+          industry:
+            type: string
+            title: 行业
+            oneOf:
+            - const: it
+              title: 信息技术
+            - const: finance
+              title: 金融
+            - const: other
+              title: 其他
+          phone:
+            type: string
+            title: 电话
+            maxLength: 32
+            x-zeokeel-type: phone
+          email:
+            type: string
+            format: email
+            title: 邮箱
+            maxLength: 200
+          credit_limit:
+            type: string
+            title: 信用额度
+            x-zeokeel-type: money
+            x-zeokeel-precision: 18
+            x-zeokeel-scale: 2
+          remark:
+            type: string
+            title: 备注
+            maxLength: 2000
+            x-zeokeel-type: longtext
+          status:
+            type: string
+            title: 状态
+            oneOf:
+            - const: active
+              title: 正常
+            - const: frozen
+              title: 冻结
+      relations:
+        opportunities:
+          object: opportunity
+          field: customer
+          title: 商机
+        followups:
+          object: followup
+          field: customer
+          title: 跟进记录
+      stateMachine:
+        field: status
+        initial: active
+        transitions:
+        - name: freeze
+          title: 冻结
+          from:
+          - active
+          to: frozen
+          roles:
+          - sales_manager
+        - name: unfreeze
+          title: 解冻
+          from:
+          - frozen
+          to: active
+          roles:
+          - sales_manager

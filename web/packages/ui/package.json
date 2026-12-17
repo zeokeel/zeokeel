@@ -1,0 +1,35 @@
+{
+  "name": "@zeokeel/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@zeokeel/api-client": "workspace:*",
+    "@zeokeel/i18n": "workspace:*",
+    "@ant-design/icons": "6.3.4",
+    "antd": "6.7.3",
+    "katex": "0.16.47",
+    "mermaid": "11.17.2",
+    "zustand": "5.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

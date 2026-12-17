@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: finance
+  title: 财务
+  titles:
+    en-US: Finance
+  description: 财务：审核全部报销单并确认付款
+spec:
+  permissions:
+    - objects: [expense_claim]
+      actions: [read, history, export, pay]

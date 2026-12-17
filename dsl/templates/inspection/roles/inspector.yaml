@@ -1,0 +1,38 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: inspector
+  title: 巡检员
+  titles:
+    en-US: Inspector
+  description: 现场巡检员：查看巡检计划与检查项，执行分配给自己的巡检任务并填写检查结果，可手工登记发现的问题
+spec:
+  permissions:
+    - objects: [inspection_plan, check_item]
+      actions: [read]
+    - objects: [inspection_task]
+      actions: [read, history, start, complete, miss]
+      rows:
+        - scope: field
+          field: inspector
+    - objects: [inspection_task]
+      actions: [update]
+      rows:
+        - scope: field
+          field: inspector
+      when: "self.status in ['pending', 'in_progress']"
+      fields:
+        readOnly: [plan, inspector, planned_date]
+    - objects: [inspection_result]
+      actions: [read, create]
+      rows:
+        - scope: created_by_me
+    - objects: [inspection_result]
+      actions: [update, delete]
+      rows:
+        - scope: created_by_me
+      when: "self.result != 'fail'"
+    - objects: [nonconformance]
+      actions: [read, create]
+      rows:
+        - scope: created_by_me

@@ -1,0 +1,19 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101318"/><stop offset="1" stop-color="#0E1116"/></linearGradient>
+<radialGradient id="w" cx="1320" cy="880" r="1250" gradientUnits="userSpaceOnUse" gradientTransform="translate(1320 880) scale(1 .5) translate(-1320 -880)">
+<stop offset="0" stop-color="#232A35" stop-opacity=".35"/>
+<stop offset=".07" stop-color="#0F1217" stop-opacity=".1"/>
+<stop offset=".15" stop-color="#232A35" stop-opacity=".5"/>
+<stop offset=".25" stop-color="#0F1217" stop-opacity=".1"/>
+<stop offset=".36" stop-color="#232A35" stop-opacity=".42"/>
+<stop offset=".48" stop-color="#0F1217" stop-opacity=".08"/>
+<stop offset=".61" stop-color="#232A35" stop-opacity=".3"/>
+<stop offset=".75" stop-color="#0F1217" stop-opacity=".05"/>
+<stop offset=".88" stop-color="#232A35" stop-opacity=".16"/>
+<stop offset="1" stop-color="#0F1217" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#b)"/>
+<rect width="1600" height="1000" fill="url(#w)"/>
+</svg>

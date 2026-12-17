@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_assignment
+  title: 领用审批结果通知
+  description: 领用审批通过后通知资产管理员发放，驳回时通知申请人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: notify-assignment
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: asset/assignment_approval
+  do:
+    - route:
+        switch:
+          - approved:
+              when: ${ event.data.result == "approved" }
+              then: notifyAdmin
+          - rejected:
+              when: ${ event.data.result == "rejected" }
+              then: notifyRejected
+          - other:
+              then: end
+    - notifyAdmin:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: asset/asset_admin
+            title: ${ "待发放：领用单 " + event.data.record.code }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: asset_assignment
+              id: ${ event.data.record.id }
+        then: end
+    - notifyRejected:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "领用单 " + event.data.record.code + " 被驳回" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: asset_assignment
+              id: ${ event.data.record.id }

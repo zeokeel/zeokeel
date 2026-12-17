@@ -1,0 +1,3337 @@
+{
+  "app": "crm",
+  "content": {
+    "resources": [
+      {
+        "kind": "Application",
+        "spec": {
+          "mcp": { "stage": "write_confirm", "exposure": "progressive", "approvalDecideConfirm": "human" },
+          "icon": "briefcase",
+          "timezone": "Asia/Shanghai",
+          "retention": { "aliasDays": 30, "trashDays": 30 },
+          "defaultLocale": "zh-CN",
+          "recordHistory": { "enabled": true }
+        },
+        "metadata": {
+          "id": "app_01M9HRWGQBKBSAB2PBKKBWFJSK",
+          "name": "crm",
+          "title": "客户关系管理",
+          "titles": { "en-US": "CRM" },
+          "description": "管理客户、联系人、商机、合同与跟进记录；销售看自己负责的数据，经理看下属与本部门的数据"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Approval",
+        "spec": {
+          "steps": [
+            {
+              "mode": "single",
+              "name": "manager",
+              "title": "直属上级",
+              "assignees": [{ "managerOf": "self.owner_id" }]
+            },
+            {
+              "mode": "any",
+              "name": "director",
+              "when": "has(self.total) && self.total >= 2000000.0",
+              "title": "销售总监",
+              "assignees": [{ "role": "sales_director" }]
+            }
+          ],
+          "object": "opportunity",
+          "onReject": "back_to_initiator",
+          "lockRecord": true,
+          "allowWithdraw": true
+        },
+        "metadata": {
+          "id": "apv_01M9HRWGQBKBSAB2PBTFYV0HXQ",
+          "name": "big_deal_approval",
+          "title": "大额商机审批",
+          "description": "成交金额 ≥ 50 万的商机赢单前，由负责人的直属上级审批；≥ 200 万时再由销售总监审批"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "contact",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/customer" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/department" },
+                  { "type": "Control", "scope": "#/properties/job_title" },
+                  { "type": "Control", "scope": "#/properties/decision_role" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "联系方式",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/mobile" },
+                      { "type": "Control", "scope": "#/properties/email" },
+                      { "type": "Control", "scope": "#/properties/wechat" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/is_primary" },
+                  { "type": "Control", "scope": "#/properties/birthday" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTHM51ZVS", "name": "contact_default", "title": "联系人表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "contract",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/name" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/opportunity" },
+                  { "type": "Control", "scope": "#/properties/customer" },
+                  { "type": "Control", "scope": "#/properties/amount" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/sign_date" },
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/contract_file" },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTN594GFF", "name": "contract_default", "title": "合同表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "customer",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/name" },
+                      { "type": "Control", "scope": "#/properties/short_name" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/industry" },
+                      { "type": "Control", "scope": "#/properties/level" },
+                      { "type": "Control", "scope": "#/properties/source" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/tags" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "联系方式",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/phone" },
+                      { "type": "Control", "scope": "#/properties/email" },
+                      { "type": "Control", "scope": "#/properties/website" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/region" },
+                  { "type": "Control", "scope": "#/properties/address" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTPN639T4", "name": "customer_default", "title": "客户表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "followup",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/subject" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/customer" },
+                  { "type": "Control", "scope": "#/properties/contact" },
+                  { "type": "Control", "scope": "#/properties/opportunity" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/method" },
+                  { "type": "Control", "scope": "#/properties/followed_at" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/content" },
+              {
+                "type": "Group",
+                "label": "下一步",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/next_action" },
+                      { "type": "Control", "scope": "#/properties/next_followup_date" }
+                    ]
+                  }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/attachments" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRWGQCV07Q18Z6WEQMPS6Z", "name": "followup_default", "title": "跟进记录表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "opportunity",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/customer" },
+                      { "type": "Control", "scope": "#/properties/contact" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/expected_amount" },
+                      { "type": "Control", "scope": "#/properties/expected_close_date" },
+                      { "type": "Control", "scope": "#/properties/probability" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/source" },
+                      { "type": "Control", "scope": "#/properties/competitors" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/description" }
+                ]
+              },
+              {
+                "rule": {
+                  "effect": "DISABLE",
+                  "condition": {
+                    "type": "x-zeokeel-cel",
+                    "expression": "has(self.stage) && self.stage in ['won', 'lost']"
+                  }
+                },
+                "type": "Group",
+                "label": "折扣",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/discount" },
+                  {
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/discount",
+                        "schema": { "type": "number", "exclusiveMinimum": 0.3 },
+                        "failWhenUndefined": true
+                      }
+                    },
+                    "type": "Control",
+                    "scope": "#/properties/discount_reason"
+                  }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "成交",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/contract_file" },
+                      { "type": "Control", "scope": "#/properties/won_date" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/lost_reason" }
+                ]
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRWGQCV07Q18Z6WF592Z5W", "name": "opportunity_default", "title": "商机表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "opportunity_line",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/opportunity" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/product" },
+                  { "type": "Control", "scope": "#/properties/spec_model" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/quantity" },
+                  { "type": "Control", "scope": "#/properties/unit" },
+                  { "type": "Control", "scope": "#/properties/unit_price" },
+                  { "type": "Control", "scope": "#/properties/discount" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "frm_01M9HRWGQCV07Q18Z6WHZVKB55",
+          "name": "opportunity_line_default",
+          "title": "商机明细表单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Navigation",
+        "spec": {
+          "items": [
+            {
+              "icon": "team",
+              "title": "客户",
+              "children": [{ "view": "customer_table" }, { "view": "customer_pool" }, { "object": "contact" }]
+            },
+            {
+              "icon": "trophy",
+              "title": "销售",
+              "children": [
+                { "view": "opportunity_pipeline" },
+                { "view": "opportunity_table" },
+                { "view": "opportunity_line_table" },
+                { "view": "contract_table" },
+                { "view": "sales_dashboard" }
+              ]
+            },
+            {
+              "icon": "calendar",
+              "title": "跟进",
+              "children": [{ "view": "followup_table" }, { "view": "followup_calendar" }]
+            },
+            { "icon": "check-square", "title": "我的待办", "builtin": "my_tasks" },
+            { "icon": "audit", "title": "我的审批", "builtin": "my_approvals" }
+          ]
+        },
+        "metadata": { "id": "nav_01M9HRWGQCV07Q18Z6X5XFCMFX", "name": "main", "title": "主菜单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "customer"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "title": "姓名",
+                "maxLength": 100,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKQER032Z"
+              },
+              "email": {
+                "type": "string",
+                "title": "邮箱",
+                "format": "email",
+                "maxLength": 200,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM4N1F774"
+              },
+              "mobile": {
+                "type": "string",
+                "title": "手机",
+                "maxLength": 32,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM1WGM6QC",
+                "x-zeokeel-type": "phone"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMDYSNEE4",
+                "x-zeokeel-type": "longtext"
+              },
+              "wechat": {
+                "type": "string",
+                "title": "微信",
+                "maxLength": 64,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM7126M20"
+              },
+              "birthday": {
+                "type": "string",
+                "title": "生日",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMC9R9NG8"
+              },
+              "customer": {
+                "type": "string",
+                "title": "所属客户",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKTAW06W3",
+                "x-zeokeel-ref": { "object": "customer", "onDelete": "cascade" }
+              },
+              "job_title": {
+                "type": "string",
+                "title": "职务",
+                "maxLength": 100,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKYDKSQHW"
+              },
+              "department": {
+                "type": "string",
+                "title": "部门",
+                "maxLength": 100,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKVCVR0C2"
+              },
+              "is_primary": {
+                "type": "boolean",
+                "title": "主要联系人",
+                "default": false,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM9YK61PJ"
+              },
+              "decision_role": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "decision_maker", "title": "决策者" },
+                  { "const": "influencer", "title": "影响者" },
+                  { "const": "user", "title": "使用者" },
+                  { "const": "gatekeeper", "title": "把关者" }
+                ],
+                "title": "决策角色",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM08GR5Q9"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "has(self.mobile) || has(self.email) || has(self.wechat)",
+                "reason": "FieldValueRequired",
+                "message": "手机、邮箱、微信至少填写一项",
+                "fieldPath": ".mobile"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRWGQBKBSAB2PBMEXCQB3V", "fields": ["customer", "name"] }],
+          "relations": { "followups": { "field": "contact", "title": "跟进记录", "object": "followup" } },
+          "titleField": "name"
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBKNJVQGKE",
+          "name": "contact",
+          "title": "联系人",
+          "titles": { "en-US": "Contact" },
+          "description": "客户企业中的联系人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "opportunity", "customer", "amount"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "合同编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMGTXBFSJ",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "yearly", "format": "CON-{yyyy}-{seq:6}" }
+              },
+              "name": {
+                "type": "string",
+                "title": "合同名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMMAWDTMY"
+              },
+              "amount": {
+                "type": "string",
+                "title": "合同金额",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMSAAVMFX",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBN1F4RP48",
+                "x-zeokeel-type": "longtext"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "draft", "title": "待签订" },
+                  { "const": "active", "title": "履行中" },
+                  { "const": "completed", "title": "已完成" },
+                  { "const": "terminated", "title": "已终止" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBN0B0PVCT"
+              },
+              "customer": {
+                "type": "string",
+                "title": "客户",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMP85WACM",
+                "x-zeokeel-ref": { "object": "customer", "onDelete": "restrict" }
+              },
+              "end_date": {
+                "type": "string",
+                "title": "到期日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMY8JBTD7"
+              },
+              "sign_date": {
+                "type": "string",
+                "title": "签订日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMTNW880W"
+              },
+              "start_date": {
+                "type": "string",
+                "title": "生效日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMXSQK8T7"
+              },
+              "opportunity": {
+                "type": "string",
+                "title": "商机",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMNM3DTC6",
+                "x-zeokeel-ref": { "object": "opportunity", "onDelete": "restrict" }
+              },
+              "contract_file": {
+                "type": "string",
+                "title": "合同文本",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMZPC9W9X",
+                "x-zeokeel-file": { "accept": ["application/pdf", "image/jpeg", "image/png"], "maxSize": "20MiB" },
+                "x-zeokeel-type": "file"
+              }
+            },
+            "x-zeokeel-validations": [
+              { "rule": "self.amount >= 0.0", "message": "合同金额不能为负数", "fieldPath": ".amount" },
+              {
+                "rule": "!has(self.start_date) || !has(self.end_date) || self.end_date >= self.start_date",
+                "message": "到期日期不能早于生效日期",
+                "fieldPath": ".end_date"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRWGQBKBSAB2PBNASXV7HG", "fields": ["opportunity"], "unique": true },
+            { "id": "idx_01M9HRWGQBKBSAB2PBNCZ8E417", "fields": ["customer", "status"] }
+          ],
+          "titleField": "name",
+          "stateMachine": {
+            "field": "status",
+            "initial": "draft",
+            "transitions": [
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBN3BVXMKQ",
+                "to": "active",
+                "from": ["draft"],
+                "name": "sign",
+                "title": "签订",
+                "requiredFields": ["sign_date", "contract_file"]
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBN40Q0EZZ",
+                "to": "completed",
+                "from": ["active"],
+                "name": "complete",
+                "title": "履行完成"
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBN6WVFD14",
+                "to": "terminated",
+                "from": ["draft", "active"],
+                "name": "terminate",
+                "roles": ["sales_manager"],
+                "title": "终止"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBMGMBY60E",
+          "name": "contract",
+          "title": "合同",
+          "titles": { "en-US": "Contract" },
+          "description": "与客户签订的销售合同。商机赢单后由流程自动创建（每个商机至多一份），负责人为商机负责人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "query": "查询客户。owner_id 为空的客户属于公海；客户等级 level 取值 a / b / c",
+              "assign": "转移客户负责人；对 owner_id 为空的公海客户 assign 给自己即领取"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "客户编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNJ2CKCXZ",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "yearly", "format": "CUS-{yyyy}-{seq:6}" }
+              },
+              "name": {
+                "type": "string",
+                "title": "客户名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "description": "企业全称",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNP1JTB8Q"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "oneOf": [
+                    { "const": "key_account", "title": "大客户" },
+                    { "const": "renewal", "title": "续约" },
+                    { "const": "new_logo", "title": "新客户" },
+                    { "const": "at_risk", "title": "流失风险" }
+                  ]
+                },
+                "title": "标签",
+                "maxItems": 10,
+                "uniqueItems": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPMJB7CB9",
+                "x-zeokeel-type": "multienum"
+              },
+              "email": {
+                "type": "string",
+                "title": "邮箱",
+                "format": "email",
+                "maxLength": 200,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP8QGX151"
+              },
+              "level": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "a", "title": "A 重点客户" },
+                  { "const": "b", "title": "B 普通客户" },
+                  { "const": "c", "title": "C 潜在客户" }
+                ],
+                "title": "客户等级",
+                "default": "c",
+                "description": "由销售经理评定",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNYVS5VD8"
+              },
+              "phone": {
+                "type": "string",
+                "title": "电话",
+                "maxLength": 32,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP5C7AAZG",
+                "x-zeokeel-type": "phone"
+              },
+              "region": {
+                "type": "string",
+                "title": "所在地区",
+                "maxLength": 100,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPE7PP219"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPXKV3YNQ",
+                "x-zeokeel-type": "longtext"
+              },
+              "source": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "referral", "title": "转介绍" },
+                  { "const": "website", "title": "官网" },
+                  { "const": "exhibition", "title": "展会" },
+                  { "const": "cold_call", "title": "电话开发" },
+                  { "const": "partner", "title": "合作伙伴" },
+                  { "const": "other", "title": "其他" }
+                ],
+                "title": "客户来源",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP2MRRPBX"
+              },
+              "address": {
+                "type": "string",
+                "title": "地址",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPJ5GJQFZ",
+                "x-zeokeel-type": "longtext"
+              },
+              "website": {
+                "type": "string",
+                "title": "网址",
+                "format": "uri",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPB0STA63"
+              },
+              "industry": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "manufacturing", "title": "制造业" },
+                  { "const": "it", "title": "信息技术" },
+                  { "const": "finance", "title": "金融" },
+                  { "const": "retail", "title": "零售" },
+                  { "const": "education", "title": "教育" },
+                  { "const": "healthcare", "title": "医疗" },
+                  { "const": "government", "title": "政府与公共事业" },
+                  { "const": "other", "title": "其他" }
+                ],
+                "title": "行业",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNTZX5WQV"
+              },
+              "short_name": {
+                "type": "string",
+                "title": "简称",
+                "maxLength": 50,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNR3C0A45"
+              },
+              "won_amount": {
+                "type": "string",
+                "title": "赢单金额",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPSZ8X936",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-rollup": {
+                  "field": "total",
+                  "filter": "has(child.stage) && child.stage == 'won'",
+                  "relation": "opportunities",
+                  "aggregate": "sum"
+                },
+                "x-zeokeel-precision": 18
+              },
+              "last_followup_at": {
+                "type": "string",
+                "title": "最近跟进时间",
+                "format": "date-time",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPQQRKWPQ",
+                "x-zeokeel-rollup": { "field": "followed_at", "relation": "followups", "aggregate": "max" }
+              },
+              "opportunity_count": {
+                "type": "integer",
+                "title": "商机数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPRS9JKKK",
+                "x-zeokeel-rollup": { "relation": "opportunities", "aggregate": "count" }
+              }
+            }
+          },
+          "indexes": [
+            { "id": "idx_01M9HRWGQBKBSAB2PBQ1HE14KT", "fields": ["name"], "unique": true },
+            { "id": "idx_01M9HRWGQBKBSAB2PBQ2BGDKC6", "fields": ["level", "industry"] }
+          ],
+          "relations": {
+            "contacts": { "field": "customer", "title": "联系人", "object": "contact" },
+            "contracts": { "field": "customer", "title": "合同", "object": "contract" },
+            "followups": { "field": "customer", "title": "跟进记录", "object": "followup" },
+            "opportunities": { "field": "customer", "title": "商机", "object": "opportunity" }
+          },
+          "titleField": "name"
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBNEQZ4KA5",
+          "name": "customer",
+          "title": "客户",
+          "titles": { "en-US": "Customer" },
+          "description": "与本企业有业务往来或潜在往来的企业客户。无负责人的客户属于公海，销售可以领取（assign 给自己）"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["subject", "customer", "method", "followed_at"],
+            "properties": {
+              "method": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "phone", "title": "电话" },
+                  { "const": "visit", "title": "拜访" },
+                  { "const": "meeting", "title": "会议" },
+                  { "const": "wechat", "title": "微信" },
+                  { "const": "email", "title": "邮件" },
+                  { "const": "other", "title": "其他" }
+                ],
+                "title": "跟进方式",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQFAXA31H"
+              },
+              "contact": {
+                "type": "string",
+                "title": "联系人",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQF2V8J7A",
+                "x-zeokeel-ref": { "object": "contact", "onDelete": "setNull" }
+              },
+              "content": {
+                "type": "string",
+                "title": "跟进内容",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQG6B3ADW",
+                "x-zeokeel-type": "longtext"
+              },
+              "subject": {
+                "type": "string",
+                "title": "主题",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQ70S2A26"
+              },
+              "customer": {
+                "type": "string",
+                "title": "客户",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQ976SFHX",
+                "x-zeokeel-ref": { "object": "customer", "onDelete": "cascade" }
+              },
+              "attachments": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "附件",
+                "maxItems": 10,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQPTKKXV7",
+                "x-zeokeel-file": { "maxSize": "20MiB", "maxCount": 10 },
+                "x-zeokeel-type": "multifile"
+              },
+              "followed_at": {
+                "type": "string",
+                "title": "跟进时间",
+                "format": "date-time",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQFB7M35Z"
+              },
+              "next_action": {
+                "type": "string",
+                "title": "下一步计划",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQK1QGK1A"
+              },
+              "opportunity": {
+                "type": "string",
+                "title": "商机",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQC7M1HXE",
+                "x-zeokeel-ref": { "object": "opportunity", "onDelete": "setNull" }
+              },
+              "next_followup_date": {
+                "type": "string",
+                "title": "下次跟进日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQKJEJV7A"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.next_followup_date) || daysBetween(self.followed_at, self.next_followup_date) >= 0",
+                "message": "下次跟进日期不能早于本次跟进时间",
+                "fieldPath": ".next_followup_date"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRWGQBKBSAB2PBQR4PT5SH", "fields": ["customer", "followed_at"] }],
+          "titleField": "subject"
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBQ4KKEGMR",
+          "name": "followup",
+          "title": "跟进记录",
+          "titles": { "en-US": "Follow-up" },
+          "description": "对客户的一次跟进（电话、拜访、会议等），可关联商机与联系人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "win": "赢单。需要合同扫描件与赢单日期；成交金额 ≥ 50 万时进入大额商机审批",
+              "query": "查询商机。按阶段筛选用 stage（lead / requirement / quoting / negotiating / won / lost）"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "customer"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "商机编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQVC7JARX",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "yearly", "format": "OPP-{yyyy}-{seq:6}" }
+              },
+              "name": {
+                "type": "string",
+                "title": "商机名称",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQX6X2M2W"
+              },
+              "stage": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "lead", "title": "线索" },
+                  { "const": "requirement", "title": "需求确认" },
+                  { "const": "quoting", "title": "报价" },
+                  { "const": "negotiating", "title": "谈判" },
+                  { "const": "won", "title": "赢单" },
+                  { "const": "lost", "title": "输单" }
+                ],
+                "title": "阶段",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR3BYPX68"
+              },
+              "total": {
+                "type": "string",
+                "title": "成交金额",
+                "readOnly": true,
+                "description": "明细合计 × (1 − 整单折扣)",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRJW4EGPK",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-formula": "self.lines_total * (1.0 - (has(self.discount) ? self.discount : 0.0))",
+                "x-zeokeel-precision": 18
+              },
+              "source": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "referral", "title": "转介绍" },
+                  { "const": "website", "title": "官网" },
+                  { "const": "exhibition", "title": "展会" },
+                  { "const": "cold_call", "title": "电话开发" },
+                  { "const": "partner", "title": "合作伙伴" },
+                  { "const": "existing", "title": "老客户" }
+                ],
+                "title": "商机来源",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRNN15Q6K"
+              },
+              "contact": {
+                "type": "string",
+                "title": "关键联系人",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR0FQE671",
+                "x-zeokeel-ref": { "object": "contact", "onDelete": "setNull" }
+              },
+              "customer": {
+                "type": "string",
+                "title": "客户",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQZ8CY4WX",
+                "x-zeokeel-ref": { "object": "customer", "onDelete": "restrict" }
+              },
+              "discount": {
+                "type": "number",
+                "title": "整单折扣",
+                "maximum": 1,
+                "minimum": 0,
+                "description": "0–1 的小数，0.1 表示优惠 10%",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRCQBF4EZ",
+                "x-zeokeel-type": "percent"
+              },
+              "won_date": {
+                "type": "string",
+                "title": "赢单日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRV77YE00"
+              },
+              "competitors": {
+                "type": "string",
+                "title": "竞争对手",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRSA048Q1"
+              },
+              "description": {
+                "type": "string",
+                "title": "需求描述",
+                "maxLength": 5000,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRVPA2MN7",
+                "x-zeokeel-type": "longtext"
+              },
+              "lines_total": {
+                "type": "string",
+                "title": "明细合计",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRGD82GAM",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-rollup": { "field": "subtotal", "relation": "lines", "aggregate": "sum" },
+                "x-zeokeel-precision": 18
+              },
+              "lost_reason": {
+                "type": "string",
+                "title": "输单原因",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRVGS23ME",
+                "x-zeokeel-type": "longtext"
+              },
+              "probability": {
+                "type": "number",
+                "title": "赢率",
+                "maximum": 1,
+                "minimum": 0,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRBMYA8N8",
+                "x-zeokeel-type": "percent"
+              },
+              "contract_file": {
+                "type": "string",
+                "title": "合同扫描件",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRT2BTV8C",
+                "x-zeokeel-file": { "accept": ["application/pdf", "image/jpeg", "image/png"], "maxSize": "20MiB" },
+                "x-zeokeel-type": "file"
+              },
+              "discount_reason": {
+                "type": "string",
+                "title": "折扣理由",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRF1RDVKH"
+              },
+              "expected_amount": {
+                "type": "string",
+                "title": "预计金额",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR51E9FHE",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "expected_close_date": {
+                "type": "string",
+                "title": "预计成交日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR8GV8VGT"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.discount) || self.discount <= 0.3 || (has(self.discount_reason) && size(self.discount_reason) > 0)",
+                "reason": "FieldValueRequired",
+                "message": "折扣超过 30% 必须填写折扣理由",
+                "fieldPath": ".discount_reason"
+              },
+              {
+                "rule": "self.customer == oldSelf.customer || oldSelf.stage == 'lead'",
+                "reason": "FieldValueForbidden",
+                "message": "线索阶段之后不能更换客户",
+                "fieldPath": ".customer"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRWGQBKBSAB2PBSDBQTB5W", "fields": ["customer", "stage"] },
+            { "id": "idx_01M9HRWGQBKBSAB2PBSFJ1ZJG7", "fields": ["stage", "expected_close_date"] }
+          ],
+          "relations": {
+            "lines": { "field": "opportunity", "title": "商机明细", "object": "opportunity_line" },
+            "contracts": { "field": "opportunity", "title": "合同", "object": "contract" },
+            "followups": { "field": "opportunity", "title": "跟进记录", "object": "followup" }
+          },
+          "titleField": "name",
+          "stateMachine": {
+            "field": "stage",
+            "initial": "lead",
+            "transitions": [
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBRXE1FD7T",
+                "to": "requirement",
+                "from": ["lead"],
+                "name": "qualify",
+                "title": "确认需求"
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBRXFR1SFX",
+                "to": "quoting",
+                "from": ["requirement"],
+                "name": "quote",
+                "guard": "self.lines_total > 0.0",
+                "title": "报价",
+                "guardMessage": "报价前至少需要一条商机明细"
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBS0V5G0PS",
+                "to": "negotiating",
+                "from": ["quoting"],
+                "name": "negotiate",
+                "title": "进入谈判"
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBS4EMRFXR",
+                "to": "won",
+                "from": ["quoting", "negotiating"],
+                "name": "win",
+                "title": "赢单",
+                "approval": { "name": "big_deal_approval", "when": "has(self.total) && self.total >= 500000.0" },
+                "requiredFields": ["contract_file", "won_date"]
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBS8DNE7G4",
+                "to": "lost",
+                "from": ["lead", "requirement", "quoting", "negotiating"],
+                "name": "lose",
+                "title": "输单",
+                "requiredFields": ["lost_reason"]
+              },
+              {
+                "id": "trn_01M9HRWGQBKBSAB2PBSARHPR55",
+                "to": "lead",
+                "from": ["lost"],
+                "name": "reopen",
+                "roles": ["sales_manager"],
+                "title": "重新打开"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBQSHG3NMG",
+          "name": "opportunity",
+          "title": "商机",
+          "titles": { "en-US": "Opportunity" },
+          "description": "一次潜在的销售机会，从线索确认到赢单或输单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["opportunity", "product", "quantity", "unit_price"],
+            "properties": {
+              "unit": {
+                "type": "string",
+                "title": "单位",
+                "maxLength": 20,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSRVZZZ9J"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBT26FBZ85"
+              },
+              "product": {
+                "type": "string",
+                "title": "产品或服务",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSMD614B7"
+              },
+              "discount": {
+                "type": "number",
+                "title": "行折扣",
+                "maximum": 1,
+                "minimum": 0,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSW6JX29T",
+                "x-zeokeel-type": "percent"
+              },
+              "quantity": {
+                "type": "integer",
+                "title": "数量",
+                "default": 1,
+                "minimum": 1,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSN0JM9QJ"
+              },
+              "subtotal": {
+                "type": "string",
+                "title": "小计",
+                "readOnly": true,
+                "description": "数量 × 单价 × (1 − 行折扣)",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSZ0Y076A",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-formula": "double(self.quantity) * self.unit_price * (1.0 - (has(self.discount) ? self.discount : 0.0))",
+                "x-zeokeel-precision": 18
+              },
+              "spec_model": {
+                "type": "string",
+                "title": "规格型号",
+                "maxLength": 200,
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSMQA9MK6"
+              },
+              "unit_price": {
+                "type": "string",
+                "title": "单价",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSV3VHRFG",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "opportunity": {
+                "type": "string",
+                "title": "商机",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSJK6HWHP",
+                "x-zeokeel-ref": { "object": "opportunity", "onDelete": "cascade" }
+              }
+            },
+            "x-zeokeel-validations": [
+              { "rule": "self.unit_price >= 0.0", "message": "单价不能为负数", "fieldPath": ".unit_price" }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRWGQBKBSAB2PBT48YV4T4", "fields": ["opportunity", "product"] }],
+          "titleField": "product",
+          "capabilities": { "disabled": ["aggregate"] }
+        },
+        "metadata": {
+          "id": "obj_01M9HRWGQBKBSAB2PBSJ3MC5GF",
+          "name": "opportunity_line",
+          "title": "商机明细",
+          "titles": { "en-US": "Opportunity Line" },
+          "description": "商机中的产品或服务明细，小计汇总到商机的明细合计"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "scope": "owner" }],
+              "fields": { "readOnly": ["level"] },
+              "actions": ["read", "create", "update", "history"],
+              "objects": ["customer"]
+            },
+            { "rows": [{ "filter": "!has(self.owner_id)" }], "actions": ["read", "assign"], "objects": ["customer"] },
+            {
+              "rows": [{ "scope": "owner" }],
+              "actions": ["read", "create", "update", "history"],
+              "objects": ["contact", "opportunity", "opportunity_line", "followup", "contract"]
+            },
+            {
+              "rows": [{ "scope": "owner" }],
+              "actions": ["qualify", "quote", "negotiate", "lose"],
+              "objects": ["opportunity"]
+            },
+            { "rows": [{ "scope": "owner" }], "actions": ["sign", "complete"], "objects": ["contract"] },
+            {
+              "rows": [{ "scope": "owner" }],
+              "when": "!has(self.discount) || self.discount <= 0.2",
+              "actions": ["win"],
+              "objects": ["opportunity"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRWGQBKBSAB2PBT5CH4XYH",
+          "name": "sales",
+          "title": "销售",
+          "titles": { "en-US": "Sales Rep" },
+          "description": "一线销售：只能查看和维护自己负责的客户、联系人、商机与跟进记录，可以从公海领取客户"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "actions": ["read", "history"],
+              "objects": ["customer", "contact", "opportunity", "opportunity_line", "followup", "contract"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRWGQBKBSAB2PBT7T4RH61",
+          "name": "sales_director",
+          "title": "销售总监",
+          "titles": { "en-US": "Sales Director" },
+          "description": "销售总监：只读查看全部客户与商机，审批大额商机"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "scope": "owner" }, { "scope": "subordinates" }, { "scope": "department" }],
+              "actions": ["read", "create", "update", "delete", "restore", "assign", "history", "share"],
+              "objects": ["customer", "contact", "opportunity", "opportunity_line", "followup", "contract"]
+            },
+            { "rows": [{ "filter": "!has(self.owner_id)" }], "actions": ["read", "assign"], "objects": ["customer"] },
+            {
+              "rows": [{ "scope": "owner" }, { "scope": "subordinates" }, { "scope": "department" }],
+              "actions": ["qualify", "quote", "negotiate", "win", "lose", "reopen"],
+              "objects": ["opportunity"]
+            },
+            {
+              "rows": [{ "scope": "owner" }, { "scope": "subordinates" }, { "scope": "department" }],
+              "actions": ["sign", "complete", "terminate"],
+              "objects": ["contract"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRWGQBKBSAB2PBTBA9GHZF",
+          "name": "sales_manager",
+          "title": "销售经理",
+          "titles": { "en-US": "Sales Manager" },
+          "description": "销售团队负责人：查看和管理自己、下属及本部门成员负责的数据；分配客户；删除与恢复记录"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "updated_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["name", "customer", "job_title", "decision_role", "mobile", "email", "is_primary"],
+            "quickFilters": ["customer", "decision_role"]
+          },
+          "object": "contact"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WJVWP4ST", "name": "contact_table", "title": "联系人" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "name",
+              "customer",
+              "opportunity",
+              "amount",
+              "sign_date",
+              "end_date",
+              "status",
+              "owner_id"
+            ],
+            "quickFilters": ["status", "customer"]
+          },
+          "object": "contract",
+          "actions": ["sign", "complete", "terminate"]
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WKGCRBXE", "name": "contract_table", "title": "合同" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "name", "short_name", "industry", "level", "source", "tags", "owner_id"]
+              },
+              { "type": "fields", "title": "联系方式", "fields": ["phone", "email", "website", "region", "address"] },
+              { "type": "fields", "title": "业绩", "fields": ["opportunity_count", "won_amount", "last_followup_at"] },
+              { "type": "related", "title": "联系人", "relation": "contacts" },
+              { "type": "related", "title": "商机", "relation": "opportunities" },
+              { "type": "related", "title": "跟进记录", "relation": "followups" },
+              { "type": "related", "title": "合同", "relation": "contracts" },
+              { "type": "history" },
+              { "type": "files" }
+            ]
+          },
+          "object": "customer"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WKJ362VJ", "name": "customer_detail", "title": "客户详情" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "name", "level", "industry", "region", "source", "created_at"],
+            "quickFilters": ["level", "industry"]
+          },
+          "filter": { "op": "is_null", "field": "owner_id", "value": true },
+          "object": "customer"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WMY90286", "name": "customer_pool", "title": "公海客户" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "updated_at" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              { "field": "name", "width": 240 },
+              "level",
+              "industry",
+              "region",
+              "opportunity_count",
+              "won_amount",
+              "last_followup_at",
+              "owner_id"
+            ],
+            "pageSize": 50,
+            "quickFilters": ["level", "industry", "source"]
+          },
+          "filter": { "op": "eq", "field": "owner_id", "value": "$me" },
+          "object": "customer"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WPX953XQ", "name": "customer_table", "title": "我的客户" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "calendar",
+          "object": "followup",
+          "calendar": { "startField": "followed_at", "titleField": "subject" }
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WQ5NF4QC", "name": "followup_calendar", "title": "跟进日历" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "followed_at" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "followed_at",
+              "subject",
+              "customer",
+              "contact",
+              "opportunity",
+              "method",
+              "next_followup_date",
+              "owner_id"
+            ],
+            "quickFilters": ["customer", "method"]
+          },
+          "object": "followup"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WRSASNX6", "name": "followup_table", "title": "跟进记录" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": [
+                  "code",
+                  "name",
+                  "customer",
+                  "contact",
+                  "stage",
+                  "expected_amount",
+                  "expected_close_date",
+                  "probability",
+                  "source",
+                  "owner_id"
+                ]
+              },
+              { "type": "fields", "title": "金额", "fields": ["lines_total", "discount", "discount_reason", "total"] },
+              { "type": "related", "title": "商机明细", "relation": "lines" },
+              { "type": "related", "title": "跟进记录", "relation": "followups" },
+              { "type": "related", "title": "合同", "relation": "contracts" },
+              { "type": "fields", "title": "成交", "fields": ["contract_file", "won_date", "lost_reason"] },
+              { "type": "approvals" },
+              { "type": "history" },
+              { "type": "files" }
+            ]
+          },
+          "object": "opportunity",
+          "actions": ["qualify", "quote", "negotiate", "win", "lose", "reopen"]
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WT9FVCQ4", "name": "opportunity_detail", "title": "商机详情" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "opportunity",
+              "product",
+              "spec_model",
+              "quantity",
+              "unit",
+              "unit_price",
+              "discount",
+              "subtotal"
+            ],
+            "quickFilters": ["opportunity"]
+          },
+          "object": "opportunity_line"
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WW86Q7GB", "name": "opportunity_line_table", "title": "商机明细" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "updated_at" }],
+          "type": "kanban",
+          "filter": { "op": "nin", "field": "stage", "value": ["lost"] },
+          "kanban": { "card": ["name", "customer", "total", "expected_close_date", "owner_id"], "groupBy": "stage" },
+          "object": "opportunity",
+          "actions": ["win", "lose"]
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WZCPM2ZC", "name": "opportunity_pipeline", "title": "商机看板" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "expected_close_date" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              { "field": "name", "width": 240 },
+              "customer",
+              "stage",
+              "total",
+              "expected_close_date",
+              "probability",
+              "owner_id"
+            ],
+            "quickFilters": ["stage", "customer", "owner_id"]
+          },
+          "object": "opportunity",
+          "actions": ["qualify", "quote", "negotiate", "win", "lose"]
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WZTA27X3", "name": "opportunity_table", "title": "商机列表" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "opportunity",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本年赢单金额",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "op": "eq", "field": "stage", "value": "won" },
+                      { "op": "relative_date", "field": "won_date", "value": "this_year" }
+                    ]
+                  },
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "total" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "进行中商机",
+                "aggregate": {
+                  "filter": { "op": "nin", "field": "stage", "value": ["won", "lost"] },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "销售漏斗",
+                "aggregate": {
+                  "filter": { "op": "ne", "field": "stage", "value": "lost" },
+                  "groupBy": ["stage"],
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "fn": "sum", "field": "expected_amount" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "月度赢单金额",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "won_date" }],
+                  "filter": { "op": "eq", "field": "stage", "value": "won" },
+                  "groupBy": [{ "field": "won_date", "trunc": "month" }],
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "total" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "销售赢单排行",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "amount" }],
+                  "limit": 20,
+                  "filter": { "op": "eq", "field": "stage", "value": "won" },
+                  "groupBy": ["owner_id"],
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "fn": "sum", "field": "total" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6X2KVEVZD", "name": "sales_dashboard", "title": "销售仪表盘" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "createContract": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "name": "${ event.data.record.name + \" 合同\" }",
+                    "amount": "${ has(event.data.record.total) ? event.data.record.total : \"0\" }",
+                    "customer": "${ event.data.record.customer }",
+                    "sign_date": "${ event.data.record.won_date }",
+                    "opportunity": "${ event.data.record.id }"
+                  },
+                  "capability": "crm.contract.create"
+                },
+                "export": { "as": "${ {\"contract\": output} }" }
+              }
+            },
+            {
+              "assignToOwner": {
+                "if": "${ has(event.data.record.owner_id) }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "id": "${ context.contract.id }",
+                    "owner_id": "${ event.data.record.owner_id }",
+                    "row_version": "${ context.contract.row_version }"
+                  },
+                  "capability": "crm.contract.assign"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "create-contract-on-win", "version": "1.0.0", "namespace": "crm" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "win" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "crm/opportunity"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRWGQBKBSAB2PBTBZ324Q9",
+          "name": "create_contract_on_win",
+          "title": "赢单后创建合同",
+          "description": "商机赢单（需要审批时在审批通过、流转执行后）自动创建待签订的合同，并交给商机负责人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "notifyManagers": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "opportunity"
+                    },
+                    "title": "${ \"赢单：\" + event.data.record.name }",
+                    "toRole": "crm/sales_manager"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            },
+            {
+              "notifyDirectors": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "opportunity"
+                    },
+                    "title": "${ \"赢单：\" + event.data.record.name }",
+                    "toRole": "crm/sales_director"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-opportunity-won", "version": "1.0.0", "namespace": "crm" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "win" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "crm/opportunity"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRWGQBKBSAB2PBTCVM1VJP",
+          "name": "notify_opportunity_won",
+          "title": "赢单通知",
+          "description": "商机赢单后通知销售经理与销售总监"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findDue": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 200,
+                    "filter": { "op": "relative_date", "field": "next_followup_date", "value": "today" }
+                  },
+                  "capability": "crm.followup.query"
+                },
+                "export": { "as": "${ {\"due\": output.items} }" }
+              }
+            },
+            {
+              "remind": {
+                "do": [
+                  {
+                    "send": {
+                      "if": "${ has(task.item.owner_id) }",
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": {
+                          "link": {
+                            "id": "${ task.item.id }",
+                            "app": "${ workflow.definition.document.namespace }",
+                            "object": "followup"
+                          },
+                          "title": "${ \"今日跟进：\" + task.item.subject }",
+                          "toUsers": "${ [task.item.owner_id] }"
+                        },
+                        "capability": "platform.notification.send"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.due }", "each": "item" }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "remind-followups", "version": "1.0.0", "namespace": "crm" },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 9 * * 1-5" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRWGQBKBSAB2PBTEBZ2B6N",
+          "name": "remind_followups",
+          "title": "跟进提醒",
+          "description": "每个工作日早上 9 点，提醒今天需要跟进的记录的负责人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      }
+    ]
+  },
+  "manifest": {
+    "etag": "\"bc1c97ac7e5a289fbfdbe1ecbc667598\"",
+    "snapshot": 1,
+    "timeZone": "Asia/Shanghai",
+    "user": { "id": "01a2638d-f645-7910-9607-35e0fbee25ca", "roles": ["admin"], "departments": [] },
+    "objects": {
+      "contact": {
+        "id": "obj_01M9HRWGQBKBSAB2PBKNJVQGKE",
+        "title": "联系人",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "customer"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "has(self.mobile) || has(self.email) || has(self.wechat)",
+              "message": "手机、邮箱、微信至少填写一项",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".mobile"
+            }
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "姓名",
+              "minLength": 1,
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKQER032Z",
+              "x-zeokeel-access": "write"
+            },
+            "customer": {
+              "type": "string",
+              "title": "所属客户",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKTAW06W3",
+              "x-zeokeel-ref": { "object": "customer", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "department": {
+              "type": "string",
+              "title": "部门",
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKVCVR0C2",
+              "x-zeokeel-access": "write"
+            },
+            "job_title": {
+              "type": "string",
+              "title": "职务",
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBKYDKSQHW",
+              "x-zeokeel-access": "write"
+            },
+            "decision_role": {
+              "type": "string",
+              "title": "决策角色",
+              "oneOf": [
+                { "const": "decision_maker", "title": "决策者" },
+                { "const": "influencer", "title": "影响者" },
+                { "const": "user", "title": "使用者" },
+                { "const": "gatekeeper", "title": "把关者" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM08GR5Q9",
+              "x-zeokeel-access": "write"
+            },
+            "mobile": {
+              "type": "string",
+              "title": "手机",
+              "maxLength": 32,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM1WGM6QC",
+              "x-zeokeel-type": "phone",
+              "x-zeokeel-access": "write"
+            },
+            "email": {
+              "type": "string",
+              "title": "邮箱",
+              "format": "email",
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM4N1F774",
+              "x-zeokeel-access": "write"
+            },
+            "wechat": {
+              "type": "string",
+              "title": "微信",
+              "maxLength": 64,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM7126M20",
+              "x-zeokeel-access": "write"
+            },
+            "is_primary": {
+              "type": "boolean",
+              "title": "主要联系人",
+              "default": false,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBM9YK61PJ",
+              "x-zeokeel-access": "write"
+            },
+            "birthday": {
+              "type": "string",
+              "title": "生日",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMC9R9NG8",
+              "x-zeokeel-access": "write"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMDYSNEE4",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "relations": { "followups": { "object": "followup", "field": "contact", "title": "跟进记录" } },
+        "history": true
+      },
+      "contract": {
+        "id": "obj_01M9HRWGQBKBSAB2PBMGMBY60E",
+        "title": "合同",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "opportunity", "customer", "amount"],
+          "x-zeokeel-validations": [
+            { "rule": "self.amount >= 0.0", "message": "合同金额不能为负数", "fieldPath": ".amount" },
+            {
+              "rule": "!has(self.start_date) || !has(self.end_date) || self.end_date >= self.start_date",
+              "message": "到期日期不能早于生效日期",
+              "fieldPath": ".end_date"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "合同编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMGTXBFSJ",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "CON-{yyyy}-{seq:6}", "reset": "yearly" },
+              "x-zeokeel-access": "read"
+            },
+            "name": {
+              "type": "string",
+              "title": "合同名称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMMAWDTMY",
+              "x-zeokeel-access": "write"
+            },
+            "opportunity": {
+              "type": "string",
+              "title": "商机",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMNM3DTC6",
+              "x-zeokeel-ref": { "object": "opportunity", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "customer": {
+              "type": "string",
+              "title": "客户",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMP85WACM",
+              "x-zeokeel-ref": { "object": "customer", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "amount": {
+              "type": "string",
+              "title": "合同金额",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMSAAVMFX",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "sign_date": {
+              "type": "string",
+              "title": "签订日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMTNW880W",
+              "x-zeokeel-access": "write"
+            },
+            "start_date": {
+              "type": "string",
+              "title": "生效日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMXSQK8T7",
+              "x-zeokeel-access": "write"
+            },
+            "end_date": {
+              "type": "string",
+              "title": "到期日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMY8JBTD7",
+              "x-zeokeel-access": "write"
+            },
+            "contract_file": {
+              "type": "string",
+              "title": "合同文本",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBMZPC9W9X",
+              "x-zeokeel-type": "file",
+              "x-zeokeel-file": { "accept": ["application/pdf", "image/jpeg", "image/png"], "maxSize": "20MiB" },
+              "x-zeokeel-access": "write"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "draft", "title": "待签订" },
+                { "const": "active", "title": "履行中" },
+                { "const": "completed", "title": "已完成" },
+                { "const": "terminated", "title": "已终止" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBN0B0PVCT",
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBN1F4RP48",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "draft",
+          "transitions": [
+            {
+              "name": "sign",
+              "title": "签订",
+              "from": ["draft"],
+              "to": "active",
+              "requiredFields": ["sign_date", "contract_file"]
+            },
+            { "name": "complete", "title": "履行完成", "from": ["active"], "to": "completed" },
+            { "name": "terminate", "title": "终止", "from": ["draft", "active"], "to": "terminated" }
+          ]
+        },
+        "history": true
+      },
+      "customer": {
+        "id": "obj_01M9HRWGQBKBSAB2PBNEQZ4KA5",
+        "title": "客户",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "客户编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNJ2CKCXZ",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "CUS-{yyyy}-{seq:6}", "reset": "yearly" },
+              "x-zeokeel-access": "read"
+            },
+            "name": {
+              "type": "string",
+              "title": "客户名称",
+              "description": "企业全称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNP1JTB8Q",
+              "x-zeokeel-access": "write"
+            },
+            "short_name": {
+              "type": "string",
+              "title": "简称",
+              "maxLength": 50,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNR3C0A45",
+              "x-zeokeel-access": "write"
+            },
+            "industry": {
+              "type": "string",
+              "title": "行业",
+              "oneOf": [
+                { "const": "manufacturing", "title": "制造业" },
+                { "const": "it", "title": "信息技术" },
+                { "const": "finance", "title": "金融" },
+                { "const": "retail", "title": "零售" },
+                { "const": "education", "title": "教育" },
+                { "const": "healthcare", "title": "医疗" },
+                { "const": "government", "title": "政府与公共事业" },
+                { "const": "other", "title": "其他" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNTZX5WQV",
+              "x-zeokeel-access": "write"
+            },
+            "level": {
+              "type": "string",
+              "title": "客户等级",
+              "description": "由销售经理评定",
+              "oneOf": [
+                { "const": "a", "title": "A 重点客户" },
+                { "const": "b", "title": "B 普通客户" },
+                { "const": "c", "title": "C 潜在客户" }
+              ],
+              "default": "c",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBNYVS5VD8",
+              "x-zeokeel-access": "write"
+            },
+            "source": {
+              "type": "string",
+              "title": "客户来源",
+              "oneOf": [
+                { "const": "referral", "title": "转介绍" },
+                { "const": "website", "title": "官网" },
+                { "const": "exhibition", "title": "展会" },
+                { "const": "cold_call", "title": "电话开发" },
+                { "const": "partner", "title": "合作伙伴" },
+                { "const": "other", "title": "其他" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP2MRRPBX",
+              "x-zeokeel-access": "write"
+            },
+            "phone": {
+              "type": "string",
+              "title": "电话",
+              "maxLength": 32,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP5C7AAZG",
+              "x-zeokeel-type": "phone",
+              "x-zeokeel-access": "write"
+            },
+            "email": {
+              "type": "string",
+              "title": "邮箱",
+              "format": "email",
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBP8QGX151",
+              "x-zeokeel-access": "write"
+            },
+            "website": {
+              "type": "string",
+              "title": "网址",
+              "format": "uri",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPB0STA63",
+              "x-zeokeel-access": "write"
+            },
+            "region": {
+              "type": "string",
+              "title": "所在地区",
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPE7PP219",
+              "x-zeokeel-access": "write"
+            },
+            "address": {
+              "type": "string",
+              "title": "地址",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPJ5GJQFZ",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "tags": {
+              "type": "array",
+              "title": "标签",
+              "maxItems": 10,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "key_account", "title": "大客户" },
+                  { "const": "renewal", "title": "续约" },
+                  { "const": "new_logo", "title": "新客户" },
+                  { "const": "at_risk", "title": "流失风险" }
+                ]
+              },
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPMJB7CB9",
+              "x-zeokeel-type": "multienum",
+              "x-zeokeel-access": "write"
+            },
+            "last_followup_at": {
+              "type": "string",
+              "title": "最近跟进时间",
+              "format": "date-time",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPQQRKWPQ",
+              "x-zeokeel-rollup": { "relation": "followups", "aggregate": "max", "field": "followed_at" },
+              "x-zeokeel-access": "read"
+            },
+            "opportunity_count": {
+              "type": "integer",
+              "title": "商机数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPRS9JKKK",
+              "x-zeokeel-rollup": { "relation": "opportunities", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "won_amount": {
+              "type": "string",
+              "title": "赢单金额",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPSZ8X936",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-rollup": {
+                "relation": "opportunities",
+                "aggregate": "sum",
+                "field": "total",
+                "filter": "has(child.stage) && child.stage == 'won'"
+              },
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBPXKV3YNQ",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "relations": {
+          "contacts": { "object": "contact", "field": "customer", "title": "联系人" },
+          "contracts": { "object": "contract", "field": "customer", "title": "合同" },
+          "followups": { "object": "followup", "field": "customer", "title": "跟进记录" },
+          "opportunities": { "object": "opportunity", "field": "customer", "title": "商机" }
+        },
+        "history": true
+      },
+      "followup": {
+        "id": "obj_01M9HRWGQBKBSAB2PBQ4KKEGMR",
+        "title": "跟进记录",
+        "titleField": "subject",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["subject", "customer", "method", "followed_at"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.next_followup_date) || daysBetween(self.followed_at, self.next_followup_date) >= 0",
+              "message": "下次跟进日期不能早于本次跟进时间",
+              "fieldPath": ".next_followup_date"
+            }
+          ],
+          "properties": {
+            "subject": {
+              "type": "string",
+              "title": "主题",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQ70S2A26",
+              "x-zeokeel-access": "write"
+            },
+            "customer": {
+              "type": "string",
+              "title": "客户",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQ976SFHX",
+              "x-zeokeel-ref": { "object": "customer", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "opportunity": {
+              "type": "string",
+              "title": "商机",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQC7M1HXE",
+              "x-zeokeel-ref": { "object": "opportunity", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "contact": {
+              "type": "string",
+              "title": "联系人",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQF2V8J7A",
+              "x-zeokeel-ref": { "object": "contact", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "method": {
+              "type": "string",
+              "title": "跟进方式",
+              "oneOf": [
+                { "const": "phone", "title": "电话" },
+                { "const": "visit", "title": "拜访" },
+                { "const": "meeting", "title": "会议" },
+                { "const": "wechat", "title": "微信" },
+                { "const": "email", "title": "邮件" },
+                { "const": "other", "title": "其他" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQFAXA31H",
+              "x-zeokeel-access": "write"
+            },
+            "followed_at": {
+              "type": "string",
+              "title": "跟进时间",
+              "format": "date-time",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQFB7M35Z",
+              "x-zeokeel-access": "write"
+            },
+            "content": {
+              "type": "string",
+              "title": "跟进内容",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQG6B3ADW",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "next_action": {
+              "type": "string",
+              "title": "下一步计划",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQK1QGK1A",
+              "x-zeokeel-access": "write"
+            },
+            "next_followup_date": {
+              "type": "string",
+              "title": "下次跟进日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQKJEJV7A",
+              "x-zeokeel-access": "write"
+            },
+            "attachments": {
+              "type": "array",
+              "title": "附件",
+              "maxItems": 10,
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQPTKKXV7",
+              "x-zeokeel-type": "multifile",
+              "x-zeokeel-file": { "maxSize": "20MiB", "maxCount": 10 },
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "history": true
+      },
+      "opportunity": {
+        "id": "obj_01M9HRWGQBKBSAB2PBQSHG3NMG",
+        "title": "商机",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "customer"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.discount) || self.discount <= 0.3 || (has(self.discount_reason) && size(self.discount_reason) > 0)",
+              "message": "折扣超过 30% 必须填写折扣理由",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".discount_reason"
+            },
+            {
+              "rule": "self.customer == oldSelf.customer || oldSelf.stage == 'lead'",
+              "message": "线索阶段之后不能更换客户",
+              "reason": "FieldValueForbidden",
+              "fieldPath": ".customer"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "商机编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQVC7JARX",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "OPP-{yyyy}-{seq:6}", "reset": "yearly" },
+              "x-zeokeel-access": "read"
+            },
+            "name": {
+              "type": "string",
+              "title": "商机名称",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQX6X2M2W",
+              "x-zeokeel-access": "write"
+            },
+            "customer": {
+              "type": "string",
+              "title": "客户",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBQZ8CY4WX",
+              "x-zeokeel-ref": { "object": "customer", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "contact": {
+              "type": "string",
+              "title": "关键联系人",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR0FQE671",
+              "x-zeokeel-ref": { "object": "contact", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "stage": {
+              "type": "string",
+              "title": "阶段",
+              "oneOf": [
+                { "const": "lead", "title": "线索" },
+                { "const": "requirement", "title": "需求确认" },
+                { "const": "quoting", "title": "报价" },
+                { "const": "negotiating", "title": "谈判" },
+                { "const": "won", "title": "赢单" },
+                { "const": "lost", "title": "输单" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR3BYPX68",
+              "x-zeokeel-access": "read"
+            },
+            "expected_amount": {
+              "type": "string",
+              "title": "预计金额",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR51E9FHE",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "expected_close_date": {
+              "type": "string",
+              "title": "预计成交日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBR8GV8VGT",
+              "x-zeokeel-access": "write"
+            },
+            "probability": {
+              "type": "number",
+              "title": "赢率",
+              "minimum": 0,
+              "maximum": 1,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRBMYA8N8",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-access": "write"
+            },
+            "discount": {
+              "type": "number",
+              "title": "整单折扣",
+              "description": "0–1 的小数，0.1 表示优惠 10%",
+              "minimum": 0,
+              "maximum": 1,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRCQBF4EZ",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-access": "write"
+            },
+            "discount_reason": {
+              "type": "string",
+              "title": "折扣理由",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRF1RDVKH",
+              "x-zeokeel-access": "write"
+            },
+            "lines_total": {
+              "type": "string",
+              "title": "明细合计",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRGD82GAM",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-rollup": { "relation": "lines", "aggregate": "sum", "field": "subtotal" },
+              "x-zeokeel-access": "read"
+            },
+            "total": {
+              "type": "string",
+              "title": "成交金额",
+              "description": "明细合计 × (1 − 整单折扣)",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRJW4EGPK",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-formula": "self.lines_total * (1.0 - (has(self.discount) ? self.discount : 0.0))",
+              "x-zeokeel-access": "read"
+            },
+            "source": {
+              "type": "string",
+              "title": "商机来源",
+              "oneOf": [
+                { "const": "referral", "title": "转介绍" },
+                { "const": "website", "title": "官网" },
+                { "const": "exhibition", "title": "展会" },
+                { "const": "cold_call", "title": "电话开发" },
+                { "const": "partner", "title": "合作伙伴" },
+                { "const": "existing", "title": "老客户" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRNN15Q6K",
+              "x-zeokeel-access": "write"
+            },
+            "competitors": {
+              "type": "string",
+              "title": "竞争对手",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRSA048Q1",
+              "x-zeokeel-access": "write"
+            },
+            "contract_file": {
+              "type": "string",
+              "title": "合同扫描件",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRT2BTV8C",
+              "x-zeokeel-type": "file",
+              "x-zeokeel-file": { "accept": ["application/pdf", "image/jpeg", "image/png"], "maxSize": "20MiB" },
+              "x-zeokeel-access": "write"
+            },
+            "won_date": {
+              "type": "string",
+              "title": "赢单日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRV77YE00",
+              "x-zeokeel-access": "write"
+            },
+            "lost_reason": {
+              "type": "string",
+              "title": "输单原因",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRVGS23ME",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "description": {
+              "type": "string",
+              "title": "需求描述",
+              "maxLength": 5000,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBRVPA2MN7",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "stage",
+          "initial": "lead",
+          "transitions": [
+            { "name": "qualify", "title": "确认需求", "from": ["lead"], "to": "requirement" },
+            { "name": "quote", "title": "报价", "from": ["requirement"], "to": "quoting" },
+            { "name": "negotiate", "title": "进入谈判", "from": ["quoting"], "to": "negotiating" },
+            {
+              "name": "win",
+              "title": "赢单",
+              "from": ["quoting", "negotiating"],
+              "to": "won",
+              "requiredFields": ["contract_file", "won_date"]
+            },
+            {
+              "name": "lose",
+              "title": "输单",
+              "from": ["lead", "requirement", "quoting", "negotiating"],
+              "to": "lost",
+              "requiredFields": ["lost_reason"]
+            },
+            { "name": "reopen", "title": "重新打开", "from": ["lost"], "to": "lead" }
+          ]
+        },
+        "relations": {
+          "contracts": { "object": "contract", "field": "opportunity", "title": "合同" },
+          "followups": { "object": "followup", "field": "opportunity", "title": "跟进记录" },
+          "lines": { "object": "opportunity_line", "field": "opportunity", "title": "商机明细" }
+        },
+        "history": true
+      },
+      "opportunity_line": {
+        "id": "obj_01M9HRWGQBKBSAB2PBSJ3MC5GF",
+        "title": "商机明细",
+        "titleField": "product",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["opportunity", "product", "quantity", "unit_price"],
+          "x-zeokeel-validations": [
+            { "rule": "self.unit_price >= 0.0", "message": "单价不能为负数", "fieldPath": ".unit_price" }
+          ],
+          "properties": {
+            "opportunity": {
+              "type": "string",
+              "title": "商机",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSJK6HWHP",
+              "x-zeokeel-ref": { "object": "opportunity", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "product": {
+              "type": "string",
+              "title": "产品或服务",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSMD614B7",
+              "x-zeokeel-access": "write"
+            },
+            "spec_model": {
+              "type": "string",
+              "title": "规格型号",
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSMQA9MK6",
+              "x-zeokeel-access": "write"
+            },
+            "quantity": {
+              "type": "integer",
+              "title": "数量",
+              "minimum": 1,
+              "default": 1,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSN0JM9QJ",
+              "x-zeokeel-access": "write"
+            },
+            "unit": {
+              "type": "string",
+              "title": "单位",
+              "maxLength": 20,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSRVZZZ9J",
+              "x-zeokeel-access": "write"
+            },
+            "unit_price": {
+              "type": "string",
+              "title": "单价",
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSV3VHRFG",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "discount": {
+              "type": "number",
+              "title": "行折扣",
+              "minimum": 0,
+              "maximum": 1,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSW6JX29T",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-access": "write"
+            },
+            "subtotal": {
+              "type": "string",
+              "title": "小计",
+              "description": "数量 × 单价 × (1 − 行折扣)",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBSZ0Y076A",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-formula": "double(self.quantity) * self.unit_price * (1.0 - (has(self.discount) ? self.discount : 0.0))",
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRWGQBKBSAB2PBT26FBZ85",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "history": true
+      }
+    },
+    "objectIds": {
+      "obj_01M9HRWGQBKBSAB2PBKNJVQGKE": "contact",
+      "obj_01M9HRWGQBKBSAB2PBMGMBY60E": "contract",
+      "obj_01M9HRWGQBKBSAB2PBNEQZ4KA5": "customer",
+      "obj_01M9HRWGQBKBSAB2PBQ4KKEGMR": "followup",
+      "obj_01M9HRWGQBKBSAB2PBQSHG3NMG": "opportunity",
+      "obj_01M9HRWGQBKBSAB2PBSJ3MC5GF": "opportunity_line"
+    },
+    "navigation": {
+      "items": [
+        {
+          "title": "客户",
+          "icon": "team",
+          "children": [{ "view": "customer_table" }, { "view": "customer_pool" }, { "object": "contact" }]
+        },
+        {
+          "title": "销售",
+          "icon": "trophy",
+          "children": [
+            { "view": "opportunity_pipeline" },
+            { "view": "opportunity_table" },
+            { "view": "opportunity_line_table" },
+            { "view": "contract_table" },
+            { "view": "sales_dashboard" }
+          ]
+        },
+        {
+          "title": "跟进",
+          "icon": "calendar",
+          "children": [{ "view": "followup_table" }, { "view": "followup_calendar" }]
+        },
+        { "title": "我的待办", "icon": "check-square", "builtin": "my_tasks" },
+        { "title": "我的审批", "icon": "audit", "builtin": "my_approvals" }
+      ]
+    },
+    "views": {
+      "contact_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WJVWP4ST",
+        "title": "联系人",
+        "spec": {
+          "object": "contact",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "name" },
+              { "field": "customer" },
+              { "field": "job_title" },
+              { "field": "decision_role" },
+              { "field": "mobile" },
+              { "field": "email" },
+              { "field": "is_primary" }
+            ],
+            "quickFilters": ["customer", "decision_role"]
+          },
+          "sort": [{ "field": "updated_at", "dir": "desc" }]
+        }
+      },
+      "contract_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WKGCRBXE",
+        "title": "合同",
+        "spec": {
+          "object": "contract",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name" },
+              { "field": "customer" },
+              { "field": "opportunity" },
+              { "field": "amount" },
+              { "field": "sign_date" },
+              { "field": "end_date" },
+              { "field": "status" },
+              { "field": "owner_id" }
+            ],
+            "quickFilters": ["status", "customer"]
+          },
+          "sort": [{ "field": "created_at", "dir": "desc" }],
+          "actions": ["sign", "complete", "terminate"]
+        }
+      },
+      "customer_detail": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WKJ362VJ",
+        "title": "客户详情",
+        "spec": {
+          "object": "customer",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "name", "short_name", "industry", "level", "source", "tags", "owner_id"]
+              },
+              { "type": "fields", "title": "联系方式", "fields": ["phone", "email", "website", "region", "address"] },
+              { "type": "fields", "title": "业绩", "fields": ["opportunity_count", "won_amount", "last_followup_at"] },
+              { "type": "related", "title": "联系人", "relation": "contacts" },
+              { "type": "related", "title": "商机", "relation": "opportunities" },
+              { "type": "related", "title": "跟进记录", "relation": "followups" },
+              { "type": "related", "title": "合同", "relation": "contracts" },
+              { "type": "history" },
+              { "type": "files" }
+            ]
+          }
+        }
+      },
+      "customer_pool": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WMY90286",
+        "title": "公海客户",
+        "spec": {
+          "object": "customer",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name" },
+              { "field": "level" },
+              { "field": "industry" },
+              { "field": "region" },
+              { "field": "source" },
+              { "field": "created_at" }
+            ],
+            "quickFilters": ["level", "industry"]
+          },
+          "filter": { "field": "owner_id", "op": "is_null", "value": true },
+          "sort": [{ "field": "created_at", "dir": "desc" }]
+        }
+      },
+      "customer_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WPX953XQ",
+        "title": "我的客户",
+        "spec": {
+          "object": "customer",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name", "width": 240 },
+              { "field": "level" },
+              { "field": "industry" },
+              { "field": "region" },
+              { "field": "opportunity_count" },
+              { "field": "won_amount" },
+              { "field": "last_followup_at" },
+              { "field": "owner_id" }
+            ],
+            "pageSize": 50,
+            "quickFilters": ["level", "industry", "source"]
+          },
+          "filter": { "field": "owner_id", "op": "eq", "value": "$me" },
+          "sort": [{ "field": "updated_at", "dir": "desc" }]
+        }
+      },
+      "followup_calendar": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WQ5NF4QC",
+        "title": "跟进日历",
+        "spec": {
+          "object": "followup",
+          "type": "calendar",
+          "calendar": { "startField": "followed_at", "titleField": "subject" }
+        }
+      },
+      "followup_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WRSASNX6",
+        "title": "跟进记录",
+        "spec": {
+          "object": "followup",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "followed_at" },
+              { "field": "subject" },
+              { "field": "customer" },
+              { "field": "contact" },
+              { "field": "opportunity" },
+              { "field": "method" },
+              { "field": "next_followup_date" },
+              { "field": "owner_id" }
+            ],
+            "quickFilters": ["customer", "method"]
+          },
+          "sort": [{ "field": "followed_at", "dir": "desc" }]
+        }
+      },
+      "opportunity_detail": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WT9FVCQ4",
+        "title": "商机详情",
+        "spec": {
+          "object": "opportunity",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": [
+                  "code",
+                  "name",
+                  "customer",
+                  "contact",
+                  "stage",
+                  "expected_amount",
+                  "expected_close_date",
+                  "probability",
+                  "source",
+                  "owner_id"
+                ]
+              },
+              { "type": "fields", "title": "金额", "fields": ["lines_total", "discount", "discount_reason", "total"] },
+              { "type": "related", "title": "商机明细", "relation": "lines" },
+              { "type": "related", "title": "跟进记录", "relation": "followups" },
+              { "type": "related", "title": "合同", "relation": "contracts" },
+              { "type": "fields", "title": "成交", "fields": ["contract_file", "won_date", "lost_reason"] },
+              { "type": "approvals" },
+              { "type": "history" },
+              { "type": "files" }
+            ]
+          },
+          "actions": ["qualify", "quote", "negotiate", "win", "lose", "reopen"]
+        }
+      },
+      "opportunity_line_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WW86Q7GB",
+        "title": "商机明细",
+        "spec": {
+          "object": "opportunity_line",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "opportunity" },
+              { "field": "product" },
+              { "field": "spec_model" },
+              { "field": "quantity" },
+              { "field": "unit" },
+              { "field": "unit_price" },
+              { "field": "discount" },
+              { "field": "subtotal" }
+            ],
+            "quickFilters": ["opportunity"]
+          },
+          "sort": [{ "field": "created_at", "dir": "desc" }]
+        }
+      },
+      "opportunity_pipeline": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WZCPM2ZC",
+        "title": "商机看板",
+        "spec": {
+          "object": "opportunity",
+          "type": "kanban",
+          "kanban": { "groupBy": "stage", "card": ["name", "customer", "total", "expected_close_date", "owner_id"] },
+          "filter": { "field": "stage", "op": "nin", "value": ["lost"] },
+          "sort": [{ "field": "updated_at", "dir": "desc" }],
+          "actions": ["win", "lose"]
+        }
+      },
+      "opportunity_table": {
+        "id": "viw_01M9HRWGQCV07Q18Z6WZTA27X3",
+        "title": "商机列表",
+        "spec": {
+          "object": "opportunity",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name", "width": 240 },
+              { "field": "customer" },
+              { "field": "stage" },
+              { "field": "total" },
+              { "field": "expected_close_date" },
+              { "field": "probability" },
+              { "field": "owner_id" }
+            ],
+            "quickFilters": ["stage", "customer", "owner_id"]
+          },
+          "sort": [{ "field": "expected_close_date", "dir": "asc" }],
+          "actions": ["qualify", "quote", "negotiate", "win", "lose"]
+        }
+      },
+      "sales_dashboard": {
+        "id": "viw_01M9HRWGQCV07Q18Z6X2KVEVZD",
+        "title": "销售仪表盘",
+        "spec": {
+          "object": "opportunity",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本年赢单金额",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "field": "stage", "op": "eq", "value": "won" },
+                      { "field": "won_date", "op": "relative_date", "value": "this_year" }
+                    ]
+                  },
+                  "metrics": [{ "as": "amount", "field": "total", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "进行中商机",
+                "aggregate": {
+                  "filter": { "field": "stage", "op": "nin", "value": ["won", "lost"] },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "销售漏斗",
+                "aggregate": {
+                  "filter": { "field": "stage", "op": "ne", "value": "lost" },
+                  "groupBy": ["stage"],
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "field": "expected_amount", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "月度赢单金额",
+                "aggregate": {
+                  "filter": { "field": "stage", "op": "eq", "value": "won" },
+                  "groupBy": [{ "field": "won_date", "trunc": "month" }],
+                  "metrics": [{ "as": "amount", "field": "total", "fn": "sum" }],
+                  "sort": [{ "dir": "asc", "field": "won_date" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "销售赢单排行",
+                "aggregate": {
+                  "filter": { "field": "stage", "op": "eq", "value": "won" },
+                  "groupBy": ["owner_id"],
+                  "limit": 20,
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "field": "total", "fn": "sum" }],
+                  "sort": [{ "dir": "desc", "field": "amount" }]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "forms": {
+      "contact_default": {
+        "id": "frm_01M9HRWGQBKBSAB2PBTHM51ZVS",
+        "title": "联系人表单",
+        "spec": {
+          "object": "contact",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/customer" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/department" },
+                  { "type": "Control", "scope": "#/properties/job_title" },
+                  { "type": "Control", "scope": "#/properties/decision_role" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "联系方式",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/mobile" },
+                      { "type": "Control", "scope": "#/properties/email" },
+                      { "type": "Control", "scope": "#/properties/wechat" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/is_primary" },
+                  { "type": "Control", "scope": "#/properties/birthday" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      },
+      "contract_default": {
+        "id": "frm_01M9HRWGQBKBSAB2PBTN594GFF",
+        "title": "合同表单",
+        "spec": {
+          "object": "contract",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/name" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/opportunity" },
+                  { "type": "Control", "scope": "#/properties/customer" },
+                  { "type": "Control", "scope": "#/properties/amount" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/sign_date" },
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/contract_file" },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      },
+      "customer_default": {
+        "id": "frm_01M9HRWGQBKBSAB2PBTPN639T4",
+        "title": "客户表单",
+        "spec": {
+          "object": "customer",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/name" },
+                      { "type": "Control", "scope": "#/properties/short_name" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/industry" },
+                      { "type": "Control", "scope": "#/properties/level" },
+                      { "type": "Control", "scope": "#/properties/source" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/tags" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "联系方式",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/phone" },
+                      { "type": "Control", "scope": "#/properties/email" },
+                      { "type": "Control", "scope": "#/properties/website" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/region" },
+                  { "type": "Control", "scope": "#/properties/address" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      },
+      "followup_default": {
+        "id": "frm_01M9HRWGQCV07Q18Z6WEQMPS6Z",
+        "title": "跟进记录表单",
+        "spec": {
+          "object": "followup",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/subject" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/customer" },
+                  { "type": "Control", "scope": "#/properties/contact" },
+                  { "type": "Control", "scope": "#/properties/opportunity" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/method" },
+                  { "type": "Control", "scope": "#/properties/followed_at" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/content" },
+              {
+                "type": "Group",
+                "label": "下一步",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/next_action" },
+                      { "type": "Control", "scope": "#/properties/next_followup_date" }
+                    ]
+                  }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/attachments" }
+            ]
+          }
+        }
+      },
+      "opportunity_default": {
+        "id": "frm_01M9HRWGQCV07Q18Z6WF592Z5W",
+        "title": "商机表单",
+        "spec": {
+          "object": "opportunity",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/customer" },
+                      { "type": "Control", "scope": "#/properties/contact" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/expected_amount" },
+                      { "type": "Control", "scope": "#/properties/expected_close_date" },
+                      { "type": "Control", "scope": "#/properties/probability" }
+                    ]
+                  },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/source" },
+                      { "type": "Control", "scope": "#/properties/competitors" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/description" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "折扣",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/discount" },
+                  {
+                    "type": "Control",
+                    "scope": "#/properties/discount_reason",
+                    "rule": {
+                      "effect": "SHOW",
+                      "condition": {
+                        "scope": "#/properties/discount",
+                        "schema": { "exclusiveMinimum": 0.3, "type": "number" },
+                        "failWhenUndefined": true
+                      }
+                    }
+                  }
+                ],
+                "rule": {
+                  "effect": "DISABLE",
+                  "condition": {
+                    "type": "x-zeokeel-cel",
+                    "expression": "has(self.stage) && self.stage in ['won', 'lost']"
+                  }
+                }
+              },
+              {
+                "type": "Group",
+                "label": "成交",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/contract_file" },
+                      { "type": "Control", "scope": "#/properties/won_date" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/lost_reason" }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "opportunity_line_default": {
+        "id": "frm_01M9HRWGQCV07Q18Z6WHZVKB55",
+        "title": "商机明细表单",
+        "spec": {
+          "object": "opportunity_line",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/opportunity" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/product" },
+                  { "type": "Control", "scope": "#/properties/spec_model" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/quantity" },
+                  { "type": "Control", "scope": "#/properties/unit" },
+                  { "type": "Control", "scope": "#/properties/unit_price" },
+                  { "type": "Control", "scope": "#/properties/discount" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      }
+    },
+    "savedViews": [],
+    "app": {
+      "key": "crm",
+      "title": "客户关系管理",
+      "description": "管理客户、联系人、商机、合同与跟进记录；销售看自己负责的数据，经理看下属与本部门的数据",
+      "icon": "briefcase",
+      "branding": {
+        "title": "客户关系管理",
+        "primaryColor": "#3358D4",
+        "navLayout": "sidebar",
+        "home": "auto",
+        "density": "comfortable"
+      },
+      "env": "prod",
+      "launched": true
+    }
+  }
+}

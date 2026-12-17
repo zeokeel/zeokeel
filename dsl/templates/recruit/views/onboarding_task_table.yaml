@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: onboarding_task_table
+  title: 入职任务
+spec:
+  object: onboarding_task
+  type: table
+  table:
+    columns: [code, candidate, title, category, assignee, due_date, status, done_on]
+    quickFilters: [status, category, candidate]
+  sort:
+    - {field: due_date, dir: asc}
+  actions: [complete, skip]

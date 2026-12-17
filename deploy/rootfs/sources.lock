@@ -1,0 +1,29 @@
+# 沙箱 rootfs 构建来源锁定清单（ADR-225）；由 build-rootfs.sh 以 shell 变量形式读取。
+# 只允许官方来源；更新版本时同时更新 URL 与 sha256（校验不通过构建即失败）。
+#
+# Debian trixie slim 最小 rootfs：debuerreotype 官方发布（docker-debian-artifacts 仓库 dist-<arch> 分支，
+# 固定到提交）；sha256 = 该提交 oci/blobs/image-manifest.json 中的 layer digest。
+DEBIAN_SUITE=trixie
+DEBIAN_ROOTFS_URL_amd64=https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/865e49bb5782df1fa4b4c4d8d474e3583b67bfda/trixie/slim/oci/blobs/rootfs.tar.gz
+DEBIAN_ROOTFS_SHA256_amd64=40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861
+DEBIAN_ROOTFS_URL_arm64=https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/657d5664bd8e7d6833fa48225b8110774cc17666/trixie/slim/oci/blobs/rootfs.tar.gz
+DEBIAN_ROOTFS_SHA256_arm64=48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6
+
+# Node.js 官方二进制（nodejs.org/dist）；sha256 取自官方 SHASUMS256.txt（构建时再次与下载的 SHASUMS256.txt 比对）。
+NODE_VERSION=26.15.0
+NODE_DIST_URL=https://nodejs.org/dist
+NODE_SHA256_amd64=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
+NODE_SHA256_arm64=9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af
+
+# uv / uvx（Python 包与命令行工具管理，命令型 MCP 常用 uvx 启动，ADR-417）：astral-sh 官方 GitHub 发布的单文件二进制，
+# MIT OR Apache-2.0。sha256 取自官方发布附带的 <文件>.sha256（构建时再次下载比对）。
+UV_VERSION=0.13.15
+UV_DIST_URL=https://github.com/astral-sh/uv/releases/download
+UV_SHA256_amd64=0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
+UV_SHA256_arm64=9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767
+
+# corepack（pnpm / yarn 的官方启动器，MIT）：Node 25 起官方二进制不再自带，改从 npm 官方 registry 取 tgz（无依赖），
+# sha256 由 registry 元数据中的 sha512 integrity 核对后记录（ADR-417）。
+COREPACK_VERSION=0.37.0
+COREPACK_URL=https://registry.npmjs.org/corepack/-/corepack-0.37.0.tgz
+COREPACK_SHA256=6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60

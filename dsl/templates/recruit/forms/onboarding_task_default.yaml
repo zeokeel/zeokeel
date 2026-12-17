@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: onboarding_task_default
+  title: 入职任务表单
+spec:
+  object: onboarding_task
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/candidate"}
+          - {type: Control, scope: "#/properties/category"}
+      - {type: Control, scope: "#/properties/title"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/assignee"}
+          - {type: Control, scope: "#/properties/due_date"}
+          - {type: Control, scope: "#/properties/done_on"}
+      - {type: Control, scope: "#/properties/note"}

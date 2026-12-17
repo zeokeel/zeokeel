@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: terminate_approval
+  title: 合同终止审批
+  description: 履约中的合同提前终止，由法务与分管领导审批
+spec:
+  object: contract
+  steps:
+    - name: legal
+      title: 法务
+      assignees:
+        - role: legal
+      mode: any
+    - name: manager
+      title: 分管领导
+      assignees:
+        - role: manager
+      mode: any
+  onReject: terminate
+  allowWithdraw: true
+  lockRecord: true

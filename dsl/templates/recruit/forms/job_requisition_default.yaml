@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: job_requisition_default
+  title: 招聘需求表单
+spec:
+  object: job_requisition
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/position"}
+          - {type: Control, scope: "#/properties/level"}
+          - {type: Control, scope: "#/properties/department"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/headcount"}
+          - {type: Control, scope: "#/properties/reason"}
+          - {type: Control, scope: "#/properties/expected_date"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/salary_min"}
+          - {type: Control, scope: "#/properties/salary_max"}
+      - {type: Control, scope: "#/properties/requirements"}

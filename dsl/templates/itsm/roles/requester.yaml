@@ -1,0 +1,41 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: requester
+  title: 请求人
+  titles:
+    en-US: Requester
+  description: 全体员工：提交并跟踪自己的工单，新建状态可修改；确认关闭或重开；查看启用的服务类别与已发布的知识库
+spec:
+  permissions:
+    - objects: [ticket]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+      fields:
+        readOnly: [assignee, support_group, sla_hours, resolution, kb_article]
+    - objects: [ticket]
+      actions: [update]
+      rows:
+        - scope: owner
+      when: "self.status in ['new', 'to_confirm', 'closed']"
+      fields:
+        readOnly: [assignee, support_group, sla_hours, resolution, kb_article]
+    - objects: [ticket]
+      actions: [confirm, reopen]
+      rows:
+        - scope: owner
+    - objects: [ticket_activity]
+      actions: [read, create]
+      rows:
+        - scope: created_by_me
+    - objects: [service_category]
+      actions: [read]
+      rows:
+        - filter: "self.active == true"
+      fields:
+        deny: [default_assignee]
+    - objects: [kb_article]
+      actions: [read]
+      rows:
+        - filter: "self.published == true"

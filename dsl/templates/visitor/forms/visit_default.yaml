@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: visit_default
+  title: 访客预约表单
+spec:
+  object: visit
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/visitor"}
+          - {type: Control, scope: "#/properties/host"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/expected_at"}
+          - {type: Control, scope: "#/properties/expected_end"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/purpose"}
+          - {type: Control, scope: "#/properties/people"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/meeting_room"}
+          - {type: Control, scope: "#/properties/vehicle_plate"}
+      - {type: Control, scope: "#/properties/remark"}

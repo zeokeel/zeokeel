@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: daily_visitors
+  title: 今日访客提醒
+  description: 工作日早上 8 点，把今天预约的来访数量推送给前台与安保
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: daily-visitors
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 8 * * 1-5'
+  do:
+    - findToday:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visit.query
+          args:
+            filter:
+              and:
+                - {field: expected_at, op: relative_date, value: today}
+                - {field: status, op: in, value: [booked, confirmed]}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - notifyReception:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/reception
+            title: ${ "今天有 " + string(context.n) + " 位预约访客" }
+    - notifySecurity:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/security
+            title: ${ "今天有 " + string(context.n) + " 位预约访客" }

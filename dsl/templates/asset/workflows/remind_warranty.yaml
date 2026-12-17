@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_warranty
+  title: 保修到期提醒
+  description: 每天上午 9 点，提醒资产管理员未来 30 天内保修到期的资产
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: remind-warranty
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * *'
+  do:
+    - findExpiring:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.query
+          args:
+            filter:
+              and:
+                - {field: status, op: in, value: [idle, in_use, repair]}
+                - {field: warranty_until, op: relative_date, value: 'next_n_days:30'}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - remind:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: asset/asset_admin
+            title: ${ "有 " + string(context.n) + " 件资产将在 30 天内保修到期" }
+            body: 请在“保修即将到期”列表中查看，按需续保或安排检修

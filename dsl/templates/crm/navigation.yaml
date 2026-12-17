@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 客户
+      icon: team
+      children:
+        - {view: customer_table}
+        - {view: customer_pool}
+        - {object: contact}
+    - title: 销售
+      icon: trophy
+      children:
+        - {view: opportunity_pipeline}
+        - {view: opportunity_table}
+        - {view: opportunity_line_table}
+        - {view: contract_table}
+        - {view: sales_dashboard}
+    - title: 跟进
+      icon: calendar
+      children:
+        - {view: followup_table}
+        - {view: followup_calendar}
+    - title: 我的待办
+      icon: check-square
+      builtin: my_tasks
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals

@@ -1,0 +1,214 @@
+# 发布（规格第 17.5 节）：main 分支上的 vMAJOR.MINOR.PATCH 标签触发。
+# 发布内容：linux amd64/arm64 二进制包、容器镜像（多架构）、SHA256SUMS、SBOM（SPDX）、THIRD_PARTY_NOTICES、
+# 变更日志、升级说明（DSL 兼容性与平台库迁移，docs/releases/<标签>.md）。
+# 可复现构建：-trimpath、-buildvcs=true、SOURCE_DATE_EPOCH 固定为标签所指提交的时间；
+# reproducible 任务在另一台 runner 上重新构建并比对校验和。
+name: release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: 发布前检查（完整 CI）
+    uses: ./.github/workflows/ci.yml
+
+  verify-tag:
+    name: 标签校验
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: 标签必须指向 main 上的提交
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: 必须有升级说明
+        run: |
+          f="docs/releases/${GITHUB_REF_NAME}.md"
+          test -s "$f" || { echo "缺少升级说明 $f（含 DSL 兼容性与平台库迁移说明，第 17.5 节）"; exit 1; }
+
+  build:
+    name: 构建发布包
+    needs: [ci, verify-tag]
+    runs-on: ubuntu-24.04
+    outputs:
+      epoch: ${{ steps.meta.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: meta
+        run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        env:
+          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
+            -DZEOKEEL_VERSION="$GITHUB_REF_NAME" \
+            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
+            -DZEOKEEL_SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
+      - name: 前端 + 二进制 + THIRD_PARTY_NOTICES + 校验和（CMake）
+        run: cmake --build build -j --target dist
+      - name: SBOM（SPDX）
+        uses: anchore/sbom-action@v0
+        with:
+          path: dist
+          format: spdx-json
+          output-file: dist/zeokeel_${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+      - name: 变更日志与升级说明
+        run: |
+          set -euo pipefail
+          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range=${prev:+$prev..}$GITHUB_REF_NAME
+          {
+            echo "# ${GITHUB_REF_NAME}"
+            echo
+            cat "docs/releases/${GITHUB_REF_NAME}.md"
+            echo
+            echo "## 平台库迁移"
+            echo
+            migs=$(git diff --name-only --diff-filter=A ${prev:+$prev} "$GITHUB_REF_NAME" -- migrations/platform | sort || true)
+            if [ -n "$migs" ]; then echo "$migs" | sed 's/^/- /'; else echo "无"; fi
+            echo
+            echo "## 变更（Conventional Commits）"
+            echo
+            for t in feat fix perf refactor docs; do
+              lines=$(git log --no-merges --format='%s (%h)' "$range" | grep -E "^${t}(\(.+\))?!?:" || true)
+              [ -n "$lines" ] && { echo "### ${t}"; echo "$lines" | sed 's/^/- /'; echo; }
+            done
+            brk=$(git log --no-merges --format='%s (%h)' "$range" | grep -E '^[a-z]+(\(.+\))?!:' || true)
+            [ -n "$brk" ] && { echo "### 不兼容变更"; echo "$brk" | sed 's/^/- /'; }
+          } > dist/CHANGELOG.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            dist/THIRD_PARTY_NOTICES
+            dist/*.spdx.json
+            dist/CHANGELOG.md
+
+  reproducible:
+    name: 可复现性验证
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.0
+      - name: 重新构建
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
+            -DZEOKEEL_VERSION="$GITHUB_REF_NAME" \
+            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
+            -DZEOKEEL_SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
+          cmake --build build -j --target dist
+      - uses: actions/download-artifact@v4
+        with: { name: release, path: first }
+      - name: 比对校验和
+        run: diff first/SHA256SUMS dist/SHA256SUMS
+
+  image:
+    name: 容器镜像（多架构）
+    needs: [build, reproducible]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        name: 构建并推送
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
+        run: |
+          set -euo pipefail
+          img=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel
+          docker buildx build -f deploy/Dockerfile \
+            --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="$GITHUB_REF_NAME" \
+            --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+            --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --tag "$img:$GITHUB_REF_NAME" \
+            --output type=image,push=true,rewrite-timestamp=true \
+            --metadata-file meta.json .
+          echo "digest=$(jq -r '."containerimage.digest"' meta.json)" >> "$GITHUB_OUTPUT"
+          echo "image=$img" >> "$GITHUB_OUTPUT"
+      - name: 镜像 SBOM（SPDX）
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}
+          format: spdx-json
+          output-file: zeokeel_${{ github.ref_name }}_image.spdx.json
+          upload-artifact: false
+      - name: 离线镜像包（第 15.3.1 节离线形态）
+        run: |
+          for arch in amd64 arm64; do
+            docker pull --platform linux/$arch "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}"
+            docker save "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}" | gzip -n > zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: |
+            zeokeel_*_image.spdx.json
+            zeokeel_*_image_linux_*.tar.gz
+
+  publish:
+    name: 发布 GitHub Release
+    needs: [build, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd out
+          sha256sum zeokeel_*_image_linux_*.tar.gz >> SHA256SUMS
+          {
+            cat CHANGELOG.md
+            echo
+            echo "## 容器镜像"
+            echo
+            echo "\`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}\`（\`${{ needs.image.outputs.digest }}\`）"
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            *.tar.gz SHA256SUMS THIRD_PARTY_NOTICES *.spdx.json CHANGELOG.md

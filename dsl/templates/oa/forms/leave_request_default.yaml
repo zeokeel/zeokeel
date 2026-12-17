@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: leave_request_default
+  title: 请假申请表单
+spec:
+  object: leave_request
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/leave_type"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/start_date"}
+          - {type: Control, scope: "#/properties/end_date"}
+          - {type: Control, scope: "#/properties/workdays"}
+          - {type: Control, scope: "#/properties/days"}
+      - {type: Control, scope: "#/properties/reason"}
+      - {type: Control, scope: "#/properties/handover_to"}
+      - type: Control
+        scope: "#/properties/attachments"
+        rule:
+          effect: SHOW
+          condition:
+            scope: "#/properties/leave_type"
+            schema: {enum: [sick, marriage, maternity, paternity, bereavement]}
+            failWhenUndefined: true

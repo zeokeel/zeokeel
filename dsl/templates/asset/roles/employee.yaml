@@ -1,0 +1,40 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: employee
+  title: 员工
+  titles:
+    en-US: Employee
+  description: 全体员工：查看闲置资产与自己正在使用的资产（看不到原值、折旧与净值），申请领用，报修自己使用的资产
+spec:
+  permissions:
+    - objects: [asset_category]
+      actions: [read]
+      fields:
+        deny: [original_total, net_total]
+    - objects: [asset]
+      actions: [read]
+      rows:
+        - filter: "self.status == 'idle'"
+        - filter: "has(self.custodian) && self.custodian == user.id && self.status != 'idle'"
+      fields:
+        deny: [original_value, salvage_rate, valued_at, months_used, monthly_depreciation, accumulated_depreciation, net_value, maintenance_cost]
+    - objects: [asset_assignment]
+      actions: [read, create, history, cancel]
+      rows:
+        - scope: owner
+      fields:
+        readOnly: [returned_on, return_condition]
+    - objects: [asset_assignment]
+      actions: [update, delete, submit]
+      rows:
+        - scope: owner
+      when: "self.status == 'draft'"
+      fields:
+        readOnly: [returned_on, return_condition]
+    - objects: [maintenance]
+      actions: [read, create]
+      rows:
+        - scope: created_by_me
+      fields:
+        readOnly: [vendor, in_warranty, cost, result]

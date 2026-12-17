@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: legal
+  title: 法务
+  titles:
+    en-US: Legal
+  description: 法务：审查全部合同文本与条款（第一道审批），参与终止审批，可补充履约问题记录
+spec:
+  permissions:
+    - objects: [contract, performance_record]
+      actions: [read, history, export]
+    - objects: [contract]
+      actions: [update]
+      when: "self.status in ['draft', 'approved']"
+      fields:
+        readOnly: [name, type, direction, counterparty, amount, department, start_date, end_date]
+    - objects: [performance_record]
+      actions: [create, update]
+    - objects: [payment_plan]
+      actions: [read]
+    - objects: [counterparty]
+      actions: [read, update, history]
+      fields:
+        deny: [bank_account]

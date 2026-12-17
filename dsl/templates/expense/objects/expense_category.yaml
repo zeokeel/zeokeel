@@ -1,0 +1,82 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: expense_category
+  title: 费用类别
+  titles:
+    en-US: Expense Category
+  description: 报销的费用科目（差旅、交通、招待等），可设置单笔限额与默认税率（录入明细时自动带出）；明细按类别汇总
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, code]
+    properties:
+      code:
+        type: string
+        title: 科目代码
+        minLength: 1
+        maxLength: 20
+      name:
+        type: string
+        title: 类别名称
+        minLength: 1
+        maxLength: 50
+      single_limit:
+        type: string
+        title: 单笔限额
+        description: 单条明细金额上限，留空表示不限
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      default_tax_rate:
+        type: number
+        title: 默认税率
+        description: 录入费用明细时自动带出，可修改
+        minimum: 0
+        maximum: 0.2
+        x-zeokeel-type: percent
+      need_invoice:
+        type: boolean
+        title: 必须附发票
+        default: true
+      active:
+        type: boolean
+        title: 启用
+        default: true
+      line_count:
+        type: integer
+        title: 使用次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      display_name:
+        type: string
+        title: 显示名
+        readOnly: true
+        x-zeokeel-formula: "self.code + ' ' + self.name"
+      remark:
+        type: string
+        title: 说明
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "!has(self.code) || self.code.matches('^[A-Z0-9_-]+$')"
+        message: 科目代码只能包含大写字母、数字、下划线与连字符
+        fieldPath: .code
+      - rule: "!has(self.single_limit) || self.single_limit > 0.0"
+        message: 单笔限额必须大于 0
+        fieldPath: .single_limit
+  relations:
+    lines:
+      object: expense_line
+      field: category
+      title: 费用明细
+    budgets:
+      object: budget
+      field: category
+      title: 预算
+  indexes:
+    - fields: [code]
+      unique: true

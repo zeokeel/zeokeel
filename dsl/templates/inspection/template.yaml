@@ -1,0 +1,21 @@
+name: inspection
+title: 质量巡检与整改
+summary: 巡检计划自动派发任务、逐项检查、不合格自动生成整改单、整改复核闭环
+description: |
+  适合制造车间、仓库、门店等场所的质量 / 安全 / 设备 / 环境巡检，包含巡检计划、检查项、巡检任务、检查结果、整改单五个对象。
+  质量主管制定巡检计划和检查项（合格标准、测量上下限、关键项），启用后系统每天或每周一自动生成巡检任务并通知巡检员。
+  巡检员逐项判定合格 / 不合格 / 不适用，任务自动汇总合格率；判定不合格时自动生成整改单（关键项定为严重）并通知质量主管。
+  整改单状态：待整改 → 整改中 → 待复核 → 已关闭；质量主管指派整改人和期限，整改人提交原因与措施后复核，关闭需审批（重大问题另需部门负责人确认），每个工作日提醒到期未整改的问题。
+  调整建议：按本企业的检查标准维护检查项；巡检频率与整改期限按质量体系要求调整。
+category: quality
+industries: [manufacturing, retail, construction, general]
+departments: [质量部, 生产部, 安全环保部]
+tags: [巡检, 点检, 质量, 整改, 不合格, 5S]
+icon: safety
+color: '#4B6478'
+complexity: standard
+screenshots:
+  - {file: calendar.png, caption: 巡检日历, page: views/inspection_task_calendar}
+  - {file: board.png, caption: 整改看板, page: views/nonconformance_board}
+  - {file: dashboard.png, caption: 合格率与整改统计, page: views/quality_stats}
+samples: true

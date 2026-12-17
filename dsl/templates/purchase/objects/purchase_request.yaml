@@ -1,0 +1,142 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: purchase_request
+  title: 采购申请
+  titles:
+    en-US: Purchase Request
+  description: 一次采购申请。明细小计汇总为申请金额；明细随申请一起保存；提交后按金额分级审批，批准后由采购员按明细生成采购订单（可分批、部分转换，已转数量回写到明细）
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, category]
+    properties:
+      code:
+        type: string
+        title: 申请单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: PR-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      title:
+        type: string
+        title: 采购事由
+        minLength: 1
+        maxLength: 200
+      category:
+        type: string
+        title: 采购类别
+        oneOf:
+          - {const: office, title: 办公用品}
+          - {const: it, title: IT 设备与软件}
+          - {const: material, title: 原材料}
+          - {const: service, title: 服务}
+          - {const: logistics, title: 物流}
+          - {const: other, title: 其他}
+      department:
+        type: string
+        format: uuid
+        title: 申请部门
+        x-zeokeel-type: department
+        default: $my_department
+      required_date:
+        type: string
+        format: date
+        title: 需求日期
+      budget_amount:
+        type: string
+        title: 预算金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      lines_total:
+        type: string
+        title: 申请金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: subtotal
+      line_count:
+        type: integer
+        title: 明细条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      over_budget:
+        type: boolean
+        title: 超出预算
+        readOnly: true
+        x-zeokeel-formula: "has(self.budget_amount) && self.lines_total > self.budget_amount"
+      preferred_supplier:
+        type: string
+        format: uuid
+        title: 建议供应商
+        x-zeokeel-ref:
+          object: supplier
+          onDelete: setNull
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: closed, title: 已关闭}
+          - {const: cancelled, title: 已取消}
+      reason:
+        type: string
+        title: 采购说明
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.budget_amount) || self.budget_amount >= 0.0"
+        message: 预算金额不能为负数
+        fieldPath: .budget_amount
+  relations:
+    lines:
+      object: request_line
+      field: request
+      title: 采购明细
+      composition: true
+      maxItems: 200
+      editableWhen: "self.status == 'draft'"
+    orders:
+      object: purchase_order
+      field: request
+      title: 采购订单
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        guard: "self.line_count > 0"
+        guardMessage: 至少需要一条采购明细
+        requiredFields: [required_date]
+        approval:
+          name: request_approval
+      - name: close
+        title: 关闭
+        from: [approved]
+        to: closed
+        roles: [buyer]
+      - name: cancel
+        title: 取消
+        from: [draft]
+        to: cancelled
+  indexes:
+    - fields: [status, required_date]
+  mcp:
+    descriptions:
+      submit: 提交采购申请进入审批；需要至少一条明细与需求日期。批准后由采购员生成采购订单

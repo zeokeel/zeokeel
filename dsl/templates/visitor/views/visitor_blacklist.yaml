@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: visitor_blacklist
+  title: 黑名单
+spec:
+  object: visitor
+  type: table
+  table:
+    columns: [name, company, phone, blacklist_reason]
+  filter:
+    field: blacklisted
+    op: eq
+    value: true
+  sort:
+    - {field: name, dir: asc}

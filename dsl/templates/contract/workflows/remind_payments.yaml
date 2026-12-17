@@ -1,0 +1,55 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_payments
+  title: 收付款逾期提醒
+  description: 每个工作日上午 9 点，汇总已超过计划日期仍未收付的款项通知财务，并逐笔提醒款项负责人跟进
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: contract
+    name: remind-payments
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 9 * * 1-5'
+  do:
+    - findDue:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: contract.payment_plan.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: planned}
+                - {field: plan_date, op: lt, value: $today}
+            fields: [id, title, plan_date, amount, owner_id]
+            limit: 200
+        export:
+          as: '${ {"overdue": output.items, "n": size(output.items)} }'
+    - remindFinance:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: contract/finance
+            title: ${ "有 " + string(context.n) + " 笔合同款项已逾期未收付，请跟进" }
+    - remindOwners:
+        for:
+          each: item
+          in: ${ context.overdue }
+        do:
+          - send:
+              if: ${ has(task.item.owner_id) }
+              call: zeokeel:1.0.0@default
+              with:
+                capability: platform.notification.send
+                args:
+                  toUsers: ${ [task.item.owner_id] }
+                  title: ${ "款项逾期：" + task.item.title + "（计划 " + string(task.item.plan_date) + "）" }
+                  link:
+                    app: ${ workflow.definition.document.namespace }
+                    object: payment_plan
+                    id: ${ task.item.id }

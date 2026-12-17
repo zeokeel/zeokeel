@@ -1,0 +1,96 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: check_item
+  title: 检查项
+  titles:
+    en-US: Check Item
+  description: 巡检计划中的一个检查点：检查内容、合格标准与检查方法；可设数值上下限。关键项不合格时整改单定为严重
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [plan, name, standard]
+    properties:
+      plan:
+        type: string
+        format: uuid
+        title: 巡检计划
+        x-zeokeel-ref:
+          object: inspection_plan
+          onDelete: cascade
+      seq:
+        type: integer
+        title: 序号
+        minimum: 1
+        maximum: 999
+        default: 1
+      name:
+        type: string
+        title: 检查项
+        minLength: 1
+        maxLength: 100
+      standard:
+        type: string
+        title: 合格标准
+        maxLength: 1000
+      method:
+        type: string
+        title: 检查方法
+        default: visual
+        oneOf:
+          - {const: visual, title: 目视}
+          - {const: measure, title: 测量}
+          - {const: test, title: 试验}
+          - {const: record, title: 查记录}
+      unit:
+        type: string
+        title: 单位
+        maxLength: 20
+      lower_limit:
+        type: string
+        title: 下限
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 3
+      upper_limit:
+        type: string
+        title: 上限
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 3
+      key_item:
+        type: boolean
+        title: 关键项
+        default: false
+      result_count:
+        type: integer
+        title: 累计检查次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: results
+          aggregate: count
+      fail_count:
+        type: integer
+        title: 累计不合格次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: results
+          aggregate: count
+          filter: "child.result == 'fail'"
+    x-zeokeel-validations:
+      - rule: "!has(self.lower_limit) || !has(self.upper_limit) || self.upper_limit >= self.lower_limit"
+        message: 上限不能低于下限
+        fieldPath: .upper_limit
+      - rule: "self.method != 'measure' || has(self.lower_limit) || has(self.upper_limit)"
+        message: 测量类检查项请至少填写上限或下限
+        reason: FieldValueRequired
+        fieldPath: .lower_limit
+  relations:
+    results:
+      object: inspection_result
+      field: check_item
+      title: 检查结果
+  indexes:
+    - fields: [plan, seq]

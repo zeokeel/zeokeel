@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: customer_detail
+  title: 客户详情
+spec:
+  object: customer
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, short_name, industry, level, source, tags, owner_id]
+      - type: fields
+        title: 联系方式
+        fields: [phone, email, website, region, address]
+      - type: fields
+        title: 业绩
+        fields: [opportunity_count, won_amount, last_followup_at]
+      - type: related
+        title: 联系人
+        relation: contacts
+      - type: related
+        title: 商机
+        relation: opportunities
+      - type: related
+        title: 跟进记录
+        relation: followups
+      - type: related
+        title: 合同
+        relation: contracts
+      - type: history
+      - type: files

@@ -1,0 +1,24 @@
+迁移计划（应用 crm）
+风险：中（medium）
+
+变更：
+  1. [低] 删除外键 fk_t9q2w7e401_t9q2w7e404
+  2. [中] 新增外键 customer.buddy → app_crm.opportunity
+
+步骤：
+  [预检（只读）]
+    #1 check_dangling customer
+      SELECT t."buddy" FROM "app_crm"."customer" t LEFT JOIN "app_crm"."opportunity" r ON r.id = t."buddy" WHERE t."buddy" IS NOT NULL AND r.id IS NULL LIMIT 20
+  [expand（与旧运行时兼容的扩展），事务 1]
+    #2 drop_constraint customer
+      ALTER TABLE "app_crm"."customer" DROP CONSTRAINT IF EXISTS "fk_t9q2w7e401_t9q2w7e404"
+    #3 add_foreign_key customer
+      ALTER TABLE "app_crm"."customer" ADD CONSTRAINT "fk_t9q2w7e401_t9q2w7e404" FOREIGN KEY ("buddy") REFERENCES "app_crm"."opportunity" ("id") ON DELETE RESTRICT NOT VALID
+  [online（不持有长时间锁）]
+    #4 validate customer
+      ALTER TABLE "app_crm"."customer" VALIDATE CONSTRAINT "fk_t9q2w7e401_t9q2w7e404"
+  [switch（切换并发布），事务 2]
+    #5 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 计划含 CREATE INDEX CONCURRENTLY 或 VALIDATE CONSTRAINT：它们会等待开始时间更早的长事务结束

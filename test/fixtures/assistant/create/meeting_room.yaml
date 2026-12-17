@@ -1,0 +1,8 @@
+name: create_meeting_room
+request: 会议室预订：员工按时间段预订会议室，不能冲突，大会议室需要行政审批，会前提醒参会人。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

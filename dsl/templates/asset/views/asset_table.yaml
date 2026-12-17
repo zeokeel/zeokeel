@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_table
+  title: 资产台账
+spec:
+  object: asset
+  type: table
+  table:
+    columns: [code, name, category, brand_model, custodian, department, location, original_value, net_value, status]
+    quickFilters: [status, category, department, custodian]
+  sort:
+    - {field: code, dir: asc}
+  actions: [check_out, check_in, send_repair, finish_repair, scrap]

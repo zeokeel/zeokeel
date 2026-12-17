@@ -1,0 +1,37 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: sales
+  title: 销售
+  titles:
+    en-US: Sales Rep
+  description: 一线销售：只能查看和维护自己负责的客户、联系人、商机与跟进记录，可以从公海领取客户
+spec:
+  permissions:
+    - objects: [customer]
+      actions: [read, create, update, history]
+      rows:
+        - scope: owner
+      fields:
+        readOnly: [level]                    # 客户等级由经理评定
+    - objects: [customer]
+      actions: [read, assign, claim]         # 公海：查看并领取无负责人的客户（动作 claim，或 assign 给自己）
+      rows:
+        - filter: "!has(self.owner_id)"
+    - objects: [contact, opportunity, opportunity_line, followup, contract]
+      actions: [read, create, update, history]
+      rows:
+        - scope: owner
+    - objects: [opportunity]
+      actions: [qualify, quote, negotiate, lose]
+      rows:
+        - scope: owner
+    - objects: [contract]
+      actions: [sign, complete]
+      rows:
+        - scope: owner
+    - objects: [opportunity]
+      actions: [win]
+      rows:
+        - scope: owner
+      when: "!has(self.discount) || self.discount <= 0.2"   # 折扣超过 20% 的商机由经理赢单

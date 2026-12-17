@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contract_table
+  title: 合同台账
+spec:
+  object: contract
+  type: table
+  table:
+    columns: [code, name, type, counterparty, amount, settle_progress, start_date, end_date, owner_id, status]
+    quickFilters: [status, type, department, counterparty]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [submit, sign, complete, terminate]

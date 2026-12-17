@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: order_line_default
+  title: 订单明细表单
+spec:
+  object: order_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/order"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/item_name"}
+          - {type: Control, scope: "#/properties/spec_model"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/quantity"}
+          - {type: Control, scope: "#/properties/unit_price"}
+          - {type: Control, scope: "#/properties/subtotal"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/source_line"}
+          - {type: Control, scope: "#/properties/received_qty"}

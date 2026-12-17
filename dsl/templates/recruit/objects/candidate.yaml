@@ -1,0 +1,231 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: candidate
+  title: 候选人
+  titles:
+    en-US: Candidate
+  description: 应聘某个招聘需求的候选人。阶段：已投递 → 筛选 → 面试 → Offer → 已录用 / 淘汰；进入 Offer 阶段后另建 Offer 单审批，候选人接受 Offer 后才能确认入职
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code, email, current_company]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, requisition, source]
+    properties:
+      code:
+        type: string
+        title: 候选人编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: CAN-{yyyy}-{seq:5}
+          reset: yearly
+      name:
+        type: string
+        title: 姓名
+        minLength: 1
+        maxLength: 50
+      requisition:
+        type: string
+        format: uuid
+        title: 应聘岗位
+        x-zeokeel-ref:
+          object: job_requisition
+          onDelete: restrict
+      phone:
+        type: string
+        title: 手机
+        maxLength: 20
+        x-zeokeel-type: phone
+        x-zeokeel-sensitive: true
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        maxLength: 200
+      source:
+        type: string
+        title: 来源
+        oneOf:
+          - {const: job_board, title: 招聘网站}
+          - {const: referral, title: 内部推荐}
+          - {const: headhunter, title: 猎头}
+          - {const: campus, title: 校园招聘}
+          - {const: website, title: 官网}
+          - {const: other, title: 其他}
+      referrer:
+        type: string
+        format: uuid
+        title: 推荐人
+        x-zeokeel-type: user
+      years_of_experience:
+        type: integer
+        title: 工作年限
+        minimum: 0
+        maximum: 60
+      education:
+        type: string
+        title: 学历
+        oneOf:
+          - {const: college, title: 大专}
+          - {const: bachelor, title: 本科}
+          - {const: master, title: 硕士}
+          - {const: doctor, title: 博士}
+          - {const: other, title: 其他}
+      current_company:
+        type: string
+        title: 目前就职单位
+        maxLength: 200
+      resume:
+        type: string
+        format: uuid
+        title: 简历
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document]
+          maxSize: 20MiB
+      expected_salary:
+        type: string
+        title: 期望月薪
+        x-zeokeel-type: money
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 0
+        x-zeokeel-sensitive: true
+      onboard_date:
+        type: string
+        format: date
+        title: 入职日期
+      interview_count:
+        type: integer
+        title: 面试轮数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: interviews
+          aggregate: count
+      avg_score:
+        type: string
+        title: 面试平均分
+        readOnly: true
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 4
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: interviews
+          aggregate: avg
+          field: score
+      accepted_offers:
+        type: integer
+        title: 已接受的 Offer
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: offers
+          aggregate: count
+          filter: "has(child.status) && child.status == 'accepted'"
+      onboarding_total:
+        type: integer
+        title: 入职任务数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: onboarding_tasks
+          aggregate: count
+          filter: "has(child.status) && child.status != 'skipped'"
+      onboarding_done:
+        type: integer
+        title: 已完成入职任务
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: onboarding_tasks
+          aggregate: count
+          filter: "has(child.status) && child.status == 'done'"
+      onboarding_progress:
+        type: number
+        title: 入职进度
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.onboarding_total > 0 ? double(self.onboarding_done) / double(self.onboarding_total) : 0.0"
+      stage:
+        type: string
+        title: 阶段
+        oneOf:
+          - {const: applied, title: 已投递}
+          - {const: screening, title: 筛选}
+          - {const: interview, title: 面试}
+          - {const: offer, title: Offer}
+          - {const: hired, title: 已录用}
+          - {const: rejected, title: 已淘汰}
+          - {const: withdrawn, title: 候选人放弃}
+      reject_reason:
+        type: string
+        title: 淘汰原因
+        maxLength: 500
+      notes:
+        type: string
+        title: 备注
+        maxLength: 5000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.source != 'referral' || has(self.referrer)"
+        message: 内部推荐请填写推荐人
+        reason: FieldValueRequired
+        fieldPath: .referrer
+      - rule: "!has(self.phone) || self.phone.matches('^1[0-9]{10}$')"
+        message: 手机号应为 11 位数字
+        fieldPath: .phone
+  relations:
+    interviews:
+      object: interview
+      field: candidate
+      title: 面试记录
+    offers:
+      object: offer
+      field: candidate
+      title: Offer
+    onboarding_tasks:
+      object: onboarding_task
+      field: candidate
+      title: 入职任务
+  stateMachine:
+    field: stage
+    initial: applied
+    transitions:
+      - name: screen
+        title: 进入筛选
+        from: [applied]
+        to: screening
+      - name: invite
+        title: 安排面试
+        from: [screening]
+        to: interview
+      - name: make_offer
+        title: 进入 Offer
+        from: [interview]
+        to: offer
+        guard: "self.interview_count > 0"
+        guardMessage: 至少需要一轮面试记录
+      - name: hire
+        title: 确认入职
+        from: [offer]
+        to: hired
+        guard: "self.accepted_offers > 0"
+        guardMessage: 候选人尚未接受 Offer
+        requiredFields: [onboard_date]
+        roles: [hr]
+      - name: reject
+        title: 淘汰
+        from: [applied, screening, interview, offer]
+        to: rejected
+        requiredFields: [reject_reason]
+      - name: withdraw
+        title: 候选人放弃
+        from: [applied, screening, interview, offer]
+        to: withdrawn
+  indexes:
+    - fields: [requisition, stage]
+    - fields: [phone]
+  mcp:
+    descriptions:
+      make_offer: 候选人进入 Offer 阶段；至少需要一轮面试。随后新建 Offer 单提交审批
+      hire: 确认入职；候选人需已接受 Offer，填写入职日期后自动生成入职任务清单

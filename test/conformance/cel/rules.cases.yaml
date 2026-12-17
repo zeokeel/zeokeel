@@ -1,0 +1,73 @@
+# 校验规则（第 5.5.5 节）、NULL 语义（第 5.15.1 节）、变量集合。
+cases:
+  # NULL 字段不出现在 self 中
+  - {name: null.has_false, expr: "has(self.name)", self: {name: null}, expect: {bool: false}}
+  - {name: null.has_true, expr: "has(self.name)", self: {name: ""}, expect: {bool: true}}
+  - {name: null.access_error, expr: "self.name == 'x'", self: {}, expect: {error: eval}}
+  - {name: null.guarded_access, expr: "!has(self.name) || self.name == 'x'", self: {}, expect: {bool: true}}
+  - {name: null.eq_null_compile, expr: "self.name == null", expect: {error: compile}}
+  - {name: null.multi_empty_vs_null, expr: "has(self.tags) && size(self.tags) == 0", self: {tags: []}, expect: {bool: true}}
+  - {name: null.unknown_field_compile, expr: "has(self.nope)", expect: {error: compile}}
+  - {name: rec.types.integer, expr: "self.qty * 2", self: {qty: 21}, expect: {int: 42}}
+  - {name: rec.types.money_double, expr: "self.amount", self: {amount: "1234.50"}, expect: {double: 1234.5}}
+  - {name: rec.types.percent, expr: "self.rate < 1.0", self: {rate: 0.25}, expect: {bool: true}}
+  - {name: rec.types.date_timestamp, expr: "self.close_date", self: {close_date: "2026-01-05"}, expect: {timestamp: "2026-01-04T16:00:00Z"}}
+  - {name: rec.types.datetime, expr: "self.dt", self: {dt: "2026-01-05T08:00:00+08:00"}, expect: {timestamp: "2026-01-05T00:00:00Z"}}
+  - {name: rec.types.time_string, expr: "self.at", self: {at: "09:30:00"}, expect: {string: "09:30:00"}}
+  - {name: rec.types.multienum, expr: "self.tags", self: {tags: [a, b]}, expect: {list: [{string: a}, {string: b}]}}
+  - {name: rec.types.json_map, expr: "self.meta.level", self: {meta: {level: gold}}, expect: {string: gold}}
+  - {name: rec.types.json_missing_key, expr: "self.meta.level", self: {meta: {}}, expect: {error: eval}}
+  - {name: rec.types.json_has, expr: "has(self.meta.level)", self: {meta: {level: gold}}, expect: {bool: true}}
+  - {name: rec.types.ref_string, expr: "self.customer.startsWith('0000')", self: {customer: "00000000-0000-0000-0000-00000000c001"}, expect: {bool: true}}
+  - {name: rec.types.money_int_compare_compile, expr: "self.amount > 100", expect: {error: compile}}
+  - {name: rec.system.owner, expr: "self.owner_id == user.id", self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, expect: {bool: true}}
+  - {name: rec.system.row_version, expr: "self.row_version > 1", self: {row_version: 3}, expect: {bool: true}}
+  - {name: rec.formula.concat, expr: "self.name + '-' + string(self.qty)", env: record, self: {name: A, qty: 2}, expect: {string: A-2}}
+  - {name: rec.formula.no_input, expr: "input", env: record, expect: {error: compile}}
+  - {name: rec.cond.input, expr: "has(input.reason) && size(input.reason) > 0", input: {reason: 客户放弃}, expect: {bool: true}}
+  # 对象级状态转换规则：oldSelf 与 self 同类型
+  - {name: rule.old.amount_not_decrease, expr: "self.amount >= oldSelf.amount", env: rule, self: {amount: "10"}, oldSelf: {amount: "20"}, expect: {bool: false}}
+  - {name: rule.old.amount_ok, expr: "self.amount >= oldSelf.amount", env: rule, self: {amount: "30"}, oldSelf: {amount: "20"}, expect: {bool: true}}
+  - {name: rule.old.stage_transition, expr: "oldSelf.stage != 'won' || self.stage == 'won'", env: rule, self: {stage: lost}, oldSelf: {stage: won}, expect: {bool: false}}
+  - {name: rule.old.immutable_field, expr: "!has(oldSelf.customer) || self.customer == oldSelf.customer", env: rule, self: {customer: "00000000-0000-0000-0000-00000000c002"}, oldSelf: {customer: "00000000-0000-0000-0000-00000000c001"}, expect: {bool: false}}
+  - {name: rule.old.record_equal, expr: "self == oldSelf", env: rule, self: {name: a, qty: 1}, oldSelf: {name: a, qty: 1}, expect: {bool: true}}
+  - {name: rule.old.not_declared_in_condition, expr: "oldSelf.qty > 1", expect: {error: compile}}
+  # optionalOldSelf: true
+  - {name: rule.opt.create_none, expr: "!oldSelf.hasValue() || self.amount >= oldSelf.value().amount", env: ruleOptional, self: {amount: "10"}, expect: {bool: true}}
+  - {name: rule.opt.update_fail, expr: "!oldSelf.hasValue() || self.amount >= oldSelf.value().amount", env: ruleOptional, self: {amount: "10"}, oldSelf: {amount: "20"}, expect: {bool: false}}
+  - {name: rule.opt.update_ok, expr: "!oldSelf.hasValue() || self.amount >= oldSelf.value().amount", env: ruleOptional, self: {amount: "20"}, oldSelf: {amount: "20"}, expect: {bool: true}}
+  - {name: rule.opt.value_on_none, expr: "oldSelf.value().amount > 0.0", env: ruleOptional, self: {amount: "1"}, expect: {error: eval}}
+  - {name: rule.opt.orValue, expr: "oldSelf.orValue(self).qty", env: ruleOptional, self: {qty: 5}, expect: {int: 5}}
+  - {name: rule.opt.plain_access_compile, expr: "oldSelf.amount > 0.0", env: ruleOptional, expect: {error: compile}}
+  - {name: rule.opt.optional_select, expr: "oldSelf.?qty.orValue(0)", env: ruleOptional, self: {}, oldSelf: {qty: 7}, expect: {int: 7}}
+  # 字段级规则：self 为字段值
+  - {name: field.amount_positive, expr: "self > 0.0", env: field, field: amount, self: "12.5", expect: {bool: true}}
+  - {name: field.name_len, expr: "size(self) <= 10", env: field, field: name, self: "超过十个字的客户名称示例", expect: {bool: false}}
+  - {name: field.email_matches, expr: "self.matches('^[^@]+@[^@]+$')", env: field, field: email, self: "a@b.cn", expect: {bool: true}}
+  - {name: field.tags_unique_cost_exceeded, expr: "self.all(x, self.exists_one(y, y == x))", env: field, field: tags, self: [a, b, a], expect: {error: compile}}
+  - {name: field.tags_max, expr: "size(self) <= 3", env: field, field: tags, self: [a, b, c, d], expect: {bool: false}}
+  - {name: field.date_not_past, expr: "self >= today()", env: field, field: close_date, self: "2026-12-10", expect: {bool: true}}
+  - {name: field.old_not_decrease, expr: "self >= oldSelf", env: field, field: qty, self: 3, oldSelf: 5, expect: {bool: false}}
+  - {name: field.opt_none, expr: "!oldSelf.hasValue() || self >= oldSelf.value()", env: fieldOptional, field: qty, self: 3, expect: {bool: true}}
+  - {name: field.opt_some, expr: "!oldSelf.hasValue() || self >= oldSelf.value()", env: fieldOptional, field: qty, self: 3, oldSelf: 5, expect: {bool: false}}
+  - {name: field.type_error, expr: "self > 0", env: field, field: amount, self: "1", expect: {error: compile}}
+  # messageExpression 风格（结果为 string）
+  - {name: msg.dynamic, expr: "'金额 ' + string(self.amount) + ' 超过上限'", self: {amount: "1500"}, expect: {string: "金额 1500 超过上限"}}
+  # 动态 self（表单条件等）
+  - {name: dyn.has, expr: "has(self.a) && self.a == 1", env: dyn, self: {a: 1}, expect: {bool: true}}
+  - {name: dyn.null_dropped, expr: "has(self.a)", env: dyn, self: {a: null}, expect: {bool: false}}
+  - {name: dyn.any_field, expr: "self.anything", env: dyn, self: {}, expect: {error: eval}}
+  - {name: dyn.string.compare_astral, expr: "self.a > self.b", env: dyn, self: {a: "😀", b: "ﬁ"}, expect: {bool: true}}
+  - {name: dyn.compare.int_double, expr: "self.a < self.b", env: dyn, self: {a: 1, b: 1.5}, expect: {bool: true}}
+  - {name: dyn.int.negate_min, expr: "-self.a", env: dyn, self: {a: -9223372036854775808}, expect: {error: eval}}
+  - {name: dyn.int.div_overflow, expr: "self.a / self.b", env: dyn, self: {a: -9223372036854775808, b: -1}, expect: {error: eval}}
+  - {name: dyn.int.mod_overflow, expr: "self.a % self.b", env: dyn, self: {a: -9223372036854775808, b: -1}, expect: {error: eval}}
+  # 流程变量（第 11 章）
+  - {name: wf.input, expr: "input.amount > 100", env: workflow, input: {amount: 500}, expect: {bool: true}}
+  - {name: wf.context_output, expr: "context.count + output.n", env: workflow, vars: {context: {count: 2}, output: {n: 3}}, expect: {int: 5}}
+  - {name: wf.event, expr: "event.type.endsWith('.created')", env: workflow, vars: {event: {type: "com.example.crm.deal.created"}}, expect: {bool: true}}
+  - {name: wf.user_now, expr: "user.id != '' && now > timestamp('2026-01-01T00:00:00Z')", env: workflow, expect: {bool: true}}
+  - {name: wf.no_self, expr: "self.x", env: workflow, expect: {error: compile}}
+  # rollup：child
+  - {name: rollup.child, expr: "child.amount > 0.0", env: rollup, child: {amount: "5"}, expect: {bool: true}}
+  - {name: rollup.no_self, expr: "self.amount > 0.0", env: rollup, expect: {error: compile}}

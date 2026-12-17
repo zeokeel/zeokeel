@@ -1,0 +1,20 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: task_gantt
+  title: 项目甘特图
+  titles:
+    en-US: Project Gantt
+  description: 按开始与截止日期排布任务，显示进度与前置依赖；有修改权限时可拖动条形调整日期
+spec:
+  object: task
+  type: gantt
+  filter: {field: status, op: ne, value: cancelled}
+  gantt:
+    startField: start_date
+    endField: due_date
+    titleField: title
+    progressField: progress
+    dependsOnField: predecessors
+    groupBy: project
+    scale: week

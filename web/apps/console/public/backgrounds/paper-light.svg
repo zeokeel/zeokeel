@@ -1,0 +1,13 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="v" cx=".5" cy=".42" r=".75"><stop offset=".55" stop-color="#E4DDCF" stop-opacity="0"/><stop offset="1" stop-color="#E9E4DA" stop-opacity=".9"/></radialGradient>
+<filter id="n" x="0" y="0" width="100%" height="100%">
+<feTurbulence type="fractalNoise" baseFrequency=".9 .6" numOctaves="3" seed="7" stitchTiles="stitch"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .3 0"/>
+<feComposite in="SourceGraphic" operator="in"/>
+</filter>
+</defs>
+<rect width="1600" height="1000" fill="#F6F4EF"/>
+<rect width="1600" height="1000" fill="url(#v)"/>
+<rect width="1600" height="1000" fill="#E0D9CC" filter="url(#n)"/>
+</svg>

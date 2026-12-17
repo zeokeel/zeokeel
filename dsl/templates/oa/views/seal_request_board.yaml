@@ -1,0 +1,18 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: seal_request_board
+  title: 用印看板
+spec:
+  object: seal_request
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, document_name, seal_type, use_date, owner_id]
+  filter:
+    field: status
+    op: nin
+    value: [cancelled, returned]
+  sort:
+    - {field: use_date, dir: asc}
+  actions: [stamp, return_seal]

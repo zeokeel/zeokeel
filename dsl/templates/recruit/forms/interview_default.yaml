@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: interview_default
+  title: 面试记录表单
+spec:
+  object: interview
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/candidate"}
+          - {type: Control, scope: "#/properties/round"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/interviewer"}
+          - {type: Control, scope: "#/properties/mode"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/scheduled_at"}
+          - {type: Control, scope: "#/properties/duration_minutes"}
+      - type: Group
+        label: 反馈
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/score"}
+              - {type: Control, scope: "#/properties/result"}
+          - {type: Control, scope: "#/properties/feedback"}

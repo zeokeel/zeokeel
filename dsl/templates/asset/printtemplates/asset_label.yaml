@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: PrintTemplate
+metadata:
+  name: asset_label
+  title: 资产标签
+  titles:
+    en-US: Asset Tag
+  description: 60×40 毫米不干胶标签：二维码扫码直达资产详情，附资产编号、名称与使用部门
+spec:
+  object: asset
+  mode: list
+  paper: {size: 60x40mm, margin: 2mm}
+  css: |
+    body { font-size: 9px; }
+    .tag { display: flex; align-items: center; gap: 6px; height: 35mm; overflow: hidden; }
+    .tag .zk-qrcode { width: 26mm; height: 26mm; }
+    .tag .info { flex: 1; line-height: 1.45; }
+    .tag .org { font-size: 8px; color: #444; border-bottom: 0.5pt solid #000; margin-bottom: 2px; }
+    .tag .code { font-family: "Heiti SC", "SimHei", sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 0.5px; }
+  body: |
+    {{range $i, $a := .records}}{{if $i}}{{pagebreak}}{{end}}<div class="tag">{{qrcode (link $a)}}<div class="info">
+      <div class="org">{{default "固定资产" $.company}}</div>
+      <div class="code">{{$a.code}}</div>
+      <div>{{$a.name}}</div>
+      <div>{{$a.category.title}}</div>
+      <div>{{$a.department.name}}</div>
+    </div></div>{{end}}
+  expand: [category]

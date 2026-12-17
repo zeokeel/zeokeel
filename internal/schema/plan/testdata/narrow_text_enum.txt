@@ -1,0 +1,12 @@
+迁移计划（应用 crm）
+风险：中（medium）
+
+变更：
+  1. [中] 字段 customer.note 类型变更 text → enum（列类型不变，预检存量数据）
+
+步骤：
+  [预检（只读）]
+    #1 check_values customer
+      SELECT id, "note" FROM "app_crm"."customer" WHERE "note" IS NOT NULL AND NOT ("note" = ANY (ARRAY['a', 'b']::text[])) LIMIT 20
+  [switch（切换并发布），事务 1]
+    #2 publish：写入物理快照、发布 DSL 版本、通知各实例

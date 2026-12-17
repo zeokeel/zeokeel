@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: opportunity_table
+  title: 商机列表
+spec:
+  object: opportunity
+  type: table
+  table:
+    columns:
+      - code
+      - {field: name, width: 240}
+      - customer
+      - stage
+      - total
+      - expected_close_date
+      - probability
+      - owner_id
+    quickFilters: [stage, customer, owner_id]
+  sort:
+    - {field: expected_close_date, dir: asc}
+  actions: [qualify, quote, negotiate, win, lose]

@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: nonconformance_default
+  title: 整改单表单
+spec:
+  object: nonconformance
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/title"}
+          - {type: Control, scope: "#/properties/severity"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/task"}
+          - {type: Control, scope: "#/properties/check_item"}
+      - {type: Control, scope: "#/properties/description"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/rectifier"}
+          - {type: Control, scope: "#/properties/due_date"}
+      - type: Group
+        label: 整改
+        elements:
+          - {type: Control, scope: "#/properties/root_cause"}
+          - {type: Control, scope: "#/properties/corrective_action"}
+          - {type: Control, scope: "#/properties/rectified_on"}
+          - {type: Control, scope: "#/properties/evidence"}
+      - {type: Control, scope: "#/properties/review_note"}

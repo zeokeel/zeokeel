@@ -1,0 +1,54 @@
+#!/bin/sh
+# 假的钉钉 dws（测试用）：退出码 0 成功 / 1 接口 / 2 授权 / 6 端点；错误为 JSON（reason / hint）。
+# 设备码登录：$DWS_CONFIG_DIR/../fake-org 为 disabled 时模拟"组织未开通 CLI 访问"；测试写 $DWS_CONFIG_DIR/../fake-approve（ok / deny / expire）。
+args="$*"
+state="$(dirname "$DWS_CONFIG_DIR")"
+if [ "$args" = "auth login --device" ]; then
+  if [ "$(cat "$state/fake-org" 2>/dev/null)" = "disabled" ]; then
+    echo "Error: 当前组织未开启 CLI 访问，请联系管理员在开发者后台「CLI 访问管理」中开启 (not enabled)"
+    exit 1
+  fi
+  echo "请在浏览器中打开以下链接完成授权："
+  echo "  https://login.dingtalk.com/oauth2/device/verify?user_code=DTAB-5678"
+  echo "用户码: DTAB-5678"
+  i=0
+  while [ $i -lt 100 ]; do
+    if [ -f "$state/fake-approve" ]; then
+      case "$(cat "$state/fake-approve")" in
+      ok) mkdir -p "$DWS_KEYCHAIN_DIR"; echo secret > "$DWS_KEYCHAIN_DIR/token"; echo "登录成功"; exit 0 ;;
+      deny) echo "Error: access_denied"; exit 2 ;;
+      expire) echo "Error: device code expired"; exit 2 ;;
+      esac
+    fi
+    i=$((i+1)); sleep 0.1
+  done
+  echo "Error: timed out"; exit 2
+fi
+case "$args" in
+*__expired*) echo '{"error":{"category":"auth","reason":"token_expired","message":"授权已失效","hint":"dws auth login"}}'; exit 2 ;;
+*__offline*) echo '{"error":{"category":"discovery","reason":"endpoint_unreachable","message":"无法连接 MCP 服务"}}'; exit 6 ;;
+esac
+# 对外发送闸门（r7gate）：--dry-run 按姓名解析收件人（zhangsan → 张三；"张" 多个候选；"无此人" 找不到）；发送命令不带 --yes 时失败（非交互环境）。
+to=""; prev=""
+for a in "$@"; do
+  if [ "$prev" = "--to" ] || [ "$prev" = "--group" ]; then to="$a"; fi
+  prev="$a"
+done
+case " $args " in
+*" --dry-run "*)
+  case "$to" in
+  "张") echo '{"error":{"reason":"ambiguous_target","message":"找到 2 个叫「张」的人：张三、张三丰，请用全名"}}'; exit 3 ;;
+  "无此人") echo '{"error":{"reason":"target_not_found","message":"通讯录里没有「无此人」"}}'; exit 3 ;;
+  "zhangsan") to="张三" ;;
+  esac
+  printf '{"dryRun":true,"invocation":{"tool":"send_message","params":{"receiver":{"name":"%s","userId":"u_1"}}}}\n' "$to"
+  exit 0 ;;
+esac
+case "$1 $2" in
+"chat +dm"|"chat +send-to-group")
+  case " $args " in
+  *" --yes "*) printf '{"ok":true,"sent":"%s"}\n' "$to"; exit 0 ;;
+  esac
+  echo '{"error":{"reason":"confirmation_required","message":"该操作需要确认"}}'; exit 1 ;;
+esac
+printf '{"ok":true,"argv":"%s","config":"%s","keychain":"%s"}\n' "$args" "$DWS_CONFIG_DIR" "$DWS_KEYCHAIN_DIR"

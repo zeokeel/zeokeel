@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: ticket_activity_default
+  title: 处理记录表单
+spec:
+  object: ticket_activity
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/ticket"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/kind"}
+          - {type: Control, scope: "#/properties/occurred_at"}
+          - {type: Control, scope: "#/properties/spent_minutes"}
+      - {type: Control, scope: "#/properties/summary"}
+      - {type: Control, scope: "#/properties/detail"}

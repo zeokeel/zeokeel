@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: manager
+  title: 仓库主管
+  titles:
+    en-US: Inventory Manager
+  description: 仓库主管：管理仓库、物品与全部单据，审批大额出库，导出报表
+spec:
+  permissions:
+    - objects: [warehouse, item, stock_balance, stock_in, stock_in_line, stock_out, stock_out_line]
+      actions: [read, create, history, export]
+    - objects: [warehouse, item, stock_balance]
+      actions: [update, delete, restore]
+    - objects: [stock_in, stock_out]
+      actions: [update, delete]
+      when: "self.status == 'draft'"
+    - objects: [stock_in]
+      actions: [confirm, void, reverse]
+    - objects: [stock_out]
+      actions: [confirm, cancel, reverse]

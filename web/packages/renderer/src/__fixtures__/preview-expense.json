@@ -1,0 +1,2292 @@
+{
+  "app": "expense",
+  "content": {
+    "resources": [
+      {
+        "kind": "Application",
+        "spec": {
+          "mcp": { "stage": "write_confirm", "exposure": "progressive", "approvalDecideConfirm": "human" },
+          "icon": "wallet",
+          "timezone": "Asia/Shanghai",
+          "retention": { "aliasDays": 30, "trashDays": 30 },
+          "defaultLocale": "zh-CN",
+          "recordHistory": { "enabled": true }
+        },
+        "metadata": {
+          "id": "app_01M9HRX2GAED0FETPFND7QDXFF",
+          "name": "expense",
+          "title": "费用报销",
+          "titles": { "en-US": "Expense" },
+          "description": "员工在线提交报销单与费用明细，明细金额自动汇总；部门经理审批，5000 元以上再经 CFO 审批；批准后通知财务付款，付款后通知申请人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Approval",
+        "spec": {
+          "steps": [
+            {
+              "mode": "single",
+              "name": "dept_manager",
+              "title": "部门经理",
+              "assignees": [{ "departmentLeaderOf": "self.owner_id" }]
+            },
+            {
+              "mode": "any",
+              "name": "cfo",
+              "when": "self.payable > 5000.0",
+              "title": "财务总监",
+              "assignees": [{ "role": "cfo" }]
+            }
+          ],
+          "object": "expense_claim",
+          "timeout": { "after": "48h", "action": "remind" },
+          "onReject": "back_to_initiator",
+          "lockRecord": true,
+          "allowWithdraw": true
+        },
+        "metadata": {
+          "id": "apv_01M9HRX2GBFCHG0J0FTFK66TSA",
+          "name": "claim_approval",
+          "title": "报销审批",
+          "description": "部门经理审批；应付金额超过 5000 元时再由财务总监（CFO）审批。48 小时未处理提醒审批人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "expense_category",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/code" },
+                  { "type": "Control", "scope": "#/properties/name" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/single_limit" },
+                  { "type": "Control", "scope": "#/properties/need_invoice" },
+                  { "type": "Control", "scope": "#/properties/active" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "frm_01M9HRX2GBFCHG0J0FTFSSYVVN",
+          "name": "expense_category_default",
+          "title": "费用类别表单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "expense_claim",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/title" },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/department" },
+                      { "type": "Control", "scope": "#/properties/project" },
+                      { "type": "Control", "scope": "#/properties/apply_date" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "金额",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/total_amount" },
+                      { "type": "Control", "scope": "#/properties/advance_amount" },
+                      { "type": "Control", "scope": "#/properties/payable" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "收款信息",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/payee_name" },
+                      { "type": "Control", "scope": "#/properties/payee_bank" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/payee_account" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" },
+              {
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": { "type": "x-zeokeel-cel", "expression": "user.hasRole('finance')" }
+                },
+                "type": "Control",
+                "scope": "#/properties/paid_on"
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTHSFM69W", "name": "expense_claim_default", "title": "报销单表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "expense_line",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/claim" },
+              { "type": "Control", "scope": "#/properties/summary" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/category" },
+                  { "type": "Control", "scope": "#/properties/occurred_on" },
+                  { "type": "Control", "scope": "#/properties/city" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/amount" },
+                  { "type": "Control", "scope": "#/properties/tax_rate" },
+                  { "type": "Control", "scope": "#/properties/tax_amount" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/invoice_no" },
+              { "type": "Control", "scope": "#/properties/invoices" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTM5MN05P", "name": "expense_line_default", "title": "费用明细表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "payment",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/claim" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/amount" },
+                  { "type": "Control", "scope": "#/properties/paid_on" },
+                  { "type": "Control", "scope": "#/properties/method" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/bank_ref" },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTQ53R73F", "name": "payment_default", "title": "付款记录表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Navigation",
+        "spec": {
+          "items": [
+            {
+              "icon": "wallet",
+              "title": "我的报销",
+              "children": [{ "view": "expense_claim_mine" }, { "view": "expense_line_table" }]
+            },
+            { "icon": "audit", "title": "我的审批", "builtin": "my_approvals" },
+            {
+              "icon": "account-book",
+              "title": "财务",
+              "children": [
+                { "view": "expense_claim_to_pay" },
+                { "view": "expense_claim_table" },
+                { "view": "expense_claim_board" },
+                { "view": "payment_table" },
+                { "view": "expense_category_table" }
+              ]
+            },
+            {
+              "icon": "bar-chart",
+              "title": "统计",
+              "children": [{ "view": "expense_stats" }, { "view": "expense_line_stats" }]
+            },
+            { "icon": "bell", "title": "通知", "builtin": "notifications" }
+          ]
+        },
+        "metadata": { "id": "nav_01M9HRX2GBFCHG0J0FV4Y8TV99", "name": "main", "title": "主菜单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "科目代码",
+                "pattern": "^[A-Z0-9_-]+$",
+                "maxLength": 20,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNK999TGV"
+              },
+              "name": {
+                "type": "string",
+                "title": "类别名称",
+                "maxLength": 50,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNMRQFDG9"
+              },
+              "active": {
+                "type": "boolean",
+                "title": "启用",
+                "default": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNTDDQFE1"
+              },
+              "remark": {
+                "type": "string",
+                "title": "说明",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNZVP032E"
+              },
+              "line_count": {
+                "type": "integer",
+                "title": "使用次数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNVG35VZ7",
+                "x-zeokeel-rollup": { "relation": "lines", "aggregate": "count" }
+              },
+              "display_name": {
+                "type": "string",
+                "title": "显示名",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNXJ9VFZR",
+                "x-zeokeel-formula": "self.code + ' ' + self.name"
+              },
+              "need_invoice": {
+                "type": "boolean",
+                "title": "必须附发票",
+                "default": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNQY6W51F"
+              },
+              "single_limit": {
+                "type": "string",
+                "title": "单笔限额",
+                "description": "单条明细金额上限，留空表示不限",
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNQ3SS6RE",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.single_limit) || self.single_limit > 0.0",
+                "message": "单笔限额必须大于 0",
+                "fieldPath": ".single_limit"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2GAED0FETPFP1VSPE3N", "fields": ["code"], "unique": true }],
+          "relations": { "lines": { "field": "category", "title": "费用明细", "object": "expense_line" } },
+          "titleField": "name"
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2GAED0FETPFNGFV5VTR",
+          "name": "expense_category",
+          "title": "费用类别",
+          "titles": { "en-US": "Expense Category" },
+          "description": "报销的费用科目（差旅、交通、招待等），可设置单笔限额；明细按类别汇总"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "pay": "财务确认付款；需要填写付款日期",
+              "submit": "提交报销单；需要至少一条费用明细并填写收款人与收款账号。提交后自动进入审批",
+              "approve": "审批通过后自动执行；一般由流程发起，不需要手工调用"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["title"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "报销单号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFP7QAWDF6",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "monthly", "format": "BX-{yyyy}{mm}-{seq:5}" }
+              },
+              "title": {
+                "type": "string",
+                "title": "报销事由",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPAAM1PAQ"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQRJ5JXYY",
+                "x-zeokeel-type": "longtext"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "draft", "title": "草稿" },
+                  { "const": "submitted", "title": "已提交" },
+                  { "const": "in_approval", "title": "审批中" },
+                  { "const": "approved", "title": "已批准" },
+                  { "const": "paid", "title": "已付款" },
+                  { "const": "rejected", "title": "已驳回" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQN4KV5B2"
+              },
+              "paid_on": {
+                "type": "string",
+                "title": "付款日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQREMTVRW"
+              },
+              "payable": {
+                "type": "string",
+                "title": "应付金额",
+                "readOnly": true,
+                "description": "报销总额 − 借款冲抵",
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPP3DGVMR",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-formula": "self.total_amount - (has(self.advance_amount) ? self.advance_amount : 0.0)",
+                "x-zeokeel-precision": 18
+              },
+              "project": {
+                "type": "string",
+                "title": "关联项目",
+                "maxLength": 200,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPDEJG3NR"
+              },
+              "apply_date": {
+                "type": "string",
+                "title": "申请日期",
+                "format": "date",
+                "default": "$today",
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPDYTS0YG"
+              },
+              "department": {
+                "type": "string",
+                "title": "费用归属部门",
+                "format": "uuid",
+                "default": "$my_department",
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPD5XPV6J",
+                "x-zeokeel-type": "department"
+              },
+              "line_count": {
+                "type": "integer",
+                "title": "明细条数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPH2HCPQZ",
+                "x-zeokeel-rollup": { "relation": "lines", "aggregate": "count" }
+              },
+              "payee_bank": {
+                "type": "string",
+                "title": "开户行",
+                "maxLength": 100,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQHPSNKT0"
+              },
+              "payee_name": {
+                "type": "string",
+                "title": "收款人",
+                "maxLength": 50,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQCKKK08N"
+              },
+              "paid_amount": {
+                "type": "string",
+                "title": "已付金额",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPPSQXZD2",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-rollup": { "field": "amount", "relation": "payments", "aggregate": "sum" },
+                "x-zeokeel-precision": 18
+              },
+              "total_amount": {
+                "type": "string",
+                "title": "报销总额",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPJDJGN1S",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-rollup": { "field": "amount", "relation": "lines", "aggregate": "sum" },
+                "x-zeokeel-precision": 18
+              },
+              "payee_account": {
+                "type": "string",
+                "title": "收款账号",
+                "maxLength": 64,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQDVZTMW6",
+                "x-zeokeel-sensitive": true
+              },
+              "advance_amount": {
+                "type": "string",
+                "title": "借款冲抵",
+                "default": "0",
+                "description": "已预支的备用金，从报销总额中扣除",
+                "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPNH1GX1V",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.advance_amount) || self.advance_amount >= 0.0",
+                "message": "借款冲抵不能为负数",
+                "fieldPath": ".advance_amount"
+              },
+              {
+                "rule": "!has(self.paid_on) || !has(self.apply_date) || self.paid_on >= self.apply_date",
+                "message": "付款日期不能早于申请日期",
+                "fieldPath": ".paid_on"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2GBFCHG0J0FR4YGE03B", "fields": ["status", "apply_date"] }],
+          "relations": {
+            "lines": { "field": "claim", "title": "费用明细", "object": "expense_line" },
+            "payments": { "field": "claim", "title": "付款记录", "object": "payment" }
+          },
+          "titleField": "title",
+          "stateMachine": {
+            "field": "status",
+            "initial": "draft",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FQVCYPDZA",
+                "to": "submitted",
+                "from": ["draft", "rejected"],
+                "name": "submit",
+                "guard": "self.line_count > 0 && self.payable >= 0.0",
+                "title": "提交",
+                "guardMessage": "至少需要一条费用明细，且借款冲抵不能超过报销总额",
+                "requiredFields": ["payee_name", "payee_account"]
+              },
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FQW6V3GT5",
+                "to": "in_approval",
+                "from": ["submitted"],
+                "name": "review",
+                "title": "进入审批"
+              },
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FQZP4NC5N",
+                "to": "approved",
+                "from": ["in_approval"],
+                "name": "approve",
+                "title": "批准",
+                "approval": { "name": "claim_approval" }
+              },
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FR08DTV1H",
+                "to": "rejected",
+                "from": ["in_approval", "submitted"],
+                "name": "reject",
+                "title": "驳回"
+              },
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FR3FWGPSX",
+                "to": "paid",
+                "from": ["approved"],
+                "name": "pay",
+                "roles": ["finance"],
+                "title": "确认付款",
+                "requiredFields": ["paid_on"]
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2GAED0FETPFP4W8NECP",
+          "name": "expense_claim",
+          "title": "报销单",
+          "titles": { "en-US": "Expense Claim" },
+          "description": "一次报销申请。明细金额汇总为报销总额，扣除借款冲抵后为应付金额；状态：草稿 → 已提交 → 审批中 → 已批准 → 已付款，审批驳回为已驳回，可修改后重新提交"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["claim", "category", "occurred_on", "amount", "summary"],
+            "properties": {
+              "city": {
+                "type": "string",
+                "title": "发生城市",
+                "maxLength": 50,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRW28FEMJ"
+              },
+              "claim": {
+                "type": "string",
+                "title": "报销单",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRAV23VZN",
+                "x-zeokeel-ref": { "object": "expense_claim", "onDelete": "cascade" }
+              },
+              "amount": {
+                "type": "string",
+                "title": "金额（含税）",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRHZXFZGE",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "summary": {
+                "type": "string",
+                "title": "费用摘要",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRF5BW2V8"
+              },
+              "category": {
+                "type": "string",
+                "title": "费用类别",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRBZ4P19P",
+                "x-zeokeel-ref": { "object": "expense_category", "onDelete": "restrict" }
+              },
+              "invoices": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "发票与凭证",
+                "maxItems": 10,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRVV7GCAA",
+                "x-zeokeel-file": {
+                  "accept": ["application/pdf", "image/jpeg", "image/png", "application/ofd"],
+                  "maxSize": "10MiB",
+                  "maxCount": 10
+                },
+                "x-zeokeel-type": "multifile"
+              },
+              "tax_rate": {
+                "type": "number",
+                "title": "税率",
+                "default": 0,
+                "maximum": 0.2,
+                "minimum": 0,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRKP6HWRT",
+                "x-zeokeel-type": "percent"
+              },
+              "invoice_no": {
+                "type": "string",
+                "title": "发票号码",
+                "maxLength": 32,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRQY3XES3"
+              },
+              "tax_amount": {
+                "type": "string",
+                "title": "可抵扣税额",
+                "readOnly": true,
+                "description": "金额 ÷ (1 + 税率) × 税率",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRP9FCQA6",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-formula": "has(self.tax_rate) ? self.amount / (1.0 + self.tax_rate) * self.tax_rate : 0.0",
+                "x-zeokeel-precision": 18
+              },
+              "occurred_on": {
+                "type": "string",
+                "title": "发生日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRH5G4ZMJ"
+              }
+            },
+            "x-zeokeel-validations": [
+              { "rule": "self.amount > 0.0", "message": "金额必须大于 0", "fieldPath": ".amount" },
+              { "rule": "self.occurred_on <= now", "message": "发生日期不能晚于今天", "fieldPath": ".occurred_on" }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2GBFCHG0J0FRZPCSEJ5", "fields": ["claim", "occurred_on"] }],
+          "titleField": "summary"
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2GBFCHG0J0FR76EPHPW",
+          "name": "expense_line",
+          "title": "费用明细",
+          "titles": { "en-US": "Expense Line" },
+          "description": "报销单中的一条费用：类别、发生日期、金额与发票；金额汇总到报销单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["claim", "amount", "paid_on", "method"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "付款编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS3W20VQS",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "monthly", "format": "FK-{yyyy}{mm}-{seq:5}" }
+              },
+              "claim": {
+                "type": "string",
+                "title": "报销单",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS6WF8PGB",
+                "x-zeokeel-ref": { "object": "expense_claim", "onDelete": "restrict" }
+              },
+              "amount": {
+                "type": "string",
+                "title": "付款金额",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS9SCTE1K",
+                "x-zeokeel-type": "money",
+                "x-zeokeel-scale": 2,
+                "x-zeokeel-precision": 18
+              },
+              "method": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "bank", "title": "银行转账" },
+                  { "const": "cash", "title": "现金" },
+                  { "const": "offset", "title": "冲抵借款" }
+                ],
+                "title": "付款方式",
+                "default": "bank",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSDS7SDGH"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 500,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSQKWJTZF"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [{ "const": "done", "title": "已付款" }, { "const": "voided", "title": "已作废" }],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSM9XHEGC"
+              },
+              "paid_on": {
+                "type": "string",
+                "title": "付款日期",
+                "format": "date",
+                "default": "$today",
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSDA2GNMN"
+              },
+              "bank_ref": {
+                "type": "string",
+                "title": "银行流水号",
+                "maxLength": 64,
+                "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSGF624FM"
+              }
+            },
+            "x-zeokeel-validations": [
+              { "rule": "self.amount > 0.0", "message": "付款金额必须大于 0", "fieldPath": ".amount" },
+              {
+                "rule": "self.method != 'bank' || (has(self.bank_ref) && size(self.bank_ref) > 0)",
+                "reason": "FieldValueRequired",
+                "message": "银行转账请填写银行流水号",
+                "fieldPath": ".bank_ref"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX2GBFCHG0J0FST6SZ5B8", "fields": ["claim", "paid_on"] }],
+          "titleField": "code",
+          "stateMachine": {
+            "field": "status",
+            "initial": "done",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX2GBFCHG0J0FSRSEWDSG",
+                "to": "voided",
+                "from": ["done"],
+                "name": "void",
+                "roles": ["finance"],
+                "title": "作废"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX2GBFCHG0J0FS318YDGV",
+          "name": "payment",
+          "title": "付款记录",
+          "titles": { "en-US": "Payment" },
+          "description": "财务对报销单的一笔付款；金额汇总为报销单的已付金额"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "actions": ["read", "history", "export"],
+              "objects": ["expense_claim", "expense_line", "expense_category", "payment"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2GBFCHG0J0FSX71FVDQ",
+          "name": "cfo",
+          "title": "财务总监",
+          "titles": { "en-US": "CFO" },
+          "description": "财务总监（CFO）：只读查看全部报销与付款，审批 5000 元以上的报销"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "scope": "department" }, { "scope": "subordinates" }],
+              "fields": { "deny": ["payee_account"] },
+              "actions": ["read", "history"],
+              "objects": ["expense_claim"]
+            },
+            {
+              "rows": [{ "scope": "department" }, { "scope": "subordinates" }],
+              "actions": ["read"],
+              "objects": ["expense_line"]
+            },
+            { "actions": ["read"], "objects": ["expense_category"] }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2GBFCHG0J0FSYJAJTK4",
+          "name": "dept_manager",
+          "title": "部门经理",
+          "titles": { "en-US": "Department Manager" },
+          "description": "部门经理：查看本部门与下属的报销（审批在审批中心进行），看不到收款账号"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "scope": "owner" }],
+              "actions": ["read", "create", "history"],
+              "objects": ["expense_claim", "expense_line"]
+            },
+            {
+              "rows": [{ "scope": "owner" }],
+              "when": "self.status in ['draft', 'rejected']",
+              "fields": { "readOnly": ["paid_on"] },
+              "actions": ["update", "delete", "submit"],
+              "objects": ["expense_claim"]
+            },
+            { "rows": [{ "scope": "owner" }], "actions": ["update", "delete"], "objects": ["expense_line"] },
+            { "rows": [{ "filter": "self.active == true" }], "actions": ["read"], "objects": ["expense_category"] },
+            {
+              "rows": [{ "scope": "owner" }],
+              "fields": { "deny": ["bank_ref"] },
+              "actions": ["read"],
+              "objects": ["payment"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2GBFCHG0J0FT0Y5PDHE",
+          "name": "employee",
+          "title": "员工",
+          "titles": { "en-US": "Employee" },
+          "description": "全体员工：填写并查看自己的报销单与费用明细；报销单在草稿或已驳回时可以修改；看不到付款流水号"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            { "actions": ["read", "history", "export"], "objects": ["expense_claim", "expense_line"] },
+            {
+              "when": "self.status == 'approved'",
+              "fields": {
+                "readOnly": [
+                  "title",
+                  "department",
+                  "project",
+                  "apply_date",
+                  "advance_amount",
+                  "payee_name",
+                  "payee_account",
+                  "payee_bank"
+                ]
+              },
+              "actions": ["update", "pay"],
+              "objects": ["expense_claim"]
+            },
+            { "actions": ["read", "create", "update", "history"], "objects": ["expense_category"] },
+            { "actions": ["read", "create", "history", "export", "void"], "objects": ["payment"] }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX2GBFCHG0J0FT4R92F2C",
+          "name": "finance",
+          "title": "财务",
+          "titles": { "en-US": "Finance" },
+          "description": "财务：查看全部报销单，维护费用类别，登记付款并确认付款，导出数据"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "code" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "name", "single_limit", "need_invoice", "active", "line_count"],
+            "quickFilters": ["active"]
+          },
+          "object": "expense_category"
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTSRQ91YB", "name": "expense_category_table", "title": "费用类别" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "updated_at" }],
+          "type": "kanban",
+          "kanban": { "card": ["code", "title", "owner_id", "payable"], "groupBy": "status" },
+          "object": "expense_claim",
+          "actions": ["submit", "pay"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTT359ZCN", "name": "expense_claim_board", "title": "报销看板" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "title", "owner_id", "department", "project", "apply_date", "status"]
+              },
+              { "type": "related", "title": "费用明细", "relation": "lines" },
+              {
+                "type": "fields",
+                "title": "金额与收款",
+                "fields": [
+                  "line_count",
+                  "total_amount",
+                  "advance_amount",
+                  "payable",
+                  "paid_amount",
+                  "payee_name",
+                  "payee_bank",
+                  "payee_account"
+                ]
+              },
+              { "type": "related", "title": "付款记录", "relation": "payments" },
+              { "type": "approvals" },
+              { "type": "history" }
+            ]
+          },
+          "object": "expense_claim",
+          "actions": ["submit", "pay"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTW41SR5C", "name": "expense_claim_detail", "title": "报销单详情" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "title", "apply_date", "line_count", "payable", "status", "paid_on"],
+            "quickFilters": ["status"]
+          },
+          "filter": { "op": "eq", "field": "owner_id", "value": "$me" },
+          "object": "expense_claim",
+          "actions": ["submit"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTWDRBEBY", "name": "expense_claim_mine", "title": "我的报销" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "title", "owner_id", "department", "apply_date", "payable", "paid_amount", "status"],
+            "quickFilters": ["status", "department", "owner_id"]
+          },
+          "object": "expense_claim",
+          "actions": ["submit", "pay"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTWJVFV5X", "name": "expense_claim_table", "title": "全部报销单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "apply_date" }],
+          "type": "table",
+          "table": { "columns": ["code", "title", "owner_id", "department", "payable", "payee_name", "payee_bank"] },
+          "filter": { "op": "eq", "field": "status", "value": "approved" },
+          "object": "expense_claim",
+          "actions": ["pay"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV05R3XYB", "name": "expense_claim_to_pay", "title": "待付款" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "expense_line",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "pie",
+                "title": "各类别费用占比",
+                "aggregate": {
+                  "groupBy": ["category"],
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "amount" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各月费用（按类别）",
+                "aggregate": {
+                  "groupBy": [{ "field": "occurred_on", "trunc": "month" }, "category"],
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "amount" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV0D4313K", "name": "expense_line_stats", "title": "费用结构" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "occurred_on" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "claim",
+              "summary",
+              "category",
+              "occurred_on",
+              "amount",
+              "tax_amount",
+              "invoice_no",
+              "owner_id"
+            ],
+            "quickFilters": ["category", "owner_id"]
+          },
+          "object": "expense_line"
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV0TFVH1Z", "name": "expense_line_table", "title": "费用明细" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "filter": { "op": "in", "field": "status", "value": ["approved", "paid"] },
+          "object": "expense_claim",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月报销金额",
+                "aggregate": {
+                  "filter": { "op": "relative_date", "field": "apply_date", "value": "this_month" },
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "payable" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "待付款单数",
+                "aggregate": {
+                  "filter": { "op": "eq", "field": "status", "value": "approved" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "月度报销金额",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "apply_date" }],
+                  "groupBy": [{ "field": "apply_date", "trunc": "month" }],
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "payable" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各部门月度费用",
+                "aggregate": {
+                  "groupBy": [{ "field": "apply_date", "trunc": "month" }, "department"],
+                  "metrics": [{ "as": "amount", "fn": "sum", "field": "payable" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "部门费用排行",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "amount" }],
+                  "limit": 20,
+                  "groupBy": ["department"],
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "fn": "sum", "field": "payable" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV1QSWT20", "name": "expense_stats", "title": "费用统计" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "paid_on" }],
+          "type": "table",
+          "table": {
+            "columns": ["code", "claim", "amount", "paid_on", "method", "bank_ref", "status"],
+            "quickFilters": ["method", "status"]
+          },
+          "object": "payment",
+          "actions": ["void"]
+        },
+        "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV3WNVASR", "name": "payment_table", "title": "付款记录" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "notifyOwner": {
+                "if": "${ has(event.data.record.owner_id) }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "body": "${ \"付款日期 \" + string(event.data.record.paid_on) }",
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "expense_claim"
+                    },
+                    "title": "${ \"报销款已支付：\" + event.data.record.code }",
+                    "toUsers": "${ [event.data.record.owner_id] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-paid", "version": "1.0.0", "namespace": "expense" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "pay" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "expense/expense_claim"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2GBFCHG0J0FT7T5P2YA",
+          "name": "notify_paid",
+          "title": "付款通知",
+          "description": "财务确认付款后通知申请人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "route": {
+                "switch": [
+                  { "approved": { "then": "notifyFinance", "when": "${ event.data.result == \"approved\" }" } },
+                  { "other": { "then": "markRejected" } }
+                ]
+              }
+            },
+            {
+              "notifyFinance": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "expense_claim"
+                    },
+                    "title": "${ \"待付款：\" + event.data.record.code + \" \" + event.data.record.title }",
+                    "toRole": "expense/finance"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            },
+            {
+              "notifyApplicant": {
+                "call": "zeokeel:1.0.0@default",
+                "then": "end",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "expense_claim"
+                    },
+                    "title": "${ \"报销单 \" + event.data.record.code + \" 已批准，等待财务付款\" }",
+                    "toUsers": "${ [event.data.record.created_by] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            },
+            {
+              "markRejected": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": { "id": "${ event.data.record.id }", "row_version": "${ event.data.record.row_version }" },
+                  "capability": "expense.expense_claim.reject"
+                }
+              }
+            },
+            {
+              "notifyRejected": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "body": "请在报销单详情中查看审批意见，修改后可以重新提交",
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "expense_claim"
+                    },
+                    "title": "${ event.data.result == \"withdrawn\" ? \"报销单 \" + event.data.record.code + \" 已撤回\" : \"报销单 \" + event.data.record.code + \" 被驳回\" }",
+                    "toUsers": "${ [event.data.record.created_by] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "on-approval-completed", "version": "1.0.0", "namespace": "expense" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": { "with": { "type": "com.example.paas.approval.completed", "subject": "expense/claim_approval" } }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2GBFCHG0J0FTANQPKTN",
+          "name": "on_approval_completed",
+          "title": "审批结果处理",
+          "description": "审批通过时通知财务待付款与申请人；驳回或撤回时把报销单置为已驳回并通知申请人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findApproved": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 200,
+                    "fields": ["id"],
+                    "filter": { "op": "eq", "field": "status", "value": "approved" }
+                  },
+                  "capability": "expense.expense_claim.query"
+                },
+                "export": { "as": "${ {\"n\": size(output.items)} }" }
+              }
+            },
+            {
+              "remind": {
+                "if": "${ context.n > 0 }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "title": "${ \"有 \" + string(context.n) + \" 张已批准的报销单等待付款\" }",
+                    "toRole": "expense/finance"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "remind-unpaid", "version": "1.0.0", "namespace": "expense" },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 10 * * 1-5" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2GBFCHG0J0FTDCK5Y8J",
+          "name": "remind_unpaid",
+          "title": "待付款提醒",
+          "description": "每个工作日上午 10 点，提醒财务处理已批准、尚未付款的报销单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "toReview": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": { "id": "${ event.data.record.id }", "row_version": "${ event.data.record.row_version }" },
+                  "capability": "expense.expense_claim.review"
+                },
+                "export": { "as": "${ {\"rv\": output.row_version} }" }
+              }
+            },
+            {
+              "requestApproval": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": { "id": "${ event.data.record.id }", "row_version": "${ context.rv }" },
+                  "capability": "expense.expense_claim.approve"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "start-approval", "version": "1.0.0", "namespace": "expense" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": {
+                  "data": { "transition": "submit" },
+                  "type": "com.example.paas.record.transitioned",
+                  "subject": "expense/expense_claim"
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX2GBFCHG0J0FTDZJ3XZ5",
+          "name": "start_approval",
+          "title": "提交后发起审批",
+          "description": "报销单提交后自动进入审批中并发起报销审批（部门经理，超过 5000 元再经 CFO）"
+        },
+        "apiVersion": "paas.example.com/v1"
+      }
+    ]
+  },
+  "manifest": {
+    "etag": "\"bc1c97ac7e5a289fbfdbe1ecbc667598\"",
+    "snapshot": 1,
+    "timeZone": "Asia/Shanghai",
+    "user": { "id": "01a2638d-f645-7910-9607-35e0fbee25ca", "roles": ["admin"], "departments": [] },
+    "objects": {
+      "expense_category": {
+        "id": "obj_01M9HRX2GAED0FETPFNGFV5VTR",
+        "title": "费用类别",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "code"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.single_limit) || self.single_limit > 0.0",
+              "message": "单笔限额必须大于 0",
+              "fieldPath": ".single_limit"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "科目代码",
+              "minLength": 1,
+              "maxLength": 20,
+              "pattern": "^[A-Z0-9_-]+$",
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNK999TGV",
+              "x-zeokeel-access": "write"
+            },
+            "name": {
+              "type": "string",
+              "title": "类别名称",
+              "minLength": 1,
+              "maxLength": 50,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNMRQFDG9",
+              "x-zeokeel-access": "write"
+            },
+            "single_limit": {
+              "type": "string",
+              "title": "单笔限额",
+              "description": "单条明细金额上限，留空表示不限",
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNQ3SS6RE",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "need_invoice": {
+              "type": "boolean",
+              "title": "必须附发票",
+              "default": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNQY6W51F",
+              "x-zeokeel-access": "write"
+            },
+            "active": {
+              "type": "boolean",
+              "title": "启用",
+              "default": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNTDDQFE1",
+              "x-zeokeel-access": "write"
+            },
+            "line_count": {
+              "type": "integer",
+              "title": "使用次数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNVG35VZ7",
+              "x-zeokeel-rollup": { "relation": "lines", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "display_name": {
+              "type": "string",
+              "title": "显示名",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNXJ9VFZR",
+              "x-zeokeel-formula": "self.code + ' ' + self.name",
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "说明",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFNZVP032E",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "relations": { "lines": { "object": "expense_line", "field": "category", "title": "费用明细" } },
+        "history": true
+      },
+      "expense_claim": {
+        "id": "obj_01M9HRX2GAED0FETPFP4W8NECP",
+        "title": "报销单",
+        "titleField": "title",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["title"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.advance_amount) || self.advance_amount >= 0.0",
+              "message": "借款冲抵不能为负数",
+              "fieldPath": ".advance_amount"
+            },
+            {
+              "rule": "!has(self.paid_on) || !has(self.apply_date) || self.paid_on >= self.apply_date",
+              "message": "付款日期不能早于申请日期",
+              "fieldPath": ".paid_on"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "报销单号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFP7QAWDF6",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "BX-{yyyy}{mm}-{seq:5}", "reset": "monthly" },
+              "x-zeokeel-access": "read"
+            },
+            "title": {
+              "type": "string",
+              "title": "报销事由",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPAAM1PAQ",
+              "x-zeokeel-access": "write"
+            },
+            "department": {
+              "type": "string",
+              "title": "费用归属部门",
+              "format": "uuid",
+              "default": "$my_department",
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPD5XPV6J",
+              "x-zeokeel-type": "department",
+              "x-zeokeel-access": "write"
+            },
+            "project": {
+              "type": "string",
+              "title": "关联项目",
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPDEJG3NR",
+              "x-zeokeel-access": "write"
+            },
+            "apply_date": {
+              "type": "string",
+              "title": "申请日期",
+              "format": "date",
+              "default": "$today",
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPDYTS0YG",
+              "x-zeokeel-access": "write"
+            },
+            "line_count": {
+              "type": "integer",
+              "title": "明细条数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPH2HCPQZ",
+              "x-zeokeel-rollup": { "relation": "lines", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "total_amount": {
+              "type": "string",
+              "title": "报销总额",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPJDJGN1S",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-rollup": { "relation": "lines", "aggregate": "sum", "field": "amount" },
+              "x-zeokeel-access": "read"
+            },
+            "advance_amount": {
+              "type": "string",
+              "title": "借款冲抵",
+              "description": "已预支的备用金，从报销总额中扣除",
+              "default": "0",
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPNH1GX1V",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "payable": {
+              "type": "string",
+              "title": "应付金额",
+              "description": "报销总额 − 借款冲抵",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPP3DGVMR",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-formula": "self.total_amount - (has(self.advance_amount) ? self.advance_amount : 0.0)",
+              "x-zeokeel-access": "read"
+            },
+            "paid_amount": {
+              "type": "string",
+              "title": "已付金额",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GAED0FETPFPPSQXZD2",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-rollup": { "relation": "payments", "aggregate": "sum", "field": "amount" },
+              "x-zeokeel-access": "read"
+            },
+            "payee_name": {
+              "type": "string",
+              "title": "收款人",
+              "maxLength": 50,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQCKKK08N",
+              "x-zeokeel-access": "write"
+            },
+            "payee_account": {
+              "type": "string",
+              "title": "收款账号",
+              "maxLength": 64,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQDVZTMW6",
+              "x-zeokeel-sensitive": true,
+              "x-zeokeel-access": "write"
+            },
+            "payee_bank": {
+              "type": "string",
+              "title": "开户行",
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQHPSNKT0",
+              "x-zeokeel-access": "write"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "draft", "title": "草稿" },
+                { "const": "submitted", "title": "已提交" },
+                { "const": "in_approval", "title": "审批中" },
+                { "const": "approved", "title": "已批准" },
+                { "const": "paid", "title": "已付款" },
+                { "const": "rejected", "title": "已驳回" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQN4KV5B2",
+              "x-zeokeel-access": "read"
+            },
+            "paid_on": {
+              "type": "string",
+              "title": "付款日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQREMTVRW",
+              "x-zeokeel-access": "write"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FQRJ5JXYY",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "draft",
+          "transitions": [
+            {
+              "name": "submit",
+              "title": "提交",
+              "from": ["draft", "rejected"],
+              "to": "submitted",
+              "requiredFields": ["payee_name", "payee_account"]
+            },
+            { "name": "review", "title": "进入审批", "from": ["submitted"], "to": "in_approval" },
+            { "name": "approve", "title": "批准", "from": ["in_approval"], "to": "approved" },
+            { "name": "reject", "title": "驳回", "from": ["in_approval", "submitted"], "to": "rejected" },
+            { "name": "pay", "title": "确认付款", "from": ["approved"], "to": "paid", "requiredFields": ["paid_on"] }
+          ]
+        },
+        "relations": {
+          "lines": { "object": "expense_line", "field": "claim", "title": "费用明细" },
+          "payments": { "object": "payment", "field": "claim", "title": "付款记录" }
+        },
+        "history": true
+      },
+      "expense_line": {
+        "id": "obj_01M9HRX2GBFCHG0J0FR76EPHPW",
+        "title": "费用明细",
+        "titleField": "summary",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["claim", "category", "occurred_on", "amount", "summary"],
+          "x-zeokeel-validations": [
+            { "rule": "self.amount > 0.0", "message": "金额必须大于 0", "fieldPath": ".amount" },
+            { "rule": "self.occurred_on <= now", "message": "发生日期不能晚于今天", "fieldPath": ".occurred_on" }
+          ],
+          "properties": {
+            "claim": {
+              "type": "string",
+              "title": "报销单",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRAV23VZN",
+              "x-zeokeel-ref": { "object": "expense_claim", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "category": {
+              "type": "string",
+              "title": "费用类别",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRBZ4P19P",
+              "x-zeokeel-ref": { "object": "expense_category", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "summary": {
+              "type": "string",
+              "title": "费用摘要",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRF5BW2V8",
+              "x-zeokeel-access": "write"
+            },
+            "occurred_on": {
+              "type": "string",
+              "title": "发生日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRH5G4ZMJ",
+              "x-zeokeel-access": "write"
+            },
+            "amount": {
+              "type": "string",
+              "title": "金额（含税）",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRHZXFZGE",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "tax_rate": {
+              "type": "number",
+              "title": "税率",
+              "minimum": 0,
+              "maximum": 0.2,
+              "default": 0,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRKP6HWRT",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-access": "write"
+            },
+            "tax_amount": {
+              "type": "string",
+              "title": "可抵扣税额",
+              "description": "金额 ÷ (1 + 税率) × 税率",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRP9FCQA6",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-formula": "has(self.tax_rate) ? self.amount / (1.0 + self.tax_rate) * self.tax_rate : 0.0",
+              "x-zeokeel-access": "read"
+            },
+            "invoice_no": {
+              "type": "string",
+              "title": "发票号码",
+              "maxLength": 32,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRQY3XES3",
+              "x-zeokeel-access": "write"
+            },
+            "invoices": {
+              "type": "array",
+              "title": "发票与凭证",
+              "maxItems": 10,
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRVV7GCAA",
+              "x-zeokeel-type": "multifile",
+              "x-zeokeel-file": {
+                "accept": ["application/pdf", "image/jpeg", "image/png", "application/ofd"],
+                "maxSize": "10MiB",
+                "maxCount": 10
+              },
+              "x-zeokeel-access": "write"
+            },
+            "city": {
+              "type": "string",
+              "title": "发生城市",
+              "maxLength": 50,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FRW28FEMJ",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "history": true
+      },
+      "payment": {
+        "id": "obj_01M9HRX2GBFCHG0J0FS318YDGV",
+        "title": "付款记录",
+        "titleField": "code",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["claim", "amount", "paid_on", "method"],
+          "x-zeokeel-validations": [
+            { "rule": "self.amount > 0.0", "message": "付款金额必须大于 0", "fieldPath": ".amount" },
+            {
+              "rule": "self.method != 'bank' || (has(self.bank_ref) && size(self.bank_ref) > 0)",
+              "message": "银行转账请填写银行流水号",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".bank_ref"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "付款编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS3W20VQS",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "FK-{yyyy}{mm}-{seq:5}", "reset": "monthly" },
+              "x-zeokeel-access": "read"
+            },
+            "claim": {
+              "type": "string",
+              "title": "报销单",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS6WF8PGB",
+              "x-zeokeel-ref": { "object": "expense_claim", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "amount": {
+              "type": "string",
+              "title": "付款金额",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FS9SCTE1K",
+              "x-zeokeel-type": "money",
+              "x-zeokeel-precision": 18,
+              "x-zeokeel-scale": 2,
+              "x-zeokeel-access": "write"
+            },
+            "paid_on": {
+              "type": "string",
+              "title": "付款日期",
+              "format": "date",
+              "default": "$today",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSDA2GNMN",
+              "x-zeokeel-access": "write"
+            },
+            "method": {
+              "type": "string",
+              "title": "付款方式",
+              "oneOf": [
+                { "const": "bank", "title": "银行转账" },
+                { "const": "cash", "title": "现金" },
+                { "const": "offset", "title": "冲抵借款" }
+              ],
+              "default": "bank",
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSDS7SDGH",
+              "x-zeokeel-access": "write"
+            },
+            "bank_ref": {
+              "type": "string",
+              "title": "银行流水号",
+              "maxLength": 64,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSGF624FM",
+              "x-zeokeel-access": "write"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [{ "const": "done", "title": "已付款" }, { "const": "voided", "title": "已作废" }],
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSM9XHEGC",
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 500,
+              "x-zeokeel-id": "fld_01M9HRX2GBFCHG0J0FSQKWJTZF",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "done",
+          "transitions": [{ "name": "void", "title": "作废", "from": ["done"], "to": "voided" }]
+        },
+        "history": true
+      }
+    },
+    "objectIds": {
+      "obj_01M9HRX2GAED0FETPFNGFV5VTR": "expense_category",
+      "obj_01M9HRX2GAED0FETPFP4W8NECP": "expense_claim",
+      "obj_01M9HRX2GBFCHG0J0FR76EPHPW": "expense_line",
+      "obj_01M9HRX2GBFCHG0J0FS318YDGV": "payment"
+    },
+    "navigation": {
+      "items": [
+        {
+          "title": "我的报销",
+          "icon": "wallet",
+          "children": [{ "view": "expense_claim_mine" }, { "view": "expense_line_table" }]
+        },
+        { "title": "我的审批", "icon": "audit", "builtin": "my_approvals" },
+        {
+          "title": "财务",
+          "icon": "account-book",
+          "children": [
+            { "view": "expense_claim_to_pay" },
+            { "view": "expense_claim_table" },
+            { "view": "expense_claim_board" },
+            { "view": "payment_table" },
+            { "view": "expense_category_table" }
+          ]
+        },
+        {
+          "title": "统计",
+          "icon": "bar-chart",
+          "children": [{ "view": "expense_stats" }, { "view": "expense_line_stats" }]
+        },
+        { "title": "通知", "icon": "bell", "builtin": "notifications" }
+      ]
+    },
+    "views": {
+      "expense_category_table": {
+        "id": "viw_01M9HRX2GBFCHG0J0FTSRQ91YB",
+        "title": "费用类别",
+        "spec": {
+          "object": "expense_category",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name" },
+              { "field": "single_limit" },
+              { "field": "need_invoice" },
+              { "field": "active" },
+              { "field": "line_count" }
+            ],
+            "quickFilters": ["active"]
+          },
+          "sort": [{ "field": "code", "dir": "asc" }]
+        }
+      },
+      "expense_claim_board": {
+        "id": "viw_01M9HRX2GBFCHG0J0FTT359ZCN",
+        "title": "报销看板",
+        "spec": {
+          "object": "expense_claim",
+          "type": "kanban",
+          "kanban": { "groupBy": "status", "card": ["code", "title", "owner_id", "payable"] },
+          "sort": [{ "field": "updated_at", "dir": "desc" }],
+          "actions": ["submit", "pay"]
+        }
+      },
+      "expense_claim_detail": {
+        "id": "viw_01M9HRX2GBFCHG0J0FTW41SR5C",
+        "title": "报销单详情",
+        "spec": {
+          "object": "expense_claim",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "基本信息",
+                "fields": ["code", "title", "owner_id", "department", "project", "apply_date", "status"]
+              },
+              { "type": "related", "title": "费用明细", "relation": "lines" },
+              {
+                "type": "fields",
+                "title": "金额与收款",
+                "fields": [
+                  "line_count",
+                  "total_amount",
+                  "advance_amount",
+                  "payable",
+                  "paid_amount",
+                  "payee_name",
+                  "payee_bank",
+                  "payee_account"
+                ]
+              },
+              { "type": "related", "title": "付款记录", "relation": "payments" },
+              { "type": "approvals" },
+              { "type": "history" }
+            ]
+          },
+          "actions": ["submit", "pay"]
+        }
+      },
+      "expense_claim_mine": {
+        "id": "viw_01M9HRX2GBFCHG0J0FTWDRBEBY",
+        "title": "我的报销",
+        "spec": {
+          "object": "expense_claim",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "apply_date" },
+              { "field": "line_count" },
+              { "field": "payable" },
+              { "field": "status" },
+              { "field": "paid_on" }
+            ],
+            "quickFilters": ["status"]
+          },
+          "filter": { "field": "owner_id", "op": "eq", "value": "$me" },
+          "sort": [{ "field": "created_at", "dir": "desc" }],
+          "actions": ["submit"]
+        }
+      },
+      "expense_claim_table": {
+        "id": "viw_01M9HRX2GBFCHG0J0FTWJVFV5X",
+        "title": "全部报销单",
+        "spec": {
+          "object": "expense_claim",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "owner_id" },
+              { "field": "department" },
+              { "field": "apply_date" },
+              { "field": "payable" },
+              { "field": "paid_amount" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "department", "owner_id"]
+          },
+          "sort": [{ "field": "created_at", "dir": "desc" }],
+          "actions": ["submit", "pay"]
+        }
+      },
+      "expense_claim_to_pay": {
+        "id": "viw_01M9HRX2GBFCHG0J0FV05R3XYB",
+        "title": "待付款",
+        "spec": {
+          "object": "expense_claim",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "owner_id" },
+              { "field": "department" },
+              { "field": "payable" },
+              { "field": "payee_name" },
+              { "field": "payee_bank" }
+            ]
+          },
+          "filter": { "field": "status", "op": "eq", "value": "approved" },
+          "sort": [{ "field": "apply_date", "dir": "asc" }],
+          "actions": ["pay"]
+        }
+      },
+      "expense_line_stats": {
+        "id": "viw_01M9HRX2GBFCHG0J0FV0D4313K",
+        "title": "费用结构",
+        "spec": {
+          "object": "expense_line",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "pie",
+                "title": "各类别费用占比",
+                "aggregate": {
+                  "groupBy": ["category"],
+                  "metrics": [{ "as": "amount", "field": "amount", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各月费用（按类别）",
+                "aggregate": {
+                  "groupBy": [{ "field": "occurred_on", "trunc": "month" }, "category"],
+                  "metrics": [{ "as": "amount", "field": "amount", "fn": "sum" }]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expense_line_table": {
+        "id": "viw_01M9HRX2GBFCHG0J0FV0TFVH1Z",
+        "title": "费用明细",
+        "spec": {
+          "object": "expense_line",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "claim" },
+              { "field": "summary" },
+              { "field": "category" },
+              { "field": "occurred_on" },
+              { "field": "amount" },
+              { "field": "tax_amount" },
+              { "field": "invoice_no" },
+              { "field": "owner_id" }
+            ],
+            "quickFilters": ["category", "owner_id"]
+          },
+          "sort": [{ "field": "occurred_on", "dir": "desc" }]
+        }
+      },
+      "expense_stats": {
+        "id": "viw_01M9HRX2GBFCHG0J0FV1QSWT20",
+        "title": "费用统计",
+        "spec": {
+          "object": "expense_claim",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月报销金额",
+                "aggregate": {
+                  "filter": { "field": "apply_date", "op": "relative_date", "value": "this_month" },
+                  "metrics": [{ "as": "amount", "field": "payable", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "待付款单数",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "eq", "value": "approved" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "月度报销金额",
+                "aggregate": {
+                  "groupBy": [{ "field": "apply_date", "trunc": "month" }],
+                  "metrics": [{ "as": "amount", "field": "payable", "fn": "sum" }],
+                  "sort": [{ "dir": "asc", "field": "apply_date" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各部门月度费用",
+                "aggregate": {
+                  "groupBy": [{ "field": "apply_date", "trunc": "month" }, "department"],
+                  "metrics": [{ "as": "amount", "field": "payable", "fn": "sum" }]
+                }
+              },
+              {
+                "type": "table",
+                "title": "部门费用排行",
+                "aggregate": {
+                  "groupBy": ["department"],
+                  "limit": 20,
+                  "metrics": [{ "as": "n", "fn": "count" }, { "as": "amount", "field": "payable", "fn": "sum" }],
+                  "sort": [{ "dir": "desc", "field": "amount" }]
+                }
+              }
+            ]
+          },
+          "filter": { "field": "status", "op": "in", "value": ["approved", "paid"] }
+        }
+      },
+      "payment_table": {
+        "id": "viw_01M9HRX2GBFCHG0J0FV3WNVASR",
+        "title": "付款记录",
+        "spec": {
+          "object": "payment",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "claim" },
+              { "field": "amount" },
+              { "field": "paid_on" },
+              { "field": "method" },
+              { "field": "bank_ref" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["method", "status"]
+          },
+          "sort": [{ "field": "paid_on", "dir": "desc" }],
+          "actions": ["void"]
+        }
+      }
+    },
+    "forms": {
+      "expense_category_default": {
+        "id": "frm_01M9HRX2GBFCHG0J0FTFSSYVVN",
+        "title": "费用类别表单",
+        "spec": {
+          "object": "expense_category",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/code" },
+                  { "type": "Control", "scope": "#/properties/name" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/single_limit" },
+                  { "type": "Control", "scope": "#/properties/need_invoice" },
+                  { "type": "Control", "scope": "#/properties/active" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      },
+      "expense_claim_default": {
+        "id": "frm_01M9HRX2GBFCHG0J0FTHSFM69W",
+        "title": "报销单表单",
+        "spec": {
+          "object": "expense_claim",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "Group",
+                "label": "基本信息",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/title" },
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/department" },
+                      { "type": "Control", "scope": "#/properties/project" },
+                      { "type": "Control", "scope": "#/properties/apply_date" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "金额",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/total_amount" },
+                      { "type": "Control", "scope": "#/properties/advance_amount" },
+                      { "type": "Control", "scope": "#/properties/payable" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "收款信息",
+                "elements": [
+                  {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                      { "type": "Control", "scope": "#/properties/payee_name" },
+                      { "type": "Control", "scope": "#/properties/payee_bank" }
+                    ]
+                  },
+                  { "type": "Control", "scope": "#/properties/payee_account" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" },
+              {
+                "type": "Control",
+                "scope": "#/properties/paid_on",
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": { "type": "x-zeokeel-cel", "expression": "user.hasRole('finance')" }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expense_line_default": {
+        "id": "frm_01M9HRX2GBFCHG0J0FTM5MN05P",
+        "title": "费用明细表单",
+        "spec": {
+          "object": "expense_line",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/claim" },
+              { "type": "Control", "scope": "#/properties/summary" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/category" },
+                  { "type": "Control", "scope": "#/properties/occurred_on" },
+                  { "type": "Control", "scope": "#/properties/city" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/amount" },
+                  { "type": "Control", "scope": "#/properties/tax_rate" },
+                  { "type": "Control", "scope": "#/properties/tax_amount" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/invoice_no" },
+              { "type": "Control", "scope": "#/properties/invoices" }
+            ]
+          }
+        }
+      },
+      "payment_default": {
+        "id": "frm_01M9HRX2GBFCHG0J0FTQ53R73F",
+        "title": "付款记录表单",
+        "spec": {
+          "object": "payment",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              { "type": "Control", "scope": "#/properties/claim" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/amount" },
+                  { "type": "Control", "scope": "#/properties/paid_on" },
+                  { "type": "Control", "scope": "#/properties/method" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/bank_ref" },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      }
+    },
+    "savedViews": [],
+    "app": {
+      "key": "expense",
+      "title": "费用报销",
+      "description": "员工在线提交报销单与费用明细，明细金额自动汇总；部门经理审批，5000 元以上再经 CFO 审批；批准后通知财务付款，付款后通知申请人",
+      "icon": "wallet",
+      "branding": {
+        "title": "费用报销",
+        "primaryColor": "#3358D4",
+        "navLayout": "sidebar",
+        "home": "auto",
+        "density": "comfortable"
+      },
+      "env": "prod",
+      "launched": true
+    }
+  }
+}

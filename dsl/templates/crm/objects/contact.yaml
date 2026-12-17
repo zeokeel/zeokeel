@@ -1,0 +1,84 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: contact
+  title: 联系人
+  titles:
+    en-US: Contact
+  description: 客户企业中的联系人
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, mobile, email, job_title]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, customer]
+    properties:
+      name:
+        type: string
+        title: 姓名
+        minLength: 1
+        maxLength: 100
+      customer:
+        type: string
+        format: uuid
+        title: 所属客户
+        x-zeokeel-ref:
+          object: customer
+          onDelete: cascade
+      department:
+        type: string
+        title: 部门
+        maxLength: 100
+      job_title:
+        type: string
+        title: 职务
+        maxLength: 100
+      decision_role:
+        type: string
+        title: 决策角色
+        oneOf:
+          - {const: decision_maker, title: 决策者}
+          - {const: influencer, title: 影响者}
+          - {const: user, title: 使用者}
+          - {const: gatekeeper, title: 把关者}
+      mobile:
+        type: string
+        title: 手机
+        maxLength: 32
+        x-zeokeel-type: phone
+      email:
+        type: string
+        format: email
+        title: 邮箱
+        maxLength: 200
+      wechat:
+        type: string
+        title: 微信
+        maxLength: 64
+      is_primary:
+        type: boolean
+        title: 主要联系人
+        default: false
+      birthday:
+        type: string
+        format: date
+        title: 生日
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "has(self.mobile) || has(self.email) || has(self.wechat)"
+        message: 手机、邮箱、微信至少填写一项
+        reason: FieldValueRequired
+        fieldPath: .mobile
+  relations:
+    followups:
+      object: followup
+      field: contact
+      title: 跟进记录
+  indexes:
+    - fields: [customer, name]

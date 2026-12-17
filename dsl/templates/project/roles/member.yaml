@@ -1,0 +1,57 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: member
+  title: 项目成员
+  titles:
+    en-US: Member
+  description: 项目成员：查看参与的项目（不含预算），处理分配给自己的任务并提交验收，填报自己的工时，提出与处理问题
+spec:
+  permissions:
+    - objects: [project]
+      actions: [read]
+      rows:
+        - scope: field
+          field: members
+        - scope: field
+          field: manager
+      fields:
+        deny: [budget]
+    - objects: [milestone]
+      actions: [read]
+    - objects: [task]
+      actions: [read, create, history]
+      rows:
+        - scope: field
+          field: assignee
+        - scope: created_by_me
+    - objects: [task]
+      actions: [update, begin, submit]
+      rows:
+        - scope: field
+          field: assignee
+      when: "self.status in ['todo', 'in_progress']"
+      fields:
+        readOnly: [project, assignee, estimate_hours]
+    - objects: [timesheet]
+      actions: [read, create]
+      rows:
+        - scope: owner
+      fields:
+        readOnly: [member]
+    - objects: [timesheet]
+      actions: [update, delete]
+      rows:
+        - scope: owner
+      when: "daysBetween(self.work_date, today()) <= 7"
+    - objects: [issue]
+      actions: [read, create, history]
+      rows:
+        - scope: created_by_me
+        - scope: field
+          field: assignee
+    - objects: [issue]
+      actions: [update, start, resolve]
+      rows:
+        - scope: field
+          field: assignee

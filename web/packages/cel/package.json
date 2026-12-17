@@ -1,0 +1,23 @@
+{
+  "name": "@zeokeel/cel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@marcbachmann/cel-js": "8.0.0"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1",
+    "@types/node": "26.6.12"
+  }
+}

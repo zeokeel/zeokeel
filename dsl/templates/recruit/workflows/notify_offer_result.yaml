@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_offer_result
+  title: Offer 审批结果通知
+  description: Offer 审批结束后通知发起人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: recruit
+    name: notify-offer-result
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: recruit/offer_approval
+  do:
+    - notify:
+        if: ${ event.data.result == "approved" || event.data.result == "rejected" }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.initiator] }
+            title: '${ event.data.result == "approved" ? "Offer 已审批通过：" + event.data.record.position : "Offer 被驳回：" + event.data.record.position }'
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: offer
+              id: ${ event.data.record.id }

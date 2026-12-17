@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: opportunity_line_table
+  title: 商机明细
+spec:
+  object: opportunity_line
+  type: table
+  table:
+    columns: [opportunity, product, spec_model, quantity, unit, unit_price, discount, subtotal]
+    quickFilters: [opportunity]
+  sort:
+    - {field: created_at, dir: desc}

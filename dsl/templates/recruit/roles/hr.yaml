@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: hr
+  title: 人事
+  titles:
+    en-US: HR
+  description: 人事招聘专员：管理全部招聘需求、候选人、面试、Offer 与入职任务
+spec:
+  permissions:
+    - objects: [job_requisition, candidate, interview, offer, onboarding_task]
+      actions: [read, create, update, history, export, assign]
+    - objects: [job_requisition]
+      actions: [fill, close]
+    - objects: [candidate]
+      actions: [screen, invite, make_offer, hire, reject, withdraw]
+    - objects: [offer]
+      actions: [submit, accept, decline, cancel]
+    - objects: [onboarding_task]
+      actions: [complete, skip, reopen, delete]
+    - objects: [candidate]
+      actions: [delete]
+      when: "!has(self.stage) || self.stage in ['rejected', 'withdrawn']"
+    - objects: [interview]
+      actions: [delete]
+      when: "!has(self.result) || self.result == 'pending'"

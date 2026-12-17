@@ -1,0 +1,15 @@
+apiVersion: paas.example.com/v1
+kind: Inbound
+metadata:
+  name: mail_in
+  title: 服务台邮箱
+  description: 企业邮件网关把发到服务台邮箱的邮件推送到这里（Content-Type message/rfc822，请求头 X-Token 携带密钥 mail_gateway），由流程"邮件转工单"建单或把回复追加到原工单
+spec:
+  auth:
+    type: token
+    secretRef: mail_gateway
+    header: X-Token
+  accept: email
+  maxBodyBytes: 1048576
+  dedupe: "request.email.messageId"
+  emit: {}

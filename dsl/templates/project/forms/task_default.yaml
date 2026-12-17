@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: task_default
+  title: 任务表单
+spec:
+  object: task
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/title"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/project"}
+          - {type: Control, scope: "#/properties/milestone"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/assignee"}
+          - {type: Control, scope: "#/properties/priority"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/start_date"}
+          - {type: Control, scope: "#/properties/due_date"}
+      - {type: Control, scope: "#/properties/predecessors"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/estimate_hours"}
+          - {type: Control, scope: "#/properties/actual_hours"}
+          - {type: Control, scope: "#/properties/hours_variance"}
+      - {type: Control, scope: "#/properties/description"}
+      - {type: Control, scope: "#/properties/deliverables"}

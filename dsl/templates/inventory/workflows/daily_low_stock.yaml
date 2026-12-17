@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: daily_low_stock
+  title: 低库存日报
+  description: 每天早上 8 点 30 分，汇总低于安全库存的在用物品，通知仓库主管与仓管员
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inventory
+    name: daily-low-stock
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '30 8 * * *'
+  do:
+    - findLow:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inventory.item.query
+          args:
+            filter:
+              and:
+                - {field: low_stock, op: eq, value: true}
+                - {field: active, op: eq, value: true}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - notifyManager:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inventory/manager
+            title: ${ "有 " + string(context.n) + " 种物品低于安全库存" }
+    - notifyKeeper:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inventory/warehouse_keeper
+            title: ${ "有 " + string(context.n) + " 种物品低于安全库存，请安排补货" }

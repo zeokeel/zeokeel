@@ -1,0 +1,43 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: refresh_depreciation
+  title: 月度折旧刷新
+  description: 每月 1 日凌晨 2 点，刷新未报废资产的计价时间，使已用月数、累计折旧与净值按当月重算
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: refresh-depreciation
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 2 1 * *'
+  do:
+    - findAssets:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.query
+          args:
+            filter:
+              field: status
+              op: ne
+              value: scrapped
+            fields: [id, row_version]
+            limit: 500
+        export:
+          as: '${ {"assets": output.items} }'
+    - refresh:
+        for:
+          each: a
+          in: ${ context.assets }
+        do:
+          - update:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: asset.asset.update
+                args:
+                  id: ${ task.a.id }
+                  row_version: ${ task.a.row_version }
+                  valued_at: ${ string(now) }

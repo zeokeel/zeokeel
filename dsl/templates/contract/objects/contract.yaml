@@ -1,0 +1,235 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: contract
+  title: 合同
+  titles:
+    en-US: Contract
+  description: 一份合同。提交后依次经法务、财务审批，金额较大时再经分管领导审批；审批通过后上传签署版并生效；收付款计划汇总为已收付金额与未收付金额，全部收付后才能履约完成
+spec:
+  titleField: name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [name, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, type, counterparty, amount, start_date, end_date]
+    properties:
+      code:
+        type: string
+        title: 合同编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: HT-{yyyy}-{seq:5}
+          reset: yearly
+      name:
+        type: string
+        title: 合同名称
+        minLength: 1
+        maxLength: 200
+      type:
+        type: string
+        title: 合同类型
+        oneOf:
+          - {const: sales, title: 销售合同}
+          - {const: purchase, title: 采购合同}
+          - {const: service, title: 服务合同}
+          - {const: lease, title: 租赁合同}
+          - {const: nda, title: 保密协议}
+          - {const: other, title: 其他}
+      direction:
+        type: string
+        title: 收支方向
+        default: income
+        oneOf:
+          - {const: income, title: 收款}
+          - {const: expense, title: 付款}
+          - {const: none, title: 无金额}
+      counterparty:
+        type: string
+        format: uuid
+        title: 相对方
+        x-zeokeel-ref:
+          object: counterparty
+          onDelete: restrict
+      amount:
+        type: string
+        title: 合同金额
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      department:
+        type: string
+        format: uuid
+        title: 承办部门
+        x-zeokeel-type: department
+        default: $my_department
+      start_date:
+        type: string
+        format: date
+        title: 生效日期
+      end_date:
+        type: string
+        format: date
+        title: 到期日期
+      term_days:
+        type: integer
+        title: 合同期限（天）
+        readOnly: true
+        x-zeokeel-formula: "daysBetween(self.start_date, self.end_date) + 1"
+      sign_date:
+        type: string
+        format: date
+        title: 签订日期
+      settled_amount:
+        type: string
+        title: 已收付金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: plans
+          aggregate: sum
+          field: amount
+          filter: "has(child.status) && child.status == 'done'"
+      planned_amount:
+        type: string
+        title: 计划收付金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: plans
+          aggregate: sum
+          field: amount
+      outstanding:
+        type: string
+        title: 未收付金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "self.amount - self.settled_amount"
+      settle_progress:
+        type: number
+        title: 收付进度
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.amount > 0.0 ? self.settled_amount / self.amount : 1.0"
+      performance_count:
+        type: integer
+        title: 履约记录数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: performances
+          aggregate: count
+      issue_count:
+        type: integer
+        title: 履约问题数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: performances
+          aggregate: count
+          filter: "child.kind == 'issue'"
+      draft_files:
+        type: array
+        title: 合同文本（草稿）
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document]
+          maxSize: 50MiB
+          maxCount: 10
+      signed_file:
+        type: string
+        format: uuid
+        title: 签署版扫描件
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png]
+          maxSize: 50MiB
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 起草}
+          - {const: approved, title: 已批准}
+          - {const: active, title: 履约中}
+          - {const: completed, title: 已完成}
+          - {const: terminated, title: 已终止}
+          - {const: cancelled, title: 已作废}
+      terminate_reason:
+        type: string
+        title: 终止原因
+        maxLength: 1000
+        x-zeokeel-type: longtext
+      key_terms:
+        type: string
+        title: 主要条款
+        maxLength: 5000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.end_date >= self.start_date"
+        message: 到期日期不能早于生效日期
+        fieldPath: .end_date
+      - rule: "self.amount >= 0.0"
+        message: 合同金额不能为负数
+        fieldPath: .amount
+      - rule: "self.type != 'nda' || self.amount == 0.0"
+        message: 保密协议的合同金额应为 0
+        fieldPath: .amount
+  relations:
+    plans:
+      object: payment_plan
+      field: contract
+      title: 收付款计划
+    performances:
+      object: performance_record
+      field: contract
+      title: 履约记录
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        requiredFields: [draft_files]
+        approval:
+          name: contract_approval
+      - name: sign
+        title: 签署生效
+        from: [approved]
+        to: active
+        requiredFields: [sign_date, signed_file]
+      - name: complete
+        title: 履约完成
+        from: [active]
+        to: completed
+        guard: "self.outstanding <= 0.0"
+        guardMessage: 还有未收付的款项，不能履约完成
+      - name: terminate
+        title: 终止
+        from: [active]
+        to: terminated
+        requiredFields: [terminate_reason]
+        approval:
+          name: terminate_approval
+      - name: cancel
+        title: 作废
+        from: [draft, approved]
+        to: cancelled
+  indexes:
+    - fields: [status, end_date]
+    - fields: [counterparty, status]
+  mcp:
+    descriptions:
+      submit: 提交合同审批；需要上传合同文本草稿。依次经法务、财务审批，金额 50 万元以上再经分管领导
+      sign: 签署生效；需要签订日期与签署版扫描件

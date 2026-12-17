@@ -1,0 +1,8 @@
+name: create_supplier_eval
+request: 供应商评估：每季度对供应商按质量、交期、价格打分，低于 60 分的供应商需整改，整改结果要审批。
+initial: base/blank.yaml
+answers:
+  - {questionId: q1, choices: [按你的建议]}
+expect:
+  assertions:
+    - {type: complete_app}

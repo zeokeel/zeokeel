@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: followup_table
+  title: 跟进记录
+spec:
+  object: followup
+  type: table
+  table:
+    columns: [followed_at, subject, customer, contact, opportunity, method, next_followup_date, owner_id]
+    quickFilters: [customer, method]
+  sort:
+    - {field: followed_at, dir: desc}

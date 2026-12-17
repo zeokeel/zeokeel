@@ -1,0 +1,23 @@
+{
+  "name": "zeokeel-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=26.15.0",
+    "pnpm": ">=12.28.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "biome check . && node --test scripts/role-literals/*.test.mjs && node scripts/role-literals/check.mjs",
+    "check-licenses": "pnpm --filter @zeokeel/license-check run check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "turbo": "2.11.14",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

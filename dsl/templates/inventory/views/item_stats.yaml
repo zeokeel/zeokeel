@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: item_stats
+  title: 库存结构
+spec:
+  object: item
+  type: dashboard
+  filter:
+    field: active
+    op: eq
+    value: true
+  dashboard:
+    widgets:
+      - type: metric
+        title: 低库存物品
+        aggregate:
+          filter: {field: low_stock, op: eq, value: true}
+          metrics:
+            - {fn: count, as: n}
+      - type: metric
+        title: 库存总金额
+        aggregate:
+          metrics:
+            - {fn: sum, field: stock_value, as: amount}
+      - type: pie
+        title: 各分类库存金额
+        aggregate:
+          groupBy: [category]
+          metrics:
+            - {fn: sum, field: stock_value, as: amount}

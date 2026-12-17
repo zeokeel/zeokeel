@@ -1,0 +1,24 @@
+name: visitor
+title: 访客登记
+summary: 访客预约、被访人确认、前台签到签离，到访自动通知被访人
+description: |
+  适合有前台或门岗的办公楼、园区、工厂管理来访人员。
+  包含：访客档案（来访次数汇总，可标记黑名单）；访客预约（已预约 → 被访人确认 → 已到访 → 已离开，前台或同事代约时由被访人确认）；
+  签到记录（访客证号、签到与签离时间、停留时长公式；单列表单适合平板或手机登记）；
+  自助预约（访客无需账号，扫码打开公开预约页提交来访申请，前台处理后访客凭进度链接查看结果）。
+  自动化：登记签到后预约自动转为已到访并通知被访人；签离后预约转为已离开；黑名单访客预约时提醒安保与前台；
+  工作日早上推送今日访客数量，晚上提醒未签离的访客。
+  角色：员工只看本人预约或来访本人的记录；前台管理全部；安保只读当日预约与签到，看不到手机号与证件号。
+  调整建议：来访事由、入口按实际修改；如不需要被访人确认，可去掉确认流转上的审批。
+category: admin
+industries: [general, manufacturing, services]
+departments: [行政部, 前台, 安保]
+tags: [访客, 前台, 安保, 签到, 预约]
+icon: idcard
+color: '#6E56CF'
+complexity: basic
+screenshots:
+  - {file: today.png, caption: 今日访客日历, page: views/visit_today}
+  - {file: checkin.png, caption: 签到表单, page: objects/check_in/new}
+  - {file: dashboard.png, caption: 访客量统计, page: views/visit_stats}
+samples: true

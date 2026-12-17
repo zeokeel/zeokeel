@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "FormSpec": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "purpose": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "create",
+              "edit",
+              "view"
+            ]
+          },
+          "type": "array"
+        },
+        "uischema": {
+          "$ref": "#/$defs/UIElement"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "uischema"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "UICondition": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "AND",
+            "OR",
+            "LEAF",
+            "x-zeokeel-cel"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        },
+        "schema": true,
+        "failWhenUndefined": {
+          "type": "boolean"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/UICondition"
+          },
+          "type": "array"
+        },
+        "expression": {
+          "type": "string",
+          "description": "type: x-zeokeel-cel 时的 CEL 表达式"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UIElement": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "VerticalLayout",
+            "HorizontalLayout",
+            "Group",
+            "Categorization",
+            "Category",
+            "Control",
+            "Label"
+          ]
+        },
+        "label": true,
+        "text": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "elements": {
+          "items": {
+            "$ref": "#/$defs/UIElement"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "$ref": "#/$defs/UIRule"
+        },
+        "options": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "UIRule": {
+      "properties": {
+        "effect": {
+          "type": "string",
+          "enum": [
+            "SHOW",
+            "HIDE",
+            "ENABLE",
+            "DISABLE",
+            "READONLY",
+            "WRITABLE"
+          ]
+        },
+        "condition": {
+          "$ref": "#/$defs/UICondition"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "effect",
+        "condition"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Form"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/FormSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Form（paas.example.com DSL）"
+}

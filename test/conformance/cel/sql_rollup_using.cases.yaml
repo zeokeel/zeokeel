@@ -1,0 +1,47 @@
+# CEL → SQL：汇总过滤（child，第 5.5.6 节）与有损类型转换的 USING 表达式（第 6 章）。
+# 两处都使用内联的带类型转换 SQL 字面量，禁止 user.* 与时间函数。
+cases:
+  # 汇总过滤
+  - {name: rollup.sql.amount_gt, expr: "child.amount > 0.0", env: rollup, child: {amount: "12.5"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.amount_null, expr: "child.amount > 0.0", env: rollup, child: {}, sql: rollup, expect: {error: eval}}
+  - {name: rollup.sql.stage_in, expr: "child.stage in ['won', 'closed']", env: rollup, child: {stage: won}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.not_has, expr: "!has(child.deleted_by)", env: rollup, child: {}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.has, expr: "has(child.close_date) && child.qty >= 2", env: rollup, child: {close_date: "2026-01-01", qty: 2}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.like, expr: "child.name.startsWith('VIP_')", env: rollup, child: {name: VIPX}, sql: rollup, expect: {bool: false}}
+  - {name: rollup.sql.size_text, expr: "size(child.name) <= 3", env: rollup, child: {name: 商机A}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.size_multi, expr: "size(child.tags) > 0", env: rollup, child: {tags: [x]}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.round, expr: "round(child.amount * child.rate, 1) == 2.4", env: rollup, child: {amount: "10", rate: 0.245}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.arith, expr: "child.qty * 2 + 1 == 7", env: rollup, child: {qty: 3}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.bool_not, expr: "!child.ok", env: rollup, child: {ok: false}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.text_order, expr: "child.name < 'a'", env: rollup, child: {name: Z}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.uuid_eq, expr: "child.customer == '00000000-0000-0000-0000-00000000c001'", env: rollup, child: {customer: "00000000-0000-0000-0000-00000000c001"}, sql: rollup, expect: {bool: true}}
+  - {name: rollup.sql.quote, expr: "child.name != \"it's\"", env: rollup, child: {name: "it's"}, sql: rollup, expect: {bool: false}}
+  - {name: rollup.reject.user, expr: "child.owner_id == user.id", env: rollup, child: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup.reject.today, expr: "child.close_date < today()", env: rollup, child: {close_date: "2026-01-01"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup.reject.multi_in, expr: "'x' in child.tags", env: rollup, child: {tags: [x]}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup.reject.isSubordinateOf, expr: "isSubordinateOf(child.owner_id, '00000000-0000-0000-0000-0000000000a1')", env: rollup, child: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  - {name: rollup.reject.macro, expr: "child.tags.all(t, t != '')", env: rollup, child: {tags: [a]}, sql: rollup, sqlReject: true, expect: {bool: true}}
+  # USING（值结果；求值出错对应 NULL）
+  - {name: using.money_scale, expr: "self.amount * 100.0", env: record, self: {amount: "10.5"}, sql: using, expect: {double: 1050}}
+  - {name: using.round, expr: "round(self.amount, 0)", env: record, self: {amount: "2.5"}, sql: using, expect: {double: 2}}
+  - {name: using.round_null, expr: "round(self.amount, 0)", env: record, self: {}, sql: using, expect: {error: eval}}
+  - {name: using.int_arith, expr: "self.qty * 1000 + 1", env: record, self: {qty: 3}, sql: using, expect: {int: 3001}}
+  - {name: using.int_div, expr: "self.qty / 3", env: record, self: {qty: 10}, sql: using, expect: {int: 3}}
+  - {name: using.size_text, expr: "size(self.name)", env: record, self: {name: 客户名称}, sql: using, expect: {int: 4}}
+  - {name: using.size_multi, expr: "size(self.tags)", env: record, self: {tags: [a, b, c]}, sql: using, expect: {int: 3}}
+  - {name: using.enum_to_bool, expr: "self.stage == 'won'", env: record, self: {stage: won}, sql: using, expect: {bool: true}}
+  - {name: using.enum_to_bool_null, expr: "self.stage == 'won'", env: record, self: {}, sql: using, expect: {error: eval}}
+  - {name: using.has, expr: "has(self.name)", env: record, self: {}, sql: using, expect: {bool: false}}
+  - {name: using.like, expr: "self.email.endsWith('@example.com')", env: record, self: {email: a@example.com}, sql: using, expect: {bool: true}}
+  - {name: using.in_list, expr: "self.stage in ['a', 'b']", env: record, self: {stage: c}, sql: using, expect: {bool: false}}
+  - {name: using.in_multi, expr: "'vip' in self.tags", env: record, self: {tags: [vip]}, sql: using, expect: {bool: true}}
+  - {name: using.field_value_text, expr: "self.name", env: record, self: {name: abc}, sql: using, expect: {string: abc}}
+  - {name: using.field_value_int, expr: "self.qty", env: record, self: {qty: -5}, sql: using, expect: {int: -5}}
+  - {name: using.percent_to_money, expr: "self.rate * 100.0", env: record, self: {rate: 0.125}, sql: using, expect: {double: 12.5}}
+  - {name: using.negate, expr: "-self.amount", env: record, self: {amount: "3.25"}, sql: using, expect: {double: -3.25}}
+  - {name: using.div_zero_null, expr: "self.qty / 0", env: record, self: {qty: 1}, sql: using, expect: {error: eval}}
+  - {name: using.reject.user, expr: "self.owner_id == user.id", env: record, self: {owner_id: "00000000-0000-0000-0000-0000000000a1"}, sql: using, sqlReject: true, expect: {bool: true}}
+  - {name: using.reject.today, expr: "addDays(self.close_date, 1)", env: record, self: {close_date: "2026-01-01"}, sql: using, sqlReject: true, expect: {timestamp: "2026-01-01T16:00:00Z"}}
+  - {name: using.reject.child, expr: "self.name.matches('x')", env: record, self: {name: x}, sql: using, sqlReject: true, expect: {bool: true}}
+  - {name: using.reject.string_conv, expr: "string(self.qty)", env: record, self: {qty: 1}, sql: using, sqlReject: true, expect: {string: "1"}}
+  - {name: using.reject.int_conv, expr: "int(self.name)", env: record, self: {name: "12"}, sql: using, sqlReject: true, expect: {int: 12}}

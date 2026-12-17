@@ -1,0 +1,35 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_resolved
+  title: 待确认通知
+  description: 处理人提交解决后通知请求人确认关闭并评价
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: itsm
+    name: notify-resolved
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: itsm/ticket
+          data:
+            transition: resolve
+  do:
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "你的工单已处理，请确认：" + event.data.record.title }
+            body: 问题已解决请点击"确认关闭"并评价；未解决请点击"重开"
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: ticket
+              id: ${ event.data.record.id }

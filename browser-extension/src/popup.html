@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZeoKeel 浏览器助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="panel">
+    <header class="head">
+      <div class="brand"><img class="mark" src="../icons/icon48.png" alt="" aria-hidden="true" width="26" height="26" /><span>ZeoKeel 浏览器助手</span></div>
+      <span id="statusChip" class="chip">未连接</span>
+    </header>
+
+    <!-- 平台页面传来的连接码：等员工确认 -->
+    <section id="viewConfirm" class="card" hidden>
+      <div class="title">将这台浏览器连接到 <b id="confirmHost"></b>？</div>
+      <p class="desc">连接后，你的个人助理可以在你允许的网站上读取网页、帮你操作；每个网站首次使用、每次提交数据都会先问你。</p>
+      <div class="row">
+        <button id="confirmPair" class="btn primary" type="button">连接</button>
+        <button id="dismissPair" class="btn" type="button">忽略</button>
+      </div>
+    </section>
+
+    <!-- 未连接：引导去平台，或手动输入连接码 -->
+    <section id="viewPair" hidden>
+      <div class="title">连接到 ZeoKeel 平台</div>
+      <ol class="steps">
+        <li>打开平台的「我的浏览器」页面</li>
+        <li>点击「连接这台浏览器」，插件会自动识别</li>
+      </ol>
+      <details id="manual" class="manual">
+        <summary>手动输入连接码</summary>
+        <label class="field"><span>平台地址</span><input id="platform" type="text" placeholder="https://paas.example.com" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>连接码</span><input id="code" type="text" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" maxlength="9"></label>
+        <button id="manualPair" class="btn primary block" type="button">连接</button>
+      </details>
+    </section>
+
+    <!-- 已配对 -->
+    <section id="viewPaired" hidden>
+      <div class="device"><span class="dot" id="dot"></span><div><div class="title" id="deviceLine">已连接</div><div class="sub" id="platformLine"></div></div></div>
+      <div id="guardNote" class="notice warn" hidden></div>
+      <div class="row">
+        <button id="toggle" class="btn" type="button">断开</button>
+        <button id="forget" class="btn subtle" type="button">移除连接</button>
+      </div>
+    </section>
+
+    <div id="error" class="error" hidden></div>
+    <footer class="foot">插件只在你允许的网站上执行助理的操作，提交、修改数据前会逐次请你确认；网银、政务等敏感网站和浏览器内部页面始终禁止。助理操作期间浏览器顶部会显示「正在调试此浏览器」，属正常现象。</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

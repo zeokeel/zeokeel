@@ -1,0 +1,22 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: budget_default
+  title: 费用预算表单
+spec:
+  object: budget
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/department"}
+          - {type: Control, scope: "#/properties/year"}
+          - {type: Control, scope: "#/properties/category"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/amount"}
+          - {type: Control, scope: "#/properties/used"}
+          - {type: Control, scope: "#/properties/remaining"}
+      - {type: Control, scope: "#/properties/remark"}

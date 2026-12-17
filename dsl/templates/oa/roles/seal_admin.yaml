@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: seal_admin
+  title: 印章管理员
+  titles:
+    en-US: Seal Keeper
+  description: 印章管理员：查看全部用印申请，确认用印与归还
+spec:
+  permissions:
+    - objects: [seal_request]
+      actions: [read, history, stamp, return_seal]

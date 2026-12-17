@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: rectifier
+  title: 整改责任人
+  titles:
+    en-US: Rectifier
+  description: 整改责任人：只看指派给自己的整改单，填写原因分析、整改措施与整改照片后提交复核；不能改动问题本身与整改期限
+spec:
+  permissions:
+    - objects: [nonconformance]
+      actions: [read, history]
+      rows:
+        - scope: field
+          field: rectifier
+    - objects: [nonconformance]
+      actions: [update, submit_review]
+      rows:
+        - scope: field
+          field: rectifier
+      when: "self.status == 'rectifying'"
+      fields:
+        readOnly: [title, severity, description, task, source_result, check_item, rectifier, due_date, review_note]
+    - objects: [check_item]
+      actions: [read]

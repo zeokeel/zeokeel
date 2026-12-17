@@ -1,0 +1,83 @@
+# 校验规则（第 5.5.5 节）补充：optionalOldSelf 的对象级与字段级规则、普通 oldSelf、字段级规则、
+# messageExpression、表单条件（dyn）、流转输入与流程变量（第 5.15.1 节）。
+cases:
+  # 对象级 optionalOldSelf: true
+  - {name: rule2.opt.create_has_value, expr: "oldSelf.hasValue()", env: ruleOptional, self: {qty: 1}, expect: {bool: false}}
+  - {name: rule2.opt.update_has_value, expr: "oldSelf.hasValue()", env: ruleOptional, self: {qty: 1}, oldSelf: {qty: 1}, expect: {bool: true}}
+  - {name: rule2.opt.update_empty_old, expr: "oldSelf.hasValue()", env: ruleOptional, self: {qty: 1}, oldSelf: {}, expect: {bool: true}}
+  - {name: rule2.opt.orValue_self, expr: "oldSelf.orValue(self).amount == self.amount", env: ruleOptional, self: {amount: "5"}, expect: {bool: true}}
+  - {name: rule2.opt.won_locked_create, expr: "oldSelf.?stage.orValue('') != 'won' || self.stage == 'won'", env: ruleOptional, self: {stage: lost}, expect: {bool: true}}
+  - {name: rule2.opt.won_locked_update, expr: "oldSelf.?stage.orValue('') != 'won' || self.stage == 'won'", env: ruleOptional, self: {stage: lost}, oldSelf: {stage: won}, expect: {bool: false}}
+  - {name: rule2.opt.optional_field_absent, expr: "oldSelf.?amount.hasValue()", env: ruleOptional, self: {}, oldSelf: {qty: 1}, expect: {bool: false}}
+  - {name: rule2.opt.optional_field_default, expr: "oldSelf.?amount.orValue(0.0) <= self.amount", env: ruleOptional, self: {amount: "3"}, expect: {bool: true}}
+  - {name: rule2.opt.value_equal, expr: "oldSelf.value() == self", env: ruleOptional, self: {name: a}, oldSelf: {name: a}, expect: {bool: true}}
+  - {name: rule2.opt.row_version, expr: "!oldSelf.hasValue() || self.row_version > oldSelf.value().row_version", env: ruleOptional, self: {row_version: 2}, oldSelf: {row_version: 2}, expect: {bool: false}}
+  - {name: rule2.opt.ternary_create, expr: "oldSelf.hasValue() ? self.qty >= oldSelf.value().qty : self.qty == 0", env: ruleOptional, self: {qty: 0}, expect: {bool: true}}
+  - {name: rule2.opt.ternary_update, expr: "oldSelf.hasValue() ? self.qty >= oldSelf.value().qty : self.qty == 0", env: ruleOptional, self: {qty: 1}, oldSelf: {qty: 2}, expect: {bool: false}}
+  - {name: rule2.opt.immutable_customer, expr: "!oldSelf.hasValue() || !has(oldSelf.value().customer) || self.customer == oldSelf.value().customer", env: ruleOptional, self: {customer: "00000000-0000-0000-0000-00000000c001"}, oldSelf: {customer: "00000000-0000-0000-0000-00000000c001"}, expect: {bool: true}}
+  - {name: rule2.opt.old_null_field_error, expr: "self.amount >= oldSelf.value().amount", env: ruleOptional, self: {amount: "1"}, oldSelf: {}, expect: {error: eval}}
+  - {name: rule2.opt.arith_compile, expr: "oldSelf + 1", env: ruleOptional, expect: {error: compile}}
+  # 对象级普通 oldSelf
+  - {name: rule2.old.field_removed, expr: "!has(oldSelf.name) || has(self.name)", env: rule, self: {}, oldSelf: {name: a}, expect: {bool: false}}
+  - {name: rule2.old.date_not_earlier, expr: "self.close_date >= oldSelf.close_date", env: rule, self: {close_date: "2026-12-01"}, oldSelf: {close_date: "2026-12-02"}, expect: {bool: false}}
+  - {name: rule2.old.tags_grow_only, expr: "oldSelf.tags.all(t, t in self.tags)", env: rule, self: {tags: [a, b]}, oldSelf: {tags: [a]}, expect: {bool: true}}
+  - {name: rule2.old.has_value_compile, expr: "oldSelf.hasValue()", env: rule, expect: {error: compile}}
+  - {name: rule2.old.owner_change_manager, expr: "self.owner_id == oldSelf.owner_id || user.hasRole('sales_manager')", env: rule, self: {owner_id: "00000000-0000-0000-0000-0000000000a2"}, oldSelf: {owner_id: "00000000-0000-0000-0000-0000000000a3"}, expect: {bool: false}}
+  # 字段级 optionalOldSelf: true（self 与 oldSelf 为字段值）
+  - {name: rule2.fopt.amount_create, expr: "!oldSelf.hasValue() || self >= oldSelf.value()", env: fieldOptional, field: amount, self: "5", expect: {bool: true}}
+  - {name: rule2.fopt.amount_update, expr: "!oldSelf.hasValue() || self >= oldSelf.value()", env: fieldOptional, field: amount, self: "5", oldSelf: "10", expect: {bool: false}}
+  - {name: rule2.fopt.orValue, expr: "oldSelf.orValue(0.0) <= self", env: fieldOptional, field: amount, self: "5", expect: {bool: true}}
+  - {name: rule2.fopt.text_immutable_changed, expr: "!oldSelf.hasValue() || oldSelf.value() == self", env: fieldOptional, field: name, self: b, oldSelf: a, expect: {bool: false}}
+  - {name: rule2.fopt.text_immutable_same, expr: "!oldSelf.hasValue() || oldSelf.value() == self", env: fieldOptional, field: name, self: a, oldSelf: a, expect: {bool: true}}
+  - {name: rule2.fopt.date_not_earlier, expr: "!oldSelf.hasValue() || self >= oldSelf.value()", env: fieldOptional, field: close_date, self: "2026-12-01", oldSelf: "2026-12-02", expect: {bool: false}}
+  - {name: rule2.fopt.tags_grow_only, expr: "!oldSelf.hasValue() || oldSelf.value().all(t, t in self)", env: fieldOptional, field: tags, self: [a], oldSelf: [a, b], expect: {bool: false}}
+  - {name: rule2.fopt.bool_sticky, expr: "!oldSelf.hasValue() || !oldSelf.value() || self", env: fieldOptional, field: ok, self: false, oldSelf: true, expect: {bool: false}}
+  - {name: rule2.fopt.int_create, expr: "oldSelf.orValue(self) == self", env: fieldOptional, field: qty, self: 4, expect: {bool: true}}
+  - {name: rule2.fopt.has_value_create, expr: "oldSelf.hasValue()", env: fieldOptional, field: qty, self: 4, expect: {bool: false}}
+  - {name: rule2.fopt.value_on_none, expr: "oldSelf.value() > 0", env: fieldOptional, field: qty, self: 4, expect: {error: eval}}
+  - {name: rule2.fopt.arith_compile, expr: "oldSelf + 1", env: fieldOptional, field: qty, expect: {error: compile}}
+  - {name: rule2.fopt.datetime_forward, expr: "!oldSelf.hasValue() || self > oldSelf.value()", env: fieldOptional, field: dt, self: "2026-12-10T00:00:00Z", oldSelf: "2026-12-09T00:00:00Z", expect: {bool: true}}
+  - {name: rule2.fopt.enum_won_final, expr: "!oldSelf.hasValue() || oldSelf.value() != 'won' || self == 'won'", env: fieldOptional, field: stage, self: lost, oldSelf: won, expect: {bool: false}}
+  # 字段级普通规则
+  - {name: rule2.field.percent_range, expr: "self >= 0.0 && self <= 1.0", env: field, field: rate, self: 1.5, expect: {bool: false}}
+  - {name: rule2.field.time_window, expr: "self >= '09:00:00' && self <= '18:00:00'", env: field, field: at, self: "08:59:59", expect: {bool: false}}
+  - {name: rule2.field.json_has, expr: "has(self.level)", env: field, field: meta, self: {level: gold}, expect: {bool: true}}
+  - {name: rule2.field.multiuser_me, expr: "user.id in self", env: field, field: members, self: ["00000000-0000-0000-0000-0000000000a1"], expect: {bool: true}}
+  - {name: rule2.field.ref_size, expr: "size(self) == 36", env: field, field: customer, self: "00000000-0000-0000-0000-00000000c001", expect: {bool: true}}
+  - {name: rule2.field.decimal, expr: "self > 0.0", env: field, field: price, object: item, self: "0.000001", expect: {bool: true}}
+  - {name: rule2.field.phone, expr: "self.matches('^1[0-9]{10}$')", env: field, field: phone, object: item, self: "1380000000", expect: {bool: false}}
+  - {name: rule2.field.url, expr: "self.startsWith('https://')", env: field, field: site, object: item, self: "https://x.cn", expect: {bool: true}}
+  - {name: rule2.field.old_text_same, expr: "self == oldSelf", env: field, field: name, self: a, oldSelf: a, expect: {bool: true}}
+  - {name: rule2.field.no_record_access, expr: "self.qty > 0", env: field, field: qty, expect: {error: compile}}
+  # messageExpression（结果为 string）
+  - {name: rule2.msg.int, expr: "'数量 ' + string(self.qty) + ' 无效'", self: {qty: -1}, expect: {string: "数量 -1 无效"}}
+  - {name: rule2.msg.double, expr: "'折扣率 ' + string(self.rate)", self: {rate: 0.25}, expect: {string: "折扣率 0.25"}}
+  - {name: rule2.msg.bool, expr: "string(self.ok)", self: {ok: true}, expect: {string: "true"}}
+  - {name: rule2.msg.list_size, expr: "'最多 ' + string(size(self.tags)) + ' 个标签'", self: {tags: [a, b]}, expect: {string: "最多 2 个标签"}}
+  - {name: rule2.msg.null_field_error, expr: "'名称 ' + self.name", self: {}, expect: {error: eval}}
+  # 表单条件：dyn self
+  - {name: rule2.dyn.nested, expr: "self.a.b == 1", env: dyn, self: {a: {b: 1}}, expect: {bool: true}}
+  - {name: rule2.dyn.size, expr: "size(self)", env: dyn, self: {a: 1, b: null, c: 2}, expect: {int: 2}}
+  - {name: rule2.dyn.key_in, expr: "'a' in self", env: dyn, self: {a: x}, expect: {bool: true}}
+  - {name: rule2.dyn.list, expr: "self.items[0] == 'x'", env: dyn, self: {items: [x]}, expect: {bool: true}}
+  - {name: rule2.dyn.type_error, expr: "self.a + 1", env: dyn, self: {a: x}, expect: {error: eval}}
+  - {name: rule2.dyn.optional_select, expr: "self.?a.orValue('none')", env: dyn, self: {}, expect: {string: none}}
+  # 流转 / 动作输入（condition）
+  - {name: rule2.input.missing, expr: "has(input.reason)", input: {}, expect: {bool: false}}
+  - {name: rule2.input.int, expr: "input.n * 2", input: {n: 21}, expect: {int: 42}}
+  - {name: rule2.input.list, expr: "size(input.ids) == 2", input: {ids: [a, b]}, expect: {bool: true}}
+  - {name: rule2.input.with_self, expr: "input.amount <= self.amount", input: {amount: 5.0}, self: {amount: "10"}, expect: {bool: true}}
+  - {name: rule2.input.missing_error, expr: "input.reason == ''", input: {}, expect: {error: eval}}
+  # 流程变量
+  - {name: rule2.wf.workflow, expr: "workflow.definition.name", env: workflow, vars: {workflow: {definition: {name: approve}}}, expect: {string: approve}}
+  - {name: rule2.wf.task, expr: "task.name == 'notify'", env: workflow, vars: {task: {name: notify}}, expect: {bool: true}}
+  - {name: rule2.wf.runtime, expr: "runtime.name", env: workflow, vars: {runtime: {name: zeokeel}}, expect: {string: zeokeel}}
+  - {name: rule2.wf.items_all, expr: "input.items[1].qty > 1", env: workflow, input: {items: [{qty: 1}, {qty: 2}]}, expect: {bool: true}}
+  - {name: rule2.wf.missing_key, expr: "context.missing", env: workflow, vars: {context: {}}, expect: {error: eval}}
+  - {name: rule2.wf.event_data, expr: "event.data.record.amount > 100.0", env: workflow, vars: {event: {data: {record: {amount: 150.5}}}}, expect: {bool: true}}
+  - {name: rule2.wf.today, expr: "addDays(today(), 1) > now", env: workflow, expect: {bool: true}}
+  - {name: rule2.wf.no_child, expr: "child.x", env: workflow, expect: {error: compile}}
+  # dyn 值中的列表作为宏的迭代范围按 1000 个元素估算（第 5.15.3 节）
+  - {name: rule2.wf.items_all_macro, expr: "input.items.all(i, i.qty > 0)", env: workflow, input: {items: [{qty: 1}, {qty: 2}]}, expect: {bool: true}}
+  - {name: rule2.input.ids_all_macro, expr: "input.ids.all(i, size(i) > 0)", input: {ids: [a, b]}, expect: {bool: true}}
+  - {name: rule2.dyn.items_exists_macro, expr: "self.items.exists(i, i == 'x')", env: dyn, self: {items: [x]}, expect: {bool: true}}

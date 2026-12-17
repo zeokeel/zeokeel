@@ -1,0 +1,27 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: customer_table
+  title: 我的客户
+spec:
+  object: customer
+  type: table
+  table:
+    columns:
+      - code
+      - {field: name, width: 240}
+      - level
+      - industry
+      - region
+      - opportunity_count
+      - won_amount
+      - last_followup_at
+      - owner_id
+    pageSize: 50
+    quickFilters: [level, industry, source]
+  filter:
+    field: owner_id
+    op: eq
+    value: $me
+  sort:
+    - {field: updated_at, dir: desc}

@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stocktake_line_table
+  title: 盘点明细
+spec:
+  object: stocktake_line
+  type: table
+  table:
+    columns: [stocktake, asset, book_location, found, actual_location, condition, result, has_diff]
+    quickFilters: [stocktake, has_diff]
+  sort:
+    - {field: created_at, dir: desc}

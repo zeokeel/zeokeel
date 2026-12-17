@@ -1,0 +1,33 @@
+迁移计划（应用 crm）
+风险：高（high）
+
+变更：
+  1. [高] 字段 opportunity.quantity 类型变更 bigint → text
+  2. [低] 修改字段 opportunity.quantity 的默认值为 '1'::text
+
+步骤：
+  [online（不持有长时间锁）]
+    #1 backup opportunity
+      CREATE TABLE IF NOT EXISTS "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410" (LIKE "app_crm"."opportunity" INCLUDING DEFAULTS)
+      TRUNCATE "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410"
+      INSERT INTO "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410" SELECT * FROM "app_crm"."opportunity"
+      INSERT INTO "app_crm_sys"."trash" (id, kind, object_id, field_id, original_name, trash_name, removed_constraints, definition, migration_id,
+        deleted_by, deleted_at, purge_after, status)
+      SELECT uuidv7(), 'backup', 'obj_01JF8Z6X3T8ZK4MNT9Q2W7E410', NULL, 'opportunity', 'bak_2v4x6z8b1c_t9q2w7e410', '[]'::jsonb, NULL, m.id, m.created_by, now(), now() + interval '30 days', 'trashed'
+        FROM "app_crm_sys"."migration" m WHERE m.id = 'mig_01JG2K8M4N6P8R0T2V4X6Z8B1C'
+         AND NOT EXISTS (SELECT 1 FROM "app_crm_sys"."trash" x WHERE x.migration_id = m.id AND x.kind = 'backup' AND x.trash_name = 'bak_2v4x6z8b1c_t9q2w7e410')
+  [switch（切换并发布），事务 1]
+    #2 alter_type opportunity
+      ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "quantity" DROP DEFAULT
+      ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "quantity" TYPE text
+      ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "quantity" SET DEFAULT '1'::text
+    #3 set_default opportunity
+      ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "quantity" SET DEFAULT '1'::text
+    #4 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 类型变更会重写表，与 REPACK 一样不是 MVCC 安全的：重写提交前开始的长事务（如 BI 工具的可重复读事务）在提交后读取该表会看到空表
+  - 备份反映复制时刻的数据；复制之后到 switch 之间的写入不在备份中
+
+阻止执行：
+  - 字段 opportunity.quantity 的类型变更（bigint → text）是有损的，必须提供 USING 转换表达式并在预检后选择中止 / 置空 / 使用默认值

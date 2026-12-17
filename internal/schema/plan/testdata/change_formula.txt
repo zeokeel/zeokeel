@@ -1,0 +1,14 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 对象 customer 的计算字段变化（CalcRev → 1），发布后回填
+
+步骤：
+  [switch（切换并发布），事务 1]
+    #1 publish：写入物理快照、发布 DSL 版本、通知各实例
+  [backfill（发布后回填）]
+    #2 backfill_calc customer
+
+说明：
+  - 计算字段在发布后回填：回填完成前按该字段过滤、排序、聚合返回 unavailable

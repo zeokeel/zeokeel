@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: nonconformance_close_approval
+  title: 整改关闭审批
+  description: 质量主管复核确认整改有效；重大问题另需责任部门负责人确认
+spec:
+  object: nonconformance
+  steps:
+    - name: quality_manager
+      title: 质量主管复核
+      assignees:
+        - role: quality_manager
+      mode: any
+    - name: department_leader
+      title: 部门负责人确认
+      when: "self.severity == 'critical'"
+      assignees:
+        - departmentLeaderOf: self.rectifier
+      mode: single
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 2d
+    action: remind
+  lockRecord: true

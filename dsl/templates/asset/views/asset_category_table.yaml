@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_category_table
+  title: 资产类别
+spec:
+  object: asset_category
+  type: table
+  table:
+    columns: [code, name, default_life_months, asset_count, original_total, net_total]
+  sort:
+    - {field: code, dir: asc}

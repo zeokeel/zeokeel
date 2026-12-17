@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: cfo
+  title: 财务总监
+  titles:
+    en-US: CFO
+  description: 财务总监（CFO）：只读查看全部报销与付款，审批 5000 元以上的报销
+spec:
+  permissions:
+    - objects: [expense_claim, expense_line, expense_category, payment, budget]
+      actions: [read, history, export]

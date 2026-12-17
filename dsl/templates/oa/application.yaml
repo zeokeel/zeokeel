@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: oa
+  title: 协同办公
+  titles:
+    en-US: Office Automation
+  description: 请假、报销、用印申请与审批
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: audit
+  branding:
+    title: 协同办公
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU1NkNGIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyIDZoMTdsOSA5djI3SDEyeiIvPjxwYXRoIGQ9Ik0yOSA2djloOU0xOCAyOWw1IDUgOS0xMCIvPjwvc3ZnPg==
+    primaryColor: '#6E56CF'
+    navLayout: sidebar
+    home: todo
+    density: comfortable
+    footer: 由行政部维护；审批结果以系统记录为准
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

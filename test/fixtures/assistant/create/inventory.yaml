@@ -1,0 +1,12 @@
+name: create_inventory
+template: inventory
+request: 仓库库存管理：入库、出库单含明细，出库领用要审批，自动计算当前库存，低于安全库存提醒。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: item}
+    - {type: resource, kind: Object, name: warehouse}
+    - {type: resource, kind: Object, name: stock_in}
+    - {type: resource, kind: Object, name: stock_out}
+    - {type: approval, object: stock_out}
+    - {type: complete_app}

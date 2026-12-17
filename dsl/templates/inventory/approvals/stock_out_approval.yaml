@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: stock_out_approval
+  title: 出库审批
+  description: 领用人的部门负责人审批；出库金额 1 万元以上另经仓库主管审批
+spec:
+  object: stock_out
+  steps:
+    - name: department_leader
+      title: 部门负责人
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: manager
+      title: 仓库主管
+      when: "self.total_amount >= 10000.0"
+      assignees:
+        - role: manager
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 8h
+    action: remind
+  lockRecord: true

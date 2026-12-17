@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Navigation
+metadata:
+  name: main
+  title: 主菜单
+spec:
+  items:
+    - title: 我的报销
+      icon: wallet
+      children:
+        - {view: expense_claim_mine}
+        - {view: expense_line_table}
+    - title: 我发起的审批
+      icon: audit
+      builtin: my_approvals
+    - title: 财务
+      icon: account-book
+      children:
+        - {view: expense_claim_to_pay}
+        - {view: expense_claim_table}
+        - {view: expense_claim_board}
+        - {view: payment_table}
+        - {view: expense_category_table}
+        - {view: budget_table}
+    - title: 统计
+      icon: bar-chart
+      children:
+        - {view: budget_board}
+        - {view: expense_pivot}
+        - {view: expense_stats}
+        - {view: expense_line_stats}
+    - title: 通知
+      icon: bell
+      builtin: notifications

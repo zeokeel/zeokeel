@@ -1,0 +1,42 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: generate_weekly_tasks
+  title: 生成每周巡检任务
+  description: 每周一早上 7 点，为所有启用中的每周巡检计划生成本周的巡检任务
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inspection
+    name: generate-weekly-tasks
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 7 * * 1'
+  do:
+    - findPlans:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inspection.inspection_plan.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: active}
+                - {field: frequency, op: eq, value: weekly}
+            fields: [id, name, inspector]
+            limit: 500
+        export:
+          as: '${ {"plans": output.items} }'
+    - createTasks:
+        for:
+          each: item
+          in: ${ context.plans }
+        do:
+          - create:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: inspection.inspection_task.create
+                args:
+                  plan: ${ task.item.id }
+                  inspector: ${ task.item.inspector }

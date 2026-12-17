@@ -1,0 +1,39 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: remind_not_out
+  title: 未签离提醒
+  description: 每天晚上 7 点，提醒安保核对今天签到但尚未签离的访客
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: remind-not-out
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    cron: '0 19 * * *'
+  do:
+    - findIn:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.check_in.query
+          args:
+            filter:
+              and:
+                - {field: status, op: eq, value: in}
+                - {field: checkin_at, op: relative_date, value: today}
+            fields: [id]
+            limit: 200
+        export:
+          as: '${ {"n": size(output.items)} }'
+    - remind:
+        if: ${ context.n > 0 }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: visitor/security
+            title: ${ "有 " + string(context.n) + " 位访客今天签到后尚未签离" }
+            body: 请核对访客证回收情况并办理签离

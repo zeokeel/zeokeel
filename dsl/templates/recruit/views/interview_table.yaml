@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: interview_table
+  title: 面试记录
+spec:
+  object: interview
+  type: table
+  table:
+    columns: [candidate, round, interviewer, scheduled_at, mode, score, result]
+    quickFilters: [result, round, interviewer]
+  sort:
+    - {field: scheduled_at, dir: desc}

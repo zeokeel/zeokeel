@@ -1,0 +1,3045 @@
+{
+  "app": "inspection",
+  "content": {
+    "resources": [
+      {
+        "kind": "Application",
+        "spec": {
+          "mcp": { "stage": "write_confirm", "exposure": "progressive", "approvalDecideConfirm": "human" },
+          "icon": "safety",
+          "timezone": "Asia/Shanghai",
+          "retention": { "aliasDays": 30, "trashDays": 30 },
+          "defaultLocale": "zh-CN",
+          "recordHistory": { "enabled": true }
+        },
+        "metadata": {
+          "id": "app_01M9HRX3B0V5MXDAF0P8FXAEB7",
+          "name": "inspection",
+          "title": "质量巡检与整改",
+          "titles": { "en-US": "Quality Inspection" },
+          "description": "按巡检计划自动生成每日 / 每周巡检任务，巡检员逐项填写检查结果；不合格项自动生成整改单，整改人整改后提交复核，质量主管审批关闭"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Approval",
+        "spec": {
+          "steps": [
+            {
+              "mode": "any",
+              "name": "quality_manager",
+              "title": "质量主管复核",
+              "assignees": [{ "role": "quality_manager" }]
+            },
+            {
+              "mode": "single",
+              "name": "department_leader",
+              "when": "self.severity == 'critical'",
+              "title": "部门负责人确认",
+              "assignees": [{ "departmentLeaderOf": "self.rectifier" }]
+            }
+          ],
+          "object": "nonconformance",
+          "timeout": { "after": "2d", "action": "remind" },
+          "onReject": "back_to_initiator",
+          "lockRecord": true,
+          "allowWithdraw": true
+        },
+        "metadata": {
+          "id": "apv_01M9HRX3B12ECVPFX3JX9GSZFB",
+          "name": "nonconformance_close_approval",
+          "title": "整改关闭审批",
+          "description": "质量主管复核确认整改有效；重大问题另需责任部门负责人确认"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "check_item",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/plan" },
+                  { "type": "Control", "scope": "#/properties/seq" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/key_item" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/standard" },
+              { "type": "Control", "scope": "#/properties/method" },
+              {
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": {
+                    "scope": "#/properties/method",
+                    "schema": { "const": "measure" },
+                    "failWhenUndefined": true
+                  }
+                },
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/lower_limit" },
+                  { "type": "Control", "scope": "#/properties/upper_limit" },
+                  { "type": "Control", "scope": "#/properties/unit" }
+                ]
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX3B12ECVPFX3JZ9HPK1C", "name": "check_item_default", "title": "检查项表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "inspection_plan",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/inspection_type" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/area" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/frequency" },
+                  { "type": "Control", "scope": "#/properties/inspector" },
+                  { "type": "Control", "scope": "#/properties/department" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "frm_01M9HRX3B12ECVPFX3K0AQEVB4",
+          "name": "inspection_plan_default",
+          "title": "巡检计划表单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "inspection_result",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/task" },
+                  { "type": "Control", "scope": "#/properties/check_item" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/result" },
+                  { "type": "Control", "scope": "#/properties/measured_value" },
+                  { "type": "Control", "scope": "#/properties/checked_at" }
+                ]
+              },
+              {
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": {
+                    "scope": "#/properties/result",
+                    "schema": { "const": "fail" },
+                    "failWhenUndefined": true
+                  }
+                },
+                "type": "Control",
+                "scope": "#/properties/remark"
+              },
+              { "type": "Control", "scope": "#/properties/photos" }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "frm_01M9HRX3B12ECVPFX3K12TZ8A7",
+          "name": "inspection_result_default",
+          "title": "检查结果表单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "inspection_task",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/plan" },
+                  { "type": "Control", "scope": "#/properties/inspector" },
+                  { "type": "Control", "scope": "#/properties/planned_date" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/started_at" },
+                  { "type": "Control", "scope": "#/properties/finished_at" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/summary" }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "frm_01M9HRX3B12ECVPFX3K4K6GCKX",
+          "name": "inspection_task_default",
+          "title": "巡检任务表单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Form",
+        "spec": {
+          "object": "nonconformance",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/title" },
+                  { "type": "Control", "scope": "#/properties/severity" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/task" },
+                  { "type": "Control", "scope": "#/properties/check_item" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/rectifier" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "整改",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/root_cause" },
+                  { "type": "Control", "scope": "#/properties/corrective_action" },
+                  { "type": "Control", "scope": "#/properties/rectified_on" },
+                  { "type": "Control", "scope": "#/properties/evidence" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/review_note" }
+            ]
+          }
+        },
+        "metadata": { "id": "frm_01M9HRX3B12ECVPFX3K6074K4N", "name": "nonconformance_default", "title": "整改单表单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Navigation",
+        "spec": {
+          "items": [
+            {
+              "icon": "safety",
+              "title": "巡检",
+              "children": [
+                { "view": "inspection_task_calendar" },
+                { "view": "inspection_task_table" },
+                { "view": "inspection_result_table" }
+              ]
+            },
+            {
+              "icon": "tool",
+              "title": "整改",
+              "children": [{ "view": "nonconformance_board" }, { "view": "nonconformance_table" }]
+            },
+            {
+              "icon": "profile",
+              "title": "计划与标准",
+              "children": [{ "view": "inspection_plan_table" }, { "view": "check_item_table" }]
+            },
+            {
+              "icon": "bar-chart",
+              "title": "统计",
+              "children": [{ "view": "quality_stats" }, { "view": "nonconformance_stats" }]
+            },
+            { "icon": "audit", "title": "我的审批", "builtin": "my_approvals" },
+            { "icon": "bell", "title": "通知", "builtin": "notifications" }
+          ]
+        },
+        "metadata": { "id": "nav_01M9HRX3B12ECVPFX3KSKWZP2T", "name": "main", "title": "主菜单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["plan", "name", "standard"],
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "title": "序号",
+                "default": 1,
+                "maximum": 999,
+                "minimum": 1,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PDPVNV5Y"
+              },
+              "name": {
+                "type": "string",
+                "title": "检查项",
+                "maxLength": 100,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PGXE77QV"
+              },
+              "plan": {
+                "type": "string",
+                "title": "巡检计划",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PCF91C1B",
+                "x-zeokeel-ref": { "object": "inspection_plan", "onDelete": "cascade" }
+              },
+              "unit": {
+                "type": "string",
+                "title": "单位",
+                "maxLength": 20,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PP5DJQCS"
+              },
+              "method": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "visual", "title": "目视" },
+                  { "const": "measure", "title": "测量" },
+                  { "const": "test", "title": "试验" },
+                  { "const": "record", "title": "查记录" }
+                ],
+                "title": "检查方法",
+                "default": "visual",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PMNSZG4J"
+              },
+              "key_item": {
+                "type": "boolean",
+                "title": "关键项",
+                "default": false,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PXHESFZ8"
+              },
+              "standard": {
+                "type": "string",
+                "title": "合格标准",
+                "maxLength": 1000,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PJW8CB1D"
+              },
+              "fail_count": {
+                "type": "integer",
+                "title": "累计不合格次数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q0X66DKN",
+                "x-zeokeel-rollup": { "filter": "child.result == 'fail'", "relation": "results", "aggregate": "count" }
+              },
+              "lower_limit": {
+                "type": "string",
+                "title": "下限",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PPH460MB",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 3,
+                "x-zeokeel-precision": 12
+              },
+              "upper_limit": {
+                "type": "string",
+                "title": "上限",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PTACXXGC",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 3,
+                "x-zeokeel-precision": 12
+              },
+              "result_count": {
+                "type": "integer",
+                "title": "累计检查次数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PZHT7Z66",
+                "x-zeokeel-rollup": { "relation": "results", "aggregate": "count" }
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.lower_limit) || !has(self.upper_limit) || self.upper_limit >= self.lower_limit",
+                "message": "上限不能低于下限",
+                "fieldPath": ".upper_limit"
+              },
+              {
+                "rule": "self.method != 'measure' || has(self.lower_limit) || has(self.upper_limit)",
+                "reason": "FieldValueRequired",
+                "message": "测量类检查项请至少填写上限或下限",
+                "fieldPath": ".lower_limit"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX3B0V5MXDAF0Q4AMWNVA", "fields": ["plan", "seq"] }],
+          "relations": { "results": { "field": "check_item", "title": "检查结果", "object": "inspection_result" } },
+          "titleField": "name"
+        },
+        "metadata": {
+          "id": "obj_01M9HRX3B0V5MXDAF0P9G3M7R9",
+          "name": "check_item",
+          "title": "检查项",
+          "titles": { "en-US": "Check Item" },
+          "description": "巡检计划中的一个检查点：检查内容、合格标准与检查方法；可设数值上下限。关键项不合格时整改单定为严重"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["name", "area", "frequency", "inspector"],
+            "properties": {
+              "area": {
+                "type": "string",
+                "title": "巡检区域 / 对象",
+                "maxLength": 200,
+                "minLength": 1,
+                "description": "车间、产线、设备、仓库或门店等",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q9KAEZ0G"
+              },
+              "code": {
+                "type": "string",
+                "title": "计划编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q76N1NGE",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "format": "XJ-{seq:4}" }
+              },
+              "name": {
+                "type": "string",
+                "title": "计划名称",
+                "maxLength": 100,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q8HAEM8Y"
+              },
+              "remark": {
+                "type": "string",
+                "title": "备注",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F1D2H4PD",
+                "x-zeokeel-type": "longtext"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "draft", "title": "草稿" },
+                  { "const": "active", "title": "启用" },
+                  { "const": "paused", "title": "暂停" },
+                  { "const": "retired", "title": "停用" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F10Z6DGF"
+              },
+              "end_date": {
+                "type": "string",
+                "title": "结束日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QNCEYDXG"
+              },
+              "frequency": {
+                "type": "string",
+                "oneOf": [{ "const": "daily", "title": "每天" }, { "const": "weekly", "title": "每周一" }],
+                "title": "频率",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QDG2AA7Q"
+              },
+              "inspector": {
+                "type": "string",
+                "title": "巡检员",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QEY4HZDE",
+                "x-zeokeel-type": "user"
+              },
+              "department": {
+                "type": "string",
+                "title": "责任部门",
+                "format": "uuid",
+                "default": "$my_department",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QGQZTX4Q",
+                "x-zeokeel-type": "department"
+              },
+              "item_count": {
+                "type": "integer",
+                "title": "检查项数",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QRN3XTNW",
+                "x-zeokeel-rollup": { "relation": "check_items", "aggregate": "count" }
+              },
+              "start_date": {
+                "type": "string",
+                "title": "开始日期",
+                "format": "date",
+                "default": "$today",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QM6WPVS5"
+              },
+              "task_count": {
+                "type": "integer",
+                "title": "已生成任务",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F0ZJF4RW",
+                "x-zeokeel-rollup": { "relation": "tasks", "aggregate": "count" }
+              },
+              "inspection_type": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "quality", "title": "质量巡检" },
+                  { "const": "safety", "title": "安全巡检" },
+                  { "const": "equipment", "title": "设备点检" },
+                  { "const": "hygiene", "title": "环境卫生" }
+                ],
+                "title": "巡检类型",
+                "default": "quality",
+                "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QBS5FFSH"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.end_date) || !has(self.start_date) || self.end_date >= self.start_date",
+                "message": "结束日期不能早于开始日期",
+                "fieldPath": ".end_date"
+              }
+            ]
+          },
+          "indexes": [{ "id": "idx_01M9HRX3B12ECVPFX3F8RKDPCK", "fields": ["status", "frequency"] }],
+          "relations": {
+            "tasks": { "field": "plan", "title": "巡检任务", "object": "inspection_task" },
+            "check_items": { "field": "plan", "title": "检查项", "object": "check_item" }
+          },
+          "titleField": "name",
+          "stateMachine": {
+            "field": "status",
+            "initial": "draft",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3F1K57K1W",
+                "to": "active",
+                "from": ["draft", "paused"],
+                "name": "activate",
+                "guard": "self.item_count > 0",
+                "title": "启用",
+                "guardMessage": "请先添加检查项"
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3F4B9XYWK",
+                "to": "paused",
+                "from": ["active"],
+                "name": "pause",
+                "title": "暂停"
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3F6R7FSV7",
+                "to": "retired",
+                "from": ["draft", "active", "paused"],
+                "name": "retire",
+                "title": "停用"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX3B0V5MXDAF0Q66ZXWTH",
+          "name": "inspection_plan",
+          "title": "巡检计划",
+          "titles": { "en-US": "Inspection Plan" },
+          "description": "定期巡检的安排：巡检区域 / 对象、频率与负责巡检员。启用后系统按频率自动生成巡检任务；检查项挂在计划下"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["task", "check_item", "result"],
+            "properties": {
+              "task": {
+                "type": "string",
+                "title": "巡检任务",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FB4Y240X",
+                "x-zeokeel-ref": { "object": "inspection_task", "onDelete": "cascade" }
+              },
+              "photos": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "现场照片",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FVHSPH30",
+                "x-zeokeel-file": { "accept": ["image/jpeg", "image/png"], "maxSize": "10MiB", "maxCount": 9 },
+                "x-zeokeel-type": "multifile"
+              },
+              "remark": {
+                "type": "string",
+                "title": "问题描述",
+                "maxLength": 1000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FX6T261P"
+              },
+              "result": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "pass", "title": "合格" },
+                  { "const": "fail", "title": "不合格" },
+                  { "const": "na", "title": "不适用" }
+                ],
+                "title": "判定",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FHAHMYBX"
+              },
+              "check_item": {
+                "type": "string",
+                "title": "检查项",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FDF4PAGV",
+                "x-zeokeel-ref": { "object": "check_item", "onDelete": "restrict" }
+              },
+              "checked_at": {
+                "type": "string",
+                "title": "检查时间",
+                "format": "date-time",
+                "default": "$now",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FQRVGBGX"
+              },
+              "measured_value": {
+                "type": "string",
+                "title": "实测值",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FME7GQ57",
+                "x-zeokeel-type": "decimal",
+                "x-zeokeel-scale": 3,
+                "x-zeokeel-precision": 12
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "self.result != 'fail' || has(self.remark)",
+                "reason": "FieldValueRequired",
+                "message": "不合格时请描述问题",
+                "fieldPath": ".remark"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRX3B12ECVPFX3FXS5T86M", "fields": ["task", "check_item"], "unique": true },
+            { "id": "idx_01M9HRX3B12ECVPFX3FZPVXE1J", "fields": ["result", "checked_at"] }
+          ],
+          "titleField": "check_item"
+        },
+        "metadata": {
+          "id": "obj_01M9HRX3B12ECVPFX3FAEXC6ZX",
+          "name": "inspection_result",
+          "title": "检查结果",
+          "titles": { "en-US": "Inspection Result" },
+          "description": "巡检任务中对一个检查项的判定（合格 / 不合格 / 不适用），可附实测值与现场照片。判定为不合格时系统自动生成整改单并通知质量主管"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": { "descriptions": { "complete": "完成巡检；至少填写一项检查结果，不合格项会自动生成整改单" } },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["plan", "inspector"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "任务编号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G4M6Q8R4",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "monthly", "format": "XJT-{yyyy}{mm}-{seq:4}" }
+              },
+              "plan": {
+                "type": "string",
+                "title": "巡检计划",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G7T2BQHV",
+                "x-zeokeel-ref": { "object": "inspection_plan", "onDelete": "restrict" }
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "pending", "title": "待执行" },
+                  { "const": "in_progress", "title": "执行中" },
+                  { "const": "completed", "title": "已完成" },
+                  { "const": "missed", "title": "已漏检" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GKJMGAT3"
+              },
+              "summary": {
+                "type": "string",
+                "title": "巡检总结",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GQ80Q31E",
+                "x-zeokeel-type": "longtext"
+              },
+              "na_count": {
+                "type": "integer",
+                "title": "不适用项",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GGTRHR2Y",
+                "x-zeokeel-rollup": { "filter": "child.result == 'na'", "relation": "results", "aggregate": "count" }
+              },
+              "inspector": {
+                "type": "string",
+                "title": "巡检员",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G93068A0",
+                "x-zeokeel-type": "user"
+              },
+              "pass_rate": {
+                "type": "number",
+                "title": "合格率",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GKA2XJMY",
+                "x-zeokeel-type": "percent",
+                "x-zeokeel-formula": "self.result_count - self.na_count > 0 ? double(self.result_count - self.na_count - self.fail_count) / double(self.result_count - self.na_count) : 1.0"
+              },
+              "fail_count": {
+                "type": "integer",
+                "title": "不合格项",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GG5J3E6E",
+                "x-zeokeel-rollup": { "filter": "child.result == 'fail'", "relation": "results", "aggregate": "count" }
+              },
+              "started_at": {
+                "type": "string",
+                "title": "开始时间",
+                "format": "date-time",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G9G7CCP0"
+              },
+              "finished_at": {
+                "type": "string",
+                "title": "完成时间",
+                "format": "date-time",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GAZ1C8KS"
+              },
+              "planned_date": {
+                "type": "string",
+                "title": "计划日期",
+                "format": "date",
+                "default": "$today",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G9BZWW9N"
+              },
+              "result_count": {
+                "type": "integer",
+                "title": "已检查项",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GER6YY9Z",
+                "x-zeokeel-rollup": { "relation": "results", "aggregate": "count" }
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.finished_at) || !has(self.started_at) || self.finished_at >= self.started_at",
+                "message": "完成时间不能早于开始时间",
+                "fieldPath": ".finished_at"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRX3B12ECVPFX3H00H4KXW", "fields": ["inspector", "planned_date"] },
+            { "id": "idx_01M9HRX3B12ECVPFX3H1WX1V6K", "fields": ["plan", "planned_date"] }
+          ],
+          "relations": {
+            "results": { "field": "task", "title": "检查结果", "object": "inspection_result" },
+            "nonconformances": { "field": "task", "title": "整改单", "object": "nonconformance" }
+          },
+          "titleField": "code",
+          "stateMachine": {
+            "field": "status",
+            "initial": "pending",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3GQZX2XFA",
+                "to": "in_progress",
+                "from": ["pending"],
+                "name": "start",
+                "title": "开始巡检",
+                "requiredFields": ["started_at"]
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3GTVQVZ40",
+                "to": "completed",
+                "from": ["in_progress"],
+                "name": "complete",
+                "guard": "self.result_count > 0",
+                "title": "完成巡检",
+                "guardMessage": "至少填写一项检查结果",
+                "requiredFields": ["finished_at"]
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3GW1YH0ZT",
+                "to": "missed",
+                "from": ["pending", "in_progress"],
+                "name": "miss",
+                "title": "标记漏检",
+                "requiredFields": ["summary"]
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX3B12ECVPFX3G23DKVMV",
+          "name": "inspection_task",
+          "title": "巡检任务",
+          "titles": { "en-US": "Inspection Task" },
+          "description": "某天按巡检计划执行的一次巡检。由系统按计划频率自动生成，巡检员开始后逐项填写检查结果，全部填完后完成；合格率由检查结果汇总"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Object",
+        "spec": {
+          "mcp": {
+            "descriptions": {
+              "close": "复核通过后提交关闭审批；重大问题还需部门负责人审批",
+              "dispatch": "指派整改人并设定整改期限，整改人会收到通知"
+            }
+          },
+          "schema": {
+            "type": "object",
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "required": ["title", "severity", "description"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "title": "整改单号",
+                "readOnly": true,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H4AGZRS3",
+                "x-zeokeel-type": "autonumber",
+                "x-zeokeel-autonumber": { "reset": "yearly", "format": "NC-{yyyy}-{seq:4}" }
+              },
+              "task": {
+                "type": "string",
+                "title": "来源巡检任务",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H8NVC3SP",
+                "x-zeokeel-ref": { "object": "inspection_task", "onDelete": "setNull" }
+              },
+              "title": {
+                "type": "string",
+                "title": "问题",
+                "maxLength": 200,
+                "minLength": 1,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H4R1EW61"
+              },
+              "status": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "open", "title": "待整改" },
+                  { "const": "rectifying", "title": "整改中" },
+                  { "const": "pending_review", "title": "待复核" },
+                  { "const": "closed", "title": "已关闭" }
+                ],
+                "title": "状态",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J3MZWRGB"
+              },
+              "due_date": {
+                "type": "string",
+                "title": "整改期限",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HMNNY5PH"
+              },
+              "evidence": {
+                "type": "array",
+                "items": { "type": "string", "format": "uuid" },
+                "title": "整改照片",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HZ89ECEK",
+                "x-zeokeel-file": {
+                  "accept": ["image/jpeg", "image/png", "application/pdf"],
+                  "maxSize": "10MiB",
+                  "maxCount": 9
+                },
+                "x-zeokeel-type": "multifile"
+              },
+              "severity": {
+                "type": "string",
+                "oneOf": [
+                  { "const": "minor", "title": "一般" },
+                  { "const": "major", "title": "严重" },
+                  { "const": "critical", "title": "重大" }
+                ],
+                "title": "严重程度",
+                "default": "minor",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HEGW2ES4"
+              },
+              "days_late": {
+                "type": "integer",
+                "title": "逾期天数",
+                "readOnly": true,
+                "description": "整改完成日期晚于期限的天数，提前或按期为 0",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J0XSKCVB",
+                "x-zeokeel-formula": "has(self.rectified_on) && has(self.due_date) && self.rectified_on > self.due_date ? daysBetween(self.due_date, self.rectified_on) : 0"
+              },
+              "rectifier": {
+                "type": "string",
+                "title": "整改人",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HK7KA34D",
+                "x-zeokeel-type": "user"
+              },
+              "check_item": {
+                "type": "string",
+                "title": "检查项",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HD7MKS9V",
+                "x-zeokeel-ref": { "object": "check_item", "onDelete": "setNull" }
+              },
+              "root_cause": {
+                "type": "string",
+                "title": "原因分析",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HPXHRS2D",
+                "x-zeokeel-type": "longtext"
+              },
+              "description": {
+                "type": "string",
+                "title": "问题描述",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HJ06WKCA",
+                "x-zeokeel-type": "longtext"
+              },
+              "review_note": {
+                "type": "string",
+                "title": "复核意见",
+                "maxLength": 1000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J13P4TRD"
+              },
+              "rectified_on": {
+                "type": "string",
+                "title": "整改完成日期",
+                "format": "date",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HWXT1HBP"
+              },
+              "source_result": {
+                "type": "string",
+                "title": "来源检查结果",
+                "format": "uuid",
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HBYYQX6M",
+                "x-zeokeel-ref": { "object": "inspection_result", "onDelete": "setNull" }
+              },
+              "corrective_action": {
+                "type": "string",
+                "title": "整改措施",
+                "maxLength": 2000,
+                "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HTMYG28R",
+                "x-zeokeel-type": "longtext"
+              }
+            },
+            "x-zeokeel-validations": [
+              {
+                "rule": "!has(self.due_date) || self.due_date >= today()",
+                "when": "create",
+                "message": "整改期限不能早于今天",
+                "fieldPath": ".due_date"
+              },
+              {
+                "rule": "self.severity == 'minor' || has(self.due_date)",
+                "reason": "FieldValueRequired",
+                "message": "严重及以上问题请设定整改期限",
+                "fieldPath": ".due_date"
+              }
+            ]
+          },
+          "indexes": [
+            { "id": "idx_01M9HRX3B12ECVPFX3J98F4YTR", "fields": ["status", "due_date"] },
+            { "id": "idx_01M9HRX3B12ECVPFX3JC80ADMY", "fields": ["rectifier", "status"] }
+          ],
+          "titleField": "title",
+          "stateMachine": {
+            "field": "status",
+            "initial": "open",
+            "transitions": [
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3J49SNKNP",
+                "to": "rectifying",
+                "from": ["open"],
+                "name": "dispatch",
+                "title": "指派整改",
+                "requiredFields": ["rectifier", "due_date"]
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3J4JVAT2X",
+                "to": "pending_review",
+                "from": ["rectifying"],
+                "name": "submit_review",
+                "title": "提交复核",
+                "requiredFields": ["root_cause", "corrective_action", "rectified_on"]
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3J4P98GZQ",
+                "to": "rectifying",
+                "from": ["pending_review"],
+                "name": "send_back",
+                "title": "退回整改",
+                "requiredFields": ["review_note"]
+              },
+              {
+                "id": "trn_01M9HRX3B12ECVPFX3J6NFC25Y",
+                "to": "closed",
+                "from": ["pending_review"],
+                "name": "close",
+                "title": "复核关闭",
+                "approval": { "name": "nonconformance_close_approval" }
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "id": "obj_01M9HRX3B12ECVPFX3H2JHKHKV",
+          "name": "nonconformance",
+          "title": "整改单",
+          "titles": { "en-US": "Nonconformance" },
+          "description": "巡检发现的不合格问题及其整改。状态：待整改 → 整改中 → 待复核 → 已关闭；质量主管指派整改人与期限，整改人提交整改措施后由质量主管复核，关闭需审批，复核不通过退回整改"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            { "actions": ["read"], "objects": ["inspection_plan", "check_item"] },
+            {
+              "rows": [{ "field": "inspector", "scope": "field" }],
+              "actions": ["read", "history", "start", "complete", "miss"],
+              "objects": ["inspection_task"]
+            },
+            {
+              "rows": [{ "field": "inspector", "scope": "field" }],
+              "when": "self.status in ['pending', 'in_progress']",
+              "fields": { "readOnly": ["plan", "inspector", "planned_date"] },
+              "actions": ["update"],
+              "objects": ["inspection_task"]
+            },
+            { "rows": [{ "scope": "created_by_me" }], "actions": ["read", "create"], "objects": ["inspection_result"] },
+            {
+              "rows": [{ "scope": "created_by_me" }],
+              "when": "self.result != 'fail'",
+              "actions": ["update", "delete"],
+              "objects": ["inspection_result"]
+            },
+            { "rows": [{ "scope": "created_by_me" }], "actions": ["read", "create"], "objects": ["nonconformance"] }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX3B12ECVPFX3JFNWQN9F",
+          "name": "inspector",
+          "title": "巡检员",
+          "titles": { "en-US": "Inspector" },
+          "description": "现场巡检员：查看巡检计划与检查项，执行分配给自己的巡检任务并填写检查结果，可手工登记发现的问题"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "actions": ["read", "create", "update", "history", "export"],
+              "objects": ["inspection_plan", "check_item", "inspection_task", "inspection_result", "nonconformance"]
+            },
+            { "actions": ["activate", "pause", "retire"], "objects": ["inspection_plan"] },
+            { "actions": ["delete"], "objects": ["check_item"] },
+            { "actions": ["start", "complete", "miss"], "objects": ["inspection_task"] },
+            { "actions": ["dispatch", "send_back", "close"], "objects": ["nonconformance"] },
+            {
+              "when": "self.status in ['draft', 'pending']",
+              "actions": ["delete"],
+              "objects": ["inspection_plan", "inspection_task"]
+            }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX3B12ECVPFX3JHBAJRYJ",
+          "name": "quality_manager",
+          "title": "质量主管",
+          "titles": { "en-US": "Quality Manager" },
+          "description": "质量主管：维护巡检计划与检查项，查看全部巡检任务与结果，指派整改并复核关闭整改单"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Role",
+        "spec": {
+          "permissions": [
+            {
+              "rows": [{ "field": "rectifier", "scope": "field" }],
+              "actions": ["read", "history"],
+              "objects": ["nonconformance"]
+            },
+            {
+              "rows": [{ "field": "rectifier", "scope": "field" }],
+              "when": "self.status == 'rectifying'",
+              "fields": {
+                "readOnly": [
+                  "title",
+                  "severity",
+                  "description",
+                  "task",
+                  "source_result",
+                  "check_item",
+                  "rectifier",
+                  "due_date",
+                  "review_note"
+                ]
+              },
+              "actions": ["update", "submit_review"],
+              "objects": ["nonconformance"]
+            },
+            { "actions": ["read"], "objects": ["check_item"] }
+          ]
+        },
+        "metadata": {
+          "id": "rol_01M9HRX3B12ECVPFX3JM3EJYY9",
+          "name": "rectifier",
+          "title": "整改责任人",
+          "titles": { "en-US": "Rectifier" },
+          "description": "整改责任人：只看指派给自己的整改单，填写原因分析、整改措施与整改照片后提交复核；不能改动问题本身与整改期限"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "seq" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "plan",
+              "seq",
+              "name",
+              "standard",
+              "method",
+              "lower_limit",
+              "upper_limit",
+              "unit",
+              "key_item",
+              "fail_count"
+            ],
+            "quickFilters": ["plan", "key_item"]
+          },
+          "object": "check_item"
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3K9HEX0M8", "name": "check_item_table", "title": "检查项" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "计划",
+                "fields": [
+                  "code",
+                  "name",
+                  "area",
+                  "inspection_type",
+                  "frequency",
+                  "inspector",
+                  "department",
+                  "start_date",
+                  "end_date",
+                  "status"
+                ]
+              },
+              { "type": "related", "title": "检查项", "relation": "check_items" },
+              { "type": "related", "title": "巡检任务", "relation": "tasks" },
+              { "type": "history" }
+            ]
+          },
+          "object": "inspection_plan",
+          "actions": ["activate", "pause", "retire"]
+        },
+        "metadata": {
+          "id": "viw_01M9HRX3B12ECVPFX3KCSDB8D6",
+          "name": "inspection_plan_detail",
+          "title": "巡检计划详情"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "code" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "name",
+              "area",
+              "inspection_type",
+              "frequency",
+              "inspector",
+              "item_count",
+              "task_count",
+              "status"
+            ],
+            "quickFilters": ["status", "frequency", "inspection_type"]
+          },
+          "object": "inspection_plan",
+          "actions": ["activate", "pause", "retire"]
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KG5HE80T", "name": "inspection_plan_table", "title": "巡检计划" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "checked_at" }],
+          "type": "table",
+          "table": {
+            "columns": ["task", "check_item", "result", "measured_value", "checked_at", "remark"],
+            "quickFilters": ["result", "check_item"]
+          },
+          "object": "inspection_result"
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KH99V41K", "name": "inspection_result_table", "title": "检查结果" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "calendar",
+          "object": "inspection_task",
+          "calendar": { "startField": "planned_date", "titleField": "code" }
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KKTY7YWA", "name": "inspection_task_calendar", "title": "巡检日历" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "任务",
+                "fields": [
+                  "code",
+                  "plan",
+                  "inspector",
+                  "planned_date",
+                  "started_at",
+                  "finished_at",
+                  "status",
+                  "result_count",
+                  "fail_count",
+                  "pass_rate",
+                  "summary"
+                ]
+              },
+              { "type": "related", "title": "检查结果", "relation": "results" },
+              { "type": "related", "title": "整改单", "relation": "nonconformances" },
+              { "type": "history" }
+            ]
+          },
+          "object": "inspection_task",
+          "actions": ["start", "complete", "miss"]
+        },
+        "metadata": {
+          "id": "viw_01M9HRX3B12ECVPFX3KN9TJ1HJ",
+          "name": "inspection_task_detail",
+          "title": "巡检任务详情"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "planned_date" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "plan",
+              "inspector",
+              "planned_date",
+              "result_count",
+              "fail_count",
+              "pass_rate",
+              "status"
+            ],
+            "quickFilters": ["status", "inspector", "plan"]
+          },
+          "object": "inspection_task",
+          "actions": ["start", "complete", "miss"]
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KNC1EQXV", "name": "inspection_task_table", "title": "巡检任务" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "asc", "field": "due_date" }],
+          "type": "kanban",
+          "kanban": { "card": ["title", "severity", "rectifier", "due_date"], "groupBy": "status" },
+          "object": "nonconformance",
+          "actions": ["dispatch", "submit_review", "send_back", "close"]
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KNNFXPSY", "name": "nonconformance_board", "title": "整改看板" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "nonconformance",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "未关闭整改单",
+                "aggregate": {
+                  "filter": { "op": "ne", "field": "status", "value": "closed" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各状态整改单",
+                "aggregate": { "groupBy": ["status"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "pie",
+                "title": "严重程度",
+                "aggregate": { "groupBy": ["severity"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "table",
+                "title": "整改人待办",
+                "aggregate": {
+                  "filter": { "op": "in", "field": "status", "value": ["open", "rectifying"] },
+                  "groupBy": ["rectifier"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每月新增问题",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "created_at" }],
+                  "groupBy": [{ "field": "created_at", "trunc": "month" }],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KPDXECSP", "name": "nonconformance_stats", "title": "整改统计" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "sort": [{ "dir": "desc", "field": "created_at" }],
+          "type": "table",
+          "table": {
+            "columns": [
+              "code",
+              "title",
+              "severity",
+              "check_item",
+              "rectifier",
+              "due_date",
+              "rectified_on",
+              "days_late",
+              "status"
+            ],
+            "quickFilters": ["status", "severity", "rectifier"]
+          },
+          "object": "nonconformance",
+          "actions": ["dispatch", "submit_review", "send_back", "close"]
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KQBS2YEY", "name": "nonconformance_table", "title": "整改单" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "View",
+        "spec": {
+          "type": "dashboard",
+          "object": "inspection_result",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月检查项次",
+                "aggregate": {
+                  "filter": { "op": "relative_date", "field": "checked_at", "value": "this_month" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "本月不合格项次",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "op": "eq", "field": "result", "value": "fail" },
+                      { "op": "relative_date", "field": "checked_at", "value": "this_month" }
+                    ]
+                  },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "pie",
+                "title": "判定分布（本月）",
+                "aggregate": {
+                  "filter": { "op": "relative_date", "field": "checked_at", "value": "this_month" },
+                  "groupBy": ["result"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周合格 / 不合格趋势",
+                "aggregate": {
+                  "sort": [{ "dir": "asc", "field": "checked_at" }],
+                  "filter": { "op": "in", "field": "result", "value": ["pass", "fail"] },
+                  "groupBy": [{ "field": "checked_at", "trunc": "week" }, "result"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "不合格最多的检查项",
+                "aggregate": {
+                  "sort": [{ "dir": "desc", "field": "n" }],
+                  "limit": 10,
+                  "filter": { "op": "eq", "field": "result", "value": "fail" },
+                  "groupBy": ["check_item"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              }
+            ]
+          }
+        },
+        "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KR1XAZK5", "name": "quality_stats", "title": "巡检合格率" },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findPlans": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 500,
+                    "fields": ["id", "name", "inspector"],
+                    "filter": {
+                      "and": [
+                        { "op": "eq", "field": "status", "value": "active" },
+                        { "op": "eq", "field": "frequency", "value": "daily" }
+                      ]
+                    }
+                  },
+                  "capability": "inspection.inspection_plan.query"
+                },
+                "export": { "as": "${ {\"plans\": output.items} }" }
+              }
+            },
+            {
+              "createTasks": {
+                "do": [
+                  {
+                    "create": {
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": { "plan": "${ task.item.id }", "inspector": "${ task.item.inspector }" },
+                        "capability": "inspection.inspection_task.create"
+                      }
+                    }
+                  },
+                  {
+                    "notify": {
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": {
+                          "title": "${ \"今日巡检任务：\" + task.item.name }",
+                          "toUsers": "${ [task.item.inspector] }"
+                        },
+                        "capability": "platform.notification.send"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.plans }", "each": "item" }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "generate-daily-tasks", "version": "1.0.0", "namespace": "inspection" },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 7 * * *" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX3B12ECVPFX3JNPNEK5M",
+          "name": "generate_daily_tasks",
+          "title": "生成每日巡检任务",
+          "description": "每天早上 7 点，为所有启用中的每日巡检计划生成当天的巡检任务，并通知巡检员"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findPlans": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 500,
+                    "fields": ["id", "name", "inspector"],
+                    "filter": {
+                      "and": [
+                        { "op": "eq", "field": "status", "value": "active" },
+                        { "op": "eq", "field": "frequency", "value": "weekly" }
+                      ]
+                    }
+                  },
+                  "capability": "inspection.inspection_plan.query"
+                },
+                "export": { "as": "${ {\"plans\": output.items} }" }
+              }
+            },
+            {
+              "createTasks": {
+                "do": [
+                  {
+                    "create": {
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": { "plan": "${ task.item.id }", "inspector": "${ task.item.inspector }" },
+                        "capability": "inspection.inspection_task.create"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.plans }", "each": "item" }
+              }
+            }
+          ],
+          "document": {
+            "dsl": "1.1.0",
+            "name": "generate-weekly-tasks",
+            "version": "1.0.0",
+            "namespace": "inspection"
+          },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 7 * * 1" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX3B12ECVPFX3JPQ3N1Y9",
+          "name": "generate_weekly_tasks",
+          "title": "生成每周巡检任务",
+          "description": "每周一早上 7 点，为所有启用中的每周巡检计划生成本周的巡检任务"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "notify": {
+                "if": "${ event.data.record.status == \"rectifying\" && has(event.data.record.rectifier) }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ event.data.record.id }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "nonconformance"
+                    },
+                    "title": "${ \"请整改：\" + event.data.record.title + \"（期限 \" + string(event.data.record.due_date) + \"）\" }",
+                    "toUsers": "${ [event.data.record.rectifier] }"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "notify-rectifier", "version": "1.0.0", "namespace": "inspection" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": { "type": "com.example.paas.record.transitioned", "subject": "inspection/nonconformance" }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX3B12ECVPFX3JQ8R706Z",
+          "name": "notify_rectifier",
+          "title": "整改指派通知",
+          "description": "整改单指派或退回整改时通知整改人"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "route": {
+                "switch": [
+                  { "passed": { "then": "end", "when": "${ event.data.record.result != \"fail\" }" } },
+                  { "failed": { "then": "loadItem" } }
+                ]
+              }
+            },
+            {
+              "loadItem": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": { "id": "${ event.data.record.check_item }" },
+                  "capability": "inspection.check_item.get"
+                },
+                "export": { "as": "${ {\"item\": output} }" }
+              }
+            },
+            {
+              "createNC": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "task": "${ event.data.record.task }",
+                    "title": "${ \"不合格：\" + context.item.name }",
+                    "severity": "${ has(context.item.key_item) && context.item.key_item ? \"major\" : \"minor\" }",
+                    "check_item": "${ event.data.record.check_item }",
+                    "description": "${ has(event.data.record.remark) ? event.data.record.remark : \"巡检判定不合格\" }",
+                    "source_result": "${ event.data.record.id }"
+                  },
+                  "capability": "inspection.nonconformance.create"
+                },
+                "export": { "as": "${ {\"item\": context.item, \"nc\": output.id} }" }
+              }
+            },
+            {
+              "notifyManager": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "link": {
+                      "id": "${ context.nc }",
+                      "app": "${ workflow.definition.document.namespace }",
+                      "object": "nonconformance"
+                    },
+                    "title": "${ \"巡检发现不合格项：\" + context.item.name + \"，请指派整改\" }",
+                    "toRole": "inspection/quality_manager"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "raise-nonconformance", "version": "1.0.0", "namespace": "inspection" },
+          "evaluate": { "language": "cel" },
+          "schedule": {
+            "on": {
+              "one": {
+                "with": { "type": "com.example.paas.record.created", "subject": "inspection/inspection_result" }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX3B12ECVPFX3JQ8T75TZ",
+          "name": "raise_nonconformance",
+          "title": "不合格自动生成整改单",
+          "description": "检查结果判定为不合格时，自动生成整改单（关键项定为严重），并通知质量主管指派整改"
+        },
+        "apiVersion": "paas.example.com/v1"
+      },
+      {
+        "kind": "Workflow",
+        "spec": {
+          "do": [
+            {
+              "findOverdue": {
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "limit": 200,
+                    "fields": ["id", "code", "title", "rectifier"],
+                    "filter": {
+                      "and": [
+                        { "op": "in", "field": "status", "value": ["open", "rectifying"] },
+                        { "op": "relative_date", "field": "due_date", "value": "last_n_days:90" }
+                      ]
+                    }
+                  },
+                  "capability": "inspection.nonconformance.query"
+                },
+                "export": { "as": "${ {\"overdue\": output.items} }" }
+              }
+            },
+            {
+              "remind": {
+                "do": [
+                  {
+                    "send": {
+                      "if": "${ has(task.item.rectifier) }",
+                      "call": "zeokeel:1.0.0@default",
+                      "with": {
+                        "args": {
+                          "link": {
+                            "id": "${ task.item.id }",
+                            "app": "${ workflow.definition.document.namespace }",
+                            "object": "nonconformance"
+                          },
+                          "title": "${ \"整改已到期：\" + task.item.code + \" \" + task.item.title }",
+                          "toUsers": "${ [task.item.rectifier] }"
+                        },
+                        "capability": "platform.notification.send"
+                      }
+                    }
+                  }
+                ],
+                "for": { "in": "${ context.overdue }", "each": "item" }
+              }
+            },
+            {
+              "summary": {
+                "if": "${ size(context.overdue) > 0 }",
+                "call": "zeokeel:1.0.0@default",
+                "with": {
+                  "args": {
+                    "title": "${ \"当前有 \" + string(size(context.overdue)) + \" 张整改单已到期未完成\" }",
+                    "toRole": "inspection/quality_manager"
+                  },
+                  "capability": "platform.notification.send"
+                }
+              }
+            }
+          ],
+          "document": { "dsl": "1.1.0", "name": "remind-overdue", "version": "1.0.0", "namespace": "inspection" },
+          "evaluate": { "language": "cel" },
+          "schedule": { "cron": "0 9 * * 1-5" }
+        },
+        "metadata": {
+          "id": "flw_01M9HRX3B12ECVPFX3JT6T2J09",
+          "name": "remind_overdue",
+          "title": "整改逾期提醒",
+          "description": "每个工作日上午 9 点，提醒整改人已到期仍未提交复核的整改单，并向质量主管汇总"
+        },
+        "apiVersion": "paas.example.com/v1"
+      }
+    ]
+  },
+  "manifest": {
+    "etag": "\"bc1c97ac7e5a289fbfdbe1ecbc667598\"",
+    "snapshot": 1,
+    "timeZone": "Asia/Shanghai",
+    "user": { "id": "01a2638d-f645-7910-9607-35e0fbee25ca", "roles": ["admin"], "departments": [] },
+    "objects": {
+      "check_item": {
+        "id": "obj_01M9HRX3B0V5MXDAF0P9G3M7R9",
+        "title": "检查项",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["plan", "name", "standard"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.lower_limit) || !has(self.upper_limit) || self.upper_limit >= self.lower_limit",
+              "message": "上限不能低于下限",
+              "fieldPath": ".upper_limit"
+            },
+            {
+              "rule": "self.method != 'measure' || has(self.lower_limit) || has(self.upper_limit)",
+              "message": "测量类检查项请至少填写上限或下限",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".lower_limit"
+            }
+          ],
+          "properties": {
+            "plan": {
+              "type": "string",
+              "title": "巡检计划",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PCF91C1B",
+              "x-zeokeel-ref": { "object": "inspection_plan", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "seq": {
+              "type": "integer",
+              "title": "序号",
+              "minimum": 1,
+              "maximum": 999,
+              "default": 1,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PDPVNV5Y",
+              "x-zeokeel-access": "write"
+            },
+            "name": {
+              "type": "string",
+              "title": "检查项",
+              "minLength": 1,
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PGXE77QV",
+              "x-zeokeel-access": "write"
+            },
+            "standard": {
+              "type": "string",
+              "title": "合格标准",
+              "maxLength": 1000,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PJW8CB1D",
+              "x-zeokeel-access": "write"
+            },
+            "method": {
+              "type": "string",
+              "title": "检查方法",
+              "oneOf": [
+                { "const": "visual", "title": "目视" },
+                { "const": "measure", "title": "测量" },
+                { "const": "test", "title": "试验" },
+                { "const": "record", "title": "查记录" }
+              ],
+              "default": "visual",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PMNSZG4J",
+              "x-zeokeel-access": "write"
+            },
+            "unit": {
+              "type": "string",
+              "title": "单位",
+              "maxLength": 20,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PP5DJQCS",
+              "x-zeokeel-access": "write"
+            },
+            "lower_limit": {
+              "type": "string",
+              "title": "下限",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PPH460MB",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 12,
+              "x-zeokeel-scale": 3,
+              "x-zeokeel-access": "write"
+            },
+            "upper_limit": {
+              "type": "string",
+              "title": "上限",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PTACXXGC",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 12,
+              "x-zeokeel-scale": 3,
+              "x-zeokeel-access": "write"
+            },
+            "key_item": {
+              "type": "boolean",
+              "title": "关键项",
+              "default": false,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PXHESFZ8",
+              "x-zeokeel-access": "write"
+            },
+            "result_count": {
+              "type": "integer",
+              "title": "累计检查次数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0PZHT7Z66",
+              "x-zeokeel-rollup": { "relation": "results", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "fail_count": {
+              "type": "integer",
+              "title": "累计不合格次数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q0X66DKN",
+              "x-zeokeel-rollup": { "relation": "results", "aggregate": "count", "filter": "child.result == 'fail'" },
+              "x-zeokeel-access": "read"
+            }
+          }
+        },
+        "relations": { "results": { "object": "inspection_result", "field": "check_item", "title": "检查结果" } },
+        "history": true
+      },
+      "inspection_plan": {
+        "id": "obj_01M9HRX3B0V5MXDAF0Q66ZXWTH",
+        "title": "巡检计划",
+        "titleField": "name",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["name", "area", "frequency", "inspector"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.end_date) || !has(self.start_date) || self.end_date >= self.start_date",
+              "message": "结束日期不能早于开始日期",
+              "fieldPath": ".end_date"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "计划编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q76N1NGE",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "XJ-{seq:4}" },
+              "x-zeokeel-access": "read"
+            },
+            "name": {
+              "type": "string",
+              "title": "计划名称",
+              "minLength": 1,
+              "maxLength": 100,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q8HAEM8Y",
+              "x-zeokeel-access": "write"
+            },
+            "area": {
+              "type": "string",
+              "title": "巡检区域 / 对象",
+              "description": "车间、产线、设备、仓库或门店等",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0Q9KAEZ0G",
+              "x-zeokeel-access": "write"
+            },
+            "inspection_type": {
+              "type": "string",
+              "title": "巡检类型",
+              "oneOf": [
+                { "const": "quality", "title": "质量巡检" },
+                { "const": "safety", "title": "安全巡检" },
+                { "const": "equipment", "title": "设备点检" },
+                { "const": "hygiene", "title": "环境卫生" }
+              ],
+              "default": "quality",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QBS5FFSH",
+              "x-zeokeel-access": "write"
+            },
+            "frequency": {
+              "type": "string",
+              "title": "频率",
+              "oneOf": [{ "const": "daily", "title": "每天" }, { "const": "weekly", "title": "每周一" }],
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QDG2AA7Q",
+              "x-zeokeel-access": "write"
+            },
+            "inspector": {
+              "type": "string",
+              "title": "巡检员",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QEY4HZDE",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "department": {
+              "type": "string",
+              "title": "责任部门",
+              "format": "uuid",
+              "default": "$my_department",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QGQZTX4Q",
+              "x-zeokeel-type": "department",
+              "x-zeokeel-access": "write"
+            },
+            "start_date": {
+              "type": "string",
+              "title": "开始日期",
+              "format": "date",
+              "default": "$today",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QM6WPVS5",
+              "x-zeokeel-access": "write"
+            },
+            "end_date": {
+              "type": "string",
+              "title": "结束日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QNCEYDXG",
+              "x-zeokeel-access": "write"
+            },
+            "item_count": {
+              "type": "integer",
+              "title": "检查项数",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B0V5MXDAF0QRN3XTNW",
+              "x-zeokeel-rollup": { "relation": "check_items", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "task_count": {
+              "type": "integer",
+              "title": "已生成任务",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F0ZJF4RW",
+              "x-zeokeel-rollup": { "relation": "tasks", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "draft", "title": "草稿" },
+                { "const": "active", "title": "启用" },
+                { "const": "paused", "title": "暂停" },
+                { "const": "retired", "title": "停用" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F10Z6DGF",
+              "x-zeokeel-access": "read"
+            },
+            "remark": {
+              "type": "string",
+              "title": "备注",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3F1D2H4PD",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "draft",
+          "transitions": [
+            { "name": "activate", "title": "启用", "from": ["draft", "paused"], "to": "active" },
+            { "name": "pause", "title": "暂停", "from": ["active"], "to": "paused" },
+            { "name": "retire", "title": "停用", "from": ["draft", "active", "paused"], "to": "retired" }
+          ]
+        },
+        "relations": {
+          "check_items": { "object": "check_item", "field": "plan", "title": "检查项" },
+          "tasks": { "object": "inspection_task", "field": "plan", "title": "巡检任务" }
+        },
+        "history": true
+      },
+      "inspection_result": {
+        "id": "obj_01M9HRX3B12ECVPFX3FAEXC6ZX",
+        "title": "检查结果",
+        "titleField": "check_item",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["task", "check_item", "result"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "self.result != 'fail' || has(self.remark)",
+              "message": "不合格时请描述问题",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".remark"
+            }
+          ],
+          "properties": {
+            "task": {
+              "type": "string",
+              "title": "巡检任务",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FB4Y240X",
+              "x-zeokeel-ref": { "object": "inspection_task", "onDelete": "cascade" },
+              "x-zeokeel-access": "write"
+            },
+            "check_item": {
+              "type": "string",
+              "title": "检查项",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FDF4PAGV",
+              "x-zeokeel-ref": { "object": "check_item", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "result": {
+              "type": "string",
+              "title": "判定",
+              "oneOf": [
+                { "const": "pass", "title": "合格" },
+                { "const": "fail", "title": "不合格" },
+                { "const": "na", "title": "不适用" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FHAHMYBX",
+              "x-zeokeel-access": "write"
+            },
+            "measured_value": {
+              "type": "string",
+              "title": "实测值",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FME7GQ57",
+              "x-zeokeel-type": "decimal",
+              "x-zeokeel-precision": 12,
+              "x-zeokeel-scale": 3,
+              "x-zeokeel-access": "write"
+            },
+            "checked_at": {
+              "type": "string",
+              "title": "检查时间",
+              "format": "date-time",
+              "default": "$now",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FQRVGBGX",
+              "x-zeokeel-access": "write"
+            },
+            "photos": {
+              "type": "array",
+              "title": "现场照片",
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FVHSPH30",
+              "x-zeokeel-type": "multifile",
+              "x-zeokeel-file": { "accept": ["image/jpeg", "image/png"], "maxSize": "10MiB", "maxCount": 9 },
+              "x-zeokeel-access": "write"
+            },
+            "remark": {
+              "type": "string",
+              "title": "问题描述",
+              "maxLength": 1000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3FX6T261P",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "history": true
+      },
+      "inspection_task": {
+        "id": "obj_01M9HRX3B12ECVPFX3G23DKVMV",
+        "title": "巡检任务",
+        "titleField": "code",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["plan", "inspector"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.finished_at) || !has(self.started_at) || self.finished_at >= self.started_at",
+              "message": "完成时间不能早于开始时间",
+              "fieldPath": ".finished_at"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "任务编号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G4M6Q8R4",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "XJT-{yyyy}{mm}-{seq:4}", "reset": "monthly" },
+              "x-zeokeel-access": "read"
+            },
+            "plan": {
+              "type": "string",
+              "title": "巡检计划",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G7T2BQHV",
+              "x-zeokeel-ref": { "object": "inspection_plan", "onDelete": "restrict" },
+              "x-zeokeel-access": "write"
+            },
+            "inspector": {
+              "type": "string",
+              "title": "巡检员",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G93068A0",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "planned_date": {
+              "type": "string",
+              "title": "计划日期",
+              "format": "date",
+              "default": "$today",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G9BZWW9N",
+              "x-zeokeel-access": "write"
+            },
+            "started_at": {
+              "type": "string",
+              "title": "开始时间",
+              "format": "date-time",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3G9G7CCP0",
+              "x-zeokeel-access": "write"
+            },
+            "finished_at": {
+              "type": "string",
+              "title": "完成时间",
+              "format": "date-time",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GAZ1C8KS",
+              "x-zeokeel-access": "write"
+            },
+            "result_count": {
+              "type": "integer",
+              "title": "已检查项",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GER6YY9Z",
+              "x-zeokeel-rollup": { "relation": "results", "aggregate": "count" },
+              "x-zeokeel-access": "read"
+            },
+            "fail_count": {
+              "type": "integer",
+              "title": "不合格项",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GG5J3E6E",
+              "x-zeokeel-rollup": { "relation": "results", "aggregate": "count", "filter": "child.result == 'fail'" },
+              "x-zeokeel-access": "read"
+            },
+            "na_count": {
+              "type": "integer",
+              "title": "不适用项",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GGTRHR2Y",
+              "x-zeokeel-rollup": { "relation": "results", "aggregate": "count", "filter": "child.result == 'na'" },
+              "x-zeokeel-access": "read"
+            },
+            "pass_rate": {
+              "type": "number",
+              "title": "合格率",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GKA2XJMY",
+              "x-zeokeel-type": "percent",
+              "x-zeokeel-formula": "self.result_count - self.na_count > 0 ? double(self.result_count - self.na_count - self.fail_count) / double(self.result_count - self.na_count) : 1.0",
+              "x-zeokeel-access": "read"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "pending", "title": "待执行" },
+                { "const": "in_progress", "title": "执行中" },
+                { "const": "completed", "title": "已完成" },
+                { "const": "missed", "title": "已漏检" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GKJMGAT3",
+              "x-zeokeel-access": "read"
+            },
+            "summary": {
+              "type": "string",
+              "title": "巡检总结",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3GQ80Q31E",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "pending",
+          "transitions": [
+            {
+              "name": "start",
+              "title": "开始巡检",
+              "from": ["pending"],
+              "to": "in_progress",
+              "requiredFields": ["started_at"]
+            },
+            {
+              "name": "complete",
+              "title": "完成巡检",
+              "from": ["in_progress"],
+              "to": "completed",
+              "requiredFields": ["finished_at"]
+            },
+            {
+              "name": "miss",
+              "title": "标记漏检",
+              "from": ["pending", "in_progress"],
+              "to": "missed",
+              "requiredFields": ["summary"]
+            }
+          ]
+        },
+        "relations": {
+          "nonconformances": { "object": "nonconformance", "field": "task", "title": "整改单" },
+          "results": { "object": "inspection_result", "field": "task", "title": "检查结果" }
+        },
+        "history": true
+      },
+      "nonconformance": {
+        "id": "obj_01M9HRX3B12ECVPFX3H2JHKHKV",
+        "title": "整改单",
+        "titleField": "title",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "required": ["title", "severity", "description"],
+          "x-zeokeel-validations": [
+            {
+              "rule": "!has(self.due_date) || self.due_date >= today()",
+              "message": "整改期限不能早于今天",
+              "fieldPath": ".due_date",
+              "when": "create"
+            },
+            {
+              "rule": "self.severity == 'minor' || has(self.due_date)",
+              "message": "严重及以上问题请设定整改期限",
+              "reason": "FieldValueRequired",
+              "fieldPath": ".due_date"
+            }
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "title": "整改单号",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H4AGZRS3",
+              "x-zeokeel-type": "autonumber",
+              "x-zeokeel-autonumber": { "format": "NC-{yyyy}-{seq:4}", "reset": "yearly" },
+              "x-zeokeel-access": "read"
+            },
+            "title": {
+              "type": "string",
+              "title": "问题",
+              "minLength": 1,
+              "maxLength": 200,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H4R1EW61",
+              "x-zeokeel-access": "write"
+            },
+            "task": {
+              "type": "string",
+              "title": "来源巡检任务",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3H8NVC3SP",
+              "x-zeokeel-ref": { "object": "inspection_task", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "source_result": {
+              "type": "string",
+              "title": "来源检查结果",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HBYYQX6M",
+              "x-zeokeel-ref": { "object": "inspection_result", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "check_item": {
+              "type": "string",
+              "title": "检查项",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HD7MKS9V",
+              "x-zeokeel-ref": { "object": "check_item", "onDelete": "setNull" },
+              "x-zeokeel-access": "write"
+            },
+            "severity": {
+              "type": "string",
+              "title": "严重程度",
+              "oneOf": [
+                { "const": "minor", "title": "一般" },
+                { "const": "major", "title": "严重" },
+                { "const": "critical", "title": "重大" }
+              ],
+              "default": "minor",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HEGW2ES4",
+              "x-zeokeel-access": "write"
+            },
+            "description": {
+              "type": "string",
+              "title": "问题描述",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HJ06WKCA",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "rectifier": {
+              "type": "string",
+              "title": "整改人",
+              "format": "uuid",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HK7KA34D",
+              "x-zeokeel-type": "user",
+              "x-zeokeel-access": "write"
+            },
+            "due_date": {
+              "type": "string",
+              "title": "整改期限",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HMNNY5PH",
+              "x-zeokeel-access": "write"
+            },
+            "root_cause": {
+              "type": "string",
+              "title": "原因分析",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HPXHRS2D",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "corrective_action": {
+              "type": "string",
+              "title": "整改措施",
+              "maxLength": 2000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HTMYG28R",
+              "x-zeokeel-type": "longtext",
+              "x-zeokeel-access": "write"
+            },
+            "rectified_on": {
+              "type": "string",
+              "title": "整改完成日期",
+              "format": "date",
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HWXT1HBP",
+              "x-zeokeel-access": "write"
+            },
+            "evidence": {
+              "type": "array",
+              "title": "整改照片",
+              "items": { "type": "string", "format": "uuid" },
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3HZ89ECEK",
+              "x-zeokeel-type": "multifile",
+              "x-zeokeel-file": {
+                "accept": ["image/jpeg", "image/png", "application/pdf"],
+                "maxSize": "10MiB",
+                "maxCount": 9
+              },
+              "x-zeokeel-access": "write"
+            },
+            "days_late": {
+              "type": "integer",
+              "title": "逾期天数",
+              "description": "整改完成日期晚于期限的天数，提前或按期为 0",
+              "readOnly": true,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J0XSKCVB",
+              "x-zeokeel-formula": "has(self.rectified_on) && has(self.due_date) && self.rectified_on > self.due_date ? daysBetween(self.due_date, self.rectified_on) : 0",
+              "x-zeokeel-access": "read"
+            },
+            "review_note": {
+              "type": "string",
+              "title": "复核意见",
+              "maxLength": 1000,
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J13P4TRD",
+              "x-zeokeel-access": "write"
+            },
+            "status": {
+              "type": "string",
+              "title": "状态",
+              "oneOf": [
+                { "const": "open", "title": "待整改" },
+                { "const": "rectifying", "title": "整改中" },
+                { "const": "pending_review", "title": "待复核" },
+                { "const": "closed", "title": "已关闭" }
+              ],
+              "x-zeokeel-id": "fld_01M9HRX3B12ECVPFX3J3MZWRGB",
+              "x-zeokeel-access": "read"
+            }
+          }
+        },
+        "stateMachine": {
+          "field": "status",
+          "initial": "open",
+          "transitions": [
+            {
+              "name": "dispatch",
+              "title": "指派整改",
+              "from": ["open"],
+              "to": "rectifying",
+              "requiredFields": ["rectifier", "due_date"]
+            },
+            {
+              "name": "submit_review",
+              "title": "提交复核",
+              "from": ["rectifying"],
+              "to": "pending_review",
+              "requiredFields": ["root_cause", "corrective_action", "rectified_on"]
+            },
+            {
+              "name": "send_back",
+              "title": "退回整改",
+              "from": ["pending_review"],
+              "to": "rectifying",
+              "requiredFields": ["review_note"]
+            },
+            { "name": "close", "title": "复核关闭", "from": ["pending_review"], "to": "closed" }
+          ]
+        },
+        "history": true
+      }
+    },
+    "objectIds": {
+      "obj_01M9HRX3B0V5MXDAF0P9G3M7R9": "check_item",
+      "obj_01M9HRX3B0V5MXDAF0Q66ZXWTH": "inspection_plan",
+      "obj_01M9HRX3B12ECVPFX3FAEXC6ZX": "inspection_result",
+      "obj_01M9HRX3B12ECVPFX3G23DKVMV": "inspection_task",
+      "obj_01M9HRX3B12ECVPFX3H2JHKHKV": "nonconformance"
+    },
+    "navigation": {
+      "items": [
+        {
+          "title": "巡检",
+          "icon": "safety",
+          "children": [
+            { "view": "inspection_task_calendar" },
+            { "view": "inspection_task_table" },
+            { "view": "inspection_result_table" }
+          ]
+        },
+        {
+          "title": "整改",
+          "icon": "tool",
+          "children": [{ "view": "nonconformance_board" }, { "view": "nonconformance_table" }]
+        },
+        {
+          "title": "计划与标准",
+          "icon": "profile",
+          "children": [{ "view": "inspection_plan_table" }, { "view": "check_item_table" }]
+        },
+        {
+          "title": "统计",
+          "icon": "bar-chart",
+          "children": [{ "view": "quality_stats" }, { "view": "nonconformance_stats" }]
+        },
+        { "title": "我的审批", "icon": "audit", "builtin": "my_approvals" },
+        { "title": "通知", "icon": "bell", "builtin": "notifications" }
+      ]
+    },
+    "views": {
+      "check_item_table": {
+        "id": "viw_01M9HRX3B12ECVPFX3K9HEX0M8",
+        "title": "检查项",
+        "spec": {
+          "object": "check_item",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "plan" },
+              { "field": "seq" },
+              { "field": "name" },
+              { "field": "standard" },
+              { "field": "method" },
+              { "field": "lower_limit" },
+              { "field": "upper_limit" },
+              { "field": "unit" },
+              { "field": "key_item" },
+              { "field": "fail_count" }
+            ],
+            "quickFilters": ["plan", "key_item"]
+          },
+          "sort": [{ "field": "seq", "dir": "asc" }]
+        }
+      },
+      "inspection_plan_detail": {
+        "id": "viw_01M9HRX3B12ECVPFX3KCSDB8D6",
+        "title": "巡检计划详情",
+        "spec": {
+          "object": "inspection_plan",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "计划",
+                "fields": [
+                  "code",
+                  "name",
+                  "area",
+                  "inspection_type",
+                  "frequency",
+                  "inspector",
+                  "department",
+                  "start_date",
+                  "end_date",
+                  "status"
+                ]
+              },
+              { "type": "related", "title": "检查项", "relation": "check_items" },
+              { "type": "related", "title": "巡检任务", "relation": "tasks" },
+              { "type": "history" }
+            ]
+          },
+          "actions": ["activate", "pause", "retire"]
+        }
+      },
+      "inspection_plan_table": {
+        "id": "viw_01M9HRX3B12ECVPFX3KG5HE80T",
+        "title": "巡检计划",
+        "spec": {
+          "object": "inspection_plan",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "name" },
+              { "field": "area" },
+              { "field": "inspection_type" },
+              { "field": "frequency" },
+              { "field": "inspector" },
+              { "field": "item_count" },
+              { "field": "task_count" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "frequency", "inspection_type"]
+          },
+          "sort": [{ "field": "code", "dir": "asc" }],
+          "actions": ["activate", "pause", "retire"]
+        }
+      },
+      "inspection_result_table": {
+        "id": "viw_01M9HRX3B12ECVPFX3KH99V41K",
+        "title": "检查结果",
+        "spec": {
+          "object": "inspection_result",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "task" },
+              { "field": "check_item" },
+              { "field": "result" },
+              { "field": "measured_value" },
+              { "field": "checked_at" },
+              { "field": "remark" }
+            ],
+            "quickFilters": ["result", "check_item"]
+          },
+          "sort": [{ "field": "checked_at", "dir": "desc" }]
+        }
+      },
+      "inspection_task_calendar": {
+        "id": "viw_01M9HRX3B12ECVPFX3KKTY7YWA",
+        "title": "巡检日历",
+        "spec": {
+          "object": "inspection_task",
+          "type": "calendar",
+          "calendar": { "startField": "planned_date", "titleField": "code" }
+        }
+      },
+      "inspection_task_detail": {
+        "id": "viw_01M9HRX3B12ECVPFX3KN9TJ1HJ",
+        "title": "巡检任务详情",
+        "spec": {
+          "object": "inspection_task",
+          "type": "detail",
+          "detail": {
+            "sections": [
+              {
+                "type": "fields",
+                "title": "任务",
+                "fields": [
+                  "code",
+                  "plan",
+                  "inspector",
+                  "planned_date",
+                  "started_at",
+                  "finished_at",
+                  "status",
+                  "result_count",
+                  "fail_count",
+                  "pass_rate",
+                  "summary"
+                ]
+              },
+              { "type": "related", "title": "检查结果", "relation": "results" },
+              { "type": "related", "title": "整改单", "relation": "nonconformances" },
+              { "type": "history" }
+            ]
+          },
+          "actions": ["start", "complete", "miss"]
+        }
+      },
+      "inspection_task_table": {
+        "id": "viw_01M9HRX3B12ECVPFX3KNC1EQXV",
+        "title": "巡检任务",
+        "spec": {
+          "object": "inspection_task",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "plan" },
+              { "field": "inspector" },
+              { "field": "planned_date" },
+              { "field": "result_count" },
+              { "field": "fail_count" },
+              { "field": "pass_rate" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "inspector", "plan"]
+          },
+          "sort": [{ "field": "planned_date", "dir": "desc" }],
+          "actions": ["start", "complete", "miss"]
+        }
+      },
+      "nonconformance_board": {
+        "id": "viw_01M9HRX3B12ECVPFX3KNNFXPSY",
+        "title": "整改看板",
+        "spec": {
+          "object": "nonconformance",
+          "type": "kanban",
+          "kanban": { "groupBy": "status", "card": ["title", "severity", "rectifier", "due_date"] },
+          "sort": [{ "field": "due_date", "dir": "asc" }],
+          "actions": ["dispatch", "submit_review", "send_back", "close"]
+        }
+      },
+      "nonconformance_stats": {
+        "id": "viw_01M9HRX3B12ECVPFX3KPDXECSP",
+        "title": "整改统计",
+        "spec": {
+          "object": "nonconformance",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "未关闭整改单",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "ne", "value": "closed" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "各状态整改单",
+                "aggregate": { "groupBy": ["status"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "pie",
+                "title": "严重程度",
+                "aggregate": { "groupBy": ["severity"], "metrics": [{ "as": "n", "fn": "count" }] }
+              },
+              {
+                "type": "table",
+                "title": "整改人待办",
+                "aggregate": {
+                  "filter": { "field": "status", "op": "in", "value": ["open", "rectifying"] },
+                  "groupBy": ["rectifier"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每月新增问题",
+                "aggregate": {
+                  "groupBy": [{ "field": "created_at", "trunc": "month" }],
+                  "metrics": [{ "as": "n", "fn": "count" }],
+                  "sort": [{ "dir": "asc", "field": "created_at" }]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "nonconformance_table": {
+        "id": "viw_01M9HRX3B12ECVPFX3KQBS2YEY",
+        "title": "整改单",
+        "spec": {
+          "object": "nonconformance",
+          "type": "table",
+          "table": {
+            "columns": [
+              { "field": "code" },
+              { "field": "title" },
+              { "field": "severity" },
+              { "field": "check_item" },
+              { "field": "rectifier" },
+              { "field": "due_date" },
+              { "field": "rectified_on" },
+              { "field": "days_late" },
+              { "field": "status" }
+            ],
+            "quickFilters": ["status", "severity", "rectifier"]
+          },
+          "sort": [{ "field": "created_at", "dir": "desc" }],
+          "actions": ["dispatch", "submit_review", "send_back", "close"]
+        }
+      },
+      "quality_stats": {
+        "id": "viw_01M9HRX3B12ECVPFX3KR1XAZK5",
+        "title": "巡检合格率",
+        "spec": {
+          "object": "inspection_result",
+          "type": "dashboard",
+          "dashboard": {
+            "widgets": [
+              {
+                "type": "metric",
+                "title": "本月检查项次",
+                "aggregate": {
+                  "filter": { "field": "checked_at", "op": "relative_date", "value": "this_month" },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "metric",
+                "title": "本月不合格项次",
+                "aggregate": {
+                  "filter": {
+                    "and": [
+                      { "field": "result", "op": "eq", "value": "fail" },
+                      { "field": "checked_at", "op": "relative_date", "value": "this_month" }
+                    ]
+                  },
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "pie",
+                "title": "判定分布（本月）",
+                "aggregate": {
+                  "filter": { "field": "checked_at", "op": "relative_date", "value": "this_month" },
+                  "groupBy": ["result"],
+                  "metrics": [{ "as": "n", "fn": "count" }]
+                }
+              },
+              {
+                "type": "line",
+                "title": "每周合格 / 不合格趋势",
+                "aggregate": {
+                  "filter": { "field": "result", "op": "in", "value": ["pass", "fail"] },
+                  "groupBy": [{ "field": "checked_at", "trunc": "week" }, "result"],
+                  "metrics": [{ "as": "n", "fn": "count" }],
+                  "sort": [{ "dir": "asc", "field": "checked_at" }]
+                }
+              },
+              {
+                "type": "bar",
+                "title": "不合格最多的检查项",
+                "aggregate": {
+                  "filter": { "field": "result", "op": "eq", "value": "fail" },
+                  "groupBy": ["check_item"],
+                  "limit": 10,
+                  "metrics": [{ "as": "n", "fn": "count" }],
+                  "sort": [{ "dir": "desc", "field": "n" }]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "forms": {
+      "check_item_default": {
+        "id": "frm_01M9HRX3B12ECVPFX3JZ9HPK1C",
+        "title": "检查项表单",
+        "spec": {
+          "object": "check_item",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/plan" },
+                  { "type": "Control", "scope": "#/properties/seq" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/key_item" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/standard" },
+              { "type": "Control", "scope": "#/properties/method" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/lower_limit" },
+                  { "type": "Control", "scope": "#/properties/upper_limit" },
+                  { "type": "Control", "scope": "#/properties/unit" }
+                ],
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": {
+                    "scope": "#/properties/method",
+                    "schema": { "const": "measure" },
+                    "failWhenUndefined": true
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "inspection_plan_default": {
+        "id": "frm_01M9HRX3B12ECVPFX3K0AQEVB4",
+        "title": "巡检计划表单",
+        "spec": {
+          "object": "inspection_plan",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/name" },
+                  { "type": "Control", "scope": "#/properties/inspection_type" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/area" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/frequency" },
+                  { "type": "Control", "scope": "#/properties/inspector" },
+                  { "type": "Control", "scope": "#/properties/department" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/start_date" },
+                  { "type": "Control", "scope": "#/properties/end_date" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/remark" }
+            ]
+          }
+        }
+      },
+      "inspection_result_default": {
+        "id": "frm_01M9HRX3B12ECVPFX3K12TZ8A7",
+        "title": "检查结果表单",
+        "spec": {
+          "object": "inspection_result",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/task" },
+                  { "type": "Control", "scope": "#/properties/check_item" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/result" },
+                  { "type": "Control", "scope": "#/properties/measured_value" },
+                  { "type": "Control", "scope": "#/properties/checked_at" }
+                ]
+              },
+              {
+                "type": "Control",
+                "scope": "#/properties/remark",
+                "rule": {
+                  "effect": "SHOW",
+                  "condition": {
+                    "scope": "#/properties/result",
+                    "schema": { "const": "fail" },
+                    "failWhenUndefined": true
+                  }
+                }
+              },
+              { "type": "Control", "scope": "#/properties/photos" }
+            ]
+          }
+        }
+      },
+      "inspection_task_default": {
+        "id": "frm_01M9HRX3B12ECVPFX3K4K6GCKX",
+        "title": "巡检任务表单",
+        "spec": {
+          "object": "inspection_task",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/plan" },
+                  { "type": "Control", "scope": "#/properties/inspector" },
+                  { "type": "Control", "scope": "#/properties/planned_date" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/started_at" },
+                  { "type": "Control", "scope": "#/properties/finished_at" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/summary" }
+            ]
+          }
+        }
+      },
+      "nonconformance_default": {
+        "id": "frm_01M9HRX3B12ECVPFX3K6074K4N",
+        "title": "整改单表单",
+        "spec": {
+          "object": "nonconformance",
+          "purpose": ["create", "edit"],
+          "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/title" },
+                  { "type": "Control", "scope": "#/properties/severity" }
+                ]
+              },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/task" },
+                  { "type": "Control", "scope": "#/properties/check_item" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/description" },
+              {
+                "type": "HorizontalLayout",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/rectifier" },
+                  { "type": "Control", "scope": "#/properties/due_date" }
+                ]
+              },
+              {
+                "type": "Group",
+                "label": "整改",
+                "elements": [
+                  { "type": "Control", "scope": "#/properties/root_cause" },
+                  { "type": "Control", "scope": "#/properties/corrective_action" },
+                  { "type": "Control", "scope": "#/properties/rectified_on" },
+                  { "type": "Control", "scope": "#/properties/evidence" }
+                ]
+              },
+              { "type": "Control", "scope": "#/properties/review_note" }
+            ]
+          }
+        }
+      }
+    },
+    "savedViews": [],
+    "app": {
+      "key": "inspection",
+      "title": "质量巡检与整改",
+      "description": "按巡检计划自动生成每日 / 每周巡检任务，巡检员逐项填写检查结果；不合格项自动生成整改单，整改人整改后提交复核，质量主管审批关闭",
+      "icon": "safety",
+      "branding": {
+        "title": "质量巡检与整改",
+        "primaryColor": "#3358D4",
+        "navLayout": "sidebar",
+        "home": "auto",
+        "density": "comfortable"
+      },
+      "env": "prod",
+      "launched": true
+    }
+  }
+}

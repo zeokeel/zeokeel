@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: milestone_table
+  title: 里程碑
+spec:
+  object: milestone
+  type: table
+  table:
+    columns: [name, project, due_date, reached_date, task_count, done_count, progress, status]
+    quickFilters: [project, status]
+  sort:
+    - {field: due_date, dir: asc}
+  actions: [complete, reopen]

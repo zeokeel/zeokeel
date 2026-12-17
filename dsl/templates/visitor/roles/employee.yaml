@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: employee
+  title: 员工
+  titles:
+    en-US: Employee
+  description: 全体员工：登记访客档案，为自己的访客预约；只能看到自己预约或来访自己的记录与签到；签到前可修改或取消
+spec:
+  permissions:
+    - objects: [visitor]
+      actions: [read, create]
+      fields:
+        deny: [id_number, blacklist_reason]
+        readOnly: [blacklisted]
+    - objects: [visit]
+      actions: [read, create, history]
+      rows:
+        - scope: owner
+        - scope: field
+          field: host
+    - objects: [visit]
+      actions: [update, cancel, confirm]
+      rows:
+        - scope: owner
+        - scope: field
+          field: host
+      when: "self.status in ['booked', 'confirmed']"
+    - objects: [check_in]
+      actions: [read]
+      rows:
+        - scope: created_by_me

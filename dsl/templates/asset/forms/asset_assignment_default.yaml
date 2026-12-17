@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: asset_assignment_default
+  title: 领用单表单
+spec:
+  object: asset_assignment
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/asset"}
+      - {type: Control, scope: "#/properties/reason"}
+      - {type: Control, scope: "#/properties/expected_return"}
+      - type: Group
+        label: 归还
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('asset_admin')"
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/returned_on"}
+              - {type: Control, scope: "#/properties/return_condition"}

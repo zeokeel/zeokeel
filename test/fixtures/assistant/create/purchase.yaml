@@ -1,0 +1,13 @@
+name: create_purchase
+template: purchase
+request: 采购申请管理：申请含多条明细，按金额分级审批，批准后生成采购订单，到货验收后订单完成，逾期到货要提醒。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: supplier}
+    - {type: resource, kind: Object, name: purchase_request}
+    - {type: resource, kind: Object, name: request_line}
+    - {type: resource, kind: Object, name: purchase_order}
+    - {type: resource, kind: Object, name: goods_receipt}
+    - {type: approval, object: purchase_request}
+    - {type: complete_app}

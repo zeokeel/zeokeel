@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: it_manager
+  title: IT 主管
+  titles:
+    en-US: IT Manager
+  description: IT 主管：管理服务类别与全部工单，分派与改派、处理超时工单，导出与统计；管理知识库
+spec:
+  permissions:
+    - objects: [ticket]
+      actions: [read, create, update, history, export, dispatch, start, resolve, reopen]
+      fields:
+        readOnly: [satisfaction, feedback]
+    - objects: [ticket_activity, service_category, kb_article]
+      actions: [read, create, update, delete, restore, history, export]

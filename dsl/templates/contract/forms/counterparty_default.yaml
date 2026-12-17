@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: counterparty_default
+  title: 相对方表单
+spec:
+  object: counterparty
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/type"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/credit_code"}
+          - {type: Control, scope: "#/properties/legal_rep"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/contact_name"}
+          - {type: Control, scope: "#/properties/phone"}
+      - {type: Control, scope: "#/properties/address"}
+      - {type: Control, scope: "#/properties/bank_account"}

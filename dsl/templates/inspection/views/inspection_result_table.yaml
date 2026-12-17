@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: inspection_result_table
+  title: 检查结果
+spec:
+  object: inspection_result
+  type: table
+  table:
+    columns: [task, check_item, result, measured_value, checked_at, remark]
+    quickFilters: [result, check_item]
+  sort:
+    - {field: checked_at, dir: desc}

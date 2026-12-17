@@ -1,0 +1,66 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: timesheet
+  title: 工时记录
+  titles:
+    en-US: Timesheet
+  description: 成员在某天为某个任务投入的工时，汇总到任务与项目的实际工时
+spec:
+  titleField: description
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [task, project, work_date, hours]
+    properties:
+      task:
+        type: string
+        format: uuid
+        title: 任务
+        x-zeokeel-ref:
+          object: task
+          onDelete: restrict
+      project:
+        type: string
+        format: uuid
+        title: 项目
+        x-zeokeel-ref:
+          object: project
+          onDelete: restrict
+      member:
+        type: string
+        format: uuid
+        title: 填报人
+        x-zeokeel-type: user
+        default: $me
+      work_date:
+        type: string
+        format: date
+        title: 工作日期
+        default: $today
+      hours:
+        type: string
+        title: 工时（小时）
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 5
+        x-zeokeel-scale: 1
+      overtime:
+        type: boolean
+        title: 加班
+        description: 单日工时超过 8 小时
+        readOnly: true
+        x-zeokeel-formula: "self.hours > 8.0"
+      description:
+        type: string
+        title: 工作内容
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "self.hours > 0.0 && self.hours <= 24.0"
+        message: 工时应大于 0 且不超过 24 小时
+        fieldPath: .hours
+      - rule: "self.work_date <= today()"
+        message: 不能填报未来日期的工时
+        fieldPath: .work_date
+  indexes:
+    - fields: [project, work_date]
+    - fields: [member, work_date]

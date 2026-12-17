@@ -1,0 +1,651 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CalendarView": {
+      "properties": {
+        "startField": {
+          "type": "string"
+        },
+        "endField": {
+          "type": "string"
+        },
+        "titleField": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "startField"
+      ]
+    },
+    "DashboardView": {
+      "properties": {
+        "widgets": {
+          "items": {
+            "$ref": "#/$defs/Widget"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "widgets"
+      ]
+    },
+    "DetailSection": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "fields",
+            "related",
+            "history",
+            "files",
+            "approvals",
+            "comments"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "fields": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "relation": {
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "DetailView": {
+      "properties": {
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/DetailSection"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sections"
+      ]
+    },
+    "FilterNode": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "eq",
+            "ne",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "between",
+            "in",
+            "nin",
+            "contains",
+            "starts_with",
+            "is_null",
+            "has_any",
+            "has_all",
+            "subordinate_of",
+            "in_department",
+            "relative_date"
+          ]
+        },
+        "value": true,
+        "and": {
+          "items": {
+            "$ref": "#/$defs/FilterNode"
+          },
+          "type": "array"
+        },
+        "or": {
+          "items": {
+            "$ref": "#/$defs/FilterNode"
+          },
+          "type": "array"
+        },
+        "not": {
+          "$ref": "#/$defs/FilterNode"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "GanttView": {
+      "properties": {
+        "startField": {
+          "type": "string"
+        },
+        "endField": {
+          "type": "string"
+        },
+        "titleField": {
+          "type": "string"
+        },
+        "progressField": {
+          "type": "string",
+          "description": "percent（0–1）或 integer（0–100）"
+        },
+        "dependsOnField": {
+          "type": "string",
+          "description": "前置任务：本对象的 multiref 字段"
+        },
+        "parentField": {
+          "type": "string",
+          "description": "上级任务：本对象的 ref 字段"
+        },
+        "groupBy": {
+          "type": "string"
+        },
+        "scale": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "startField",
+        "endField"
+      ]
+    },
+    "GroupBy": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "trunc": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "quarter",
+                "year"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "field"
+          ]
+        }
+      ]
+    },
+    "KanbanView": {
+      "properties": {
+        "groupBy": {
+          "type": "string",
+          "description": "必须是 enum 字段"
+        },
+        "card": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "groupBy"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Metric": {
+      "properties": {
+        "fn": {
+          "type": "string",
+          "enum": [
+            "count",
+            "count_distinct",
+            "sum",
+            "avg",
+            "min",
+            "max"
+          ]
+        },
+        "field": {
+          "type": "string"
+        },
+        "as": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "fn",
+        "as"
+      ]
+    },
+    "PivotTotals": {
+      "properties": {
+        "rows": {
+          "type": "boolean"
+        },
+        "columns": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PivotView": {
+      "properties": {
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/GroupBy"
+          },
+          "type": "array",
+          "maxItems": 2,
+          "minItems": 1
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/GroupBy"
+          },
+          "type": "array",
+          "maxItems": 1
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/Metric"
+          },
+          "type": "array",
+          "maxItems": 4,
+          "minItems": 1
+        },
+        "totals": {
+          "$ref": "#/$defs/PivotTotals"
+        },
+        "maxColumns": {
+          "type": "integer",
+          "maximum": 50,
+          "minimum": 1,
+          "description": "列分组最多显示的列数，默认 20"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rows",
+        "metrics"
+      ]
+    },
+    "SortItem": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "dir": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "field"
+      ]
+    },
+    "TableView": {
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/ViewColumn"
+          },
+          "type": "array"
+        },
+        "pageSize": {
+          "type": "integer",
+          "maximum": 200,
+          "minimum": 1,
+          "description": "默认 50"
+        },
+        "quickFilters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "TreeView": {
+      "properties": {
+        "parentField": {
+          "type": "string",
+          "description": "本对象的 ref 字段（上级）"
+        },
+        "titleField": {
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 8
+        },
+        "expandDepth": {
+          "type": "integer",
+          "maximum": 3,
+          "minimum": 0
+        },
+        "orderBy": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "parentField"
+      ]
+    },
+    "ViewColumn": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "field"
+          ]
+        }
+      ]
+    },
+    "ViewSpec": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "table",
+            "kanban",
+            "calendar",
+            "dashboard",
+            "detail",
+            "pivot",
+            "gantt",
+            "tree"
+          ]
+        },
+        "table": {
+          "$ref": "#/$defs/TableView"
+        },
+        "kanban": {
+          "$ref": "#/$defs/KanbanView"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarView"
+        },
+        "dashboard": {
+          "$ref": "#/$defs/DashboardView"
+        },
+        "detail": {
+          "$ref": "#/$defs/DetailView"
+        },
+        "pivot": {
+          "$ref": "#/$defs/PivotView",
+          "description": "透视表（ADR-088）"
+        },
+        "gantt": {
+          "$ref": "#/$defs/GanttView",
+          "description": "甘特图（ADR-088）"
+        },
+        "tree": {
+          "$ref": "#/$defs/TreeView",
+          "description": "树形列表（ADR-088）"
+        },
+        "filter": {
+          "$ref": "#/$defs/FilterNode",
+          "description": "结构同 query 能力的 filter（第 7.2.1 节）"
+        },
+        "sort": {
+          "items": {
+            "$ref": "#/$defs/SortItem"
+          },
+          "type": "array",
+          "maxItems": 3
+        },
+        "actions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "视图上显示的流转和动作按钮"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "type"
+      ]
+    },
+    "Widget": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "metric",
+            "bar",
+            "line",
+            "pie",
+            "table",
+            "pivot"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string",
+          "description": "统计的对象，默认为视图的 object"
+        },
+        "aggregate": {
+          "type": "object",
+          "description": "同 aggregate 能力参数（第 7.4 节）"
+        },
+        "pivot": {
+          "$ref": "#/$defs/PivotView",
+          "description": "type 为 pivot 时的交叉表配置"
+        },
+        "sources": {
+          "additionalProperties": {
+            "$ref": "#/$defs/WidgetSource"
+          },
+          "type": "object",
+          "description": "多来源：别名 → {object, aggregate}，至多 4 个"
+        },
+        "join": {
+          "type": "string",
+          "description": "多来源按此分组字段对齐"
+        },
+        "computed": {
+          "items": {
+            "$ref": "#/$defs/WidgetComputed"
+          },
+          "type": "array",
+          "maxItems": 8
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type",
+        "title"
+      ]
+    },
+    "WidgetComputed": {
+      "properties": {
+        "as": {
+          "type": "string",
+          "maxLength": 63,
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "expr": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "number",
+            "percent",
+            "money"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "as",
+        "title",
+        "expr"
+      ]
+    },
+    "WidgetSource": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "aggregate": {
+          "type": "object",
+          "description": "同 aggregate 能力参数（第 7.4 节）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "aggregate"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "View"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/ViewSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "View（paas.example.com DSL）"
+}

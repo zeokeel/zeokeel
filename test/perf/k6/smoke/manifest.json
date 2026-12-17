@@ -1,0 +1,12 @@
+{
+  "baseUrl": "http://127.0.0.1:18080",
+  "origin": "http://perf.test",
+  "users": ["perfu00001", "perfu00002", "perfu00003"],
+  "password": "Perf-pass-2026",
+  "object": "item",
+  "apps": [
+    {"key": "perf01", "object": "item", "sampleIds": ["a1", "a2"], "mcpToken": "t1", "rows": 10},
+    {"key": "perf02", "object": "item", "sampleIds": ["b1"], "mcpToken": "t2", "rows": 10}
+  ],
+  "generatedAt": "2026-12-11T00:00:00Z"
+}

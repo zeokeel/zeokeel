@@ -1,0 +1,24 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stock_out_default
+  title: 出库单表单
+spec:
+  object: stock_out
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/warehouse"}
+          - {type: Control, scope: "#/properties/purpose"}
+          - {type: Control, scope: "#/properties/out_date"}
+      - {type: Control, scope: "#/properties/department"}
+      - {type: Control, scope: "#/properties/reason"}
+      - {type: Control, scope: "#/properties/lines"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/line_count"}
+          - {type: Control, scope: "#/properties/total_qty"}
+          - {type: Control, scope: "#/properties/total_amount"}

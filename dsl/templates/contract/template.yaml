@@ -1,0 +1,20 @@
+name: contract
+title: 合同管理
+summary: 合同起草审批、签署归档、收付款与履约跟踪、到期提醒
+description: |
+  适合需要统一管理销售、采购、服务、租赁等合同的企业。
+  包含相对方、合同、收付款计划与履约记录四个对象；收付款计划汇总为合同的已收付金额、未收付金额与收付进度。
+  流程：合同提交后依次经法务审查、财务审核，金额 50 万元及以上再经分管领导审批；审批通过后上传签署版生效；财务确认收付款后通知承办人；每周提醒 30 天内到期的合同，每个工作日提醒逾期未收付的款项；提前终止需审批。
+  调整方式：修改「合同审批」中分管领导的金额线；在合同类型中增删选项。
+  金额阈值（模板默认值，可在流程中修改）：合同金额 ≥ 50 万元加分管领导审批（「合同审批」的步骤条件）。
+category: finance
+industries: [general, manufacturing, services, retail, construction]
+tags: [合同, 审批, 回款, 到期提醒, 履约]
+icon: file-protect
+color: '#1A7F4B'
+complexity: advanced
+screenshots:
+  - {file: ledger.png, caption: 合同台账, page: views/contract_table}
+  - {file: detail.png, caption: 合同详情与收付款计划, page: objects/contract/:first}
+  - {file: dashboard.png, caption: 合同金额与回款统计, page: views/contract_stats}
+samples: true

@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    },
+    "WorkflowDocument": {
+      "properties": {
+        "dsl": {
+          "type": "string",
+          "enum": [
+            "1.0.0",
+            "1.0.1",
+            "1.1.0"
+          ]
+        },
+        "namespace": {
+          "type": "string",
+          "description": "必须等于应用 key"
+        },
+        "name": {
+          "type": "string",
+          "description": "必须等于 metadata.name 中的 _ 替换为 - 后的结果"
+        },
+        "version": {
+          "type": "string",
+          "description": "语义化版本号"
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "object"
+        },
+        "metadata": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "dsl",
+        "namespace",
+        "name",
+        "version"
+      ]
+    },
+    "WorkflowEval": {
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": [
+            "cel"
+          ],
+          "description": "必须写明 cel"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "strict"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "language"
+      ]
+    },
+    "WorkflowSpec": {
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/WorkflowDocument"
+        },
+        "evaluate": {
+          "$ref": "#/$defs/WorkflowEval"
+        },
+        "schedule": {
+          "type": "object"
+        },
+        "input": {
+          "type": "object"
+        },
+        "output": {
+          "type": "object"
+        },
+        "use": {
+          "type": "object"
+        },
+        "timeout": true,
+        "do": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object",
+      "required": [
+        "document",
+        "do"
+      ]
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Workflow"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/WorkflowSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Workflow（paas.example.com DSL）"
+}

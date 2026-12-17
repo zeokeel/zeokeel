@@ -1,0 +1,133 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stock_out
+  title: 出库单
+  titles:
+    en-US: Stock Out
+  description: 一次出库（领用、销售、报废、盘亏）。提交后由部门负责人审批（金额 1 万元以上另经仓库主管），仓管员确认出库时同一事务内扣减库存余额（库存不足时不能确认）并锁定
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [warehouse, purpose, out_date]
+    properties:
+      code:
+        type: string
+        title: 出库单号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: CK-{yyyy}{mm}-{seq:5}
+          reset: monthly
+      warehouse:
+        type: string
+        format: uuid
+        title: 仓库
+        x-zeokeel-ref:
+          object: warehouse
+          onDelete: restrict
+      purpose:
+        type: string
+        title: 出库类型
+        oneOf:
+          - {const: requisition, title: 领用出库}
+          - {const: sale, title: 销售出库}
+          - {const: scrap, title: 报废出库}
+          - {const: adjust, title: 盘亏调整}
+      department:
+        type: string
+        format: uuid
+        title: 领用部门
+        x-zeokeel-type: department
+      out_date:
+        type: string
+        format: date
+        title: 出库日期
+        default: $today
+      reason:
+        type: string
+        title: 用途说明
+        maxLength: 500
+      line_count:
+        type: integer
+        title: 明细条数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: count
+      total_qty:
+        type: integer
+        title: 出库总数量
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: quantity
+      total_amount:
+        type: string
+        title: 出库金额
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-rollup:
+          relation: lines
+          aggregate: sum
+          field: amount
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: confirmed, title: 已出库}
+          - {const: cancelled, title: 已取消}
+          - {const: reversed, title: 已冲销}
+    x-zeokeel-validations:
+      - rule: "self.purpose != 'requisition' || (has(self.reason) && size(self.reason) > 0)"
+        message: 领用出库请填写用途说明
+        reason: FieldValueRequired
+        fieldPath: .reason
+  relations:
+    lines:
+      object: stock_out_line
+      field: stock_out
+      title: 出库明细
+      composition: true
+      maxItems: 200
+      editableWhen: "self.status == 'draft'"
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        guard: "self.line_count > 0"
+        guardMessage: 至少需要一条出库明细
+        approval:
+          name: stock_out_approval
+      - name: confirm
+        title: 确认出库
+        from: [approved]
+        to: confirmed
+        roles: [warehouse_keeper, manager]
+      - name: cancel
+        title: 取消
+        from: [draft, approved]
+        to: cancelled
+      - name: reverse
+        title: 冲销出库
+        from: [confirmed]
+        to: reversed
+        roles: [manager]
+  indexes:
+    - fields: [status, out_date]
+  mcp:
+    descriptions:
+      submit: 提交出库申请进入审批；需要至少一条出库明细
+      confirm: 仓管员确认出库；确认时扣减库存余额，库存不足时失败
+      reverse: 冲销已确认的出库单，把数量退回库存余额

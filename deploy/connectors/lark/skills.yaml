@@ -1,0 +1,23 @@
+# 平台选用的飞书官方技能（第 23.5.3.2 节，ADR-419）。官方原文由构建脚本按 sources.lock 原样下载到包内 skills/<dir>/，平台不改；
+# 这里只写选用哪些（与分类表覆盖的业务域一致）和给员工看的中文名。load_skill 时平台附加说明 platform-overlay.md 拼在官方正文之前。
+# 未选用：lark-shared（安装与登录，由附加说明覆盖）、lark-apps、lark-event、lark-markdown、lark-note、lark-openapi-explorer、
+#        lark-sheets、lark-skill-maker、lark-whiteboard（不在分类表覆盖的业务域，或是开发者用途）。
+source: https://github.com/larksuite/cli/tree/v1.0.101/skills
+license: MIT
+skills:
+  - {name: im, dir: lark-im, title: 飞书消息}
+  - {name: mail, dir: lark-mail, title: 飞书邮件}
+  - {name: calendar, dir: lark-calendar, title: 飞书日历}
+  - {name: approval, dir: lark-approval, title: 飞书审批}
+  - {name: doc, dir: lark-doc, title: 飞书文档}
+  - {name: drive, dir: lark-drive, title: 飞书云盘}
+  - {name: wiki, dir: lark-wiki, title: 飞书知识库}
+  - {name: task, dir: lark-task, title: 飞书任务}
+  - {name: contact, dir: lark-contact, title: 飞书通讯录}
+  - {name: meeting, dir: lark-meeting, title: 飞书会议与妙记}
+  - {name: base, dir: lark-base, title: 飞书多维表格}
+  - {name: slides, dir: lark-slides, title: 飞书幻灯片}
+  - {name: okr, dir: lark-okr, title: 飞书 OKR}
+  - {name: attendance, dir: lark-attendance, title: 飞书考勤}
+  - {name: standup, dir: lark-workflow-standup-report, title: 今日日程与待办摘要}
+  - {name: meeting-summary, dir: lark-workflow-meeting-summary, title: 会议纪要整理}

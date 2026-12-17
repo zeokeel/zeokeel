@@ -1,0 +1,71 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stocktake_line
+  title: 盘点明细
+  titles:
+    en-US: Stocktake Line
+  description: 盘点中的一件资产：是否找到、实际位置与状况；与账面位置不符、未找到或损坏时自动标记为差异
+spec:
+  titleField: result
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [stocktake, asset]
+    properties:
+      stocktake:
+        type: string
+        format: uuid
+        title: 盘点单
+        x-zeokeel-ref:
+          object: stocktake
+          onDelete: cascade
+      asset:
+        type: string
+        format: uuid
+        title: 资产
+        x-zeokeel-ref:
+          object: asset
+          onDelete: restrict
+      book_location:
+        type: string
+        title: 账面位置
+        maxLength: 200
+      found:
+        type: boolean
+        title: 已找到
+        default: true
+      actual_location:
+        type: string
+        title: 实际位置
+        maxLength: 200
+      condition:
+        type: string
+        title: 实物状况
+        default: good
+        oneOf:
+          - {const: good, title: 完好}
+          - {const: damaged, title: 损坏}
+      result:
+        type: string
+        title: 盘点结果
+        readOnly: true
+        x-zeokeel-formula: "has(self.found) && !self.found ? '盘亏' : (has(self.condition) && self.condition == 'damaged' ? '损坏' : (has(self.book_location) && has(self.actual_location) && self.book_location != self.actual_location ? '位置不符' : '相符'))"
+      has_diff:
+        type: boolean
+        title: 有差异
+        readOnly: true
+        x-zeokeel-formula: "(has(self.found) && !self.found) || (has(self.condition) && self.condition == 'damaged') || (has(self.book_location) && has(self.actual_location) && self.book_location != self.actual_location)"
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "!has(self.found) || self.found || !has(self.actual_location)"
+        message: 未找到的资产不应填写实际位置
+        fieldPath: .actual_location
+  indexes:
+    - fields: [stocktake, asset]
+      unique: true
+  capabilities:
+    disabled: [aggregate]          # 差异统计已由盘点单的汇总字段提供；同时使 core 层工具数不超过 30

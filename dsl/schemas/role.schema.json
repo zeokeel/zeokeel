@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "FieldAccess": {
+      "properties": {
+        "deny": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "readOnly": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Permission": {
+      "properties": {
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "对象名列表，或 \"*\""
+        },
+        "actions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "read create update delete restore assign export history share、流转名、对象级动作名，或 \"*\""
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/RowScope"
+          },
+          "type": "array",
+          "description": "数据范围，多项之间为或；省略表示 [{scope: all}]"
+        },
+        "fields": {
+          "$ref": "#/$defs/FieldAccess"
+        },
+        "when": {
+          "type": "string",
+          "description": "动作级 CEL 条件（内存中求值）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "objects",
+        "actions"
+      ]
+    },
+    "RoleMembers": {
+      "properties": {
+        "departments": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "RoleSpec": {
+      "properties": {
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/Permission"
+          },
+          "type": "array"
+        },
+        "appActions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "可执行的应用级 Action 名，或 \"*\""
+        },
+        "members": {
+          "$ref": "#/$defs/RoleMembers",
+          "description": "默认成员（导入应用时使用）"
+        },
+        "scopedByDepartment": {
+          "type": "boolean",
+          "description": "按部门授予：绑定成员时须选择部门，数据范围按绑定的部门计算"
+        },
+        "default": {
+          "type": "boolean",
+          "description": "新成员通常给这个角色（界面默认选中，不自动授予）；至多一个角色"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "RowScope": {
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": [
+            "all",
+            "owner",
+            "subordinates",
+            "department",
+            "created_by_me",
+            "field",
+            "departmentField",
+            "company"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "description": "scope: field 时的 user / multiuser 字段名；scope: departmentField 时的 department 字段名"
+        },
+        "filter": {
+          "type": "string",
+          "description": "CEL 可翻译子集（第 8.6 节）"
+        },
+        "includeChildren": {
+          "type": "boolean",
+          "description": "scope: departmentField 时是否含下级部门"
+        },
+        "includeSubsidiaries": {
+          "type": "boolean",
+          "description": "scope: company 时是否含下属公司，默认 true"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Role"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/RoleSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Role（paas.example.com DSL）"
+}

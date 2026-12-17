@@ -1,0 +1,116 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: seal_request
+  title: 用印申请
+  titles:
+    en-US: Seal Request
+  description: 加盖公章、合同章等印章的申请。合同章与法人章需要经理、法务与印章管理员会签
+spec:
+  titleField: document_name
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [document_name, code, counterparty]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [seal_type, document_name, copies, use_date]
+    properties:
+      code:
+        type: string
+        title: 申请编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: SEAL-{yyyy}-{seq:5}
+          reset: yearly
+      seal_type:
+        type: string
+        title: 印章类型
+        oneOf:
+          - {const: company, title: 公章}
+          - {const: contract, title: 合同专用章}
+          - {const: finance, title: 财务专用章}
+          - {const: legal_rep, title: 法人章}
+      document_name:
+        type: string
+        title: 文件名称
+        minLength: 1
+        maxLength: 200
+      counterparty:
+        type: string
+        title: 对方单位
+        maxLength: 200
+      copies:
+        type: integer
+        title: 份数
+        minimum: 1
+        maximum: 100
+        default: 1
+      use_date:
+        type: string
+        format: date
+        title: 用印日期
+      take_out:
+        type: boolean
+        title: 印章外带
+        default: false
+      return_date:
+        type: string
+        format: date
+        title: 预计归还日期
+      document:
+        type: string
+        format: uuid
+        title: 用印文件
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document]
+          maxSize: 20MiB
+      purpose:
+        type: string
+        title: 用印事由
+        maxLength: 1000
+        x-zeokeel-type: longtext
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准}
+          - {const: used, title: 已用印}
+          - {const: returned, title: 已归还}
+          - {const: cancelled, title: 已取消}
+    x-zeokeel-validations:
+      - rule: "!has(self.take_out) || !self.take_out || (has(self.return_date) && self.return_date >= self.use_date)"
+        message: 印章外带必须填写不早于用印日期的预计归还日期
+        reason: FieldValueRequired
+        fieldPath: .return_date
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        requiredFields: [document]
+        approval:
+          name: seal_approval
+      - name: cancel
+        title: 取消
+        from: [draft]
+        to: cancelled
+      - name: stamp
+        title: 确认用印
+        from: [approved]
+        to: used
+        roles: [seal_admin]
+      - name: return_seal
+        title: 确认归还
+        from: [used]
+        to: returned
+        guard: "has(self.take_out) && self.take_out"
+        guardMessage: 印章未外带，无需归还
+        roles: [seal_admin]
+  indexes:
+    - fields: [status, use_date]

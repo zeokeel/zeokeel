@@ -1,0 +1,87 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: check_in
+  title: 签到记录
+  titles:
+    en-US: Check-in
+  description: 前台登记的一次到访签到：访客证号、签到与签离时间、停留时长。登记后预约自动转为已到访并通知被访人，签离后预约转为已离开
+spec:
+  titleField: badge_no
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [visit, badge_no]
+    properties:
+      visit:
+        type: string
+        format: uuid
+        title: 预约
+        x-zeokeel-ref:
+          object: visit
+          onDelete: restrict
+      badge_no:
+        type: string
+        title: 访客证号
+        minLength: 1
+        maxLength: 20
+      gate:
+        type: string
+        title: 入口
+        default: main
+        oneOf:
+          - {const: main, title: 正门}
+          - {const: east, title: 东门}
+          - {const: garage, title: 地库}
+      id_checked:
+        type: boolean
+        title: 已核验证件
+        default: false
+      checkin_at:
+        type: string
+        format: date-time
+        title: 签到时间
+        default: $now
+      checkout_at:
+        type: string
+        format: date-time
+        title: 签离时间
+      stay_minutes:
+        type: integer
+        title: 停留时长（分钟）
+        readOnly: true
+        x-zeokeel-formula: "has(self.checkin_at) && has(self.checkout_at) ? (self.checkout_at - self.checkin_at).getMinutes() : 0"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: in, title: 在访}
+          - {const: out, title: 已签离}
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "!has(self.checkout_at) || !has(self.checkin_at) || self.checkout_at >= self.checkin_at"
+        message: 签离时间不能早于签到时间
+        fieldPath: .checkout_at
+      - rule: "!has(self.checkin_at) || self.checkin_at <= now + duration('10m')"
+        message: 签到时间不能晚于当前时间
+        fieldPath: .checkin_at
+  stateMachine:
+    field: status
+    initial: in
+    transitions:
+      - name: sign_out
+        title: 签离
+        from: [in]
+        to: out
+        requiredFields: [checkout_at]
+        roles: [reception, security]
+  indexes:
+    - fields: [checkin_at]
+    - fields: [visit]
+  mcp:
+    descriptions:
+      create: 前台登记访客签到；需要预约 visit 与访客证号 badge_no
+      sign_out: 签离；需要签离时间 checkout_at

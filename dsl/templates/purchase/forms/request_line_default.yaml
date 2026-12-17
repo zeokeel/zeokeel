@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: request_line_default
+  title: 申请明细表单
+spec:
+  object: request_line
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/request"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/item_name"}
+          - {type: Control, scope: "#/properties/spec_model"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/quantity"}
+          - {type: Control, scope: "#/properties/unit"}
+          - {type: Control, scope: "#/properties/unit_price"}
+          - {type: Control, scope: "#/properties/subtotal"}
+      - {type: Control, scope: "#/properties/remark"}

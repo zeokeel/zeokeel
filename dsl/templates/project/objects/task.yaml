@@ -1,0 +1,188 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: task
+  title: 任务
+  titles:
+    en-US: Task
+  description: 项目中的一项工作。状态：待开始 → 进行中 → 待验收 → 已完成（可退回、可取消）；实际工时由工时记录汇总
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, project]
+    properties:
+      code:
+        type: string
+        title: 任务编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: T-{seq:6}
+      title:
+        type: string
+        title: 任务名称
+        minLength: 1
+        maxLength: 200
+      project:
+        type: string
+        format: uuid
+        title: 所属项目
+        x-zeokeel-ref:
+          object: project
+          onDelete: cascade
+      milestone:
+        type: string
+        format: uuid
+        title: 里程碑
+        x-zeokeel-ref:
+          object: milestone
+          onDelete: setNull
+      assignee:
+        type: string
+        format: uuid
+        title: 负责人
+        x-zeokeel-type: user
+      priority:
+        type: string
+        title: 优先级
+        default: medium
+        oneOf:
+          - {const: urgent, title: 紧急}
+          - {const: high, title: 高}
+          - {const: medium, title: 中}
+          - {const: low, title: 低}
+      start_date:
+        type: string
+        format: date
+        title: 开始日期
+      due_date:
+        type: string
+        format: date
+        title: 截止日期
+      estimate_hours:
+        type: string
+        title: 预估工时
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 8
+        x-zeokeel-scale: 1
+      actual_hours:
+        type: string
+        title: 实际工时
+        readOnly: true
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 8
+        x-zeokeel-scale: 1
+        x-zeokeel-rollup:
+          relation: timesheets
+          aggregate: sum
+          field: hours
+      hours_variance:
+        type: string
+        title: 工时偏差
+        description: 实际工时 − 预估工时
+        readOnly: true
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 8
+        x-zeokeel-scale: 1
+        x-zeokeel-formula: "(has(self.actual_hours) ? self.actual_hours : 0.0) - (has(self.estimate_hours) ? self.estimate_hours : 0.0)"
+      overdue_days:
+        type: integer
+        title: 逾期天数
+        readOnly: true
+        x-zeokeel-formula: "has(self.due_date) && self.due_date < today() && (!has(self.status) || !(self.status in ['done', 'cancelled'])) ? daysBetween(self.due_date, today()) : 0"
+      progress:
+        type: number
+        title: 完成进度
+        description: 按状态估算：进行中 50%，待验收 90%，已完成 100%
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "has(self.status) ? (self.status == 'done' ? 1.0 : (self.status == 'review' ? 0.9 : (self.status == 'in_progress' ? 0.5 : 0.0))) : 0.0"
+      predecessors:
+        type: array
+        title: 前置任务
+        description: 这些任务完成后才能开始本任务（甘特图中显示依赖线）
+        maxItems: 10
+        x-zeokeel-type: multiref
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-ref:
+          object: task
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: todo, title: 待开始}
+          - {const: in_progress, title: 进行中}
+          - {const: review, title: 待验收}
+          - {const: done, title: 已完成}
+          - {const: cancelled, title: 已取消}
+      description:
+        type: string
+        title: 任务描述
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      deliverables:
+        type: array
+        title: 交付物
+        maxItems: 20
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          maxSize: 50MiB
+          maxCount: 20
+    x-zeokeel-validations:
+      - rule: "!has(self.start_date) || !has(self.due_date) || self.due_date >= self.start_date"
+        message: 截止日期不能早于开始日期
+        fieldPath: .due_date
+      - rule: "!has(self.estimate_hours) || (self.estimate_hours >= 0.0 && self.estimate_hours <= 2000.0)"
+        message: 预估工时应在 0–2000 小时之间
+        fieldPath: .estimate_hours
+  relations:
+    timesheets:
+      object: timesheet
+      field: task
+      title: 工时记录
+    issues:
+      object: issue
+      field: task
+      title: 问题
+  stateMachine:
+    field: status
+    initial: todo
+    transitions:
+      - name: begin
+        title: 开始
+        from: [todo]
+        to: in_progress
+        requiredFields: [assignee]
+      - name: submit
+        title: 提交验收
+        from: [in_progress]
+        to: review
+      - name: accept
+        title: 验收通过
+        from: [review]
+        to: done
+      - name: rework
+        title: 退回修改
+        from: [review]
+        to: in_progress
+      - name: cancel
+        title: 取消
+        from: [todo, in_progress]
+        to: cancelled
+  indexes:
+    - fields: [project, status]
+    - fields: [assignee, due_date]
+  mcp:
+    descriptions:
+      create: 新建任务；project 为项目 ID，assignee 为负责人
+      submit: 负责人完成任务后提交验收
+      accept: 项目经理验收通过，任务完成并计入项目完成率

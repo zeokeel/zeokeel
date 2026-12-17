@@ -1,0 +1,94 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: expense_line
+  title: 费用明细
+  titles:
+    en-US: Expense Line
+  description: 报销单中的一条费用：类别、发生日期、金额与发票（税率按类别默认带出，金额不能超过类别单笔限额）；随报销单一起保存，金额汇总到报销单
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [claim, category, occurred_on, amount, summary]
+    properties:
+      claim:
+        type: string
+        format: uuid
+        title: 报销单
+        x-zeokeel-ref:
+          object: expense_claim
+          onDelete: cascade
+      category:
+        type: string
+        format: uuid
+        title: 费用类别
+        x-zeokeel-ref:
+          object: expense_category
+          onDelete: restrict
+      summary:
+        type: string
+        title: 费用摘要
+        minLength: 1
+        maxLength: 200
+      occurred_on:
+        type: string
+        format: date
+        title: 发生日期
+      amount:
+        type: string
+        title: 金额（含税）
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      tax_rate:
+        type: number
+        title: 税率
+        minimum: 0
+        maximum: 0.2
+        default: 0
+        x-zeokeel-type: percent
+        x-zeokeel-lookup: {ref: category, field: default_tax_rate}
+      tax_amount:
+        type: string
+        title: 可抵扣税额
+        description: 金额 ÷ (1 + 税率) × 税率
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.tax_rate) ? self.amount / (1.0 + self.tax_rate) * self.tax_rate : 0.0"
+      invoice_no:
+        type: string
+        title: 发票号码
+        maxLength: 32
+      invoices:
+        type: array
+        title: 发票与凭证
+        maxItems: 10
+        x-zeokeel-type: multifile
+        items:
+          type: string
+          format: uuid
+        x-zeokeel-file:
+          accept: [application/pdf, image/jpeg, image/png, application/ofd]
+          maxSize: 10MiB
+          maxCount: 10
+      city:
+        type: string
+        title: 发生城市
+        maxLength: 50
+    x-zeokeel-validations:
+      - rule: "self.amount > 0.0"
+        message: 金额必须大于 0
+        fieldPath: .amount
+      - rule: "!has(ref.category.single_limit) || self.amount <= ref.category.single_limit"
+        message: 金额超过该费用类别的单笔限额
+        messageExpression: "'超过「' + ref.category.name + '」单笔限额 ' + string(ref.category.single_limit) + ' 元'"
+        fieldPath: .amount
+      - rule: "self.occurred_on <= now"
+        message: 发生日期不能晚于今天
+        fieldPath: .occurred_on
+  indexes:
+    - fields: [claim, occurred_on]

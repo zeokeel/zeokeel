@@ -1,0 +1,21 @@
+# 费用预算示例（本部门各费用类别的年度预算）
+- {_id: "bud1", year: "$year", category: "@cat_travel", amount: "120000.00"}
+- {_id: "bud2", year: "$year", category: "@cat_transport", amount: "20000.00"}
+- {_id: "bud3", year: "$year", category: "@cat_meal", amount: "15000.00"}
+- {_id: "bud4", year: "$year", category: "@cat_entertain", amount: "50000.00"}
+- {_id: "bud5", year: "$year", category: "@cat_office", amount: "30000.00"}
+- {_id: "bud6", year: "$year", category: "@cat_training", amount: "40000.00"}
+- {_id: "bud7", year: "$year", category: "@cat_comm", amount: "12000.00"}
+- {_id: "bud8", year: "$year", category: "@cat_postage", amount: "5000.00"}
+- {_id: "bud9", year: "$year", category: "@cat_meeting", amount: "25000.00"}
+- {_id: "bud10", year: "$year", category: "@cat_other", amount: "10000.00"}
+- {_id: "bud11", year: "$year+1", category: "@cat_travel", amount: "132000.00"}
+- {_id: "bud12", year: "$year+1", category: "@cat_transport", amount: "22000.00"}
+- {_id: "bud13", year: "$year+1", category: "@cat_meal", amount: "16500.00"}
+- {_id: "bud14", year: "$year+1", category: "@cat_entertain", amount: "55000.00"}
+- {_id: "bud15", year: "$year+1", category: "@cat_office", amount: "33000.00"}
+- {_id: "bud16", year: "$year+1", category: "@cat_training", amount: "44000.00"}
+- {_id: "bud17", year: "$year+1", category: "@cat_comm", amount: "13200.00"}
+- {_id: "bud18", year: "$year+1", category: "@cat_postage", amount: "5500.00"}
+- {_id: "bud19", year: "$year+1", category: "@cat_meeting", amount: "27500.00"}
+- {_id: "bud20", year: "$year+1", category: "@cat_other", amount: "11000.00"}

@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: quality_manager
+  title: 质量主管
+  titles:
+    en-US: Quality Manager
+  description: 质量主管：维护巡检计划与检查项，查看全部巡检任务与结果，指派整改并复核关闭整改单
+spec:
+  permissions:
+    - objects: [inspection_plan, check_item, inspection_task, inspection_result, nonconformance]
+      actions: [read, create, update, history, export]
+    - objects: [inspection_plan]
+      actions: [activate, pause, retire]
+    - objects: [check_item]
+      actions: [delete]
+    - objects: [inspection_task]
+      actions: [start, complete, miss]
+    - objects: [nonconformance]
+      actions: [dispatch, send_back, close]
+    - objects: [inspection_plan, inspection_task]
+      actions: [delete]
+      when: "self.status in ['draft', 'pending']"

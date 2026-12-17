@@ -1,0 +1,28 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: candidate_detail
+  title: 候选人详情
+spec:
+  object: candidate
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, requisition, phone, email, source, referrer, education, years_of_experience, current_company, expected_salary, stage]
+      - type: related
+        title: 面试记录
+        relation: interviews
+      - type: related
+        title: Offer
+        relation: offers
+      - type: fields
+        title: 入职
+        fields: [onboard_date, onboarding_total, onboarding_done, onboarding_progress]
+      - type: related
+        title: 入职任务
+        relation: onboarding_tasks
+      - type: files
+      - type: history
+  actions: [screen, invite, make_offer, hire, reject, withdraw]

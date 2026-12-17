@@ -1,0 +1,53 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: issue_asset
+  title: 发放后领用资产
+  description: 领用单发放后，把资产领用给申请人（资产转为在用），并通知申请人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: asset
+    name: issue-asset
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: asset/asset_assignment
+          data:
+            transition: issue
+  do:
+    - loadAsset:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.get
+          args:
+            id: ${ event.data.record.asset }
+        export:
+          as: '${ {"asset": output} }'
+    - checkOut:
+        if: ${ context.asset.status == "idle" }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.check_out
+          args:
+            id: ${ context.asset.id }
+            row_version: ${ context.asset.row_version }
+            custodian: ${ event.data.record.owner_id }
+            comment: ${ "领用单 " + event.data.record.code }
+    - notifyOwner:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.owner_id] }
+            title: ${ "资产已发放：" + context.asset.code + " " + context.asset.name }
+            body: 请妥善保管，离职或调岗时请办理归还
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: asset
+              id: ${ context.asset.id }

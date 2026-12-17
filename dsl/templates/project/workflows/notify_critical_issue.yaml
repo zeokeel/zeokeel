@@ -1,0 +1,47 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_critical_issue
+  title: 严重问题通知
+  description: 提出严重程度为“严重”的问题时，通知所属项目的项目经理
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: project
+    name: notify-critical-issue
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: project/issue
+  do:
+    - route:
+        switch:
+          - critical:
+              when: ${ event.data.record.severity == "critical" }
+              then: loadProject
+          - other:
+              then: end
+    - loadProject:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: project.project.get
+          args:
+            id: ${ event.data.record.project }
+        export:
+          as: '${ {"p": output} }'
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [context.p.manager] }
+            title: ${ "【严重问题】" + context.p.name + "：" + event.data.record.title }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: issue
+              id: ${ event.data.record.id }

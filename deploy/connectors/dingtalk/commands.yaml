@@ -1,0 +1,204 @@
+# 钉钉 dws 命令分类表（第 23.3.2.2、23.4.2 节；平台人工维护，ADR-401）。
+# 规则按顺序匹配，取第一条命中的；表里没有的命令按对外处理（定案 D3）。联调时用 `dws schema` 核对（R3、R8）。
+# 钉钉在非交互环境里写命令不带 --yes 会直接失败（confirmation_required）：对内写由 connector_run 追加 confirm_flag，
+# 对外命令由闸门在员工确认后追加。
+
+# ---- 平台统一管理 ----
+- {match: [auth], kind: blocked, reason: 钉钉的登录授权由平台统一管理，请让员工在「连接器」页授权}
+- {match: [profile], kind: blocked, reason: 钉钉账号切换由平台统一管理}
+- {match: [upgrade], kind: blocked, reason: 连接器程序由管理员统一升级}
+- {match: [skill], kind: blocked, reason: 平台不使用钉钉自带的技能说明}
+- {match: [dev], kind: blocked, reason: 开发者命令不对助理开放}
+- {match: [event], kind: blocked, reason: 事件订阅不对助理开放}
+- {match: [schema], kind: read, title: 查看命令参数}
+
+# ---- 通讯录 contact：管理员级命令一律屏蔽（第 23.4.1 节）----
+- {match: [contact, org, apply-approve], kind: blocked, reason: 审批入企申请属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, org, apply-reject], kind: blocked, reason: 审批入企申请属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, org, apply-block], kind: blocked, reason: 拉黑成员属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, org, apply-remove], kind: blocked, reason: 移除成员属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, org, create], kind: blocked, reason: 创建组织属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, org, invite-switch], kind: blocked, reason: 邀请开关属于钉钉管理员设置，个人助理不能执行}
+- {match: [contact, account, create], kind: blocked, reason: 创建账号属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, exclusive-account], kind: blocked, reason: 专属账号的启用和停用属于钉钉管理员操作，个人助理不能执行}
+- {match: [contact, user, invite], kind: outbound, title: 邀请同事加入组织}
+- {match: [contact, user, search], kind: read, title: 查同事}
+- {match: [contact, user, get], kind: read, title: 查看同事信息}
+- {match: [contact, user, get-self], kind: read, title: 查看我的信息}
+- {match: [contact, user, search-mobile], kind: read, title: 按手机号查同事}
+- {match: [contact, dept, search], kind: read, title: 查部门}
+- {match: [contact, dept, list-members], kind: read, title: 查看部门成员}
+- {match: [contact, org, apply-list], kind: blocked, reason: 入企申请属于钉钉管理员信息，个人助理不能查看}
+- {match: [contact, org, invite-info], kind: read, title: 查看邀请信息}
+- {match: [contact, org, invite-list], kind: read, title: 查看邀请记录}
+
+# ---- 第一版不开放（第 23.4.2 节）----
+- {match: [aitable, chart, share], kind: blocked, reason: AI 表格的公开分享暂未开放给助理}
+
+# ---- 通用 OpenAPI ----
+- {match: [api], kind: outbound, title: 直接调用钉钉开放接口}
+
+# ---- 消息 chat ----
+- {match: [chat, message, list], kind: read, title: 查看聊天记录}
+- {match: [chat, message, list-all], kind: read, title: 查看聊天记录}
+- {match: [chat, message, list-by-sender], kind: read, title: 按发送人查看消息}
+- {match: [chat, message, list-focused], kind: read, title: 查看重要消息}
+- {match: [chat, message, list-mentions], kind: read, title: 查看@我的消息}
+- {match: [chat, message, list-unread-conversations], kind: read, title: 查看未读会话}
+- {match: [chat, message, search], kind: read, title: 搜索消息}
+- {match: [chat, search], kind: read, title: 搜索会话}
+- {match: [chat, search-common], kind: read, title: 搜索共同群}
+- {match: [chat, conversation-info], kind: read, title: 查看会话信息}
+- {match: [chat, group, members], kind: read, title: 查看群成员}
+- {match: [chat, bot, search], kind: read, title: 查找机器人}
+- {match: [chat, thread, list], kind: read, title: 查看话题}
+- {match: [chat, thread, list-replies], kind: read, title: 查看话题回复}
+- {match: [chat, +chat-messages], kind: read, title: 查看聊天记录}
+- {match: [chat, +search-msg], kind: read, title: 搜索消息}
+- {match: [chat, +at-me], kind: read, title: 查看@我的消息}
+- {match: [chat, +conversation-list], kind: read, title: 查看会话列表}
+- {match: [chat, emotion, favorite], kind: self_write, title: 收藏表情, confirm_flag: --yes}
+- {match: [chat, conversation-file, upload], kind: self_write, title: 上传文件, confirm_flag: --yes}
+- {match: [chat, +conversation-mark-read], kind: self_write, title: 标记已读, confirm_flag: --yes}
+- match: [chat, message, send]
+  kind: outbound
+  title: 发消息
+  target: {flags: [--to, --user, --group, --conversation-id], resolve: dws_dry_run}
+  content: {flags: [--content, --markdown, --text, --file]}
+  confirm_flag: --yes
+- {match: [chat, message, send-by-bot], kind: outbound, title: 用机器人发消息, confirm_flag: --yes}
+- {match: [chat, message, send-by-webhook], kind: outbound, title: 用群机器人发消息, confirm_flag: --yes}
+- {match: [chat, message, recall-by-bot], kind: outbound, title: 撤回机器人消息, confirm_flag: --yes}
+- {match: [chat, emotion, send], kind: outbound, title: 发表情, confirm_flag: --yes}
+- {match: [chat, thread, send], kind: outbound, title: 在话题里发消息, confirm_flag: --yes}
+- {match: [chat, thread, reply], kind: outbound, title: 回复话题, confirm_flag: --yes}
+- {match: [chat, thread, forward], kind: outbound, title: 转发话题, confirm_flag: --yes}
+- {match: [chat, thread, recall-message], kind: outbound, title: 撤回话题消息, confirm_flag: --yes}
+- {match: [chat, group], kind: outbound, title: 管理群（建群、拉人、改名）, confirm_flag: --yes}
+- match: [chat, +dm]
+  kind: outbound
+  title: 发私聊消息
+  target: {flags: [--to], resolve: dws_dry_run}
+  content: {flags: [--content, --markdown, --file]}
+  confirm_flag: --yes
+- match: [chat, +send-to-group]
+  kind: outbound
+  title: 发群消息
+  target: {flags: [--group], resolve: dws_dry_run}
+  content: {flags: [--content, --markdown, --file]}
+  confirm_flag: --yes
+- match: [chat, +messages-send]
+  kind: outbound
+  title: 发消息
+  target: {flags: [--user-query, --chat-query, --group, --groups, --users], resolve: dws_dry_run}
+  content: {flags: [--content, --markdown, --file]}
+  identity_flag: --as
+  confirm_flag: --yes
+- {match: [chat, +messages-reply], kind: outbound, title: 回复消息, confirm_flag: --yes}
+
+# ---- DING ----
+- {match: [ding, message, send], kind: outbound, title: 发 DING, confirm_flag: --yes}
+- {match: [ding, message, recall], kind: outbound, title: 撤回 DING, confirm_flag: --yes}
+
+# ---- 日历 calendar ----
+- {match: [calendar, event, list], kind: read, title: 查看日程}
+- {match: [calendar, event, get], kind: read, title: 查看日程详情}
+- {match: [calendar, event, suggest], kind: read, title: 推荐会议时间}
+- {match: [calendar, busy, search], kind: read, title: 查看空闲时间}
+- {match: [calendar, attendee, list], kind: read, title: 查看参会人}
+- {match: [calendar, room, search], kind: read, title: 找会议室}
+- {match: [calendar, room, list-groups], kind: read, title: 查看会议室分组}
+- {match: [calendar, event, delete], kind: self_write, title: 删除我的日程, confirm_flag: --yes}
+- {match: [calendar, room, add], kind: self_write, title: 预订会议室, confirm_flag: --yes}
+- {match: [calendar, room, delete], kind: self_write, title: 取消会议室, confirm_flag: --yes}
+- {match: [calendar, event, create], when_flags: [--participants, --participant, --attendees], kind: outbound, title: 创建日程并邀请参会人, confirm_flag: --yes}
+- {match: [calendar, event, create], kind: self_write, title: 创建我的日程, confirm_flag: --yes}
+- {match: [calendar, event, update], kind: outbound, title: 修改日程, confirm_flag: --yes}
+- {match: [calendar, attendee, add], kind: outbound, title: 邀请参会人, confirm_flag: --yes}
+- {match: [calendar, attendee, delete], kind: outbound, title: 移除参会人, confirm_flag: --yes}
+
+# ---- 审批 oa ----
+- {match: [oa, approval, list-forms], kind: read, title: 查看审批模板}
+- {match: [oa, approval, list-initiated], kind: read, title: 查看我发起的审批}
+- {match: [oa, approval, list-pending], kind: read, title: 查看待我审批}
+- {match: [oa, approval, detail], kind: read, title: 查看审批单}
+- {match: [oa, approval, records], kind: read, title: 查看审批记录}
+- {match: [oa, approval, tasks], kind: read, title: 查看审批任务}
+- {match: [oa, approval, form-schema], kind: read, title: 查看审批表单}
+- {match: [oa, approval, forecast-process], kind: read, title: 预览审批流程}
+- {match: [oa, approval, create-instance], kind: outbound, title: 发起审批, confirm_flag: --yes}
+- {match: [oa, approval, approve], kind: outbound, title: 同意审批, confirm_flag: --yes}
+- {match: [oa, approval, reject], kind: outbound, title: 拒绝审批, confirm_flag: --yes}
+- {match: [oa, approval, revoke], kind: outbound, title: 撤回审批, confirm_flag: --yes}
+
+# ---- 日志 report ----
+# 命令名按 dws 1.0.72 的 schema 核对（r7pack，ADR-420）
+- {match: [report, inbox, list], kind: read, title: 查看收到的日志}
+- {match: [report, +inbox-list], kind: read, title: 查看收到的日志}
+- {match: [report, outbox, list], kind: read, title: 查看我发的日志}
+- {match: [report, +outbox-list], kind: read, title: 查看我发的日志}
+- {match: [report, +report-latest], kind: read, title: 查看最近的日志}
+- {match: [report, entry, get], kind: read, title: 查看日志详情}
+- {match: [report, entry, stats], kind: read, title: 查看日志统计}
+- {match: [report, template], kind: read, title: 查看日志模板}
+- {match: [report, +template-search], kind: read, title: 查找日志模板}
+- {match: [report, scheduled, list], kind: read, title: 查看定时日志}
+- {match: [report, +scheduled-list], kind: read, title: 查看定时日志}
+- {match: [report, +scheduled-cancel], kind: self_write, title: 取消定时日志, confirm_flag: --yes}
+- {match: [report, scheduled, cancel], kind: self_write, title: 取消定时日志, confirm_flag: --yes}
+- {match: [report, entry, submit], kind: outbound, title: 提交日志, confirm_flag: --yes}
+
+# ---- 待办 todo ----
+- {match: [todo, task, list], kind: read, title: 查看待办}
+- {match: [todo, task, get], kind: read, title: 查看待办详情}
+- {match: [todo, task, done], kind: self_write, title: 完成待办, confirm_flag: --yes}
+- {match: [todo, task, delete], kind: self_write, title: 删除待办, confirm_flag: --yes}
+- {match: [todo, task, create], when_flags: [--executors], kind: outbound, title: 给别人派待办, confirm_flag: --yes}
+- {match: [todo, task, update], when_flags: [--executors], kind: outbound, title: 给别人派待办, confirm_flag: --yes}
+- {match: [todo, task, create], kind: self_write, title: 新建我的待办, confirm_flag: --yes}
+- {match: [todo, task, update], kind: self_write, title: 修改我的待办, confirm_flag: --yes}
+
+# ---- 文档 doc ----
+- {match: [doc, read], kind: read, title: 读文档}
+- {match: [doc, list], kind: read, title: 查看文档}
+- {match: [doc, search], kind: read, title: 搜索文档}
+- {match: [doc, info], kind: read, title: 查看文档信息}
+- {match: [doc, block, list], kind: read, title: 读文档内容}
+- {match: [doc, comment, list], kind: read, title: 查看评论}
+- {match: [doc, download], kind: read, title: 下载文档}
+- {match: [doc, comment], kind: outbound, title: 发表评论, confirm_flag: --yes}
+- {match: [doc, create], kind: self_write, title: 新建文档, confirm_flag: --yes}
+- {match: [doc, update], kind: self_write, title: 编辑文档, confirm_flag: --yes}
+- {match: [doc, block], kind: self_write, title: 编辑文档内容, confirm_flag: --yes}
+- {match: [doc, copy], kind: self_write, title: 复制文档, confirm_flag: --yes}
+- {match: [doc, move], kind: self_write, title: 移动文档, confirm_flag: --yes}
+- {match: [doc, rename], kind: self_write, title: 重命名文档, confirm_flag: --yes}
+- {match: [doc, folder, create], kind: self_write, title: 新建文件夹, confirm_flag: --yes}
+- {match: [doc, upload], kind: self_write, title: 上传文档, confirm_flag: --yes}
+
+# ---- 钉盘 drive ----
+- {match: [drive, list], kind: read, title: 查看钉盘}
+- {match: [drive, info], kind: read, title: 查看文件信息}
+- {match: [drive, download], kind: read, title: 下载钉盘文件}
+- {match: [drive, quota], kind: read, title: 查看钉盘空间}
+- {match: [drive, export, get], kind: read, title: 查看导出结果}
+- {match: [drive, task, get], kind: read, title: 查看任务进度}
+- {match: [drive, mkdir], kind: self_write, title: 新建文件夹, confirm_flag: --yes}
+- {match: [drive, upload-info], kind: self_write, title: 上传到钉盘, confirm_flag: --yes}
+- {match: [drive, commit], kind: self_write, title: 上传到钉盘, confirm_flag: --yes}
+- {match: [drive, export], kind: self_write, title: 导出文件, confirm_flag: --yes}
+
+# ---- 听记 minutes、考勤 attendance（只读为主）----
+- {match: [minutes, get], kind: read, title: 查看听记}
+- {match: [minutes, list], kind: read, title: 查看听记}
+- {match: [attendance], kind: read, title: 查看考勤}
+
+# ---- 邮箱 mail ----
+- {match: [mail, +triage], kind: read, title: 查看收件箱}
+- {match: [mail, message, search], kind: read, title: 搜索邮件}
+- {match: [mail, message, get], kind: read, title: 读邮件}
+- {match: [mail, message, list], kind: read, title: 查看邮件}
+- {match: [mail, message, send], kind: outbound, title: 发邮件, confirm_flag: --yes}
+- {match: [mail, message, reply], kind: outbound, title: 回复邮件, confirm_flag: --yes}
+- {match: [mail, message, reply-all], kind: outbound, title: 回复全部, confirm_flag: --yes}
+- {match: [mail, message, forward], kind: outbound, title: 转发邮件, confirm_flag: --yes}

@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: leave_request_table
+  title: 请假记录
+spec:
+  object: leave_request
+  type: table
+  table:
+    columns: [code, owner_id, leave_type, start_date, end_date, workdays, days, status, created_at]
+    quickFilters: [status, leave_type, owner_id]
+  sort:
+    - {field: start_date, dir: desc}
+  actions: [submit, cancel, revoke]

@@ -1,0 +1,10 @@
+name: leave
+template: oa
+request: 做一个请假系统
+answers:
+  - {questionId: q1, choices: [两级]}
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: leave_request}
+    - {type: complete_app}

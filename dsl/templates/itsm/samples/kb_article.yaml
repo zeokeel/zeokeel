@@ -1,0 +1,73 @@
+# 示例数据（第 14.8.1 节）：kb_article
+- _id: kb1
+  title: 电脑蓝屏的常见原因与处理
+  topic: hardware
+  keywords: 蓝屏, 驱动
+  content: 电脑蓝屏多由驱动冲突、内存故障或系统更新异常导致。请先记录蓝屏代码，重启后进入安全模式卸载最近安装的驱动或更新；如反复出现请联系 IT 检测内存与硬盘。
+  published: true
+- _id: kb2
+  title: 打印机脱机的处理办法
+  topic: hardware
+  keywords: 打印机, 脱机
+  content: 打印机显示脱机时，请检查电源与网线是否连接，在“设备和打印机”中取消“脱机使用打印机”，并清除打印队列后重新打印。
+  published: true
+- _id: kb3
+  title: 如何连接公司无线网络
+  topic: network
+  keywords: Wi-Fi, 无线
+  content: 请选择 SSID“Corp-Office”，使用域账号与密码登录；访客请使用“Corp-Guest”并向前台获取当日密码。如提示证书请选择信任。
+  published: true
+- _id: kb4
+  title: VPN 客户端安装与登录
+  topic: network
+  keywords: VPN, 远程
+  content: 在软件中心下载 VPN 客户端，服务器地址填写 vpn.example.com，使用域账号登录并输入手机动态口令。连接失败请检查本地网络与系统时间。
+  published: true
+- _id: kb5
+  title: 忘记域账号密码怎么办
+  topic: account
+  keywords: 密码, 重置
+  content: 可通过自助密码重置页面验证手机号后重置密码；账号被锁定时等待 30 分钟自动解锁或提交“密码重置”工单。新密码需至少 10 位并包含字母与数字。
+  published: true
+- _id: kb6
+  title: 新员工账号开通流程
+  topic: account
+  keywords: 入职, 账号
+  content: 人事发起入职后，IT 在一个工作日内开通域账号、邮箱与 OA 账号，初始密码通过短信发送给员工本人，首次登录须修改密码。
+  published: true
+- _id: kb7
+  title: Outlook 无法收发邮件
+  topic: software
+  keywords: 邮件, Outlook
+  content: 请先确认网络正常，再检查邮箱容量是否已满；在“文件-账户设置”中修复账户。仍无法收发时请关闭 Outlook 后删除 OST 文件重新同步。
+  published: true
+- _id: kb8
+  title: ERP 登录提示会话过期
+  topic: software
+  keywords: ERP, 登录
+  content: 会话过期多因长时间未操作或多处登录。请清除浏览器缓存后重新登录，避免同一账号在多台电脑同时登录；仍有问题请提交“业务系统”工单。
+  published: true
+- _id: kb9
+  title: 视频会议设备使用指南
+  topic: other
+  keywords: 会议, 投屏
+  content: 会议室终端开机后选择“发起会议”，输入会议号加入；投屏请连接 HDMI 或使用无线投屏码。会前 10 分钟可预约 IT 现场保障。
+  published: true
+- _id: kb10
+  title: 共享目录权限申请说明
+  topic: account
+  keywords: 共享, 权限
+  content: 申请共享目录权限需在工单中写明目录路径与读写要求，由目录负责人确认后 IT 在半个工作日内完成授权。
+  published: true
+- _id: kb11
+  title: 电脑运行缓慢的自查步骤
+  topic: hardware
+  keywords: 卡顿, 性能
+  content: 请检查开机启动项与磁盘剩余空间，关闭不需要的程序；磁盘空间不足 10% 时请清理临时文件。如仍卡顿可提交工单评估升级内存或更换固态硬盘。
+  published: true
+- _id: kb12
+  title: 正版软件安装申请规范
+  topic: software
+  keywords: 软件, 授权
+  content: 公司只允许安装正版授权软件。请在工单中写明软件名称、版本与用途，需付费授权的软件须经部门负责人同意后由 IT 统一采购安装。
+  published: false

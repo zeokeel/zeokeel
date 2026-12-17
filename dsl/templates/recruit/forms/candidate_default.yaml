@@ -1,0 +1,42 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: candidate_default
+  title: 候选人表单
+spec:
+  object: candidate
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/name"}
+          - {type: Control, scope: "#/properties/requisition"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/phone"}
+          - {type: Control, scope: "#/properties/email"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/source"}
+          - type: Control
+            scope: "#/properties/referrer"
+            rule:
+              effect: SHOW
+              condition:
+                scope: "#/properties/source"
+                schema: {const: referral}
+                failWhenUndefined: true
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/education"}
+          - {type: Control, scope: "#/properties/years_of_experience"}
+          - {type: Control, scope: "#/properties/current_company"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/expected_salary"}
+          - {type: Control, scope: "#/properties/onboard_date"}
+      - {type: Control, scope: "#/properties/resume"}
+      - {type: Control, scope: "#/properties/reject_reason"}
+      - {type: Control, scope: "#/properties/notes"}

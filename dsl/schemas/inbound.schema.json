@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "InboundAuthSpec": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "hmac",
+            "token"
+          ],
+          "description": "hmac：请求签名；token：共享令牌"
+        },
+        "secretRef": {
+          "type": "string",
+          "description": "应用密钥名（用途 inbound）"
+        },
+        "header": {
+          "type": "string",
+          "description": "签名头（hmac 必填）或令牌头（token，默认 X-Token）"
+        },
+        "query": {
+          "type": "string",
+          "description": "token：令牌所在的查询参数（与 header 二选一）"
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "sha1",
+            "sha256",
+            "sha512"
+          ],
+          "description": "hmac 算法，默认 sha256"
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "hex",
+            "base64"
+          ],
+          "description": "签名编码，默认 hex"
+        },
+        "prefix": {
+          "type": "string",
+          "description": "签名或令牌前的固定前缀，如 sha256= 或 Bearer "
+        },
+        "payload": {
+          "type": "string",
+          "enum": [
+            "body",
+            "timestamp_body"
+          ],
+          "description": "签名内容：body（默认）或 \u003c时间戳\u003e.\u003cbody\u003e"
+        },
+        "timestampHeader": {
+          "type": "string",
+          "description": "timestamp_body 的时间戳头（Unix 秒）"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type",
+        "secretRef"
+      ]
+    },
+    "InboundCall": {
+      "properties": {
+        "capability": {
+          "type": "string",
+          "description": "本应用的能力 ID，如 itsm.ticket.create"
+        },
+        "args": {
+          "type": "string",
+          "description": "CEL（变量 request）→ 对象：能力参数"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "capability"
+      ]
+    },
+    "InboundEmit": {
+      "properties": {},
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "InboundResponse": {
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "CEL（变量 request、result）：响应体；省略时为 {ok: true}"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "InboundSpec": {
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "是否启用，默认 true"
+        },
+        "auth": {
+          "$ref": "#/$defs/InboundAuthSpec"
+        },
+        "ipAllowlist": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 50,
+          "description": "允许的来源地址（CIDR 或单个 IP）；省略时不限"
+        },
+        "accept": {
+          "type": "string",
+          "enum": [
+            "json",
+            "form",
+            "text",
+            "email"
+          ],
+          "description": "请求体格式：json（默认）、form、text、email（原始邮件，ADR-082）"
+        },
+        "maxBodyBytes": {
+          "type": "integer",
+          "maximum": 1048576,
+          "minimum": 1,
+          "description": "请求体上限（字节），默认 262144"
+        },
+        "rateLimit": {
+          "type": "integer",
+          "maximum": 6000,
+          "minimum": 1,
+          "description": "每分钟最多接受的请求数，默认 60"
+        },
+        "when": {
+          "type": "string",
+          "description": "CEL（变量 request）：为假时忽略该请求，返回 202"
+        },
+        "dedupe": {
+          "type": "string",
+          "description": "CEL（变量 request）→ 字符串：相同值的请求只处理一次"
+        },
+        "runAs": {
+          "type": "string",
+          "description": "执行身份：system（默认）或服务账号的用户名"
+        },
+        "call": {
+          "$ref": "#/$defs/InboundCall",
+          "description": "同步调用本应用的一个能力"
+        },
+        "emit": {
+          "$ref": "#/$defs/InboundEmit",
+          "description": "写入事件 inbound.received，由流程订阅处理"
+        },
+        "response": {
+          "$ref": "#/$defs/InboundResponse",
+          "description": "call 模式的响应体"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "auth"
+      ]
+    },
+    "Metadata": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "api_name；同一应用、同一 kind 内唯一"
+        },
+        "id": {
+          "type": "string",
+          "description": "稳定 ID；新建时可省略，保存草稿时由平台生成，此后不可修改"
+        },
+        "title": {
+          "type": "string",
+          "description": "默认语言的显示名"
+        },
+        "titles": {
+          "$ref": "#/$defs/Titles",
+          "description": "其他语言的显示名"
+        },
+        "description": {
+          "type": "string",
+          "description": "说明；用于 MCP 工具描述"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object",
+          "description": "\u003capi-group\u003e/ 前缀保留给平台"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "title"
+      ]
+    },
+    "Titles": {
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "paas.example.com/v1alpha1",
+        "paas.example.com/v1"
+      ],
+      "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
+    },
+    "kind": {
+      "const": "Inbound"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/InboundSpec"
+    }
+  },
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "spec"
+  ],
+  "title": "Inbound（paas.example.com DSL）"
+}

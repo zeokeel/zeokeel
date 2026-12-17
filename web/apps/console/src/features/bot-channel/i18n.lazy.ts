@@ -1,0 +1,103 @@
+// 机器人渠道（钉钉 / 飞书 / 企业微信长连接）的连接状态与设置指引（第 23.6.3.1 节）。管理员界面。
+export const messages = {
+  'zh-CN': {
+    botChannel: {
+      connection: '连接状态',
+      test: '测试连接',
+      testOk: '连接成功',
+      testFailed: '没有连上',
+      loadFailed: '读取连接状态失败',
+      kind: { wecom: '企业微信', feishu: '飞书', dingtalk: '钉钉' },
+      state: {
+        off: '未启用',
+        loading: '正在读取…',
+        pending: '连接中',
+        connected: '已连接',
+        error: '出错',
+        noWorker: '等待后台服务',
+        errorUnknown: '连接出错，原因未知，请点"测试连接"查看。',
+      },
+      hint: {
+        off: '启用并保存渠道后会自动连接。',
+        pending: '正在连接，一般几秒内完成。',
+        noWorker: '还没有后台服务在维持这个渠道的连接：请确认平台的后台任务（worker）正在运行。',
+      },
+      guide: {
+        title: '在{{name}}后台要做的事',
+        needs: '需要的凭据和权限',
+        wecom: {
+          s1: '企业微信管理后台 → 应用管理 → 智能机器人 → 创建机器人。',
+          s2: '"API 模式"选择"长连接"（不需要填写回调地址）。',
+          s3: '复制 BotID 和 Secret，填到本渠道上方的「应用凭据」里。',
+          s4: '把机器人添加到群里，或让员工直接找它单聊。',
+          note: '同一个机器人同一时间只能有一处连接；在群里需要 @ 机器人才会回答。',
+        },
+        feishu: {
+          s1: '飞书开发者后台 → 企业自建应用 → 添加应用能力 → 机器人。',
+          s2: '权限管理中开通下方列出的三项权限。',
+          s3: '事件与回调 → 订阅方式选择"使用长连接接收事件"，添加事件"接收消息"（im.message.receive_v1）。',
+          s4: '创建版本并发布，等管理员审核通过后生效。',
+          s5: '把应用的 App ID 和 App Secret 填到「登录方式 → 飞书」，再把机器人拉进群或单聊。',
+          note: '改了权限或事件后需要重新发布版本才生效；在群里需要 @ 机器人才会回答。',
+        },
+        dingtalk: {
+          s1: '钉钉开发者后台 → 企业内部应用 → 添加应用能力 → 机器人。',
+          s2: '机器人配置中"消息接收模式"选择"Stream 模式"，然后发布。',
+          s3: '把应用的 Client ID（AppKey）和 Client Secret（AppSecret）填到「登录方式 → 钉钉」。',
+          s4: '把机器人添加到群里，或让员工直接找它单聊。',
+          note: '在群里需要 @ 机器人才会回答；单条回答较长时会分几条发出。',
+        },
+      },
+    },
+  },
+  'en-US': {
+    botChannel: {
+      connection: 'Connection',
+      test: 'Test connection',
+      testOk: 'Connected successfully',
+      testFailed: 'Could not connect',
+      loadFailed: 'Could not load the connection status',
+      kind: { wecom: 'WeCom', feishu: 'Feishu', dingtalk: 'DingTalk' },
+      state: {
+        off: 'Not enabled',
+        loading: 'Loading…',
+        pending: 'Connecting',
+        connected: 'Connected',
+        error: 'Error',
+        noWorker: 'Waiting for background service',
+        errorUnknown: 'Connection error with no details. Click "Test connection" to check.',
+      },
+      hint: {
+        off: 'The channel connects automatically after you enable and save it.',
+        pending: 'Connecting. This usually takes a few seconds.',
+        noWorker: 'No background service is keeping this channel connected. Make sure the platform worker is running.',
+      },
+      guide: {
+        title: 'What to do in the {{name}} admin console',
+        needs: 'Required credentials and permissions',
+        wecom: {
+          s1: 'WeCom admin console → App management → Smart bots → Create a bot.',
+          s2: 'Set "API mode" to "Long connection" (no callback URL needed).',
+          s3: 'Copy the BotID and Secret into "App credentials" above in this channel.',
+          s4: 'Add the bot to a group, or let employees chat with it directly.',
+          note: 'A bot can only have one connection at a time. In groups, @mention the bot to get an answer.',
+        },
+        feishu: {
+          s1: 'Feishu developer console → Custom app → Add features → Bot.',
+          s2: 'Grant the three permissions listed below.',
+          s3: 'Events & callbacks → choose "Receive events through persistent connection" and add the "Message received" event (im.message.receive_v1).',
+          s4: 'Create and publish a version; it takes effect after admin approval.',
+          s5: 'Enter the App ID and App Secret in "Sign-in methods → Feishu", then add the bot to a group or chat with it.',
+          note: 'Publish a new version after changing permissions or events. In groups, @mention the bot to get an answer.',
+        },
+        dingtalk: {
+          s1: 'DingTalk developer console → Internal app → Add features → Bot.',
+          s2: 'In the bot settings, set message receiving mode to "Stream mode", then publish.',
+          s3: 'Enter the Client ID (AppKey) and Client Secret (AppSecret) in "Sign-in methods → DingTalk".',
+          s4: 'Add the bot to a group, or let employees chat with it directly.',
+          note: 'In groups, @mention the bot to get an answer. Long answers are sent as several messages.',
+        },
+      },
+    },
+  },
+}

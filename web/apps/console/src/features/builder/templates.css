@@ -1,0 +1,92 @@
+/*
+ * /templates 模板库布局：桌面为左侧分类导航（200px）+ 右侧内容区；
+ * 窄屏（< 768）单列，分类导航改为内容上方一排可横向滚动的 chips，搜索与行业筛选占满宽度，模板卡片单列。
+ */
+.zk-templates-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.zk-templates-nav {
+  min-width: 0;
+}
+.zk-templates-nav .ant-menu {
+  border-inline-end: 0;
+  background: transparent;
+}
+.zk-templates-content {
+  min-width: 0;
+}
+.zk-templates-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.zk-templates-search {
+  flex: 1 1 240px;
+  max-width: 360px;
+  min-width: 0;
+}
+.zk-templates-industry {
+  flex: 0 0 200px;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .zk-templates-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .zk-templates-nav {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .zk-templates-nav .ant-menu {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    width: max-content;
+    min-width: 100%;
+    border-inline-end: 0;
+    background: transparent;
+  }
+  .zk-templates-nav .ant-menu-item {
+    flex: none;
+    width: auto !important;
+    height: 32px;
+    line-height: 32px;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border-radius: 999px;
+  }
+  .zk-templates-nav .ant-menu-item::after {
+    display: none !important;
+  }
+  .zk-templates-nav .ant-menu-item-selected {
+    background: color-mix(in srgb, var(--zk-color-primary) 12%, transparent);
+    color: var(--zk-color-primary);
+  }
+  .zk-templates-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .zk-templates-search {
+    /* 竖排时 flex-basis 会变成高度（原来的 240px 会留出一大片空白），改回按内容高度 */
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+  .zk-templates-industry {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+  .zk-templates-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

@@ -1,0 +1,33 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_confirm
+  title: 确认结果通知
+  description: 被访人确认或拒绝代约的来访后，通知预约人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: notify-confirm
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.approval.completed
+          subject: visitor/host_confirm
+  do:
+    - notify:
+        if: ${ event.data.result in ["approved", "rejected"] }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: '${ "预约 " + event.data.record.code + (event.data.result == "approved" ? " 已被被访人确认" : " 被被访人拒绝") }'
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: visit
+              id: ${ event.data.record.id }

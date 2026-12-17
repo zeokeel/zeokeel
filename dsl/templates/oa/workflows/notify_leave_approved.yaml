@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_leave_approved
+  title: 请假批准抄送
+  description: 请假获批后通知工作交接人与人事
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: oa
+    name: notify-leave-approved
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: oa/leave_request
+          data:
+            transition: submit
+  do:
+    - notifyHandover:
+        if: ${ has(event.data.record.handover_to) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.handover_to] }
+            title: ${ "工作交接：同事请假 " + string(event.data.record.days) + " 天，自 " + string(event.data.record.start_date) + " 起" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: leave_request
+              id: ${ event.data.record.id }
+    - notifyHR:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: oa/hr
+            title: ${ "请假已批准：" + event.data.record.code }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: leave_request
+              id: ${ event.data.record.id }

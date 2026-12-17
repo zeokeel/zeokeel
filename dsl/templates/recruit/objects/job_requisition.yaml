@@ -1,0 +1,134 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: job_requisition
+  title: 招聘需求
+  titles:
+    en-US: Job Requisition
+  description: 部门提出的招聘需求（岗位、人数、薪资范围）。提交后经部门负责人与人事审批开放招聘；已录用人数由候选人汇总
+spec:
+  titleField: position
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [position, code]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [position, headcount, reason]
+    properties:
+      code:
+        type: string
+        title: 需求编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: HC-{yyyy}-{seq:4}
+          reset: yearly
+      position:
+        type: string
+        title: 岗位名称
+        minLength: 1
+        maxLength: 100
+      department:
+        type: string
+        format: uuid
+        title: 用人部门
+        x-zeokeel-type: department
+        default: $my_department
+      headcount:
+        type: integer
+        title: 招聘人数
+        minimum: 1
+        maximum: 100
+        default: 1
+      hired_count:
+        type: integer
+        title: 已录用
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: candidates
+          aggregate: count
+          filter: "has(child.stage) && child.stage == 'hired'"
+      candidate_count:
+        type: integer
+        title: 候选人数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: candidates
+          aggregate: count
+      remaining:
+        type: integer
+        title: 待招人数
+        readOnly: true
+        x-zeokeel-formula: "self.headcount - self.hired_count > 0 ? self.headcount - self.hired_count : 0"
+      reason:
+        type: string
+        title: 招聘原因
+        oneOf:
+          - {const: new, title: 新增编制}
+          - {const: replacement, title: 离职补缺}
+          - {const: project, title: 项目需要}
+      level:
+        type: string
+        title: 职级
+        maxLength: 20
+      salary_min:
+        type: string
+        title: 月薪下限
+        x-zeokeel-type: money
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 0
+      salary_max:
+        type: string
+        title: 月薪上限
+        x-zeokeel-type: money
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 0
+      expected_date:
+        type: string
+        format: date
+        title: 期望到岗日期
+      requirements:
+        type: string
+        title: 岗位要求
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: open, title: 招聘中}
+          - {const: filled, title: 已招满}
+          - {const: closed, title: 已关闭}
+    x-zeokeel-validations:
+      - rule: "!has(self.salary_min) || !has(self.salary_max) || self.salary_max >= self.salary_min"
+        message: 月薪上限不能低于下限
+        fieldPath: .salary_max
+  relations:
+    candidates:
+      object: candidate
+      field: requisition
+      title: 候选人
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: open
+        requiredFields: [salary_min, salary_max]
+        approval:
+          name: requisition_approval
+      - name: fill
+        title: 招满
+        from: [open]
+        to: filled
+        guard: "self.hired_count >= self.headcount"
+        guardMessage: 已录用人数未达到招聘人数
+      - name: close
+        title: 关闭
+        from: [draft, open]
+        to: closed
+  indexes:
+    - fields: [status, department]

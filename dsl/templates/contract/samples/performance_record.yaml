@@ -1,0 +1,13 @@
+# 履约记录示例
+- {_id: "pr1", contract: "@ct1", kind: "delivery", record_date: "$today-150", summary: "完成需求调研报告交付"}
+- {_id: "pr2", contract: "@ct1", kind: "issue", record_date: "$today-60", summary: "关键用户变动导致进度延迟 2 周", measures: "双方项目经理重新排期，增加周例会", resolved: true}
+- {_id: "pr3", contract: "@ct1", kind: "acceptance", record_date: "$today-25", summary: "系统上线试运行验收通过"}
+- {_id: "pr4", contract: "@ct2", kind: "delivery", record_date: "$today-90", summary: "完成季度巡检并提交报告"}
+- {_id: "pr5", contract: "@ct3", kind: "delivery", record_date: "$today-30", summary: "第一批设备到货安装"}
+- {_id: "pr6", contract: "@ct3", kind: "invoice", record_date: "$today-28", summary: "开具预付款增值税专用发票"}
+- {_id: "pr7", contract: "@ct5", kind: "issue", record_date: "$today-40", summary: "部分零件尺寸偏差超出公差", measures: "供应商返工并加严来料检验", resolved: true}
+- {_id: "pr8", contract: "@ct5", kind: "acceptance", record_date: "$today-50", summary: "首批零部件来料检验合格"}
+- {_id: "pr9", contract: "@ct6", kind: "change", record_date: "$today-100", summary: "增加华南线路，单价按附件二执行"}
+- {_id: "pr10", contract: "@ct7", kind: "other", record_date: "$today-200", summary: "办公楼消防年检完成"}
+- {_id: "pr11", contract: "@ct9", kind: "delivery", record_date: "$today-10", summary: "模块样品交付客户测试"}
+- {_id: "pr12", contract: "@ct10", kind: "delivery", record_date: "$today-20", summary: "施工方案评审通过并进场"}

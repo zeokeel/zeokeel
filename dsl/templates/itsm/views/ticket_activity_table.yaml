@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: ticket_activity_table
+  title: 处理记录
+spec:
+  object: ticket_activity
+  type: table
+  table:
+    columns: [ticket, kind, summary, occurred_at, spent_minutes, created_by]
+    quickFilters: [kind, ticket]
+  sort:
+    - {field: occurred_at, dir: desc}

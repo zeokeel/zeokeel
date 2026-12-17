@@ -1,0 +1,45 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: expense_claim_default
+  title: 报销单表单
+spec:
+  object: expense_claim
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Group
+        label: 基本信息
+        elements:
+          - {type: Control, scope: "#/properties/title"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/department"}
+              - {type: Control, scope: "#/properties/project"}
+              - {type: Control, scope: "#/properties/apply_date"}
+      - type: Group
+        label: 金额
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/total_amount"}
+              - {type: Control, scope: "#/properties/advance_amount"}
+              - {type: Control, scope: "#/properties/payable"}
+      - type: Group
+        label: 收款信息
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/payee_name"}
+              - {type: Control, scope: "#/properties/payee_bank"}
+          - {type: Control, scope: "#/properties/payee_account"}
+      - {type: Control, scope: "#/properties/lines"}
+      - {type: Control, scope: "#/properties/remark"}
+      - type: Control
+        scope: "#/properties/paid_on"
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('finance')"

@@ -1,0 +1,41 @@
+{
+  "id": "zeokeel",
+  "name": "ZeoKeel",
+  "shortName": "ZeoKeel",
+  "description": "按你的流程长出来的系统",
+  "tagline": "按你的流程长出来的系统",
+  "subTagline": "懂业务就够了。说清你想要什么，剩下的交给内置 AI。",
+  "assistantName": "ZeoKeel 助理",
+  "docCreator": "ZeoKeel 助理",
+  "extensionName": "ZeoKeel 浏览器助手",
+  "extensionDescription": "ZeoKeel 浏览器助手：让你的个人助理在你允许的网站上读取网页、帮你操作；每个网站首次使用、每次提交数据都会先问你。",
+  "mailFrom": "ZeoKeel <noreply@example.com>",
+  "totpIssuer": "ZeoKeel",
+  "webauthnRPDisplayName": "ZeoKeel",
+  "oauthClientName": "ZeoKeel",
+  "dwsAgentProduct": "ZeoKeel",
+  "ilinkBotAgent": "ZeoKeel",
+  "userAgent": "ZeoKeel-Assistant/1.0",
+  "i18n": {
+    "zh-CN": {
+      "product": "ZeoKeel",
+      "tagline": "按你的流程长出来的系统",
+      "subTagline": "懂业务就够了。说清你想要什么，剩下的交给内置 AI。",
+      "assistantName": "ZeoKeel 助理",
+      "poweredBy": "由 ZeoKeel 提供",
+      "extensionName": "ZeoKeel 浏览器助手",
+      "extensionPin": "点击工具栏的拼图图标，把「ZeoKeel 浏览器助手」固定到工具栏",
+      "extensionDetect": "插件已自动识别本页：点击浏览器工具栏上的「ZeoKeel 浏览器助手」图标，确认「将这台浏览器连接到本平台」。"
+    },
+    "en-US": {
+      "product": "ZeoKeel",
+      "tagline": "Systems that grow from the way you work",
+      "subTagline": "Knowing your business is enough. Say what you want; the built-in AI handles the rest.",
+      "assistantName": "ZeoKeel Assistant",
+      "poweredBy": "Powered by ZeoKeel",
+      "extensionName": "ZeoKeel 浏览器助手",
+      "extensionPin": "Click the puzzle icon in the toolbar and pin \"ZeoKeel 浏览器助手\"",
+      "extensionDetect": "The extension has detected this page: click the \"ZeoKeel 浏览器助手\" icon in the toolbar and confirm connecting this browser."
+    }
+  }
+}

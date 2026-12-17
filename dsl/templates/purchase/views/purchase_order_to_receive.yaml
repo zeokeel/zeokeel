@@ -1,0 +1,17 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_order_to_receive
+  title: 待验收订单
+spec:
+  object: purchase_order
+  type: table
+  table:
+    columns: [code, subject, supplier, amount, expected_date, received_amount, outstanding]
+    quickFilters: [supplier]
+  filter:
+    field: status
+    op: eq
+    value: issued
+  sort:
+    - {field: expected_date, dir: asc}

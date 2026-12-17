@@ -1,0 +1,31 @@
+迁移计划（应用 crm）
+风险：高（high）
+
+变更：
+  1. [高] 删除对象 opportunity（进入回收站）
+
+步骤：
+  [online（不持有长时间锁）]
+    #1 backup opportunity
+      CREATE TABLE IF NOT EXISTS "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410" (LIKE "app_crm"."opportunity" INCLUDING DEFAULTS)
+      TRUNCATE "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410"
+      INSERT INTO "app_crm_trash"."bak_2v4x6z8b1c_t9q2w7e410" SELECT * FROM "app_crm"."opportunity"
+      INSERT INTO "app_crm_sys"."trash" (id, kind, object_id, field_id, original_name, trash_name, removed_constraints, definition, migration_id,
+        deleted_by, deleted_at, purge_after, status)
+      SELECT uuidv7(), 'backup', 'obj_01JF8Z6X3T8ZK4MNT9Q2W7E410', NULL, 'opportunity', 'bak_2v4x6z8b1c_t9q2w7e410', '[]'::jsonb, NULL, m.id, m.created_by, now(), now() + interval '30 days', 'trashed'
+        FROM "app_crm_sys"."migration" m WHERE m.id = 'mig_01JG2K8M4N6P8R0T2V4X6Z8B1C'
+         AND NOT EXISTS (SELECT 1 FROM "app_crm_sys"."trash" x WHERE x.migration_id = m.id AND x.kind = 'backup' AND x.trash_name = 'bak_2v4x6z8b1c_t9q2w7e410')
+  [switch（切换并发布），事务 1]
+    #2 trash_table opportunity
+      ALTER TABLE "app_crm"."opportunity" DROP CONSTRAINT IF EXISTS "fk_t9q2w7e410_t9q2w7e412"
+      ALTER TABLE "app_crm"."opportunity" SET SCHEMA "app_crm_trash"
+      INSERT INTO "app_crm_sys"."trash" (id, kind, object_id, field_id, original_name, trash_name, removed_constraints, definition, migration_id,
+        deleted_by, deleted_at, purge_after, status)
+      SELECT uuidv7(), 'table', 'obj_01JF8Z6X3T8ZK4MNT9Q2W7E410', NULL, 'opportunity', 'opportunity', '[{"kind":"foreign_key","name":"fk_t9q2w7e410_t9q2w7e412","ddl":"ALTER TABLE \"app_crm\".\"opportunity\" ADD CONSTRAINT \"fk_t9q2w7e410_t9q2w7e412\" FOREIGN KEY (\"customer\") REFERENCES \"app_crm\".\"customer\" (\"id\") ON DELETE RESTRICT"}]'::jsonb, '{"source":"apiVersion: paas.example.com/v1\nkind: Object\nmetadata:\n  name: opportunity\n  id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E410\n  title: 商机\nspec:\n  titleField: name\n  schema:\n    type: object\n    required: [name, customer]\n    properties:\n      name: {type: string, title: 商机名称, maxLength: 200, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E411}\n      customer:\n        type: string\n        format: uuid\n        title: 客户\n        x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E412\n        x-zeokeel-ref: {object: customer}\n      amount: {type: string, title: 预计金额, x-zeokeel-type: money, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E413}\n      quantity: {type: integer, title: 数量, default: 1, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E414}\n      stage: {type: string, title: 阶段, enum: [lead, won, lost], default: lead, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E419}\n  indexes:\n    - {id: idx_01JF8Z6X3T8ZK4MNT9Q2W7E420, fields: [customer, stage]}\n    - {id: idx_01JF8Z6X3T8ZK4MNT9Q2W7E421, fields: [name], unique: true}\n"}'::jsonb, m.id, m.created_by, now(), now() + interval '30 days', 'trashed'
+        FROM "app_crm_sys"."migration" m WHERE m.id = 'mig_01JG2K8M4N6P8R0T2V4X6Z8B1C'
+         AND NOT EXISTS (SELECT 1 FROM "app_crm_sys"."trash" x WHERE x.migration_id = m.id AND x.kind = 'table' AND x.trash_name = 'opportunity')
+    #3 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 删除的对象进入回收站（表移到 app_crm_trash），保留期内可在回收站中恢复
+  - 备份反映复制时刻的数据；复制之后到 switch 之间的写入不在备份中

@@ -1,0 +1,40 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: agent
+  title: 处理人
+  titles:
+    en-US: Agent
+  description: IT 支持工程师：查看分派给自己和所在处理组的工单，组内改派，处理、记录过程并提交解决；维护知识库
+spec:
+  permissions:
+    - objects: [ticket]
+      actions: [read, history]
+      rows:
+        - scope: field
+          field: assignee
+        - filter: "has(self.support_group) && self.support_group in user.departments"
+    - objects: [ticket]
+      actions: [dispatch]
+      rows:
+        - scope: field
+          field: assignee
+        - filter: "has(self.support_group) && self.support_group in user.departments"
+      when: "self.status in ['new', 'assigned']"
+    - objects: [ticket]
+      actions: [update, start, resolve, reopen]
+      rows:
+        - scope: field
+          field: assignee
+      fields:
+        readOnly: [title, category, priority, satisfaction, feedback]
+    - objects: [ticket_activity]
+      actions: [read, create, history]
+    - objects: [ticket_activity]
+      actions: [update, delete]
+      rows:
+        - scope: created_by_me
+    - objects: [service_category]
+      actions: [read]
+    - objects: [kb_article]
+      actions: [read, create, update, history]

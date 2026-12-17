@@ -1,0 +1,50 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: on_check_in
+  title: 到访通知
+  description: 前台登记签到后，预约自动转为已到访，并通知被访人到前台接待
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: visitor
+    name: on-check-in
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: visitor/check_in
+  do:
+    - loadVisit:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visit.get
+          args:
+            id: ${ event.data.record.visit }
+        export:
+          as: '${ {"visit": output} }'
+    - arrive:
+        if: ${ context.visit.status in ["booked", "confirmed"] }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: visitor.visit.arrive
+          args:
+            id: ${ context.visit.id }
+            row_version: ${ context.visit.row_version }
+            comment: ${ "访客证 " + event.data.record.badge_no }
+    - notifyHost:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [context.visit.host] }
+            title: ${ "你的访客已到达（预约 " + context.visit.code + "），请到前台接待" }
+            body: ${ "访客证号：" + event.data.record.badge_no }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: visit
+              id: ${ context.visit.id }

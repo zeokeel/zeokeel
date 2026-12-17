@@ -1,0 +1,54 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: complete_on_receipt
+  title: 验收后完成订单
+  description: 登记到货验收后读取订单，已验收金额达到订单金额时自动完成订单并通知采购员
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: purchase
+    name: complete-on-receipt
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: purchase/goods_receipt
+  do:
+    - loadOrder:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: purchase.purchase_order.get
+          args:
+            id: ${ event.data.record.purchase_order }
+        export:
+          as: '${ {"po": output} }'
+    - route:
+        switch:
+          - done:
+              when: '${ context.po.status == "issued" && double(context.po.outstanding) <= 0.0 }'
+              then: complete
+          - other:
+              then: end
+    - complete:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: purchase.purchase_order.complete
+          args:
+            id: ${ context.po.id }
+            row_version: ${ context.po.row_version }
+    - notifyBuyer:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: purchase/buyer
+            title: ${ "采购订单 " + context.po.code + " 已验收完成" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: purchase_order
+              id: ${ context.po.id }

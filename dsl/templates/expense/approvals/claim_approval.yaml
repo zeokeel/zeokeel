@@ -1,0 +1,45 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: claim_approval
+  title: 报销审批
+  description: 部门经理审批（通过后抄送财务）；应付金额超过 2 万元再逐级由上级审批到总监（职级 7）；超过 5000 元由财务总监审批，超过 5 万元财务同时会签。同一人连续出现时只审一次。48 小时未处理提醒审批人
+spec:
+  object: expense_claim
+  steps:
+    - name: dept_manager
+      title: 部门经理
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+      cc:
+        - role: finance
+      ccOn: approved
+    - name: line_managers
+      title: 逐级上级
+      when: "self.payable > 20000.0"
+      assignees:
+        - managerChain: {of: self.owner_id, untilLevel: 7, maxLevels: 3}
+    - name: cfo
+      title: 财务审批
+      when: "self.payable > 5000.0"
+      join: all
+      parallel:
+        - name: cfo
+          title: 财务总监
+          assignees:
+            - role: cfo
+          mode: any
+        - name: finance
+          title: 财务会签
+          when: "self.payable > 50000.0"
+          assignees:
+            - role: finance
+          mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  dedupe: adjacent
+  timeout:
+    after: 48h
+    action: remind
+  lockRecord: true

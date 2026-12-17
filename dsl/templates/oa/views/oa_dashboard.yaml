@@ -1,0 +1,45 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: oa_dashboard
+  title: 请假统计
+spec:
+  object: leave_request
+  type: dashboard
+  filter:
+    field: status
+    op: eq
+    value: approved
+  dashboard:
+    widgets:
+      - type: metric
+        title: 本月请假天数
+        aggregate:
+          filter: {field: start_date, op: relative_date, value: this_month}
+          metrics:
+            - {fn: sum, field: days, as: days}
+      - type: pie
+        title: 假期类型
+        aggregate:
+          groupBy: [leave_type]
+          metrics:
+            - {fn: sum, field: days, as: days}
+      - type: line
+        title: 月度请假天数
+        aggregate:
+          groupBy:
+            - {field: start_date, trunc: month}
+          metrics:
+            - {fn: sum, field: days, as: days}
+          sort:
+            - {field: start_date, dir: asc}
+      - type: table
+        title: 员工请假汇总
+        aggregate:
+          groupBy: [owner_id, leave_type]
+          metrics:
+            - {fn: count, as: n}
+            - {fn: sum, field: days, as: days}
+          sort:
+            - {field: days, dir: desc}
+          limit: 50

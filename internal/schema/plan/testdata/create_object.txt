@@ -1,0 +1,43 @@
+迁移计划（应用 crm）
+风险：低（low）
+
+变更：
+  1. [低] 新建对象 opportunity（表 opportunity，15 列）
+  2. [低] 新增外键 opportunity.customer → app_crm.customer
+
+步骤：
+  [expand（与旧运行时兼容的扩展），事务 1]
+    #1 create_table opportunity
+      CREATE TABLE "app_crm"."opportunity" (
+        "id" uuid NOT NULL DEFAULT uuidv7(),
+        "created_at" timestamptz NOT NULL,
+        "created_by" uuid NOT NULL,
+        "updated_at" timestamptz NOT NULL,
+        "updated_by" uuid NOT NULL,
+        "owner_id" uuid,
+        "row_version" bigint NOT NULL DEFAULT 1,
+        "deleted_at" timestamptz,
+        "deleted_by" uuid,
+        "_calc_rev" integer NOT NULL DEFAULT 0,
+        "name" text,
+        "customer" uuid,
+        "amount" numeric(18,2),
+        "quantity" bigint DEFAULT 1,
+        "stage" text DEFAULT 'lead'::text,
+        CONSTRAINT "pk_t9q2w7e410" PRIMARY KEY ("id")
+      )
+      CREATE INDEX "ix_t9q2w7e410_sys_owner" ON "app_crm"."opportunity" ("owner_id")
+      CREATE INDEX "ix_t9q2w7e410_sys_upd" ON "app_crm"."opportunity" ("updated_at" DESC)
+      CREATE INDEX "ix_t9q2w7e410_sys_crt" ON "app_crm"."opportunity" ("created_at" DESC)
+      CREATE INDEX "ix_t9q2w7e410_t9q2w7e412" ON "app_crm"."opportunity" ("customer")
+      CREATE INDEX "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage")
+      CREATE UNIQUE INDEX "ux_t9q2w7e410_t9q2w7e421" ON "app_crm"."opportunity" ("name") WHERE deleted_at IS NULL
+      ALTER TABLE "app_crm"."opportunity" ENABLE ROW LEVEL SECURITY
+      ALTER TABLE "app_crm"."opportunity" FORCE ROW LEVEL SECURITY
+      CREATE POLICY "rls_t9q2w7e410" ON "app_crm"."opportunity" AS PERMISSIVE FOR ALL TO "zeokeel_app_crm_rw"
+        USING (true)
+        WITH CHECK (true)
+    #2 add_foreign_key opportunity
+      ALTER TABLE "app_crm"."opportunity" ADD CONSTRAINT "fk_t9q2w7e410_t9q2w7e412" FOREIGN KEY ("customer") REFERENCES "app_crm"."customer" ("id") ON DELETE RESTRICT
+  [switch（切换并发布），事务 2]
+    #3 publish：写入物理快照、发布 DSL 版本、通知各实例

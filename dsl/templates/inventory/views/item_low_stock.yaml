@@ -1,0 +1,16 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: item_low_stock
+  title: 低库存列表
+spec:
+  object: item
+  type: table
+  table:
+    columns: [sku, name, category, on_hand, safety_stock, purchase_price]
+  filter:
+    and:
+      - {field: low_stock, op: eq, value: true}
+      - {field: active, op: eq, value: true}
+  sort:
+    - {field: name, dir: asc}

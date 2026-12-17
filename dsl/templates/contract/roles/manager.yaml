@@ -1,0 +1,19 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: manager
+  title: 分管领导
+  titles:
+    en-US: Manager
+  description: 分管领导：查看本部门及下属的合同、收付款与履约记录，审批大额合同与合同终止
+spec:
+  permissions:
+    - objects: [contract, payment_plan, performance_record]
+      actions: [read, history, export]
+      rows:
+        - scope: department
+        - scope: subordinates
+    - objects: [counterparty]
+      actions: [read]
+      fields:
+        deny: [bank_account]

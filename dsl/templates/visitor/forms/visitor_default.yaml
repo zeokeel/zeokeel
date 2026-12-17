@@ -1,0 +1,32 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: visitor_default
+  title: 访客表单
+spec:
+  object: visitor
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/name"}
+      - {type: Control, scope: "#/properties/phone"}
+      - {type: Control, scope: "#/properties/company"}
+      - {type: Control, scope: "#/properties/id_number"}
+      - type: Group
+        label: 黑名单
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('reception')"
+        elements:
+          - {type: Control, scope: "#/properties/blacklisted"}
+          - type: Control
+            scope: "#/properties/blacklist_reason"
+            rule:
+              effect: SHOW
+              condition:
+                scope: "#/properties/blacklisted"
+                schema: {const: true}
+                failWhenUndefined: true

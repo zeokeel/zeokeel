@@ -1,0 +1,43 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_milestone_reached
+  title: 里程碑达成通知
+  description: 里程碑标记达成后，读取所属项目，通知项目经理与全体项目成员
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: project
+    name: notify-milestone-reached
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: project/milestone
+          data:
+            transition: complete
+  do:
+    - loadProject:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: project.project.get
+          args:
+            id: ${ event.data.record.project }
+        export:
+          as: '${ {"p": output} }'
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: '${ has(context.p.members) ? [context.p.manager] + context.p.members : [context.p.manager] }'
+            title: ${ "里程碑已达成：" + context.p.name + " · " + event.data.record.name }
+            body: ${ "计划日期 " + string(event.data.record.due_date) + "，项目任务完成率 " + string(int(context.p.progress * 100.0)) + "%" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: milestone
+              id: ${ event.data.record.id }

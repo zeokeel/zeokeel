@@ -1,0 +1,75 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: kb_article
+  title: 知识库文章
+  titles:
+    en-US: Knowledge Article
+  description: 常见问题与解决办法。发布后全体员工可见，草稿只有 IT 人员可见；解决工单时可引用
+spec:
+  titleField: title
+  search:                         # 全局搜索与 <app>.search 的检索字段（ADR-103）
+    fields: [title, code, keywords]
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [title, topic, content]
+    properties:
+      code:
+        type: string
+        title: 文章编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: KB-{seq:5}
+      title:
+        type: string
+        title: 标题
+        minLength: 1
+        maxLength: 200
+      topic:
+        type: string
+        title: 主题
+        oneOf:
+          - {const: hardware, title: 硬件}
+          - {const: software, title: 软件}
+          - {const: network, title: 网络}
+          - {const: account, title: 账号与权限}
+          - {const: other, title: 其他}
+      keywords:
+        type: string
+        title: 关键词
+        maxLength: 200
+      content:
+        type: string
+        title: 正文
+        maxLength: 50000
+        x-zeokeel-type: richtext
+      published:
+        type: boolean
+        title: 已发布
+        default: false
+      ticket_count:
+        type: integer
+        title: 引用次数
+        description: 解决工单时引用本文的次数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tickets
+          aggregate: count
+      summary:
+        type: string
+        title: 摘要
+        readOnly: true
+        x-zeokeel-formula: "has(self.keywords) ? self.title + '（' + self.keywords + '）' : self.title"
+    x-zeokeel-validations:
+      - rule: "size(self.content) >= 20"
+        message: 正文至少 20 个字
+        fieldPath: .content
+  relations:
+    tickets:
+      object: ticket
+      field: kb_article
+      title: 引用的工单
+  indexes:
+    - fields: [topic, published]

@@ -1,0 +1,14 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E1116"/><stop offset=".62" stop-color="#171B23"/><stop offset="1" stop-color="#13161C"/></linearGradient>
+<radialGradient id="o" cx="1130" cy="430" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2A303C" stop-opacity=".8"/><stop offset="1" stop-color="#2A303C" stop-opacity="0"/></radialGradient>
+<linearGradient id="r1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D222B"/><stop offset="1" stop-color="#171B22"/></linearGradient>
+<linearGradient id="r2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#181C24"/><stop offset="1" stop-color="#13161C"/></linearGradient>
+<linearGradient id="r3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#13161C"/><stop offset="1" stop-color="#0E1116"/></linearGradient>
+</defs>
+<rect width="1600" height="1000" fill="url(#s)"/>
+<rect width="1600" height="1000" fill="url(#o)"/>
+<path fill="url(#r1)" d="M0 600 C120 585 210 548 330 560 C450 572 520 520 640 515 C760 510 820 560 950 548 C1080 536 1160 488 1290 500 C1420 512 1500 552 1600 540 V1000 H0Z"/>
+<path fill="url(#r2)" d="M0 700 C140 668 260 640 390 655 C520 670 600 628 730 620 C860 612 960 668 1090 662 C1220 656 1330 610 1460 622 C1530 628 1570 642 1600 648 V1000 H0Z"/>
+<path fill="url(#r3)" d="M0 812 C170 772 300 760 450 778 C600 796 700 750 860 742 C1020 734 1120 790 1280 786 C1420 782 1520 752 1600 760 V1000 H0Z"/>
+</svg>

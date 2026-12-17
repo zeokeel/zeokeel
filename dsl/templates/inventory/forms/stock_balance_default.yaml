@@ -1,0 +1,20 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: stock_balance_default
+  title: 库存余额表单（期初录入）
+spec:
+  object: stock_balance
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/item"}
+          - {type: Control, scope: "#/properties/warehouse"}
+          - {type: Control, scope: "#/properties/batch_no"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/qty"}
+          - {type: Control, scope: "#/properties/amount"}

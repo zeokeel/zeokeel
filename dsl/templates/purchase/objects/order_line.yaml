@@ -1,0 +1,77 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: order_line
+  title: 订单明细
+  titles:
+    en-US: Order Line
+  description: 采购订单中的一种物品：数量 × 单价 = 小计，汇总为订单金额；由采购申请明细转换而来，已到货数量由到货验收回写
+spec:
+  titleField: item_name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [order, item_name, quantity, unit_price]
+    properties:
+      order:
+        type: string
+        format: uuid
+        title: 采购订单
+        x-zeokeel-ref:
+          object: purchase_order
+          onDelete: cascade
+      item_name:
+        type: string
+        title: 物品名称
+        minLength: 1
+        maxLength: 200
+      spec_model:
+        type: string
+        title: 规格型号
+        maxLength: 200
+      quantity:
+        type: integer
+        title: 数量
+        minimum: 1
+        default: 1
+      unit_price:
+        type: string
+        title: 单价
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      subtotal:
+        type: string
+        title: 小计
+        description: 数量 × 单价
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "double(self.quantity) * self.unit_price"
+      source_line:
+        type: string
+        format: uuid
+        title: 申请明细
+        x-zeokeel-ref:
+          object: request_line
+          onDelete: setNull
+      received_qty:
+        type: integer
+        title: 已到货数量
+        readOnly: true
+        default: 0
+    x-zeokeel-validations:
+      - rule: "self.unit_price >= 0.0"
+        message: 单价不能为负数
+        fieldPath: .unit_price
+  constraints:
+    - name: received_within_quantity
+      rule: "!has(self.received_qty) || self.received_qty <= self.quantity"
+      message: 到货数量超过订单数量
+  indexes:
+    - fields: [order, item_name]
+  capabilities:
+    disabled: [aggregate]          # 明细合计已由订单的汇总字段提供
+  mcp:
+    tier: extended                 # 明细通过所属单据读取

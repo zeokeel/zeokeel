@@ -1,0 +1,23 @@
+迁移计划（应用 crm）
+风险：中（medium）
+
+变更：
+  1. [中] 对象改名 customer → client
+  2. [中] 字段改名 client.note → memo
+  3. [低] 新增索引 ix_t9q2w7e401_t9q2w7e499（memo）
+
+步骤：
+  [online（不持有长时间锁）]
+    #1 cic customer
+      CREATE INDEX CONCURRENTLY "ix_t9q2w7e401_t9q2w7e499" ON "app_crm"."customer" ("note")
+  [switch（切换并发布），事务 1]
+    #2 rename customer
+      ALTER TABLE "app_crm"."customer" RENAME TO "client"
+    #3 rename client
+      ALTER TABLE "app_crm"."client" RENAME COLUMN "note" TO "memo"
+    #4 publish：写入物理快照、发布 DSL 版本、通知各实例
+
+说明：
+  - 改名会使旧名称在别名保留期内仍可用；开启 BI 时视图名随之改变，BI 用户需要调整报表
+  - 改名会使旧名称在别名保留期内仍可用；开启 BI 时视图列名随之改变，BI 用户需要调整报表
+  - 计划含 CREATE INDEX CONCURRENTLY 或 VALIDATE CONSTRAINT：它们会等待开始时间更早的长事务结束

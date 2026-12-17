@@ -1,0 +1,132 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: offer
+  title: Offer
+  titles:
+    en-US: Offer
+  description: 发给候选人的录用通知：岗位、月薪、试用期与入职日期。提交后经用人经理与人事审批（高薪由人事全员会签），审批通过后发出，候选人接受或拒绝
+spec:
+  titleField: position
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [candidate, position, monthly_salary, onboard_date]
+    properties:
+      code:
+        type: string
+        title: Offer 编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: OF-{yyyy}-{seq:4}
+          reset: yearly
+      candidate:
+        type: string
+        format: uuid
+        title: 候选人
+        x-zeokeel-ref:
+          object: candidate
+          onDelete: cascade
+      position:
+        type: string
+        title: 录用岗位
+        minLength: 1
+        maxLength: 100
+      monthly_salary:
+        type: string
+        title: 月薪
+        x-zeokeel-type: money
+        x-zeokeel-precision: 12
+        x-zeokeel-scale: 0
+        x-zeokeel-sensitive: true
+      months_per_year:
+        type: integer
+        title: 年薪月数
+        minimum: 12
+        maximum: 20
+        default: 13
+      annual_package:
+        type: string
+        title: 年度总包
+        description: 月薪 × 年薪月数
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 14
+        x-zeokeel-scale: 0
+        x-zeokeel-sensitive: true
+        x-zeokeel-formula: "self.monthly_salary * double(has(self.months_per_year) ? self.months_per_year : 13)"
+      probation_months:
+        type: integer
+        title: 试用期（月）
+        minimum: 0
+        maximum: 6
+        default: 3
+      onboard_date:
+        type: string
+        format: date
+        title: 入职日期
+      offer_file:
+        type: string
+        format: uuid
+        title: Offer 文件
+        x-zeokeel-type: file
+        x-zeokeel-file:
+          accept: [application/pdf]
+          maxSize: 10MiB
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: draft, title: 草稿}
+          - {const: approved, title: 已批准待发出}
+          - {const: accepted, title: 候选人已接受}
+          - {const: declined, title: 候选人已拒绝}
+          - {const: cancelled, title: 已作废}
+      decline_reason:
+        type: string
+        title: 拒绝原因
+        maxLength: 500
+      remark:
+        type: string
+        title: 备注
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.monthly_salary > 0.0"
+        message: 月薪必须大于 0
+        fieldPath: .monthly_salary
+      - rule: "self.onboard_date >= today()"
+        message: 入职日期不能早于今天
+        fieldPath: .onboard_date
+        when: create
+  stateMachine:
+    field: status
+    initial: draft
+    transitions:
+      - name: submit
+        title: 提交审批
+        from: [draft]
+        to: approved
+        approval:
+          name: offer_approval
+      - name: accept
+        title: 候选人接受
+        from: [approved]
+        to: accepted
+        roles: [hr]
+      - name: decline
+        title: 候选人拒绝
+        from: [approved]
+        to: declined
+        requiredFields: [decline_reason]
+        roles: [hr]
+      - name: cancel
+        title: 作废
+        from: [draft, approved]
+        to: cancelled
+  indexes:
+    - fields: [candidate, status]
+  mcp:
+    descriptions:
+      submit: 提交 Offer 审批；月薪 3 万元以上由人事全员会签

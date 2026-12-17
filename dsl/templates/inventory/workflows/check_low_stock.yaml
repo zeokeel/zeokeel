@@ -1,0 +1,53 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: check_low_stock
+  title: 低库存提醒
+  description: 库存余额变化（出库过账）后读取物品库存，低于安全库存时通知仓库主管与仓管员补货
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inventory
+    name: check-low-stock
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.updated
+          subject: inventory/stock_balance
+  do:
+    - loadItem:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inventory.item.get
+          args:
+            id: ${ event.data.record.item }
+        export:
+          as: '${ {"item": output} }'
+    - notifyManager:
+        if: ${ has(context.item.low_stock) && context.item.low_stock }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inventory/manager
+            title: ${ "低库存：" + context.item.name + "，当前库存 " + string(context.item.on_hand) }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: item
+              id: ${ context.item.id }
+    - notifyKeeper:
+        if: ${ has(context.item.low_stock) && context.item.low_stock }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inventory/warehouse_keeper
+            title: ${ "低库存：" + context.item.name + "，请安排补货" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: item
+              id: ${ context.item.id }

@@ -1,0 +1,35 @@
+name: view_customer_quick_filter_industry
+category: view
+request: 客户列表增加按行业快速筛选
+initial: base/crm.yaml
+expect:
+  valid: true
+  assertions:
+  - type: path
+    kind: View
+    name: customer_table
+    path: spec.table.quickFilters
+    contains: industry
+reference:
+  resources: |
+    apiVersion: paas.example.com/v1
+    kind: View
+    metadata:
+      name: customer_table
+      title: 客户列表
+    spec:
+      object: customer
+      type: table
+      table:
+        columns:
+        - name
+        - level
+        - industry
+        - phone
+        pageSize: 50
+        quickFilters:
+        - level
+        - industry
+      sort:
+      - field: updated_at
+        dir: desc

@@ -1,0 +1,43 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_issued
+  title: 下单通知
+  description: 采购员下单后通知申请人约定交期，提醒到货后登记验收
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: purchase
+    name: notify-issued
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: purchase/purchase_order
+          data:
+            transition: issue
+  do:
+    - loadRequest:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: purchase.purchase_request.get
+          args:
+            id: ${ event.data.record.request }
+        export:
+          as: '${ {"req": output} }'
+    - notifyRequester:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [context.req.created_by] }
+            title: ${ "采购订单 " + event.data.record.code + " 已下单，约定交期 " + string(event.data.record.expected_date) }
+            body: 到货后请在订单详情中登记到货验收
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: purchase_order
+              id: ${ event.data.record.id }

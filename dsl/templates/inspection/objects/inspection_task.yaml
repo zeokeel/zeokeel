@@ -1,0 +1,130 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: inspection_task
+  title: 巡检任务
+  titles:
+    en-US: Inspection Task
+  description: 某天按巡检计划执行的一次巡检。由系统按计划频率自动生成，巡检员开始后逐项填写检查结果，全部填完后完成；合格率由检查结果汇总
+spec:
+  titleField: code
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [plan, inspector]
+    properties:
+      code:
+        type: string
+        title: 任务编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: XJT-{yyyy}{mm}-{seq:4}
+          reset: monthly
+      plan:
+        type: string
+        format: uuid
+        title: 巡检计划
+        x-zeokeel-ref:
+          object: inspection_plan
+          onDelete: restrict
+      inspector:
+        type: string
+        format: uuid
+        title: 巡检员
+        x-zeokeel-type: user
+      planned_date:
+        type: string
+        format: date
+        title: 计划日期
+        default: $today
+      started_at:
+        type: string
+        format: date-time
+        title: 开始时间
+      finished_at:
+        type: string
+        format: date-time
+        title: 完成时间
+      result_count:
+        type: integer
+        title: 已检查项
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: results
+          aggregate: count
+      fail_count:
+        type: integer
+        title: 不合格项
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: results
+          aggregate: count
+          filter: "child.result == 'fail'"
+      na_count:
+        type: integer
+        title: 不适用项
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: results
+          aggregate: count
+          filter: "child.result == 'na'"
+      pass_rate:
+        type: number
+        title: 合格率
+        readOnly: true
+        x-zeokeel-type: percent
+        x-zeokeel-formula: "self.result_count - self.na_count > 0 ? double(self.result_count - self.na_count - self.fail_count) / double(self.result_count - self.na_count) : 1.0"
+      status:
+        type: string
+        title: 状态
+        oneOf:
+          - {const: pending, title: 待执行}
+          - {const: in_progress, title: 执行中}
+          - {const: completed, title: 已完成}
+          - {const: missed, title: 已漏检}
+      summary:
+        type: string
+        title: 巡检总结
+        maxLength: 2000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "!has(self.finished_at) || !has(self.started_at) || self.finished_at >= self.started_at"
+        message: 完成时间不能早于开始时间
+        fieldPath: .finished_at
+  relations:
+    results:
+      object: inspection_result
+      field: task
+      title: 检查结果
+    nonconformances:
+      object: nonconformance
+      field: task
+      title: 整改单
+  stateMachine:
+    field: status
+    initial: pending
+    transitions:
+      - name: start
+        title: 开始巡检
+        from: [pending]
+        to: in_progress
+        requiredFields: [started_at]
+      - name: complete
+        title: 完成巡检
+        from: [in_progress]
+        to: completed
+        guard: "self.result_count > 0"
+        guardMessage: 至少填写一项检查结果
+        requiredFields: [finished_at]
+      - name: miss
+        title: 标记漏检
+        from: [pending, in_progress]
+        to: missed
+        requiredFields: [summary]
+  indexes:
+    - fields: [inspector, planned_date]
+    - fields: [plan, planned_date]
+  mcp:
+    descriptions:
+      complete: 完成巡检；至少填写一项检查结果，不合格项会自动生成整改单

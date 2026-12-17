@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: purchase_order_board
+  title: 订单状态看板
+spec:
+  object: purchase_order
+  type: kanban
+  kanban:
+    groupBy: status
+    card: [code, subject, supplier, amount, expected_date]
+  sort:
+    - {field: expected_date, dir: asc}
+  actions: [issue, cancel]

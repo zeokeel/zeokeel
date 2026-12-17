@@ -1,0 +1,12 @@
+name: create_project
+template: project
+request: 项目与任务管理：项目立项要审批，任务有状态看板和截止日历，记录工时，任务逾期提醒，统计项目进度。
+initial: base/blank.yaml
+expect:
+  assertions:
+    - {type: resource, kind: Object, name: project}
+    - {type: resource, kind: Object, name: task}
+    - {type: resource, kind: Object, name: milestone}
+    - {type: resource, kind: Object, name: timesheet}
+    - {type: approval, object: project}
+    - {type: complete_app}

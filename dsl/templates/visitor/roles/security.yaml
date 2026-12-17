@@ -1,0 +1,26 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: security
+  title: 安保
+  titles:
+    en-US: Security
+  description: 安保：只读查看当日的访客预约与签到（看不到手机号与证件号），可为离开的访客签离
+spec:
+  permissions:
+    - objects: [visitor]
+      actions: [read]
+      fields:
+        deny: [phone, id_number]
+    - objects: [visit]
+      actions: [read]
+      rows:
+        - filter: "self.expected_at >= today() && self.expected_at < addDays(today(), 1)"
+    - objects: [check_in]
+      actions: [read]
+      rows:
+        - filter: "self.checkin_at >= today()"
+    - objects: [check_in]
+      actions: [sign_out]
+      rows:
+        - filter: "self.checkin_at >= today()"

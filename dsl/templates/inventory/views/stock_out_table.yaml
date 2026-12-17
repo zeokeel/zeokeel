@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: stock_out_table
+  title: 出库单
+spec:
+  object: stock_out
+  type: table
+  table:
+    columns: [code, warehouse, purpose, owner_id, department, out_date, line_count, total_qty, total_amount, status]
+    quickFilters: [status, purpose, warehouse]
+  sort:
+    - {field: out_date, dir: desc}
+  actions: [submit, confirm, cancel]

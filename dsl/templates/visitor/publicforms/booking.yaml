@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: PublicForm
+metadata:
+  name: booking
+  title: 访客预约
+  description: 访客无需账号，扫码或打开链接即可提交来访申请；前台处理后访客可凭进度链接查看结果
+spec:
+  object: visit_request
+  form: visit_request_default
+  fields: [name, phone, email, company, host_name, expected_at, purpose, people, vehicle_plate, remark]
+  runAs: system
+  antiSpam:
+    proofOfWork: 16
+    honeypot: true
+    minSeconds: 5
+    perIpPerHour: 5
+    perDay: 300
+  intro: 请填写来访信息，前台会联系被访人确认，并通过进度页告诉你结果。到访时请携带身份证件。
+  submitLabel: 提交预约
+  success: 预约申请已提交，申请号 {code}。请保存进度链接，随时查看处理结果。
+  status:
+    fields: [code, expected_at, status, reply]
+    days: 30

@@ -1,0 +1,45 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_opportunity_won
+  title: 赢单通知
+  description: 商机赢单后通知销售经理与销售总监
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: crm
+    name: notify-opportunity-won
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: crm/opportunity
+          data:
+            transition: win
+  do:
+    - notifyManagers:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: crm/sales_manager
+            title: ${ "赢单：" + event.data.record.name }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: opportunity
+              id: ${ event.data.record.id }
+    - notifyDirectors:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: crm/sales_director
+            title: ${ "赢单：" + event.data.record.name }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: opportunity
+              id: ${ event.data.record.id }

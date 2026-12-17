@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: maintenance_table
+  title: 维修记录
+spec:
+  object: maintenance
+  type: table
+  table:
+    columns: [code, asset, fault, kind, repair_date, vendor, in_warranty, cost]
+    quickFilters: [kind, asset, in_warranty]
+  sort:
+    - {field: repair_date, dir: desc}

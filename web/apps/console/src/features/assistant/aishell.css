@@ -1,0 +1,482 @@
+/* AI 工作台左侧栏分区与首屏应用卡片（第 21.3.3 节，ADR-287～288）：只用 --zk-* 变量，明暗主题自动切换。 */
+
+.zk-ai-ellipsis {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 分区标题（"对话"） */
+.zk-ai-rail-heading {
+  margin: 0;
+  padding: 0 var(--zk-space-3);
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  font-weight: var(--zk-font-weight-medium);
+  color: var(--zk-color-text-secondary);
+}
+.zk-ai-rail-heading-static {
+  padding: var(--zk-space-1) calc(var(--zk-space-3) + var(--zk-space-2)) var(--zk-space-2);
+  flex: none;
+}
+/* "应用（N）" 一行与九宫格弹层（ADR-424） */
+.zk-ai-rail-apps-row {
+  flex: none;
+  padding: 0 var(--zk-space-3) var(--zk-space-2);
+}
+.zk-ai-rail-apps-open {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  width: 100%;
+  padding: 6px var(--zk-space-2);
+  border: 0;
+  border-radius: var(--zk-radius-control);
+  background: transparent;
+  color: var(--zk-color-text-secondary);
+  font: inherit;
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+  text-align: start;
+  cursor: pointer;
+}
+.zk-ai-rail-apps-open:hover,
+.zk-ai-rail-apps-open[aria-expanded="true"] {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-ai-rail-apps-icon {
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ai-rail-apps-chevron {
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ai-apps-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+  width: 300px;
+  max-width: calc(100vw - 32px);
+}
+.zk-ai-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--zk-space-1);
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zk-ai-app-tile {
+  position: relative;
+  min-width: 0;
+}
+.zk-ai-app-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--zk-space-1);
+  padding: var(--zk-space-2) var(--zk-space-1);
+  border-radius: var(--zk-radius-control);
+  color: var(--zk-color-text);
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  text-align: center;
+  text-decoration: none;
+}
+.zk-ai-app-link:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-ai-app-icon {
+  position: relative;
+  display: inline-flex;
+}
+.zk-ai-app-name {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 图钉：已固定时常显、主色 */
+.zk-ai-pin.ant-btn {
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ai-pin-on.ant-btn {
+  color: var(--zk-color-primary);
+}
+
+/* 图钉：悬停 / 聚焦该应用时出现，已固定时常显 */
+.zk-ai-app-tile .zk-ai-pin.ant-btn {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  opacity: 0;
+}
+.zk-ai-app-tile:hover .zk-ai-pin.ant-btn,
+.zk-ai-app-tile:focus-within .zk-ai-pin.ant-btn,
+.zk-ai-app-tile .zk-ai-pin-on.ant-btn {
+  opacity: 1;
+}
+@media (hover: none) {
+  .zk-ai-app-tile .zk-ai-pin.ant-btn {
+    opacity: 1;
+  }
+}
+.zk-ai-apps-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-3);
+  padding: var(--zk-space-2) var(--zk-space-2) 0;
+  border-top: 1px solid var(--zk-color-split);
+}
+.zk-ai-apps-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-xs);
+  text-decoration: none;
+}
+.zk-ai-apps-extra:hover {
+  color: var(--zk-color-primary);
+}
+.zk-ai-apps-classic {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-1);
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-xs);
+  text-decoration: none;
+}
+.zk-ai-apps-classic:hover {
+  color: var(--zk-color-primary);
+}
+.zk-ai-rail-empty {
+  padding: var(--zk-space-1) var(--zk-space-2);
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+}
+
+/* 功能入口：两行小图标，每行 4 个，图标下短标签（ADR-424）；选中态为中性灰底（ADR-352） */
+.zk-ai-rail-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 var(--zk-space-3);
+}
+.zk-ai-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zk-ai-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* 链接（a）默认 content-box：100% 加内边距会比格子宽，相邻图标高亮重叠、最右一格超出侧栏内边距 */
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px 2px;
+  border: 0;
+  border-radius: var(--zk-radius-control);
+  background: transparent;
+  color: var(--zk-color-text-secondary);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-ai-tile:hover {
+  background: var(--zk-color-fill-hover);
+  color: var(--zk-color-text);
+}
+.zk-ai-tile[aria-current="page"] {
+  background: var(--zk-color-fill-active);
+  color: var(--zk-color-text);
+}
+.zk-ai-tile-icon {
+  position: relative;
+  display: inline-flex;
+  font-size: var(--zk-font-size-md);
+  line-height: 1;
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ai-tile:hover .zk-ai-tile-icon,
+.zk-ai-tile[aria-current="page"] .zk-ai-tile-icon {
+  color: var(--zk-color-primary);
+}
+.zk-ai-tile-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--zk-font-size-xs);
+  /* 两行图标总高约 100px（ADR-424）：短标签行高收紧 */
+  line-height: 16px;
+}
+.zk-ai-tile[aria-current="page"] .zk-ai-tile-label {
+  font-weight: var(--zk-font-weight-medium);
+}
+/* 角标（待办数、应用待办数） */
+.zk-ai-tile-badge {
+  position: absolute;
+  top: -6px;
+  inset-inline-start: calc(100% - 6px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--zk-color-primary);
+  color: var(--zk-color-text-on-primary);
+  font-size: var(--zk-font-size-xs);
+  line-height: 16px;
+  font-weight: var(--zk-font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--zk-color-bg-sider);
+}
+.zk-ai-tile:focus-visible,
+.zk-ai-rail-apps-open:focus-visible,
+.zk-ai-app-link:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* 对话顶部 "等你处理" 提示条（ADR-425） */
+.zk-ai-attention {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  padding: 6px var(--zk-space-3);
+  border: 1px solid var(--zk-status-orange-border);
+  border-radius: var(--zk-radius-control);
+  background: var(--zk-status-orange-bg);
+  color: var(--zk-status-orange-fg);
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+}
+.zk-ai-attention-icon {
+  flex: none;
+}
+.zk-ai-attention-jump {
+  flex: none;
+  padding: 0 var(--zk-space-1);
+  border: 0;
+  border-radius: var(--zk-radius-control);
+  background: transparent;
+  color: var(--zk-color-primary);
+  font: inherit;
+  font-weight: var(--zk-font-weight-medium);
+  cursor: pointer;
+}
+.zk-ai-attention-jump:hover {
+  text-decoration: underline;
+}
+.zk-ai-attention-jump:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* 底部：浏览器状态 + 助理身份 */
+.zk-ai-rail-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--zk-space-2) var(--zk-space-3) var(--zk-space-3);
+  border-top: 1px solid var(--zk-color-split);
+}
+button.zk-ai-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--zk-font-size-base);
+  text-align: start;
+  cursor: pointer;
+}
+.zk-ai-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--zk-color-text-quaternary, var(--zk-color-border));
+}
+.zk-ai-dot-on {
+  background: var(--zk-color-success);
+}
+.zk-ai-identity-gear {
+  color: var(--zk-color-text-tertiary);
+}
+
+/* 首屏 "我的应用" 卡片 */
+.zk-ai-homeapps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+}
+.zk-ai-homeapps-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-inline: var(--zk-space-1);
+}
+.zk-ai-homeapps-title {
+  margin: 0;
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  font-weight: var(--zk-font-weight-medium);
+  color: var(--zk-color-text-tertiary);
+}
+.zk-ai-homeapps-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-secondary);
+  text-decoration: none;
+}
+.zk-ai-homeapps-all .anticon {
+  font-size: var(--zk-font-size-xs);
+}
+.zk-ai-homeapps-all:hover {
+  color: var(--zk-color-primary);
+}
+.zk-ai-homeapps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--zk-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zk-ai-appcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-2);
+  min-width: 0;
+  padding: var(--zk-space-3);
+  border: 1px solid var(--zk-color-split);
+  border-radius: var(--zk-radius-panel);
+  background: var(--zk-color-bg-container);
+  transition:
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-ai-appcard:hover {
+  border-color: var(--zk-color-border);
+  background: var(--zk-color-fill-hover);
+}
+.zk-ai-appcard-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-3);
+  min-width: 0;
+}
+/* 整卡可点：链接的伪元素铺满卡片；"让助理帮我…" 按钮在其上方单独可点 */
+.zk-ai-appcard-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zk-color-text);
+  font-size: var(--zk-font-size-md);
+  line-height: var(--zk-font-line-height-md);
+  font-weight: var(--zk-font-weight-semibold);
+  text-decoration: none;
+  outline: none;
+}
+.zk-ai-appcard-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.zk-ai-appcard-link:hover {
+  color: var(--zk-color-text);
+}
+.zk-ai-appcard:has(.zk-ai-appcard-link:focus-visible) {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+.zk-ai-appcard-desc {
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-base);
+  line-height: var(--zk-font-line-height-base);
+}
+.zk-ai-appcard-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-width: 0;
+  margin-top: auto;
+}
+.zk-ai-count-pill {
+  flex: none;
+  padding: 0 var(--zk-space-2);
+  border-radius: 999px;
+  background: var(--zk-color-primary-bg-subtle);
+  color: var(--zk-color-primary);
+  font-size: var(--zk-font-size-xs);
+  line-height: 20px;
+  font-weight: var(--zk-font-weight-medium);
+  white-space: nowrap;
+}
+.zk-ai-appcard-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+}
+.zk-ai-appcard-ask {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px var(--zk-space-2);
+  border: 0;
+  border-radius: var(--zk-radius-control);
+  background: transparent;
+  color: var(--zk-color-primary);
+  font: inherit;
+  font-size: var(--zk-font-size-xs);
+  line-height: var(--zk-font-line-height-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zk-ai-appcard-ask:hover {
+  background: var(--zk-color-primary-bg-subtle);
+}
+
+/* 键盘焦点（放在最后） */
+.zk-ai-homeapps-all:focus-visible,
+.zk-ai-appcard-ask:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}

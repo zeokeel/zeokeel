@@ -1,0 +1,29 @@
+apiVersion: paas.example.com/v1
+kind: Application
+metadata:
+  name: contract
+  title: 合同管理
+  titles:
+    en-US: Contracts
+  description: 合同全生命周期：相对方档案、合同起草与审批（法务 → 财务 → 按金额分管领导）、签署归档、收付款计划与履约记录、到期前 30 天提醒与收付款逾期提醒
+spec:
+  defaultLocale: zh-CN
+  timezone: Asia/Shanghai
+  icon: file-protect
+  branding:
+    title: 合同管理
+    logo: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUE3RjRCIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEwIDZoMjBsOCA4djE4TTEwIDZ2MzZoMTYiLz48cGF0aCBkPSJNMTYgMTZoMTBNMTYgMjNoMTRNMzMgMzRhNSA1IDAgMSAwIDAgLjFNMzAgMzhsLTIgNiA1LTIgNSAyLTItNiIvPjwvc3ZnPg==
+    primaryColor: '#1A7F4B'
+    navLayout: top
+    home: contract_table
+    density: comfortable
+    footer: 由法务部维护；合同原件请交档案室归档
+  mcp:
+    stage: write_confirm
+    exposure: progressive
+    approvalDecideConfirm: human
+  recordHistory:
+    enabled: true
+  retention:
+    trashDays: 30
+    aliasDays: 30

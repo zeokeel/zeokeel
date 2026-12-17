@@ -1,0 +1,21 @@
+name: oa
+title: 协同办公
+summary: 请假、报销、用印三类常用申请与审批，结果自动通知
+description: |
+  适合中小企业的日常行政审批。包含请假、费用报销、用印三类申请，每类都有草稿 → 审批 → 结果的状态机。
+  审批：请假由直属上级审批，超过 3 天由部门负责人与人事审批；报销按金额增加部门负责人审批，最后财务审核并付款；
+  合同章、法人章的用印由法务会签。审批结束后自动通知申请人，请假获批后通知工作交接人与人事；每天提醒印章管理员跟进外带未还的印章。
+  调整建议：按本企业制度修改假期类型、报销金额阈值与印章种类；需要更完整的报销流程时使用 "费用报销" 模板。
+  阈值（模板默认值，可在流程中修改）：请假超过 3 天加部门负责人、超过 5 天或婚假产假陪产假加人事（「请假审批」）；报销超过 5000 元加部门负责人（「报销审批」）。
+category: admin
+industries: [general]
+departments: [行政部, 人事部]
+tags: [请假, 报销, 用印, 审批]
+icon: audit
+color: '#6E56CF'
+complexity: basic
+screenshots:
+  - {file: my-requests.png, caption: 我的申请, page: views/my_leave_request}
+  - {file: leave-calendar.png, caption: 请假日历, page: views/leave_calendar}
+  - {file: approval.png, caption: 审批, page: approvals}
+samples: true

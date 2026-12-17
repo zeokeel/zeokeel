@@ -1,0 +1,82 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: service_category
+  title: 服务类别
+  titles:
+    en-US: Service Category
+  description: 工单的服务目录：每个类别有默认处理人、处理组（部门）与处理时限（小时）；新工单按类别自动分派
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name, sla_hours]
+    properties:
+      code:
+        type: string
+        title: 类别编号
+        readOnly: true
+        x-zeokeel-type: autonumber
+        x-zeokeel-autonumber:
+          format: SC-{seq:3}
+      name:
+        type: string
+        title: 类别名称
+        minLength: 1
+        maxLength: 100
+      group:
+        type: string
+        title: 分组
+        default: other
+        oneOf:
+          - {const: hardware, title: 硬件}
+          - {const: software, title: 软件}
+          - {const: network, title: 网络}
+          - {const: account, title: 账号与权限}
+          - {const: other, title: 其他}
+      default_assignee:
+        type: string
+        format: uuid
+        title: 默认处理人
+        x-zeokeel-type: user
+      support_group:
+        type: string
+        format: uuid
+        title: 处理组
+        description: 负责该类别的 IT 部门或小组
+        x-zeokeel-type: department
+      sla_hours:
+        type: integer
+        title: 处理时限（小时）
+        minimum: 1
+        maximum: 720
+        default: 24
+      active:
+        type: boolean
+        title: 启用
+        default: true
+      ticket_count:
+        type: integer
+        title: 工单数
+        readOnly: true
+        x-zeokeel-rollup:
+          relation: tickets
+          aggregate: count
+      description:
+        type: string
+        title: 说明
+        maxLength: 1000
+        x-zeokeel-type: longtext
+    x-zeokeel-validations:
+      - rule: "self.sla_hours <= 72 || self.group != 'network'"
+        message: 网络类问题的处理时限不应超过 72 小时
+        fieldPath: .sla_hours
+  relations:
+    tickets:
+      object: ticket
+      field: category
+      title: 工单
+  indexes:
+    - fields: [name]
+      unique: true

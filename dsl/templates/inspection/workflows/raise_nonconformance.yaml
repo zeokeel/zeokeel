@@ -1,0 +1,60 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: raise_nonconformance
+  title: 不合格自动生成整改单
+  description: 检查结果判定为不合格时，自动生成整改单（关键项定为严重），并通知质量主管指派整改
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: inspection
+    name: raise-nonconformance
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.created
+          subject: inspection/inspection_result
+  do:
+    - route:
+        switch:
+          - passed:
+              when: ${ event.data.record.result != "fail" }
+              then: end
+          - failed:
+              then: loadItem
+    - loadItem:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inspection.check_item.get
+          args:
+            id: ${ event.data.record.check_item }
+        export:
+          as: '${ {"item": output} }'
+    - createNC:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: inspection.nonconformance.create
+          args:
+            title: ${ "不合格：" + context.item.name }
+            task: ${ event.data.record.task }
+            source_result: ${ event.data.record.id }
+            check_item: ${ event.data.record.check_item }
+            severity: '${ has(context.item.key_item) && context.item.key_item ? "major" : "minor" }'
+            description: '${ has(event.data.record.remark) ? event.data.record.remark : "巡检判定不合格" }'
+        export:
+          as: '${ {"item": context.item, "nc": output.id} }'
+    - notifyManager:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: inspection/quality_manager
+            title: ${ "巡检发现不合格项：" + context.item.name + "，请指派整改" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: nonconformance
+              id: ${ context.nc }

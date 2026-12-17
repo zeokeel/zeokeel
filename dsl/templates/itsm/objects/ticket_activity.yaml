@@ -1,0 +1,68 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: ticket_activity
+  title: 处理记录
+  titles:
+    en-US: Ticket Activity
+  description: 工单处理过程中的一条记录（电话沟通、远程、现场、升级、备注），耗时汇总到工单
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [ticket, kind, summary]
+    properties:
+      ticket:
+        type: string
+        format: uuid
+        title: 工单
+        x-zeokeel-ref:
+          object: ticket
+          onDelete: cascade
+      kind:
+        type: string
+        title: 方式
+        default: remote
+        oneOf:
+          - {const: phone, title: 电话沟通}
+          - {const: remote, title: 远程处理}
+          - {const: onsite, title: 现场处理}
+          - {const: escalate, title: 升级}
+          - {const: note, title: 备注}
+      summary:
+        type: string
+        title: 摘要
+        minLength: 1
+        maxLength: 200
+      detail:
+        type: string
+        title: 详细记录
+        maxLength: 5000
+        x-zeokeel-type: longtext
+      occurred_at:
+        type: string
+        format: date-time
+        title: 发生时间
+        default: $now
+      spent_minutes:
+        type: integer
+        title: 耗时（分钟）
+        minimum: 0
+        maximum: 1440
+        default: 0
+      spent_hours:
+        type: string
+        title: 耗时（小时）
+        readOnly: true
+        x-zeokeel-type: decimal
+        x-zeokeel-precision: 8
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "has(self.spent_minutes) ? round(double(self.spent_minutes) / 60.0, 2) : 0.0"
+    x-zeokeel-validations:
+      - rule: "self.kind != 'onsite' || (has(self.spent_minutes) && self.spent_minutes > 0)"
+        message: 现场处理请填写耗时
+        reason: FieldValueRequired
+        fieldPath: .spent_minutes
+  indexes:
+    - fields: [ticket, occurred_at]

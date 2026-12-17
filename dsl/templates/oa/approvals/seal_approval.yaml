@@ -1,0 +1,30 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: seal_approval
+  title: 用印审批
+  description: 直属上级审批；合同章与法人章由法务与印章管理员会签；其他印章由印章管理员审批
+spec:
+  object: seal_request
+  steps:
+    - name: manager
+      title: 直属上级
+      assignees:
+        - managerOf: self.owner_id
+      mode: single
+    - name: countersign
+      title: 法务与印章管理员会签
+      when: "self.seal_type in ['contract', 'legal_rep']"
+      assignees:
+        - role: legal
+        - role: seal_admin
+      mode: all
+    - name: seal_admin
+      title: 印章管理员
+      when: "!(self.seal_type in ['contract', 'legal_rep'])"
+      assignees:
+        - role: seal_admin
+      mode: any
+  onReject: terminate
+  allowWithdraw: true
+  lockRecord: true

@@ -1,0 +1,18 @@
+language js
+
+// 业务代码禁止写死颜色与 px 数值（规格第 12.10 节）：颜色、字号、间距一律取自 @zeokeel/ui 的设计 token
+// （tokens、cssVar('…')、antd 主题 token）。只有 packages/ui/src/theme/ 可以出现这类字面量（biome.json 的 overrides 决定适用范围）。
+or {
+  JsStringLiteralExpression() as $s where {
+    $s <: r".*(?:#[0-9a-fA-F]{3,8}\b|[0-9]px\b).*",
+    register_diagnostic(span=$s, message="禁止写死颜色或 px 数值：使用 @zeokeel/ui 的设计 token（规格第 12.10 节）", severity="error")
+  },
+  JsTemplateChunkElement() as $t where {
+    $t <: r".*(?:#[0-9a-fA-F]{3,8}\b|[0-9]px\b).*",
+    register_diagnostic(span=$t, message="禁止写死颜色或 px 数值：使用 @zeokeel/ui 的设计 token（规格第 12.10 节）", severity="error")
+  },
+  JsxString() as $j where {
+    $j <: r".*(?:#[0-9a-fA-F]{3,8}\b|[0-9]px\b).*",
+    register_diagnostic(span=$j, message="禁止写死颜色或 px 数值：使用 @zeokeel/ui 的设计 token（规格第 12.10 节）", severity="error")
+  }
+}

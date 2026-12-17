@@ -1,0 +1,48 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: create_onboarding_tasks
+  title: 录用后生成入职任务
+  description: 候选人确认入职（hire）后自动生成入职任务清单（劳动合同、账号、设备、工位、培训），并通知人事
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: recruit
+    name: create-onboarding-tasks
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: recruit/candidate
+          data:
+            transition: hire
+  do:
+    - createTasks:
+        for:
+          each: item
+          in: '${ [{"title": "签订劳动合同", "category": "contract"}, {"title": "开通邮箱与系统账号", "category": "account"}, {"title": "准备电脑与办公设备", "category": "equipment"}, {"title": "安排工位与门禁", "category": "workspace"}, {"title": "参加新员工入职培训", "category": "training"}] }'
+        do:
+          - create:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: recruit.onboarding_task.create
+                args:
+                  candidate: ${ event.data.record.id }
+                  title: ${ task.item.title }
+                  category: ${ task.item.category }
+                  due_date: ${ event.data.record.onboard_date }
+    - notifyHR:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: recruit/hr
+            title: ${ "已录用 " + event.data.record.name + "，入职任务清单已生成" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: candidate
+              id: ${ event.data.record.id }

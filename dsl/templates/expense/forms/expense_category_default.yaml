@@ -1,0 +1,21 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: expense_category_default
+  title: 费用类别表单
+spec:
+  object: expense_category
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/code"}
+          - {type: Control, scope: "#/properties/name"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/single_limit"}
+          - {type: Control, scope: "#/properties/need_invoice"}
+          - {type: Control, scope: "#/properties/active"}
+      - {type: Control, scope: "#/properties/remark"}

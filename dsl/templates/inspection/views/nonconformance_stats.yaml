@@ -1,0 +1,44 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: nonconformance_stats
+  title: 整改统计
+spec:
+  object: nonconformance
+  type: dashboard
+  dashboard:
+    widgets:
+      - type: metric
+        title: 未关闭整改单
+        aggregate:
+          filter: {field: status, op: ne, value: closed}
+          metrics:
+            - {fn: count, as: n}
+      - type: bar
+        title: 各状态整改单
+        aggregate:
+          groupBy: [status]
+          metrics:
+            - {fn: count, as: n}
+      - type: pie
+        title: 严重程度
+        aggregate:
+          groupBy: [severity]
+          metrics:
+            - {fn: count, as: n}
+      - type: table
+        title: 整改人待办
+        aggregate:
+          filter: {field: status, op: in, value: [open, rectifying]}
+          groupBy: [rectifier]
+          metrics:
+            - {fn: count, as: n}
+      - type: line
+        title: 每月新增问题
+        aggregate:
+          groupBy:
+            - {field: created_at, trunc: month}
+          metrics:
+            - {fn: count, as: n}
+          sort:
+            - {field: created_at, dir: asc}

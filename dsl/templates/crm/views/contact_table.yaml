@@ -1,0 +1,13 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: contact_table
+  title: 联系人
+spec:
+  object: contact
+  type: table
+  table:
+    columns: [name, customer, job_title, decision_role, mobile, email, is_primary]
+    quickFilters: [customer, decision_role]
+  sort:
+    - {field: updated_at, dir: desc}

@@ -1,0 +1,12 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: executive
+  title: 管理层
+  titles:
+    en-US: Executive
+  description: 管理层：只读查看全部项目、里程碑、任务、工时与问题及统计报表；参与立项审批
+spec:
+  permissions:
+    - objects: [project, milestone, task, timesheet, issue]
+      actions: [read, history, export]

@@ -1,0 +1,73 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: opportunity_line
+  title: 商机明细
+  titles:
+    en-US: Opportunity Line
+  description: 商机中的产品或服务明细，小计汇总到商机的明细合计
+spec:
+  titleField: product
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [opportunity, product, quantity, unit_price]
+    properties:
+      opportunity:
+        type: string
+        format: uuid
+        title: 商机
+        x-zeokeel-ref:
+          object: opportunity
+          onDelete: cascade
+      product:
+        type: string
+        title: 产品或服务
+        minLength: 1
+        maxLength: 200
+      spec_model:
+        type: string
+        title: 规格型号
+        maxLength: 200
+      quantity:
+        type: integer
+        title: 数量
+        minimum: 1
+        default: 1
+      unit:
+        type: string
+        title: 单位
+        maxLength: 20
+      unit_price:
+        type: string
+        title: 单价
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      discount:
+        type: number
+        title: 行折扣
+        minimum: 0
+        maximum: 1
+        x-zeokeel-type: percent
+      subtotal:
+        type: string
+        title: 小计
+        description: 数量 × 单价 × (1 − 行折扣)
+        readOnly: true
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+        x-zeokeel-formula: "double(self.quantity) * self.unit_price * (1.0 - (has(self.discount) ? self.discount : 0.0))"
+      remark:
+        type: string
+        title: 备注
+        maxLength: 500
+    x-zeokeel-validations:
+      - rule: "self.unit_price >= 0.0"
+        message: 单价不能为负数
+        fieldPath: .unit_price
+  indexes:
+    - fields: [opportunity, product]
+  capabilities:
+    disabled: [aggregate]          # 明细合计已由商机的汇总字段提供；同时使 core 层工具数不超过 30

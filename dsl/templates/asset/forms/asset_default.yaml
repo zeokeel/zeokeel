@@ -1,0 +1,55 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: asset_default
+  title: 资产表单
+spec:
+  object: asset
+  purpose: [create, edit]
+  uischema:
+    type: Categorization
+    elements:
+      - type: Category
+        label: 基本信息
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/name"}
+              - {type: Control, scope: "#/properties/category"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/brand_model"}
+              - {type: Control, scope: "#/properties/serial_no"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/custodian"}
+              - {type: Control, scope: "#/properties/department"}
+              - {type: Control, scope: "#/properties/location"}
+          - {type: Control, scope: "#/properties/warranty_until"}
+      - type: Category
+        label: 价值与折旧
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "user.hasRole('asset_admin')"
+        elements:
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/purchase_date"}
+              - {type: Control, scope: "#/properties/original_value"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/useful_life_months"}
+              - {type: Control, scope: "#/properties/salvage_rate"}
+          - type: HorizontalLayout
+            elements:
+              - {type: Control, scope: "#/properties/months_used"}
+              - {type: Control, scope: "#/properties/monthly_depreciation"}
+              - {type: Control, scope: "#/properties/accumulated_depreciation"}
+              - {type: Control, scope: "#/properties/net_value"}
+      - type: Category
+        label: 其他
+        elements:
+          - {type: Control, scope: "#/properties/scrap_reason"}
+          - {type: Control, scope: "#/properties/remark"}

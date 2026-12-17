@@ -1,0 +1,13 @@
+# 到货验收示例
+- {_id: "gr1", purchase_order: "@po1", received_on: "$today-20", result: "accepted", delivery_no: "DN20261100", remark: "数量规格与订单一致"}
+- {_id: "gr2", purchase_order: "@po2", received_on: "$today-18", result: "accepted", delivery_no: "DN20261113", remark: "数量规格与订单一致"}
+- {_id: "gr3", purchase_order: "@po3", received_on: "$today-15", result: "partial", delivery_no: "DN20261126", remark: "部分钢板表面划伤，已退回 2 吨"}
+- {_id: "gr4", purchase_order: "@po3", received_on: "$today-8", result: "accepted", delivery_no: "DN20261139", remark: "数量规格与订单一致"}
+- {_id: "gr5", purchase_order: "@po4", received_on: "$today-12", result: "accepted", delivery_no: "DN20261152", remark: "数量规格与订单一致"}
+- {_id: "gr6", purchase_order: "@po5", received_on: "$today-10", result: "accepted", delivery_no: "DN20261165", remark: "数量规格与订单一致"}
+- {_id: "gr7", purchase_order: "@po5", received_on: "$today-2", result: "accepted", delivery_no: "DN20261178", remark: "数量规格与订单一致"}
+- {_id: "gr8", purchase_order: "@po6", received_on: "$today-5", result: "accepted", delivery_no: "DN20261191", remark: "数量规格与订单一致"}
+- {_id: "gr9", purchase_order: "@po8", received_on: "$today-6", result: "accepted", delivery_no: "DN20261204", remark: "数量规格与订单一致"}
+- {_id: "gr10", purchase_order: "@po9", received_on: "$today-4", result: "rejected", delivery_no: "DN20261217", remark: "样品尺寸不符，整批拒收"}
+- {_id: "gr11", purchase_order: "@po9", received_on: "$today-1", result: "accepted", delivery_no: "DN20261230", remark: "数量规格与订单一致"}
+- {_id: "gr12", purchase_order: "@po10", received_on: "$today-2", result: "accepted", delivery_no: "DN20261243", remark: "数量规格与订单一致"}

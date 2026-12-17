@@ -1,0 +1,75 @@
+apiVersion: paas.example.com/v1
+kind: Object
+metadata:
+  name: stock_balance
+  title: 库存余额
+  titles:
+    en-US: Stock Balance
+  description: 每种物品在每个仓库、批次的结存数量与金额。入库单、出库单确认时自动过账增减；可直接录入期初库存。库存不能为负（仓库允许负库存时除外）
+spec:
+  titleField: summary
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [item, warehouse]
+    properties:
+      item:
+        type: string
+        format: uuid
+        title: 物品
+        x-zeokeel-ref:
+          object: item
+          onDelete: restrict
+      warehouse:
+        type: string
+        format: uuid
+        title: 仓库
+        x-zeokeel-ref:
+          object: warehouse
+          onDelete: restrict
+      batch_no:
+        type: string
+        title: 批次号
+        maxLength: 64
+      qty:
+        type: integer
+        title: 结存数量
+        default: 0
+      amount:
+        type: string
+        title: 结存金额
+        default: "0"
+        x-zeokeel-type: money
+        x-zeokeel-precision: 18
+        x-zeokeel-scale: 2
+      last_in_at:
+        type: string
+        format: date-time
+        title: 最近入库
+      last_out_at:
+        type: string
+        format: date-time
+        title: 最近出库
+      summary:
+        type: string
+        title: 摘要
+        readOnly: true
+        x-zeokeel-formula: "'结存 ' + string(self.qty)"
+    x-zeokeel-validations:
+      - rule: "!has(self.amount) || self.amount >= 0.0 || self.qty < 0"
+        message: 结存金额不能为负数
+        fieldPath: .amount
+  indexes:
+    - fields: [item, warehouse, batch_no]
+      unique: true
+      nullsNotDistinct: true
+  constraints:
+    - name: non_negative
+      rule: "self.qty >= 0 || (has(ref.warehouse.allow_negative) && ref.warehouse.allow_negative)"
+      messageExpression: "'库存不足：' + ref.item.name + ' 在 ' + ref.warehouse.name + ' 仅剩 ' + string(oldSelf.qty) + ' ' + ref.item.unit"
+  capabilities:
+    disabled: [aggregate]
+  mcp:
+    tier: extended
+    descriptions:
+      query: 查询各仓库、批次的库存余额（qty 为结存数量）；余额由入库、出库单确认时自动增减

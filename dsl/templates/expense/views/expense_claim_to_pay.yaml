@@ -1,0 +1,17 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_claim_to_pay
+  title: 待付款
+spec:
+  object: expense_claim
+  type: table
+  table:
+    columns: [code, title, owner_id, department, payable, payee_name, payee_bank]
+  filter:
+    field: status
+    op: eq
+    value: approved
+  sort:
+    - {field: apply_date, dir: asc}
+  actions: [pay]

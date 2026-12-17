@@ -1,0 +1,30 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: performance_record_default
+  title: 履约记录表单
+spec:
+  object: performance_record
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/contract"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/kind"}
+          - {type: Control, scope: "#/properties/record_date"}
+          - {type: Control, scope: "#/properties/handler"}
+      - {type: Control, scope: "#/properties/summary"}
+      - {type: Control, scope: "#/properties/detail"}
+      - type: Group
+        label: 问题处理
+        rule:
+          effect: SHOW
+          condition:
+            type: x-zeokeel-cel
+            expression: "has(self.kind) && self.kind == 'issue'"
+        elements:
+          - {type: Control, scope: "#/properties/measures"}
+          - {type: Control, scope: "#/properties/resolved"}
+      - {type: Control, scope: "#/properties/files"}

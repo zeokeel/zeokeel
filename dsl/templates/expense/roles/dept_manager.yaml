@@ -1,0 +1,23 @@
+apiVersion: paas.example.com/v1
+kind: Role
+metadata:
+  name: dept_manager
+  title: 部门经理
+  titles:
+    en-US: Department Manager
+  description: 部门经理：查看本部门与下属的报销（审批在审批中心进行），看不到收款账号
+spec:
+  permissions:
+    - objects: [expense_claim]
+      actions: [read, history]
+      rows:
+        - scope: department
+        - scope: subordinates
+      fields:
+        deny: [payee_account]
+    - objects: [budget]
+      actions: [read]
+      rows:
+        - filter: "self.department in user.departments"
+    - objects: [expense_category]
+      actions: [read]

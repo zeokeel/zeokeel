@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: Approval
+metadata:
+  name: assignment_approval
+  title: 领用审批
+  description: 申请人的部门负责人审批，资产管理员确认资产可用
+spec:
+  object: asset_assignment
+  steps:
+    - name: department_leader
+      title: 部门负责人
+      assignees:
+        - departmentLeaderOf: self.owner_id
+      mode: single
+    - name: asset_admin
+      title: 资产管理员
+      assignees:
+        - role: asset_admin
+      mode: any
+  onReject: back_to_initiator
+  allowWithdraw: true
+  timeout:
+    after: 24h
+    action: remind
+  lockRecord: true

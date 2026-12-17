@@ -1,0 +1,34 @@
+apiVersion: paas.example.com/v1
+kind: Form
+metadata:
+  name: seal_request_default
+  title: 用印申请表单
+spec:
+  object: seal_request
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/seal_type"}
+          - {type: Control, scope: "#/properties/copies"}
+          - {type: Control, scope: "#/properties/use_date"}
+      - type: HorizontalLayout
+        elements:
+          - {type: Control, scope: "#/properties/document_name"}
+          - {type: Control, scope: "#/properties/counterparty"}
+      - {type: Control, scope: "#/properties/document"}
+      - {type: Control, scope: "#/properties/purpose"}
+      - type: Group
+        label: 外带
+        elements:
+          - {type: Control, scope: "#/properties/take_out"}
+          - type: Control
+            scope: "#/properties/return_date"
+            rule:
+              effect: SHOW
+              condition:
+                scope: "#/properties/take_out"
+                schema: {const: true}
+                failWhenUndefined: true

@@ -1,0 +1,46 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_approved
+  title: 批准后通知下单
+  description: 采购申请审批通过后，通知采购员由申请生成采购订单（"生成采购订单"按申请明细带出，可部分转换），并通知申请人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: purchase
+    name: notify-approved
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: purchase/purchase_request
+          data:
+            transition: submit
+  do:
+    - notifyBuyer:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toRole: purchase/buyer
+            title: ${ "待下单：" + event.data.record.code + " " + event.data.record.title }
+            body: 采购申请已批准，请在申请上点击"生成采购订单"，确认供应商、数量与交期后下单
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: purchase_request
+              id: ${ event.data.record.id }
+    - notifyRequester:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.created_by] }
+            title: ${ "采购申请 " + event.data.record.code + " 已批准，采购员将据此下单" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: purchase_request
+              id: ${ event.data.record.id }

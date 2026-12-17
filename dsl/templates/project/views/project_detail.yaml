@@ -1,0 +1,31 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: project_detail
+  title: 项目详情
+spec:
+  object: project
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, name, type, manager, members, department, status, health, goal]
+      - type: fields
+        title: 计划与进度
+        fields: [start_date, end_date, duration_days, budget, task_count, done_count, progress, budget_hours, actual_hours, hours_usage, open_issue_count]
+      - type: related
+        title: 里程碑
+        relation: milestones
+      - type: related
+        title: 任务
+        relation: tasks
+      - type: related
+        title: 问题
+        relation: issues
+      - type: related
+        title: 工时记录
+        relation: timesheets
+      - type: approvals
+      - type: history
+  actions: [submit, suspend, resume, complete, cancel]

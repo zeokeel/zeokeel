@@ -1,0 +1,25 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: expense_claim_detail
+  title: 报销单详情
+spec:
+  object: expense_claim
+  type: detail
+  detail:
+    sections:
+      - type: fields
+        title: 基本信息
+        fields: [code, title, owner_id, department, project, apply_date, status]
+      - type: related
+        title: 费用明细
+        relation: lines
+      - type: fields
+        title: 金额与收款
+        fields: [line_count, total_amount, advance_amount, payable, paid_amount, payee_name, payee_bank, payee_account]
+      - type: related
+        title: 付款记录
+        relation: payments
+      - type: approvals
+      - type: history
+  actions: [submit, pay]

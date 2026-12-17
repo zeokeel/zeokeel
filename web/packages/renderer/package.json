@@ -1,0 +1,45 @@
+{
+  "name": "@zeokeel/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build -c vite.mcpapp.config.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build:mcpapp": "vite build -c vite.mcpapp.config.ts"
+  },
+  "dependencies": {
+    "@zeokeel/api-client": "workspace:*",
+    "@zeokeel/cel": "workspace:*",
+    "@zeokeel/charts": "workspace:*",
+    "@zeokeel/i18n": "workspace:*",
+    "@zeokeel/jsonforms-antd": "workspace:*",
+    "@zeokeel/schema-types": "workspace:*",
+    "@zeokeel/ui": "workspace:*",
+    "@jsonforms/core": "3.9.0",
+    "@jsonforms/react": "3.9.0",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-table": "9.3.1",
+    "ajv": "8.20.0",
+    "antd": "6.7.3",
+    "dayjs": "1.11.23"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

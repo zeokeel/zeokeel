@@ -1,0 +1,45 @@
+/* 通知整行可点（ADR-428）：整行是链接 / 按钮，悬停与键盘聚焦时整行高亮。 */
+.zk-notice-row {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin: -4px -8px;
+}
+.zk-notice-row--link {
+  cursor: pointer;
+}
+.zk-notice-row--link:hover {
+  color: inherit;
+  background: var(--zk-color-fill-hover);
+}
+.zk-notice-row--link:focus-visible {
+  outline: 2px solid var(--zk-color-focus-ring);
+  outline-offset: 2px;
+}
+.zk-notice-row--button {
+  width: calc(100% + 16px);
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+}
+.zk-notice-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.zk-notice-title .ant-tag {
+  margin-inline-end: 6px;
+}
+.zk-notice-body {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

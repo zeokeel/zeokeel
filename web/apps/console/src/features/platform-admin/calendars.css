@@ -1,0 +1,37 @@
+/*
+ * /admin/calendars：桌面为左侧日历列表（最宽 440px）+ 右侧年视图；
+ * 窄屏（< 768）两张卡片单列堆叠，卡片头部按钮可换行（不把导入 / 编辑 / 删除挤出卡片），月份网格 1 列。
+ */
+.zk-calendars-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr));
+  gap: 16px;
+}
+@media (max-width: 767px) {
+  .zk-calendars > .ant-card {
+    flex: 1 1 100% !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100% !important;
+  }
+  .zk-calendars .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .zk-calendars .ant-card-head-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .zk-calendars .ant-card-extra {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  .zk-calendars .ant-card-extra .ant-space {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .zk-calendars-months {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

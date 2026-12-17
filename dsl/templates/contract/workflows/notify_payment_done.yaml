@@ -1,0 +1,35 @@
+apiVersion: paas.example.com/v1
+kind: Workflow
+metadata:
+  name: notify_payment_done
+  title: 收付款确认通知
+  description: 财务确认一笔收付款后通知合同承办人
+spec:
+  document:
+    dsl: '1.1.0'
+    namespace: contract
+    name: notify-payment-done
+    version: '1.0.0'
+  evaluate:
+    language: cel
+  schedule:
+    on:
+      one:
+        with:
+          type: com.example.paas.record.transitioned
+          subject: contract/payment_plan
+          data:
+            transition: confirm
+  do:
+    - notify:
+        if: ${ has(event.data.record.owner_id) }
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args:
+            toUsers: ${ [event.data.record.owner_id] }
+            title: ${ "款项已确认：" + event.data.record.title + " " + string(event.data.record.amount) + " 元" }
+            link:
+              app: ${ workflow.definition.document.namespace }
+              object: payment_plan
+              id: ${ event.data.record.id }

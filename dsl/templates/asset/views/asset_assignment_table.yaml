@@ -1,0 +1,14 @@
+apiVersion: paas.example.com/v1
+kind: View
+metadata:
+  name: asset_assignment_table
+  title: 领用单
+spec:
+  object: asset_assignment
+  type: table
+  table:
+    columns: [code, owner_id, asset, reason, expected_return, returned_on, return_condition, status]
+    quickFilters: [status, owner_id]
+  sort:
+    - {field: created_at, dir: desc}
+  actions: [submit, issue, return_asset, cancel]

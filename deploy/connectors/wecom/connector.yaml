@@ -1,0 +1,25 @@
+# 企业微信连接器（第 23.5.1、23.5.2 节）。version 由 build-connectors.sh 按 sources.lock 写入。
+name: wecom
+title: 企业微信
+version: 0.0.0-placeholder
+license: MIT
+vendor: 企业微信（wecom-cli）
+description: 用公司的企业微信智能机器人查看和处理消息、日程、会议、待办和文档
+identity:
+  modes: [org]
+# 只有"智能机器人"身份：平台用管理员配置的 BotID / Secret 换取访问令牌后注入，员工不需要授权。
+enterprise_app: wecom_bot
+env: [WECOM_CLI_ACCESS_TOKEN, WECOM_CLI_CONFIG_DIR]
+domains: [qyapi.weixin.qq.com]
+bin: wecom-cli
+abilities:
+  - {name: 查看机器人最近的会话, kind: read}
+  - {name: 查看日程和会议, kind: read}
+  - {name: 查看待办, kind: read}
+  - {name: 查看文档和微盘, kind: read}
+  - {name: 搜索同事, kind: read}
+  - {name: 管理我的日程和待办, kind: self_write}
+  - {name: 编辑文档、上传文件, kind: self_write}
+  - {name: 发消息, kind: outbound}
+  - {name: 发邮件, kind: outbound}
+  - {name: 预约会议、邀请参会人, kind: outbound}
