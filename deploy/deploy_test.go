@@ -235,7 +235,7 @@ func TestDockerfile(t *testing.T) {
 // 否则 pnpm install 漏装其依赖。
 func TestDockerfileBuildsAllFrontends(t *testing.T) {
 	d := string(read(t, "Dockerfile"))
-	for _, s := range []string{"@zeokeel/console...", "@zeokeel/mobile...", "/src/internal/web/dist/m/index.html", "/src/internal/web/mcpapp/mcpapp.js", "COPY --from=web /src/internal/web/mcpapp/"} {
+	for _, s := range []string{"@zeokeel/console...", "@zeokeel/mobile...", "/src/internal/web/dist/m/index.html", "/src/internal/web/mcpapp/mcpapp.js", "COPY --from=web /src/internal/web/mcpapp/", "COPY test/fixtures/ /src/test/fixtures/"} {
 		if !strings.Contains(d, s) {
 			t.Errorf("Dockerfile 缺少 %q", s)
 		}

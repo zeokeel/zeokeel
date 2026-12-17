@@ -56,6 +56,9 @@ COPY web/scripts/build/package.json scripts/build/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm config set store-dir /pnpm/store && pnpm install --frozen-lockfile
 COPY web/ ./
+# 少数 web 测试在 tsc 构建时会读取仓库根 test/fixtures（api-client 的通知链接契约），
+# 构建上下文里有，但 web stage 只复制了 web/，不复制会让镜像内的前端构建缺文件。
+COPY test/fixtures/ /src/test/fixtures/
 # 品牌源与 CMake/品牌生成器生成的品牌数据（Vite 品牌插件与 @zeokeel/brand 构建时读取）
 COPY brands/ /src/brands/
 COPY --from=brand /out/web/packages/brand/src/brand.gen.json /src/web/packages/brand/src/brand.gen.json
