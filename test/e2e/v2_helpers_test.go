@@ -230,6 +230,16 @@ func (e *env) callTestOK(sid, capability string, args any, actAs string) map[str
 	}
 }
 
+// appNow 返回业务时区（e2e 应用固定配置 Asia/Shanghai）的当前时间。
+// 模板默认的 $today / 业务日期校验按应用时区计算；CI 在 UTC 的 16:00–24:00 运行时 UTC 日期会早一天。
+func appNow() time.Time {
+	loc, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return time.Now()
+	}
+	return time.Now().In(loc)
+}
+
 // sseEvent 是 SSE 流中的一个事件。
 type sseEvent struct {
 	Event string

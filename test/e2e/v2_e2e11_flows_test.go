@@ -281,7 +281,7 @@ func (f *flowRun) resolve(v any) any {
 		}
 		return out
 	case string:
-		now := time.Now()
+		now := appNow()
 		switch {
 		case strings.HasPrefix(x, "@sample:"):
 			obj := strings.TrimPrefix(x, "@sample:")

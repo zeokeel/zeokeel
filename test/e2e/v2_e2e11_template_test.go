@@ -80,7 +80,7 @@ func TestV2E2E11Template(t *testing.T) {
 		claim := e.callTestOK(builder, app+".expense_claim.create", map[string]any{"title": "测试版出差报销",
 			"payee_name": "构建者", "payee_account": "6222000011112222"}, "employee")
 		e.callTestOK(builder, app+".expense_line.create", map[string]any{"claim": claim["id"], "category": cats[0]["id"],
-			"summary": "高铁票", "occurred_on": time.Now().Format("2006-01-02"), "amount": "800.00"}, "employee")
+			"summary": "高铁票", "occurred_on": appNow().Format("2006-01-02"), "amount": "800.00"}, "employee")
 		cur := e.callTestOK(builder, app+".expense_claim.get", map[string]any{"id": claim["id"]}, "employee")
 		e.callTestOK(builder, app+".expense_claim.submit", map[string]any{"id": claim["id"], "row_version": rv(cur)}, "employee")
 
@@ -131,12 +131,12 @@ func TestV2E2E11Template(t *testing.T) {
 		assert.Empty(t, items(t, e.callOK(emp, app+".expense_claim.query", map[string]any{})), "正式版没有测试数据")
 		cat := e.callOK(builder, app+".expense_category.create", map[string]any{"code": "TRAVEL", "name": "差旅费"})
 		// 报销批准时按部门、年度、类别占用预算（未配置预算不能批准）
-		e.callOK(builder, app+".budget.create", map[string]any{"department": dept["id"], "year": time.Now().Year(),
+		e.callOK(builder, app+".budget.create", map[string]any{"department": dept["id"], "year": appNow().Year(),
 			"category": cat["id"], "amount": "10000.00"})
 		claim := e.callOK(emp, app+".expense_claim.create", map[string]any{"title": "上海出差报销",
 			"payee_name": "员工", "payee_account": "6222000011113333"})
 		e.callOK(emp, app+".expense_line.create", map[string]any{"claim": claim["id"], "category": cat["id"],
-			"summary": "机票", "occurred_on": time.Now().Format("2006-01-02"), "amount": "1200.00"})
+			"summary": "机票", "occurred_on": appNow().Format("2006-01-02"), "amount": "1200.00"})
 		cur := e.fetch(emp, app, "expense_claim", claim)
 		e.callOK(emp, app+".expense_claim.submit", map[string]any{"id": claim["id"], "row_version": rv(cur)})
 		var tasks []map[string]any
@@ -150,7 +150,7 @@ func TestV2E2E11Template(t *testing.T) {
 			return e.fetch(builder, app, "expense_claim", claim)["status"] == "approved"
 		})
 		cur = e.fetch(builder, app, "expense_claim", claim)
-		e.callOK(builder, app+".expense_claim.update", map[string]any{"id": claim["id"], "row_version": rv(cur), "paid_on": time.Now().Format("2006-01-02")})
+		e.callOK(builder, app+".expense_claim.update", map[string]any{"id": claim["id"], "row_version": rv(cur), "paid_on": appNow().Format("2006-01-02")})
 		cur = e.fetch(builder, app, "expense_claim", claim)
 		e.callOK(builder, app+".expense_claim.pay", map[string]any{"id": claim["id"], "row_version": rv(cur)})
 		assert.Equal(t, "paid", e.fetch(builder, app, "expense_claim", claim)["status"])
