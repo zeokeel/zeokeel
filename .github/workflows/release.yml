@@ -203,9 +203,14 @@ jobs:
           upload-artifact: false
       - name: 离线镜像包（第 15.3.1 节离线形态）
         run: |
+          set -euo pipefail
           for arch in amd64 arm64; do
-            docker pull --platform linux/$arch "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}"
-            docker save "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}" | gzip -n > zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz
+            # 同一个多架构 digest 不能连续两次 pull 到本地同一个镜像库（第二次会报 cannot overwrite digest），
+            # 按平台拉取后立即用同一 tag 保存并清理本地镜像，再拉另一个平台。
+            ref="${{ steps.push.outputs.image }}:${{ github.ref_name }}"
+            docker pull --platform "linux/$arch" "$ref"
+            docker save "$ref" | gzip -n > "zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz"
+            docker image rm "$ref" >/dev/null 2>&1 || true
           done
       - uses: actions/upload-artifact@v7
         with:
