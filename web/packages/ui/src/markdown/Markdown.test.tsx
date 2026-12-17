@@ -7,7 +7,10 @@ import { Markdown } from './Markdown.tsx'
 
 let i18n: Awaited<ReturnType<typeof createI18n>>
 // 渲染耗时断言放进夜间性能门禁（ZEOKEEL_PERF=1），避免占用 PR 快速门禁和受并发 CPU 抖动影响。
-const perfIt = process.env.ZEOKEEL_PERF === '1' ? it : it.skip
+const perfIt =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ZEOKEEL_PERF === '1'
+    ? it
+    : it.skip
 beforeAll(async () => {
   i18n = await createI18n('zh-CN')
 })

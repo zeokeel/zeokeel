@@ -11,7 +11,10 @@ import {
 } from './parse.ts'
 
 const text = (v: string): Inline => ({ t: 'text', v })
-const perfIt = process.env.ZEOKEEL_PERF === '1' ? it : it.skip
+const perfIt =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.ZEOKEEL_PERF === '1'
+    ? it
+    : it.skip
 
 describe('safeHref（链接协议白名单，ADR-267）', () => {
   it('只接受 http / https / mailto 与站内相对路径', () => {
