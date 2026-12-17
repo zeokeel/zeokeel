@@ -8,12 +8,12 @@
 | 集成测试 | `testcontainers-go` + `postgres:19` | 迁移引擎、写入管道、RLS、任务队列 | 每个测试用独立数据库（模板库克隆，< 1 秒） |
 | 契约测试 | 自研 | 每个能力的 `Examples` 作为测试：输入通过 Schema、执行成功、输出符合 outputSchema | 全部能力 |
 | 一致性测试 | `test/conformance` | CEL Go 与 JS 实现在同一用例上结果一致（含 `optionalOldSelf` 的 optional 类型：cel-js 以 `enableOptionalTypes: true` 创建环境、`oldSelf` 声明为 `optional<dyn>`，第 5.5.5 节）；CEL→SQL 与 Go 求值一致（第 8.6 节子集全覆盖）；MCP 协议合规（2026-07-28，以及 2025-11-25 无状态请求） | 用例集 ≥ 500 条（CEL） |
-| 端到端测试 | Playwright | 关键用户路径（17.3） | 每次合并运行 |
+| 端到端测试 | Playwright | 关键用户路径（17.3） | 夜间/手动全量运行（每次推送只跑快速检查，见 17.4） |
 | 性能测试 | `k6`（外部工具，不进依赖）；没有 k6 时用 `test/perf/loadgen`（Go 标准库实现，同一份清单、请求、标签与阈值，输出与 k6 摘要相同结构的 JSON，ADR-099） | 第 1.5 节指标 | 每个里程碑运行，结果入库对比；结果分 "验收"（第 1.5 节硬件）与 "本机基线"（其他硬件，只用于发现回退与瓶颈），见第 15.12 节 |
 | 混沌测试 | 自研脚本 | 迁移中途杀进程、数据库主备切换、网络中断 | 迁移引擎每个阶段都覆盖 |
 | 客户端兼容性验证 | 手工 + 脚本 | 用 Claude、Cursor 等主流 MCP 客户端的当前版本实测 2026-07-28 协议、MRTR 与 URL 模式 elicitation；不支持时验证降级路径（2025-11-25 无状态请求、非 URL 模式时返回确认链接文本，第 10.6.3 节）（第 19 章 Q11） | M1 第 4 周完成，之后每个里程碑复测 |
 | 浏览器扩展 | `node --test`（`browser-extension/tests/`）+ `scripts/package.sh` 打包校验（CMake target `test-extension`/`extension-package`，CI `check-web`） | 协议纯函数（URL 白名单、配对校验、组桥桥接核心）；不使用浏览器自动化 | 每次合并运行 |
-| 安全测试 | `go test`、Playwright | 出站请求规则（第 16.6 节：协议限定、内网地址允许、重定向次数、超时、大小上限、请求记录）；DSL 导入时 API 组名改写（第 5.2.4 节）；CSP 无违规（端到端测试监听 `securitypolicyviolation` 事件，出现即失败，第 16.2 节）；`platform.confirmation.view` / `decide`、`platform.consent.get` / `decide` 经非界面通道调用在 registry 第 ① 步视为不存在（`ChannelMCP` 为 JSON-RPC `-32602`，`ChannelWorkflow` / `ChannelAssistant` 为 `not_found`，第 10.6.1 节），界面中会话用户 ≠ 冻结的 `user_id` 时返回 forbidden；确认重复提交只执行一次 | 每次合并运行 |
+| 安全测试 | `go test`、Playwright | 出站请求规则（第 16.6 节：协议限定、内网地址允许、重定向次数、超时、大小上限、请求记录）；DSL 导入时 API 组名改写（第 5.2.4 节）；CSP 无违规（端到端测试监听 `securitypolicyviolation` 事件，出现即失败，第 16.2 节）；`platform.confirmation.view` / `decide`、`platform.consent.get` / `decide` 经非界面通道调用在 registry 第 ① 步视为不存在（`ChannelMCP` 为 JSON-RPC `-32602`，`ChannelWorkflow` / `ChannelAssistant` 为 `not_found`，第 10.6.1 节），界面中会话用户 ≠ 冻结的 `user_id` 时返回 forbidden；确认重复提交只执行一次 | Go 部分每次合并运行；Playwright/CSP 部分随端到端夜间/手动运行 |
 
 **测试目录与入口（与第 3.7 节仓库树一致）：**
 - Go：单元/集成随包（`internal/**/*_test.go`、`cmd/zeokeel/*_test.go`）；共享测试辅助在 `test/pgtest`、各包 `*test` 子包；
@@ -73,15 +73,18 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **统一构建入口（ADR-449）**：本地与 CI 的前后端编译、品牌生成、测试与发布包都经 `CMakeLists.txt`（`cmake -S . -B build` + `cmake --build build`）驱动；Go 测试在 CMake 配置阶段按包测试规模分成 `ZEOKEEL_TEST_SHARDS`（默认 4）片，`cmake --build build -j --target test` 会并行跑 Go 分片、前端 vitest 与扩展测试；CI 用矩阵把 4 个 Go 分片放到 4 台 runner 并发。前端与后端编译在 `zeokeel` 目标中并行（`go-compile` 与 `web-build` 并行，最终链接等待 web 产物），风格检查、类型检查、扩展测试/打包在 `check-web` 中并行，Go 的 lint/speccheck/staticcheck 在 `check-go` 中并行。
 
+**分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、前端 vitest、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、Playwright 浏览器端到端、多架构二进制、镜像、SBOM 在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布由 `release.yml` 负责构建、可复现校验与镜像推送。
+
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
 | 检查 | gofmt、go vet、staticcheck、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章） | 阻止合并 |
 | 安全 | govulncheck、pnpm audit、许可证检查 | 阻止合并（高危） |
-| 测试 | 单元、集成、契约、一致性 | 阻止合并 |
-| 端到端 | Playwright（Chromium） | 阻止合并 |
+| 测试（每次推送） | Go 单元 `test-short`、前端 vitest | 阻止合并 |
+| 测试（夜间/手动） | 完整 Go 集成、契约、一致性、`test/e2e` | 生成报告，回退时提缺陷 |
+| 端到端（夜间/手动） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷 |
 | 沙箱端到端 | 独立 `sandbox-e2e` job：Linux + userns/cgroup v2，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
-| 构建 | 多架构二进制、容器镜像、SBOM（SPDX） | 阻止发布 |
-| 夜间 | 性能、混沌、模糊测试（每个目标 10 分钟）、AI 助手评测集（离线检查始终运行；配置 `ZEOKEEL_EVAL_URL` + `ZEOKEEL_EVAL_PASSWORD` 时经 `test/assistant-eval/run.sh` 跑在线评测） | 生成报告，回退时提缺陷 |
+| 构建（每次推送） | 单架构二进制（内嵌前端）；多架构二进制、容器镜像、SBOM（SPDX）仅在夜间/手动与发布时构建 | 阻止合并 / 阻止发布 |
+| 夜间 | 完整 Go 测试、Playwright、多架构产物、性能、混沌、模糊测试（每个目标 10 分钟）、AI 助手评测集（离线检查始终运行；配置 `ZEOKEEL_EVAL_URL` + `ZEOKEEL_EVAL_PASSWORD` 时经 `test/assistant-eval/run.sh` 跑在线评测） | 生成报告，回退时提缺陷 |
 
 ## 17.5 发布
 

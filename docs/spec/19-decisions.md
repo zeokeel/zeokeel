@@ -3796,3 +3796,13 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   2. **MCP Apps 打包产物**：从仓库删除 `internal/web/mcpapp/mcpapp.js`；`.gitignore` 忽略 `internal/web/mcpapp/*`（保留 `.keep`），`web-build`（turbo 构建 renderer）在构建期重新生成到该忽略目录，Go `//go:embed all:mcpapp` 仍在最终二进制链接前嵌入；`cmake/CheckWebDist.cmake` 在 `web-build` 后断言 `mcpapp.js` 存在；CI 删除“mcpapp 与仓库一致”的 `git diff` 步骤，改为校验构建产物存在；未构建时 e2e 用例沿用既有 skip。
   3. **词典 `dict/dict.txt`**：不删除——它是分词器运行时与 `internal/search`/`cmd/zeokeel` 等测试实际加载的第三方源数据（非生成物），删除会破坏搜索功能与测试；因此按“有影响”保留。
 - **后果：** 仓库不再提交模板预览 PNG 与 MCP Apps 打包产物；构建/测试在需要时生成到忽略目录，缺产物时相关用例显式 skip；`internal/web/mcpapp` 的 Go embed 约束由 `.keep` + 构建期生成满足。规格第 12.8、14.8.1 节与 ADR-025/026 同步修订。
+
+## ADR-452 CI 分层：每次推送跑快速门禁，完整集成/浏览器端到端/多架构产物夜间与手动运行（已接受，2026-12-18；修订 ADR-449 的 CI 分片部分与第 17.4 节）
+
+- **背景：** 在 4 核 GitHub 托管 runner 上，现有 CI 把完整 Go 集成（`test-go` 分片，最长约 23 分钟）、498 个 Playwright mock UI 用例 + 26 个 real 用例（约 25 分钟）和多架构构建都放在每次 push/PR；用户要求整体 CI 5 分钟内完成，并指出纯界面 UI 测试不需要每次检查都跑。参考主流项目（Kubernetes 的 presubmit/postsubmit/periodic、Prometheus 只在特定分支/标签跑全架构构建、Vite 用 changed-files 跳过无关检查）的通用做法：按反馈速度分层，快速检查阻塞合并，耗时套件放夜间/手动/发布。
+- **决策：**
+  1. **每次 push/PR（快速门禁）：** `check-go`（gofmt、vet、archcheck、speccheck、staticcheck）、`check-web`、`security`、`test-go-short`（`go test -short`，不启动 PG 集成）、`test-web`（vitest）、`test-sandbox-root`、`build`（仅 `zeokeel` 单架构二进制与内嵌前端）；全部并行，失败阻止合并。
+  2. **夜间 / workflow_dispatch（全量）：** 原 4 分片 `test-go`（含 PG 集成、契约、一致性、`test/e2e`）、`e2e`（Playwright mock + real，含视觉回归与 CSP 监听）、`artifacts`（多架构 `dist`、`image-oci`、SBOM）以及既有 fuzz/chaos/perf/assistant-eval；失败生成报告，回退时提缺陷。
+  3. **发布：** `release.yml` 复用快速 CI，自行负责可复现 `dist`、多架构镜像与 GitHub Release；完整套件由夜间/手动运行覆盖，不再在每次合并重复。
+  4. Go 缓存只由实际编译 Go 的 job 读写（前端检查/测试 job `cache: false`），缓存 key 使用 `go.mod`，避免空缓存抢占共享 key；并发设为 `cancel-in-progress: true`，后续推送取消旧运行。
+- **后果：** 日常 push/PR 的墙钟时间由静态检查和单测决定（目标 <5 分钟）；浏览器端到端与完整集成仍保留但不再拖慢每次检查；发布前全量回归需依赖夜间/手动全量或本地 `cmake --build build --target test`/`test-playwright` 结果。

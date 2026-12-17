@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   ci:
-    name: 发布前检查（完整 CI）
+    name: 发布前检查（快速 CI；完整集成与浏览器端到端在夜间/手动全量）
     uses: ./.github/workflows/ci.yml
 
   verify-tag:

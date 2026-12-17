@@ -1,4 +1,5 @@
-# CI 流水线（规格第 17.4 节）：检查 → 安全 → 测试 → 端到端 → 构建；夜间任务另行调度。
+# CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元 + 前端单元 + 二进制构建）；
+# 完整 Go 集成、Playwright 浏览器端到端和多架构发布产物放到夜间/手动触发。
 # 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验本文件中的 node-version）。
 name: ci
 on:
@@ -15,7 +16,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   GOFLAGS: -mod=readonly
@@ -29,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - name: CMake 配置
         run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: Go 检查（gofmt + go vet + archcheck + speccheck + staticcheck，CMake 并发）
@@ -41,7 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        # 前端检查不编译 Go；不读写 Go 缓存，避免空缓存抢占共享 key
+        with: { go-version-file: go.mod, cache: false }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -61,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -75,8 +77,22 @@ jobs:
         run: cmake --build build -j --target test-security
 
   # ---------- 测试（阻止合并） ----------
+  test-go-short:
+    name: 测试 / Go 单元（short）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: go test -short（不启动 PG 集成，快速反馈）
+        run: cmake --build build -j --target test-short
+
+  # 完整 Go 测试（集成、契约、一致性、test/e2e）耗时较长，只在夜间/手动触发时运行。
   test-go:
     name: 测试 / Go（分片 ${{ matrix.shard }}）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -85,7 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -110,7 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache: false }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -139,7 +155,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - name: 宿主前置（ip/nft、e2fsprogs、loop、userns、0755 临时目录）
         run: |
           set -euo pipefail
@@ -182,15 +198,16 @@ jobs:
           path: sandbox-root.log
           if-no-files-found: ignore
 
-  # ---------- 端到端（阻止合并） ----------
+  # ---------- 端到端（Playwright 浏览器套件：夜间/手动触发；不阻塞每次合并） ----------
   e2e:
-    name: 端到端 / Playwright（Chromium）
+    name: 端到端 / Playwright（Chromium，夜间/手动）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: [check-go, check-web]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -220,16 +237,39 @@ jobs:
           path: test/e2e/playwright/playwright-report/
           if-no-files-found: ignore
 
-  # ---------- 构建（阻止发布） ----------
+  # ---------- 构建（每次推送只验证二进制可编译；多架构与发布产物在夜间/发布） ----------
   build:
-    name: 构建 / 多架构二进制 + 镜像 + SBOM
-    needs: [check-go, check-web, security, test-go, test-web, e2e]
+    name: 构建 / 二进制（内嵌前端）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端 + 二进制（CMake 前后端并行）
+        run: |
+          cmake --build build -j --target zeokeel
+          test -s internal/web/mcpapp/mcpapp.js
+
+  # 多架构发布产物只在夜间/手动触发时构建；发布标签由 release.yml 负责同样的构建、可复现校验与镜像推送。
+  artifacts:
+    name: 构建 / 多架构二进制 + 镜像 + SBOM（夜间/手动）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: [check-go, check-web, security, test-go-short, test-web, test-go, e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -243,12 +283,10 @@ jobs:
             -DZEOKEEL_VERSION="$(git describe --tags --always)" \
             -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
             -DZEOKEEL_SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-      - name: 前端（CMake）
-        run: cmake --build build -j --target web-build
-      - name: MCP Apps 打包产物由 web-build 生成（不入库）
-        run: test -s internal/web/mcpapp/mcpapp.js
       - name: 二进制（linux amd64/arm64，可复现）+ THIRD_PARTY_NOTICES
         run: cmake --build build -j --target dist
+      - name: MCP Apps 打包产物由 web-build 生成（不入库）
+        run: test -s internal/web/mcpapp/mcpapp.js
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: 容器镜像（linux/amd64,linux/arm64；不推送）
@@ -279,7 +317,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - name: fuzz（CMake target / test/fuzz/run.sh）
         run: |
           cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_FUZZTIME=10m
@@ -299,7 +337,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - run: docker pull postgres:19.0
       - name: chaos（CMake target：迁移中途杀进程、主备切换、网络中断）
         run: |
@@ -322,7 +360,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -376,7 +414,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
       - uses: actions/setup-node@v7
@@ -404,7 +442,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
+        with: { go-version-file: go.mod, cache-dependency-path: go.mod }
       - name: 离线检查（参考答案满足断言并通过 DSL 校验）
         run: |
           cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
