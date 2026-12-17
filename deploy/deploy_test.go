@@ -222,7 +222,7 @@ func TestDockerfile(t *testing.T) {
 		t.Errorf("最终阶段必须是 distroless static-debian13:nonroot：%v", froms)
 	}
 	ign := string(read(t, "Dockerfile.dockerignore"))
-	for _, s := range []string{".git", "node_modules", "internal/web/dist", "bin"} {
+	for _, s := range []string{".git", "node_modules", "internal/web/dist", "internal/web/mcpapp", "bin"} {
 		if !strings.Contains(ign, s) {
 			t.Errorf("Dockerfile.dockerignore 缺少 %q", s)
 		}
@@ -230,10 +230,12 @@ func TestDockerfile(t *testing.T) {
 }
 
 // 镜像必须同时构建桌面端与移动端（第 12.6 节、第 17.5 节）：只构建桌面端时镜像中所有 /m 路由返回 503。
-// 依赖层要复制全部工作区包的 package.json，否则 pnpm install 漏装其依赖。
+// MCP Apps 页面（mcpapp.js）同样由前端构建生成且不入库，必须从 web 阶段复制进 Go embed 目录，
+// 否则镜像内 LoadMCPApp 返回 ErrMCPAppNotBuilt（静默不可用）。依赖层要复制全部工作区包的 package.json，
+// 否则 pnpm install 漏装其依赖。
 func TestDockerfileBuildsAllFrontends(t *testing.T) {
 	d := string(read(t, "Dockerfile"))
-	for _, s := range []string{"@zeokeel/console...", "@zeokeel/mobile...", "/src/internal/web/dist/m/index.html"} {
+	for _, s := range []string{"@zeokeel/console...", "@zeokeel/mobile...", "/src/internal/web/dist/m/index.html", "/src/internal/web/mcpapp/mcpapp.js", "COPY --from=web /src/internal/web/mcpapp/"} {
 		if !strings.Contains(d, s) {
 			t.Errorf("Dockerfile 缺少 %q", s)
 		}

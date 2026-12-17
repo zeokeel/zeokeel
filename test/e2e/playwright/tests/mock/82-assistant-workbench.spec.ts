@@ -20,8 +20,13 @@ async function noHorizontalScroll(page: Page) {
 }
 
 async function send(page: Page, text: string) {
-  await page.locator('[data-zk="assistant-input"]').fill(text)
-  await page.locator('[data-action="assistant-send"]').click()
+  const input = page.locator('[data-zk="assistant-input"]')
+  await expect(input).toBeVisible()
+  await expect(input).toHaveValue('')
+  await input.fill(text)
+  const sendButton = page.locator('[data-action="assistant-send"]')
+  await expect(sendButton).toBeEnabled()
+  await sendButton.click()
 }
 
 test('员工：登录落地助理工作台；交代一件事 → 逐字回复、步骤去处、文件可下载；刷新不丢 @mock', async ({
@@ -98,6 +103,7 @@ test('员工：写操作在对话里直接确认，确认后助理继续；阻�
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
   await page.goto('/assistant')
+  await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
   await send(page, '帮我新建客户华东精密')
   const confirmCard = page.locator('[data-zk="assistant-confirm-card"]')
   await expect(confirmCard).toBeVisible()
@@ -120,6 +126,8 @@ test('员工：写操作在对话里直接确认，确认后助理继续；阻�
   await expect(page.locator('[data-action="assistant-attention-jump"]')).toHaveCount(0)
 
   await page.locator('[data-action="assistant-new-conversation"]').click()
+  await expect(page).toHaveURL(/\/assistant$/)
+  await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
   await send(page, '阻塞测试：生成周报')
   const blocked = page.locator('[data-zk="assistant-blocked-card"]')
   await expect(blocked).toBeVisible()

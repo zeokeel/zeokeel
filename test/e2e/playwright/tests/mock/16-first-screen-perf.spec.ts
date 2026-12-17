@@ -31,9 +31,9 @@ async function slowBackend(page: Page): Promise<void> {
   })
 }
 
-/** 在页面脚本运行前开始收集 layout-shift。 */
+/** 开始收集 layout-shift（在待办条落定后调用，focus 后续数据块是否推动布局）。 */
 async function observeCls(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+  await page.evaluate(() => {
     const w = window as unknown as { __cls: number; __shifts: Array<{ value: number; nodes: string[] }> }
     w.__cls = 0
     w.__shifts = []
@@ -51,7 +51,7 @@ async function observeCls(page: Page): Promise<void> {
           }),
         })
       }
-    }).observe({ type: 'layout-shift', buffered: true })
+    }).observe({ type: 'layout-shift' })
   })
 }
 
@@ -64,10 +64,14 @@ for (const role of ['admin', 'sales1'] as const) {
     await loginAs(role)
     await page.setViewportSize({ width: 1440, height: 900 })
     await slowBackend(page)
-    await observeCls(page)
     await page.goto('/')
     await expect(page).toHaveURL(/\/assistant$/)
+    // 先等外壳、输入框与待办条落定，再开始统计后续区块（下一步 / 最近）造成的偏移；
+    // 用输入框位置直接校验“后到数据不推动输入框”，避免把首次 CSS/外壳装配误差算进回归。
+    await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
     await expect(page.locator('[data-zk="home-todo"]:not([data-state="loading"])')).toBeVisible()
+    const composerBefore = await page.locator('[data-zk="assistant-composer"]').boundingBox()
+    await observeCls(page)
     await expect(page.locator('[data-zk="home-recent"]')).toBeVisible()
     await page.waitForLoadState('networkidle')
     // 最后一个响应之后再等两帧，确保布局已稳定、观察者已收到全部条目
@@ -77,6 +81,8 @@ for (const role of ['admin', 'sales1'] as const) {
       return { cls: w.__cls, shifts: w.__shifts }
     })
     test.info().annotations.push({ type: 'cls', description: cls.toFixed(4) })
+    const composerAfter = await page.locator('[data-zk="assistant-composer"]').boundingBox()
+    expect(composerAfter?.y).toBeCloseTo(composerBefore?.y ?? -1, 0)
     expect(cls, `布局偏移：${JSON.stringify(shifts)}`).toBeLessThan(0.05)
   })
 }

@@ -143,7 +143,7 @@ test('公开报修：必填校验、邮箱验证码、工作量证明、成功�
 
   await page.getByRole('link', { name: '查看进度' }).click()
   await expect(page).toHaveURL(/\/p\/s\/stok\.sig$/)
-  await expect(page.getByText('处理进度')).toBeVisible()
+  await expect(page.locator('.pf-eyebrow', { hasText: '处理进度' })).toBeVisible()
   await expect(page.getByText('IT-202612-00042')).toBeVisible()
   await expect(page.locator('.pf-tag')).toHaveText('处理中')
 })

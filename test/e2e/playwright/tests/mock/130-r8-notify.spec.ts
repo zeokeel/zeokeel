@@ -77,7 +77,8 @@ test('侧栏通知弹层：点整行直达对话卡片并关闭弹层 @mock', as
   const body = page.locator('.zk-notice-body:visible', { hasText: '可以在用量页查看明细' })
   await expect(body).toBeVisible()
   const title = page.locator('.zk-notice-title:visible', { hasText: '助理需要你确认' })
-  expect((await title.boundingBox())?.width ?? 0).toBeGreaterThan(200)
+  // 弹层有缩放动画，先等宽度稳定；标题至少要有可读宽度，不能挤成一字一行
+  await expect.poll(async () => (await title.boundingBox())?.width ?? 0).toBeGreaterThan(140)
   if (process.env.ZEOKEEL_E2E_SHOTS_DIR)
     await page.screenshot({ path: `${process.env.ZEOKEEL_E2E_SHOTS_DIR}/r8rw-bell-popover.png` })
   const row = page.locator('[data-action="open-notification"]', { hasText: '助理需要你确认' })

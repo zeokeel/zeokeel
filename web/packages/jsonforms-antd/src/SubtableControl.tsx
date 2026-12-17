@@ -20,6 +20,7 @@ import { type KeyboardEvent, memo, useCallback, useMemo, useRef, useState } from
 import { cellInput } from './controls.tsx'
 import { ajvMessage } from './messages.ts'
 import {
+  allowAutoFocus,
   copyRow,
   isComposition,
   moveTarget,
@@ -100,7 +101,7 @@ interface RowProps {
   canAdd: boolean
   config: unknown
   onCell: (index: number, field: string, value: unknown) => void
-  onCopy: (index: number) => void
+  onCopy: (index: number, from: Element | null) => void
   onRemove: (index: number) => void
 }
 
@@ -183,7 +184,7 @@ const SubtableRow = memo(
               data-action="copy-row"
               aria-label={t('lines.copyRow', { n })}
               disabled={!p.canAdd}
-              onClick={() => p.onCopy(p.index)}
+              onClick={(e) => p.onCopy(p.index, e.currentTarget)}
             >
               {t('lines.copy')}
             </Button>
@@ -266,20 +267,20 @@ function SubtableImpl(p: ControlProps) {
   }, [])
   const defaults = useMemo(() => rowDefaults(columns), [columns])
   const add = useCallback(
-    (focus = true) => {
+    (focus = true, from: Element | null = null) => {
       const cur = latest.current.rows
       set([...cur, newRow(defaults)])
-      if (focus) focusCell(tableRef.current, cur.length, firstEditable(columns))
+      if (focus) focusCell(tableRef.current, cur.length, firstEditable(columns), from)
     },
     [set, defaults, columns],
   )
   const onCopy = useCallback(
-    (i: number) => {
+    (i: number, from: Element | null = null) => {
       const cur = latest.current.rows
       const row = cur[i]
       if (!row) return
       set([...cur.slice(0, i + 1), copyRow(row), ...cur.slice(i + 1)])
-      focusCell(tableRef.current, i + 1, firstEditable(columns))
+      focusCell(tableRef.current, i + 1, firstEditable(columns), from)
     },
     [set, columns],
   )
@@ -316,7 +317,7 @@ function SubtableImpl(p: ControlProps) {
     if (target.add) {
       set([...latest.current.rows, newRow(defaults)])
     }
-    focusCell(tableRef.current, target.row, col)
+    focusCell(tableRef.current, target.row, col, el)
   }
 
   if (!p.visible) return null
@@ -433,7 +434,12 @@ function SubtableImpl(p: ControlProps) {
         {editable ? (
           <>
             <Tooltip title={canAdd ? undefined : t('lines.full', { max })}>
-              <Button type="dashed" data-action="add-row" disabled={!canAdd} onClick={() => add()}>
+              <Button
+                type="dashed"
+                data-action="add-row"
+                disabled={!canAdd}
+                onClick={(e) => add(true, e.currentTarget)}
+              >
                 + {t('lines.add')}
               </Button>
             </Tooltip>
@@ -468,17 +474,25 @@ function firstEditable(columns: readonly SubtableColumn[]): number {
   return Math.max(i, 0)
 }
 
-/** focusCell：渲染后聚焦第 row 行第 col 列的输入（新增的行在下一帧才出现）。 */
-function focusCell(root: HTMLElement | null, row: number, col: number, tries = 5): void {
+/**
+ * focusCell：渲染后聚焦第 row 行第 col 列的输入（新增的行在下一帧才出现）。
+ * 下一帧到达时若焦点已被用户 / 自动化移到别的可编辑控件（例如刚点进新行的另一格），不再抢焦点：
+ * 否则会把它正在输入的内容写进旧单元格（快速连续录入丢值）。
+ */
+function focusCell(root: HTMLElement | null, row: number, col: number, from: Element | null = null, tries = 5): void {
   if (!root || typeof requestAnimationFrame !== 'function') return
   requestAnimationFrame(() => {
     const el = root.querySelector<HTMLElement>(
       `tr[data-row="${row}"] td[data-col="${col}"] input:not([disabled]), tr[data-row="${row}"] td[data-col="${col}"] textarea`,
     )
     if (el) {
+      const active = document.activeElement
+      const editable =
+        active instanceof HTMLElement && active.matches('input, textarea, select, [contenteditable="true"]')
+      if (!allowAutoFocus({ editable, isTarget: active === el, isFrom: from !== null && active === from })) return
       el.focus()
       if (el instanceof HTMLInputElement && el.type !== 'checkbox') el.select?.()
-    } else if (tries > 0) focusCell(root, row, col, tries - 1)
+    } else if (tries > 0) focusCell(root, row, col, from, tries - 1)
   })
 }
 

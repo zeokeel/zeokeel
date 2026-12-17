@@ -1,6 +1,6 @@
 // real 项目的 fixture 与辅助：baseURL 在 globalSetup 之后才确定（ZEOKEEL_E2E_BASE_URL），这里运行时读取；
 // 没有真实后端时整组跳过。界面尚未提供入口的准备步骤（建用户、绑定角色、登记 OAuth 客户端）经 HTTP 能力或 SQL 完成。
-import { type APIRequestContext, request as pwRequest } from '@playwright/test'
+import { type APIRequestContext, type Page, request as pwRequest } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { psql } from './global-setup.ts'
 
@@ -84,6 +84,22 @@ export class Session {
 
 export async function eventually(what: string, timeoutMs: number, fn: () => Promise<boolean>): Promise<void> {
   await expect.poll(fn, { message: what, timeout: timeoutMs, intervals: [200, 500, 1000] }).toBe(true)
+}
+
+/**
+ * 在已展开的 antd Select 下拉里选一项。选项在 rc-virtual-list 的缓冲区里（DOM 中但在滚动区外，例如选中值在列表
+ * 中部时前面的选项）时，Playwright 的自动滚动会触发虚拟列表重渲染（outside of the viewport / detached）；
+ * 这里取最后（新展开）的下拉，等目标选项挂载后直接触发它的 click。
+ */
+export async function pickOption(page: Page, label: string | RegExp): Promise<void> {
+  const option = page
+    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+    .last()
+    .locator('.ant-select-item-option')
+    .filter({ hasText: label })
+    .first()
+  await option.waitFor({ state: 'attached' })
+  await option.evaluate((el) => (el as HTMLElement).click())
 }
 
 /** 超级用户 SQL（只有 globalSetup 启动的部署可用；外部部署时返回 undefined）。 */

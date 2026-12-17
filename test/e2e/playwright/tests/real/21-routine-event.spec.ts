@@ -6,7 +6,7 @@
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { FAKELLM_API_KEY } from '../../support/global-setup.ts'
-import { expect, PASSWORDS, sql, realTest as test } from '../../support/real.ts'
+import { expect, PASSWORDS, pickOption, sql, realTest as test } from '../../support/real.ts'
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(process.env.ZEOKEEL_E2E_SHOTS_DIR ?? test.info().outputDir, `${name}.png`) })
@@ -21,7 +21,7 @@ const INSTRUCTION = '事件触发验收：给新客户写一段欢迎语'
 
 async function pick(page: Page, field: string, label: string | RegExp) {
   await page.locator(`.ant-drawer [data-field="${field}"]`).click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: label }).first().click()
+  await pickOption(page, label)
 }
 
 test('事件触发：新建满足条件的客户时以员工身份运行一次；不满足条件不触发 @real', async ({ page, world, loginAs }) => {
@@ -73,12 +73,9 @@ test('事件触发：新建满足条件的客户时以员工身份运行一次�
   await editor.locator('[data-action="routine-add-condition"]').click()
   const cond = editor.locator('[data-zk="routine-condition"]').first()
   await cond.locator('[data-field="routine-condition-field"]').click()
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: /^行业$/ })
-    .click()
+  await pickOption(page, /^行业$/)
   await cond.locator('[data-field="routine-condition-value"]').click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '金融' }).click()
+  await pickOption(page, /^金融$/)
   await shot(page, 'real-r5task-01-event-editor')
   await editor.locator('[data-action="routine-save"]').click()
   await expect(page.getByText('已创建定时任务，发生对应的事时会自动运行')).toBeVisible()

@@ -49,8 +49,11 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
   await expect(navLink).toBeVisible()
   await navLink.click()
   await expect(page).toHaveURL(/\/admin\/models$/)
+  // "模型与计费" 统一外壳（ADR-421）：H1「模型与计费」+ 页签条（模型与用途是第一个页签），模型页内容在 [data-page="admin-ai"]
+  const shell = page.locator('[data-zk="models-page"]')
+  await expect(shell.getByRole('heading', { name: '模型与计费', level: 1 })).toBeVisible()
+  await expect(shell.locator('[data-zk="models-tabs"] [data-tab="models"]')).toBeVisible()
   const root = page.locator('[data-page="admin-ai"]')
-  await expect(root.getByRole('heading', { name: 'AI 模型', level: 1 })).toBeVisible()
   await expect(root.locator('[data-zk="kpi"]').first()).toContainText('已启用')
   await expect(root.locator('[data-zk="ai-disabled"]')).toHaveCount(0)
 

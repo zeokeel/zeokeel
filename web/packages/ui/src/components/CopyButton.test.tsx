@@ -43,4 +43,13 @@ describe('CopyButton（统一复制按钮）', () => {
     expect(s).toContain('class="zk-msg-btn"')
     expect(s).toContain('height:32px')
   })
+
+  it('成功/失败文案同时作为可访问名称，避免按钮仍读成 "复制"', () => {
+    const s = renderToString(
+      <CopyButton variant="text" text="x" label="复制" copiedLabel="已复制" failedLabel="复制失败" />,
+    )
+    expect(s).toContain('aria-label="复制"')
+    // 初始态不提前泄漏成功文案；状态切换由客户端 useState 驱动
+    expect(s).not.toContain('aria-label="已复制"')
+  })
 })

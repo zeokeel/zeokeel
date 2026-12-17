@@ -4,6 +4,7 @@
 **/node_modules
 **/.turbo
 internal/web/dist
+internal/web/mcpapp
 internal/brand/branddata.gen.go
 web/packages/brand/src/brand.gen.json
 browser-extension/icons

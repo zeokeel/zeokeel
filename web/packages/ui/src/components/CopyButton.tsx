@@ -149,13 +149,14 @@ export function CopyButton({
   }
 
   const textContent = copied && copiedLabel ? copiedLabel : failed && failedLabel ? failedLabel : (children ?? label)
+  const accessibleLabel = copied && copiedLabel ? copiedLabel : failed && failedLabel ? failedLabel : label
 
   return (
     <button
       type="button"
       {...(action ? { 'data-action': action } : {})}
-      aria-label={label}
-      title={label}
+      aria-label={accessibleLabel}
+      title={accessibleLabel}
       onClick={onCopy}
       disabled={disabled}
       className={className}

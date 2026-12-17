@@ -104,22 +104,25 @@ export function AiHome({ composer, onPick }: { composer: ReactNode; onPick: (tex
               : t('assistantWorkbench.aiwork.subtitle')}
           </p>
         </div>
-        {ctx.canCreate && (
-          <Segmented<Mode>
-            data-zk="home-mode"
-            aria-label={t('aiHome.mode.label')}
-            value={mode}
-            onChange={(v) => {
-              setPicked(v)
-              setFocusBuild(v === 'build')
-            }}
-            options={[
-              { value: 'chat', label: t('aiHome.mode.chat') },
-              { value: 'build', label: t('aiHome.mode.build') },
-            ]}
-            style={{ alignSelf: 'center' }}
-          />
-        )}
+        {/* 能力集返回前也保留这一行高度，避免“对话 / 构建应用”切换条后到时把输入框推下 */}
+        <div style={{ display: 'flex', justifyContent: 'center', height: 36 }}>
+          {ctx.canCreate && (
+            <Segmented<Mode>
+              data-zk="home-mode"
+              aria-label={t('aiHome.mode.label')}
+              value={mode}
+              onChange={(v) => {
+                setPicked(v)
+                setFocusBuild(v === 'build')
+              }}
+              options={[
+                { value: 'chat', label: t('aiHome.mode.chat') },
+                { value: 'build', label: t('aiHome.mode.build') },
+              ]}
+              style={{ alignSelf: 'center' }}
+            />
+          )}
+        </div>
         {mode === 'build' ? (
           <QuickCreate
             ai={status.configured === true}

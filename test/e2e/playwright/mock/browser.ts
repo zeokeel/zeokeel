@@ -115,11 +115,13 @@ export function installBrowser(b: MockBackend, users: MockUser[]) {
 /** 个人助理：一个已结束的对话，助理需要浏览器但插件不在线（browser_connect）。 */
 export function installAssistantBrowserOffline(b: MockBackend) {
   const at = '2026-12-15T09:00:00Z'
+  const conversationId = '01930000-0000-7000-8000-00000000b001'
+  const taskId = '01930000-0000-7000-8000-00000000b002'
   // 供应商门户是平台之外的系统（平台内应用走能力工具，不会要求连接浏览器）。
   const REPLY = '供应商门户在平台之外，需要用你浏览器里的登录状态打开查看。连接浏览器后我会继续。'
   const task = {
-    id: 'task-b1',
-    conversationId: 'conv-b1',
+    id: taskId,
+    conversationId,
     goal: '帮我在供应商门户查一下订单状态',
     state: 'done',
     origin: 'user_directive',
@@ -128,10 +130,10 @@ export function installAssistantBrowserOffline(b: MockBackend) {
   }
   b.on('platform.assistant.status', () => ({ enabled: true, configured: true, personal: { available: true } }))
   b.on('platform.assistant.conversation.list', () => ({
-    items: [{ id: 'conv-b1', title: '供应商门户订单状态', createdAt: at, updatedAt: at }],
+    items: [{ id: conversationId, title: '供应商门户订单状态', createdAt: at, updatedAt: at }],
   }))
   b.on('platform.assistant.conversation.get', () => ({
-    id: 'conv-b1',
+    id: conversationId,
     title: '供应商门户订单状态',
     createdAt: at,
     updatedAt: at,

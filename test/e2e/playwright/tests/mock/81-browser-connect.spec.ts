@@ -82,7 +82,7 @@ test('对话：助理需要浏览器但插件不在线 → 提示原因与「去
   installBrowser(backend, Object.values(crm.users))
   installAssistantBrowserOffline(backend)
   await loginAs('sales1')
-  await page.goto('/assistant/c/conv-b1')
+  await page.goto('/assistant/c/01930000-0000-7000-8000-00000000b001')
   const prompt = page.locator('[data-zk="chat-browser-connect"]')
   await expect(prompt).toContainText('需要连接你的浏览器')
   await expect(prompt).toContainText('需要打开供应商门户查看订单状态')

@@ -83,6 +83,8 @@
   display: flex;
   align-items: center;
   gap: var(--zk-space-2);
+  box-sizing: border-box;
+  height: 92px;
   padding: var(--zk-space-2) var(--zk-space-1);
   font-size: var(--zk-font-size-base);
   line-height: var(--zk-font-line-height-base);

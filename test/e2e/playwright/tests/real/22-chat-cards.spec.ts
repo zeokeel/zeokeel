@@ -47,8 +47,9 @@ test('助理结果以记录 / 列表 / 图表卡片与嵌入表单呈现 @real',
     .poll(async () => (await world.admin.call('platform.assistant.status')).body.configured, { timeout: 30_000 })
     .toBe(true)
 
-  // 员工本人名下的一个客户（卡片内容以员工身份读取）
-  const sales = await Session.login(baseURL ?? '', 'sales1', PASSWORDS.sales1)
+  // 员工本人名下的一个客户（卡片内容以员工身份读取）。用 sales2：sales1 在前面定时任务 / 待办用例里留有
+  // 等待确认 / 回答的任务，会把每用户并行任务数占满（此时发消息会提示 "已有 3 件事在进行"）。
+  const sales = await Session.login(baseURL ?? '', 'sales2', PASSWORDS.sales2)
   const name = `卡片客户${Date.now().toString(36)}`
   const created = await sales.call('crm.customer.create', { name })
   expect(created.status, JSON.stringify(created.body)).toBe(200)
@@ -129,7 +130,7 @@ test('助理结果以记录 / 列表 / 图表卡片与嵌入表单呈现 @real',
   })
 
   await page.setViewportSize({ width: 1440, height: 900 })
-  await loginAs('sales1', PASSWORDS.sales1)
+  await loginAs('sales2', PASSWORDS.sales2)
 
   // 1) 记录卡片 + 列表卡片
   await ask(page, '看一下这个客户的情况')

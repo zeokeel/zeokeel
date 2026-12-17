@@ -112,7 +112,9 @@ test('员工：对话中步骤折叠、右侧面板按需出现；顶栏待处�
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
   await page.goto('/assistant')
+  await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
   await page.locator('[data-zk="assistant-input"]').fill('帮我看看本周的商机')
+  await expect(page.locator('[data-action="assistant-send"]')).toBeEnabled()
   await page.locator('[data-action="assistant-send"]').click()
   const chat = page.locator('[data-zk="chat-entries"]')
   await expect(chat).toContainText('本周新增 2 条商机')
@@ -130,7 +132,10 @@ test('员工：对话中步骤折叠、右侧面板按需出现；顶栏待处�
 
   // 等待确认的对话：回到新对话首屏时出现待处理提示
   await page.locator('[data-action="assistant-new-conversation"]').click()
+  await expect(page).toHaveURL(/\/assistant$/)
+  await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
   await page.locator('[data-zk="assistant-input"]').fill('帮我新建客户华东精密')
+  await expect(page.locator('[data-action="assistant-send"]')).toBeEnabled()
   await page.locator('[data-action="assistant-send"]').click()
   await expect(page.locator('[data-zk="assistant-confirm-card"]')).toBeVisible()
   await expect(page.locator('[data-zk="ai-pending-pill"]')).toBeVisible()

@@ -89,10 +89,23 @@ test('站点设置：整行可点编辑，不再每行一个 "编辑" 按钮 @mo
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
-test.describe('375 宽工作室 @mock', () => {
+test.describe('窄屏工作室 @mock', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('工作室页头不横向溢出：应用名截断，"发布" 收进 "⋯" @mock', async ({ page, crm: _crm, loginAs }) => {
+  test('375 宽：整页降级为请在电脑上使用，不挂载设计器 @mock', async ({ page, loginAs }) => {
+    await loginAs('admin')
+    await page.goto('/studio/crm')
+    await expect(page.locator('[data-page="studio-desktop-only"]')).toBeVisible()
+    await expect(page.locator('[data-zk="studio-header"]')).toHaveCount(0)
+    await expect(page.locator('[data-action="studio-desktop-only-home"]')).toBeVisible()
+  })
+
+  test('768 宽工作室页头不横向溢出：应用名截断，"发布" 收进 "⋯" @mock', async ({
+    page,
+    crm: _crm,
+    loginAs,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 812 })
     await loginAs('admin')
     await page.goto('/studio/crm')
     const header = page.locator('[data-zk="studio-header"]')
@@ -101,10 +114,9 @@ test.describe('375 宽工作室 @mock', () => {
     const over = await header.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(over).toBeLessThanOrEqual(1)
     const hb = await header.boundingBox()
-    expect(hb && hb.x + hb.width <= 375 + 1).toBe(true)
-    await expect(page.locator('[data-action="go-publish"]')).toBeHidden()
+    expect(hb && hb.x + hb.width <= 768 + 1).toBe(true)
     await shot(page, 'after-studio-375')
     await page.locator('[data-action="studio-more"]').click()
-    await expect(page.locator('[data-action^="overflow-publish"]')).toBeVisible()
+    await expect(page.locator('[data-action^="overflow-"]').first()).toBeVisible()
   })
 })

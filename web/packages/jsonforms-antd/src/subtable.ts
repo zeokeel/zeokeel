@@ -146,3 +146,9 @@ export function moveTarget(
   if (row < count - 1) return { row: row + 1, add: false }
   return canAdd ? { row: count, add: true } : undefined
 }
+
+/** 自动聚焦前的判断：焦点若已被用户 / 自动化移到别的可编辑控件（不是本次动作的目标或发起控件），不要再抢焦点。 */
+export function allowAutoFocus(active: { editable: boolean; isTarget: boolean; isFrom: boolean } | null): boolean {
+  if (!active?.editable) return true
+  return active.isTarget || active.isFrom
+}

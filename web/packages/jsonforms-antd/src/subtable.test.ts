@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { copyRow, isComposition, moveTarget, newRow, rowErrors, subtableColumns, subtableTotals } from './subtable.ts'
+import {
+  allowAutoFocus,
+  copyRow,
+  isComposition,
+  moveTarget,
+  newRow,
+  rowErrors,
+  subtableColumns,
+  subtableTotals,
+} from './subtable.ts'
 import type { FieldSchema } from './widgets.ts'
 
 const items: FieldSchema = {
@@ -94,5 +103,17 @@ describe('行操作', () => {
     expect(moveTarget(2, 3, false, false)).toBeUndefined()
     expect(moveTarget(1, 3, true, true)).toEqual({ row: 0, add: false })
     expect(moveTarget(0, 3, true, true)).toBeUndefined()
+  })
+
+  it('allowAutoFocus：焦点已在别的可编辑控件时不抢（快速录入不会被写进旧单元格）', () => {
+    expect(allowAutoFocus(null)).toBe(true)
+    // 刚点 "添加一行" / "复制" 按钮：焦点在按钮（不可编辑）→ 聚焦新行
+    expect(allowAutoFocus({ editable: false, isTarget: false, isFrom: false })).toBe(true)
+    // 焦点已经在目标输入上：可以重新聚焦 / 全选
+    expect(allowAutoFocus({ editable: true, isTarget: true, isFrom: false })).toBe(true)
+    // 回车移动：焦点仍在发起本次动作的输入上
+    expect(allowAutoFocus({ editable: true, isTarget: false, isFrom: true })).toBe(true)
+    // 焦点已被移到别的可编辑控件（例如刚点进新行的数量格）：不抢
+    expect(allowAutoFocus({ editable: true, isTarget: false, isFrom: false })).toBe(false)
   })
 })

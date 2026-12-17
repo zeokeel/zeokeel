@@ -221,8 +221,14 @@ test('新建采购申请：增删明细行、物品带出单价、合计实时�
 
   const cell = (row: number, field: string) => lines.locator(`[data-field="lines.${row}.${field}"]`)
   const pick = async (row: number, name: string) => {
-    await cell(row, 'product').locator('.ant-select').click()
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: name }).click()
+    const field = cell(row, 'product')
+    await field.locator('.ant-select').click()
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .last()
+      .locator('.ant-select-item-option')
+      .filter({ hasText: name })
+      .click()
   }
   for (const [i, name, qty] of [
     [0, 'A4 打印纸', '4'],
@@ -274,8 +280,14 @@ test('服务端明细错误定位到行与单元格：错误汇总写明第几�
     [1, '500'],
   ] as const) {
     await lines.locator('[data-action="add-row"]').click()
-    await lines.locator(`[data-field="lines.${i}.product"] .ant-select`).click()
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'A4 打印纸' }).click()
+    const field = lines.locator(`[data-field="lines.${i}.product"]`)
+    await field.locator('.ant-select').click()
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .last()
+      .locator('.ant-select-item-option')
+      .filter({ hasText: 'A4 打印纸' })
+      .click()
     await lines.locator(`[data-field="lines.${i}.quantity"] input`).fill(qty)
   }
   await page.locator('[data-action="submit"]').click()

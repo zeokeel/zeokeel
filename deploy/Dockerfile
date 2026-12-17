@@ -61,10 +61,12 @@ COPY brands/ /src/brands/
 COPY --from=brand /out/web/packages/brand/src/brand.gen.json /src/web/packages/brand/src/brand.gen.json
 COPY --from=brand /out/build/brand/official/ /src/build/brand/official/
 # vite 输出到 ../internal/web/dist（Go embed 目录）：桌面端与移动端（dist/m，turbo 保证在桌面端之后构建），
-# 与 make web-build 相同；缺少任一端的产物时构建失败（否则镜像中 /m 路由一律 503）
+# 以及 MCP Apps 独立页面 ../internal/web/mcpapp（mcpapp.js）；与 web-build 相同，缺少任一产物时构建失败
+# （否则镜像中 /m 路由一律 503、MCP Apps 静默不可用）。
 RUN mkdir -p /src/internal/web/dist && \
     pnpm exec turbo run build --filter='@zeokeel/console...' --filter='@zeokeel/mobile...' && \
-    test -f /src/internal/web/dist/index.html && test -f /src/internal/web/dist/m/index.html
+    test -s /src/internal/web/dist/index.html && test -s /src/internal/web/dist/m/index.html && \
+    test -s /src/internal/web/mcpapp/mcpapp.js
 
 # ---- 后端：Go 1.27.5，CGO_ENABLED=0 -tags ne -trimpath ----
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS go
@@ -78,6 +80,8 @@ COPY . .
 COPY --from=brand /out/internal/brand/branddata.gen.go internal/brand/branddata.gen.go
 COPY --from=brand /out/browser-extension/icons/ browser-extension/icons/
 COPY --from=web /src/internal/web/dist/ internal/web/dist/
+# MCP Apps 页面（mcpapp.js/css）也是 web-build 生成物且不入库，必须从 web 阶段复制进 Go embed 目录
+COPY --from=web /src/internal/web/mcpapp/ internal/web/mcpapp/
 # THIRD_PARTY_NOTICES 需要前端依赖的许可证文件
 COPY --from=web /src/web/node_modules/.pnpm/ web/node_modules/.pnpm/
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \

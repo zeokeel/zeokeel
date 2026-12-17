@@ -8,7 +8,7 @@
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { FAKELLM_API_KEY } from '../../support/global-setup.ts'
-import { expect, PASSWORDS, realTest as test, sql } from '../../support/real.ts'
+import { expect, PASSWORDS, pickOption, sql, realTest as test } from '../../support/real.ts'
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: join(process.env.ZEOKEEL_E2E_SHOTS_DIR ?? test.info().outputDir, `${name}.png`) })
@@ -95,12 +95,21 @@ test('定时任务：对话里创建出现确认卡；定时任务页新建 → 
   const editor = page.locator('.ant-drawer').filter({ has: page.locator('[data-field="routine-name"]') })
   await editor.locator('[data-field="routine-name"]').fill('每分钟待办汇总')
   await editor.locator('[data-field="routine-instruction"]').fill(INSTRUCTION)
-  await editor.locator('.ant-radio-button-wrapper').filter({ has: page.locator('[data-kind="interval"]') }).click()
+  await editor
+    .locator('.ant-radio-button-wrapper')
+    .filter({ has: page.locator('[data-kind="interval"]') })
+    .click()
   await editor.locator('[data-field="routine-every"]').click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: /^1 分钟$/ }).click()
+  await pickOption(page, /^1 分钟$/)
   await expect(editor.locator('[data-zk="routine-preview"]')).toContainText('每分钟')
   await expect(editor.locator('[data-zk="routine-preview"] li')).toHaveCount(3)
   await shot(page, 'real-routine-02-editor')
+  // 避开整分钟边界再保存：「立即运行」与调度器在同一分钟会互相抢先（先到者运行、后到者写 skipped 并成为
+  // "最近一次运行"，即使先到的运行随后 done 也看不到）；保存后在整分钟刚过，下一分钟边界还有 ≥50 秒。
+  const intoMinute = Date.now() % 60_000
+  if (intoMinute < 1_200 || intoMinute > 8_000) {
+    await page.waitForTimeout(intoMinute < 1_200 ? 1_200 - intoMinute : 61_200 - intoMinute)
+  }
   await editor.locator('[data-action="routine-save"]').click()
   const row = page.locator('[data-zk="routine-table"] tbody tr').filter({ hasText: '每分钟待办汇总' })
   await expect(row.locator('[data-zk="routine-desc"]')).toHaveText('每分钟')
@@ -124,7 +133,9 @@ test('定时任务：对话里创建出现确认卡；定时任务页新建 → 
   await shot(page, 'real-routine-03-runs')
   await runs.locator('[data-action="routine-run-open"]').first().click()
   await expect(page).toHaveURL(/\/assistant\/c\//)
-  await expect(page.locator('[data-zk="chat-entries"]')).toContainText('定时任务「每分钟待办汇总」（手动运行）', { timeout: 20_000 })
+  await expect(page.locator('[data-zk="chat-entries"]')).toContainText('定时任务「每分钟待办汇总」（手动运行）', {
+    timeout: 20_000,
+  })
   await expect(page.locator('[data-zk="chat-entries"]')).toContainText('今天有 3 条待办', { timeout: 30_000 })
   await shot(page, 'real-routine-04-conversation')
 
@@ -135,7 +146,9 @@ test('定时任务：对话里创建出现确认卡；定时任务页新建 → 
       db(`SELECT count(*) FROM platform.agent_task t JOIN platform.agent_routine_run r ON r.task_id = t.id
            WHERE t.source::text LIKE '%routine%'`),
     ).not.toBe('0')
-    expect(db(`SELECT count(*) FROM platform.notification WHERE title LIKE '定时任务「每分钟待办汇总」已完成%'`)).not.toBe('0')
+    expect(
+      db(`SELECT count(*) FROM platform.notification WHERE title LIKE '定时任务「每分钟待办汇总」已完成%'`),
+    ).not.toBe('0')
     expect(db(`SELECT count(*) FROM platform.usage_record WHERE purpose = 'routine'`)).not.toBe('0')
   }
 

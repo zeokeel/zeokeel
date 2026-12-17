@@ -112,9 +112,9 @@ export function TodoStripView({ tiles }: { tiles: TodoTile[] | undefined }) {
         more={{ to: '/todo', label: t('aiHome.todo.viewAll') }}
       />
       {!tiles ? (
-        <div className="zk-home-busy" aria-busy="true" />
+        <div className="zk-home-busy" aria-busy="true" style={{ height: 92 }} />
       ) : clear ? (
-        <div className="zk-home-clear" role="status">
+        <div className="zk-home-clear" role="status" style={{ height: 92 }}>
           <CheckCircleOutlined aria-hidden="true" />
           {t('aiHome.todo.clear')}
         </div>
