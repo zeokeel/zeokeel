@@ -11,6 +11,7 @@ import {
 } from './parse.ts'
 
 const text = (v: string): Inline => ({ t: 'text', v })
+const perfIt = process.env.ZEOKEEL_PERF === '1' ? it : it.skip
 
 describe('safeHref（链接协议白名单，ADR-267）', () => {
   it('只接受 http / https / mailto 与站内相对路径', () => {
@@ -208,7 +209,7 @@ describe('parseMarkdown 块级语法', () => {
     ])
   })
 
-  it('20KB 长回答解析（预热后）在 100ms 内：防止退化为平方复杂度', () => {
+  perfIt('20KB 长回答解析（预热后）在 100ms 内：防止退化为平方复杂度', () => {
     const chunk =
       '## 小节\n\n一段**说明**文字 https://x.cn/a `code` 与 _强调_。\n\n- 一\n- 二\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nconst a = 1\n```\n\n'
     const md = chunk.repeat(Math.ceil(20000 / chunk.length))
@@ -218,7 +219,7 @@ describe('parseMarkdown 块级语法', () => {
     expect(performance.now() - t0).toBeLessThan(100)
   })
 
-  it('病态输入不会超线性', () => {
+  perfIt('病态输入不会超线性', () => {
     const md = `${'*'.repeat(5000)}${'['.repeat(5000)}${'`'.repeat(3000)}`
     const t0 = performance.now()
     parseMarkdown(md)

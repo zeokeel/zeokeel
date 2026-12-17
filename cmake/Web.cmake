@@ -66,6 +66,7 @@ endfunction()
 add_web_pnpm_target(web-lint lint)
 add_web_pnpm_target(web-typecheck typecheck)
 add_web_pnpm_target(test-web test)
+add_web_pnpm_target(test-web-pr test:pr)
 add_web_pnpm_target(web-licenses check-licenses)
 
 add_custom_target(web-audit

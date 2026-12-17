@@ -6,6 +6,8 @@ import { ZkNavigationProvider } from '../components/nav.tsx'
 import { Markdown } from './Markdown.tsx'
 
 let i18n: Awaited<ReturnType<typeof createI18n>>
+// 渲染耗时断言放进夜间性能门禁（ZEOKEEL_PERF=1），避免占用 PR 快速门禁和受并发 CPU 抖动影响。
+const perfIt = process.env.ZEOKEEL_PERF === '1' ? it : it.skip
 beforeAll(async () => {
   i18n = await createI18n('zh-CN')
 })
@@ -123,7 +125,7 @@ describe('Markdown（助理回答受限渲染，ADR-267）', () => {
     expect(textOf(h)).toBe('已整理并发送给法务（共 12 份合同）。')
   })
 
-  it('约 20KB 的长回答渲染（预热后）在 2500ms 内：防止退化（实测本机空闲约数十毫秒）', () => {
+  perfIt('约 20KB 的长回答渲染（预热后）在 2500ms 内：防止退化（实测本机空闲约数十毫秒）', () => {
     const chunk =
       '## 小节\n\n一段**说明** https://x.cn/a `code`。\n\n- 一\n- [x] 二\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nconst a = 1\n```\n\n'
     const md = chunk.repeat(Math.ceil(20000 / chunk.length))

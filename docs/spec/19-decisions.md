@@ -3801,8 +3801,9 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 
 - **背景：** 在 4 核 GitHub 托管 runner 上，现有 CI 把完整 Go 集成（`test-go` 分片，最长约 23 分钟）、498 个 Playwright mock UI 用例 + 26 个 real 用例（约 25 分钟）和多架构构建都放在每次 push/PR；用户要求整体 CI 5 分钟内完成，并指出纯界面 UI 测试不需要每次检查都跑。参考主流项目（Kubernetes 的 presubmit/postsubmit/periodic、Prometheus 只在特定分支/标签跑全架构构建、Vite 用 changed-files 跳过无关检查）的通用做法：按反馈速度分层，快速检查阻塞合并，耗时套件放夜间/手动/发布。
 - **决策：**
-  1. **每次 push/PR（快速门禁）：** `check-go`（gofmt、vet、archcheck、speccheck）、`check-web`、`security`、`test-go-short`（`go test -short`，不启动 PG 集成）、`test-sandbox-root`、`build`（仅 `zeokeel` 单架构二进制与内嵌前端）；全部并行，失败阻止合并。
-  2. **夜间 / workflow_dispatch（全量）：** 原 4 分片 `test-go`（含 PG 集成、契约、一致性、`test/e2e`）、`test-web`（前端 vitest）、`staticcheck`（`check-go` 全量）、`e2e`（Playwright mock + real，含视觉回归与 CSP 监听）、`artifacts`（多架构 `dist`、`image-oci`、SBOM）以及既有 fuzz/chaos/perf/assistant-eval；失败生成报告，回退时提缺陷。
-  3. **发布：** `release.yml` 复用快速 CI，自行负责可复现 `dist`、多架构镜像与 GitHub Release；完整套件由夜间/手动运行覆盖，不再在每次合并重复。
-  4. Go 缓存只由实际编译 Go 的 job 读写（前端检查/测试 job `cache: false`），缓存 key 使用 `go.mod`，避免空缓存抢占共享 key；并发设为 `cancel-in-progress: true`，后续推送取消旧运行。
-- **后果：** 日常 push/PR 的墙钟时间由静态检查和单测决定（目标 <5 分钟）；浏览器端到端与完整集成仍保留但不再拖慢每次检查；发布前全量回归需依赖夜间/手动全量或本地 `cmake --build build --target test`/`test-playwright` 结果。
+  1. **每次 push/PR（快速门禁）：** `check-go-fast`（gofmt、vet、archcheck、speccheck）、`check-web`、`security`、`test-go-short`（`go test -short`，不启动 PG 集成）、`test-go-core`（迁移、RLS/权限、写入管道、工作流、契约、初始化/升级的核心 PG 集成子集，`test/core.sh`）、`test-web-pr`（前端逻辑包与 console/mobile 纯逻辑单测，排除页面/样式/布局与性能断言）、`test-sandbox-root`、`build`（仅 `zeokeel` 单架构二进制与内嵌前端）；全部并行，失败阻止合并。
+  2. **夜间 / workflow_dispatch（全量）：** 原 4 分片 `test-go`（含 PG 集成、契约、一致性、`test/e2e`）、`test-web`（前端全量 vitest，`ZEOKEEL_PERF=1` 时包含页面/样式/性能断言）、`staticcheck`（`check-go` 全量）、`e2e`（Playwright mock + real，含视觉回归与 CSP 监听）、`artifacts`（多架构 `dist`、`image-oci`、SBOM）以及既有 fuzz/chaos/perf/assistant-eval；失败生成报告，回退时提缺陷。
+  3. **发布：** `release.yml` 调 `ci.yml` 时传 `full: true`，在发布前运行完整 Go、完整前端 vitest 与 Playwright；`release.yml` 自行负责可复现 `dist`、多架构镜像与 GitHub Release。
+  4. Go 缓存只由实际编译 Go 的 job 读写（前端检查/测试 job `cache: false`），缓存 key 使用 `go.mod` 与 `.github/go-cache-key`，避免空缓存抢占共享 key；并发设为 `cancel-in-progress: true`，后续推送取消旧运行。
+  5. **测试取舍：** 不删除覆盖核心行为的断言；把纯视觉/布局/主题变体、历史 polish 回归、48 条默认跳过的视觉基线用例与前端样式/性能断言放到夜间/发布前；时间阈值断言只在 `ZEOKEEL_PERF=1` 时启用；已知 flaky 先修测试自身的异步/就绪等待，不靠 sleep 或无限重试。
+- **后果：** 日常 push/PR 的墙钟时间由静态检查、核心集成、Go 单元、前端逻辑单测与单架构构建决定（目标 <5 分钟）；浏览器端到端、完整 PG 集成与前端全量仍保留但不再拖慢每次检查；发布前自动跑全量，耗时明显长于日常 CI。

@@ -1,4 +1,4 @@
-# CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元 + 二进制构建）；
+# CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元/核心集成 + 前端逻辑单测 + 二进制构建）；
 # 完整 Go 集成、Playwright 浏览器端到端和多架构发布产物放到夜间/手动触发。
 # 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验本文件中的 node-version）。
 name: ci
@@ -9,7 +9,13 @@ on:
   schedule:
     - cron: "0 18 * * *"          # 每天 02:00（UTC+8）：夜间任务 + 每日 govulncheck / pnpm audit（第 2.7 节）
   workflow_dispatch:
-  workflow_call:                   # release.yml 在发布前复用全部检查
+  workflow_call:                   # release.yml 在发布前复用；full=true 时运行完整测试
+    inputs:
+      full:
+        description: 运行完整测试（完整 Go 集成、前端全量 vitest、Playwright）
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,10 +44,10 @@ jobs:
       - name: CMake 配置
         run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: Go 检查（快速：gofmt + go vet + archcheck + speccheck，CMake 并发）
-        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && inputs.full != true
         run: cmake --build build -j --target check-go-fast
       - name: Go 检查（完整：含 staticcheck，夜间/手动）
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
         run: cmake --build build -j --target check-go
 
   check-web:
@@ -102,10 +108,28 @@ jobs:
       - name: go test -short（不启动 PG 集成，快速反馈）
         run: cmake --build build -j --target test-short
 
+  test-go-core:
+    name: 测试 / Go 核心集成（PG）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 核心集成（迁移 / RLS / 写入 / 契约 / 初始化升级）
+        run: cmake --build build -j --target test-core
+
   # 完整 Go 测试（集成、契约、一致性、test/e2e）耗时较长，只在夜间/手动触发时运行。
   test-go:
     name: 测试 / Go（分片 ${{ matrix.shard }}）
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -139,8 +163,8 @@ jobs:
 
   test-web:
     name: 测试 / 前端单元（vitest）
-    # 纯前端组件/页面单测归入夜间/手动全量；每次推送只保留静态检查、Go 单元与二进制构建
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # 纯前端组件/页面/样式/性能测试归入夜间/手动/发布前全量；PR 只跑逻辑子集（test-web-pr）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -156,7 +180,29 @@ jobs:
       - name: CMake 配置
         run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: 前端测试（CMake / turbo 并发）
+        env:
+          ZEOKEEL_PERF: "1"
         run: cmake --build build -j --target test-web
+
+  test-web-pr:
+    name: 测试 / 前端逻辑单元（PR）
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && inputs.full != true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端逻辑单测（不含 UI 页面、样式/布局与性能断言）
+        run: cmake --build build -j --target test-web-pr
 
   # ---------- 沙箱真实集成（root；缺口 P0-4，ADR-298；规格 15.3.3、18 MV3 安全门） ----------
   # test-go 以普通用户运行，internal/sandbox 与 internal/platform 中需要 root 的真实沙箱用例（user namespace、overlay、
@@ -220,7 +266,7 @@ jobs:
   # ---------- 端到端（Playwright 浏览器套件：夜间/手动触发；不阻塞每次合并） ----------
   e2e:
     name: 端到端 / Playwright（Chromium，夜间/手动）
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
     needs: [check-go, check-web]
     runs-on: ubuntu-24.04
     steps:

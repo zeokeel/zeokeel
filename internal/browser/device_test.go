@@ -107,6 +107,18 @@ func (e *bridgeEnv) pairDevice(replaces string) (*testExtension, string, string)
 	}
 	ext.expectType("auth_ok", 2*time.Second)
 	ext.send(map[string]any{"type": "ready", "protocol": ProtocolVersion, "version": "0.2.0"})
+	// 等平台把 ready 处理完（read 循环真正进入 ready 状态）再返回；
+	// 设备会话的 ExtVersion 在配对时就有值，不能拿它判断 ready 是否已读，否则关闭时未读入站数据会吞掉 close 帧。
+	waitFor(e.t, 2*time.Second, "设备连接就绪", func() bool {
+		e.bridge.mu.Lock()
+		defer e.bridge.mu.Unlock()
+		for _, s := range e.bridge.sessions {
+			if s.deviceID.String() == devID && s.conn != nil && s.conn.ready {
+				return true
+			}
+		}
+		return false
+	})
 	return ext, devID, token
 }
 

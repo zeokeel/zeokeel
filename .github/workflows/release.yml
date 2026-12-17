@@ -17,8 +17,10 @@ concurrency:
 
 jobs:
   ci:
-    name: 发布前检查（快速 CI；完整集成与浏览器端到端在夜间/手动全量）
+    name: 发布前检查（完整 CI：Go 全量、前端全量与 Playwright）
     uses: ./.github/workflows/ci.yml
+    with:
+      full: true
 
   verify-tag:
     name: 标签校验

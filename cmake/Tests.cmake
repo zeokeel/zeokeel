@@ -119,6 +119,13 @@ add_custom_target(test-short
   USES_TERMINAL
   VERBATIM)
 
+add_custom_target(test-core
+  COMMAND "${CMAKE_COMMAND}" -E env "GO=${GO_EXECUTABLE}"
+    sh test/core.sh
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  USES_TERMINAL
+  VERBATIM)
+
 set(ZEOKEEL_E2E_SHARDS "3" CACHE STRING "Go 端到端测试分片数")
 add_custom_target(test-e2e
   COMMAND "${CMAKE_COMMAND}" -E env "GO=${GO_EXECUTABLE}"

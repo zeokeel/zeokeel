@@ -73,15 +73,15 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **统一构建入口（ADR-449）**：本地与 CI 的前后端编译、品牌生成、测试与发布包都经 `CMakeLists.txt`（`cmake -S . -B build` + `cmake --build build`）驱动；Go 测试在 CMake 配置阶段按包测试规模分成 `ZEOKEEL_TEST_SHARDS`（默认 4）片，`cmake --build build -j --target test` 会并行跑 Go 分片、前端 vitest 与扩展测试；CI 用矩阵把 4 个 Go 分片放到 4 台 runner 并发。前端与后端编译在 `zeokeel` 目标中并行（`go-compile` 与 `web-build` 并行，最终链接等待 web 产物），风格检查、类型检查、扩展测试/打包在 `check-web` 中并行，Go 的 lint/speccheck/staticcheck 在 `check-go` 中并行。
 
-**分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、前端 vitest、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、Playwright 浏览器端到端、多架构二进制、镜像、SBOM 在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布由 `release.yml` 负责构建、可复现校验与镜像推送。
+**分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、核心 PG 集成白名单 `test-core`、前端逻辑单测 `test-web-pr`、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、完整前端 vitest（页面/样式/性能）、Playwright 浏览器端到端、多架构二进制、镜像、SBOM 在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布（`release.yml` + `ci.yml` 的 `full: true`）运行完整检查，并负责构建、可复现校验与镜像推送。
 
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
 | 检查 | gofmt、go vet、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章）；staticcheck 在夜间/手动全量运行 | 阻止合并 |
 | 安全 | govulncheck、pnpm audit、许可证检查 | 阻止合并（高危） |
-| 测试（每次推送） | Go 单元 `test-short` | 阻止合并 |
-| 测试（夜间/手动） | 完整 Go 集成、契约、一致性、`test/e2e`、前端 vitest | 生成报告，回退时提缺陷 |
-| 端到端（夜间/手动） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷 |
+| 测试（每次推送） | Go 单元 `test-short`、核心 PG 集成 `test-core`（迁移/RLS/写入/工作流/契约/初始化升级）、前端逻辑单测 `test-web-pr` | 阻止合并 |
+| 测试（夜间/手动/发布前） | 完整 Go 集成、契约、一致性、`test/e2e`、完整前端 vitest（页面/样式/性能断言） | 生成报告，回退时提缺陷；发布前阻止发布 |
+| 端到端（夜间/手动/发布前） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷；发布前阻止发布 |
 | 沙箱端到端 | 独立 `sandbox-e2e` job：Linux + userns/cgroup v2，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
 | 构建（每次推送） | 单架构二进制（内嵌前端）；多架构二进制、容器镜像、SBOM（SPDX）仅在夜间/手动与发布时构建 | 阻止合并 / 阻止发布 |
 | 夜间 | 完整 Go 测试、Playwright、多架构产物、性能、混沌、模糊测试（每个目标 10 分钟）、AI 助手评测集（离线检查始终运行；配置 `ZEOKEEL_EVAL_URL` + `ZEOKEEL_EVAL_PASSWORD` 时经 `test/assistant-eval/run.sh` 跑在线评测） | 生成报告，回退时提缺陷 |

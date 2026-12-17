@@ -10,6 +10,7 @@
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
+    "test:pr": "turbo run test --filter='./packages/*' --filter='./scripts/*' && pnpm --filter @zeokeel/console exec vitest run --exclude '**/*.test.tsx' --exclude '**/*Css.test.ts' --exclude '**/backgrounds.test.ts' --exclude '**/layoutTheme.test.ts' && pnpm --filter @zeokeel/mobile exec vitest run --exclude '**/*.test.tsx' --exclude '**/theme.test.ts' --exclude '**/tapTargets.test.ts'",
     "typecheck": "turbo run typecheck",
     "lint": "biome check . && node --test scripts/role-literals/*.test.mjs && node scripts/role-literals/check.mjs",
     "check-licenses": "pnpm --filter @zeokeel/license-check run check"
