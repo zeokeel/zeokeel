@@ -26,7 +26,6 @@ web/**/.vite/
 test/e2e/playwright/test-results/
 test/e2e/playwright/playwright-report/
 test/e2e/playwright/blob-report/
-internal/web/dist/
 internal/web/mcpapp/*
 !internal/web/mcpapp/.keep
 web/apps/console/public/template-shots/

@@ -8,3 +8,7 @@ minimumReleaseAgeExclude:
   - react-router@8.5.4
 
 saveExact: true
+
+overrides:
+  dompurify: 3.5.1
+  katex: 0.19.1

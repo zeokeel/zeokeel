@@ -16,7 +16,7 @@
     "@zeokeel/i18n": "workspace:*",
     "@ant-design/icons": "6.3.4",
     "antd": "6.7.3",
-    "katex": "0.16.47",
+    "katex": "0.19.1",
     "mermaid": "11.17.2",
     "zustand": "5.1.0"
   },

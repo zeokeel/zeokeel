@@ -55,7 +55,7 @@ add_custom_target(govulncheck
 
 add_custom_target(go-licenses
   COMMAND "${GO_EXECUTABLE}" run github.com/google/go-licenses/v2@v2.0.1 check ./...
-    --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD
+    --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD,Unlicense,LicenseRef-MIT-Lucent
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   USES_TERMINAL
   VERBATIM)

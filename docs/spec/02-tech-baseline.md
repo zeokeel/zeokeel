@@ -106,7 +106,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 | TOTP | `github.com/pquerna/otp` | v1.5.0 | Apache-2.0 |
 | LDAP | `github.com/go-ldap/ldap/v3` | v3.4.15 | MIT |
 | BER 编码（LDAP 过滤器转义） | `github.com/go-asn1-ber/asn1-ber` | v1.5.8 | MIT |
-| zstd 压缩（应用导出包 `.zeokeel.tar.zst`，第 15.2 节） | `github.com/klauspost/compress` | v1.20.1 | BSD-3 |
+| zstd 压缩（应用导出包 `.zeokeel.tar.zst`，第 15.2 节） | `github.com/klauspost/compress` | v1.20.2 | BSD-3 |
 | 密码哈希 | `golang.org/x/crypto/argon2` | v0.61.0 | BSD-3 |
 | 加密 | 标准库 `crypto/aes` + `crypto/cipher`（AES-256-GCM） | — | BSD-3 |
 | HTML 清洗（富文本） | `github.com/microcosm-cc/bluemonday` | v1.0.27 | BSD-3 |
@@ -180,7 +180,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 | YAML 编辑支持 | `monaco-yaml` | 5.5.1 | MIT |
 | 图表 | `echarts` | 6.1.0 | Apache-2.0 |
 | 助理回答中的流程图（Mermaid，仅动态 `import()` 懒加载，ADR-334） | `mermaid` | 11.17.2（不用 12.x：其依赖 `elkjs` 为 EPL-2.0 / GPL-3.0） | MIT |
-| 助理回答中的数学公式（输出 MathML，仅动态 `import()` 懒加载，ADR-334） | `katex` | 0.16.47（与 mermaid 依赖的版本一致） | MIT |
+| 助理回答中的数学公式（输出 MathML，仅动态 `import()` 懒加载，ADR-334） | `katex` | 0.19.1（通过 pnpm override 统一 mermaid 与直接依赖；dompurify 亦通过 override 固定安全版本） | MIT |
 | 国际化 | `i18next`、`react-i18next` | 27.2.11、18.0.3 | MIT |
 | AI 对话界面（P1） | `@assistant-ui/react` | 0.15.38 | MIT |
 | 类型生成 | `json-schema-to-typescript` | 16.0.0 | MIT |
@@ -250,7 +250,7 @@ export default defineConfig({
 | 禁止 | GPL、LGPL、AGPL、SSPL、BSL、RSAL、Commons Clause、"非商用" 类 | CI 检测到即失败 |
 | 未知 | 无 LICENSE 或无法识别 | CI 失败，人工审核后登记到白名单 |
 
-- 后端：`go-licenses check ./... --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD`。
+- 后端：`go-licenses check ./... --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD,Unlicense,LicenseRef-MIT-Lucent`。
 - 前端：构建脚本读取 pnpm 锁文件，检查每个包的 `license` 字段。
 - 发布包中附带 `THIRD_PARTY_NOTICES`（自动生成），包含 jieba 词典的版权声明。
 - 只在 CI 中作为独立程序运行、不链接、不分发的工具（如 k6）不受本节规则约束，但必须在本章登记版本与许可证（ADR-018）。
