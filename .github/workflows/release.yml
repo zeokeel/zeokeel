@@ -24,7 +24,7 @@ jobs:
     name: 标签校验
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: 标签必须指向 main 上的提交
         run: |
@@ -44,15 +44,15 @@ jobs:
     outputs:
       epoch: ${{ steps.meta.outputs.epoch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - id: meta
         run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26.15.0
           cache: pnpm
@@ -98,7 +98,7 @@ jobs:
             brk=$(git log --no-merges --format='%s (%h)' "$range" | grep -E '^[a-z]+(\(.+\))?!:' || true)
             [ -n "$brk" ] && { echo "### 不兼容变更"; echo "$brk" | sed 's/^/- /'; }
           } > dist/CHANGELOG.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release
           path: |
@@ -113,13 +113,13 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26.15.0
       - name: 重新构建
@@ -131,7 +131,7 @@ jobs:
             -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
             -DZEOKEEL_SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
           cmake --build build -j --target dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: release, path: first }
       - name: 比对校验和
         run: diff first/SHA256SUMS dist/SHA256SUMS
@@ -146,10 +146,10 @@ jobs:
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -201,7 +201,7 @@ jobs:
             docker pull --platform linux/$arch "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}"
             docker save "${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}" | gzip -n > zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: image
           path: |
@@ -217,9 +217,9 @@ jobs:
     steps:
       # 只下载发布构建与镜像产物：本工作流复用的 ci.yml 还会产出 dist、sandbox-root-log 等 artifact，
       # 不能“下载全部 + merge-multiple”把同名文件（tarball/SHA256SUMS/SBOM）并发覆盖进发布目录。
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: release, path: out }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: image, path: out }
       - name: 创建 Release
         env:

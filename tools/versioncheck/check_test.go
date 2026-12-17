@@ -421,7 +421,7 @@ func TestDockerfileVersions(t *testing.T) {
 
 func TestCINodeVersion(t *testing.T) {
 	in := webInputs(t)
-	in.CI = map[string]string{"ci.yml": "      - uses: actions/setup-node@v4\n        with: { node-version: 26.15.0 }\n"}
+	in.CI = map[string]string{"ci.yml": "      - uses: actions/setup-node@v7\n        with: { node-version: 26.15.0 }\n"}
 	if v := CheckCI(in); len(v) != 0 {
 		t.Fatalf("got %v", v)
 	}
