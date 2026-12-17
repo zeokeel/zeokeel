@@ -40,13 +40,6 @@ func ftWrite(t *testing.T, dir, rel string, data []byte) {
 	}
 }
 
-func ftErrMsg(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
 func TestAgentFileRelPath(t *testing.T) {
 	cases := []struct {
 		in, want, err string

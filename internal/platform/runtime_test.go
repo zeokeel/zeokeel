@@ -154,10 +154,6 @@ func TestRuntimeCursorCodec(t *testing.T) {
 func TestRuntimeHelpers(t *testing.T) {
 	t.Parallel()
 	// 命令摘要截断且不含环境变量
-	long := make([]string, 0, 4)
-	for i := 0; i < 4; i++ {
-		long = append(long, string(make([]byte, 1024)))
-	}
 	s := summarizeRuntimeCommand(append([]string{"bash", "-c"}, string(make([]byte, 3000))))
 	if len(s) > 2100 || s == "" {
 		t.Fatalf("命令摘要应截断到约 2048 字节，实际 %d", len(s))

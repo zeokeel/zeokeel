@@ -193,9 +193,8 @@ func TestRuntimeRealSandboxNetworkRedirect(t *testing.T) {
 	runner := &sandbox.ExecNetRunner{Timeout: 10 * time.Second}
 	mkOrphan := func(veth, table string) {
 		t.Helper()
-		peer := veth[:len("zeokeel-h")] + "g" + veth[len("zeokeel-")+1:]
 		// veth 形如 zeokeel-hpt00f1：对端 = zeokeel-gpt00f1（把 zeokeel- 后的 h 换成 g）。
-		peer = veth[:len("zeokeel-")] + "g" + veth[len("zeokeel-")+1:]
+		peer := veth[:len("zeokeel-")] + "g" + veth[len("zeokeel-")+1:]
 		if err := runner.Run(ctx, sandbox.NetCommand{Name: "ip", Args: []string{"link", "add", veth, "type", "veth", "peer", "name", peer}, Desc: "创建孤儿 veth"}); err != nil {
 			t.Fatalf("创建孤儿 veth %s 失败: %v", veth, err)
 		}

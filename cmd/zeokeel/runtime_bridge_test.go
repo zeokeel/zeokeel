@@ -55,11 +55,10 @@ func (f *fakeBridgeTaskSource) LoadBridgeTask(ctx context.Context, taskID uuid.U
 
 // fakeBridgeInvoker 记录 Handler 传入的 Principal 与参数，返回固定结果或错误。
 type fakeBridgeInvoker struct {
-	mu       sync.Mutex
-	calls    []fakeInvokeCall
-	result   any
-	err      error
-	panicked bool
+	mu     sync.Mutex
+	calls  []fakeInvokeCall
+	result any
+	err    error
 }
 
 type fakeInvokeCall struct {

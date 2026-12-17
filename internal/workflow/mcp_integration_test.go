@@ -42,13 +42,13 @@ func mcpTask(method, params string) string {
 		`"transport": {"http": {"endpoint": "https://m.example.com/mcp"}}}}}]`
 }
 
-func runMCPAction(t *testing.T, te *testEnv, do string) (*contract.Result, error, *contract.Principal) {
+func runMCPAction(t *testing.T, te *testEnv, do string) (*contract.Result, *contract.Principal, error) {
 	t.Helper()
 	te.publish(t, 1, actionResource("a", "act_a", `{"kind":"mutation","run":{"workflow":"w"}}`),
 		initiatorWf("w", "flw_w", flowSpec(te.app, "", do)))
 	caller := &contract.Principal{UserID: uuid.New(), Channel: contract.ChannelUI}
 	res, err := te.e.RunAction(context.Background(), te.app, "a", &contract.Call{Principal: caller, Args: json.RawMessage(`{"q":"x"}`), RequestID: "r1"})
-	return res, err, caller
+	return res, caller, err
 }
 
 // 第 10.14.7 节：call: mcp 经注入的 MCPCaller 以流程身份调用；幂等键按任务实例生成（第 11.4.2 节）。
@@ -57,7 +57,7 @@ func TestCallMCPToolsCall(t *testing.T) {
 	mc := &fakeMCP{}
 	te.deps.MCP = mc
 	te.rebuild(t)
-	res, err, caller := runMCPAction(t, te, mcpTask("tools/call", `{"name": "search", "arguments": {"q": "${ input.q }"}}`))
+	res, caller, err := runMCPAction(t, te, mcpTask("tools/call", `{"name": "search", "arguments": {"q": "${ input.q }"}}`))
 	if err != nil || res.Value.(map[string]any)["echo"] != "tools/call" {
 		t.Fatal(res, err)
 	}
@@ -81,7 +81,7 @@ func TestCallMCPToolsCall(t *testing.T) {
 
 func TestCallMCPErrorsAndUnavailable(t *testing.T) {
 	te := newTestEnv(t)
-	_, err, _ := runMCPAction(t, te, mcpTask("tools/list", ""))
+	_, _, err := runMCPAction(t, te, mcpTask("tools/list", ""))
 	if contract.AsError(err) == nil {
 		t.Fatal("未注入 MCPCaller 时应失败")
 	}
@@ -89,7 +89,7 @@ func TestCallMCPErrorsAndUnavailable(t *testing.T) {
 	mc := &fakeMCP{err: contract.Errorf(contract.CodeNotFound, "工具不存在")}
 	te2.deps.MCP = mc
 	te2.rebuild(t)
-	_, err, _ = runMCPAction(t, te2, `[{"t": {"try": `+mcpTask("tools/call", `{"name": "nope"}`)+`,
+	_, _, err = runMCPAction(t, te2, `[{"t": {"try": `+mcpTask("tools/call", `{"name": "nope"}`)+`,
 	  "catch": {"errors": {"with": {"status": 404}}, "do": [{"c": {"set": {"caught": true}}}]}}}]`)
 	if err != nil {
 		t.Fatalf("not_found 可被 try 捕获: %v", err)

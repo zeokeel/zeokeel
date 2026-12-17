@@ -15,7 +15,6 @@ import (
 type memTodos struct {
 	mu    sync.Mutex
 	items map[string]ApprovalTodo // app|env|source|ref|user
-	envs  map[string]contract.Env
 }
 
 func todoKey(app string, env contract.Env, src, ref string, u uuid.UUID) string {

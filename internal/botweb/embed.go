@@ -242,6 +242,7 @@ type sseWriter struct {
 	w      http.ResponseWriter
 	rc     *http.ResponseController
 	cancel context.CancelFunc
+	closed bool
 }
 
 func newSSEWriter(w http.ResponseWriter) *sseWriter {
@@ -270,8 +271,10 @@ func (s *sseWriter) start(ctx context.Context) {
 				return nil
 			case <-t.C:
 				s.mu.Lock()
-				_, _ = io.WriteString(s.w, ": ping\n\n")
-				_ = s.rc.Flush()
+				if !s.closed {
+					_, _ = io.WriteString(s.w, ": ping\n\n")
+					_ = s.rc.Flush()
+				}
 				s.mu.Unlock()
 			}
 		}
@@ -283,6 +286,7 @@ func (s *sseWriter) stop() {
 		s.cancel()
 	}
 	s.mu.Lock() // 等心跳写完，之后不再写
+	s.closed = true
 	s.mu.Unlock()
 }
 
@@ -290,6 +294,9 @@ func (s *sseWriter) event(name string, v any) {
 	b, _ := json.Marshal(v)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
 	_, _ = fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, b)
 	_ = s.rc.Flush()
 }

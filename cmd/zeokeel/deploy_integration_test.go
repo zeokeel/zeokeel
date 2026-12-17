@@ -22,17 +22,16 @@ import (
 
 // testDeploy 是本测试进程共用的、经 zeokeel init 初始化的部署（平台角色是集群级对象，只能初始化一次）。
 type testDeploy struct {
-	dir          string
-	configPath   string
-	kekFile      string
-	superDSN     string // 超级用户，连接 zeokeel 库
-	adminURL     string // zeokeel_admin
-	adminUser    string
-	adminPass    string
-	runtimeDSN   string
-	migratorDSN  string
-	initOut      string
-	adminPassRaw string
+	dir         string
+	configPath  string
+	kekFile     string
+	superDSN    string // 超级用户，连接 zeokeel 库
+	adminURL    string // zeokeel_admin
+	adminUser   string
+	adminPass   string
+	runtimeDSN  string
+	migratorDSN string
+	initOut     string
 }
 
 const (

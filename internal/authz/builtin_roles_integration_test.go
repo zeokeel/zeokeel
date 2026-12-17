@@ -98,14 +98,14 @@ func TestIntegrationBuiltinRolesRLS(t *testing.T) {
 
 // role.list：内置三角色在前（level、summary、builtin），DSL 默认角色带 default。
 func TestIntegrationRoleListBuiltin(t *testing.T) {
-	e, r := newRoleEnv(t)
+	e, _ := newRoleEnv(t)
 	app := crmApp(e.key)
 	app.role("viewer").Default = true
 	pol, err := Compile(CompileInput{App: app, Engine: testEngine})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r = NewRoles(RolesOptions{DB: e.env.Runtime, Policies: fixedPolicies{pol}, Subjects: e.subs})
+	r := NewRoles(RolesOptions{DB: e.env.Runtime, Policies: fixedPolicies{pol}, Subjects: e.subs})
 	res, err := invokeSpec(t, roleSpec(t, r, e.key, "list"), e.adminPrincipal(), `{}`, "")
 	if err != nil {
 		t.Fatal(err)

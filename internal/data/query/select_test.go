@@ -22,8 +22,6 @@ func compileQueryJSON(t *testing.T, src string) (*Plan, error) {
 	return CompileQuery(context.Background(), env, env.App.Object("opportunity"), &req)
 }
 
-const oppReadRows = `((t."owner_id" = $%d) OR (t."stage" = $%d) OR %s)`
-
 func TestQuerySQLSnapshotBasic(t *testing.T) {
 	p, err := compileQueryJSON(t, `{"fields":["name","total"],"sort":[{"field":"updated_at","dir":"desc"}],"limit":10}`)
 	if err != nil {

@@ -338,7 +338,7 @@ func callOpenAPI(ctx context.Context, doer HTTPDoer, baseURL string, b *HTTPBind
 			headers.Set(p.Name, v)
 		case "cookie":
 			if strings.ContainsAny(v, ";,\r\n\x00\" ") {
-				return nil, fmt.Errorf("Cookie 参数 %s 的值不合法", p.Name)
+				return nil, fmt.Errorf("cookie 参数 %s 的值不合法", p.Name)
 			}
 			cookies = append(cookies, &http.Cookie{Name: p.Name, Value: v})
 		}

@@ -99,13 +99,11 @@ func (s *Service) agentToolInfos(ctx context.Context, p *contract.Principal) ([]
 	infos := make([]AgentToolInfo, 0, len(ids))
 	for _, id := range ids {
 		info := AgentToolInfo{ID: id, Title: id, Kind: contract.KindMutation} // 未知类别按最保守的写操作处理（副作用=true）
-		if cc, ok := s.d.Catalog.(CapabilityCatalog); ok {
-			if ci, ok := cc.CapabilityInfo(id); ok {
-				if ci.Title != "" {
-					info.Title = ci.Title
-				}
-				info.Input = ci.Input
+		if ci, ok := s.d.Catalog.CapabilityInfo(id); ok {
+			if ci.Title != "" {
+				info.Title = ci.Title
 			}
+			info.Input = ci.Input
 		}
 		if len(bytes.TrimSpace(info.Input)) == 0 {
 			info.Input = json.RawMessage(`{"type":"object"}`)

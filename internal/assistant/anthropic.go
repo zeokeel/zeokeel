@@ -108,10 +108,6 @@ type anthropicBlock struct {
 	opaque   map[string]any  // 其他类型（thinking、redacted_thinking）
 }
 
-func parseAnthropic(r io.Reader, onText func(string)) (*Response, error) {
-	return parseAnthropicWith(r, onText, nil)
-}
-
 // parseAnthropicWith 解析 Anthropic 流；onThinking 收到 thinking_delta（可为 nil，ADR-325）。
 func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response, error) {
 	resp := &Response{}

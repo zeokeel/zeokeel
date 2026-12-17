@@ -121,8 +121,6 @@ func mustJSON(t *testing.T, v any) map[string]any {
 	return m
 }
 
-func newRequestID() string { return uuid.NewString() }
-
 // newAppWithSysTables 创建测试应用，并按第 8.3、10.7 节建 role_binding 与 idempotency 系统表（正式环境由迁移引擎创建）。
 func (e *testEnv) newAppWithSysTables(t *testing.T) string {
 	t.Helper()

@@ -87,16 +87,16 @@ func (a *Application) ResolveBranding() Branding {
 // DecodeLogo 解码 Logo data URI，返回媒体类型与内容；类型或编码不合法、解码后超过 48 KB 时返回错误。
 func DecodeLogo(uri string) (mediaType string, data []byte, err error) {
 	if !logoRE.MatchString(uri) {
-		return "", nil, errors.New("Logo 必须是 image/png、image/webp 或 image/svg+xml 的 base64 data URI")
+		return "", nil, errors.New("logo 必须是 image/png、image/webp 或 image/svg+xml 的 base64 data URI")
 	}
 	head, b64, _ := strings.Cut(uri, ",")
 	mediaType = strings.TrimSuffix(strings.TrimPrefix(head, "data:"), ";base64")
 	data, err = base64.StdEncoding.DecodeString(b64)
 	if err != nil {
-		return "", nil, fmt.Errorf("Logo 的 base64 编码不合法: %w", err)
+		return "", nil, fmt.Errorf("logo 的 base64 编码不合法: %w", err)
 	}
 	if len(data) > BrandingLogoMaxBytes {
-		return "", nil, fmt.Errorf("Logo 解码后为 %d 字节，超过 48 KB", len(data))
+		return "", nil, fmt.Errorf("logo 解码后为 %d 字节，超过 48 KB", len(data))
 	}
 	return mediaType, data, nil
 }

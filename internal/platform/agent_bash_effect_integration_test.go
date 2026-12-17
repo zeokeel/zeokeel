@@ -17,11 +17,10 @@ import (
 
 // agentHookShell 在 Exec 中回调 hook（可阻塞直到 ctx 取消）。
 type agentHookShell struct {
-	mu    sync.Mutex
-	n     int
-	hook  func(ctx context.Context, task *Task) (*AgentShellResult, error)
-	cmds  []string
-	start chan struct{}
+	mu   sync.Mutex
+	n    int
+	hook func(ctx context.Context, task *Task) (*AgentShellResult, error)
+	cmds []string
 }
 
 func (s *agentHookShell) Exec(ctx context.Context, task *Task, command string, _ time.Duration) (*AgentShellResult, error) {

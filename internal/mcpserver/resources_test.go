@@ -87,7 +87,7 @@ func TestResources_ReadSchema(t *testing.T) {
 	for _, uri := range []string{"app://crm/schema/secret", "app://crm/schema/ghost", "app://crm/schema/nope", "app://erp/schema/opportunity"} {
 		_, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: uri})
 		var je *jsonrpc.Error
-		if !errors.As(err, &je) || je.Code != mcp.CodeResourceNotFound {
+		if !errors.As(err, &je) || je.Code != jsonrpc.CodeInvalidParams {
 			t.Errorf("%s: err = %v", uri, err)
 		}
 	}
@@ -117,7 +117,7 @@ func TestResources_ReadRecordAndFile(t *testing.T) {
 	// 记录不存在或无权读取：资源不存在（-32602）
 	_, err = cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "app://crm/records/opportunity/missing"})
 	var je *jsonrpc.Error
-	if !errors.As(err, &je) || je.Code != mcp.CodeResourceNotFound {
+	if !errors.As(err, &je) || je.Code != jsonrpc.CodeInvalidParams {
 		t.Fatalf("missing: %v", err)
 	}
 	// 其他错误：-32603，带错误码
@@ -127,7 +127,7 @@ func TestResources_ReadRecordAndFile(t *testing.T) {
 	}
 	// hidden 对象没有记录模板
 	_, err = cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "app://crm/records/secret/x"})
-	if !errors.As(err, &je) || je.Code != mcp.CodeResourceNotFound {
+	if !errors.As(err, &je) || je.Code != jsonrpc.CodeInvalidParams {
 		t.Fatalf("secret: %v", err)
 	}
 	if slices.Contains(e.reg.called(), "crm.secret.get") {

@@ -577,7 +577,7 @@ func ParseOriginalDstSockaddr(raw []byte) (host string, port int, err error) {
 		ip := make(net.IP, 16)
 		copy(ip, raw[8:24])
 		if ip.IsUnspecified() {
-			return "", 0, fmt.Errorf("%w：原始目标地址为 ::", ErrOriginalDstUnavailable)
+			return "", 0, fmt.Errorf("%w：原始目标地址为未指定的 IPv6 地址", ErrOriginalDstUnavailable)
 		}
 		return ip.String(), port, nil
 	default:

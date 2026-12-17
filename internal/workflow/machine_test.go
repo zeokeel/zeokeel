@@ -174,13 +174,13 @@ func TestMachineRetryYieldsWithBackoffAndNewKey(t *testing.T) {
 		return nil, contract.Errorf(contract.CodeUnavailable, "down")
 	}}
 	m, out := runT(t, wf, h, map[string]any{})
-	if out.Status != FlowRunning || out.RunAt.Sub(time.Now()) < 9*time.Second {
+	if out.Status != FlowRunning || time.Until(out.RunAt) < 9*time.Second {
 		t.Fatalf("应让出并在 10 秒后重试: %+v", out)
 	}
 	// 持久化后恢复
 	m2 := reload(t, m, h)
 	out = m2.run(context.Background(), nil)
-	if out.Status != FlowRunning || out.RunAt.Sub(time.Now()) < 19*time.Second {
+	if out.Status != FlowRunning || time.Until(out.RunAt) < 19*time.Second {
 		t.Fatalf("第二次重试应指数退避 20 秒: %+v", out)
 	}
 	m3 := reload(t, m2, h)
@@ -228,7 +228,7 @@ func TestMachineWaitThenResume(t *testing.T) {
 	wf := compileT(t, `[{"w": {"wait": {"minutes": 5}}}, {"s": {"set": {"done": true}}}]`)
 	h := &fakeHost{}
 	m, out := runT(t, wf, h, map[string]any{})
-	if out.Status != FlowWaiting || out.WaitingFor["until"] == nil || out.RunAt.Sub(time.Now()) < 4*time.Minute {
+	if out.Status != FlowWaiting || out.WaitingFor["until"] == nil || time.Until(out.RunAt) < 4*time.Minute {
 		t.Fatalf("%+v", out)
 	}
 	m2 := reload(t, m, h)

@@ -3,7 +3,6 @@ package data
 import (
 	"encoding/json"
 	"regexp"
-	"slices"
 	"sort"
 
 	"github.com/zeokeel/zeokeel/internal/data/model"
@@ -308,8 +307,6 @@ func writableInput(o *model.Object, f *model.Field) bool {
 	}
 	return o.StateMachine == nil || o.StateMachine.Field != f.Name
 }
-
-func containsStr(s []string, v string) bool { return slices.Contains(s, v) }
 
 // maxInputSchema 是 inputSchema 的大小上限（第 10.4.3 节）。
 const maxInputSchema = 8 * 1024

@@ -198,7 +198,7 @@ func (m *agentModelAdapter) SupportsImages(ctx context.Context, purpose string) 
 //   - user / assistant 原样映射；external（外部资料）以 user 角色包裹「非指令」标记后发送（提供方只支持 user/assistant 角色；
 //     实际 Skill 提示词当前注入在系统提示的外部资料段，此处为协议兼容保留）。
 func toAssistantMessage(m platform.AgentMessage) assistant.Message {
-	role := m.Role
+	var role string
 	prefix := ""
 	switch m.Role {
 	case platform.AgentRoleUser:

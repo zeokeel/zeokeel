@@ -325,8 +325,7 @@ func (s *Service) modelSkillDraft(ctx context.Context, userID uuid.UUID, conv *u
 	}
 	if res != nil {
 		u := agentUsageOrEstimate(resp, prompt)
-		if serr := s.BillingSettleUsage(bg, res, BillingUsage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated}); serr != nil && s.d.Logger != nil {
+		if serr := s.BillingSettleUsage(bg, res, BillingUsage(u)); serr != nil && s.d.Logger != nil {
 			s.d.Logger.WarnContext(ctx, "结算技能草稿费用失败", "err", serr)
 		}
 	}

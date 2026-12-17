@@ -1,6 +1,6 @@
 # 发布说明（Release Notes）
 
-每个 `vMAJOR.MINOR.PATCH` 标签必须有一份同名的 `docs/releases/<标签>.md`（例如 `v0.1.0.md`），
+每个 `vMAJOR.MINOR.PATCH` 标签必须有一份同名的 `docs/releases/<标签>.md`（例如 `v1.0.0.md`），
 由 `.github/workflows/release.yml` 的 `verify-tag` 任务校验：文件不存在或为空时阻止发布（规格第 17.5 节）。
 
 ## 命名与内容

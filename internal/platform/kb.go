@@ -201,7 +201,6 @@ type kbAccess struct {
 	PlatformAdmin bool
 }
 
-func (a kbAccess) canRead() bool   { return a.Role != "" }
 func (a kbAccess) canManage() bool { return a.Role == kbRoleAdmin }
 
 // kbAccessTx 读取调用者在库中的身份；库不存在时返回 not_found，无权时也返回 not_found（不暴露库是否存在）。

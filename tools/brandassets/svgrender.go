@@ -580,7 +580,7 @@ func parsePathPolygons(d string, tol float64) ([][]pt, error) {
 				}
 			}
 			if first {
-				return nil, fmt.Errorf("M 命令缺少坐标")
+				return nil, fmt.Errorf("m 命令缺少坐标")
 			}
 		case 'L':
 			for i < len(toks) && toks[i].cmd == 0 {

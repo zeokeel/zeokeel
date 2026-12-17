@@ -147,12 +147,6 @@ func (c *agentFakeCatalog) CapabilityInfo(id string) (CapabilityInfo, bool) {
 	return CapabilityInfo{}, false
 }
 
-func (c *agentFakeCatalog) principal() *contract.Principal {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.lastPrincipal
-}
-
 func agentToolInfo(id, title string, kind contract.Kind) AgentToolInfo {
 	return AgentToolInfo{ID: id, Title: title, Kind: kind, Input: json.RawMessage(`{"type":"object"}`)}
 }

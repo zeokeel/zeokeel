@@ -205,8 +205,7 @@ func (w *wiring) initExt(ctx context.Context, env *serveEnv) error {
 			know.TemplateCatalog = assistantTemplateSummary(ts) // 新应用的系统提示词附模板目录摘要（第 14.3.1 节）
 		}
 		// 计费：构建/数据助手模型调用写 usage_record（20.5.5）；平台服务未就绪时适配器跳过计费。
-		var asstBilling assistant.Billing
-		asstBilling = &assistantBillingAdapter{svc: func() *platform.Service { return w.platform }}
+		asstBilling := assistant.Billing(&assistantBillingAdapter{svc: func() *platform.Service { return w.platform }})
 		w.ext.asst, err = assistant.New(assistant.Options{Invoker: lateInvoker{w.registry}, Catalog: assistantCatalog{w.registry},
 			Settings: assistantSettings{w}, Doer: env.outbound, Store: pg, Usage: pg, Location: loc, Knowledge: know, Billing: asstBilling,
 			Channels: assistantChannels{p: func() channelConfigs {

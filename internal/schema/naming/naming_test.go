@@ -22,7 +22,8 @@ func TestNewIDHasPrefixAndIsValid(t *testing.T) {
 			t.Fatalf("CheckID(%q): %v", id, err)
 		}
 	}
-	if NewID(PrefixField) == NewID(PrefixField) {
+	a, b := NewID(PrefixField), NewID(PrefixField)
+	if a == b {
 		t.Fatal("两次生成的 ID 相同")
 	}
 }

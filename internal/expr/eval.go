@@ -130,7 +130,7 @@ func (p *Program) eval(ctx context.Context, a Activation) (ref.Val, error) {
 
 func (p *Program) activation(ctx context.Context, a Activation) (cel.Activation, error) {
 	env := p.env
-	adapter := env.env.TypeAdapter()
+	adapter := env.env.CELTypeAdapter()
 	now := a.Now
 	if now.IsZero() {
 		now = time.Now()

@@ -394,10 +394,10 @@ func (s *Service) agentTaskGet(ctx context.Context, c *contract.Call) (*contract
 		WaitingFor:       detail.Task.WaitingFor,
 	}
 	for _, t := range detail.Turns {
-		out.Turns = append(out.Turns, agentTaskTurnOut{Seq: t.Seq, State: t.State, StartedAt: t.StartedAt, EndedAt: t.EndedAt})
+		out.Turns = append(out.Turns, agentTaskTurnOut(t))
 	}
 	for _, e := range detail.Egress {
-		out.Egress = append(out.Egress, agentTaskEgressOut{Host: e.Host, BytesOut: e.BytesOut, BytesIn: e.BytesIn})
+		out.Egress = append(out.Egress, agentTaskEgressOut(e))
 	}
 	if detail.Task.State == TaskBlocked {
 		pend, err := s.PendingTaskEffects(ctx, detail.Task.ID)

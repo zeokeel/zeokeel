@@ -45,8 +45,7 @@ func (a aggRegistry) Endpoint(ctx context.Context, p *contract.Principal, app st
 
 func newAggEnv(t *testing.T, apps *fakeApps) *env {
 	t.Helper()
-	var e *env
-	e = newEnv(t, func(o *Options) {
+	e := newEnv(t, func(o *Options) {
 		o.Registry = aggRegistry{o.Registry.(*fakeRegistry)}
 		if apps != nil {
 			o.Apps = apps

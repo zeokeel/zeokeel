@@ -361,9 +361,8 @@ func TestWebAuthnPersistedFlags(t *testing.T) {
 	a := newAuthenticator(t)
 	a.be = true
 	a.aaguid = []byte("0123456789abcdef")
-	cred := map[string]any{}
 	begin := e.do(http.MethodPost, "/auth/webauthn/register/begin", nil, c)
-	cred = a.create(begin.body, site)
+	cred := a.create(begin.body, site)
 	cred["response"].(map[string]any)["transports"] = []string{"usb", "nfc"}
 	if r := e.do(http.MethodPost, "/auth/webauthn/register/finish", map[string]any{"credential": cred}, c, begin.cookie(webauthnCookieName)); r.status != 200 {
 		t.Fatalf("注册: %+v", r)

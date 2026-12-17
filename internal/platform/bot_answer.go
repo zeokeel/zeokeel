@@ -362,8 +362,7 @@ func (s *Service) botModelCall(ctx context.Context, opts AgentRuntimeOptions, ru
 	if billRes != nil {
 		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 		defer cancel()
-		if err := s.BillingSettleUsage(bg, billRes, BillingUsage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated}); err == nil {
+		if err := s.BillingSettleUsage(bg, billRes, BillingUsage(u)); err == nil {
 			_ = s.platformRead(bg, func(ctx context.Context, tx pgx.Tx) error {
 				var cost string
 				if err := tx.QueryRow(ctx, botQ("bot_usage_cost"), billRes.UsageRecordID).Scan(&cost); err != nil {

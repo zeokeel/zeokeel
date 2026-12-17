@@ -38,7 +38,7 @@ func TestPersonalAPITokens(t *testing.T) {
 	e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT token_hash, expires_at FROM platform.api_token WHERE id = $1`, id).Scan(&hash, &exp)
 	})
-	if hash != crypto.HashAPIToken(tok) || exp.Sub(time.Now()) < 29*24*time.Hour || exp.Sub(time.Now()) > 31*24*time.Hour {
+	if hash != crypto.HashAPIToken(tok) || time.Until(exp) < 29*24*time.Hour || time.Until(exp) > 31*24*time.Hour {
 		t.Fatalf("只存哈希、有效期: %s %s", hash, exp)
 	}
 	// 审计中不出现令牌

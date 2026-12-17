@@ -633,8 +633,7 @@ func (s *Service) kbModelCall(ctx context.Context, opts AgentRuntimeOptions, run
 	run.out += u.OutputTokens
 	if billRes != nil {
 		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-		_ = s.BillingSettleUsage(bg, billRes, BillingUsage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated})
+		_ = s.BillingSettleUsage(bg, billRes, BillingUsage(u))
 		cancel()
 	}
 	return resp, nil

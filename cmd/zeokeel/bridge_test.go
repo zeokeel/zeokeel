@@ -309,7 +309,6 @@ func TestMCPEndpointGrantApp(t *testing.T) {
 	}
 
 	// 客户端策略 readonly + grant write => 仍只读；grant readonly 同理。
-	_, m = mk(platform.GrantLimitInfo{Stage: "write"})
 	st := endpointStates{st: platform.AppStateInfo{Status: "active", MCPStage: "write", ApprovalDecideConfirm: contract.ConfirmHuman}, limit: "readonly",
 		grants: map[string]platform.GrantLimitInfo{user.String() + "|crm": {Stage: "write"}}}
 	_, m = newEndpointFixture(t, st, nil, appSpecs)

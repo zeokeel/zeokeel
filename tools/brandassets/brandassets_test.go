@@ -10,11 +10,6 @@ import (
 	"testing"
 )
 
-func at(t *testing.T, s Spec, x, y int) color.NRGBA {
-	t.Helper()
-	return Render(s).NRGBAAt(x, y)
-}
-
 func find(t *testing.T, path string) Spec {
 	t.Helper()
 	for _, s := range Specs() {

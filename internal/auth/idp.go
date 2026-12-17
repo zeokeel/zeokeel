@@ -40,12 +40,6 @@ type idpRow struct {
 	secretEnc string
 }
 
-func (r *idpRow) links() LinkRules {
-	var l LinkRules
-	_ = json.Unmarshal(r.config, &l)
-	return l
-}
-
 // secret 解密 IdP 的密钥（OIDC 客户端密钥或 LDAP 绑定密码）；未设置时返回空串。
 func (s *Service) idpSecret(r *idpRow) (string, error) {
 	if r.secretEnc == "" {

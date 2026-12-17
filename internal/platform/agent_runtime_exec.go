@@ -315,7 +315,7 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 	}
 	system += s.agentAutoRulePromptFor(ctx, task) // "总是允许" 规则段（ADR-266）
 
-	baseMessages := []AgentMessage{}
+	var baseMessages []AgentMessage
 	cp, err := s.LatestCheckpoint(ctx, taskID)
 	if err != nil {
 		return nil, err

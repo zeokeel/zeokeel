@@ -386,9 +386,7 @@ func (s *Service) printNames(ctx context.Context, o *model.Object, records []pri
 		var rows []printtpl.Record
 		for _, l := range lines {
 			for _, rs := range l {
-				for _, r := range rs {
-					rows = append(rows, r)
-				}
+				rows = append(rows, rs...)
 			}
 		}
 		targets = append(targets, target{c, rows})

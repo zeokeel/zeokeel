@@ -80,8 +80,7 @@ func (s *Service) BillingSettleUsage(ctx context.Context, res *BillingReservatio
 	if res == nil {
 		return nil
 	}
-	au := AgentUsage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CacheReadTokens: u.CacheReadTokens,
-		CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated}
+	au := AgentUsage(u)
 	err := s.settleAgentBillingWithRetry(ctx, res, au)
 	if err != nil {
 		s.auditBillingSettleFailed(ctx, res.UserID, nil, res, au, err)
@@ -113,8 +112,7 @@ func (s *Service) reserveAgentBilling(ctx context.Context, task *Task, modelID, 
 // settleAgentBilling 按实际 usage 结算预扣（差额回补/补扣、写 billing_daily/cost）。
 func (s *Service) settleAgentBilling(ctx context.Context, res *BillingReservation, u AgentUsage) error {
 	return s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return s.BillingSettle(ctx, tx, res, BillingUsage{InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
-			CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated})
+		return s.BillingSettle(ctx, tx, res, BillingUsage(u))
 	})
 }
 

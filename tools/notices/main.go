@@ -262,12 +262,12 @@ func Build(root string, goList []byte) ([]Notice, error) {
 			err = errors.New("模块目录中没有许可证文件")
 		}
 		if err != nil {
-			errs = append(errs, fmt.Errorf("Go 模块 %s %s: %w", m.Path, m.Version, err))
+			errs = append(errs, fmt.Errorf("go 模块 %s %s: %w", m.Path, m.Version, err))
 			continue
 		}
 		fs, err := readFiles(m.Dir, names)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("Go 模块 %s: %w", m.Path, err))
+			errs = append(errs, fmt.Errorf("go 模块 %s: %w", m.Path, err))
 			continue
 		}
 		out = append(out, Notice{Section: "go", Name: m.Path, Version: m.Version, Files: fs})

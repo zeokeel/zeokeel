@@ -83,13 +83,6 @@ func get(t *testing.T, c *Client, url string) (*http.Response, error) {
 	return c.Do(context.Background(), req)
 }
 
-func portOf(t *testing.T, srv *httptest.Server) string {
-	t.Helper()
-	_, port, err := net.SplitHostPort(srv.Listener.Addr().String())
-	require.NoError(t, err)
-	return port
-}
-
 func requireDenied(t *testing.T, err error, reason string) {
 	t.Helper()
 	var de *DeniedError

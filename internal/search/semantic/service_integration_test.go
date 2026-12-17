@@ -145,16 +145,14 @@ func conceptVec(text string) []float32 {
 }
 
 type fixture struct {
-	env       *storetest.Env
-	app       string
-	names     store.AppNames
-	vis       *fakeVis
-	fts       *search.Service
-	emb       *fakeEmbeddings
-	svc       *Service
-	alice     uuid.UUID
-	ext       *Extension
-	createVec bool
+	env   *storetest.Env
+	app   string
+	names store.AppNames
+	vis   *fakeVis
+	fts   *search.Service
+	emb   *fakeEmbeddings
+	svc   *Service
+	alice uuid.UUID
 }
 
 func newFixture(t *testing.T, withVectors bool) *fixture {

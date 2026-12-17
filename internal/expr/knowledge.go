@@ -79,7 +79,6 @@ var (
 	libOnce sync.Once
 	libDocs []FuncDoc
 	stdFns  []string
-	libErr  error
 )
 
 // LibraryFunctions 返回平台注册的函数（签名由 CEL 声明生成）。
@@ -95,12 +94,10 @@ func loadLibraryDocs() {
 	libOnce.Do(func() {
 		full, err := newEnv(Decls{}, time.UTC)
 		if err != nil {
-			libErr = err
 			return
 		}
 		base, err := cel.NewEnv(cel.OptionalTypes())
 		if err != nil {
-			libErr = err
 			return
 		}
 		fns := full.env.Functions()

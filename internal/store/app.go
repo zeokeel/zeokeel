@@ -55,14 +55,6 @@ func roleExists(ctx context.Context, q DBTX, role string) (bool, error) {
 	return ok, nil
 }
 
-func schemaExists(ctx context.Context, q DBTX, schema string) (bool, error) {
-	var ok bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)`, schema).Scan(&ok); err != nil {
-		return false, fmt.Errorf("检查 schema %s: %w", schema, err)
-	}
-	return ok, nil
-}
-
 // CreateAppRoles 执行第 6.19.1 节第 1 步：创建四个功能角色并授予成员关系。
 func CreateAppRoles(ctx context.Context, q DBTX, key string) error {
 	n, err := AppNamesFor(key)

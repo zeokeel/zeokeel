@@ -118,10 +118,6 @@ func (p *openAIProvider) Stream(ctx context.Context, req *Request, onText func(s
 	return parseOpenAIWith(rc, onText, ThinkingSinkFrom(ctx))
 }
 
-func parseOpenAI(r io.Reader, onText func(string)) (*Response, error) {
-	return parseOpenAIWith(r, onText, nil)
-}
-
 // parseOpenAIWith 解析 OpenAI 兼容流；onThinking 收到 delta.reasoning_content / delta.reasoning（可为 nil，ADR-325）。
 // 推理内容只外送，不进入回复正文，也不回传模型。
 func parseOpenAIWith(r io.Reader, onText, onThinking func(string)) (*Response, error) {

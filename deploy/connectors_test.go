@@ -222,12 +222,6 @@ func TestConnectorBuildScriptStatic(t *testing.T) {
 	}
 }
 
-type fakeArtifact struct {
-	name  string
-	files map[string]string // 归档内路径 → 内容；为空表示原样文件
-	raw   string
-}
-
 func writeTarGz(t *testing.T, path string, files map[string]string) {
 	t.Helper()
 	f, err := os.Create(path)

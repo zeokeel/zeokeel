@@ -621,6 +621,3 @@ func (s *Service) resumeConnectorWaiters(ctx context.Context, userID uuid.UUID, 
 		}
 	}
 }
-
-// isAgentConnectorWait 报告等待 ID 是否是"需要连接"卡片。
-func isAgentConnectorWait(id string) bool { return strings.HasPrefix(id, agentConnectorWaitPrefix) }

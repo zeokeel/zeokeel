@@ -327,7 +327,7 @@ func TestOIDCLinkRules(t *testing.T) {
 	if r.cookie(CookieName) == nil || e.identityUser(byEmail, "b1") == local.id {
 		t.Fatal("email_verified 缺失时不关联")
 	}
-	r = e.oidcLogin(f, byEmail, map[string]any{"sub": "b2", "email": email, "email_verified": false})
+	_ = e.oidcLogin(f, byEmail, map[string]any{"sub": "b2", "email": email, "email_verified": false})
 	if e.identityUser(byEmail, "b2") == local.id {
 		t.Fatal("email_verified = false 时不关联")
 	}
@@ -337,7 +337,7 @@ func TestOIDCLinkRules(t *testing.T) {
 		t.Fatalf("按 email 关联: %+v", r)
 	}
 	// 同一 IdP 中已关联其他 sub 的账号不再按 email 关联第二个身份
-	r = e.oidcLogin(f, byEmail, map[string]any{"sub": "b4", "email": email, "email_verified": true})
+	_ = e.oidcLogin(f, byEmail, map[string]any{"sub": "b4", "email": email, "email_verified": true})
 	if e.identityUser(byEmail, "b4") == local.id {
 		t.Fatal("同一 IdP 不应为一个账号关联两个 sub")
 	}

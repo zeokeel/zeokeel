@@ -137,18 +137,17 @@ func (l *fakeLeases) Release(_ context.Context, ids []uuid.UUID, _ string) error
 }
 
 type env struct {
-	wecom    *imbottest.WeCom
-	feishu   *imbottest.Feishu
-	ding     *imbottest.DingTalk
-	src      *fakeSource
-	creds    *fakeCreds
-	status   *recordStatus
-	ans      *answererFunc
-	mgr      *Manager
-	cancel   context.CancelFunc
-	done     chan error
-	leases   *fakeLeases
-	answerMu sync.Mutex
+	wecom  *imbottest.WeCom
+	feishu *imbottest.Feishu
+	ding   *imbottest.DingTalk
+	src    *fakeSource
+	creds  *fakeCreds
+	status *recordStatus
+	ans    *answererFunc
+	mgr    *Manager
+	cancel context.CancelFunc
+	done   chan error
+	leases *fakeLeases
 }
 
 func newEnv(t *testing.T, ans *answererFunc, o Options, leases *fakeLeases) *env {

@@ -107,10 +107,6 @@ func CodeOf(err error) string {
 // IsCode 报告 err 的错误码是否为 code。
 func IsCode(err error, code string) bool { return CodeOf(err) == code }
 
-func errorf(code, format string, args ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
-}
-
 // HardForbiddenPrefixes 返回硬禁止前缀的副本（供 /admin/browser 只读展示；与 platform.BrowserHardForbidden 共用 contract 实现）。
 func HardForbiddenPrefixes() []string { return contract.BrowserHardForbiddenPrefixes() }
 

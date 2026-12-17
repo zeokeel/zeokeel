@@ -167,16 +167,6 @@ func mustEventPayload(t *testing.T, ev TaskEvent) map[string]any {
 	return m
 }
 
-func eventsByType(evs []TaskEvent, typ string) []TaskEvent {
-	var out []TaskEvent
-	for _, ev := range evs {
-		if ev.Type == typ {
-			out = append(out, ev)
-		}
-	}
-	return out
-}
-
 // ---- 迁移 0015 验证 ----
 
 func TestAgentTaskMigration0015(t *testing.T) {

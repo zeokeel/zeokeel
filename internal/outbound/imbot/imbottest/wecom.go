@@ -37,17 +37,16 @@ type WeCom struct {
 
 	srv *httptest.Server
 
-	mu          sync.Mutex
-	cur         *conn
-	conns       int
-	subscribed  int
-	pings       int
-	ignorePing  bool
-	replyErr    int // 非 0 时回复回执带该 errcode
-	replies     []WeComReply
-	frames      []map[string]any
-	seq         int
-	authFailMsg string
+	mu         sync.Mutex
+	cur        *conn
+	conns      int
+	subscribed int
+	pings      int
+	ignorePing bool
+	replyErr   int // 非 0 时回复回执带该 errcode
+	replies    []WeComReply
+	frames     []map[string]any
+	seq        int
 }
 
 // NewWeCom 启动 mock 服务器。

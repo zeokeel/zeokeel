@@ -259,14 +259,6 @@ func (f *fixture) seed(t *testing.T) (r1, r2, r3 uuid.UUID, file uuid.UUID) {
 	return
 }
 
-func ids(hits []Hit) []uuid.UUID {
-	var out []uuid.UUID
-	for _, h := range hits {
-		out = append(out, h.ID)
-	}
-	return out
-}
-
 func TestSearch(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()

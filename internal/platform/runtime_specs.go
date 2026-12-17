@@ -48,8 +48,6 @@ const (
 
 var runtimeItemRequired = []string{"id", "userId", "sessionId", "state", "hostUid", "baseImage", "cpuMillis", "memoryMb", "diskMb", "pidsLimit", "lastActiveAt", "expiresAt", "createdAt"}
 
-func runtimeItemSchema() string { return outSchema(runtimeItemProps, runtimeItemRequired...) }
-
 func runtimeEventSchema() string {
 	return outSchema(`"at":`+dateTime+`,"kind":`+runtimeEventKindEnum+`,"actor":{"type":["string","null"],"format":"uuid"},"detail":{}`, "at", "kind")
 }

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -57,12 +56,6 @@ func (a *auditRecorder) list() []AuditRecord {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return append([]AuditRecord(nil), a.items...)
-}
-
-func (a *auditRecorder) setFail(err error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.failErr = err
 }
 
 func (a *auditRecorder) waitFor(t *testing.T, timeout time.Duration, pred func([]AuditRecord) bool) []AuditRecord {
@@ -179,9 +172,6 @@ type testExtension struct {
 	t       *testing.T
 	conn    *websocket.Conn
 	writeMu sync.Mutex
-	session string
-	token   string
-	closed  bool
 }
 
 func (e *bridgeEnv) dial(sessionID string) *testExtension {
@@ -388,5 +378,3 @@ func mustJSONString(t *testing.T, v any) string {
 	}
 	return string(b)
 }
-
-func containsString(s, sub string) bool { return strings.Contains(s, sub) }

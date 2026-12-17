@@ -95,7 +95,7 @@ func TestConnectorImportAndListCLI(t *testing.T) {
 
 	bad := filepath.Join(base, "bad.tar")
 	writeConnectorPkg(t, bad, "demo", "2.0.0", map[string]string{"demo/connector.yaml": "name: demo\n"})
-	out, err = runCmd(t, cliDeps(), "connector", "import", bad, "--config", cfg)
+	_, err = runCmd(t, cliDeps(), "connector", "import", bad, "--config", cfg)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "未改动现有连接器")
 

@@ -270,7 +270,6 @@ func (m *Manager) Exec(ctx context.Context, req ExecRequest) (res *ExecResult, e
 	_ = statusW.Close()
 
 	// 回收 goroutine：cmd.Wait 释放进程并等待 stdout/stderr 复制完成；结果经 channel 返回，避免裸 go func。
-	type waitResult struct{ err error }
 	waitCh := make(chan error, 1)
 	run.Go(context.Background(), "sandbox-wait", func(_ context.Context) error {
 		waitCh <- cmd.Wait()

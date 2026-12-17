@@ -58,13 +58,12 @@ func (fakeCipher) Decrypt(c string) ([]byte, error) {
 }
 
 type fixture struct {
-	env      *storetest.Env
-	svc      *Service
-	admin    *contract.Principal
-	changes  int
-	reqSeq   int
-	t        *testing.T
-	invokerP *contract.Principal
+	env     *storetest.Env
+	svc     *Service
+	admin   *contract.Principal
+	changes int
+	reqSeq  int
+	t       *testing.T
 }
 
 func newFixture(t *testing.T) *fixture {

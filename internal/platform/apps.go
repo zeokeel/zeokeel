@@ -166,15 +166,6 @@ func (s *Service) seesAllApps(ctx context.Context, userID uuid.UUID) (bool, erro
 	return slices.Contains(sub.PlatformRoles, RolePlatformAdmin) || slices.Contains(sub.PlatformRoles, RoleAuditor), nil
 }
 
-// hasAnyAppRole 报告用户在应用中是否有任一有效角色（应用未就绪视为没有）。
-func (s *Service) hasAnyAppRole(ctx context.Context, app string, userID uuid.UUID) (bool, error) {
-	roles, err := s.appRoleIDs(ctx, app, userID)
-	if errors.Is(err, ErrAppNotReady) {
-		return false, nil
-	}
-	return len(roles) > 0, err
-}
-
 func (s *Service) appList(ctx context.Context, c *contract.Call) (*contract.Result, error) {
 	var in struct {
 		Status string `json:"status"`

@@ -118,7 +118,7 @@ func (e *Engine) handleWebhook(ctx context.Context, j *queue.Job) (queue.Outcome
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hook.URL, bytes.NewReader(body))
 	if err != nil {
-		return queue.Outcome{}, queue.Permanent(fmt.Errorf("Webhook %s 的 url 无效: %w", hook.Name, err))
+		return queue.Outcome{}, queue.Permanent(fmt.Errorf("webhook %s 的 url 无效: %w", hook.Name, err))
 	}
 	req.Header.Set("Content-Type", "application/cloudevents+json")
 	req.Header.Set(webhookSignatureHeader, WebhookSignature(secret, e.d.Now().Unix(), body))
@@ -129,7 +129,7 @@ func (e *Engine) handleWebhook(ctx context.Context, j *queue.Job) (queue.Outcome
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, webhookErrorBodyLimit))
-		return queue.Outcome{}, fmt.Errorf("Webhook %s 返回 HTTP %d: %s", hook.Name, resp.StatusCode, b)
+		return queue.Outcome{}, fmt.Errorf("webhook %s 返回 HTTP %d: %s", hook.Name, resp.StatusCode, b)
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	err = appTx(ctx, e.d.DB, p.App, false, func(ctx context.Context, tx pgx.Tx, n store.AppNames) error {
