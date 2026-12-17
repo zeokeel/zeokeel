@@ -446,6 +446,7 @@ func (g *guardTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // loggedBody 统计读取的字节数，关闭时记录一次日志。
 type loggedBody struct {
+	mu      sync.Mutex
 	rc      io.ReadCloser
 	n       int64
 	once    sync.Once
@@ -454,13 +455,20 @@ type loggedBody struct {
 
 func (b *loggedBody) Read(p []byte) (int, error) {
 	n, err := b.rc.Read(p)
+	b.mu.Lock()
 	b.n += int64(n)
+	b.mu.Unlock()
 	return n, err
 }
 
 func (b *loggedBody) Close() error {
 	err := b.rc.Close()
-	b.once.Do(func() { b.onClose(b.n) })
+	b.once.Do(func() {
+		b.mu.Lock()
+		n := b.n
+		b.mu.Unlock()
+		b.onClose(n)
+	})
 	return err
 }
 

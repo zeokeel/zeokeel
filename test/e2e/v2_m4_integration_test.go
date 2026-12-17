@@ -236,6 +236,9 @@ func TestV2M4IntegrationWalkthrough(t *testing.T) {
 		// 页面入口由移动端产物提供
 		resp := e.page("", "/p/m4w/order_request", mobileUA)
 		resp.Body.Close()
+		if resp.StatusCode == http.StatusServiceUnavailable {
+			t.Skip("前端未构建；运行 cmake --build build --target web-build 后重试")
+		}
 		assert.Equal(t, http.StatusOK, resp.StatusCode)
 	})
 

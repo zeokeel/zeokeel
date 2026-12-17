@@ -84,6 +84,9 @@ func TestServe_ProductionWiring(t *testing.T) {
 
 	// 安全响应头包装整站。
 	code, hdr, _ = doReq(t, "GET", h.base+"/", "", "")
+	if code == http.StatusServiceUnavailable {
+		t.Skip("前端未构建；运行 cmake --build build --target web-build 后重试")
+	}
 	assert.Equal(t, 200, code)
 	assert.NotEmpty(t, hdr.Get("Content-Security-Policy"))
 
