@@ -27,6 +27,8 @@ concurrency:
 env:
   GOFLAGS: -mod=readonly
   NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
 
 jobs:
   # ---------- 检查（阻止合并） ----------
