@@ -237,7 +237,19 @@ func TestEgressProxyPlainHTTP(t *testing.T) {
 	if err := p.FlushNow(context.Background()); err != nil {
 		t.Fatalf("FlushNow 失败: %v", err)
 	}
-	recs := collector.all()
+	// 上游响应写完到代理记录落库之间是异步的；与 CONNECT 用例一致，轮询等待记录出现后再断言。
+	var recs []EgressRecord
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := p.FlushNow(context.Background()); err != nil {
+			t.Fatalf("FlushNow 失败: %v", err)
+		}
+		recs = collector.all()
+		if len(recs) > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	if len(recs) != 1 {
 		t.Fatalf("应记录 1 条出网记录，实际 %d: %+v", len(recs), recs)
 	}
