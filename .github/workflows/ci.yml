@@ -1,4 +1,4 @@
-# CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元 + 前端单元 + 二进制构建）；
+# CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元 + 二进制构建）；
 # 完整 Go 集成、Playwright 浏览器端到端和多架构发布产物放到夜间/手动触发。
 # 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验本文件中的 node-version）。
 name: ci
@@ -122,6 +122,8 @@ jobs:
 
   test-web:
     name: 测试 / 前端单元（vitest）
+    # 纯前端组件/页面单测归入夜间/手动全量；每次推送只保留静态检查、Go 单元与二进制构建
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

@@ -79,8 +79,8 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 |---|---|---|
 | 检查 | gofmt、go vet、staticcheck、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章） | 阻止合并 |
 | 安全 | govulncheck、pnpm audit、许可证检查 | 阻止合并（高危） |
-| 测试（每次推送） | Go 单元 `test-short`、前端 vitest | 阻止合并 |
-| 测试（夜间/手动） | 完整 Go 集成、契约、一致性、`test/e2e` | 生成报告，回退时提缺陷 |
+| 测试（每次推送） | Go 单元 `test-short` | 阻止合并 |
+| 测试（夜间/手动） | 完整 Go 集成、契约、一致性、`test/e2e`、前端 vitest | 生成报告，回退时提缺陷 |
 | 端到端（夜间/手动） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷 |
 | 沙箱端到端 | 独立 `sandbox-e2e` job：Linux + userns/cgroup v2，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
 | 构建（每次推送） | 单架构二进制（内嵌前端）；多架构二进制、容器镜像、SBOM（SPDX）仅在夜间/手动与发布时构建 | 阻止合并 / 阻止发布 |
