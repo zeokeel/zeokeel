@@ -588,7 +588,9 @@ func TestAgentWaitingApprovalExpiresWithConfirmation(t *testing.T) {
 	}
 	// 确认过期（10m），任务 waiting_approval TTL 24h 尚未到；维护扫描应让任务转 blocked 并给出业务提示。
 	e.exec(t, `UPDATE platform.pending_confirmation SET expires_at = now() - interval '1 minute' WHERE id = $1`, c.ID)
-	ids, err := e.svc.ExpireWaitingTasks(ctx, 10)
+	// 共用测试部署里其他用例可能留下已过期的 waiting_* 任务；扫描上限不能小于这些遗留数量，
+	// 否则本用例的任务会被 LIMIT 挤出，出现“测试顺序/时序相关”的假失败。
+	ids, err := e.svc.ExpireWaitingTasks(ctx, 100)
 	if err != nil {
 		t.Fatalf("ExpireWaitingTasks: %v", err)
 	}

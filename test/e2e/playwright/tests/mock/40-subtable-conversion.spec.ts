@@ -229,6 +229,8 @@ test('新建采购申请：增删明细行、物品带出单价、合计实时�
       .locator('.ant-select-item-option')
       .filter({ hasText: name })
       .click()
+    // 选中后等带值预填完成，再填数量：否则数量先于 unit_price 到达时，金额/合计的实时预览会读到尚未预填的价格。
+    await expect(cell(row, 'unit_price').locator('input')).not.toHaveValue('')
   }
   for (const [i, name, qty] of [
     [0, 'A4 打印纸', '4'],

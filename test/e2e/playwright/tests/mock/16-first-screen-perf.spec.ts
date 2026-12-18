@@ -70,6 +70,10 @@ for (const role of ['admin', 'sales1'] as const) {
     // 用输入框位置直接校验“后到数据不推动输入框”，避免把首次 CSS/外壳装配误差算进回归。
     await expect(page.locator('[data-zk="assistant-empty"]')).toBeVisible()
     await expect(page.locator('[data-zk="home-todo"]:not([data-state="loading"])')).toBeVisible()
+    // 字体加载会改变行高/输入框位置；在记录基线前等字体就绪，避免把字体切换误判为数据到达造成的布局偏移。
+    await page.evaluate(async () => {
+      await document.fonts.ready
+    })
     const composerBefore = await page.locator('[data-zk="assistant-composer"]').boundingBox()
     await observeCls(page)
     await expect(page.locator('[data-zk="home-recent"]')).toBeVisible()
