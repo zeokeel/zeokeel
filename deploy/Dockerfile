@@ -2,7 +2,7 @@
 # ZeoKeel 容器镜像（规格第 2.1 节、第 15.3 节、第 17.5 节）。在仓库根目录构建：
 #
 #   docker buildx build -f deploy/Dockerfile \
-#     --platform linux/amd64,linux/arm64 \
+#     --platform linux/amd64 \
 #     --build-arg VERSION=v1.2.3 --build-arg COMMIT=$(git rev-parse --short HEAD) \
 #     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.2.3 .
 #

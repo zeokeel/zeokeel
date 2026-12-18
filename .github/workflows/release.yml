@@ -1,5 +1,5 @@
 # 发布（规格第 17.5 节）：main 分支上的 vMAJOR.MINOR.PATCH 标签触发。
-# 发布内容：linux amd64/arm64 二进制包、容器镜像（多架构）、SHA256SUMS、SBOM（SPDX）、THIRD_PARTY_NOTICES、
+# 发布内容：linux/amd64 二进制包、容器镜像（linux/amd64）、离线综合包、SHA256SUMS、SBOM（SPDX）、THIRD_PARTY_NOTICES、
 # 变更日志、升级说明（DSL 兼容性与平台库迁移，docs/releases/<标签>.md）。
 # 可复现构建：-trimpath、-buildvcs=true、SOURCE_DATE_EPOCH 固定为标签所指提交的时间；
 # reproducible 任务在另一台 runner 上重新构建并比对校验和。
@@ -143,8 +143,9 @@ jobs:
         run: diff first/SHA256SUMS dist/SHA256SUMS
 
   image:
-    name: 容器镜像（多架构）
-    needs: [build, reproducible]
+    name: 容器镜像（linux/amd64）
+    # 镜像只需要 tag/commit/epoch，不依赖 dist 产物；与 build、reproducible 并行，publish 再等三者都成功。
+    needs: [ci, verify-tag]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -153,7 +154,6 @@ jobs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -162,15 +162,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: push
         name: 构建并推送
-        env:
-          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
         run: |
           set -euo pipefail
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export SOURCE_DATE_EPOCH
           img=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel
           # BuildKit 的 rewrite-timestamp 与 unpack 冲突（docker 驱动默认可能带 unpack=true）；
           # 推送路径不把镜像解包进本地镜像库，显式 unpack=false 才能固定层时间戳并推送。
           docker buildx build -f deploy/Dockerfile \
-            --platform linux/amd64,linux/arm64 \
+            --platform linux/amd64 \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT="$(git rev-parse --short HEAD)" \
             --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
@@ -204,9 +204,8 @@ jobs:
       - name: 离线镜像包（第 15.3.1 节离线形态）
         run: |
           set -euo pipefail
-          for arch in amd64 arm64; do
-            # 同一个多架构 digest 不能连续两次 pull 到本地同一个镜像库（第二次会报 cannot overwrite digest），
-            # 按平台拉取后立即用同一 tag 保存并清理本地镜像，再拉另一个平台。
+          # v1.0.0 发布只构建 linux/amd64；保留按架构循环的结构，后续需要 arm64 时可扩展。
+          for arch in amd64; do
             ref="${{ steps.push.outputs.image }}:${{ github.ref_name }}"
             docker pull --platform "linux/$arch" "$ref"
             docker save "$ref" | gzip -n > "zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz"
@@ -221,7 +220,7 @@ jobs:
 
   publish:
     name: 发布 GitHub Release
-    needs: [build, image]
+    needs: [build, reproducible, image]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -232,6 +231,24 @@ jobs:
         with: { name: release, path: out }
       - uses: actions/download-artifact@v8
         with: { name: image, path: out }
+      - name: 生成离线综合包（二进制 + 镜像 tar）
+        env:
+          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
+        run: |
+          set -euo pipefail
+          cd out
+          for arch in amd64; do
+            bin="zeokeel_${GITHUB_REF_NAME}_linux_${arch}.tar.gz"
+            img="zeokeel_${GITHUB_REF_NAME}_image_linux_${arch}.tar.gz"
+            name="zeokeel_${GITHUB_REF_NAME}_offline_linux_${arch}"
+            tmp=$(mktemp -d)
+            mkdir -p "$tmp/$name"
+            tar -xzf "$bin" -C "$tmp/$name" --strip-components=1
+            cp "$img" "$tmp/$name/$img"
+            tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+              -C "$tmp" -cf - "$name" | gzip -n -9 > "${name}.tar.gz"
+            rm -rf "$tmp"
+          done
       - name: 创建 Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -239,12 +256,17 @@ jobs:
           set -euo pipefail
           cd out
           sha256sum zeokeel_*_image_linux_*.tar.gz >> SHA256SUMS
+          sha256sum zeokeel_*_offline_linux_*.tar.gz >> SHA256SUMS
           {
             cat CHANGELOG.md
             echo
             echo "## 容器镜像"
             echo
             echo "\`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}\`（\`${{ needs.image.outputs.digest }}\`）"
+            echo
+            echo "## 离线安装"
+            echo
+            echo "推荐下载 \`zeokeel_${GITHUB_REF_NAME}_offline_linux_<arch>.tar.gz\`（已包含二进制、配置/systemd/词典与对应架构镜像 tar）。"
           } > notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md \
             *.tar.gz SHA256SUMS THIRD_PARTY_NOTICES *.spdx.json CHANGELOG.md

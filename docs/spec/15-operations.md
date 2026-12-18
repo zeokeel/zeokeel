@@ -247,7 +247,7 @@ search:
 | 单机 | 二进制 + systemd unit；或 `docker compose`（zeokeel + postgres:19） |
 | 多实例 | 容器镜像 + 负载均衡（无需会话粘滞）+ 企业 PG 高可用集群 + 共享文件系统或 S3 |
 | Kubernetes（P1） | Helm chart |
-| 离线 | 发布包包含二进制、镜像 tar、前端资源（已内嵌）、jieba 词典；不需要访问外网 |
+| 离线 | 离线综合包 `zeokeel_<版本>_offline_linux_<arch>.tar.gz` 包含二进制、镜像 tar、前端资源（已内嵌）、jieba 词典；另提供独立二进制包与离线镜像包；不需要访问外网 |
 
 ### 15.3.2 首次安装步骤
 
@@ -477,4 +477,3 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 3. **回滚：** 构建工作室版本历史 "恢复到此版本"（`<app>.dsl.rollback`，第 6.21 节）；回滚是有计划、可审计的正向迁移，不是 "恢复数据库"。
 
 平台设置 `deployment.env_label`（不超过 20 个字，例如 "测试环境"）与 `deployment.env_color`（`red`、`orange`、`gold`、`green`、`cyan`、`blue`、`purple`、`gray` 或 `#RRGGBB`）为可选项：设置后控制台顶栏与应用站点顶栏显示环境标识（`platform.deployment.info`，任何登录用户可读），防止在错误的环境中操作。灰度发布不支持。
-

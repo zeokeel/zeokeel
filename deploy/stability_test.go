@@ -95,7 +95,7 @@ func TestCISandboxRootJob(t *testing.T) {
 		} `yaml:"jobs"`
 	}
 	readYAML(t, "../.github/workflows/ci.yml", &ci)
-	for _, j := range []string{"check-go", "test-go", "e2e", "build"} {
+	for _, j := range []string{"check-go", "test-go", "test-go-e2e", "e2e-mock", "e2e-real", "build"} {
 		if _, ok := ci.Jobs[j]; !ok {
 			t.Errorf("现有 job %s 不应被移除", j)
 		}

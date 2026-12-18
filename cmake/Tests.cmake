@@ -1,6 +1,7 @@
 # Go 测试分片：按各包测试文件数从大到小轮转分片，CMake -j / CI 矩阵并行执行。
 # ZEOKEEL_GO_TEST_PLAN=OFF 时不在配置阶段运行 go list ./...（不需要跑 Go 测试的 CI job 使用，避免配置阶段下载模块）。
 option(ZEOKEEL_GO_TEST_PLAN "配置阶段生成 Go 测试分片计划（会运行 go list ./...）" ON)
+option(ZEOKEEL_GO_TEST_EXCLUDE_E2E "Go 测试分片排除 ./test/e2e（由独立 test-e2e 分片任务运行）" OFF)
 
 set(_go_test_flags -tags ne -count=1 -timeout 60m -p 1)
 if(ZEOKEEL_TEST_RACE)
@@ -32,6 +33,9 @@ if(ZEOKEEL_GO_TEST_PLAN)
       continue()
     endif()
     list(GET _parts 0 _pkg)
+    if(ZEOKEEL_GO_TEST_EXCLUDE_E2E AND _pkg MATCHES "/test/e2e$")
+      continue()
+    endif()
     list(GET _parts 1 _tf)
     list(GET _parts 2 _xtf)
     math(EXPR _w "${_tf}+${_xtf}")

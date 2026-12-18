@@ -1,8 +1,8 @@
 # 发布包、通知、Playwright/性能/模糊/混沌等外围目标（编译仍由 CMake 调度）。
 set(ZEOKEEL_DIST_DIR "${CMAKE_SOURCE_DIR}/dist" CACHE PATH "发布包输出目录")
-set(ZEOKEEL_DIST_ARCHS "amd64;arm64" CACHE STRING "发布包目标架构")
+set(ZEOKEEL_DIST_ARCHS "amd64" CACHE STRING "发布包目标架构（v1.0.0 发布只构建 amd64；可按需覆盖）")
 set(ZEOKEEL_IMAGE "zeokeel:${ZEOKEEL_VERSION}" CACHE STRING "容器镜像标签")
-set(ZEOKEEL_IMAGE_PLATFORMS "linux/amd64,linux/arm64" CACHE STRING "OCI 镜像平台")
+set(ZEOKEEL_IMAGE_PLATFORMS "linux/amd64" CACHE STRING "OCI 镜像平台（v1.0.0 发布只构建 linux/amd64）")
 set(ZEOKEEL_PLAYWRIGHT_DIR "${CMAKE_SOURCE_DIR}/test/e2e/playwright" CACHE PATH "Playwright 目录")
 set(ZEOKEEL_FUZZTIME "10m" CACHE STRING "fuzz 时长")
 set(ZEOKEEL_PERF_SCRIPT "${CMAKE_SOURCE_DIR}/test/perf/run.sh" CACHE FILEPATH "性能测试脚本")
@@ -25,7 +25,7 @@ add_custom_target(deploy-sync
 
 foreach(_arch IN LISTS ZEOKEEL_DIST_ARCHS)
   string(REPLACE ";" " " _arch_display "${_arch}")
-  set(_tag "${ZEOKEEL_VERSION}_linux_${_arch}")
+  set(_tag "zeokeel_${ZEOKEEL_VERSION}_linux_${_arch}")
   set(_d "${ZEOKEEL_DIST_DIR}/${_tag}")
   add_custom_target(dist-${_arch}
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_d}"

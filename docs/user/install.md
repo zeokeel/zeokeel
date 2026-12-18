@@ -6,7 +6,7 @@
 
 | 项目 | 要求 | 依据 |
 |---|---|---|
-| 操作系统 | Linux x86_64 / arm64；二进制静态链接，不依赖 cgo | 第 2.1 节 |
+| 操作系统 | Linux x86_64；二进制静态链接，不依赖 cgo（v1.0.0 发布只提供 amd64，见 ADR-453） | 第 2.1 节 |
 | PostgreSQL | **19.0 及以上**，不支持 18 及以下 | 第 2.1 节、ADR-012 |
 | 数据库认证 | 平台登录角色必须使用 SCRAM：`password_encryption = scram-sha-256`，`pg_hba.conf` 使用 `scram-sha-256` | 第 2.1、15.3.2 节 |
 | 数据库扩展 | 不需要任何扩展（`pgvector` 仅 P2 语义检索可选） | 第 2.1.2 节 |
@@ -30,9 +30,10 @@
 
 离线发布包已包含运行所需的全部文件（第 15.3.1 节），安装过程不访问外网：
 
-1. 把发布包拷贝到目标服务器并解压。
+1. 把离线综合包 `zeokeel_<版本>_offline_linux_<arch>.tar.gz` 拷贝到目标服务器并解压；解压后的目录同时
+   包含二进制与对应架构的镜像 tar（`zeokeel_<版本>_image_linux_<arch>.tar.gz`）。
 2. 二进制部署：把 `zeokeel` 放到 `PATH` 中，安装 systemd unit。
-   容器部署：用 `docker load` 导入镜像 tar。
+   容器部署：用 `docker load -i zeokeel_<版本>_image_linux_<arch>.tar.gz` 导入镜像 tar。
 3. 前端资源已内嵌在二进制中，无需单独部署；jieba 词典随包提供（第 13.2.1 节）。
 4. 按下文 "首次安装" 继续。
 

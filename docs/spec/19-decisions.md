@@ -3802,8 +3802,18 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **背景：** 在 4 核 GitHub 托管 runner 上，现有 CI 把完整 Go 集成（`test-go` 分片，最长约 23 分钟）、498 个 Playwright mock UI 用例 + 26 个 real 用例（约 25 分钟）和多架构构建都放在每次 push/PR；用户要求整体 CI 5 分钟内完成，并指出纯界面 UI 测试不需要每次检查都跑。参考主流项目（Kubernetes 的 presubmit/postsubmit/periodic、Prometheus 只在特定分支/标签跑全架构构建、Vite 用 changed-files 跳过无关检查）的通用做法：按反馈速度分层，快速检查阻塞合并，耗时套件放夜间/手动/发布。
 - **决策：**
   1. **每次 push/PR（快速门禁）：** `check-go-fast`（gofmt、vet、archcheck、speccheck）、`check-web`、`security`、`test-go-short`（`go test -short`，不启动 PG 集成）、`test-go-core`（迁移、RLS/权限、写入管道、工作流、契约、初始化/升级的核心 PG 集成子集，`test/core.sh`）、`test-web-pr`（前端逻辑包与 console/mobile 纯逻辑单测，排除页面/样式/布局与性能断言）、`test-sandbox-root`、`build`（仅 `zeokeel` 单架构二进制与内嵌前端）；全部并行，失败阻止合并。
-  2. **夜间 / workflow_dispatch（全量）：** 原 4 分片 `test-go`（含 PG 集成、契约、一致性、`test/e2e`）、`test-web`（前端全量 vitest，`ZEOKEEL_PERF=1` 时包含页面/样式/性能断言）、`staticcheck`（`check-go` 全量）、`e2e`（Playwright mock + real，含视觉回归与 CSP 监听）、`artifacts`（多架构 `dist`、`image-oci`、SBOM）以及既有 fuzz/chaos/perf/assistant-eval；失败生成报告，回退时提缺陷。
-  3. **发布：** `release.yml` 调 `ci.yml` 时传 `full: true`，在发布前运行完整 Go、完整前端 vitest 与 Playwright；`release.yml` 自行负责可复现 `dist`、多架构镜像与 GitHub Release。
+  2. **夜间 / workflow_dispatch（全量）：** 8 分片 `test-go`（含 PG 集成、契约、一致性，排除 `test/e2e`）、独立 `test-go-e2e`（4 个内部 shard）、`test-web`（前端全量 vitest，`ZEOKEEL_PERF=1` 时包含页面/样式/性能断言）、`staticcheck`（`check-go` 全量）、Playwright mock 4 分片 + real 独立 job（含视觉回归与 CSP 监听）、`artifacts`（多架构 `dist`、`image-oci`、SBOM）以及既有 fuzz/chaos/perf/assistant-eval；失败生成报告，回退时提缺陷。
+  3. **发布：** `release.yml` 调 `ci.yml` 时传 `full: true`，在发布前运行完整 Go、完整前端 vitest 与 Playwright；`release.yml` 自行负责可复现 `dist`、多架构镜像与 GitHub Release，其中 image 与 build/reproducible 并行，publish 等待三者全部成功。
   4. Go 缓存只由实际编译 Go 的 job 读写（前端检查/测试 job `cache: false`），缓存 key 使用 `go.mod` 与 `.github/go-cache-key`，避免空缓存抢占共享 key；并发设为 `cancel-in-progress: true`，后续推送取消旧运行。
   5. **测试取舍：** 不删除覆盖核心行为的断言；把纯视觉/布局/主题变体、历史 polish 回归、48 条默认跳过的视觉基线用例与前端样式/性能断言放到夜间/发布前；时间阈值断言只在 `ZEOKEEL_PERF=1` 时启用；已知 flaky 先修测试自身的异步/就绪等待，不靠 sleep 或无限重试。
+  6. **构建产物交付：** 发布提供二进制包（`zeokeel_<version>_linux_<arch>.tar.gz`）、离线镜像包与离线综合包（`zeokeel_<version>_offline_linux_<arch>.tar.gz`，含二进制、配置/systemd/词典与对应架构镜像 tar）；离线综合包由 publish 阶段确定性合并（`--sort=name`、固定 mtime、`gzip -n`）并写入 `SHA256SUMS`。
 - **后果：** 日常 push/PR 的墙钟时间由静态检查、核心集成、Go 单元、前端逻辑单测与单架构构建决定（目标 <5 分钟）；浏览器端到端、完整 PG 集成与前端全量仍保留但不再拖慢每次检查；发布前自动跑全量，耗时明显长于日常 CI。
+
+## ADR-453 v1.0.0 发布只保留 linux/amd64（已接受，2026-12-18；修订 ADR-452 的发布架构范围）
+
+- **背景：** 发布链路需要同时编译 amd64/arm64 两套二进制、构建多架构镜像并导出两套离线镜像/综合包；实际没有 arm64 使用需求，用户明确要求“不要编译 arm 版本，只保留 amd 版本”，以减少构建时间、镜像/离线包数量和发布体积。
+- **决策：**
+  1. CMake 默认值收敛为 `ZEOKEEL_DIST_ARCHS=amd64`、`ZEOKEEL_IMAGE_PLATFORMS=linux/amd64`；CI 夜间 `artifacts`、`release.yml` 镜像构建与离线包导出都只处理 amd64。
+  2. 发布资产只保留 `zeokeel_<version>_linux_amd64.tar.gz`、`zeokeel_<version>_image_linux_amd64.tar.gz`、`zeokeel_<version>_offline_linux_amd64.tar.gz`；GHCR 镜像只推 `linux/amd64`；`SHA256SUMS` 与文档同步。
+  3. 源码仍可用 `-DZEOKEEL_DIST_ARCHS="amd64;arm64"`、`-DZEOKEEL_IMAGE_PLATFORMS=linux/amd64,linux/arm64` 自行构建其他架构，但不在 v1.0.0 发布与 CI 门禁内。
+- **后果：** 发布构建时间、镜像层数、离线包数量与 Release 体积明显下降；arm64 部署需等待后续版本或自行按覆盖参数构建。

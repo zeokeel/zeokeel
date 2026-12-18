@@ -1,5 +1,5 @@
 # CI 流水线（规格第 17.4 节、ADR-452）：每次 push/PR 走快速检查（静态检查 + 安全 + Go 单元/核心集成 + 前端逻辑单测 + 二进制构建）；
-# 完整 Go 集成、Playwright 浏览器端到端和多架构发布产物放到夜间/手动触发。
+# 完整 Go 集成、Playwright 浏览器端到端和 amd64 发布产物放到夜间/手动触发。
 # 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验本文件中的 node-version）。
 name: ci
 on:
@@ -128,7 +128,8 @@ jobs:
       - name: 核心集成（迁移 / RLS / 写入 / 契约 / 初始化升级）
         run: cmake --build build -j --target test-core
 
-  # 完整 Go 测试（集成、契约、一致性、test/e2e）耗时较长，只在夜间/手动触发时运行。
+  # 完整 Go 测试（集成、契约、一致性）耗时较长，只在夜间/手动/发布前运行；按 8 片重新平衡，
+  # test/e2e 单独用 4 个内部 shard 跑，避免原先一个分片同时压着 test/e2e + cmd/adapt/brandassets。
   test-go:
     name: 测试 / Go（分片 ${{ matrix.shard }}）
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
@@ -136,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -154,14 +155,45 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
         run: docker pull postgres:19.0
-      # 单元、集成（PG 19）、契约（registrytest.CheckExamples）、一致性（test/conformance）、Go 端到端（test/e2e）都在 ./... 中；
-      # CMake 按包测试规模把 ./... 分片（四台 runner 并发），分片内 -p 1 避免本机抢核。
+      # 单元、集成（PG 19）、契约（registrytest.CheckExamples）、一致性（test/conformance）在 ./... 中；
+      # CMake 按包测试规模把包分片（八台 runner 并发），分片内 -p 1 避免本机抢核；test/e2e 走单独 job。
       - name: CMake 配置（当前分片）
-        run: cmake -S . -B build -DZEOKEEL_TEST_SHARDS=4 -DZEOKEEL_TEST_SHARD=${{ matrix.shard }}
+        run: |
+          cmake -S . -B build -DZEOKEEL_TEST_SHARDS=8 -DZEOKEEL_TEST_SHARD=${{ matrix.shard }} \
+            -DZEOKEEL_GO_TEST_EXCLUDE_E2E=ON
       - name: 构建前端（Go 端到端与生产装配测试需要）
         run: cmake --build build -j --target web-build
       - name: go test（CMake 分片 ${{ matrix.shard }}）
         run: cmake --build build -j --target test-go
+
+  test-go-e2e:
+    name: 测试 / Go E2E（4 分片）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_E2E_SHARDS=4
+      - name: 构建前端（Go 端到端与生产装配测试需要）
+        run: cmake --build build -j --target web-build
+      - name: go test test/e2e（4 个分片并发，各自独立 PG）
+        run: cmake --build build --target test-e2e
 
   test-web:
     name: 测试 / 前端单元（vitest）
@@ -265,12 +297,55 @@ jobs:
           path: sandbox-root.log
           if-no-files-found: ignore
 
-  # ---------- 端到端（Playwright 浏览器套件：夜间/手动触发；不阻塞每次合并） ----------
-  e2e:
-    name: 端到端 / Playwright（Chromium，夜间/手动）
+  # ---------- 端到端（Playwright：mock 4 分片 + real 独立 job；夜间/手动/发布前） ----------
+  e2e-mock:
+    name: 端到端 / Playwright mock（分片 ${{ matrix.shard }}/4）
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
-    needs: [check-go, check-web]
+    needs: [check-go, check-web, build]
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/download-artifact@v8
+        with: { name: e2e-build, path: . }
+      - name: 准备 E2E 构建产物
+        run: chmod +x bin/zeokeel
+      - name: CMake 配置（Playwright 安装目标）
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 安装 Playwright 与 Chromium（CMake target）
+        run: cmake --build build --target playwright-install
+      # mock 项目用静态服务器托管 internal/web/dist，/api/call 等由 page.route 模拟；
+      # 不设置 ZEOKEEL_E2E_BIN，globalSetup 跳过真实后端（real 在独立 job）。
+      - name: Playwright mock（分片 ${{ matrix.shard }}/4）
+        working-directory: test/e2e/playwright
+        env:
+          CI: "true"
+        run: pnpm exec playwright test --project=mock --shard=${{ matrix.shard }}/4 --workers=4
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-mock-${{ matrix.shard }}
+          path: test/e2e/playwright/playwright-report/
+          if-no-files-found: ignore
+
+  e2e-real:
+    name: 端到端 / Playwright real
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    needs: [check-go, check-web, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -286,29 +361,30 @@ jobs:
           node-version: 26.15.0
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - name: 构建前端与二进制（CMake 前后端并行）
-        run: |
-          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
-          cmake --build build -j --target zeokeel
+      - uses: actions/download-artifact@v8
+        with: { name: e2e-build, path: . }
+      - run: chmod +x bin/zeokeel
       - run: docker pull postgres:19.0
-      # Playwright 套件在 test/e2e/playwright（独立的 pnpm 包）：mock 项目用静态服务器托管 internal/web/dist；
-      # real 项目由 globalSetup 用 bin/zeokeel + postgres:19.0 完成首次安装，并启动 fakellm / extsink（第 17.3 节 9–15）。
-      # 监听 securitypolicyviolation，出现 CSP 违规即失败（第 17.1 节）。
+      - name: CMake 配置（Playwright 安装目标）
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: 安装 Playwright 与 Chromium（CMake target）
         run: cmake --build build --target playwright-install
-      - name: Playwright（mock + real）
+      # real 项目由 globalSetup 用 bin/zeokeel + postgres:19.0 完成首次安装，并启动 fakellm / extsink（第 17.3 节 9–15）；
+      # 监听 securitypolicyviolation，出现 CSP 违规即失败（第 17.1 节）。用例共享一个部署，保持 workers=1 顺序执行。
+      - name: Playwright real
+        working-directory: test/e2e/playwright
         env:
           ZEOKEEL_E2E_BIN: ${{ github.workspace }}/bin/zeokeel
           CI: "true"
-        run: cmake --build build --target test-playwright
+        run: pnpm exec playwright test --project=real --workers=1
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-real
           path: test/e2e/playwright/playwright-report/
           if-no-files-found: ignore
 
-  # ---------- 构建（每次推送只验证二进制可编译；多架构与发布产物在夜间/发布） ----------
+  # ---------- 构建（每次推送只验证二进制可编译；amd64 发布产物在夜间/发布） ----------
   build:
     name: 构建 / 二进制（内嵌前端）
     runs-on: ubuntu-24.04
@@ -333,12 +409,22 @@ jobs:
         run: |
           cmake --build build -j --target zeokeel
           test -s internal/web/mcpapp/mcpapp.js
+      - name: 上传 E2E 构建产物（仅全量/夜间/发布）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-build
+          path: |
+            bin/zeokeel
+            internal/web/dist
+            internal/web/mcpapp
+          retention-days: 1
 
-  # 多架构发布产物只在夜间/手动触发时构建；发布标签由 release.yml 负责同样的构建、可复现校验与镜像推送。
+  # amd64 发布产物只在夜间/手动触发时构建；发布标签由 release.yml 负责同样的构建、可复现校验与镜像推送。
   artifacts:
-    name: 构建 / 多架构二进制 + 镜像 + SBOM（夜间/手动）
+    name: 构建 / 二进制 + 镜像 + SBOM（linux/amd64，夜间/手动）
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    needs: [check-go, check-web, security, test-go-short, test-web, test-go, e2e]
+    needs: [check-go, check-web, security, test-go-short, test-go-core, test-web, test-go, test-go-e2e, e2e-mock, e2e-real]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -362,13 +448,12 @@ jobs:
             -DZEOKEEL_VERSION="$(git describe --tags --always)" \
             -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
             -DZEOKEEL_SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-      - name: 二进制（linux amd64/arm64，可复现）+ THIRD_PARTY_NOTICES
+      - name: 二进制（linux/amd64，可复现）+ THIRD_PARTY_NOTICES
         run: cmake --build build -j --target dist
       - name: MCP Apps 打包产物由 web-build 生成（不入库）
         run: test -s internal/web/mcpapp/mcpapp.js
-      - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
-      - name: 容器镜像（linux/amd64,linux/arm64；不推送）
+      - name: 容器镜像（linux/amd64；不推送）
         run: cmake --build build --target image-oci
       - name: SBOM（SPDX）
         uses: anchore/sbom-action@v0

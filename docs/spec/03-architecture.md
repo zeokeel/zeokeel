@@ -167,7 +167,7 @@
 | httpapi、mcpserver → oauth / auth | `contract.TokenVerifier` / `contract.SessionVerifier` | 第 1 层认证 |
 
 - **环境维度不新增注入边（v2）：** 测试环境与正式版使用同一套组件与同一组注入边，区别只在 `Principal.Env` 与存储定位器返回的 `<sk>`（3.9）。authz 计算测试环境有效角色时读取正式版 `role_binding`（隐式应用管理员，第 6.20.6 节）在 authz 内部完成；workflow 对测试环境外部副作用的拦截在 workflow 内部完成（第 6.20.4 节）。
-- **构建平台**：仅支持 Linux（x86_64/arm64，第 2 章）。`internal/sandbox` 直接使用 Linux `x/sys/unix`/netlink/SO_PEERCRED 且无 `!linux` stub；`cmd/zeokeel` 无条件 import 它，因此 `GOOS=darwin/windows` 不编译、不在支持范围（非 Linux 开发机请在 Linux 容器内构建/测试）。这是有意的平台限定，不是分层豁免。
+- **构建平台**：仅支持 Linux（x86_64/arm64，第 2 章）；v1.0.0 发布只构建/发布 linux/amd64（ADR-453）。`internal/sandbox` 直接使用 Linux `x/sys/unix`/netlink/SO_PEERCRED 且无 `!linux` stub；`cmd/zeokeel` 无条件 import 它，因此 `GOOS=darwin/windows` 不编译、不在支持范围（非 Linux 开发机请在 Linux 容器内构建/测试）。这是有意的平台限定，不是分层豁免。
 - `contract` 中的跨层上下文值：流程链深度用 `contract.WithChainDepth(ctx, n)` / `contract.ChainDepth(ctx)` 经 `context.Context` 传递（workflow 发起能力调用前设置，data 写 outbox 事件时读取并写入扩展属性 `zeokeeldepth`，第 11.4.3 节），不定义在 workflow 包中（data 不能 import workflow）。
 
 ## 3.4 进程模型

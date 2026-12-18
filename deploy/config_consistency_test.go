@@ -300,7 +300,9 @@ func TestCINightlyPerfUsesScripts(t *testing.T) {
 func TestMakefileImagePlatforms(t *testing.T) {
 	dist := string(read(t, "../cmake/Dist.cmake"))
 	for _, want := range []string{
-		"ZEOKEEL_IMAGE_PLATFORMS \"linux/amd64,linux/arm64\"",
+		"ZEOKEEL_DIST_ARCHS \"amd64\"",
+		"ZEOKEEL_IMAGE_PLATFORMS \"linux/amd64\"",
+		"set(_tag \"zeokeel_${ZEOKEEL_VERSION}_linux_${_arch}\")",
 		"add_custom_target(image-oci",
 		"${ZEOKEEL_IMAGE_PLATFORMS}",
 		"type=oci,dest=${ZEOKEEL_DIST_DIR}/zeokeel-image.oci.tar,rewrite-timestamp=true",
@@ -315,5 +317,33 @@ func TestMakefileImagePlatforms(t *testing.T) {
 	}
 	if strings.Contains(ci, "docker buildx build -f deploy/Dockerfile") {
 		t.Error("ci.yml 不应再内联 docker buildx build（已抽到 cmake/Dist.cmake 的 image / image-oci）")
+	}
+}
+
+// TestReleaseAmd64Only：v1.0.0 起发布/夜间产物只构建 linux/amd64，离线包与镜像不再编译 arm64（ADR-453）。
+func TestReleaseAmd64Only(t *testing.T) {
+	rel := string(read(t, "../.github/workflows/release.yml"))
+	for _, want := range []string{"--platform linux/amd64", "for arch in amd64; do"} {
+		if !strings.Contains(rel, want) {
+			t.Errorf("release.yml 缺少 %q", want)
+		}
+	}
+	for _, want := range []string{
+		"生成离线综合包（二进制 + 镜像 tar）",
+		"zeokeel_${GITHUB_REF_NAME}_offline_linux_${arch}",
+		"sha256sum zeokeel_*_offline_linux_*.tar.gz >> SHA256SUMS",
+	} {
+		if !strings.Contains(rel, want) {
+			t.Errorf("release.yml 缺少离线综合包步骤 %q", want)
+		}
+	}
+	for _, bad := range []string{"linux/arm64", "for arch in amd64 arm64"} {
+		if strings.Contains(rel, bad) {
+			t.Errorf("release.yml 不应再包含 %q（v1.0.0 只发布 amd64）", bad)
+		}
+	}
+	ci := string(read(t, "../.github/workflows/ci.yml"))
+	if strings.Contains(ci, "linux/amd64,linux/arm64") {
+		t.Error("ci.yml 不应再构建 linux/arm64 产物")
 	}
 }
