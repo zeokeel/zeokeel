@@ -331,11 +331,15 @@ func TestReleaseAmd64Only(t *testing.T) {
 	for _, want := range []string{
 		"生成离线综合包（二进制 + 镜像 tar）",
 		"zeokeel_${GITHUB_REF_NAME}_offline_linux_${arch}",
-		"sha256sum zeokeel_*_offline_linux_*.tar.gz >> SHA256SUMS",
+		"sha256sum zeokeel_*_offline_linux_*.tar.gz > SHA256SUMS",
+		"zeokeel_*_offline_linux_*.tar.gz SHA256SUMS THIRD_PARTY_NOTICES",
 	} {
 		if !strings.Contains(rel, want) {
 			t.Errorf("release.yml 缺少离线综合包步骤 %q", want)
 		}
+	}
+	if strings.Contains(rel, "sha256sum zeokeel_*_image_linux_*.tar.gz >> SHA256SUMS") {
+		t.Error("release.yml 不应再把单独镜像包写入 SHA256SUMS（只发布离线综合包）")
 	}
 	for _, bad := range []string{"linux/arm64", "for arch in amd64 arm64"} {
 		if strings.Contains(rel, bad) {

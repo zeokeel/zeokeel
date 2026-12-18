@@ -89,7 +89,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 ## 17.5 发布
 
 - 版本号：`vMAJOR.MINOR.PATCH`；`main` 分支打标签发布。
-- 每个发布包含：二进制（v1.0.0 起只发布 linux/amd64，ADR-453）、容器镜像（linux/amd64）、离线综合包、校验和、SBOM、`THIRD_PARTY_NOTICES`、变更日志、升级说明（含 DSL 兼容性和平台库迁移说明）。
+- 每个发布包含：离线综合包（含二进制与离线镜像 tar；v1.0.0 起只发布 linux/amd64，ADR-453；Release 不再单独发布二进制包/镜像包）、GHCR 容器镜像（linux/amd64）、校验和、SBOM、`THIRD_PARTY_NOTICES`、变更日志、升级说明（含 DSL 兼容性和平台库迁移说明）。
 - 可复现构建：`-trimpath`、固定 `SOURCE_DATE_EPOCH`、`-buildvcs=true`。
 - 内嵌前端完整（ADR-045、ADR-449）：`cmake --build build --target web-build` 一起构建桌面端与移动端（`dist/m`）并检查两端的 `index.html`；`zeokeel`、`dist` 等目标等待 web 产物（桌面端已构建而移动端缺失，或反之，即失败）；镜像（`deploy/Dockerfile`）构建两端并做同样的检查；`go test ./internal/web` 的 `TestEmbeddedBuildComplete` 对内嵌产物做同样的检查。
 

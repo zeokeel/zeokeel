@@ -255,8 +255,9 @@ jobs:
         run: |
           set -euo pipefail
           cd out
-          sha256sum zeokeel_*_image_linux_*.tar.gz >> SHA256SUMS
-          sha256sum zeokeel_*_offline_linux_*.tar.gz >> SHA256SUMS
+          # Release 只发布离线综合包：单独二进制包/离线镜像包是构建中间产物，已包含在综合包内，
+          # 不再作为独立附件；SHA256SUMS 只列出实际发布的压缩包。
+          sha256sum zeokeel_*_offline_linux_*.tar.gz > SHA256SUMS
           {
             cat CHANGELOG.md
             echo
@@ -266,7 +267,8 @@ jobs:
             echo
             echo "## 离线安装"
             echo
-            echo "推荐下载 \`zeokeel_${GITHUB_REF_NAME}_offline_linux_<arch>.tar.gz\`（已包含二进制、配置/systemd/词典与对应架构镜像 tar）。"
+            echo "下载 \`zeokeel_${GITHUB_REF_NAME}_offline_linux_amd64.tar.gz\`（已包含二进制、配置/systemd/词典与离线镜像 tar；"
+            echo "单独二进制包与离线镜像包不再作为独立 Release 附件发布）。"
           } > notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md \
-            *.tar.gz SHA256SUMS THIRD_PARTY_NOTICES *.spdx.json CHANGELOG.md
+            zeokeel_*_offline_linux_*.tar.gz SHA256SUMS THIRD_PARTY_NOTICES *.spdx.json CHANGELOG.md
