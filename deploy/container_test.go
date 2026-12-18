@@ -94,8 +94,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if app["read_only"] != true {
 		t.Error("zeokeel 根文件系统必须 read_only")
 	}
-	if app["cgroup"] != "private" {
-		t.Error("zeokeel 必须 cgroup: private")
+	if app["cgroup"] != "host" {
+		t.Error("zeokeel 必须 cgroup: host（private 下无法写委派子树的 cgroup.procs）")
 	}
 	if app["privileged"] == true {
 		t.Error("zeokeel 禁止 privileged")

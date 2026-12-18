@@ -37,7 +37,7 @@ docker inspect --format 'caps={{json .HostConfig.CapAdd}}' "$ZID"
 docker inspect --format 'devices={{json .HostConfig.Devices}} deviceRules={{json .HostConfig.DeviceCgroupRules}}' "$ZID"
 ```
 
-期望：`privileged=false`、`readonlyRoot=true`、`cgroupns=private`；caps 包含 `SYS_ADMIN`、`MKNOD`、`SETUID`、`SETGID`、`CHOWN`、`DAC_OVERRIDE`、`FOWNER`、`FSETID`、`KILL`、`NET_ADMIN`；compose 不映射设备节点（`devices` 为空），但 device cgroup 规则含 `b 7:*` 与 `c 10:237`；**没有 privileged 或 docker socket**。
+期望：`privileged=false`、`readonlyRoot=true`、`cgroupns=host`；caps 包含 `SYS_ADMIN`、`MKNOD`、`SETUID`、`SETGID`、`CHOWN`、`DAC_OVERRIDE`、`FOWNER`、`FSETID`、`KILL`、`NET_ADMIN`；compose 不映射设备节点（`devices` 为空），但 device cgroup 规则含 `b 7:*` 与 `c 10:237`；**没有 privileged 或 docker socket**。cgroupns 必须是 `host`（私有 cgroup namespace 会导致沙箱迁移进程写 `cgroup.procs` 报 ENOENT）；容器内仍只通过启动代码 bind 的委派子树访问 cgroup，`/host-cgroup` 会被卸载隐藏。
 
 确认容器内 loop-control 节点（启动代码按 10:237 自建）与 cgroup 委派、rootfs 挂载（启动代码已完成）：
 

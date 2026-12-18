@@ -293,7 +293,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 前置 | 要求 |
 |---|---|
 | 宿主操作系统 | Linux amd64。**不支持** Windows 容器、macOS Docker Desktop、无 `SYS_ADMIN` 的强化容器；此时助理退回「只对话 + 调能力」模式，不报错退出 |
-| 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（root、iproute2/nftables/e2fsprogs、`/app/rootfs.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排 |
+| 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（root、iproute2/nftables/e2fsprogs、`/app/rootfs.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排。`cgroup: host` 是必要的：私有 cgroup namespace 下子进程迁移写委派子树 `cgroup.procs` 会 ENOENT（启动代码 bind 后卸载 `/host-cgroup`，容器只看到委派子树） |
 | cgroup 初始化 | 启动代码（不是独立服务）挂载 `/host-cgroup`（compose 将宿主 `/sys/fs/cgroup` 挂到此处），创建 `/host-cgroup/zeokeel`、启用 `cpu`/`memory`/`pids`，bind 到 `/sys/fs/cgroup` 后 `umount /host-cgroup` 隐藏宿主根；容器内只看到委派子树。每次启动幂等；宿主重启后自动重建；没有独立的初始化服务 |
 | 内核能力 | user namespace（`/proc/sys/user/max_user_namespaces` > 0）、cgroup v2 已挂载且可委派、`/etc/subuid` 与 `/etc/subgid` 覆盖配置的 `runtime.uid_range`（镜像内置 `root:100000:65536`，默认 `100000–165535`）；当前实现通过 userns 单映射 `0→host_uid` + workspace 递归 `Lchown` 切换属主（同用户并发会话需串行化） |
 | 卷与数据盘 | `./data/users` 挂为 `/var/lib/zeokeel/users`（根文件系统仍 `read_only: true`），属于用户数据并纳入备份；`./data` 必须在本地 ext4/xfs，不能是 NFS/tmpfs；rootfs **不**落宿主机、不在宿主机保留 rootfs 目录；数据盘容量按 500 用户 × 2GB × 2 冗余估算约 2TB，workspace 不随重置清空 |
@@ -312,7 +312,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 项 | 说明 |
 |---|---|
 | 镜像 | 唯一 `ghcr.io/zeokeel/zeokeel:v1.0.0`（含本体、入口、rootfs.img、ip/nft/e2fsprogs）；`postgres:19.0` 与 `caddy:2.11.9-alpine` 为官方镜像；Release 只附 compose，不附镜像 tar |
-| 编排 | 唯一 `deploy/compose/docker-compose.yaml`：`db`、`zeokeel`、`caddy` 三服务；`zeokeel` 只读根、root + 上述 caps、`cgroup: private`、`/host-cgroup` 与 `./data/*` 卷；`caddy` 是唯一发布端口；无 `.env`、无 overlay、无额外配置文件 |
+| 编排 | 唯一 `deploy/compose/docker-compose.yaml`：`db`、`zeokeel`、`caddy` 三服务；`zeokeel` 只读根、root + 上述 caps、`cgroup: host`、`/host-cgroup` 与 `./data/*` 卷；`caddy` 是唯一发布端口；无 `.env`、无 overlay、无额外配置文件 |
 | doctor 项 | `image`（非 root 报错）、`apparmor`（AppArmor 拦截挂载）、`users-traverse`（users 父目录可穿越）、`rootfs`/`base-image`/`base-image-tools`（rootfs.img 已挂载且含 bash/python3/node/zeokeel-call）、`cgroup`（委派可写）、`disk`、`egress*` 等 |
 | 定时维护 | `zeokeel serve` 启动时与每 5 分钟：到期运行时回收、`RuntimeGC`（含出网记录保留期）、清理崩溃遗留执行目录/暂存挂载/空 cgroup（> 1 小时）、刷新磁盘占用；结果写日志，无需外部 cron |
 | 磁盘上限 | `runtime.limits.disk_mb` 由平台强制（硬限制用每人 ext4 镜像；软限制用测量 + 拒绝）；员工在助理界面查看用量（`platform.runtime.mine`），管理员在 `/admin/runtime` 查看每个运行时的已用/上限 |

@@ -220,7 +220,7 @@ docker compose exec zeokeel zeokeel version
 
 - 这是唯一支持的部署方式；不要混用其他编排方式、额外 overlay 文件或手工 rootfs 导入。
 - 平台默认开启个人助理、助理电脑（沙箱）与浏览器插件；模型 API 地址与 Key 需要管理员在界面配置，未配置模型时助理不可用，其余功能正常。
-- 沙箱在 `zeokeel` 容器内执行：root + 最小 capabilities、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根；**不使用 privileged**。启动代码临时挂载 `/sys/fs/cgroup` 创建委派子树，绑定到 `/sys/fs/cgroup` 后立即卸载并隐藏 `/host-cgroup`；loop-control 节点缺失时用 `mknod`（10:237）自建，配合 compose 的 `device_cgroup_rules`。
+- 沙箱在 `zeokeel` 容器内执行：root + 最小 capabilities、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根；**不使用 privileged**。使用 host cgroup namespace 是必需的：私有 cgroup namespace 下容器无法写宿主委派子树的 `cgroup.procs`（沙箱迁移进程会报 ENOENT）。启动代码把 `/host-cgroup/zeokeel` 绑定到 `/sys/fs/cgroup` 后立即卸载并隐藏 `/host-cgroup`，容器只看到委派子树；loop-control 节点缺失时用 `mknod`（10:237）自建，配合 compose 的 `device_cgroup_rules`。
 - Caddy 是唯一对外入口；数据库和 `zeokeel` 不暴露宿主机端口。
 - 数据库口令在 compose 内以占位值提供，仅 compose internal 网络可访问；**正式部署前请修改**。管理员初始密码随机生成并落盘/打印日志。
 - 需要 HTTPS 才能使用浏览器插件（`wss://`）；本地 `http://localhost` 下除插件外其余功能可用。

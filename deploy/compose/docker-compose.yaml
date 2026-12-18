@@ -52,7 +52,9 @@ services:
     security_opt:
       - seccomp=unconfined
       - apparmor=unconfined
-    cgroup: private
+    # 必须 host cgroup namespace：private 下容器无法写宿主委派子树的 cgroup.procs（sandbox Exec 会 ENOENT）；
+    # 启动代码把 /host-cgroup/zeokeel bind 到 /sys/fs/cgroup 后立即卸载 /host-cgroup，容器只看到委派子树。
+    cgroup: host
     device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']
     read_only: true
     tmpfs:

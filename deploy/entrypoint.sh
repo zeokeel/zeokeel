@@ -28,7 +28,8 @@ mkdir -p "$S" /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/con
 umask 027
 log() { echo "[zeokeel] $*"; }
 
-# 1) cgroup 委派：compose 将宿主 /sys/fs/cgroup 挂到 /host-cgroup；代码创建 /host-cgroup/zeokeel、
+# 1) cgroup 委派（compose 使用 cgroup: host，否则私有 cgroupns 下无法写委派子树的 cgroup.procs）：
+#    compose 将宿主 /sys/fs/cgroup 挂到 /host-cgroup；代码创建 /host-cgroup/zeokeel、
 #    启用 cpu/memory/pids、bind 到 /sys/fs/cgroup，然后卸载 /host-cgroup 隐藏宿主 cgroup 根。
 #    不再是独立 cgroup-init 服务；每次容器启动幂等执行。
 if "$BIN" runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup; then

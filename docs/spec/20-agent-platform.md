@@ -219,7 +219,7 @@ security_opt: [seccomp=unconfined, apparmor=unconfined]
 cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]   # NET_ADMIN 供 veth/nft 强制出网
 ```
 
-**不需要 `--privileged`。** 交付文件见 20.9 与 `deploy/compose/docker-compose.yaml`：唯一本体镜像以 root 运行、最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根；`zeokeel runtime doctor` 的 `image`/`apparmor`/`users-traverse` 项分别检查以 root 运行、AppArmor 强制配置与 users 目录可穿越。`seccomp=unconfined` 仍是必需的——默认 seccomp 会拦截 `unshare(CLONE_NEWUSER)`。
+**不需要 `--privileged`。** 交付文件见 20.9 与 `deploy/compose/docker-compose.yaml`：唯一本体镜像以 root 运行、最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根；`zeokeel runtime doctor` 的 `image`/`apparmor`/`users-traverse` 项分别检查以 root 运行、AppArmor 强制配置与 users 目录可穿越。`cgroup: host` 是必要的（私有 cgroup namespace 下无法写委派子树的 `cgroup.procs`；启动代码 bind 后卸载 `/host-cgroup`，容器只看到委派子树）。`seccomp=unconfined` 仍是必需的——默认 seccomp 会拦截 `unshare(CLONE_NEWUSER)`。
 
 > **与 16 章的安全边界**：唯一本体镜像以 root + 最小 caps 运行（`CLONE_NEWUSER` 需要容器内 root），但禁止 `--privileged`、只读根、禁止 docker socket，且沙箱命令在 userns 内降权；容器逃逸面按第 16.1/16.4/16.7 节与 ADR-454/455 约束。
 
@@ -1783,7 +1783,7 @@ Release（唯一附件）
 |---|---|
 | 镜像与入口 | `ghcr.io/zeokeel/zeokeel:v1.0.0`；`ENTRYPOINT ["/app/zeokeel-entrypoint"]`、`CMD ["serve"]`；compose 不覆盖 command |
 | 启动顺序 | cgroup-setup → rootfs-mount → 密钥/配置 → doctor（失败告警降级）→ 首次 init / 每次 upgrade → serve；`/readyz` 健康后 Caddy 启动 |
-| root 与权限 | `user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`；**禁止 `--privileged`**、禁止 docker socket |
+| root 与权限 | `user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、`read_only: true`；**禁止 `--privileged`**、禁止 docker socket。`cgroup: host` 必需：私有 cgroup namespace 下写委派子树 `cgroup.procs` 会 ENOENT |
 | rootfs / 卷 | `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha>`；`./data/{secrets,files,users,connectors}` 挂载；`/tmp`、`/run` 为 tmpfs；宿主机不保存 rootfs 目录 |
 | cgroup 与 loop | `/sys/fs/cgroup:/host-cgroup:rw` 由启动代码委派并隐藏；`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`，不映射 `/dev/loop-control` 节点（启动代码节点缺失时 `mknod c 10:237`） |
 | 网络与端口 | `caddy` 发布 80/443，`zeokeel`/`db` 不发布宿主端口；`caddy`+`zeokeel` 走 edge，`zeokeel`+`db` 走 internal（`internal: true`） |

@@ -300,7 +300,7 @@
 |---|---|
 | 操作系统 | Linux amd64；内核支持 user namespace、cgroup v2。Windows 容器、macOS Docker Desktop 不支持（沙箱自动降级为 "只对话 + 调用应用"，不影响其他功能） |
 | 镜像 | 单本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（以 root 运行，内含 iproute2、nftables、e2fsprogs、`/app/rootfs.img` 与 `/etc/subuid`、`/etc/subgid`） |
-| 容器权限 | compose 已设置：`user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根与 device cgroup 规则（`b 7:*`、`c 10:237`）。compose 不映射 `/dev/loop-control` 节点；启动代码在节点不存在时自行 `mknod`。**不使用 `--privileged`**；不要删除这些设置 |
+| 容器权限 | compose 已设置：`user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根与 device cgroup 规则（`b 7:*`、`c 10:237`）。compose 不映射 `/dev/loop-control` 节点；启动代码在节点不存在时自行 `mknod`。**不使用 `--privileged`**；不要删除这些设置（`cgroup: host` 也是必需的：私有 cgroup namespace 下无法写委派子树的 `cgroup.procs`） |
 | cgroup | 启动代码在容器启动时挂载 `/sys/fs/cgroup:/host-cgroup:rw`，创建 `/host-cgroup/zeokeel` 并启用 `cpu`/`memory`/`pids`，bind 到 `/sys/fs/cgroup` 后卸载 `/host-cgroup`；没有独立初始化服务 |
 | uid 区间 | 镜像内置 `/etc/subuid`、`/etc/subgid`（`root:100000:65536`），覆盖默认 `runtime.uid_range: 100000-165535` |
 | 工作区卷 | `./data/users` 挂到 `/var/lib/zeokeel/users`，持久化并纳入备份；不能放在 NFS/tmpfs，不要在多实例间共享（当前单 compose 为单实例） |
