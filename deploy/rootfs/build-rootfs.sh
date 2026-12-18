@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 构建沙箱根文件系统发布物 zeokeel-rootfs-<YYYYMMDD>.tar（第 20.9.1 节、15.3.3；ADR-225）。
+# 构建沙箱根文件系统镜像 zeokeel-rootfs-<YYYYMMDD>.<ext>（第 20.9.1 节、15.3.3；ADR-225）。
 #
-# 运行时是自研的（namespace / cgroup v2 / overlay），rootfs 只是一个普通 tar：本脚本**不使用 docker**。
+# 运行时是自研的（namespace / cgroup v2 / overlay），rootfs 是只读 ext4 磁盘镜像（--format img）：本脚本**不使用 docker**。
 # 默认（也是唯一）方法 bootstrap：
 #   1. 下载 debuerreotype 官方 Debian trixie slim 最小 rootfs，按 sources.lock 校验 sha256；
 #   2. 解压到临时目录，apt 源换成国内 Debian 镜像（ROOTFS_DEBIAN_MIRROR 可改），下载缓存放在 --cache-dir/apt-archives 供下次复用；
@@ -12,8 +12,8 @@
 #      写默认国内源：npm 内置 npmrc、/etc/pip.conf、/etc/uv/uv.toml（ADR-418；平台执行命令时再以环境变量覆盖）；
 #   4. 放入静态 zeokeel-call（build-call-client.sh）；实际校验 npx/uv/uvx/pnpm/yarn 与源配置；写 /etc/zeokeel-rootfs-release；
 #   5. 清 apt 缓存/日志，卸载挂载；归一属主权限（internal/sandbox/README.md 的 lower 约束）；
-#   6. 固定 mtime、按名排序打包为 zeokeel-rootfs-<日期>.tar，旁写 .sha256。
-# 客户机离线导入：zeokeel runtime rootfs import zeokeel-rootfs-<日期>.tar
+#   6. 固定 mtime、按名排序写 ext4 镜像（--format img，mkfs.ext4 -d）或可复现 tar（--format tar，仅调试），旁写 .sha256。
+# 产物只作为本体镜像构建输入（rootfs-img/rootfs.img）；运行时由启动代码只读 loop 挂载，不落宿主机、不需要用户手工导入。
 #
 # 另有两个子命令供测试与高级用法（不需要网络）：
 #   --normalize DIR        只对已解压的 rootfs 目录做属主/权限归一
@@ -72,16 +72,18 @@ usage() {
   cat <<'USAGE'
 用法: deploy/rootfs/build-rootfs.sh [选项]
 
-构建沙箱根文件系统发布物 zeokeel-rootfs-<YYYYMMDD>.tar（Debian trixie slim + bash/python3/pip/node 26/
+构建沙箱根文件系统镜像 zeokeel-rootfs-<YYYYMMDD>.<ext>（Debian trixie slim + bash/python3/pip/node 26/
 npm/npx/corepack（pnpm、yarn）/uv/uvx/curl/git/jq 等常用工具 + 办公软件 pandas/openpyxl/python-docx/python-pptx/
 matplotlib/pandoc/poppler-utils/ripgrep/fonts-noto-cjk + /usr/local/bin/zeokeel-call），并输出 sha256。
 镜像内默认国内源：npm → registry.npmmirror.com；pip/uv → 阿里云 PyPI 镜像；apt → 中科大（USTC）Debian 镜像。
 不需要 docker：方法 bootstrap = 官方 Debian 最小 rootfs + chroot 内 apt + Node 官方二进制。
-构建机需要 root、网络、curl、tar、xz、chroot、go；客户机只需导入，不需要网络。
+构建机需要 root、网络、curl、tar、xz、chroot、go；构建 ext4 img 还需要 e2fsprogs（mkfs.ext4）。
+产物 img 仅作为本体镜像的构建输入（rootfs-img/rootfs.img），运行时由启动代码只读 loop 挂载，不落宿主机。
 
 选项:
   --out-dir DIR       产物目录（默认 ./dist/rootfs；亦可 ROOTFS_OUT_DIR）
   --out FILE          直接指定产物路径（覆盖 --out-dir 与默认文件名；亦可 ROOTFS_OUT）
+  --format FORMAT     产物格式：img（ext4 磁盘镜像，构建机需 mkfs.ext4；本体镜像内置）| tar（目录打包，仅开发/兼容；默认 tar）
   --cache-dir DIR     下载缓存目录（默认 ~/.cache/zeokeel-rootfs；已存在且校验通过则不重复下载）
   --arch ARCH         amd64（默认）| arm64
   --method MODE       bootstrap（默认且唯一；docker/debootstrap 方法已移除，见 ADR-225）
@@ -103,13 +105,13 @@ USAGE
   ROOTFS_OUT / ROOTFS_OUT_DIR / ROOTFS_CACHE_DIR / ROOTFS_ARCH
 
 产物:
-  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.tar         rootfs（属主 root，目录 0755，文件 0644/0755）
-  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.tar.sha256  sha256（即导入后的目录名 / runtime.base_image 值）
+  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>        rootfs（img=ext4 镜像；tar=目录打包）
+  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>.sha256 sha256（runtime.base_image 值 / 镜像 digest 参考）
 
-客户机导入（离线）:
-  zeokeel runtime rootfs import zeokeel-rootfs-<YYYYMMDD>.tar
-  zeokeel runtime rootfs list
-  # runtime.base_image 留空且只有一个镜像时自动使用；有多个时按导入输出写入 runtime.base_image
+容器交付:
+  构建 img 后放到 rootfs-img/rootfs.img，作为 docker buildx --build-context rootfs-img=rootfs-img 的输入；
+  本体镜像内置 /app/rootfs.img，启动代码只读 loop 挂载到 /run/zeokeel/rootfs/<sha256>。
+  用户无需手工导入 rootfs，也不需要宿主机 rootfs 目录。
 USAGE
 }
 
@@ -141,6 +143,25 @@ pack_rootfs() {
   chmod 0644 "$out"
 }
 
+# pack_rootfs_img DIR OUT：把 rootfs 目录写入只读 ext4 磁盘镜像（镜像内置，运行时 loop 挂载，不落宿主机碎文件）。
+# 目录内属主/权限/内容由 normalize_rootfs 归一；mkfs.ext4 -d 直接写入镜像文件，不需要 loop 设备。
+pack_rootfs_img() {
+  local dir="$1" out="$2" bytes size
+  [[ -d "$dir" ]] || die "目录不存在: $dir"
+  require_cmds mkfs.ext4 truncate
+  mkdir -p "$(dirname "$out")"
+  bytes="$(du -sb "$dir" | cut -f1)"
+  # 10% + 64 MiB 余量，按 4 KiB 对齐；mkfs.ext4 -d 需要文件预先足够大
+  size=$(( (bytes * 11 / 10 + 64 * 1024 * 1024 + 4095) / 4096 * 4096 ))
+  rm -f "$out.tmp.$$"
+  truncate -s "$size" "$out.tmp.$$"
+  mkfs.ext4 -q -F -m 0 -L zeokeel-rootfs \
+    -E root_owner=0:0 -U 00000000-0000-0000-0000-000000000000 \
+    -d "$dir" "$out.tmp.$$"
+  mv -f "$out.tmp.$$" "$out"
+  chmod 0644 "$out"
+}
+
 # fetch URL DEST SHA256：已存在且校验通过则复用，否则下载到临时文件、校验后改名。
 fetch() {
   local url="$1" dest="$2" want="$3" got
@@ -167,6 +188,7 @@ out_dir="${ROOTFS_OUT_DIR:-$PWD/dist/rootfs}"
 cache_dir="${ROOTFS_CACHE_DIR:-${HOME:-/root}/.cache/zeokeel-rootfs}"
 arch="${ROOTFS_ARCH:-amd64}"
 method="bootstrap"
+format="${ROOTFS_FORMAT:-tar}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -175,6 +197,7 @@ while [[ $# -gt 0 ]]; do
     --cache-dir) require_arg "$1" $# 1; cache_dir="$2"; shift 2 ;;
     --arch) require_arg "$1" $# 1; arch="$2"; shift 2 ;;
     --method) require_arg "$1" $# 1; method="$2"; shift 2 ;;
+    --format) require_arg "$1" $# 1; format="$2"; shift 2 ;;
     --normalize) require_arg "$1" $# 1 "--normalize 需要目录参数"; normalize_rootfs "$2"; exit 0 ;;
     --pack) require_arg "$1" $# 2 "--pack 需要 DIR OUT 两个参数"; pack_rootfs "$2" "$3"; exit 0 ;;
     --help|-h) usage; exit 0 ;;
@@ -188,6 +211,10 @@ case "$method" in
     echo "错误: --method $method 已移除（ADR-225：运行时自研不依赖 docker，统一用 bootstrap 方法）" >&2
     exit 2 ;;
   *) echo "错误: --method 仅支持 bootstrap，当前 $method" >&2; exit 2 ;;
+esac
+case "$format" in
+  img|tar) ;;
+  *) echo "错误: --format 仅支持 img|tar，当前 $format" >&2; exit 2 ;;
 esac
 case "$arch" in
   amd64) node_arch="x64"; uv_triple="x86_64-unknown-linux-gnu" ;;
@@ -234,7 +261,9 @@ corepack_sha="${LOCK[COREPACK_SHA256]:-}"
 epoch="$(release_epoch day)"
 export SOURCE_DATE_EPOCH="$epoch"
 stamp="$(release_date_tag "$epoch")"
-[[ -n "$out" ]] || out="$out_dir/zeokeel-rootfs-$stamp.tar"
+if [[ -z "$out" ]]; then
+  if [[ "$format" == img ]]; then out="$out_dir/zeokeel-rootfs-$stamp.img"; else out="$out_dir/zeokeel-rootfs-$stamp.tar"; fi
+fi
 read -r -a extra_pkgs <<<"${ROOTFS_EXTRA_PACKAGES:-}"
 packages=("${DEFAULT_PACKAGES[@]}" "${extra_pkgs[@]}")
 
@@ -483,7 +512,11 @@ for want in bin/bash usr/bin/python3 usr/local/bin/node usr/local/bin/npm usr/lo
 done
 
 echo "==> [7/7] 打包 → $out"
-pack_rootfs "$root" "$out"
+if [[ "$format" == img ]]; then
+  pack_rootfs_img "$root" "$out"
+else
+  pack_rootfs "$root" "$out"
+fi
 sha="$(write_sha256_sidecar "$out")"
 
 cat <<INFO
@@ -496,7 +529,7 @@ cat <<INFO
   软件包:  ${packages[*]}
   pip 包:  $pip_pkgs
 
-客户机导入（离线，不需要 docker）:
-  zeokeel runtime rootfs import $(basename "$out")
-  # runtime.base_image 留空且只有一个镜像时自动使用；否则设置 runtime.base_image: $sha
+容器镜像构建（rootfs.img 作为 named build context 内置；运行时不落宿主机、不解压）:
+  docker buildx build --build-context rootfs-img=$(dirname "$out") -f deploy/Dockerfile -t zeokeel:<tag> .
+  # 若文件名不是 rootfs.img，先复制/链接为 rootfs-img/rootfs.img
 INFO

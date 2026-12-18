@@ -335,7 +335,7 @@ func resolveRuntimeBaseImage(settings RuntimeSettings, requested string) (string
 	entries, err := os.ReadDir(settings.RootfsDir)
 	if err != nil {
 		return "", runtimeUnavailable(fmt.Sprintf("基础镜像目录 %q 不可用：%v", settings.RootfsDir, err),
-			"用 zeokeel runtime rootfs import <发布物.tar> 导入，或在 runtime.base_image 指定 sha256 目录名")
+			"检查 rootfs.img 只读 loop 挂载日志，或在 runtime.base_image 指定 sha256 目录名")
 	}
 	var found []string
 	for _, e := range entries {
@@ -349,7 +349,7 @@ func resolveRuntimeBaseImage(settings RuntimeSettings, requested string) (string
 		return found[0], nil
 	case 0:
 		return "", runtimeUnavailable(fmt.Sprintf("未找到基础镜像：%q 下没有 64 位 sha256 目录", settings.RootfsDir),
-			"用 zeokeel runtime rootfs import <发布物.tar> 导入，或在 runtime.base_image 指定 sha256 目录名")
+			"检查 rootfs.img 只读 loop 挂载日志，或在 runtime.base_image 指定 sha256 目录名")
 	default:
 		return "", runtimeUnavailable(fmt.Sprintf("基础镜像不唯一（%q 下有 %d 个 sha256 目录：%s）", settings.RootfsDir, len(found), strings.Join(found, "、")),
 			"在 runtime.base_image 指定本次使用的基础镜像摘要")

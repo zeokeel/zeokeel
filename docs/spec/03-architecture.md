@@ -233,7 +233,7 @@ zeokeel/
 │   ├── fuzz/                   模糊测试（第 17.4 节夜间）
 │   ├── chaos/                  混沌测试（第 17.4 节夜间，//go:build chaos）
 │   └── fakemcp/                MCP 假服务端
-├── deploy/                     Dockerfile（+ Dockerfile.dockerignore）、compose 示例（compose/，含 initdb/、backup/、zeokeel 配置）、config 示例、systemd unit、Helm chart（helm/）、Prometheus 告警（prometheus/）、rootfs 构建（rootfs/）、连接器构建（connectors/）、发布脚本共用库（lib/）、验收脚本（acceptance/）、测试（*_test.go，package deploy，ADR-420）与 testdata/
+├── deploy/                     Dockerfile（+ Dockerfile.dockerignore）、唯一 compose（compose/docker-compose.yaml：db/zeokeel/caddy 三服务，内联 initdb 与 caddy 反代配置）、config 示例（本地开发）、Prometheus 告警（prometheus/）、rootfs 构建（rootfs/，输出 rootfs.img）、连接器构建（connectors/）、发布脚本共用库（lib/）、测试（*_test.go，package deploy，ADR-420）与 testdata/；旧编排资产、overlay 与验收脚本已删除
 ├── docs/
 │   ├── spec/                   规格（00–23 章，唯一权威）
 │   ├── user/                   用户文档（admin/install/restore/business-user/sandbox-acceptance + ai/、app/、dev/）

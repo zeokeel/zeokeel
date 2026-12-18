@@ -12,7 +12,7 @@
 | Node.js | **26.15.0 LTS**（构建前端用，运行时不需要） | 26 为当前 Active LTS，2029-04-30 停止维护 |
 | pnpm | **12.28.0**（`latest` 标签；12.29.0 为 `next` 预发布，不采用） | |
 | 操作系统 | Linux x86_64 / arm64（glibc 2.31+ 或 musl）；构建产物为静态链接二进制（`CGO_ENABLED=0`）。v1.0.0 发布只构建/发布 linux/amd64（ADR-453），arm64 源码可交叉编译但不在发布与门禁中 | 不依赖 cgo。**仅支持在 Linux 上构建/运行**：`internal/sandbox` 使用 Linux `x/sys/unix`（namespace/cgroup/overlay/netlink/`SO_PEERCRED`），不提供 macOS/Windows stub；非 Linux 开发机请在 Linux 容器内构建/测试（`GOOS=darwin/windows go build ./cmd/zeokeel` 不支持） |
-| 容器基础镜像 | `gcr.io/distroless/static-debian13:nonroot` | 只包含 CA 证书和时区数据。**主进程始终跑在这个镜像里**；用户隔离运行时（ADR-148）另需沙箱根文件系统发布物 `zeokeel-rootfs-<日期>.tar`（Debian trixie slim + bash + python3 + node 等，ADR-225：无 docker 构建、客户 `zeokeel runtime rootfs import` 离线导入，不随主镜像），其来源、版本与许可证须并入 SBOM（第 17.4 节）。未启用 `runtime.enabled` 时该产物不产生 |
+| 容器基础镜像 | `debian:trixie-slim`（唯一运行时镜像） | 含本体二进制、启动入口、iproute2/nftables/e2fsprogs/curl/openssl 等；镜像内置 `/app/rootfs.img`（ext4 磁盘镜像，Debian trixie slim + bash/python3/node 等，含 `zeokeel-call`），由 `deploy/rootfs/build-rootfs.sh --format img` 构建（ADR-225、ADR-455）。启动代码只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，作为沙箱 overlay lowerdir；不落宿主机、不解压碎文件；rootfs 来源、版本与许可证须并入 SBOM（第 17.4 节）。不再发布单独 rootfs 发布物，也不需手工导入 rootfs；不再有 `-sandbox` 变体镜像 |
 
 ### 2.1.1 为什么要求 PostgreSQL 19
 
@@ -56,7 +56,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 
 ### 2.1.4 连接器包内的第三方程序
 
-连接器包（第 23.5.1 节）随平台发布一个独立压缩包，里面是厂商官方的命令行工具。它们不进 rootfs、不链接进平台主程序，只在员工沙箱里由 `connector_run` 和平台内授权作为独立进程执行（连接器目录只读挂载，ADR-403）。来源地址与 sha256 锁定在 `deploy/connectors/sources.lock`，由 `deploy/connectors/build-connectors.sh` 下载、校验，并把许可证原文（Apache-2.0 另附 NOTICE）放进每个连接器目录（ADR-402）。
+连接器包（第 23.5.1 节）作为独立构建/分发物，里面是厂商官方的命令行工具（不随 Release 的单一 compose 附件发布）。它们不进 rootfs、不链接进平台主程序，只在员工沙箱里由 `connector_run` 和平台内授权作为独立进程执行（连接器目录只读挂载，ADR-403）。来源地址与 sha256 锁定在 `deploy/connectors/sources.lock`，由 `deploy/connectors/build-connectors.sh` 下载、校验，并把许可证原文（Apache-2.0 另附 NOTICE）放进每个连接器目录（ADR-402）。
 
 | 程序 | 连接器 | 版本 | 许可证 | 来源 | 用途 |
 |---|---|---|---|---|---|
@@ -127,7 +127,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 
 **关于 `golang.org/x/net` 的登记（ADR-168）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现，BrowserBridge 直接 import `golang.org/x/net/websocket` 后成为直接依赖，登记于此（v0.64.0，BSD-3）；不新增模块，仅提升为直接依赖。
 
-**关于 `golang.org/x/sys` 的登记（ADR-148）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现（其他依赖的传递依赖），没有任何代码直接 import。引入用户隔离运行时（第 20.2 节）后成为**直接依赖**，故登记于此。仅当部署启用 `runtime.enabled` 时才会被链接进二进制；未启用时该功能不被调用，不影响「一个镜像装完即用」的默认形态（第 15.3.3 节）。许可证 BSD-3 已在第 2.5 节允许的集合内。
+**关于 `golang.org/x/sys` 的登记（ADR-148）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现（其他依赖的传递依赖），没有任何代码直接 import。引入用户隔离运行时（第 20.2 节）后成为**直接依赖**，故登记于此。沙箱功能默认启用，`internal/sandbox` 随本体二进制链接；不再有 `runtime.enabled` 开关；不支持沙箱的宿主由启动自检自动降级（第 15.3.3 节）。许可证 BSD-3 已在第 2.5 节允许的集合内。
 
 **中文分词的说明：** gse 内嵌的词典部分来自 jieba，部分来自 nlp_corpus 生成的语料（许可证不明），日文词典声明 "商用和拷贝请注明来源和版权"；因此以 `-tags ne` 禁用内嵌词典，只加载来源明确的 jieba `dict.txt`（MIT）（第 19 章 Q4）。gojieba 需要 cgo，不符合 `CGO_ENABLED=0` 的要求。
 

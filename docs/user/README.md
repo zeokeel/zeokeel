@@ -18,9 +18,9 @@ ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协
 
 ### 1. 安装与部署
 
-- [安装与部署](install.md)：环境要求、离线安装、`zeokeel init --api-group`、`zeokeel doctor`、`zeokeel serve`、升级、备份恢复、KEK 管理、部署须知
-- [备份与恢复演练](restore.md)：compose 开箱备份（数据库、附件、助理工作区与磁盘镜像）、恢复步骤与 `zeokeel doctor --after-restore`
-- [助理电脑上线验收](sandbox-acceptance.md)：开启助理电脑前的真实部署验收（compose 与 kind/k3s）、逃逸负向用例与签字表
+- [安装与部署](install.md)：单 compose 部署（三个镜像从 GHCR/Docker Hub 拉取）、首次启动、访问与管理员密码、修改域名/API 组、升级、备份恢复、KEK 与排障
+- [备份与恢复演练](restore.md)：停服备份 `./data`（数据库、附件、工作区与磁盘镜像）、恢复步骤与 `zeokeel doctor --after-restore`
+- [助理电脑上线验收](sandbox-acceptance.md)：单 compose 部署下的真实沙箱命令、隔离检查、重启/升级/备份演练与签字表
 
 ### 2. 管理员手册
 
@@ -73,7 +73,7 @@ ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协
 | 能力 | 平台的一个功能单元，同时以界面操作、HTTP 接口和 MCP 工具暴露 |
 | 平台管理员 | 拥有平台角色 `platform_admin` 的用户 |
 | 应用负责人 | 拥有某应用内置角色 `admin`（界面称 "应用负责人"）的用户，可修改该应用的 DSL 与成员；另有应用开发者、业务管理员两个内置角色 |
-| API 组名 | 部署时由 `zeokeel init --api-group` 确定的域名，如 `paas.example.com`；DSL 的 `apiVersion` 为 `<组名>/v1` |
+| API 组名 | 首次启动自动初始化时由 compose 的 `API_GROUP` 确定的域名，如 `paas.example.com`；初始化后不可修改；DSL 的 `apiVersion` 为 `<组名>/v1` |
 | 确认页 | 高风险操作由发起人本人在浏览器中确认的页面 `/confirm/<id>` |
 
 完整术语表见规格第 00 章。

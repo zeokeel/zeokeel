@@ -1,8 +1,10 @@
 # 发布（规格第 17.5 节）：main 分支上的 vMAJOR.MINOR.PATCH 标签触发。
-# 发布内容：linux/amd64 二进制包、容器镜像（linux/amd64）、离线综合包、SHA256SUMS、SBOM（SPDX）、THIRD_PARTY_NOTICES、
-# 变更日志、升级说明（DSL 兼容性与平台库迁移，docs/releases/<标签>.md）。
-# 可复现构建：-trimpath、-buildvcs=true、SOURCE_DATE_EPOCH 固定为标签所指提交的时间；
-# reproducible 任务在另一台 runner 上重新构建并比对校验和。
+# 交付形态（2026-12 单一容器交付）：
+#   - Release 只发布一个 docker-compose.yaml；
+#   - 本体镜像 ghcr.io/zeokeel/zeokeel:<tag> 由本工作流构建并推送到 GHCR（公开）；
+#   - postgres:19.0、caddy:2.11.9-alpine 使用官方镜像，由 compose 从镜像仓库拉取；不打包、不发布其镜像 tar。
+#   - 不发布二进制、systemd/Helm、离线包、SBOM 附件。
+# 可复现相关：本体镜像仍固定 SOURCE_DATE_EPOCH；rootfs.img 是构建输入，随本体镜像推送。
 name: release
 on:
   push:
@@ -30,8 +32,6 @@ jobs:
         with: { fetch-depth: 0 }
       - name: 标签必须指向 main 上的提交
         run: |
-          # checkout（fetch-depth: 0）已取回全部历史；用 HEAD（标签指向的提交）而不是 GITHUB_SHA，
-          # 兼容 annotated tag（GITHUB_SHA 在不同事件下可能是标签对象而非提交）。
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor HEAD origin/main
       - name: 必须有升级说明
@@ -39,121 +39,47 @@ jobs:
           f="docs/releases/${GITHUB_REF_NAME}.md"
           test -s "$f" || { echo "缺少升级说明 $f（含 DSL 兼容性与平台库迁移说明，第 17.5 节）"; exit 1; }
 
-  build:
-    name: 构建发布包
-    needs: [ci, verify-tag]
+  rootfs:
+    name: 构建 rootfs.img
+    needs: [verify-tag]
     runs-on: ubuntu-24.04
-    outputs:
-      epoch: ${{ steps.meta.outputs.epoch }}
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - id: meta
-        run: echo "epoch=$(git log -1 --format=%ct)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v6
-        with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.15.0
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: CMake 配置
-        env:
-          SOURCE_DATE_EPOCH: ${{ steps.meta.outputs.epoch }}
-        run: |
-          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
-            -DZEOKEEL_VERSION="$GITHUB_REF_NAME" \
-            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
-            -DZEOKEEL_SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
-      - name: 前端 + 二进制 + THIRD_PARTY_NOTICES + 校验和（CMake）
-        run: cmake --build build -j --target dist
-      - name: SBOM（SPDX）
-        uses: anchore/sbom-action@v0
-        with:
-          path: dist
-          format: spdx-json
-          output-file: dist/zeokeel_${{ github.ref_name }}.spdx.json
-          upload-artifact: false
-      - name: 变更日志与升级说明
+      - name: 安装 e2fsprogs
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends e2fsprogs
+      - name: 构建 ext4 rootfs 镜像
         run: |
           set -euo pipefail
-          prev=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
-          range=${prev:+$prev..}$GITHUB_REF_NAME
-          {
-            echo "# ${GITHUB_REF_NAME}"
-            echo
-            cat "docs/releases/${GITHUB_REF_NAME}.md"
-            echo
-            echo "## 平台库迁移"
-            echo
-            if [ -n "$prev" ]; then
-              migs=$(git diff --name-only --diff-filter=A "$prev" "$GITHUB_REF_NAME" -- migrations/platform | sort || true)
-            else
-              migs=$(git ls-tree -r --name-only "$GITHUB_REF_NAME" -- migrations/platform | grep '\.up\.sql$' | sort || true)
-            fi
-            if [ -n "$migs" ]; then echo "$migs" | sed 's/^/- /'; else echo "无"; fi
-            echo
-            echo "## 变更（Conventional Commits）"
-            echo
-            for t in feat fix perf refactor docs; do
-              lines=$(git log --no-merges --format='%s (%h)' "$range" | grep -E "^${t}(\(.+\))?!?:" || true)
-              if [ -n "$lines" ]; then echo "### ${t}"; echo "$lines" | sed 's/^/- /'; echo; fi
-            done
-            brk=$(git log --no-merges --format='%s (%h)' "$range" | grep -E '^[a-z]+(\(.+\))?!:' || true)
-            if [ -n "$brk" ]; then echo "### 不兼容变更"; echo "$brk" | sed 's/^/- /'; fi
-          } > dist/CHANGELOG.md
+          mkdir -p rootfs-img
+          sudo env "PATH=$PATH" "HOME=$HOME" \
+            deploy/rootfs/build-rootfs.sh --format img --out "$PWD/rootfs-img/rootfs.img"
+          ls -lh rootfs-img/rootfs.img
       - uses: actions/upload-artifact@v7
         with:
-          name: release
-          path: |
-            dist/*.tar.gz
-            dist/SHA256SUMS
-            dist/THIRD_PARTY_NOTICES
-            dist/*.spdx.json
-            dist/CHANGELOG.md
-
-  reproducible:
-    name: 可复现性验证
-    needs: build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod }
-      - uses: pnpm/action-setup@v6
-        with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.15.0
-      - name: 重新构建
-        env:
-          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
-        run: |
-          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
-            -DZEOKEEL_VERSION="$GITHUB_REF_NAME" \
-            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
-            -DZEOKEEL_SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH"
-          cmake --build build -j --target dist
-      - uses: actions/download-artifact@v8
-        with: { name: release, path: first }
-      - name: 比对校验和
-        run: diff first/SHA256SUMS dist/SHA256SUMS
+          name: rootfs-img
+          path: rootfs-img/rootfs.img
+          retention-days: 1
 
   image:
-    name: 容器镜像（linux/amd64）
-    # 镜像只需要 tag/commit/epoch，不依赖 dist 产物；与 build、reproducible 并行，publish 再等三者都成功。
-    needs: [ci, verify-tag]
+    name: 构建并推送本体镜像（linux/amd64）
+    needs: [ci, verify-tag, rootfs]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
+      image: ${{ steps.push.outputs.image }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: actions/download-artifact@v8
+        with:
+          name: rootfs-img
+          path: rootfs-img
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -161,16 +87,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: push
-        name: 构建并推送
+        name: 构建并推送 GHCR
         run: |
           set -euo pipefail
           SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           export SOURCE_DATE_EPOCH
           img=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel
-          # BuildKit 的 rewrite-timestamp 与 unpack 冲突（docker 驱动默认可能带 unpack=true）；
-          # 推送路径不把镜像解包进本地镜像库，显式 unpack=false 才能固定层时间戳并推送。
           docker buildx build -f deploy/Dockerfile \
             --platform linux/amd64 \
+            --build-context rootfs-img=rootfs-img \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT="$(git rev-parse --short HEAD)" \
             --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
@@ -179,96 +104,88 @@ jobs:
             --metadata-file meta.json .
           echo "digest=$(jq -r '."containerimage.digest"' meta.json)" >> "$GITHUB_OUTPUT"
           echo "image=$img" >> "$GITHUB_OUTPUT"
-      # GitHub 没有修改组织包可见性的 REST API（PATCH .../visibility 返回 404，只能在包设置 UI 中改），
-      # 首次用 GITHUB_TOKEN 推送创建的 GHCR 包默认是 private，匿名拉取会失败。这里只检查并告警，不阻断发布：
-      # 镜像已推送后改可见性即可；也可在首次推送前由 org 管理员把 Settings → Packages → Package Creation 设为 Public。
-      - name: 检查 GHCR 包可见性（首次推送默认私有，需在包设置改为 Public）
-        continue-on-error: true
+      # GHCR 包公开是 compose 匿名拉取的前提。GitHub 没有修改组织包可见性的 REST API，
+      # 如果这里检查到 private，请在 org 的 Packages → zeokeel → Settings → Danger Zone 改为 Public。
+      - name: 检查 GHCR 包可见性
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.push.outputs.image }}
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           v=$(gh api "/orgs/$owner/packages/container/zeokeel" --jq .visibility 2>/dev/null || true)
-          if [ "$v" = "public" ]; then
-            echo "GHCR 包 $owner/zeokeel 可见性：public"
-          else
-            echo "::warning::GHCR 包 $owner/zeokeel 当前可见性为 '${v:-unknown}'，匿名拉取会失败；请 org 管理员打开 https://github.com/orgs/$owner/packages/container/package/zeokeel/settings 的 Danger Zone → Change visibility 改为 Public（无 REST API）"
+          echo "GHCR 包 $owner/zeokeel 可见性：${v:-unknown}"
+          if [ "$v" != "public" ]; then
+            echo "::warning::GHCR 包 $owner/zeokeel 不是 public；匿名 docker compose pull 会失败。请在 org 包设置中改为 Public：https://github.com/orgs/$owner/packages/container/package/zeokeel/settings"
           fi
-      - name: 镜像 SBOM（SPDX）
-        uses: anchore/sbom-action@v0
+          if ! docker manifest inspect "$IMAGE:$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::warning::匿名拉取 $IMAGE:$GITHUB_REF_NAME 失败（包可能仍为 private）"
+          fi
+
+  smoke:
+    name: 镜像端到端冒烟（compose + rootfs.img + cgroup + 沙箱执行）
+    needs: [image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: 登录 GHCR
+        uses: docker/login-action@v4
         with:
-          image: ${{ steps.push.outputs.image }}@${{ steps.push.outputs.digest }}
-          format: spdx-json
-          output-file: zeokeel_${{ github.ref_name }}_image.spdx.json
-          upload-artifact: false
-      - name: 离线镜像包（第 15.3.1 节离线形态）
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 用发布 compose 启动并验证
         run: |
           set -euo pipefail
-          # v1.0.0 发布只构建 linux/amd64；保留按架构循环的结构，后续需要 arm64 时可扩展。
-          for arch in amd64; do
-            ref="${{ steps.push.outputs.image }}:${{ github.ref_name }}"
-            docker pull --platform "linux/$arch" "$ref"
-            docker save "$ref" | gzip -n > "zeokeel_${GITHUB_REF_NAME}_image_linux_$arch.tar.gz"
-            docker image rm "$ref" >/dev/null 2>&1 || true
+          mkdir -p /tmp/zeokeel-smoke
+          sed "s|ghcr.io/zeokeel/zeokeel:v1.0.0|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
+            deploy/compose/docker-compose.yaml > /tmp/zeokeel-smoke/docker-compose.yaml
+          cd /tmp/zeokeel-smoke
+          docker compose up -d
+          cleanup() { docker compose logs --no-color zeokeel caddy db > /tmp/zeokeel-smoke/logs.txt 2>&1 || true; docker compose down --remove-orphans || true; }
+          trap cleanup EXIT
+          ok=0
+          for i in $(seq 1 90); do
+            if curl -fsS -H 'Host: localhost' http://127.0.0.1/readyz >/dev/null 2>&1; then ok=1; break; fi
+            sleep 2
           done
-      - uses: actions/upload-artifact@v7
-        with:
-          name: image
-          path: |
-            zeokeel_*_image.spdx.json
-            zeokeel_*_image_linux_*.tar.gz
+          if [ "$ok" != 1 ]; then echo "::error::compose 启动后 /readyz 未就绪"; cat /tmp/zeokeel-smoke/logs.txt 2>/dev/null || true; docker compose logs --no-color zeokeel; exit 1; fi
+          docker compose exec -T zeokeel sh -c 'test -d /run/zeokeel/rootfs && test -f /run/zeokeel/rootfs/*/etc/zeokeel-rootfs-release && test ! -e /host-cgroup/zeokeel && grep -q cpu /sys/fs/cgroup/zeokeel/cgroup.controllers'
+          docker compose exec -T zeokeel zeokeel runtime doctor
+          docker compose exec -T zeokeel zeokeel runtime selftest | tee /tmp/zeokeel-smoke/selftest.txt
+          grep -q 'Python 3' /tmp/zeokeel-smoke/selftest.txt
+          grep -q 'v26\.' /tmp/zeokeel-smoke/selftest.txt
+          echo "冒烟通过：Caddy 入口、rootfs.img 只读 loop 挂载、cgroup 委派、沙箱内 python3/node 执行均成功"
 
   publish:
-    name: 发布 GitHub Release
-    needs: [build, reproducible, image]
+    name: 发布 GitHub Release（只附 docker-compose.yaml）
+    needs: [image, smoke]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      # 只下载发布构建与镜像产物：本工作流复用的 ci.yml 还会产出 dist、sandbox-root-log 等 artifact，
-      # 不能“下载全部 + merge-multiple”把同名文件（tarball/SHA256SUMS/SBOM）并发覆盖进发布目录。
-      - uses: actions/download-artifact@v8
-        with: { name: release, path: out }
-      - uses: actions/download-artifact@v8
-        with: { name: image, path: out }
-      - name: 生成离线综合包（二进制 + 镜像 tar）
-        env:
-          SOURCE_DATE_EPOCH: ${{ needs.build.outputs.epoch }}
+      - uses: actions/checkout@v7
+      - name: 生成该 tag 的 compose
         run: |
           set -euo pipefail
-          cd out
-          for arch in amd64; do
-            bin="zeokeel_${GITHUB_REF_NAME}_linux_${arch}.tar.gz"
-            img="zeokeel_${GITHUB_REF_NAME}_image_linux_${arch}.tar.gz"
-            name="zeokeel_${GITHUB_REF_NAME}_offline_linux_${arch}"
-            tmp=$(mktemp -d)
-            mkdir -p "$tmp/$name"
-            tar -xzf "$bin" -C "$tmp/$name" --strip-components=1
-            cp "$img" "$tmp/$name/$img"
-            tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
-              -C "$tmp" -cf - "$name" | gzip -n -9 > "${name}.tar.gz"
-            rm -rf "$tmp"
-          done
+          mkdir -p out
+          sed "s|ghcr.io/zeokeel/zeokeel:v1.0.0|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
+            deploy/compose/docker-compose.yaml > out/docker-compose.yaml
+          grep -q "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}" out/docker-compose.yaml
+          # 只用标准 docker compose 校验文件（不拉镜像）
+          docker compose -f out/docker-compose.yaml config >/dev/null
       - name: 创建 Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd out
-          # Release 只发布离线综合包：单独二进制包/离线镜像包是构建中间产物，已包含在综合包内，
-          # 不再作为独立附件；SHA256SUMS 只列出实际发布的压缩包。
-          sha256sum zeokeel_*_offline_linux_*.tar.gz > SHA256SUMS
-          {
-            cat CHANGELOG.md
-            echo
-            echo "## 容器镜像"
-            echo
-            echo "\`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}\`（\`${{ needs.image.outputs.digest }}\`）"
-            echo
-            echo "## 离线安装"
-            echo
-            echo "下载 \`zeokeel_${GITHUB_REF_NAME}_offline_linux_amd64.tar.gz\`（已包含二进制、配置/systemd/词典与离线镜像 tar；"
-            echo "单独二进制包与离线镜像包不再作为独立 Release 附件发布）。"
-          } > notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md \
-            zeokeel_*_offline_linux_*.tar.gz SHA256SUMS THIRD_PARTY_NOTICES *.spdx.json CHANGELOG.md
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          # Release 仅一个资产：docker-compose.yaml；镜像从 GHCR 与 Docker Hub 拉取。
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" out/docker-compose.yaml \
+            --title "ZeoKeel ${GITHUB_REF_NAME}" \
+            --notes-file "$notes"

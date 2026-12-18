@@ -63,11 +63,11 @@
 | 身份 | LDAP、WebAuthn、组织同步（企业微信、钉钉）；动态客户端注册（DCR，默认关闭） |
 | 界面 | 仪表盘、可视化建模、移动端 H5、保存的视图（第 12.9 节） |
 | 能力 | 批量、导入导出、全文检索、评论进入 MCP；MCP resources、prompts、`subscriptions/listen`（过滤键 `toolsListChanged`）（第 10.9.5 节） |
-| 运维 | Helm chart、告警规则、`zeokeel app export/import` CLI 封装（能力本身为 P0，M3）、`files migrate`、`rotate-kek`（仅 CLI） |
+| 运维 | Prometheus 告警规则（仓库维护）、`zeokeel app export/import` CLI 封装（能力本身为 P0，M3）、`files migrate`、`rotate-kek`（仅 CLI） |
 | 质量 | 第 1.5 节全部性能指标达标；第三方渗透测试（应当，第 16.4 节） |
 | AI | 内置 AI 配置助手（第 14 章） |
 
-**验收：** 5000 用户、50 个应用的压测达标；在客户环境完成一次离线安装和升级演练。
+**验收：** 5000 用户、50 个应用的压测达标；在客户环境完成一次按 Release compose 拉取镜像部署、升级与备份恢复演练（单 compose 交付，ADR-454）。
 
 ## M5 增强（第 37 周起）
 
@@ -126,7 +126,7 @@ DSL 中 M5 起才支持、M1–M4 发布时被拒绝的功能键（`internal/sch
 
 **合计约 62 周**（含沙箱 12–18 周的区间取中值）。与 M1–M5 并行时按 4–5 人团队估算需要**额外人力**，或按串行累加。**建议顺序**：a、c、b（都不依赖沙箱，先产生商业价值并验证方向），然后 d → e → f → g。
 
-**安全门**：MV3-d 完成前必须由一名非作者的评审人按第 16.7 节检查清单做安全评审（含容器逃逸负向用例）；评审通过前 `runtime.enabled` 在默认部署保持关闭，不得作为默认开启项发布。MV3-d 验收前置：`deploy/Dockerfile`/compose/helm 完成 root + `NET_ADMIN` + `ip`/`nft` + `/app/rootfs.tar` 改造；未完成前默认部署只能 `runtime.enabled=false`，启用时只能显式 `egress.network=off`（不得以 `auto` 回退环回作为“强制代理”验收）。沙箱相关 e2e 的运行环境见第 17.3 节（需要 Linux runner 与 `zeokeel runtime doctor` 通过）。**现状（ADR-298）：验收脚本与清单已备好，待在 CI 或用户环境执行（非作者验收）**——`deploy/acceptance/`（`sandbox-compose.sh`、`sandbox-kind.sh`、`escape-cases.sh`）、`docs/user/sandbox-acceptance.md`（步骤、负向用例期望、签字表），CI `test-sandbox-root`（sudo 运行真实沙箱用例）已写入 `.github/workflows/ci.yml` 但尚未在 CI 上跑过；签字表登记 PASS 前试点不开助理电脑。
+**安全门**：MV3-d 完成前必须由一名非作者的评审人按第 16.7 节检查清单做安全评审（含容器逃逸负向用例）。当前架构（ADR-454、ADR-455）中助理电脑/沙箱在所有功能中默认启用、不提供功能开关；因此发布前必须按 `docs/user/sandbox-acceptance.md` 在目标单 compose 环境完成 `runtime doctor` + `runtime selftest` 真实沙箱执行、隔离检查与重启/升级/备份演练，并由非作者验收人签字；未通过的环境/版本不得对外宣称支持助理电脑。验收覆盖 rootfs.img 只读 loop 挂载、启动代码 cgroup 委派、宿主 loop/userns/cgroup v2 前提；单 compose 不接受无 loop/cgroup 的宿主作为沙箱可用环境。沙箱相关 e2e 运行环境见第 17.3 节；不再有 compose overlay、Kubernetes 或独立 sandbox 镜像路径。
 
 **验收：** 第 17.3 节 e2e 16–25 全部通过（沙箱生命周期与隔离负向用例、出网流量记录、计费硬停、状态机与恢复、多 Agent、授权取最严、Skill 防提权、工作台、视觉回归门禁）；`zeokeel runtime doctor` 在不支持的宿主上失败并禁用沙箱、在支持的宿主上通过；一个完整任务（发起 → 沙箱执行 → 取数 → 产出文件 → 用户确认 → 完成）在关闭浏览器后仍能继续并最终完成，费用可在 `/me/usage` 查到。**性能与容量口径**（阈值在 D1 压测后填入本表，先固定度量项）：沙箱创建延迟 P50/P95、首次 exec 延迟、代理转发额外延迟、单实例可承载的活跃会话数、SSE 断线重连补齐时延；未达到本表记录的基线不得标为完成。
 
@@ -147,7 +147,7 @@ DSL 中 M5 起才支持、M1–M4 发布时被拒绝的功能键（`internal/sch
 | 第二轮 · 浏览器 | 设备配对、保护期绕过修复、Agent 浏览器工具、插件包内嵌 | ADR-191～194 |
 | 第二、三轮 · 工作台 | 默认首页、三栏与服务端会话、对话内处理、工作区文件、"问助理"、移动端入口、独立 AI 工作台外壳 | ADR-203～208、220～224 |
 | 第三轮 · 审批与权限 | 外部内容标记、命令审批三选一、按钮式卡片；应用负责人 / 开发者 / 业务管理员与统一权限集 | ADR-200、241～243；ADR-227～240 |
-| 第三轮 · 交付 | 无 docker 构建 rootfs、`zeokeel runtime rootfs import` | ADR-225 |
+| 第三轮 · 交付 | 无 docker 构建 rootfs（`build-rootfs.sh`）；第四轮起改为 `rootfs.img` 内置本体镜像、启动只读 loop 挂载（ADR-454、ADR-455） | ADR-225、ADR-455 |
 
 **第四轮（进行中，2026-12-15；迁移 0022–0025，B 包预留的 0026 未使用）：**
 
@@ -162,13 +162,13 @@ DSL 中 M5 起才支持、M1–M4 发布时被拒绝的功能键（`internal/sch
 | r4web 联网 | 助理 `web_search`（管理员配置 SearXNG / Bing / Brave / Tavily / 博查 / 自定义接口）与 `web_fetch`（不限目标地址，用户决定）；结果按外部内容标记；搜索按次计量（迁移 0027）；"使用模型自带搜索" 推迟 | 271～274 |
 | F 移动端对等 | 移动端对话、上传、站点 "问助理"、中断命令处理 | （并入 D 的 ADR-263 等） |
 
-**安全门（沿用 MV3）：** 沙箱（助理电脑）与浏览器插件在 E 包真机验收与非作者安全评审通过前，试点只开 "助理 + 应用"。沙箱验收脚本与清单见 `docs/user/sandbox-acceptance.md`（ADR-298，待执行）。
+**安全门（沿用 MV3）：** 沙箱（助理电脑）与浏览器插件在真实环境验收与非作者安全评审通过前，不得对外宣称可用于生产试点。单 compose 沙箱验收步骤见 `docs/user/sandbox-acceptance.md`（真实命令 + 隔离 + 重启/升级/备份演练）。
 
 **后续：**
 
 | 批次 | 内容 | 依据 |
 |---|---|---|
-| 第五轮 | 记录 / 图表卡片与嵌入表单；文件增强（流式大文件、打包下载、保存为附件、上传原子化）；多模型 `platform.ai_model`；事件触发的定时任务；记忆每日日志；IM / 邮件双向渠道（视公网回调条件，可能更晚）；审批超时回灌与撤回；沙箱完整输出落盘；计费 cache token、部门快照与 `usage_daily`；浏览器结构化动作、标签组、组策略分发；compose 备份 sidecar；应用运营视图；"排序索引带 id" 结构迁移（目标硬件压测后定） | gaps-r4 P1-3、P1-11、P1-12、P2-1～P2-6、P2-11、P2-12；ADR-182、184、186 |
+| 第五轮 | 记录 / 图表卡片与嵌入表单；文件增强（流式大文件、打包下载、保存为附件、上传原子化）；多模型 `platform.ai_model`；事件触发的定时任务；记忆每日日志；IM / 邮件双向渠道（视公网回调条件，可能更晚）；审批超时回灌与撤回；沙箱完整输出落盘；计费 cache token、部门快照与 `usage_daily`；浏览器结构化动作、标签组、组策略分发；应用运营视图；"排序索引带 id" 结构迁移（目标硬件压测后定） | gaps-r4 P1-3、P1-11、P1-12、P2-1～P2-6、P2-11、P2-12；ADR-182、184、186 |
 | 待定 | E3 外部等待、E4 多 Agent 与黑板、GrantToken、egress 明示；独立 sandbox-runner 与 gVisor；`internal/llm` 下沉；PWA 外壳缓存与扫码；SAML / CAS、Office 预览、附件版本 | ADR-177、183、202；gaps-r4 P2-2、P2-9、P2-10 |
 
 ## 18.1 基础功能总表（P0，M1–M3 必须完成）

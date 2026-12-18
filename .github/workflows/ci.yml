@@ -288,7 +288,7 @@ jobs:
           fi
           # 真实 cgroup 限额（pids.max）依赖 runner 的 cgroup 委派方式，跳过时只告警
           if grep -E -- '--- SKIP: (TestIntegrationCgroupPidsLimit|TestCgroupPrepareRealCapability)\b' sandbox-root.log; then
-            echo "::warning::真实 cgroup 限额用例被跳过：本 runner 的 cgroup 不可委派，资源限额需在验收环境（sandbox-compose.sh / sandbox-kind.sh）确认"
+            echo "::warning::真实 cgroup 限额用例被跳过：本 runner 的 cgroup 不可委派，资源限额需在有 cgroup v2 委派的 Linux 宿主按 README 的 compose 验收步骤确认"
           fi
       - uses: actions/upload-artifact@v7
         if: always()
@@ -420,57 +420,8 @@ jobs:
             internal/web/mcpapp
           retention-days: 1
 
-  # amd64 发布产物只在夜间/手动触发时构建；发布标签由 release.yml 负责同样的构建、可复现校验与镜像推送。
-  artifacts:
-    name: 构建 / 二进制 + 镜像 + SBOM（linux/amd64，夜间/手动）
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    needs: [check-go, check-web, security, test-go-short, test-go-core, test-web, test-go, test-go-e2e, e2e-mock, e2e-real]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: |
-            go.mod
-            .github/go-cache-key
-      - uses: pnpm/action-setup@v6
-        with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26.15.0
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: CMake 配置（固定版本/提交/时间戳）
-        run: |
-          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF \
-            -DZEOKEEL_VERSION="$(git describe --tags --always)" \
-            -DZEOKEEL_COMMIT="$(git rev-parse --short HEAD)" \
-            -DZEOKEEL_SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-      - name: 二进制（linux/amd64，可复现）+ THIRD_PARTY_NOTICES
-        run: cmake --build build -j --target dist
-      - name: MCP Apps 打包产物由 web-build 生成（不入库）
-        run: test -s internal/web/mcpapp/mcpapp.js
-      - uses: docker/setup-buildx-action@v4
-      - name: 容器镜像（linux/amd64；不推送）
-        run: cmake --build build --target image-oci
-      - name: SBOM（SPDX）
-        uses: anchore/sbom-action@v0
-        with:
-          path: dist
-          format: spdx-json
-          output-file: dist/zeokeel.spdx.json
-          upload-artifact: false
-      - uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: |
-            dist/*.tar.gz
-            dist/SHA256SUMS
-            dist/THIRD_PARTY_NOTICES
-            dist/zeokeel.spdx.json
-          retention-days: 14
+  # 发布物只由 release.yml 构建：GHCR 本体镜像 + 唯一 docker-compose.yaml。
+  # 不再在 CI 里打包二进制/镜像/SBOM 附件（旧 artifacts 任务已删除）。
 
   # ---------- 夜间（生成报告，回退时提缺陷） ----------
   nightly-fuzz:

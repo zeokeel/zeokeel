@@ -1,20 +1,24 @@
 # syntax=docker/dockerfile:1
 # ZeoKeel 容器镜像（规格第 2.1 节、第 15.3 节、第 17.5 节）。在仓库根目录构建：
 #
+#   sudo deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
 #   docker buildx build -f deploy/Dockerfile \
 #     --platform linux/amd64 \
-#     --build-arg VERSION=v1.2.3 --build-arg COMMIT=$(git rev-parse --short HEAD) \
-#     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.2.3 .
+#     --build-context rootfs-img=rootfs-img \
+#     --build-arg VERSION=v1.0.0 --build-arg COMMIT=$(git rev-parse --short HEAD) \
+#     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.0.0 .
 #
 # 可复现：-trimpath、-buildvcs=false（构建上下文不含 .git，版本信息由 ldflags 注入）、
 # 构建时间取自 SOURCE_DATE_EPOCH；BuildKit 以 SOURCE_DATE_EPOCH 设置镜像层时间戳。
 # 前端与 Go 编译都在构建机架构上执行（--platform=$BUILDPLATFORM），Go 交叉编译到目标架构。
 
 ARG SOURCE_DATE_EPOCH=0
+ARG GOPROXY=https://proxy.golang.org,direct
 
 # ---- 品牌生成：Go 工具从 brands/<brand>/ 生成 Go/前端品牌数据与派生图形 ----
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS brand
-ENV GOFLAGS=-mod=readonly GOTOOLCHAIN=local
+ARG GOPROXY
+ENV GOFLAGS=-mod=readonly GOTOOLCHAIN=local GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -75,7 +79,8 @@ RUN mkdir -p /src/internal/web/dist && \
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS go
 ARG TARGETOS TARGETARCH
 ARG VERSION=dev COMMIT=unknown SOURCE_DATE_EPOCH
-ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local
+ARG GOPROXY
+ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local GOPROXY=${GOPROXY}
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -96,58 +101,35 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     mkdir -p /out/app/dict /out/var/lib/zeokeel/files /out/var/lib/zeokeel/secrets && \
     cp dict/dict.txt dict/LICENSE /out/app/dict/ && cp LICENSE /out/app/LICENSE
 
-# ---- 可选：sandbox 变体（助理运行环境，ADR-189；规格 15.3.3）----
-# 默认构建目标仍是文件末尾的 distroless nonroot 镜像（沙箱不可用）。需要助理在隔离环境执行命令时显式构建本阶段：
-#
-#   deploy/rootfs/build-rootfs.sh --out deploy/rootfs/rootfs.tar      # 先产出 rootfs 发布物（无 docker，ADR-225）
-#   docker buildx build -f deploy/Dockerfile --target sandbox \
-#     --build-arg ROOTFS_TAR=deploy/rootfs/rootfs.tar -t zeokeel:v1.2.3-sandbox .
-#
-# 说明（ADR-225）：运行时自研、不依赖 docker；rootfs 是平台发布物，推荐不打进镜像，而是挂持久卷后由管理员
-# `zeokeel runtime rootfs import zeokeel-rootfs-<日期>.tar` 导入（升级 rootfs 不必重建镜像）。下面的构建期解压只是便利选项。
-#
-# 以 root 启动（创建 user namespace、挂 overlay、配置 veth/nft 需要），能力由编排授予而非 --privileged：
-# compose 叠加 deploy/compose/docker-compose.sandbox.yaml，Helm 设置 runtime.sandbox.enabled=true。
-# rootfs 在构建期解压到 /var/lib/zeokeel/rootfs/<sha256>/（runtime.base_image 留空时自动识别唯一目录），/app/rootfs.tar 不保留。
-FROM debian:trixie-slim AS sandbox
-ARG VERSION=dev COMMIT=unknown
-ARG ROOTFS_TAR=deploy/rootfs/rootfs.tar
-LABEL org.opencontainers.image.title="zeokeel-sandbox" \
-      org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.revision="${COMMIT}"
-# ip 与 nft 用于每会话 veth + 透明出网重定向（缺失时运行期回退环回代理模式并告警）；
-# e2fsprogs（mkfs.ext4/resize2fs/e2fsck）用于每用户磁盘镜像硬限制（ADR-269/298），另需编排放行 loop 设备
-# （compose 叠加的 device_cgroup_rules/devices；缺任一项时 runtime.disk.mode=auto 退回软限制，doctor 的 disk 项报告原因）
-RUN apt-get update && apt-get install -y --no-install-recommends iproute2 nftables e2fsprogs ca-certificates tzdata && \
-    rm -rf /var/lib/apt/lists/* && \
-    printf 'root:100000:65536\n' > /etc/subuid && printf 'root:100000:65536\n' > /etc/subgid
-COPY --from=go /out/app/ /app/
-COPY --from=go /out/var/lib/zeokeel/ /var/lib/zeokeel/
-COPY ${ROOTFS_TAR} /app/rootfs.tar
-RUN sha=$(sha256sum /app/rootfs.tar | cut -c1-64) && \
-    mkdir -p /var/lib/zeokeel/rootfs/$sha /var/lib/zeokeel/users && \
-    tar -xf /app/rootfs.tar -C /var/lib/zeokeel/rootfs/$sha && rm /app/rootfs.tar && \
-    chmod 0755 /var/lib/zeokeel /var/lib/zeokeel/rootfs /var/lib/zeokeel/rootfs/$sha /var/lib/zeokeel/users
-WORKDIR /app
-USER 0
-EXPOSE 8080
-ENTRYPOINT ["/app/zeokeel"]
-CMD ["serve", "--config", "/etc/zeokeel/zeokeel.yaml"]
-
-# ---- 运行时：distroless static（只含 CA 证书与时区数据），uid 65532 ----
-FROM gcr.io/distroless/static-debian13:nonroot
+# ---- 唯一运行时镜像：Debian + 本体二进制 + 启动代码 + rootfs.img（沙箱全功能）----
+# 构建前先产出 rootfs.img：
+#   sudo deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
+#   docker buildx build --build-context rootfs-img=rootfs-img -f deploy/Dockerfile -t zeokeel:v1.2.3 .
+# rootfs.img 通过 named build context 注入，不进入主构建上下文（避免 COPY . . 重复拷贝与缓存失效）。
+# rootfs 不在构建期解压，也不落宿主机；启动代码只读 loop 挂载 /app/rootfs.img 到 /run/zeokeel/rootfs/<sha>。
+# 沙箱需要 root + 最小 capability（compose 授予），镜像默认 root；禁止 privileged；根文件系统由 compose 置 read_only。
+FROM debian:trixie-slim AS runtime
 ARG VERSION=dev COMMIT=unknown
 LABEL org.opencontainers.image.title="zeokeel" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}"
+# ip/nft 用于每会话 veth + 透明出网；e2fsprogs 用于每用户磁盘镜像；curl 用于健康检查；openssl 用于生成 KEK/初始密码。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      iproute2 nftables e2fsprogs ca-certificates tzdata curl openssl bash tar coreutils procps && \
+    rm -rf /var/lib/apt/lists/* && \
+    printf 'root:100000:65536\n' > /etc/subuid && printf 'root:100000:65536\n' > /etc/subgid
 COPY --from=go /out/app/ /app/
-# 卷挂载点预先归属 nonroot：Docker 命名卷首次挂载时继承属主
-COPY --from=go --chown=65532:65532 /out/var/lib/zeokeel/ /var/lib/zeokeel/
-# 词典按工作目录下 dict/dict.txt 查找（/app/dict/）
+COPY --from=go /out/var/lib/zeokeel/ /var/lib/zeokeel/
+COPY --from=rootfs-img rootfs.img /app/rootfs.img
+COPY deploy/entrypoint.sh /app/zeokeel-entrypoint
+RUN chmod 0755 /app/zeokeel-entrypoint && \
+    mkdir -p /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/secrets /var/lib/zeokeel/rootfs /host-cgroup && \
+    mkdir -p /etc/zeokeel && ln -s /run/zeokeel/zeokeel.yaml /etc/zeokeel/zeokeel.yaml && \
+    ln -s /app/zeokeel /usr/local/bin/zeokeel && \
+    chmod 0755 /var/lib/zeokeel /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/rootfs
 WORKDIR /app
-USER nonroot:nonroot
+USER 0
 EXPOSE 8080
-ENTRYPOINT ["/app/zeokeel"]
-CMD ["serve", "--config", "/etc/zeokeel/zeokeel.yaml"]
+ENTRYPOINT ["/app/zeokeel-entrypoint"]
+CMD ["serve"]

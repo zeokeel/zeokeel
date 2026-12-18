@@ -1,0 +1,237 @@
+package deploy
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// 单一容器交付（2026-12 架构）：Release 只发 docker-compose.yaml；本体镜像在 GHCR（含 rootfs.img）；
+// postgres/caddy 用官方镜像；无 cgroup-init / overlay / 环境变量功能开关；rootfs 不落宿主机。
+
+func readText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读取 %s 失败: %v", path, err)
+	}
+	return string(b)
+}
+
+func read(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("读取 %s 失败: %v", path, err)
+	}
+	return b
+}
+
+func readCompose(t *testing.T) map[string]any {
+	t.Helper()
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(readText(t, "compose/docker-compose.yaml")), &doc); err != nil {
+		t.Fatalf("解析 compose 失败: %v", err)
+	}
+	return doc
+}
+
+func TestSingleComposeDelivery(t *testing.T) {
+	doc := readCompose(t)
+	services, _ := doc["services"].(map[string]any)
+	if len(services) != 3 {
+		t.Fatalf("compose 必须有且仅有 3 个服务（db/zeokeel/caddy），实际: %v", keys(services))
+	}
+	for _, name := range []string{"db", "zeokeel", "caddy"} {
+		if _, ok := services[name]; !ok {
+			t.Fatalf("compose 缺少服务 %s", name)
+		}
+	}
+	svc := func(name string) map[string]any {
+		v, _ := services[name].(map[string]any)
+		return v
+	}
+	if got := svc("db")["image"]; got != "postgres:19.0" {
+		t.Errorf("db 镜像应为官方 postgres:19.0，实际 %v", got)
+	}
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.0" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.0，实际 %v", got)
+	}
+	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
+		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)
+	}
+	// 本体不在 compose 里 build；不在 compose 里覆盖固定启动命令；没有 cgroup-init 辅助服务。
+	for _, name := range []string{"zeokeel", "db", "caddy"} {
+		s := svc(name)
+		if _, ok := s["build"]; ok {
+			t.Errorf("%s 不应在 compose 里 build（镜像从仓库拉取）", name)
+		}
+	}
+	for _, bad := range []string{"cgroup-init", "init", "upgrade", "bootstrap", "sandbox"} {
+		if _, ok := services[bad]; ok {
+			t.Errorf("compose 不应有 %s 服务", bad)
+		}
+	}
+	app := svc("zeokeel")
+	if _, ok := app["command"]; ok {
+		t.Error("zeokeel 不应覆盖容器固定 CMD（启动路径固定在镜像入口）")
+	}
+	if _, ok := app["entrypoint"]; ok {
+		t.Error("zeokeel 不应覆盖容器固定 ENTRYPOINT")
+	}
+	if _, ok := app["ports"]; ok {
+		t.Error("zeokeel 不应发布宿主端口（只有 caddy 对外）")
+	}
+	if _, ok := svc("db")["ports"]; ok {
+		t.Error("db 不应发布宿主端口")
+	}
+	if got := svc("caddy")["ports"]; len(got.([]any)) != 2 {
+		t.Errorf("caddy 应只发布 80/443 两个端口，实际 %v", got)
+	}
+	if app["read_only"] != true {
+		t.Error("zeokeel 根文件系统必须 read_only")
+	}
+	if app["cgroup"] != "private" {
+		t.Error("zeokeel 必须 cgroup: private")
+	}
+	if app["privileged"] == true {
+		t.Error("zeokeel 禁止 privileged")
+	}
+	env, _ := app["environment"].(map[string]any)
+	for _, bad := range []string{"ZEOKEEL_RUNTIME__ENABLED", "ZEOKEEL_ASSISTANT__ENABLED", "ZEOKEEL_SANDBOX_IMAGE", "AIPAAS_RUNTIME__ENABLED", "AIPAAS_ASSISTANT__ENABLED"} {
+		if _, ok := env[bad]; ok {
+			t.Errorf("compose 不应暴露功能开关 %s（功能默认开启/自动降级）", bad)
+		}
+	}
+	for _, need := range []string{"PUBLIC_URL", "API_GROUP", "DB_ADMIN_PASSWORD"} {
+		if _, ok := env[need]; !ok {
+			t.Errorf("zeokeel 环境缺少配置值 %s", need)
+		}
+	}
+	// 挂载：数据 + 宿主 cgroup 根；不得再挂 rootfs 数据目录；必须放行 loop-control。
+	vols := flatten(app["volumes"])
+	joined := strings.Join(vols, "\n")
+	for _, want := range []string{"./data/secrets:/var/lib/zeokeel/secrets", "./data/users:/var/lib/zeokeel/users", "/sys/fs/cgroup:/host-cgroup:rw"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("zeokeel 卷缺少 %q，实际: %s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "/var/lib/zeokeel/rootfs") || strings.Contains(joined, "./data/rootfs") {
+		t.Error("rootfs 必须来自镜像内 rootfs.img 的只读 loop 挂载，不得挂宿主机 rootfs 目录")
+	}
+	rules := strings.Join(flatten(app["device_cgroup_rules"]), "\n")
+	if !strings.Contains(rules, "c 10:237") || !strings.Contains(rules, "b 7:*") {
+		t.Error("zeokeel 必须放行 loop 设备（c 10:237 与 b 7:*）；缺节点时由启动代码 mknod /dev/loop-control")
+	}
+	// DB 首次初始化仍只建 zeokeel_admin/zeokeel；不再依赖外部 initdb 文件。
+	configs, _ := doc["configs"].(map[string]any)
+	initdb := strings.Join(flatten(configs), "\n")
+	for _, want := range []string{"zeokeel_admin", "zeokeel", "pg_read_all_stats", "scram-sha-256", "CREATE ROLE", "CREATE DATABASE"} {
+		if !strings.Contains(initdb, want) {
+			t.Errorf("compose 内联 initdb 缺少 %q", want)
+		}
+	}
+}
+
+func TestDockerfileSingleImage(t *testing.T) {
+	s := readText(t, "Dockerfile")
+	for _, want := range []string{
+		"FROM debian:trixie-slim AS runtime",
+		"COPY --from=rootfs-img rootfs.img /app/rootfs.img",
+		"ENTRYPOINT [\"/app/zeokeel-entrypoint\"]",
+		"CMD [\"serve\"]",
+		"iproute2 nftables e2fsprogs", "curl", "openssl",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("Dockerfile 缺少 %q", want)
+		}
+	}
+	for _, bad := range []string{"distroless", "AS sandbox", "ROOTFS_TAR", "/app/rootfs.tar", "FROM gcr.io", "USER nonroot"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("Dockerfile 仍含旧交付方式 %q（应删除）", bad)
+		}
+	}
+	if strings.Contains(s, "postgres") || strings.Contains(s, "caddy") {
+		t.Error("本体镜像不得内置数据库/Caddy")
+	}
+}
+
+func TestEntrypointFixedStartup(t *testing.T) {
+	p := "entrypoint.sh"
+	bash := requireBashLinux(t)
+	if out, err := exec.Command(bash, "-n", p).CombinedOutput(); err != nil {
+		t.Fatalf("entrypoint 语法错误: %v\n%s", err, out)
+	}
+	s := readText(t, p)
+	for _, want := range []string{"runtime cgroup-setup", "runtime rootfs-mount", "rootfs.img", "runtime doctor", " init ", " upgrade ", "exec \"$BIN\" serve"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("entrypoint 缺少 %q", want)
+		}
+	}
+	for _, bad := range []string{"AIPAAS_", "ZEOKEEL_RUNTIME__ENABLED", "ZEOKEEL_ASSISTANT__ENABLED", "runtime rootfs import"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("entrypoint 仍含旧方式/开关 %q", bad)
+		}
+	}
+}
+
+func TestReleasePublishesOnlyCompose(t *testing.T) {
+	s := readText(t, "../.github/workflows/release.yml")
+	for _, want := range []string{
+		"--build-context rootfs-img=rootfs-img",
+		"ghcr.io/",
+		"out/docker-compose.yaml",
+		"gh release create \"$GITHUB_REF_NAME\" out/docker-compose.yaml",
+		"--format img",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("release.yml 缺少 %q", want)
+		}
+	}
+	for _, bad := range []string{"offline", "docker save", "zeokeel_*_image", "reproducible", "dist/*.tar.gz", "SBOM（SPDX）", "sandbox"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("release.yml 仍含旧发布物 %q（应删除）", bad)
+		}
+	}
+}
+
+func TestLegacyDeploymentAssetsRemoved(t *testing.T) {
+	for _, p := range []string{
+		"systemd", "helm", "compose/.env.example", "compose/docker-compose.sandbox.yaml",
+		"compose/docker-compose.backup.yaml", "compose/zeokeel.yaml", "compose/initdb", "acceptance",
+	} {
+		if _, err := os.Stat(p); err == nil {
+			t.Errorf("旧部署资产 %s 仍存在，应删除", p)
+		}
+	}
+}
+
+func keys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+// flatten 把 YAML 值（字符串/列表/映射）压平成字符串切片，便于做包含断言。
+func flatten(v any) []string {
+	var out []string
+	switch x := v.(type) {
+	case string:
+		out = append(out, x)
+	case []any:
+		for _, e := range x {
+			out = append(out, flatten(e)...)
+		}
+	case map[string]any:
+		for k, e := range x {
+			out = append(out, k)
+			out = append(out, flatten(e)...)
+		}
+	}
+	return out
+}

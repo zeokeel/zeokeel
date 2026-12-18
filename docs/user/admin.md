@@ -170,9 +170,9 @@
 | 设置 | 说明 | 依据 |
 |---|---|---|
 | 站点名称、Logo | | 第 1.4.1 节 |
-| 会话超时 `security.session_idle_timeout` / `security.session_absolute_timeout` | 默认闲置 8 小时、绝对 7 天；覆盖配置文件中的默认值 | 第 9.2 节 |
+| 会话超时 `security.session_idle_timeout` / `security.session_absolute_timeout` | 默认闲置 8 小时、绝对 7 天；覆盖部署默认值 | 第 9.2 节 |
 | 密码策略 `security.password_policy` | | 第 9.2.1 节 |
-| 附件 MIME 白名单 `files.mime_allowlist` | 覆盖配置文件中的默认值 | 第 13.1.3 节 |
+| 附件 MIME 白名单 `files.mime_allowlist` | 覆盖部署默认值 | 第 13.1.3 节 |
 | CIMD 域名白名单 `oauth.cimd_allowed_domains` | 默认空 = 允许全部 | 第 9.3.3 节 |
 | MCP 客户端策略 `mcp.client_policy` | 见 5.4 | 第 10.9.3 节 |
 | 额度与频率 `quota.export_rows_per_day`、`quota.bulk_max`、`ratelimit.read_rps`、`ratelimit.write_rps` | 见下表 | 第 8.12 节 |
@@ -190,7 +190,7 @@
 | 批量操作 | 单次 10,000 条 |
 | 调用频率 | 每用户每客户端：读 20 次/秒，写 5 次/秒，突发 2 倍 |
 
-以下设置**只能**由部署者在配置文件中修改，界面不提供：队列并发、`history.mask_sensitive`、`assistant.enabled`、内置定时任务时区 `server.timezone`、KEK（第 15.1.2 节）。
+以下设置属于**部署级**，界面不提供：队列并发、`history.mask_sensitive`、内置定时任务时区（compose 的 `TZ`）、KEK（`./data/secrets/kek`）。单 compose 交付不挂载配置文件，也不提供功能开关；功能默认开启，沙箱不可用时由启动自检自动降级并在日志说明。
 
 ## 7. 应用管理
 
@@ -239,7 +239,7 @@
 配合运维侧：
 
 - `/healthz`、`/readyz` 健康检查端点（第 15.9 节）；实例超过 60 秒未上报心跳视为失联。
-- Prometheus 指标（第 15.7 节）与发布包中的告警规则 `deploy/prometheus/zeokeel-alerts.yaml`（第 15.8 节；Helm 的 PrometheusRule 是同一份）。
+- Prometheus 指标（第 15.7 节）与仓库中的告警规则 `deploy/prometheus/zeokeel-alerts.yaml`（第 15.8 节；该文件不随 Release 附件发布，按需自行加载到监控系统）。
 
 与个人助理相关的指标与告警：
 
@@ -261,14 +261,14 @@
 ## 11. 通知
 
 - 站内通知：用户在 "通知" 中查看并标记已读（`platform.notification.list` / `mark_read`）。
-- 邮件通知：审批、@提及、自动化产生的通知同时发邮件，需要在配置文件 `mail` 中配置 SMTP（第 15.1.2 节）。
+- 邮件通知：审批、@提及、自动化产生的通知可同时发邮件；单 compose 当前未暴露 SMTP 配置，未配置时只发站内通知（第 15.1.2 节）。
 - 平台管理员可以发送通知（`platform.notification.send`，可发给用户或某应用角色的成员）。
 
 ## 12. AI 助理：启用与概览
 
 "平台管理 → AI 助理"（`/admin/assistant`）汇总员工开始使用个人助理前需要准备的事项（就绪清单）：AI 模型、用量与计费、运行环境（助理电脑）、浏览器插件、Skill。每项显示 "已就绪 / 可选 / 需要处理"，点进去即到对应页面；技术原因只在 "技术详情" 中显示。
 
-- **最少只需要配置 AI 模型**（`/admin/ai`）：员工即可在工作台与助理对话、让助理查询和操作自己有权限的应用。助理电脑和浏览器插件都是可选能力。
+- **最少只需要配置 AI 模型**（`/admin/ai`）：员工即可在工作台与助理对话、让助理查询和操作自己有权限的应用。助理电脑在支持的 Linux 宿主上默认启用（无需配置开关），浏览器插件可在 `/admin/browser` 按需开启；未配置模型时助理不可用，其余功能正常。
 - **用量与计费**（`/admin/billing`）：默认只记录用量、不拦截。需要控制花费时设置组织 / 部门 / 个人预算和模型价目，再开启拦截。员工在 "我的 → 用量"（`/me/usage`）查看自己的用量。
 - **暂停某个员工的助理**：在 "AI 助理" 页的暂停名单中添加（分级管理员只能暂停管辖范围内的员工）；被暂停的员工发消息时会看到 "管理员已暂停你的 AI 助理"。
 - **数据可见性**：员工与助理的对话、工作区文件只有员工本人能看，平台不提供管理员查看对话的界面；助理调用应用能力照常记入审计（调用通道为 "助理"），助理电脑出网按主机记录，浏览器动作记入审计。为排查问题，平台管理员可查看任务的执行记录。
@@ -284,74 +284,77 @@
   - API Key 加密保存，页面只显示 "已设置"，不会再显示原文；可以替换或清除。
   - 默认返回条数（1–10）、语言 / 地区、超时可调。没有开启或配置不完整时，员工的助理不会搜索，也不会提到搜索。
 - **网页读取**（默认开启）：助理可以读取员工给出或搜索到的网址。**不限制地址**——助理可以读取平台服务器能访问到的任何网址，包括内网系统和没有登录保护的内部接口（这是按 "内网不设防" 做出的产品决定）。不接受时在这里一键关闭。可调读取超时（默认 20 秒）与网页大小上限（默认 5 MB）。
-- **代理**：联网请求由平台服务器发出，按部署时配置的 `HTTP_PROXY` / `HTTPS_PROXY` 出网；需要直连的内网地址写进 `NO_PROXY`。
+- **代理**：联网请求由平台服务器发出；单 compose 当前未暴露 `HTTP_PROXY` / `HTTPS_PROXY` 配置，默认直连，如需经企业代理请在部署网络层配置；内网地址直连。
 - **用量与审计**：每次搜索在 "用量与计费" 中记为用途 "联网搜索（次）"（费用为 0，搜索服务的费用由贵司与服务商结算），可按用途筛选；每次搜索与网页读取都写入审计（记录搜索词或网址、结果条数或状态码，不记录网页正文）。
 - **安全**：搜索结果和网页内容按外部资料处理，助理读过之后的写操作会请员工确认。
 
-**试点建议：** 首期试点只开 "助理 + 应用"。助理电脑与浏览器插件在完成一次真实环境验收（compose / Kubernetes 实际部署并跑通 `zeokeel runtime doctor` 与隔离检查，以及真实 Chrome / Edge 插件端到端）并经非作者安全评审后再对试点员工开放。
+**试点建议：** 首期试点可先使用 "助理 + 应用"。助理电脑在单 compose 环境按 [助理电脑上线验收](sandbox-acceptance.md) 完成真实沙箱命令、隔离检查与重启/升级演练后再对试点员工开放；浏览器插件在完成真实 Chrome / Edge 端到端与非作者安全评审后开放。单 compose 交付不提供关闭助理电脑的功能开关；沙箱不可用的宿主会自动降级并在日志说明。
 
 ## 13. 助理电脑（用户隔离运行时）
 
-助理电脑让助理为员工执行命令、运行脚本、处理文件：每个对话一个隔离的运行环境（默认 8 小时，空闲到期自动回收），员工的个人工作区跨会话保留。**默认关闭**；关闭时平台的部署形态与要求完全不变（第 15.3.3 节）。
+助理电脑让助理为员工执行命令、运行脚本、处理文件：每个对话一个隔离的运行环境（默认 8 小时，空闲到期自动回收），员工的个人工作区跨会话保留。**在支持的 Linux 宿主上默认启用**；不需要单独镜像、额外编排文件或功能开关。宿主缺少 cgroup v2/user namespace、rootfs 挂载失败等情况下，启动日志会打印明确原因，助理电脑自动降级，其他功能继续可用。
 
 ### 13.1 前置条件
 
 | 项目 | 要求 |
 |---|---|
-| 操作系统 | Linux，内核支持 user namespace、cgroup v2。Windows 容器、macOS Docker Desktop 不支持（助理会退回 "只对话 + 调用应用" 模式，不影响其他功能） |
-| 镜像 | 使用 sandbox 镜像变体（`zeokeel:<版本>-sandbox`，`deploy/Dockerfile --target sandbox` 构建：以 root 启动，内含 iproute2、nftables 与 `/etc/subuid`）。默认镜像以 nonroot 运行，不能启用 |
-| 容器权限 | `cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`；`seccomp=unconfined`、`apparmor=unconfined`；`cgroup: private`。**禁止 `--privileged`** |
-| uid 区间 | `/etc/subuid` 与 `/etc/subgid` 覆盖 `runtime.uid_range`（默认 `100000-165535`），如 `zeokeel:100000:65536`（sandbox 镜像已内置 `root:100000:65536`） |
-| 工作区卷 | `runtime.users_dir`（默认 `/var/lib/zeokeel/users`）挂持久卷，并纳入备份；从 `/` 到该目录的每一级父目录都要允许其他用户进入（0755 / 0711） |
-| 基础镜像（rootfs） | 平台发布物 `zeokeel-rootfs-<日期>.tar` + `.sha256`，离线导入，见 13.2 |
-| 磁盘 | 按每人 2 GB 工作区估算（500 人约 1 TB，含冗余约 2 TB）；每人上限默认 2 GB。默认（`runtime.disk.mode: auto`）在宿主装有 e2fsprogs 且能使用 loop 设备时为**硬限制**：每人一个磁盘镜像（`users_dir/.disks/<用户>.img`，稀疏文件，只占实际用量），员工在助理电脑里 `df` 看到的就是自己的上限，写满提示「工作区已满」；否则退回软限制（平台定期测量，满时拒绝新命令）。容器部署：sandbox 镜像已带 e2fsprogs，compose 叠加文件已放行 loop 设备（`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`、映射 `/dev/loop-control`；宿主缺该设备时先 `sudo modprobe loop`，否则容器无法启动）；Kubernetes 没有对应设置，默认为软限制，要启用硬限制需部署设备插件并设置 `runtime.sandbox.diskImage.deviceResource`（ADR-298）；`users_dir` 不能在多台服务器间共享（共享时请设 `runtime.disk.mode: measure`） |
+| 操作系统 | Linux amd64；内核支持 user namespace、cgroup v2。Windows 容器、macOS Docker Desktop 不支持（沙箱自动降级为 "只对话 + 调用应用"，不影响其他功能） |
+| 镜像 | 单本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（以 root 运行，内含 iproute2、nftables、e2fsprogs、`/app/rootfs.img` 与 `/etc/subuid`、`/etc/subgid`） |
+| 容器权限 | compose 已设置：`user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根与 device cgroup 规则（`b 7:*`、`c 10:237`）。compose 不映射 `/dev/loop-control` 节点；启动代码在节点不存在时自行 `mknod`。**不使用 `--privileged`**；不要删除这些设置 |
+| cgroup | 启动代码在容器启动时挂载 `/sys/fs/cgroup:/host-cgroup:rw`，创建 `/host-cgroup/zeokeel` 并启用 `cpu`/`memory`/`pids`，bind 到 `/sys/fs/cgroup` 后卸载 `/host-cgroup`；没有独立初始化服务 |
+| uid 区间 | 镜像内置 `/etc/subuid`、`/etc/subgid`（`root:100000:65536`），覆盖默认 `runtime.uid_range: 100000-165535` |
+| 工作区卷 | `./data/users` 挂到 `/var/lib/zeokeel/users`，持久化并纳入备份；不能放在 NFS/tmpfs，不要在多实例间共享（当前单 compose 为单实例） |
+| 基础镜像（rootfs） | 镜像内置 `/app/rootfs.img`（ext4；含 Node 26.15、Python 3、办公软件与 `zeokeel-call`）；启动代码只读 loop 挂载到容器内 `/run/zeokeel/rootfs/<sha256>`，作为沙箱 overlay lowerdir。**不落宿主机、不解压碎文件、不需要手工导入或列出 rootfs**；升级随本体镜像更新 |
+| 磁盘 | 按每人 2 GB 工作区估算（500 人约 1 TB，含冗余约 2 TB）；每人上限默认 2 GB。`runtime.disk.mode: auto`（启动入口固定渲染）：宿主能使用 loop 且镜像带 e2fsprogs 时为**硬限制**（每人稀疏 ext4 镜像 `users/.disks/<用户>.img`，`df` 显示配额）；否则退回软限制（平台定期测量，满时拒绝新命令）。`./data` 必须在本地 ext4/xfs；宿主缺 loop 模块/容器无 loop 设备权限时启动代码告警、沙箱自动降级（平台仍可启动；修复宿主后重启容器；推荐 `sudo modprobe loop`） |
 
-### 13.2 启用步骤
+### 13.2 使用与检查
 
-1. **准备镜像与编排：**
-   - compose：`docker compose -f docker-compose.yaml -f docker-compose.sandbox.yaml up -d zeokeel`（叠加文件 `deploy/compose/docker-compose.sandbox.yaml` 已包含上表的权限、users 卷与 `ZEOKEEL_RUNTIME__ENABLED=true`；镜像名用 `.env` 中的 `ZEOKEEL_SANDBOX_IMAGE` 指定）。
-   - Helm：`--set runtime.sandbox.enabled=true`，`runtime.sandbox.usersClaim` 指定工作区 PVC（留空为 emptyDir，Pod 重建后工作区丢失，仅适合试用）。需要 Kubernetes ≥ 1.30（AppArmor 字段）。
-   - 二进制 + systemd：以 root 运行，安装 `ip`、`nft`，配置 `/etc/subuid`、`/etc/subgid`。
-2. **导入基础镜像（不需要 docker，不需要外网）：**
+单 compose 交付没有"启用助理电脑"步骤：`docker compose up -d` 后由启动代码自动完成 cgroup 委派、rootfs 挂载、首次初始化和 `runtime doctor` 自检，然后启动服务。容器默认渲染的配置为：
+
+```yaml
+assistant:
+  enabled: true
+runtime:
+  enabled: true
+  rootfs_dir: /run/zeokeel/rootfs
+  users_dir: /var/lib/zeokeel/users
+  cgroup_root: /sys/fs/cgroup/zeokeel
+  egress:
+    network: auto
+```
+
+检查步骤：
+
+1. **查看启动日志**：`docker compose logs zeokeel`，确认出现"cgroup 委派初始化完成"、"rootfs.img 已只读挂载"；若自检未通过，日志会打印"警告：助理电脑（沙箱）当前环境自检未通过"与 doctor 详情，服务仍继续启动。
+2. **运行自检**：
    ```bash
-   sudo zeokeel runtime rootfs import zeokeel-rootfs-20261215.tar --config /etc/zeokeel/zeokeel.yaml
-   sudo zeokeel runtime rootfs list --config /etc/zeokeel/zeokeel.yaml
+   docker compose exec zeokeel zeokeel runtime doctor
+   docker compose exec zeokeel zeokeel runtime selftest
    ```
-   只有一个镜像且 `runtime.base_image` 为空时自动使用；导入多个时按提示把要用的写入 `runtime.base_image`。rootfs 由发布方用 `deploy/rootfs/build-rootfs.sh` 构建（官方 Debian + Python + Node，来源与校验和锁定；见 `deploy/rootfs/README.md`）。需要额外的系统软件时让发布方用 `ROOTFS_EXTRA_PACKAGES` 构建新的发布物。
-3. **配置**（`/etc/zeokeel/zeokeel.yaml`）：
-   ```yaml
-   runtime:
-     enabled: true
-     uid_range: "100000-165535"
-     egress:
-       network: auto              # 每会话独立网段 + 强制经平台代理；off = 只注入代理变量
-       subnet: 10.200.0.0/16      # 会话网段（IPv4，前缀长度 16–24）
-       port_range: "20000-29999"  # 宿主代理端口池，每个会话占 2 个
-   ```
-4. **自检：** `zeokeel runtime doctor --config /etc/zeokeel/zeokeel.yaml`（compose 用 `docker compose ... run --rm zeokeel runtime doctor --config /etc/zeokeel/zeokeel.yaml`）。全部无 `[ERROR]` 后重启 `zeokeel serve`。
-5. 在 `/admin/runtime` 确认状态为 "可以使用"，再用一个测试账号让助理执行 `python3 --version` 验证。
-6. **上线验收（首次开启前必做）：** 由非作者验收人按 [助理电脑上线验收](sandbox-acceptance.md) 运行 `deploy/acceptance/sandbox-compose.sh`（或 `sandbox-kind.sh`）并在助理对话里执行逃逸负向用例，签字表登记 PASS 后才对试点员工开放（ADR-298）。
+   `runtime doctor` 只做能力探测，要求无 `[ERROR]`（`disk` WARN 表示退回软限制，需记录原因）；`runtime selftest` 会在真实沙箱执行 `python3 --version && node --version`，必须输出 `Python 3.x` 与 `v26.x` 两行（不依赖模型/数据库）。
+3. **管理员界面**：打开 `/admin/runtime` 确认状态为 "可以使用"；首次使用前在 `/admin/ai` 配置模型。
+4. **真实命令验证**：用测试账号让助理执行 `python3 --version && node --version && pwd && df -h /mnt/workspace`，确认返回 Python 3、Node v26.15、`/mnt/workspace` 与配额；详见 [助理电脑上线验收](sandbox-acceptance.md)。
+5. **上线验收**：由非作者验收人按 [助理电脑上线验收](sandbox-acceptance.md) 在目标 compose 环境完成 `runtime selftest`、真实对话命令、隔离检查与重启/升级/备份演练并登记。`runtime selftest` 是真实执行链自检；`runtime doctor` 只做能力探测。
 
-**同一台机器跑多个实例**（例如试用环境与正式环境）：每个实例必须配置互不重叠的 `runtime.egress.subnet` 与 `runtime.egress.port_range`（例如试用 `10.200.0.0/16` + `20000-29999`，正式 `10.201.0.0/16` + `30000-39999`），否则后启动的实例会因 "地址已被占用" 无法为员工创建运行环境。会话网段也不要与公司内网实际使用的网段重叠——助理将无法访问该网段内的内部系统。
+单 compose 是一个实例，不提供多实例或多宿主共享工作区的配置；不要叠加其他编排文件或旧部署方式。
 
 ### 13.3 `zeokeel runtime doctor` 检查项
 
 | 检查 | 含义 | 失败时的处置 |
 |---|---|---|
-| `runtime` / `dev-mode` | 是否已启用；`ZEOKEEL_DEV=1` 开发降级提示 | 生产环境去掉 `ZEOKEEL_DEV` |
-| `config` | 运行时配置合法 | 按提示修改配置 |
-| `userns`、`staging-mounts` 等环境探测 | 内核 user namespace、暂存挂载可用 | 使用 sandbox 镜像与上述容器权限 |
-| `cgroup` | cgroup v2 可委派，资源限额可强制 | 以 root 启动，compose 用 `cgroup: private`，宿主启用 cgroup v2 |
-| `image` | 是否以 root 运行（sandbox 镜像） | 改用 sandbox 镜像 / 叠加文件 / Helm 开关 |
-| `apparmor` | AppArmor 是否拦截挂载 | `apparmor=unconfined`（Helm 已设置 `appArmorProfile: Unconfined`） |
-| `users-traverse` | 工作区目录各级父目录可被沙箱用户进入 | 把父目录权限改为 0755 或 0711 |
-| `base-image`、`base-image-tools` | 已导入基础镜像且包含 bash、python3、node、zeokeel-call | `zeokeel runtime rootfs import` 导入平台发布的 rootfs |
-| `subuid` | `/etc/subuid`、`/etc/subgid` 覆盖 uid 区间 | 加入 `zeokeel:100000:65536` 一类条目，或调整 `runtime.uid_range` |
-| `capabilities` | 容器 capability 齐全 | 按 13.1 的 `cap_add` 补齐 |
-| `egress`、`egress-proxy` | 出网代理配置与本机端口可用 | 修正 `runtime.egress.*` |
-| `egress-network` | 强制出网所需的 `NET_ADMIN` 与 `ip` / `nft` | 补 `NET_ADMIN` 并使用 sandbox 镜像；或设 `network: off`（只注入代理变量，不能保证所有出网都经平台记录） |
-| `disk` | 磁盘配额是硬限制（每人磁盘镜像）还是软限制 | 软限制时按提示安装 e2fsprogs、放行 loop 设备；或接受软限制（显式设 `runtime.disk.mode: measure`） |
-| `egress-subnet` | 会话网段是否已被本机网卡占用、端口池是否被其他程序占用 | 网段冲突：改 `runtime.egress.subnet` 为未被使用的网段；端口冲突：改 `runtime.egress.port_range`；同机多实例为每个实例分配不同的网段与端口池 |
+| `runtime` | 运行时是否启用（镜像默认开启，无功能开关） | 查看启动日志；不支持时由自检自动降级，不能通过环境变量"打开" |
+| `config` | 渲染出的运行时配置合法 | 检查 compose 是否被改动（如删除必需环境变量/挂载） |
+| `userns`、`staging-mounts` 等环境探测 | 内核 user namespace、暂存挂载可用 | 使用支持 Linux amd64 的宿主与 compose 权限 |
+| `cgroup` | cgroup v2 可委派，资源限额可强制 | 确认宿主为 cgroup v2，且容器未被改成非 root/移除 `/sys/fs/cgroup` 挂载；查看启动代码日志（由启动代码完成） |
+| `image` | 容器以 root 运行（compose `user: "0:0"`） | 不要把 `zeokeel` 改成非 root；不要使用其它镜像变体 |
+| `apparmor` | AppArmor 是否拦截挂载 | 确认 compose 的 `apparmor=unconfined` 未被移除 |
+| `users-traverse` | 工作区目录各级父目录可被沙箱用户进入 | 把 `./data/users` 目录权限改为 0755 或 0711，确认目录不是 NFS/tmpfs |
+| `base-image`、`base-image-tools` | rootfs.img 已只读 loop 挂载，且包含 bash、python3、node、`zeokeel-call` | 查看启动日志中 rootfs 挂载告警；确认宿主 loop 模块可用、compose 的 `MKNOD` 与 `device_cgroup_rules` 未被删除；启动代码会在节点缺失时自建 `/dev/loop-control`。不需要手工导入 rootfs |
+| `subuid` | `/etc/subuid`、`/etc/subgid` 覆盖 uid 区间 | 使用发布镜像（内置 `root:100000:65536`）；不要改镜像 |
+| `capabilities` | 容器 capability 齐全 | 恢复 compose 的 `cap_add` |
+| `egress`、`egress-proxy` | 出网代理配置与本机端口可用 | 检查 compose/网络是否被修改；查看日志中的端口占用 |
+| `egress-network` | 强制出网所需的 `NET_ADMIN` 与 `ip` / `nft` | 恢复 compose 的 `NET_ADMIN` 与镜像（已含 ip/nft）；不要移除 |
+| `disk` | 磁盘配额是硬限制（每人磁盘镜像）还是软限制 | 硬限制要求宿主 loop 模块可用、容器可访问 loop 设备（compose `MKNOD` + `b 7:*`/`c 10:237` 规则）；软限制时记录原因，数据不会丢失 |
 
 ### 13.4 日常运维
 
@@ -360,8 +363,8 @@
 - 出网：助理电脑访问外部地址完全开放但一律经平台代理并按主机记录（保留 180 天）；访问本机、云元数据、平台数据库与其他员工的运行环境一律拒绝。
 - 资源：员工在助理电脑里看到的 CPU 核数、内存与磁盘大小就是分配给他的配额（`nproc`、`free`、`df`），编译、`npm install` 等会按配额决定并发，不会因为看到整台服务器而被内存上限杀掉。
 - 磁盘镜像：从软限制切换到硬限制后，员工已有的工作区会在下次使用时自动迁入镜像；迁移失败（例如原数据已超过上限）时保持原样继续按软限制使用，执行结果中会提示原因，数据不会丢失。调大上限立即生效；调小只在员工没有命令执行且用量允许时生效。
-- 备份：工作区与磁盘镜像（`users_dir/.disks/`）属于员工数据。image 模式下镜像在线复制可能不一致，按 [备份与恢复演练](restore.md) 第 3 节在低峰期停服后备份，或使用文件系统快照。
-- 回退：把 `runtime.enabled` 改回 `false` 并重启即可；工作区数据保留。
+- 备份：工作区与磁盘镜像（`./data/users/.disks/`）属于员工数据。按 [备份与恢复演练](restore.md) 在 `docker compose down` 后复制整个 `./data`；不要在线复制正在使用的 `pgdata` 或 `.disks` 镜像。rootfs 由镜像提供，不需要备份。
+- 回退：单 compose 没有功能开关；沙箱不可用时由启动自检自动降级并打印原因。需要回退版本时，先备份 `./data`，再使用对应版本的 compose 与镜像；员工工作区保留。若只需暂停某员工的助理，使用 `/admin/assistant` 的暂停名单。
 
 ## 14. 浏览器插件
 

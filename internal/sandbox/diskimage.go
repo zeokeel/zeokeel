@@ -289,6 +289,9 @@ func (d *diskManager) busy(userID string) bool {
 
 // probe 探测本机能否使用磁盘镜像：loop-control、e2fsprogs、试验镜像挂载/卸载。
 func (d *diskManager) probe(ctx context.Context) error {
+	if err := ensureLoopControlNode(); err != nil {
+		return err
+	}
 	f, err := os.OpenFile("/dev/loop-control", os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("无法打开 /dev/loop-control（容器需放行 loop 设备）: %w", err)
@@ -396,6 +399,9 @@ func attachAndMount(img, target string) error {
 		return fmt.Errorf("打开磁盘镜像失败: %w", err)
 	}
 	defer imgF.Close()
+	if err := ensureLoopControlNode(); err != nil {
+		return err
+	}
 	var lastErr error
 	for attempt := 0; attempt < 8; attempt++ {
 		ctl, err := os.OpenFile("/dev/loop-control", os.O_RDWR, 0)

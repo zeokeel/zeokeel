@@ -14,8 +14,8 @@
      - **平台库迁移**：本版 `migrations/platform` 的编号范围（例如 `0061` 到 `0062`）；`zeokeel upgrade`（compose 一键部署在每次启动时自动执行）会做什么；
      - **配置/部署变化**：新增/更名的配置项、镜像标签、部署产物、已废弃项；
      - 从上一个版本升级的步骤与回滚限制（同大版本内允许旧二进制连新库；跨大版本不支持）。
-  4. **已知问题与限制**：未完成/需验收/实验性功能（例如沙箱在 Kubernetes 上的路径）。
-  5. **发布资产与校验**：镜像/二进制/离线包、`SHA256SUMS`、SBOM、`THIRD_PARTY_NOTICES` 的说明（release.yml 会把本文件内容并入 Release 正文，并附上 `SHA256SUMS`）。
+  4. **已知问题与限制**：未完成/需验收/实验性功能与宿主前提（单 compose、loop/cgroup、镜像仓库可达性等）。
+  5. **发布资产**：Release 只附一个 `docker-compose.yaml`（ADR-454）；镜像从 GHCR 与 Docker Hub 拉取，不附离线包、镜像 tar、二进制、SBOM 或 `SHA256SUMS`；release.yml 会把本文件内容并入 Release 正文。
 - 语言：中文为主（可附英文摘要）。技术细节引用规格章节或 ADR 编号。
 
 ## 模板
@@ -38,5 +38,6 @@
 - …
 
 ## 发布资产
-- …
+- Release 附件：`docker-compose.yaml`（唯一）
+- 镜像：`ghcr.io/zeokeel/zeokeel:vX.Y.Z`、`postgres:19.0`、`caddy:2.11.9-alpine`（从镜像仓库拉取，不随 Release 附件分发）
 ```

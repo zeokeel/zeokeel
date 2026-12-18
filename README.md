@@ -4,7 +4,7 @@
 
 员工只需要懂业务：像跟同事交代工作一样说出想要的系统，表单、审批、报表、权限、数据结构由内置 AI 搭好，逐项确认即可。应用贴合企业现有的流程，而不是让企业去适应一套现成软件。
 
-**ZeoKeel** 是一个**企业内部署、MIT 协议开源**的业务应用平台（二进制 `zeokeel`）。用一份声明式 DSL 定义业务应用（如 CRM、OA），平台负责建库建表、业务规则、权限、界面，并把每个功能同时以 HTTP 接口和 MCP 工具暴露，让 Claude、Cursor 等 Agent 能像人一样使用业务系统。
+**ZeoKeel** 是一个**企业内部署、MIT 协议开源**的业务应用平台，以单一 `docker-compose.yaml` + 三个容器镜像交付。用一份声明式 DSL 定义业务应用（如 CRM、OA），平台负责建库建表、业务规则、权限、界面，并把每个功能同时以 HTTP 接口和 MCP 工具暴露，让 Claude、Cursor 等 Agent 能像人一样使用业务系统。
 
 品牌（名称、logo/图标、界面品牌文案、发件人/TOTP 显示名）集中在 [`brands/`](brands/README.md)：每个品牌一个目录（官方品牌 `brands/official/`，目录内只保留 `brand.json`、`logo.svg`、`logo-dark.svg`），所有派生产物在 CMake 配置/编译期生成、不入库；OEM / 白标只需切换品牌目录并重新构建，开发与自定义方式见 [brands/README.md](brands/README.md)。
 
@@ -47,48 +47,25 @@
                 PostgreSQL 19（platform + 每个应用的 app_<key>* schema）     附件：本地磁盘 / S3
 ```
 
-技术栈：Go 1.27、PostgreSQL 19、React + antd 6（前端内嵌在二进制中）。详见 [`docs/spec/02-tech-baseline.md`](docs/spec/02-tech-baseline.md)。
+技术栈：Go 1.27、PostgreSQL 19、React + antd 6（前端内嵌在本体程序中）。容器交付为 `caddy` → `zeokeel` → `postgres` 三个服务；沙箱（助理电脑）在 `zeokeel` 容器内执行，`rootfs.img` 内置在本体镜像中、启动时只读 loop 挂载。详见 [`docs/spec/02-tech-baseline.md`](docs/spec/02-tech-baseline.md) 与 [`docs/spec/03-architecture.md`](docs/spec/03-architecture.md)。
 
 ## 快速开始
 
-以下是单机安装的最短路径，完整步骤与说明见 [安装与部署](docs/user/install.md)。
+唯一部署方式：**下载 Release 里的 `docker-compose.yaml`，`docker compose up -d`**。完整步骤见 [安装与部署](docs/user/install.md)。
 
-1. **准备 PostgreSQL 19**（超级用户执行）：
+```bash
+mkdir zeokeel && cd zeokeel
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.0/docker-compose.yaml
+docker compose up -d
+```
 
-   ```sql
-   SET password_encryption = 'scram-sha-256';
-   CREATE ROLE zeokeel_admin LOGIN CREATEROLE BYPASSRLS PASSWORD '<密码>';
-   CREATE DATABASE zeokeel OWNER zeokeel_admin;
-   GRANT pg_read_all_stats TO zeokeel_admin WITH ADMIN OPTION;
-   ```
-
-2. **生成主密钥并编写配置**（参考 [`deploy/config/zeokeel.example.yaml`](deploy/config/zeokeel.example.yaml)）：
-
-   ```bash
-   openssl rand -base64 32 > /run/secrets/kek
-   ```
-
-3. **初始化**（`--api-group` 必填，初始化后不可修改）：
-
-   ```bash
-   zeokeel init --config /etc/zeokeel/zeokeel.yaml --api-group paas.example.com \
-     --admin-url 'postgres://zeokeel_admin@db:5432/zeokeel?sslmode=verify-full' \
-     --migrator-password-file /run/secrets/migrator_pw \
-     --runtime-password-file /run/secrets/runtime_pw
-   ```
-
-4. **诊断并启动：**
-
-   ```bash
-   zeokeel doctor --config /etc/zeokeel/zeokeel.yaml
-   zeokeel serve  --config /etc/zeokeel/zeokeel.yaml
-   ```
-
-5. 用首个平台管理员登录 `server.public_url`，在 "平台管理 → 应用" 中从 `crm` 或 `oa` 模板新建应用。
-
-6. **让 Agent 接入**：在 MCP 客户端中添加远程服务器 `https://<host>/mcp/apps/<应用 key>`，按提示完成 OAuth 授权（见 [接入 MCP 客户端](docs/user/ai/mcp-clients.md)）。
-
-也可以使用 `docker compose`（[`deploy/compose/`](deploy/compose/)）、systemd（[`deploy/systemd/`](deploy/systemd/)）或 Helm chart（[`deploy/helm/`](deploy/helm/)）部署。
+- 需要 Linux amd64、Docker Compose v2、cgroup v2、user namespace、宿主 loop 模块/设备访问权限（启动代码会在 `/dev/loop-control` 缺失时自建节点；loop 不可用时平台仍可启动但沙箱自动降级），以及可访问 GHCR 与 Docker Hub（或内网镜像）；不支持 macOS / Windows Docker Desktop 运行沙箱。
+- compose 固定三个镜像：`ghcr.io/zeokeel/zeokeel:v1.0.0`（本体 + 内置 rootfs.img；GHCR 包需为 Public，组织管理员可在 Packages → zeokeel → Settings 设置，或用户先 `docker login ghcr.io`）、`postgres:19.0`、`caddy:2.11.9-alpine`。Release 只发布 compose 文件，不发布其他交付物；完全离线环境需自行同步三个镜像。
+- 首次启动自动生成密钥、初始化数据库、渲染配置；管理员 `admin`，初始密码在首次启动日志和 `./data/secrets/platform_admin_password`。默认访问 `http://localhost`；正式环境只改 compose 内 `x-site-url` 一行（Caddy 自动 HTTPS）。
+- 首次使用前在 "平台管理 → AI 模型" 配置模型。助理电脑（沙箱）默认启用：启动代码自动完成 cgroup 委派，并把镜像内 `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>` 作为沙箱 lowerdir；不落宿主机、不解压 rootfs 碎文件。宿主不支持时自动降级并打印原因。可用 `docker compose exec zeokeel zeokeel runtime doctor`（能力探测）与 `docker compose exec zeokeel zeokeel runtime selftest`（真实沙箱执行 python3/node）自检。
+- 升级：`docker compose pull && docker compose up -d`（自动执行 `zeokeel upgrade`，并挂载新镜像里的 rootfs.img）。备份：`docker compose down` 后复制 `./data`，KEK 必须离线另存；重置：`docker compose down && rm -rf ./data`。
+- 用首个平台管理员登录后，在 "平台管理 → 应用" 中从 `crm` 或 `oa` 模板新建应用。
+- 让 Agent 接入：在 MCP 客户端中添加远程服务器 `https://<host>/mcp/apps/<应用 key>`，按提示完成 OAuth 授权（见 [接入 MCP 客户端](docs/user/ai/mcp-clients.md)）。
 
 ## 文档
 

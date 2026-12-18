@@ -196,7 +196,7 @@
 
 ### 5.1 连接器包与分发
 
-- 发行物新增 `zeokeel-connectors-<日期>.tar`，与沙箱镜像同样离线导入：`zeokeel connector import <tar>`，落到 `connectors.dir/<名称>/<版本>/`；`zeokeel connector list` 查看；`zeokeel runtime doctor` 增加"连接器"检查项。
+- 发行物新增 `zeokeel-connectors-<日期>.tar`，作为独立连接器包分发（不随 Release 的单一 compose 附件发布）：`zeokeel connector import <tar>` 导入，落到 `connectors.dir/<名称>/<版本>/`；`zeokeel connector list` 查看；`zeokeel runtime doctor` 增加"连接器"检查项。
 - 包内每个连接器一个目录：
 
   ```
@@ -213,8 +213,8 @@
     LICENSE / NOTICE    第三方许可证原文
   ```
 
-- 企业微信 CLI 是 npm 包：构建连接器包时把包和依赖一起打入，沙箱镜像已有 Node。
-- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。升级连接器不需要重建沙箱镜像。
+- 企业微信 CLI 是 npm 包：构建连接器包时把包和依赖一起打入，rootfs.img 已有 Node。
+- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。升级连接器不需要重建 rootfs.img 或本体镜像。
 - 构建脚本 `deploy/connectors/build-connectors.sh`：按固定版本和校验值下载官方发布物，构建时校验，缺一项即失败（与 rootfs 构建同一做法）。
 - 第三方程序在规格第 2 章登记（名称、版本、许可证、来源）。
 
@@ -224,12 +224,12 @@
 
 ```
 <connectors.dir>/
-  <名称>/<版本>/            解压后的连接器目录（属主 root、目录 0755、文件去组/他人写，与 rootfs 导入同一归一规则）
+  <名称>/<版本>/            解压后的连接器目录（属主 root、目录 0755、文件去组/他人写，与 rootfs 构建的归一规则一致）
   <名称>/current            当前版本号（一行文本）；导入新版本即切换，旧版本目录保留，可手工删除
   .imports/<名称>@<版本>.json  导入记录：来源文件名、发布物 sha256、导入时间
 ```
 
-**发布物**：`zeokeel-connectors-<日期>.tar`（或 .tar.gz），根下每个连接器一个目录（见上）。`zeokeel connector import <tar>` 离线导入：在 `.import-*` 临时目录内安全解压（拒绝 `..`、经符号链接写出、设备文件），逐个校验 `connector.yaml`，**任一连接器不合法则整包拒绝、不改动现有目录**；已存在的 `<名称>/<版本>` 不重复解压（提示"已导入过"）。`zeokeel connector list` 列出每个连接器的全部版本、当前版本与问题。导入不需要连数据库：平台库 `connector_package` 是磁盘的缓存，管理端打开连接器目录页时按磁盘同步。`zeokeel runtime doctor` 增加"连接器"检查：目录可读、每个当前版本的 `connector.yaml` 合法、本机架构的程序存在且可执行。
+**发布物**：`zeokeel-connectors-<日期>.tar`（或 .tar.gz），根下每个连接器一个目录（见上）。`zeokeel connector import <tar>` 导入：在 `.import-*` 临时目录内安全解压（拒绝 `..`、经符号链接写出、设备文件），逐个校验 `connector.yaml`，**任一连接器不合法则整包拒绝、不改动现有目录**；已存在的 `<名称>/<版本>` 不重复解压（提示"已导入过"）。`zeokeel connector list` 列出每个连接器的全部版本、当前版本与问题。导入不需要连数据库：平台库 `connector_package` 是磁盘的缓存，管理端打开连接器目录页时按磁盘同步。`zeokeel runtime doctor` 增加"连接器"检查：目录可读、每个当前版本的 `connector.yaml` 合法、本机架构的程序存在且可执行。
 
 **connector.yaml**（未列出的字段报错，便于发现拼写错误）：
 

@@ -54,7 +54,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **Agent 平台新增（第 20 章）：**
 
-16. **沙箱生命周期：** 开启 `runtime.enabled` 且 `doctor` 通过 → 用户发起任务，`user_runtime` 出现 `state = running` 的行 → 执行 `bash -c "echo hi; sleep 1"` 返回 stdout → 任务结束 → `sessions/<runtime_id>/` 目录被删除、`users/<uid>/workspace/` 仍在 → 再发起一个新任务，得到**新的** `runtime_id` 且 `workspace` 里上次的文件可见。
+16. **沙箱生命周期：** 沙箱可用（默认启用；`runtime doctor`/`runtime selftest` 通过）→ 用户发起任务，`user_runtime` 出现 `state = running` 的行 → 执行 `bash -c "echo hi; sleep 1"` 返回 stdout → 任务结束 → `sessions/<runtime_id>/` 目录被删除、`users/<uid>/workspace/` 仍在 → 再发起一个新任务，得到**新的** `runtime_id` 且 `workspace` 里上次的文件可见。
 17. **沙箱隔离负向用例**（第 16.7 节测试要求）：在沙箱内尝试二次 overlay、`ptrace` 兄弟进程、写 `/sys/fs/cgroup/release_agent`、访问 `/proc/1/root`——**全部必须失败**；尝试直连数据库端口必须失败（只有 `zeokeel-call` 通道可用）。
 18. **出网与流量记录：** 沙箱内 `curl https://example.com` 成功（不设白名单）→ `platform.sandbox_egress` 出现该主机的 `bytes_out` / `bytes_in` 均 > 0 的行；用原始 TCP socket（不读 `HTTP_PROXY`）连同一地址**仍成功**且仍被计数；任务终态后立即查询能看到完整的最后一段流量（强制 flush）。
 19. **计费预扣与硬停：** 部门预算设为极小值 → 发起任务，模型调用返回 `budget_exceeded`，任务转 `failed`；确认 `usage_record` 有预扣行且 `settled` 正确、`billing_account.used` 未被写成负数；并发两个任务同时预扣，总额不超 `budget`。
@@ -67,13 +67,13 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 > **17.3 的编号说明**：原文第 20 章曾引用「e2e 路径 25–32」，但本节到 15 为止。现已补 16–25 共 10 条，覆盖沙箱、出网、计费、状态机、多 Agent、授权、Skill、界面、视觉回归。第 20 章如再引用，按本节实际编号。
 >
-> **沙箱 e2e 的运行环境**：e2e 16–24 需要 Linux runner 且 `zeokeel runtime doctor` 通过（user namespace、cgroup v2、idmapped mount、以及第 16.7 节要求的 capability）。CI 用独立的 `sandbox-e2e` job；在 `zeokeel runtime doctor` 失败的 runner 上这些用例以显式 `test.skip` 并打印原因，**不得静默通过**。e2e 25（视觉回归）在普通 runner 运行。macOS 开发机（无 userns）只能跑其余用例。
+> **沙箱 e2e 的运行环境**：e2e 16–24 需要 Linux runner 且 `zeokeel runtime doctor` 通过（user namespace、cgroup v2、loop 设备、以及第 16.7 节要求的 capability）。CI 在具备条件的 Linux runner 上运行真实沙箱集成（`test-sandbox-root` / 发布镜像 smoke）；在 `zeokeel runtime doctor` 失败的 runner 上这些用例以显式 `test.skip` 并打印原因，**不得静默通过**；单 compose 的部署验收按 `docs/user/sandbox-acceptance.md` 执行。e2e 25（视觉回归）在普通 runner 运行。macOS 开发机（无 userns）只能跑其余用例。
 
 ## 17.4 CI 流水线
 
 **统一构建入口（ADR-449）**：本地与 CI 的前后端编译、品牌生成、测试与发布包都经 `CMakeLists.txt`（`cmake -S . -B build` + `cmake --build build`）驱动；Go 测试在 CMake 配置阶段按包测试规模分成 `ZEOKEEL_TEST_SHARDS`（默认 4）片，`cmake --build build -j --target test` 会并行跑 Go 分片、前端 vitest 与扩展测试；CI 全量时把测试包分成 8 个 Go 分片矩阵（排除 `test/e2e`），`test/e2e` 用 4 个内部 shard 独立 job 并发；Playwright mock 用 4 个 `--shard` 矩阵 job、real 单独 job，mock/real 复用 `build` job 上传的二进制与前端产物。前端与后端编译在 `zeokeel` 目标中并行（`go-compile` 与 `web-build` 并行，最终链接等待 web 产物），风格检查、类型检查、扩展测试/打包在 `check-web` 中并行，Go 的 lint/speccheck/staticcheck 在 `check-go` 中并行。
 
-**分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、核心 PG 集成白名单 `test-core`、前端逻辑单测 `test-web-pr`、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、完整前端 vitest（页面/样式/性能）、Playwright 浏览器端到端、amd64 二进制、镜像、SBOM 在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布（`release.yml` + `ci.yml` 的 `full: true`）运行完整检查，并负责构建、可复现校验与镜像推送；发布流水线中镜像与 build/reproducible 并行，publish 等三者全部成功。
+**分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、核心 PG 集成白名单 `test-core`、前端逻辑单测 `test-web-pr`、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、完整前端 vitest（页面/样式/性能）、Playwright 浏览器端到端、amd64 本体镜像（含 rootfs.img）在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布（`release.yml` + `ci.yml` 的 `full: true`）运行完整检查，构建可复现的 `rootfs.img` 与本体镜像、推送 GHCR，并生成/发布唯一 `docker-compose.yaml`（ADR-454）；不再构建/保存 postgres、caddy 镜像或离线综合包。
 
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
@@ -82,14 +82,14 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 | 测试（每次推送） | Go 单元 `test-short`、核心 PG 集成 `test-core`（迁移/RLS/写入/工作流/契约/初始化升级）、前端逻辑单测 `test-web-pr` | 阻止合并 |
 | 测试（夜间/手动/发布前） | 完整 Go 集成、契约、一致性、`test/e2e`、完整前端 vitest（页面/样式/性能断言） | 生成报告，回退时提缺陷；发布前阻止发布 |
 | 端到端（夜间/手动/发布前） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷；发布前阻止发布 |
-| 沙箱端到端 | 独立 `sandbox-e2e` job：Linux + userns/cgroup v2，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
-| 构建（每次推送） | 单架构二进制（内嵌前端）；amd64 二进制、容器镜像、SBOM（SPDX）仅在夜间/手动与发布时构建 | 阻止合并 / 阻止发布 |
+| 沙箱端到端 | 独立沙箱 job：Linux + userns/cgroup v2 + loop，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
+| 构建（每次推送） | 单架构二进制（内嵌前端）；amd64 本体镜像（含 `rootfs.img`）与发布用 compose 仅在夜间/手动与发布时构建/推送；postgres/caddy 使用官方镜像 | 阻止合并 / 阻止发布 |
 | 夜间 | 完整 Go 测试、Playwright、amd64 产物、性能、混沌、模糊测试（每个目标 10 分钟）、AI 助手评测集（离线检查始终运行；配置 `ZEOKEEL_EVAL_URL` + `ZEOKEEL_EVAL_PASSWORD` 时经 `test/assistant-eval/run.sh` 跑在线评测） | 生成报告，回退时提缺陷 |
 
 ## 17.5 发布
 
 - 版本号：`vMAJOR.MINOR.PATCH`；`main` 分支打标签发布。
-- 每个发布包含：离线综合包（含二进制与离线镜像 tar；v1.0.0 起只发布 linux/amd64，ADR-453；Release 不再单独发布二进制包/镜像包）、GHCR 容器镜像（linux/amd64）、校验和、SBOM、`THIRD_PARTY_NOTICES`、变更日志、升级说明（含 DSL 兼容性和平台库迁移说明）。
+- Release **只发布一个 `docker-compose.yaml`**（ADR-454）；镜像从仓库拉取：`ghcr.io/zeokeel/zeokeel:v1.0.0`（linux/amd64，公开，含内置 `/app/rootfs.img`）、`postgres:19.0`、`caddy:2.11.9-alpine`（官方镜像）。不再发布离线综合包、二进制包、镜像 tar、systemd/Helm 交付物、`SHA256SUMS` 或 SBOM 附件；版本号、镜像 tag 与 compose 中的固定版本一致；变更日志/升级说明写入 Release 正文（本文件 `docs/releases/<tag>.md`）。
 - 可复现构建：`-trimpath`、固定 `SOURCE_DATE_EPOCH`、`-buildvcs=true`。
 - 内嵌前端完整（ADR-045、ADR-449）：`cmake --build build --target web-build` 一起构建桌面端与移动端（`dist/m`）并检查两端的 `index.html`；`zeokeel`、`dist` 等目标等待 web 产物（桌面端已构建而移动端缺失，或反之，即失败）；镜像（`deploy/Dockerfile`）构建两端并做同样的检查；`go test ./internal/web` 的 `TestEmbeddedBuildComplete` 对内嵌产物做同样的检查。
 

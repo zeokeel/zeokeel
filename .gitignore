@@ -37,6 +37,8 @@ web/packages/brand/src/brand.gen.json
 # 运行时与本地环境
 *.log
 tmp/
+rootfs-img/
+deploy/rootfs/*.img
 scratchpad/
 
 # 编辑器与操作系统
@@ -70,3 +72,5 @@ deploy/compose/secrets/
 aieval-out/
 /reports/
 reports/
+
+deploy/compose/data/

@@ -2,6 +2,8 @@
 
 格式：背景 → 决策 → 后果。状态：已接受 / 部分采纳 / 不采纳 / 推迟（写明批次）/ 待定（ADR-250 起统一此写法）。
 
+> **当前交付以 ADR-454、ADR-455（2026-12-18）为准：** 单 compose 三镜像、Release 只发 compose、rootfs.img 内置本体镜像、cgroup 初始化进启动代码、全部功能默认开启。此前 ADR 中出现的 distroless 主镜像、rootfs.tar/import、sandbox overlay、Helm/Kubernetes/systemd 交付、compose 备份 sidecar、`runtime.enabled` 等开关，均为历史决策/实施记录，已被取代或删除；不要再作为当前部署说明引用。
+
 ## ADR-001 单进程、只依赖 PostgreSQL（已接受）
 
 - **背景：** 企业私有化部署，运维能力参差不齐；每增加一个中间件都增加安装、升级、备份、高可用的负担。
@@ -1451,7 +1453,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **决策：** ①**域级授权**：首次对某个 origin 执行时单独确认，之后该域在本会话内免确认，断开即全部失效（禁止只做会话级一次授权）。②**非幂等请求逐次确认**：POST/PUT/PATCH/DELETE 与携带凭据的跨域 `fetch` 一律逐次确认；会话内免确认只覆盖读（GET）与脚本求值。③**审计进哈希链**：`{action, url, script 全文 + SHA-256, result, userId, taskId, at}` 写 `platform.audit`，保留 **365 天**，沿用 10.8 哈希链；**禁止**只写自有日志、只保留 90 天、或截断脚本。④边界：银行/支付/政府类站点默认黑名单，`chrome://` / 扩展页 / DevTools 禁止，`file://` 默认禁止，单次 30 秒超时，同 tab 同时只允许一个动作。
 - **后果：** 影响章节 16.2、16.8、20.6.5。**已知不可消除的风险**已写入 16.8：扩展读 cookie 时目标站点看到的请求与本人操作无异，只能靠逐次确认与域级授权兜底，**不能声称已消除**。审计体量为脚本全文，需按月分区。回归用例：e2e 24 与 16.8 的边界用例。
 
-## ADR-164 交付形态：一个镜像 + 沙箱为可插拔后端，不引入 firecracker（已接受，2026-12-14）
+## ADR-164 交付形态：一个镜像 + 沙箱为可插拔后端，不引入 firecracker（已接受，2026-12-14；镜像/rootfs 交付细节已被 ADR-454/455 取代）
 
 - **背景：** 交付形态是「一个 docker 镜像」（ADR-001）。原草案写「一个镜像 + 可插拔运行时后端（local/docker/firecracker）」，但 firecracker 需要 `/dev/kvm`，已在 ADR-149 的候选评估中被否决——前后矛盾。
 - **决策：** 交付形态保持**一个镜像**：主进程跑 `distroless static-debian13:nonroot`，沙箱根文件系统作为 `/app/rootfs.tar` 随镜像分发（约 120MB，Debian slim + bash/python3/node），`/var/lib/zeokeel/users` 挂为可写卷而根文件系统仍 `read_only: true`。沙箱**只做自研 namespace 一种后端**（ADR-149），不提供 firecracker / gVisor / docker 等可插拔后端。未启用 `runtime.enabled` 时无任何宿主要求，与现状部署形态完全一致。
@@ -1588,7 +1590,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **背景：** 用户决策 5：沙箱没有直连网卡，出站经 unix socket 挂入的平台代理；第 20.2.6 节采用 veth + nftables 透明重定向。rootfs 含 GPL 软件，第 2.5 节禁止 GPL 依赖。
 - **决策：** 默认 `network: none`：沙箱只有 `lo`，init 在 `127.0.0.1:3128` 转发到 unix socket 代理（不需要 `NET_ADMIN` 与 nft）；`veth` 保留为可选透明模式。目标不设白名单（ADR-152），但代理强制拒绝回环、runner 本机地址、链路本地与元数据、平台数据库地址。rootfs 作为与平台二进制分离的制品聚合分发，附 Debian 源码获取方式，在第 2.5 节增加此例外。
 - **后果：** 不读代理变量的程序与非 HTTP 协议默认无法出网（SOCKS5 待定 Q8）；`sandbox_egress.task_id` 改为可空。
-- **定稿（2026-12-15，ADR-250）：** 部分采纳。不采纳 "默认无网卡 + unix socket 代理"：维持第 20.2.6 节 veth + nftables 透明重定向（`runtime.egress.network=auto`，无权限时回退环回代理并告警），拦截规则见 ADR-187；网段与端口池可配置见 ADR-249。采纳 rootfs 作为独立制品：无 docker 构建、`zeokeel runtime rootfs import` 离线导入（ADR-225）。`sandbox_egress.task_id` 保持 NOT NULL；SOCKS5（原 Q8）推迟到第五轮按需。
+- **定稿（2026-12-15，ADR-250）：** 部分采纳。不采纳 "默认无网卡 + unix socket 代理"：维持第 20.2.6 节 veth + nftables 透明重定向（`runtime.egress.network=auto`，无权限时回退环回代理并告警），拦截规则见 ADR-187；网段与端口池可配置见 ADR-249。采纳 rootfs 作为独立制品（历史设计，已被 ADR-455 的 rootfs.img 内置本体镜像取代）：无 docker 构建、离线导入（ADR-225）。`sandbox_egress.task_id` 保持 NOT NULL；SOCKS5（原 Q8）推迟到第五轮按需。
 
 ## ADR-179 浏览器连接器：结构化 browser.* 动作为主、Chrome + Edge、设备配对、专用标签组（部分采纳：设备配对已实现；维持任意 JS 为主，2026-12-15 定稿）
 
@@ -1654,7 +1656,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **后果：** 测量有最长约 10s 的窗口，期间可短暂超出上限；workspace 跨会话共享，上限按会话可写层与 workspace 合计。
 - **修订（ADR-269，2026-12-15）：** 本机制保留为 `runtime.disk.mode=measure`（软限制）；默认 `auto` 在宿主支持 loop 设备与 e2fsprogs 时改用每用户 ext4 镜像硬限制。
 
-## ADR-189 serve 内定时维护、同运行时执行串行、沙箱交付变体（已接受，2026-12-15）
+## ADR-189 serve 内定时维护、同运行时执行串行、沙箱交付变体（已接受，2026-12-15；沙箱交付变体部分已被 ADR-454/455 取代）
 
 - **背景：** TTL 回收、GC 只能手动触发，崩溃遗留执行目录/cgroup 无人清理；同会话并发任务互拆 veth 并串账；默认镜像 nonroot 无法启用沙箱且无对应编排。
 - **决策：** `zeokeel serve` 启动时与每 5 分钟执行 `RuntimeMaintenance`（到期回收、GC、遗留清理、占用刷新，`internal/run` 托管）；`ExecRuntime` 对同一运行时加进程内可取消锁，网络/桥/计费会话在锁内建立与拆除。交付：Dockerfile 增加非默认的 `sandbox` 阶段，compose 叠加文件与 Helm `runtime.sandbox.enabled`（默认关），doctor 增加 `image`/`apparmor`/`users-traverse` 项。
@@ -1900,10 +1902,10 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **决策：** ① 同一任务连续的步骤合并为一行摘要（进行中 "正在〈步骤〉 · 第 N 步" / "已完成 N 步" / "N 步，其中 M 步未成功"），默认折叠、可展开；步骤给出的应用去处在摘要下直接列出（去重）；需要员工处理的条目不并入。② `buildAgentSystemPrompt` 增加一条：给用户的文字一律用业务名称（显示名、选项显示名），不出现对象 / 字段键、选项值、记录 ID、能力 ID（有单元测试）。③ 移动端底部标签 "助理" 可用时排第一；`/m/assistant` 加问候、输入入口与 "可以让我做"（带入 `/m/assistant/new?q=`）。
 - **后果：** 修订第 21.3.4.1、21.3.7 节；后端只改系统提示文字，`contract` 不变，无新依赖。
 
-## ADR-225 沙箱 rootfs 改为无 docker 构建的平台发布物，客户 `zeokeel runtime rootfs import` 离线导入（已接受，2026-12-15）
+## ADR-225 沙箱 rootfs 改为无 docker 构建的平台发布物，客户离线导入（已接受，2026-12-15；rootfs 发布与导入方式已被 ADR-455 取代）
 
 - **背景：** 用户隔离运行时是自研的（纯 Go namespace / cgroup v2 / overlay，20.2.1），但 `deploy/rootfs/build-rootfs.sh` 默认用 `docker build` + `docker export` 生成 rootfs，规格 20.9.1 / 15.3.3 也写成"镜像内 `/app/rootfs.tar`"，让人误以为运行时依赖 docker；客户机拿到 tar 后还要手工 `sha256sum` + `mkdir` + `tar -x` + 调权限，容易把 rootfs 解成非 root 属主或带 setuid / 组写位，违反 `internal/sandbox/README.md` 的 lower 属主约束。
-- **决策：** ① rootfs 是平台**发布物**（`zeokeel-rootfs-<YYYYMMDD>.tar` + `.sha256`），与主程序同版本发布，不要求打进容器镜像。② `build-rootfs.sh` 只保留无 docker 的 `bootstrap` 方法：下载 debuerreotype 发布的官方 Debian trixie slim rootfs 与 nodejs.org 官方 Node 26.15.0，来源 URL 与 sha256 锁定在 `deploy/rootfs/sources.lock`（校验不过即失败）；chroot 内 apt 安装常用工具（列表在脚本中，`ROOTFS_EXTRA_PACKAGES` 追加）；放入静态 `zeokeel-call`；清缓存、卸载挂载、归一属主权限；固定 mtime + 按名排序打包。**docker 与 debootstrap 方法删除**：保留只会让两条路径长期分叉（docker 方法的 Node 来自镜像、debootstrap 方法的 Node 来自 Debian 仓库，版本都与项目不一致），而 bootstrap 只依赖构建机的 curl/tar/xz/chroot/go。③ 新增 `zeokeel runtime rootfs import <tar>`：算 sha256 → 用 `os.Root` 安全解压到临时目录（拒绝路径穿越、跳过设备/FIFO，属主归一 root，去 setuid/setgid 与组/他人写，保证他人可读、目录与可执行文件他人可执行）→ 原子改名为 `<rootfs_dir>/<sha256>/`；导入记录写 `<rootfs_dir>/.imports/<sha256>.json`（不在镜像目录内，沙箱不可见）；重复导入提示已存在。输出说明是否已生效：`runtime.base_image` 为空且只有一个镜像 → 自动生效；否则给出要写入的 `runtime.base_image`。`zeokeel runtime rootfs list` 业务化列出镜像；`doctor` 的 `base-image` 检查同时报告镜像内容与缺失的必需工具（bash / python3 / node / zeokeel-call）。CLI 不改写配置文件（配置可能来自只读挂载或环境变量）。
+- **决策：** ① rootfs 是平台**发布物**（`zeokeel-rootfs-<YYYYMMDD>.tar` + `.sha256`），与主程序同版本发布，不要求打进容器镜像。② `build-rootfs.sh` 只保留无 docker 的 `bootstrap` 方法：下载 debuerreotype 发布的官方 Debian trixie slim rootfs 与 nodejs.org 官方 Node 26.15.0，来源 URL 与 sha256 锁定在 `deploy/rootfs/sources.lock`（校验不过即失败）；chroot 内 apt 安装常用工具（列表在脚本中，`ROOTFS_EXTRA_PACKAGES` 追加）；放入静态 `zeokeel-call`；清缓存、卸载挂载、归一属主权限；固定 mtime + 按名排序打包。**docker 与 debootstrap 方法删除**：保留只会让两条路径长期分叉（docker 方法的 Node 来自镜像、debootstrap 方法的 Node 来自 Debian 仓库，版本都与项目不一致），而 bootstrap 只依赖构建机的 curl/tar/xz/chroot/go。③ 新增 rootfs 导入 CLI 命令：算 sha256 → 用 `os.Root` 安全解压到临时目录（拒绝路径穿越、跳过设备/FIFO，属主归一 root，去 setuid/setgid 与组/他人写，保证他人可读、目录与可执行文件他人可执行）→ 原子改名为 `<rootfs_dir>/<sha256>/`；导入记录写 `<rootfs_dir>/.imports/<sha256>.json`（不在镜像目录内，沙箱不可见）；重复导入提示已存在。输出说明是否已生效：`runtime.base_image` 为空且只有一个镜像 → 自动生效；否则给出要写入的 `runtime.base_image`。rootfs 列表 CLI 业务化列出镜像；`doctor` 的 `base-image` 检查同时报告镜像内容与缺失的必需工具（bash / python3 / node / zeokeel-call）。CLI 不改写配置文件（配置可能来自只读挂载或环境变量）。
 - **后果：** 修订 20.2.1、20.9.1、15.2 命令表、15.3.3 前置与交付表、第 2 章基础镜像行、`deploy/rootfs/README.md`；`deploy/Dockerfile` 的 sandbox 阶段仍可用 `ROOTFS_TAR` 构建期解压（便利选项）。无新依赖、`contract` 不变。客户机不需要 docker 与外网。
 
 ## ADR-226 沙箱默认 HOME 移到工作区隐藏目录，语言级安装跨会话保留（已接受，2026-12-15）
@@ -2042,7 +2044,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **后果：** api-client `assistantThread` 新增 `auto_rule` 提示条目；第 21.3.4 节事件呈现表新增一行。
 
 
-## ADR-250 第 21 章定稿：已实现的按实现确认，与第 20 章冲突的旧设计不采纳或推迟（已接受，2026-12-15，用户决策）
+## ADR-250 第 21 章定稿：已实现的按实现确认，与第 20 章冲突的旧设计不采纳或推迟（已接受，2026-12-15，用户决策；rootfs 独立制品部分已被 ADR-455 取代）
 
 - **背景：** 第 21 章（个人助理产品层）自 2026-12-15 起一直是 "草案，待用户审阅"，ADR-173、174、175、178、183、186 待定；ADR-176、177、179 虽标 "已接受" 但与主会话决策 P5、P6 及第二、三轮实现相反（持久个人电脑、手写 seccomp / Landlock、无网卡 + unix socket 代理、结构化浏览器动作为主）。读者无法判断哪些要做（gaps-r4 P1-15）。用户拍板 "第 21 章按推荐定稿"（BRIEF3）。
 - **决策：**
@@ -2512,7 +2514,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **决策：** ① 任务命令由平台设置沙箱 `OutputDir`（`<users_dir>/.staging/exec-out-<执行 ID>`，工作区与 rootfs 之外），某一路输出超过回给模型的摘要（8 KB）时复制到员工工作区 `outputs/<执行 ID>.log`（stderr 为 `.stderr.log`；单文件上限 20 MB，超出注明截断；属主同工作区），bash 结果给出 `fullOutput`/`fullStderr`（沙箱内绝对路径），工具说明告诉模型可用 `sed -n`/`grep` 查看；文件随任务 `done` 的工作区产物登记，在任务详情与文件卡片下载。② 有 cgroup 时 `/proc/meminfo` 由父进程在本次暂存目录的私有小 tmpfs 中生成，每秒按 `memory.current` 定长原地覆盖，init 在 pivot 前按路径只读 bind；沙箱内 `mountinfo` 不出现宿主路径；执行结束卸载，崩溃遗留由 `CleanupStale` 卸载。`top` 汇总 CPU%、`/proc/loadavg` 仍不做（需持续重算整份 `/proc/stat`，收益小）。
 - **后果：** 输出很多的命令会在工作区留下日志文件，计入本人磁盘配额，员工可删；手工执行（无任务）不落盘。不新增依赖（不用 lxcfs/FUSE）。
 
-## ADR-298 沙箱上线验收、磁盘硬限制交付与 compose 开箱备份（已接受，2026-12-15，第五轮 R5-6，修订第 15.3.3、15.5 节与第 18 章安全门，gaps-r4 P0-4、P2-11）
+## ADR-298 沙箱上线验收、磁盘硬限制交付与 compose 开箱备份（已接受，2026-12-15，第五轮 R5-6，修订第 15.3.3、15.5 节与第 18 章安全门，gaps-r4 P0-4、P2-11；compose 叠加/备份/旧验收脚本与 loop 设备映射部分已被 ADR-454/455 取代）
 
 - **背景：**
 - 沙箱镜像、compose 叠加文件和 Helm 开关只有静态测试，从未在真实容器或 Kubernetes 中运行过。CI 以普通用户运行，所有需要 root 的真实沙箱用例都被跳过（缺口 P0-4）。
@@ -2522,7 +2524,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 
 - **决策：**
 1. 在 `deploy/acceptance/` 提供 `sandbox-compose.sh`、`sandbox-kind.sh`、`escape-cases.sh`，在 `docs/user/sandbox-acceptance.md` 提供步骤、用例期望和签字表。
-   - 平台没有从命令行让沙箱执行命令的入口，因此逃逸用例由宿主脚本放进验收账号的工作区，由验收人在助理对话中让助理执行，再由宿主脚本回收结果。
+   - （ADR-455 起已提供隐藏/可用诊断命令 `zeokeel runtime selftest` 在真实沙箱执行 `python3 --version && node --version`；旧验收脚本已删除，逃逸负向用例由验收人在助理对话中执行。）
    - 脚本只使用事先准备好的镜像，不制作镜像。
    - escape-cases.sh 在非沙箱环境（主机名不是 zeokeel-sandbox）拒绝执行。
    - 非作者验收人签字 PASS 之前，试点不开助理电脑。
@@ -2531,7 +2533,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
    - sandbox 镜像安装 e2fsprogs。
    - compose 叠加文件默认放行 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 并映射 `/dev/loop-control`。宿主没有该设备时需要 `modprobe loop`，或删去映射退回软限制。
    - Kubernetes 默认软限制；可选由设备插件暴露扩展资源，通过 `runtime.sandbox.diskImage.deviceResource` 申请。仍然禁止 privileged。
-4. compose 开箱备份采用可选叠加 `docker-compose.backup.yaml`：
+4. compose 开箱备份采用可选叠加文件（旧方案，已由 ADR-454 删除；现为停服备份 `./data`）：
    - 复用 postgres 镜像作为 sidecar，每天执行 globals、`pg_dump -Fc`、files、db-credentials、users，带校验和，按天保留。
    - image 模式的 `.disks` 定时备份默认跳过，一致备份方式为停服后执行 `--with-disks` 或文件系统快照。
    - 恢复使用 `restore` 服务和 `docs/user/restore.md` 的演练步骤。
@@ -2911,7 +2913,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 
 - **背景：** 走查 B1：员工让助理"用 python-docx 生成周例会纪要.docx"，`import docx` 失败，接着 `pip install python-docx` 3 分钟后被杀（exit 137），出网记录只有几 KB。规格 21.9.3 承诺的 pandas、openpyxl、python-docx、matplotlib、pandoc、poppler-utils、ripgrep、fonts-noto-cjk 在 `build-rootfs.sh` 里一个都没装。pip 超时另查根因：宿主 curl 直连 files.pythonhosted.org 7 MB/s；同一 `EgressProxy` 的 CONNECT 隧道（宿主 pip 经代理、真实沙箱 veth + 显式代理、未加 cgroup）下载 15.8 MB/s，代理与网络都正常。加上 cgroup 后复现：`pip install python-docx` 墙钟 2 分 53 秒、用户态 CPU 只有 1.5 秒，每个阶段都慢。原因是 `cgroup.writeLimits` 把 `CPUMillis`（毫核，1000 = 1 核）原样写进 `cpu.max` 的微秒配额：`"1000 100000"` = 每 100 ms 只给 1 ms，即 **1% CPU**；单测还把错误的值当期望值。所有沙箱命令都受影响，只是轻命令不明显。
 - **决策：** ① `cpu.max` 配额 = 毫核 × 100 微秒（周期 100000，最小 1000）；默认 1 核写 `"100000 100000"`。修复后同一复现 3.4 秒完成。② rootfs 默认包加办公软件：apt 装 ripgrep、poppler-utils、pandoc、fonts-noto-cjk、fontconfig、python3-pandas、python3-openpyxl、python3-docx、python3-matplotlib、python3-pypdf、python3-xlsxwriter、python3-pil、python3-lxml、python3-typing-extensions。apt 没有的 python-pptx 写在 `deploy/rootfs/pip-requirements.txt`，带 PyPI wheel sha256，以 `--no-deps --require-hashes --only-binary=:all:` 装进只读镜像，依赖全部来自 apt；管理员可用 `ROOTFS_EXTRA_PIP_PACKAGES` 追加。③ 写 `/etc/matplotlibrc`，默认字体用 Noto Sans CJK，图表里的中文不再显示成方框。④ 构建时实际校验 `import docx, openpyxl, pandas, matplotlib, pptx, pypdf, xlsxwriter`、`pandoc --version`、`pdftotext -v`、`rg --version` 和中文字体，缺一项就构建失败。⑤ `deploy/rootfs_test.go` 解析脚本的 `DEFAULT_PACKAGES`，校验规格 20.9.1 列出了全部包。
-- **后果：** rootfs tar 从 405 MB 增加到约 1.2 GB。主要增量是 pandoc 189 MB、python3-fonttools 带入的 scipy 约 100 MB 和 sympy 约 73 MB、pandas 79 MB、中文字体 91 MB。scipy 对数据分析也有用，因此保留，不为省空间改成替代依赖。已有部署要用新 tar 执行 `zeokeel runtime rootfs import`，并按导入输出设置 `runtime.base_image`。cpu.max 修复随主程序生效（每次执行都会新建 cgroup），不需要迁移。`contract` 不变，没有新增 Go 依赖。
+- **后果：** rootfs tar 从 405 MB 增加到约 1.2 GB。主要增量是 pandoc 189 MB、python3-fonttools 带入的 scipy 约 100 MB 和 sympy 约 73 MB、pandas 79 MB、中文字体 91 MB。scipy 对数据分析也有用，因此保留，不为省空间改成替代依赖。已有部署需替换为含新 rootfs.img 的本体镜像（ADR-455 起 rootfs 随镜像发布，不再手工导入）；`runtime.base_image` 由启动入口写入。cpu.max 修复随主程序生效（每次执行都会新建 cgroup），不需要迁移。`contract` 不变，没有新增 Go 依赖。
 
 ## ADR-364 读过外部内容后，本地只读命令不再要员工确认（已接受，2026-12-16，第六轮 r6fix1，修 r6 走查 U4，修订 ADR-242 与第 20.4.5 节）
 
@@ -3736,7 +3738,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
      - 配置/环境变量/路径：`/etc/zeokeel/zeokeel.yaml`、`/var/lib/zeokeel`、`/run/zeokeel`、`/opt/zeokeel`、`.zeokeel/runs`、`ZEOKEEL_*`（含 CI 的 `ZEOKEEL_EVAL_*`）、默认 `zeokeel.yaml` / `zeokeel.example.yaml`；
      - 数据库：库名 `zeokeel`，角色 `zeokeel_admin` / `zeokeel_migrator` / `zeokeel_runtime` / `zeokeel_platform_owner` / `zeokeel_platform_rw` / `zeokeel_app_*` / `zeokeel_bi_*` / `zeokeel_sql_*`，会话变量命名空间 `zeokeel.*`，通知通道 `zeokeel_events` / `zeokeel_jobs` / `zeokeel_outbox`，平台库迁移 0001–0061 中的角色授权文本同步更新；
      - DSL/协议：扩展键 `x-zeokeel-*`、流程调用简写 `zeokeel` 与完整命名空间 `zeokeel:<ver>@default`、导出包 `.zeokeel.tar.zst` 与 `zeokeel.app-bundle/v1|v2`、CloudEvents source `zeokeel://...`、HTTP 头 `X-ZeoKeel-Signature` / `ZeoKeel-Env` / `ZeoKeel-Act-As` / `ZeoKeel-Replayed`、确认密封前缀 `zeokeel-sealed:`；
-     - 部署与观测：systemd `zeokeel.service`、Helm chart `deploy/helm/zeokeel`、告警文件 `zeokeel-alerts.yaml`、指标 `zeokeel_*`、告警名 `ZeoKeel*`、compose 服务/配置/initdb 脚本 `10-zeokeel-admin.sh`、容器镜像 `ghcr.io/zeokeel/zeokeel`；
+     - 部署与观测：systemd `zeokeel.service`、Helm chart（旧资产，ADR-454 已删除）、告警文件 `zeokeel-alerts.yaml`、指标 `zeokeel_*`、告警名 `ZeoKeel*`、compose 服务/配置/initdb 脚本 `10-zeokeel-admin.sh`、容器镜像 `ghcr.io/zeokeel/zeokeel`；
      - 文档：`README.md`、`docs/`、`ZeoKeel产品方案.md`（原产品方案文件改名）、`docs/spec/` 各章与 ADR。
   3. **迁移兼容：** 不保留旧标识别名（0.x 首次发布，无已发布版本）。为减轻已有试用部署升级成本：
      - 平台库迁移校验和：`internal/store/migrate_legacy.go` 内置 0001–0061 的旧校验和表，`CheckSchemaVersion` / `pending` 接受旧校验和，`zeokeel upgrade` 成功后把 `platform.schema_migration` 回写为新校验和；
@@ -3806,7 +3808,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   3. **发布：** `release.yml` 调 `ci.yml` 时传 `full: true`，在发布前运行完整 Go、完整前端 vitest 与 Playwright；`release.yml` 自行负责可复现 `dist`、多架构镜像与 GitHub Release，其中 image 与 build/reproducible 并行，publish 等待三者全部成功。
   4. Go 缓存只由实际编译 Go 的 job 读写（前端检查/测试 job `cache: false`），缓存 key 使用 `go.mod` 与 `.github/go-cache-key`，避免空缓存抢占共享 key；并发设为 `cancel-in-progress: true`，后续推送取消旧运行。
   5. **测试取舍：** 不删除覆盖核心行为的断言；把纯视觉/布局/主题变体、历史 polish 回归、48 条默认跳过的视觉基线用例与前端样式/性能断言放到夜间/发布前；时间阈值断言只在 `ZEOKEEL_PERF=1` 时启用；已知 flaky 先修测试自身的异步/就绪等待，不靠 sleep 或无限重试。
-  6. **构建产物交付：** Release 只发布离线综合包 `zeokeel_<version>_offline_linux_<arch>.tar.gz`（含二进制、配置/systemd/词典与对应架构镜像 tar）；离线综合包由 publish 阶段确定性合并（`--sort=name`、固定 mtime、`gzip -n`），`SHA256SUMS` 只列实际发布的离线综合包；单独二进制包与离线镜像包保留为构建中间产物，不再作为独立 Release 附件。
+  6. **构建产物交付：**（该条交付物部分已被 ADR-454 取代）Release 只发布离线综合包 `zeokeel_<version>_offline_linux_<arch>.tar.gz`（含二进制、配置/systemd/词典与对应架构镜像 tar）；离线综合包由 publish 阶段确定性合并（`--sort=name`、固定 mtime、`gzip -n`），`SHA256SUMS` 只列实际发布的离线综合包；单独二进制包与离线镜像包保留为构建中间产物，不再作为独立 Release 附件。
 - **后果：** 日常 push/PR 的墙钟时间由静态检查、核心集成、Go 单元、前端逻辑单测与单架构构建决定（目标 <5 分钟）；浏览器端到端、完整 PG 集成与前端全量仍保留但不再拖慢每次检查；发布前自动跑全量，耗时明显长于日常 CI。
 
 ## ADR-453 v1.0.0 发布只保留 linux/amd64（已接受，2026-12-18；修订 ADR-452 的发布架构范围）
@@ -3814,6 +3816,35 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **背景：** 发布链路需要同时编译 amd64/arm64 两套二进制、构建多架构镜像并导出两套离线镜像/综合包；实际没有 arm64 使用需求，用户明确要求“不要编译 arm 版本，只保留 amd 版本”，以减少构建时间、镜像/离线包数量和发布体积。
 - **决策：**
   1. CMake 默认值收敛为 `ZEOKEEL_DIST_ARCHS=amd64`、`ZEOKEEL_IMAGE_PLATFORMS=linux/amd64`；CI 夜间 `artifacts`、`release.yml` 镜像构建与离线包导出都只处理 amd64。
-  2. Release 资产只保留离线综合包 `zeokeel_<version>_offline_linux_amd64.tar.gz`；二进制包与离线镜像包作为构建中间产物打进综合包，不再单独发布；GHCR 镜像只推 `linux/amd64`；`SHA256SUMS` 与文档同步。
+  2. （交付资产部分已被 ADR-454 取代）Release 资产只保留离线综合包 `zeokeel_<version>_offline_linux_amd64.tar.gz`；二进制包与离线镜像包作为构建中间产物打进综合包，不再单独发布；GHCR 镜像只推 `linux/amd64`；`SHA256SUMS` 与文档同步。
   3. 源码仍可用 `-DZEOKEEL_DIST_ARCHS="amd64;arm64"`、`-DZEOKEEL_IMAGE_PLATFORMS=linux/amd64,linux/arm64` 自行构建其他架构，但不在 v1.0.0 发布与 CI 门禁内。
 - **后果：** 发布构建时间、镜像层数、离线包数量与 Release 体积明显下降；arm64 部署需等待后续版本或自行按覆盖参数构建。
+
+## ADR-454 单一容器 compose 交付：Release 只发一个 compose，三个镜像从仓库拉取（已接受，2026-12-18；取代 ADR-452 第 6 条、ADR-453 的交付资产部分、ADR-298 的验收/备份与交付部分）
+
+- **背景：** 上一版发布会生成离线综合包（二进制 + 镜像 tar + 配置/systemd 等）并作为 Release 附件；用户明确要求“发布产品不要 caddy 的镜像，不要带 pgsql 镜像，每次 Release 里只发布一个标准的 compose 文件，其他都去仓库里自己拉；compose 指定版本号，我们自己镜像推到自己的镜像仓库”。同时产品需要避免多套部署方式（二进制/systemd/Helm/Kubernetes/overlay/手工 rootfs 导入）长期分叉。
+- **决策：**
+  1. **Release 只发布一个 `docker-compose.yaml`**；不再发布离线综合包、二进制包、镜像 tar、systemd/Helm 交付物、`SHA256SUMS`/SBOM/第三方声明附件；变更日志/升级说明写入 Release 正文；镜像内的许可证/声明随镜像与仓库维护。
+  2. **唯一 compose**：`deploy/compose/docker-compose.yaml` 三个服务、三个镜像，版本写死：
+     - `db`：`postgres:19.0`（Docker Hub 官方），只连 internal 网络，不发布宿主端口；
+     - `zeokeel`：`ghcr.io/zeokeel/zeokeel:v1.0.0`（GHCR 公开，linux/amd64；截至本 ADR 仓库自动化无法通过 API 修改包可见性，需组织管理员在 Packages → zeokeel → Settings 改 Public，或用户 `docker login ghcr.io`）；含本体、入口脚本与 `/app/rootfs.img`；不发布宿主端口；
+     - `caddy`：`caddy:2.11.9-alpine`（Docker Hub 官方），唯一对外入口，发布 80/443，按 `x-site-url` 反代。
+  3. **配置方式**：不使用 `.env`、外部配置文件、compose overlay、功能开关、独立初始化/升级服务；`x-site-url`、`API_GROUP`、数据库占位口令、`ADMIN_USERNAME`、可选 `ADMIN_PASSWORD`、`TZ` 直接写在 compose 中；第一次启动由入口自动 `init`，每次启动自动 `upgrade`；管理员初始密码随机生成并打印/写入 `./data/secrets/platform_admin_password`；数据库初始口令为 compose 内固定占位，仅 internal 网络可达，首次部署前建议修改（初始化后只改 compose 不会改库）。
+  4. **数据目录**：`./data/{pgdata,secrets,files,users,connectors,caddy}`；备份为 `docker compose down` 后复制整个 `./data`（KEK 离线另存）；重置为 `docker compose down && rm -rf ./data`；rootfs 不在宿主机、不备份。
+  5. **默认全开**：assistant、runtime/沙箱在所有功能中默认启用，不提供功能开关环境变量（旧开关均已删除）；宿主不满足沙箱前置时启动自检自动降级并打印原因，其余功能继续。
+  6. **删除旧交付资产**：systemd/Helm 等旧编排资产、`.env.example`、compose sandbox/backup overlay、旧 compose/initdb 配置、旧 acceptance 与备份脚本；文档/规格只保留 compose 交付路径（ADR 历史记录除外）。
+  7. **验收与发布**：本地先构建 rootfs.img 与本体镜像、跑通 compose、验证真实沙箱命令/重启/升级/备份，再 push 与重打 `v1.0.0`；CI 构建并推送本体镜像、生成该 tag 的 compose，Release 只附 compose；CI 产物需下载到全新目录 `docker compose up -d` 验证通过后发版完成。v1.0.0 仍只发布 linux/amd64（ADR-453 的架构范围保留）。
+- **后果：** 用户入口变为下载一个 compose 后 `docker compose up -d`，三个镜像分别来自 GHCR 与 Docker Hub（需要网络或内网镜像）；完全离线部署不再由 Release 直接提供，需自行同步镜像。CI 不再构建/导出 caddy、postgres 镜像或离线综合包。旧部署方式与旧脚本没有原位迁移路径；Release 资产和文档收敛为单一 compose。GHCR 包公开可见性、Docker Hub 可达性成为发布检查项。
+
+## ADR-455 rootfs.img 内置本体镜像 + 启动代码 cgroup 委派（已接受，2026-12-18；修订 ADR-225、ADR-189、ADR-298 的 rootfs 交付、loop 映射与 cgroup 交付部分；取代 ADR-225 的发布物/导入方式）
+
+- **背景：** 旧方案把 rootfs 作为独立 tar 发布，客户需要手工导入并解压成宿主机上的大量碎文件；或者把 rootfs 解压目录放在镜像层直接做沙箱 overlay lowerdir，存在嵌套 overlay 的兼容性风险且镜像/升级耦合。旧 prototype 另有独立初始化服务来绕开 Docker 容器内 `/sys/fs/cgroup` 只读；用户要求“用 img 这种磁盘镜像，升级方便，不需要解压出一堆碎文件，也不需要放到宿主机”“不要单独初始化服务，把 cgroup 初始化写进本体代码/入口”。
+- **决策：**
+  1. **rootfs 为 ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 生成 `rootfs.img`（+ `.sha256`），`deploy/Dockerfile` 通过 named build context 将其内置为 `/app/rootfs.img`；`rootfs.img` 只作为本体镜像构建输入，不单独发布，不落宿主机、不在宿主机创建 rootfs 目录。`--format tar` 仅保留为本地调试/兼容，不再是交付路径。
+  2. **启动时只读 loop 挂载**：入口脚本执行隐藏内部命令 `zeokeel runtime rootfs-mount --image /app/rootfs.img --rootfs-dir /run/zeokeel/rootfs`，按 sha256 计算并只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`（`LO_FLAGS_READ_ONLY`/`AUTOCLEAR`），写入渲染配置的 `runtime.base_image=<sha256>`；该挂载点即沙箱 overlay 的 `lowerdir`，`upper`/workspace 仍在宿主机 `./data/users`。rootfs 升级随本体镜像 tag；不提供手工导入/列出 rootfs 的用户步骤。
+  3. **cgroup 初始化进启动代码**：compose 只把宿主 `/sys/fs/cgroup` 挂到 `/host-cgroup`，并保留 `cgroup: private`、root + 最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、只读根；不再有独立初始化服务。入口执行隐藏命令 `zeokeel runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup`：创建 `/host-cgroup/zeokeel`、启用 `cpu`/`memory`/`pids`、bind 到 `/sys/fs/cgroup`、`umount /host-cgroup` 隐藏宿主 cgroup 根；之后容器只看到委派子树。每次启动幂等，宿主重启后自动重建。
+  4. **loop 节点与降级**：compose 不映射 `/dev/loop-control` 设备节点（避免宿主缺节点时容器无法创建），改为 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` + 启动代码在 `/dev/loop-control` 缺失时按 10:237 自行 `mknod`；宿主仍需 loop 模块与设备访问权限。loop 不可用时容器仍启动，`rootfs-mount`/磁盘镜像失败会打印告警并自动降级沙箱（`runtime doctor` 对应项失败/软限制），其余功能继续。
+  5. **启动顺序**：cgroup 委派 → rootfs.img 只读 loop 挂载 → 密钥/配置（含随机管理员初始密码）→ 自检（失败仅告警降级）→ 首次 init / 每次 upgrade → `serve`；`/readyz` 健康后 Caddy 启动。所有功能默认启用，无 `runtime.enabled`/`assistant.enabled` 用户开关。
+  6. **验收与测试**：容器启动后必须验证真实命令，不能只依赖 doctor。提供诊断命令 `zeokeel runtime selftest`（在真实沙箱中执行 `python3 --version && node --version`，输出两行，不依赖模型/数据库）；`zeokeel runtime doctor` 只做能力探测。验收步骤见 `docs/user/sandbox-acceptance.md`（compose 单路径、`doctor` + `selftest` + 助理对话/办公软件/`zeokeel-call`、重启/升级/备份）。CI 发布流水线包含 smoke job 实际运行 `doctor`/`selftest` 并检查 rootfs 挂载与 cgroup 委派；CI 真实验证与本地/发布产物验证均使用 rootfs.img 路径；rootfs 构建来源与校验仍在 `deploy/rootfs/sources.lock`、`pip-requirements.txt`。
+  7. **文档/资产清理**：删除 `-sandbox` 镜像变体、compose overlay、Helm/systemd/Kubernetes 路径、旧 acceptance 脚本与备份 sidecar 的用户文档；`deploy/rootfs/README.md` 改为面向开发者的 img 构建说明（不面向用户手工导入）。
+- **后果：** 镜像内含 rootfs.img，镜像体积较大（rootfs.img 约 1.3GB+，压缩后随镜像层分发），但用户无需解压/导入/维护宿主机 rootfs；升级 rootfs 必须重建并发布本体镜像（不能单独替换 tar）。rootfs 只读 ext4 挂载避免嵌套 overlay；沙箱执行仍在本体容器内，宿主需 cgroup v2、user namespace、loop 模块/设备权限和本地 ext4/xfs 的 `./data`。cgroup 委派由启动代码短暂访问 `/host-cgroup` 后立即卸载隐藏，不引入 privileged 或常驻 helper。

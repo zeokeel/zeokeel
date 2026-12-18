@@ -5,6 +5,8 @@
 **/.turbo
 internal/web/dist
 internal/web/mcpapp
+rootfs-img
+rootfs.img
 internal/brand/branddata.gen.go
 web/packages/brand/src/brand.gen.json
 browser-extension/icons

@@ -1,9 +1,10 @@
-# ZeoKeel 配置文件示例（规格第 15.1 节）。默认路径 /etc/zeokeel/zeokeel.yaml，或 --config 指定。
+# ZeoKeel 本地开发/单进程调试配置示例（规格第 15.1 节）。已部署的容器环境不读取本文件：
+# 单 compose 交付由 `deploy/entrypoint.sh` 在容器启动时自动渲染 `/run/zeokeel/zeokeel.yaml`
+# （数据库地址、public_url、API 组、rootfs 挂载路径、密钥路径等），不需要挂载或编辑配置文件。
 #
-# 优先级（低 → 高）：内置默认值 → 本文件 → 环境变量（ZEOKEEL_ 前缀，"." 换成 "__"，
-# 如 ZEOKEEL_DATABASE__URL）→ 命令行参数。启动时校验全部配置，任何错误都拒绝启动并列出全部问题。
-# 敏感项（数据库密码、KEK、S3 密钥、SMTP 密码）只能以 *_file 形式从文件读取。
-# 会话超时、附件 MIME 白名单等业务设置在此给默认值，运行时可在 platform.setting 中覆盖。
+# 默认功能（assistant、runtime/沙箱）开启，不提供功能开关环境变量；宿主不支持沙箱时启动自检自动降级。
+# 本文件只用于本地开发/单进程调试（`zeokeel init/serve --config ...`）；敏感项以 *_file 读取。
+# 启动时校验全部配置，任何错误都拒绝启动并列出全部问题；会话超时、MIME 白名单等可在 platform.setting 覆盖。
 
 server:
   listen: ":8080"
@@ -98,4 +99,14 @@ observability:
   trace_sample_ratio: 0.05
 
 assistant:
-  enabled: false                                 # 模型参数在 platform.setting（第 14.2 节）
+  enabled: true                                  # 默认启用；模型地址/Key 在 platform.setting（第 14.2 节）配置
+
+runtime:
+  # 沙箱/助理电脑默认启用；容器内由启动代码挂载 rootfs.img 到 /run/zeokeel/rootfs 并写入 base_image。
+  enabled: true
+  rootfs_dir: /run/zeokeel/rootfs                # 容器内：/app/rootfs.img 只读 loop 挂载的 /run/zeokeel/rootfs/<sha256>；本地开发可改为自己的 rootfs 目录
+  # base_image: "<64 位小写 sha256>"             # 容器内由 entrypoint 自动写入；本地开发目录唯一时可留空
+  users_dir: /var/lib/zeokeel/users              # 容器内为 ./data/users
+  cgroup_root: /sys/fs/cgroup/zeokeel            # 容器启动代码委派到 /sys/fs/cgroup 后的 cgroup 根
+  egress:
+    network: auto                                # 每会话 veth + nftables + 透明代理；回退时执行结果带 Warnings

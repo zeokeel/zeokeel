@@ -180,19 +180,19 @@ func probeRuntimeEnvironment(ctx context.Context, cfg *config.Config) []runtimeD
 	st, detail = checkRuntimeDisk(cfg.Runtime.Disk.Mode, mgr.DiskMode(), mgr.DiskModeReason())
 	add("disk", st, detail)
 
-	// 3) 基础镜像目录（ADR-225：rootfs 发布物由 `zeokeel runtime rootfs import` 导入）
+	// 3) 基础镜像目录（单一容器镜像：rootfs.img 由启动代码只读 loop 挂载到 runtime.rootfs_dir/<sha>）
 	if settings.BaseImage == "" {
-		add("base-image", "error", fmt.Sprintf("未找到基础镜像：%q 下需有且仅有一个 64 位 sha256 目录，或配置 runtime.base_image；用 zeokeel runtime rootfs import <zeokeel-rootfs-日期.tar> 导入，zeokeel runtime rootfs list 查看", settings.RootfsDir))
+		add("base-image", "error", fmt.Sprintf("未找到基础镜像：%q 下需有且仅有一个 64 位 sha256 目录，或配置 runtime.base_image；请检查容器启动日志中 rootfs.img 只读 loop 挂载是否成功（需要宿主 /dev/loop-control）", settings.RootfsDir))
 	} else {
 		baseDir := filepath.Join(settings.RootfsDir, settings.BaseImage)
 		if fi, err := os.Stat(baseDir); err != nil || !fi.IsDir() {
-			add("base-image", "error", fmt.Sprintf("基础镜像目录 %q 不存在或不是目录（用 zeokeel runtime rootfs import 导入对应发布物，或检查 runtime.base_image）", baseDir))
+			add("base-image", "error", fmt.Sprintf("基础镜像目录 %q 不存在或不是目录（检查 rootfs.img 挂载与 runtime.base_image）", baseDir))
 		} else if img, err := sandbox.InspectRootfs(settings.RootfsDir, settings.BaseImage); err != nil {
 			add("base-image", "error", fmt.Sprintf("基础镜像 %s 无法读取: %v", settings.BaseImage, err))
 		} else {
 			add("base-image", "ok", fmt.Sprintf("基础镜像 %s（rootfs/%s）· %s", settings.BaseImage, settings.BaseImage, rootfsSummary(img)))
 			if len(img.Missing) > 0 {
-				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：导入平台发布的 zeokeel-rootfs-<日期>.tar（deploy/rootfs/build-rootfs.sh 构建）")
+				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：检查官方本体镜像完整性（rootfs.img 由 deploy/rootfs/build-rootfs.sh 构建并内置）")
 			} else {
 				add("base-image-tools", "ok", "包含 bash、python3、node、zeokeel-call")
 			}
@@ -356,15 +356,13 @@ func checkRuntimeDisk(requested, mode, reason string) (string, string) {
 	}
 }
 
-// checkRuntimeImageVariant 检查镜像形态：默认镜像以 nonroot（65532）运行，不能创建 user namespace/挂载 overlay；
-// 启用沙箱需改用 sandbox 镜像变体（Dockerfile --target sandbox，标签 <版本>-sandbox）并按 sandbox 编排授予权限。
+// checkRuntimeImageVariant 检查镜像形态：单一容器镜像以 root 启动（compose user: "0:0"），沙箱在本体容器内执行。
 func checkRuntimeImageVariant(euid int) (string, string) {
 	if euid == 0 {
-		return "ok", "以 root 启动（sandbox 镜像形态）"
+		return "ok", "以 root 启动（单一容器镜像形态）"
 	}
-	return "error", fmt.Sprintf("当前进程以 uid %d 运行（默认 nonroot 镜像），不能启用助理运行环境；"+
-		"处置：改用 sandbox 镜像（zeokeel:<版本>-sandbox，构建：docker buildx build -f deploy/Dockerfile --target sandbox），"+
-		"compose 叠加 deploy/compose/docker-compose.sandbox.yaml，Helm 设置 runtime.sandbox.enabled=true", euid)
+	return "error", fmt.Sprintf("当前进程以 uid %d 运行，不能启用助理运行环境；"+
+		"处置：使用发布 docker-compose.yaml 中的 zeokeel 服务部署（user: \"0:0\"、最小 capability、cgroup: private）", euid)
 }
 
 // checkRuntimeAppArmor 根据 /proc/self/attr/current 判断是否被 AppArmor 强制配置拦截 mount（Docker 默认 docker-default 配置
@@ -375,8 +373,7 @@ func checkRuntimeAppArmor(current string) (string, string) {
 		return "ok", "未受 AppArmor 强制配置限制"
 	}
 	if strings.Contains(c, "(enforce)") {
-		return "error", "容器受 AppArmor 配置 " + c + " 约束，挂载会被拒绝；处置：compose 增加 security_opt: [apparmor=unconfined]，" +
-			"Kubernetes 设置 securityContext.appArmorProfile.type=Unconfined（Helm runtime.sandbox.enabled=true 已包含）"
+		return "error", "容器受 AppArmor 配置 " + c + " 约束，挂载会被拒绝；处置：使用发布 docker-compose.yaml（已设置 security_opt: [apparmor=unconfined]）"
 	}
 	return "ok", "AppArmor 配置 " + c + "（非强制模式）"
 }

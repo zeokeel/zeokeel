@@ -16,7 +16,7 @@
 | 21.7 主会话、任务与长时运行 | 部分采纳（ADR-175） | 任务并行（ADR-201）已实现；定时任务直接建任务（第四轮 C1）；研判、委托书、执行段、人槽位、线程订阅、效果队列不采纳（本期） |
 | 21.8.1–21.8.4 工具集、自主度、审批卡 | 已实现（ADR-174、195、200、241～243） | GrantToken 推迟（ADR-202） |
 | 21.8.5 "总是允许" | 第四轮 E 实现（ADR-264～266） | 以 E 的 ADR 为准 |
-| 21.9 助理电脑 | 不采纳（ADR-176、177、178） | 沿用第 20 章：每会话运行时 + 持久工作区 + HOME 在工作区（ADR-226）+ veth/nft 出网（ADR-187、249）；rootfs 独立制品已实现（ADR-225） |
+| 21.9 助理电脑 | 不采纳（ADR-176、177、178） | 沿用第 20 章：每会话运行时 + 持久工作区 + HOME 在工作区（ADR-226）+ veth/nft 出网（ADR-187、249）；rootfs.img 内置本体镜像（ADR-455） |
 | 21.10 浏览器连接器 | 部分采纳（ADR-179） | 维持任意 JS 为主（ADR-163）；设备配对（ADR-191）、插件内嵌（ADR-194）、Agent 工具（ADR-193）已实现；结构化动作、标签组、组策略分发推迟到第五轮 |
 | 21.11 文件与工作区 | 第五轮 R5-7 补齐（ADR-206、299～302） | 流式下载（令牌 + Range）、打包下载、保存为记录附件（界面 + 助理工具 `save_file_to_record`）、上传 / 删除一致性与孤儿清理已实现；目录树、新建文件夹、重命名、移动、大文件上传仍为后续 |
 | 21.12 渠道 | 推迟（第五轮以后，ADR-184） | 第四轮只做站内 + 已有 IM 通知渠道的单向通知（A，ADR-244～247） |
@@ -414,7 +414,7 @@
 | `internal/llm` | 5（设施） | 与提供方无关的消息 / 工具 / 流式模型客户端（OpenAI 兼容、Anthropic），经 `internal/outbound` | 从 `internal/assistant` 的 `openai.go` / `anthropic.go` / `model.go` 下沉，构建助手与第 20 章 `AgentModel` 都改用它；行为不变（ADR-183） |
 | `internal/sandbox` | 5（设施） | 已有（ADR-150、170）：命名空间、cgroup、挂载、出网代理、桥。本章新增 Landlock 与 seccomp-bpf（21.9.2）、runner 协议客户端与服务端（`internal/sandbox/runnerapi`）、gVisor 后端（`internal/sandbox/gvisor`） | 执行器接口见 21.9.7 |
 | `internal/browser` | 1 | 已有（BrowserBridge）。本章新增设备配对、结构化 `browser.*` 动作、专用标签组协议（21.10） | |
-| `cmd/zeokeel` | — | 新增子命令 `zeokeel sandbox-runner`、`zeokeel sandbox doctor`、`zeokeel sandbox rootfs import`；`wire_agent.go` 注入 | |
+| `cmd/zeokeel` | — | 历史设计，不采纳；当前提供 `zeokeel runtime doctor`、`zeokeel runtime selftest`、隐藏的 `runtime cgroup-setup`/`rootfs-mount`（入口调用） | |
 | `browser-extension/` | — | 已有（第 20.6.5 节）。本章扩展为 Chrome + Edge 共用一份 MV3 包 | |
 
 ### 21.4.3 新增注入边（第 3.3 节表格需追加）
@@ -1043,7 +1043,7 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 
 ## 21.9 助理电脑（沙箱）
 
-> **定稿：不采纳（ADR-176、177、178，主会话决策 P5）。** 不做每员工持久运行时、休眠 / 唤醒、Landlock、手写 seccomp、独立 runner、gVisor、无网卡 + unix socket 代理。实际模型：每会话运行时（第 20.2 节，TTL 8 小时）+ 跨会话持久工作区 + HOME 在工作区隐藏目录（ADR-226）+ 平台测量的磁盘上限（ADR-188）+ veth / nftables 强制出网与目标拦截（ADR-187，网段可配置 ADR-249）；rootfs 为无 docker 构建的独立制品（ADR-225）。本节以下内容仅为历史设计。
+> **定稿：不采纳（ADR-176、177、178，主会话决策 P5）。** 不做每员工持久运行时、休眠 / 唤醒、Landlock、手写 seccomp、独立 runner、gVisor、无网卡 + unix socket 代理。实际模型：每会话运行时（第 20.2 节，TTL 8 小时）+ 跨会话持久工作区 + HOME 在工作区隐藏目录（ADR-226）+ 平台测量的磁盘上限（ADR-188）+ veth / nftables 强制出网与目标拦截（ADR-187，网段可配置 ADR-249）；rootfs 为镜像内只读 `rootfs.img`（ADR-225、ADR-455），启动时只读 loop 挂载；本节以下内容仅为历史设计。
 
 第 20.2 节的用户隔离运行时提供了命名空间、cgroup、overlay、出口代理与桥。个人助理按用户决策做以下调整（与第 20.2 节的差异见 21.22）：
 
@@ -1072,8 +1072,8 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 
 ### 21.9.3 rootfs
 
-- 随平台发布的独立制品 `zeokeel-rootfs-debian13-<arch>-<版本>.tar.zst`（基于 Debian 13 slim，构建脚本 `deploy/rootfs/build-rootfs.sh`，第 20.13 节）。预装：bash、coreutils、python3 + pip + venv、git、curl、wget、jq、zip/unzip、ripgrep、sqlite3、poppler-utils（PDF 文本）、pandoc、fonts-noto-cjk、常用 Python 包（pandas、openpyxl、python-docx、python-pptx、matplotlib、pypdf、xlsxwriter）。不装编译工具链之外的服务端软件。**已按此实现（ADR-363）**：系统包走 apt（`python3-pandas` 等），apt 没有的 python-pptx 在构建时按哈希锁定用 pip 装进只读镜像；构建时实际校验导入与 `pandoc --version`，缺一项不产出；matplotlib 默认中文字体。生成 Word / Excel / PPT / 图表不需要在沙箱里临时 `pip install`。包清单以第 20.9.1 节为准（`deploy/rootfs_test.go` 校验脚本与规格一致）。
-- 管理员扩展：用同一脚本加包构建新 tar，`zeokeel sandbox rootfs import <文件>` 在 runner 上校验 SHA-256 并解压到 `rootfs/<sha256>/`，`agent.computer.rootfs` 指向新版本后对**下次唤醒**生效（不影响运行中的助理电脑）。员工也可在自己的 `/workspace/.local` 中 `pip install --user`（`HOME = /workspace/home`）。
+- 当前交付（ADR-455）：`deploy/rootfs/build-rootfs.sh --format img` 生成 ext4 `rootfs.img`，内置在本体镜像 `/app/rootfs.img`；启动代码只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，不再发布独立 tar.zst，也没有手工导入 rootfs 的命令。预装：bash、coreutils、python3 + pip + venv、git、curl、wget、jq、zip/unzip、ripgrep、sqlite3、poppler-utils（PDF 文本）、pandoc、fonts-noto-cjk、常用 Python 包（pandas、openpyxl、python-docx、python-pptx、matplotlib、pypdf、xlsxwriter）。不装编译工具链之外的服务端软件。**已按此实现（ADR-363）**：系统包走 apt（`python3-pandas` 等），apt 没有的 python-pptx 在构建时按哈希锁定用 pip 装进只读镜像；构建时实际校验导入与 `pandoc --version`，缺一项不产出；matplotlib 默认中文字体。生成 Word / Excel / PPT / 图表不需要在沙箱里临时 `pip install`。包清单以第 20.9.1 节为准（`deploy/rootfs_test.go` 校验脚本与规格一致）。
+- 管理员扩展（历史设计，不采纳为独立 runner 路径）：用同一脚本加包重建 `rootfs.img`、发布新的本体镜像；重启容器即可挂载新 sha。员工可在自己的 `/workspace/.local` 中 `pip install --user`（`HOME = /workspace/home`）。
 - **许可证**：rootfs 含 GPL 软件，属于与平台二进制分离的独立制品（聚合分发），不违反第 2.5 节对**链接依赖**的禁令；发布时附带 Debian 源码包清单与获取方式（GPL 的源码提供义务）。需要在第 2.5 节增加这一例外（ADR-178）。
 
 ### 21.9.4 资源与配额默认值
@@ -1944,7 +1944,7 @@ runner:
 |---|---|
 | `zeokeel sandbox-runner --config <文件>` | 启动 runner |
 | `zeokeel sandbox doctor [--runner]` | 在 runner 宿主上检查（21.18.4）；平台侧 `zeokeel doctor` 检查 runner 可达性 |
-| `zeokeel sandbox rootfs import <文件>` | 导入 rootfs |
+| 旧 rootfs 导入子命令（历史设计） | 不采纳；当前 rootfs 随本体镜像 `rootfs.img`，无需导入 |
 | `zeokeel sandbox migrate-workspace --user <用户名> --to <runner>` | 迁移员工工作区（停机迁移，校验文件数与总字节） |
 
 ### 21.18.4 doctor 检查项

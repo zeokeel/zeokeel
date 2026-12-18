@@ -1,292 +1,226 @@
 # 安装与部署
 
-本文面向平台管理员（企业 IT）。所有内容以规格第 15 章为准，涉及的其他章节在括号中注明。
+ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三个容器**。Release 只发布这个 compose 文件，镜像从镜像仓库拉取：
+
+| 服务 | 镜像 | 来源 |
+|---|---|---|
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.0` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `rootfs.img`） |
+| `db` | `postgres:19.0` | Docker Hub 官方镜像 |
+| `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
+
+发布物只有 compose 文件，不再提供其他交付形式（含离线镜像包）。用户机器需要能访问 GHCR 与 Docker Hub（或配置了等效的镜像仓库/镜像加速）。
+
+> 完整的产品功能与限制见 [`docs/spec/`](../spec/00-README.md) 和 [管理员手册](admin.md)。
 
 ## 1. 环境要求
 
-| 项目 | 要求 | 依据 |
+| 项目 | 要求 |
+|---|---|
+| 操作系统 | **Linux amd64（x86_64）**；不支持 macOS / Windows 容器运行沙箱 |
+| Docker | Docker Engine + Docker Compose v2（`docker compose version` 可用） |
+| 端口 | 宿主机 `80`、`443` 可用（Caddy 对外）；`zeokeel` 的 8080 与 `db` 的 5432 不发布到宿主机 |
+| 内核 | cgroup v2（`stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs`）、user namespace 可用 |
+| loop | 宿主机 loop 模块可用、容器有 loop 设备访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行；`/dev/loop-control` 节点不存在时启动代码会按 10:237 自行 `mknod`，不需要 compose 映射设备节点）。沙箱的 `rootfs.img` 只读挂载与每用户磁盘限额都依赖 loop；宿主缺少 loop 模块/权限时平台仍可启动，但沙箱自动降级并打印原因 |
+| 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
+| 资源 | 至少 4 GB 内存、10 GB 可用磁盘；本体镜像包含完整 rootfs，镜像下载与解压需要额外空间 |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.0`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+
+**关于沙箱降级：** `assistant` 与 `runtime`（助理电脑/沙箱）在镜像里默认启用，不提供功能开关。compose 不再映射 `/dev/loop-control` 设备节点，因此宿主没有该节点不会阻止容器创建：启动代码会尝试 `mknod`（10:237）；如果宿主没有 loop 模块或容器没有设备访问权限，rootfs 挂载/磁盘镜像会失败，启动日志打印明确原因并自动降级沙箱，其余功能继续可用。推荐宿主先 `sudo modprobe loop`。
+
+## 2. 下载 compose 并首次启动
+
+Release 页面只提供一个 `docker-compose.yaml`：
+
+```bash
+mkdir zeokeel && cd zeokeel
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.0/docker-compose.yaml
+
+# 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
+docker compose up -d
+```
+
+首次启动会自动完成：
+
+1. `db` 初始化（`postgres:19.0`，创建平台数据库与 `zeokeel_admin` 角色）；
+2. `zeokeel` 启动代码委派 cgroup 子树，并只读挂载镜像内的 `/app/rootfs.img` 到 `/run/zeokeel/rootfs/<sha256>`；
+3. 生成/加载 KEK、数据库口令、随机管理员初始密码，渲染容器内运行配置；
+4. 首次自动执行 `zeokeel init`，每次启动自动执行 `zeokeel upgrade`；
+5. 启动 API/worker/沙箱运行时；健康后 Caddy 对外提供访问。
+
+如果需要先手动拉取镜像：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+`ghcr.io/zeokeel/zeokeel` 需要是 **public** 包才能让用户直接 `docker compose up -d` 拉取。当前仓库的自动化无法通过 API 修改包可见性：需要组织管理员在 GitHub 的 **Packages → zeokeel → Settings** 把可见性改为 Public；如果暂未公开或使用私有镜像/内网镜像，用户需先 `docker login ghcr.io`（具备读 packages 权限的 token），或把 compose 的镜像地址改为内网 registry 中的镜像。若拉取返回 `unauthorized`/`denied`，按此处理。
+
+### 访问与初始管理员密码
+
+- 本地默认访问：`http://localhost`
+- 管理员账号：`admin`（compose 的 `ADMIN_USERNAME` 可改，修改后需重新初始化才生效）
+- 初始密码：首次启动日志会打印一次，同时保存在 `./data/secrets/platform_admin_password`
+
+```bash
+docker compose logs zeokeel | grep -A5 "ZeoKeel 初始化完成"
+# 或：
+cat ./data/secrets/platform_admin_password
+```
+
+首次登录后请立即修改管理员密码。`ADMIN_PASSWORD` 只用于**首次初始化**时指定初始密码；初始化完成后修改 compose 里的 `ADMIN_PASSWORD` 不会修改数据库里的密码。
+
+## 3. 检查启动状态
+
+```bash
+docker compose ps
+docker compose logs --tail=100 zeokeel
+```
+
+- `db`、`zeokeel` 应为 `healthy`；`caddy` 启动依赖 `zeokeel` 健康。
+- 健康检查：`curl -fsS http://localhost/readyz`（经过 Caddy）；或 `docker compose exec zeokeel curl -fsS http://127.0.0.1:8080/readyz`。
+- 沙箱自检（容器运行中；`zeokeel` 在容器 PATH 中，默认配置 `/etc/zeokeel/zeokeel.yaml` 指向 `/run/zeokeel/zeokeel.yaml`）：
+
+```bash
+docker compose exec zeokeel zeokeel runtime doctor
+docker compose exec zeokeel zeokeel runtime selftest
+```
+
+`runtime doctor` 只做能力探测；`runtime selftest` 会在真实沙箱中执行 `python3 --version && node --version`，输出两行（`Python 3.x` 与 `v26.x`），不依赖模型或数据库。
+
+- 检查 cgroup 委派与 rootfs 挂载：
+
+```bash
+docker compose exec zeokeel ls /sys/fs/cgroup
+docker compose exec zeokeel sh -c 'grep /run/zeokeel/rootfs /proc/mounts'
+```
+
+确认 `/sys/fs/cgroup` 是委派后的 cgroup2 视图、`/run/zeokeel/rootfs/<sha256>` 是只读 ext4 挂载；`runtime doctor` 应有 `cgroup`、`rootfs`、`base-image`、`base-image-tools`、`disk` 等 OK 项，`runtime selftest` 应输出 Python 3 与 v26 两行。宿主不支持时启动日志会给出降级原因。
+
+**助理对话验证（可选）：** 配置模型后，用测试账号让助理执行 `python3 --version && node --version && pwd && df -h /mnt/workspace`，确认工作目录 `/mnt/workspace`、配额与预装办公软件；完整验收步骤见 [助理电脑上线验收](sandbox-acceptance.md)。
+
+## 4. 修改配置
+
+单 compose 交付不使用 `.env`、不挂载外部配置文件、不提供功能开关。**只编辑 `docker-compose.yaml` 中的值**，然后 `docker compose up -d` 使改动生效：
+
+| compose 项 | 默认值 | 说明 |
 |---|---|---|
-| 操作系统 | Linux x86_64；二进制静态链接，不依赖 cgo（v1.0.0 发布只提供 amd64，见 ADR-453） | 第 2.1 节 |
-| PostgreSQL | **19.0 及以上**，不支持 18 及以下 | 第 2.1 节、ADR-012 |
-| 数据库认证 | 平台登录角色必须使用 SCRAM：`password_encryption = scram-sha-256`，`pg_hba.conf` 使用 `scram-sha-256` | 第 2.1、15.3.2 节 |
-| 数据库扩展 | 不需要任何扩展（`pgvector` 仅 P2 语义检索可选） | 第 2.1.2 节 |
-| 同一 PG 集群 | **只允许一套部署**；测试与生产必须使用不同的 PG 集群 | 第 4.2 节、ADR-013 |
-| 附件存储 | 本地磁盘（多实例时必须是共享文件系统）或 S3 兼容存储 | 第 13.1.1 节 |
-
-## 2. 部署形态
-
-| 形态 | 交付物 |
-|---|---|
-| 单机 | 二进制 + systemd unit；或 `docker compose`（zeokeel + postgres:19） |
-| 多实例 | 容器镜像 + 负载均衡（无需会话粘滞；浏览器插件的连接码、在线状态与动作都经数据库在实例间共享，负载均衡只需支持 WebSocket，见 [管理员手册](admin.md#14-浏览器插件)）+ 企业 PG 高可用集群 + 共享文件系统或 S3 |
-| Kubernetes（P1） | Helm chart |
-| 离线 | 发布包包含二进制、镜像 tar、前端资源（已内嵌）、jieba 词典；不需要访问外网 |
-
-（第 15.3.1 节）
-
-仓库中的部署示例：`deploy/systemd/`、`deploy/compose/`、`deploy/helm/`、`deploy/config/zeokeel.example.yaml`、`deploy/prometheus/`。
-
-## 3. 离线安装
-
-离线发布包已包含运行所需的全部文件（第 15.3.1 节），安装过程不访问外网：
-
-1. 把离线综合包 `zeokeel_<版本>_offline_linux_<arch>.tar.gz` 拷贝到目标服务器并解压；解压后的目录同时
-   包含二进制与对应架构的镜像 tar（`zeokeel_<版本>_image_linux_<arch>.tar.gz`）。
-2. 二进制部署：把 `zeokeel` 放到 `PATH` 中，安装 systemd unit。
-   容器部署：用 `docker load -i zeokeel_<版本>_image_linux_<arch>.tar.gz` 导入镜像 tar。
-3. 前端资源已内嵌在二进制中，无需单独部署；jieba 词典随包提供（第 13.2.1 节）。
-4. 按下文 "首次安装" 继续。
-
-## 4. 首次安装
-
-以下步骤对应第 15.3.2 节。
-
-### 4.1 准备数据库（DBA，超级用户执行）
-
-```sql
-SET password_encryption = 'scram-sha-256';
-CREATE ROLE zeokeel_admin LOGIN CREATEROLE BYPASSRLS PASSWORD '<安装人员设定>';
-CREATE DATABASE zeokeel OWNER zeokeel_admin;
-GRANT pg_read_all_stats TO zeokeel_admin WITH ADMIN OPTION;
-```
-
-- `zeokeel_admin` 只在 `init`、`upgrade`、`user reset-password` 时使用，**不写入**运行时配置文件（第 4.2.1 节）。
-- 此后 `init`、`upgrade` 与运行时都不再需要超级用户。
-
-### 4.2 生成主密钥（KEK）
-
-```bash
-openssl rand -base64 32 > kek
-```
-
-KEK 必须离线妥善保管，**丢失后加密数据无法恢复**（第 15.5 节）。
-
-### 4.3 编写配置文件
-
-默认位置 `/etc/zeokeel/zeokeel.yaml`，或用 `--config` 指定。最少需要：
-
-```yaml
-server:
-  listen: ":8080"
-  public_url: "https://zeokeel.example.com"   # 必须；OAuth、MCP 资源标识、邮件链接都依赖它
-database:
-  url: "postgres://zeokeel_runtime@db:5432/zeokeel?sslmode=verify-full"
-  runtime_password_file: /run/secrets/runtime_pw
-  migrator_url: "postgres://zeokeel_migrator@db:5432/zeokeel?sslmode=verify-full"
-  migrator_password_file: /run/secrets/migrator_pw
-security:
-  kek_file: /run/secrets/kek
-files:
-  backend: local
-  local:
-    dir: /var/lib/zeokeel/files
-```
-
-配置规则（第 15.1 节）：
-
-- 优先级从低到高：内置默认值 → 配置文件 → 环境变量（`ZEOKEEL_` 前缀，`.` 换成 `__`，如 `ZEOKEEL_DATABASE__URL`）→ 命令行参数。
-- 敏感项（数据库密码、KEK、S3 密钥）支持 `*_file` 形式，从文件读取。
-- 启动时校验全部配置，有任何错误都拒绝启动并列出全部问题。
-- 全部配置项见第 15.1.2 节；运行时可调整的业务设置不在配置文件中，见 [管理员手册](admin.md#6-平台设置)。
-
-### 4.4 初始化：`zeokeel init --api-group`
-
-```bash
-zeokeel init --config /etc/zeokeel/zeokeel.yaml \
-  --api-group paas.example.com \
-  --admin-url 'postgres://zeokeel_admin@db:5432/zeokeel?sslmode=verify-full' \
-  --admin-db-password-file /run/secrets/zeokeel_admin_pw \
-  --admin-username admin \
-  --admin-password-file /run/secrets/platform_admin_pw \
-  --migrator-password-file /run/secrets/migrator_pw \
-  --runtime-password-file /run/secrets/runtime_pw
-```
-
-| 参数 | 说明 |
-|---|---|
-| `--api-group <域名>` | **必填，初始化后不可修改。** 应当是企业实际控制的域名。要求：只含小写字母、数字、`-`、`.`，至少一个 `.`，总长 ≤ 63。DSL 的 `apiVersion`（如 `paas.example.com/v1`）、注解前缀、事件类型前缀都由它派生（第 5.2.4 节） |
-| `--admin-url` | 必填。`zeokeel_admin` 的连接串，**不得包含密码**（含密码时拒绝执行） |
-| `--admin-db-password-file` | `zeokeel_admin` 的密码文件；省略时在终端交互输入（非交互环境下省略会报错） |
-| `--admin-username` / `--admin-password-file` | 首个**平台管理员**（业务账号），省略时交互输入。与数据库角色 `zeokeel_admin` 无关 |
-| `--migrator-password-file` / `--runtime-password-file` | 把随机生成的 `zeokeel_migrator`、`zeokeel_runtime` 密码写入这两个文件；省略时在终端**只显示一次** |
-
-`init` 在一个事务中完成，失败则整体回滚。它会：检查同集群单部署（已有 `zeokeel_migrator`、`zeokeel_runtime` 或任何 `zeokeel_platform_*` / `zeokeel_app_*` 角色时拒绝执行）；创建登录角色与平台角色、`platform` schema 与平台表；写入 `system` 用户、部署 ID、API 组名、首个平台管理员、数据密钥与令牌签名密钥（第 15.3.2 节第 4 步）。
-
-应用的数据库角色不在 `init` 中创建，而是在创建应用时由平台自动创建（第 6.19 节）。
-
-### 4.5 诊断：`zeokeel doctor`
-
-```bash
-zeokeel doctor --config /etc/zeokeel/zeokeel.yaml
-```
-
-检查项（第 15.2.1 节）：
-
-| 检查 | 级别 |
-|---|---|
-| PG 版本 ≥ 19.0 | 错误 |
-| 平台库结构版本与二进制兼容 | 错误 |
-| 登录角色密码为 SCRAM 格式 | 错误 |
-| 各角色属性（CREATEROLE、BYPASSRLS 等）与成员关系正确，无多余成员关系 | 错误 |
-| 同集群单部署：集群中全部 `zeokeel_` 角色都属于本部署 | 错误 |
-| 连接数预算：所有实例连接池上限之和 ≤ `max_connections` × 70% | 警告 |
-| 共享文件目录可读写（多实例本地存储时） | 错误 |
-| 实例时钟超前（比数据库时间快 2 秒以上） | 警告 |
-| KEK 能解密全部数据密钥 | 错误 |
-| 各应用快照可加载 | 错误（逐个应用列出） |
-| API 组名与平台数据密钥存在 | 错误 |
-| 未配置独立文件域名 `files.public_url` | 提示 |
-| PG 19 升级后需要重建全文索引 | 警告 |
-| 分区表未来 3 个月的分区存在 | 警告 |
-| 表膨胀率 > 30% | 提示 |
-| `--after-restore`：`ready` 状态的附件在存储中都存在 | 错误 |
-| 用量与计费前置：开启计费拦截（`billing.enforce`）时组织预算与模型价目齐全 | 错误（只计量模式下为提示） |
-
-有 "错误" 项时先处理再启动服务。
-
-启用助理电脑（`runtime.enabled=true`）时，另需执行 `zeokeel runtime doctor`，见 [管理员手册：助理电脑](admin.md#13-助理电脑用户隔离运行时)。上线前还需由非作者验收人完成一次真实部署验收（doctor + 逃逸负向用例），见 [助理电脑上线验收](sandbox-acceptance.md)；通过前试点不开助理电脑。
-
-### 4.6 启动：`zeokeel serve`
-
-```bash
-zeokeel serve --config /etc/zeokeel/zeokeel.yaml
-```
-
-- `server.roles` 为 `[api, worker]` 时（第 15.1.2 节示例），同一进程既处理请求也执行后台任务。
-- 健康检查（第 15.9 节）：`/healthz` 表示进程存活；`/readyz` 表示数据库可连接、快照已加载、未处于关闭中，失败时负载均衡应摘除该实例。
-
-### 4.7 配置反向代理
-
-- 主域名 TLS 终止；转发 `X-Forwarded-For`、`X-Forwarded-Proto`。
-- 在 `server.trusted_proxies` 中填写代理所在网段。
-- 可选（推荐）：配置独立文件域名 `files.public_url`（如 `https://files.example.com`），并为它另加一个虚拟主机（第 13.1.5 节）。
-
-安装完成后，用首个平台管理员登录 `server.public_url`。
-
-## 5. 升级
-
-平台使用语义化版本。同一大版本内保证 DSL 兼容、平台库可在线升级（第 15.4 节）。
-
-1. **备份**（见下节）。
-2. 预览：
-   ```bash
-   zeokeel upgrade --config /etc/zeokeel/zeokeel.yaml \
-     --admin-url 'postgres://zeokeel_admin@db:5432/zeokeel?sslmode=verify-full' --dry-run
-   ```
-3. 执行：同上命令去掉 `--dry-run`。`upgrade` 升级平台库结构、各应用系统表，并把各应用 DSL 转换到新的存储版本（第 5.2.2 节）。
-4. 滚动重启各实例。
+| `x-site-url` | `http://localhost` | 对外访问地址；改 `https://你的域名` 后 Caddy 自动申请/使用 HTTPS。域名须解析到本机且 80/443 可达 |
+| `API_GROUP` | `paas.example.com` | DSL 的 API 组名；**首次初始化后不可修改**，正式部署前改成企业域名 |
+| `x-db-admin-password` | 占位值 | `zeokeel_admin` 的口令，db initdb 与 zeokeel 共用；**首次部署前建议修改** |
+| `db.environment.POSTGRES_PASSWORD` | 占位值 | PostgreSQL 超级用户口令；**首次部署前建议修改** |
+| `ADMIN_USERNAME` | `admin` | 首个平台管理员用户名（首次初始化前有效） |
+| `ADMIN_PASSWORD` | 未设置 | 不设置则首次启动随机生成；仅首次初始化前有效 |
+| `TZ` | `Asia/Shanghai` | 平台时区 |
 
 注意：
 
-- 二进制启动时检查平台库版本：库版本低于二进制要求时拒绝启动；高于要求但属于同一大版本时允许启动（便于滚动升级和回退到同一大版本内的更早小版本）；属于更高大版本时拒绝启动。
-- 平台升级不直接修改业务表；业务表结构由应用的 DSL 发布与迁移管理。
-- 升级 PostgreSQL 大版本后，如 `doctor` 提示需要重建全文索引，按提示处理（第 2.1.1 节）。
-- **升级到含迁移 `0015_agent_platform` 的版本（Agent 平台）**：MCP 访问限制（原称"按人授权"）**只用于收紧**（ADR-198、ADR-233）：没有任何匹配的限制时，按应用自己的 MCP 开放度（`mcp.stage`）与客户端策略取值。升级后既有 MCP 客户端、API 令牌、CLI、服务账号的调用**不会**变成 forbidden，不需要补授权；要禁止某人或某部门经 MCP 访问，显式设置一条 `off` 限制。另外任务通知新增 `agent_task` 类型、助理会话可以不属于任何应用，均为向后兼容的扩展。
+- 数据库口令只影响**首次初始化**。初始化后只改 compose 而不改数据库，会导致 `zeokeel` 连不上数据库；需要同时执行对应的 `ALTER ROLE`（或备份后重置 `./data` 重新初始化）。
+- 修改 `x-site-url` 只改 compose 这一行；若需内网自签证书，按 compose 注释给 caddy 的 `command` 加 `--internal-certs`，并让客户端信任 Caddy 内部 CA。
+- `API_GROUP` 在首次 `init` 时写入数据库；初始化后修改 compose 不会改变已初始化的值，只能重置数据后重新初始化。
+- 其他业务设置（用户、权限、模型地址/Key、搜索、计费、浏览器插件等）在管理界面中配置，不在 compose 里增加开关。
 
-### 5.1 升级到带"个人助理"的版本（第二轮及以后）的注意事项
+## 5. 升级
 
-| 变化 | 升级时要做什么 |
-|---|---|
-| 平台库迁移 `0016`–`0021`（待确认结果回灌、同会话执行约束、计费计量、浏览器设备、外部内容标记、会话命令规则），以及之后版本新增的迁移 | 不需要手工操作，`zeokeel upgrade` 按版本自动执行 |
-| 计费总开关 `billing.enforce` **默认关闭**（ADR-196） | 只记录用量、不拦截：升级后构建助手、数据问答与个人助理照常可用，没有价目的模型按 0 元记录。需要按预算拦截时，先在"平台管理 → 用量与计费"设置组织预算与模型价目，再开启拦截；`zeokeel doctor` 会检查前置 |
-| 浏览器插件总开关 `browser.enabled`（默认开，ADR-194） | 不想让员工连接浏览器时，在"平台管理 → 浏览器插件"关闭；关闭后立即断开全部插件 |
-| 助理电脑（用户隔离运行时）**默认关闭** | 不启用则无需任何操作。启用见 [管理员手册：助理电脑](admin.md#13-助理电脑用户隔离运行时)：容器部署叠加 `deploy/compose/docker-compose.sandbox.yaml`，Helm 设置 `runtime.sandbox.enabled=true`，并导入 rootfs、执行 `zeokeel runtime doctor` |
-| 新增 Prometheus 指标与告警（Agent 任务、预算拒绝、沙箱） | 重新加载发布包中的 `deploy/prometheus/zeokeel-alerts.yaml`（Helm 的 PrometheusRule 随 chart 更新） |
+升级前先备份（见第 6 节）：
 
-## 6. 备份与恢复
+```bash
+docker compose pull
+docker compose up -d
+```
 
-| 对象 | 方式 | 责任方 |
+- 新本体镜像自带新的 `rootfs.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理宿主机 rootfs。
+- 启动代码会自动执行 `zeokeel upgrade`；数据库迁移失败时容器不会进入 `serve`，请先排查日志。
+- Release 的 `docker-compose.yaml` 里镜像版本已固定；升级时用新 Release 的 compose 文件，并重新应用你改过的 `x-site-url`、`API_GROUP`、数据库口令等值（`API_GROUP` 已写入数据库，不会因替换 compose 改变）。
+- 旧镜像可用 `docker image prune` 清理；旧版本的 GHCR 标签可能保留，回滚需使用对应版本的 compose 与镜像，并遵守同一大版本内回滚限制（跨大版本不支持直接回退）。
+
+## 6. 备份、恢复与重置
+
+### 备份什么
+
+| 宿主路径 | 内容 | 是否必须备份 |
 |---|---|---|
-| 数据库 | 企业现有 PG 备份方案（推荐 pgBackRest：全量 + WAL 归档，支持时间点恢复） | 企业 DBA |
-| 附件（本地） | 文件级备份 `files.local.dir`；**先备份数据库，后备份文件**（文件按内容哈希寻址，多出的文件无害） | 企业运维 |
-| 附件（S3） | 开启桶版本控制 | 企业运维 |
-| KEK | 离线保管 | 企业安全 |
-| 单个应用 | `zeokeel app export`（逻辑导出） | 应用管理员 |
+| `./data/pgdata` | PostgreSQL 数据（平台库与全部应用数据） | 是 |
+| `./data/files` | 附件 | 是 |
+| `./data/users` | 员工工作区、会话 upper、`.disks/*.img` 磁盘镜像 | 是（员工数据） |
+| `./data/connectors` | 已导入的连接器包 | 是（如有） |
+| `./data/secrets` | KEK、数据库口令、管理员初始密码、初始化标记 | 是（KEK 另需离线保管） |
+| `./data/caddy` | Caddy 证书与状态 | 建议 |
 
-（第 15.5 节）
+rootfs 不备份：它在 `zeokeel` 镜像内，由镜像版本决定。
 
-单个应用的导出与导入：
-
-```bash
-zeokeel app export crm --out crm.zeokeel.tar.zst        # DSL + 数据 + 附件
-zeokeel app import crm.zeokeel.tar.zst --key crm2       # 可选 --key 指定新 key
-```
-
-导入时 DSL 的 API 组名会改写为本部署的组名。也可以在界面中使用 "应用管理" 的导出、导入（能力 `platform.app.export` / `import`）。
-
-**恢复后检查：**
+### 备份
 
 ```bash
-zeokeel doctor --config /etc/zeokeel/zeokeel.yaml --after-restore
+docker compose down            # 停止全部服务；数据库与磁盘镜像处于一致状态
+cp -a ./data ./data-backup-$(date +%Y%m%d-%H%M%S)
+# KEK 必须另外离线保存，不要只和备份放在同一台机器
+cp ./data/secrets/kek /离线存储/kek
+docker compose up -d
 ```
 
-检查附件引用完整性（数据库中 `ready` 状态的附件在存储中都存在），启用了助理电脑时还检查助理工作区与磁盘镜像（`workspaces`）。
+KEK 丢失后，数据库中的加密字段（第三方凭据、通知密钥等）无法解密；即使数据库备份完好也无法恢复。
 
-**compose 小规模部署的开箱备份：** 没有企业 DBA 时，可以叠加 `deploy/compose/docker-compose.backup.yaml`，启用定时备份 sidecar（`pg_dump -Fc` + 附件 + 助理工作区，按天保留）。恢复步骤与演练见 [备份与恢复演练](restore.md)。KEK 不在备份内，必须离线另存。
+### 恢复
 
-**表膨胀整理（可选）：** 大批量回填或清理后，`doctor` 会报告膨胀率超过 30% 的表。由 DBA 在低峰期以 `zeokeel_migrator` 连接，`SET ROLE` 到表的属主角色后执行 `REPACK (CONCURRENTLY)`。该操作不能在事务块中执行，且**不得**在该应用有进行中的迁移、回填、导出或长事务时执行。完整限制见第 15.5 节。
+在目标目录放好**同版本**的 `docker-compose.yaml` 与 `./data` 备份，然后：
 
-## 7. KEK（主密钥）管理
-
-KEK 用于加密平台的数据密钥（DEK），DEK 再加密 IdP 密钥、TOTP 种子、Webhook 与连接器密钥、OAuth 签名私钥、AI 助手 API Key 等（第 4.4 节）。
-
-### 7.1 配置
-
-- 只有一个版本时：`security.kek_file: /run/secrets/kek`（版本号视为 1）。
-- 轮换期间：`security.kek_files` 同时列出新旧版本（与 `kek_file` 二选一）：
-
-```yaml
-security:
-  kek_files:
-    - {version: 1, file: /run/secrets/kek_v1}
-    - {version: 2, file: /run/secrets/kek_v2}   # 新建的 DEK 使用版本号最大的 KEK
+```bash
+docker compose up -d
+docker compose exec zeokeel zeokeel doctor --after-restore
 ```
 
-### 7.2 轮换（P1）
+`--after-restore` 检查附件引用完整性、员工工作区与磁盘镜像是否齐全。恢复前确认 KEK 与备份时一致；恢复期间不要写入旧数据。详细步骤与演练见 [备份与恢复演练](restore.md)。
 
-更换 KEK 只能通过 CLI，没有对应的界面或 MCP 能力。它只重新加密 DEK，不需要重新加密业务数据。
+### 重置
 
-1. 生成新 KEK：`openssl rand -base64 32 > kek_v2`。
-2. 把全部实例的配置改为 `kek_files` 同时包含新旧两个版本，滚动重启。
-3. 执行：
-   ```bash
-   zeokeel rotate-kek --config /etc/zeokeel/zeokeel.yaml --new-kek-file /run/secrets/kek_v2
-   ```
-4. 确认 `platform.data_key` 中不再有 `kek_version` 为旧版本的行；`zeokeel doctor` 的 KEK 检查通过。
-5. 再次滚动更新配置，删除旧版本。
+```bash
+docker compose down
+rm -rf ./data
+docker compose up -d
+```
 
-## 8. 其他运维命令
+下次启动重新初始化：生成新的 KEK、数据库口令和随机管理员初始密码。旧数据、旧 KEK 不可恢复（除非已备份），旧初始化标记也会消失。
 
-| 命令 | 说明 |
+## 7. KEK 管理
+
+- KEK 在首次启动时随机生成，保存在 `./data/secrets/kek`（权限 `0600`）；不要提交到版本库，不要只放在同一块备份盘上。
+- 丢失 KEK 会导致加密数据不可解密；迁移/恢复部署时必须一并带上原 KEK。
+- KEK 轮换属于高级运维操作，需按规格第 15 章和 CLI 说明执行；普通升级不需要轮换 KEK。
+
+## 8. 常用运维命令
+
+```bash
+docker compose ps
+docker compose logs -f zeokeel
+docker compose restart zeokeel
+docker compose exec zeokeel zeokeel runtime doctor
+docker compose exec zeokeel zeokeel version
+```
+
+- 容器内只读根文件系统，配置由启动代码渲染到 `/run/zeokeel/zeokeel.yaml`；不要手工编辑容器内文件，重启会重新生成。
+- 数据只在 `./data`；不要删除或替换正在运行的 `./data/pgdata`、`./data/users`。
+- 应用配置与日常管理在平台界面完成，见 [管理员手册](admin.md)。
+
+## 9. 排障
+
+| 现象 | 排查 |
 |---|---|
-| `zeokeel version` | 版本、提交、构建时间、支持的 PG 范围、DSL 版本 |
-| `zeokeel user reset-password <用户名>` | 紧急重置管理员密码（需要 `--admin-url`，以 `zeokeel_admin` 连接） |
-| `zeokeel files migrate --from local --to s3` | 附件从本地迁移到 S3，逐个复制并校验哈希，完成后切换配置 |
-| `zeokeel dsl validate <目录> [--api-group <域名>]` | 离线校验 DSL |
-| `zeokeel dsl convert --to <版本> <目录>` | 离线转换 DSL 版本 |
-| `zeokeel dsl schema --out <目录>` | 导出各 kind 的 JSON Schema（可用于编辑器补全） |
-| `zeokeel dsl export <app> --out <目录>` | 导出应用当前发布版本的 DSL（保留注释与键顺序） |
-| `zeokeel runtime doctor` | 助理电脑（用户隔离运行时）环境自检 |
-| `zeokeel runtime rootfs import <tar>` / `list` | 离线导入、查看助理电脑的基础镜像（rootfs 发布物） |
-| `zeokeel runtime gc [--dry-run]` | 回收过期运行时与空间（`serve` 每 5 分钟已自动执行，一般不需要手工运行） |
+| 日志提示 rootfs 挂载失败 / 沙箱降级，或 `runtime doctor` 的 `rootfs`/`disk` 失败或 WARN | 这是宿主 loop 不可用：确认宿主可 `sudo modprobe loop`，容器有 `MKNOD` 与 `c 10:237`/`b 7:*` device 规则；平台仍可启动，修复宿主后重启容器即可恢复沙箱；另确认 `./data` 在本地 ext4/xfs |
+| 拉取 `ghcr.io/zeokeel/zeokeel` 401/402 | 确认镜像为公开包；私有镜像或内网 registry 需 `docker login` 并修改 compose 的镜像地址 |
+| 拉取 postgres/caddy 失败 | 检查 Docker Hub 访问或镜像加速；三个镜像版本固定在 compose 中 |
+| 80/443 被占用 | 停止占用进程，或修改 caddy 的 `ports` 映射；Caddy 是唯一对外入口 |
+| `zeokeel` 启动后 unhealthy | `docker compose logs zeokeel`；常见为数据库口令不一致（只改了 compose 未改库）、`./data` 权限或磁盘满 |
+| 沙箱自检失败/日志提示降级 | 查看启动日志与 `runtime doctor` 输出：确认 Linux amd64、cgroup v2、user namespace、`/dev/loop-control`、`./data` 所在文件系统（必须本地 ext4/xfs），不要用 Docker Desktop |
+| 管理员初始密码找不到 | `cat ./data/secrets/platform_admin_password`；首次启动日志中也有；若数据已重置则生成新的随机密码 |
+| Caddy HTTPS 失败 | 确认 `x-site-url` 是实际域名、DNS 解析到本机、80/443 可从公网/客户端访问；内网自签需 `--internal-certs` 并信任内部 CA |
+| 升级后数据库迁移失败 | 保留日志与 `./data` 备份；不要删除 `pgdata`；按日志修复后再 `docker compose up -d`，必要时回退到备份和旧版本 compose |
 
-（第 15.2 节）
+## 10. 部署须知
 
-## 9. 可观测性
-
-- **日志**：JSON 格式输出到标准输出；不会记录密码、token、Cookie、密钥与敏感字段值（第 15.6 节）。
-- **指标**：Prometheus 格式，`/metrics`。`observability.metrics_listen` 为空时挂在主端口，仅允许 `trusted_proxies` 访问。指标清单见第 15.7 节。
-- **追踪**：配置 `observability.otlp_endpoint` 后导出 OTLP 追踪。
-- **告警规则**：发布包附带 Prometheus 规则文件（`deploy/prometheus/zeokeel-alerts.yaml`），包括任务积压、任务失败、outbox 积压、迁移暂停、连接池等待、实例失联、认证失败激增，以及助理任务阻塞激增、预算拒绝激增、助理电脑运行环境失败（第 15.8 节）。每条告警的含义与处置见 [管理员手册：监控与告警](admin.md#10-系统状态与监控)。
-
-## 10. 部署须知：已接受的残余风险
-
-按 ADR-014，以下取舍必须告知部署方：
-
-- 撤销 OAuth 授权或吊销客户端后，已签发的 access token **最多 10 分钟内**仍然有效（有效期自然到期）；停用用户后最多约 60 秒内被拒绝（第 9.3.4 节）。
-- 附件上传、下载令牌和确认重试的 `requestState` 在有效期内可以重复使用（下载令牌 60 秒）。
-- 主站 CSP 允许 `style-src 'unsafe-inline'`（第 16.2 节）。
-- 未配置独立文件域名时，附件与主站同源（下载一律 `attachment` + `nosniff` + `CSP: sandbox`）。S3 后端下载经 302 跳转到预签名 URL，无法附加 `nosniff` 与 CSP 响应头（第 13.1.5 节）。
-- 读审计（含敏感字段读取）异步批量写入，进程崩溃时可能丢失最近 1 秒的读审计（第 10.8 节）。
-- 脚本沙箱限制执行时间、调用栈深度、源码与输入输出大小，**不限制内存**（第 11.8 节）。
-- 出站请求（Webhook、连接器、CIMD、模型地址、外部 MCP 服务）默认允许访问内网地址，不需要白名单；旧配置中的 `security.outbound_allowlist` 已废弃，保留不报错但不再生效，启动日志会提示可删除（第 16.6 节）。
+- 这是唯一支持的部署方式；不要混用其他编排方式、额外 overlay 文件或手工 rootfs 导入。
+- 平台默认开启个人助理、助理电脑（沙箱）与浏览器插件；模型 API 地址与 Key 需要管理员在界面配置，未配置模型时助理不可用，其余功能正常。
+- 沙箱在 `zeokeel` 容器内执行：root + 最小 capabilities、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根；**不使用 privileged**。启动代码临时挂载 `/sys/fs/cgroup` 创建委派子树，绑定到 `/sys/fs/cgroup` 后立即卸载并隐藏 `/host-cgroup`；loop-control 节点缺失时用 `mknod`（10:237）自建，配合 compose 的 `device_cgroup_rules`。
+- Caddy 是唯一对外入口；数据库和 `zeokeel` 不暴露宿主机端口。
+- 数据库口令在 compose 内以占位值提供，仅 compose internal 网络可访问；**正式部署前请修改**。管理员初始密码随机生成并落盘/打印日志。
+- 需要 HTTPS 才能使用浏览器插件（`wss://`）；本地 `http://localhost` 下除插件外其余功能可用。

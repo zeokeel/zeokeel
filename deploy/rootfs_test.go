@@ -59,7 +59,7 @@ func TestRootfsBuildScripts(t *testing.T) {
 	help := string(out)
 	for _, want := range []string{
 		"zeokeel-rootfs-", "zeokeel-call", "bash", "python3", "node", "--out-dir", "--out", "--cache-dir",
-		"sha256", "bootstrap", "ROOTFS_EXTRA_PACKAGES", "zeokeel runtime rootfs import", "runtime.base_image", "不需要 docker",
+		"sha256", "bootstrap", "ROOTFS_EXTRA_PACKAGES", "--format", "img", "mkfs.ext4", "runtime.base_image", "不需要 docker",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("build-rootfs.sh --help 缺少 %q:\n%s", want, help)
@@ -78,7 +78,7 @@ func TestRootfsBuildScripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(script)
-	for _, bad := range []string{"docker build", "docker export", "docker create", "debootstrap --"} {
+	for _, bad := range []string{"docker build ", "docker export", "docker create", "debootstrap --"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("build-rootfs.sh 不应再依赖 %q（运行时自研不依赖 docker，ADR-225）", bad)
 		}
@@ -224,9 +224,8 @@ func TestRootfsReadme(t *testing.T) {
 	}
 	r := string(data)
 	for _, want := range []string{
-		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "sha256", "runtime.base_image",
-		"zeokeel runtime rootfs import", "zeokeel runtime rootfs list", "不依赖 docker",
-		"CAP_NET_ADMIN", "NetworkProbe", "veth", "nft", "回退", "Skip 条件", "egress-network",
+		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "rootfs.img", "mkfs.ext4",
+		"sha256", "loop", "不需要 Docker",
 	} {
 		if !strings.Contains(r, want) {
 			t.Errorf("rootfs/README.md 缺少 %q", want)

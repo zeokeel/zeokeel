@@ -17,14 +17,8 @@ endif
 ifneq ($(strip $(SOURCE_DATE_EPOCH)),)
 CONFIGURE_FLAGS += -DZEOKEEL_SOURCE_DATE_EPOCH=$(SOURCE_DATE_EPOCH)
 endif
-ifneq ($(strip $(DIST_ARCHS)),)
-CONFIGURE_FLAGS += "-DZEOKEEL_DIST_ARCHS=$(DIST_ARCHS)"
-endif
 ifneq ($(strip $(IMAGE)),)
 CONFIGURE_FLAGS += -DZEOKEEL_IMAGE=$(IMAGE)
-endif
-ifneq ($(strip $(IMAGE_PLATFORMS)),)
-CONFIGURE_FLAGS += -DZEOKEEL_IMAGE_PLATFORMS=$(IMAGE_PLATFORMS)
 endif
 ifneq ($(strip $(FUZZTIME)),)
 CONFIGURE_FLAGS += -DZEOKEEL_FUZZTIME=$(FUZZTIME)
@@ -42,7 +36,7 @@ endif
 CMAKE_TARGETS := build test test-short test-fast test-e2e test-dev \
 	brand-assets brand-apply test-browser-extension package-browser-extension \
 	archcheck webcheck fmt lint versioncheck routecheck speccheck \
-	notices deploy-sync web-build dist image image-oci fuzz chaos perf
+	notices web-build image fuzz chaos perf
 
 .PHONY: configure all test-playwright $(CMAKE_TARGETS)
 
