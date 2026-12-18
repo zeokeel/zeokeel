@@ -80,7 +80,7 @@ func (mcpRegistry) Invoke(_ context.Context, _ *contract.Principal, id string, a
 
 func newMCPHandler(tb testing.TB) *mcpserver.Handler {
 	h, err := mcpserver.New(mcpserver.Options{
-		PublicURL: mcpPublicURL, APIGroup: "paas.example.com", Version: "fuzz",
+		PublicURL: mcpPublicURL, APIGroup: "zeokeel.com", Version: "fuzz",
 		Tokens: mcpTokens{}, Registry: mcpRegistry{}, Signer: mcpserver.NewHMACSigner([]byte("fuzz-key")),
 		ConfirmWait: 10 * time.Millisecond, ConfirmPoll: 5 * time.Millisecond, ProgressEvery: 5 * time.Millisecond,
 	})

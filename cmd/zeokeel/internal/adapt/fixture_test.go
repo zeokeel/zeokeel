@@ -9,7 +9,7 @@ import (
 const fixtureKey = "crm"
 
 // fixtureSrc 是测试用 DSL：覆盖 M1 类型与部分 M2/M3 功能（以完整功能集合校验）。
-const fixtureSrc = `apiVersion: paas.example.com/v1
+const fixtureSrc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -18,7 +18,7 @@ metadata:
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -53,7 +53,7 @@ spec:
     tier: core
     descriptions: {query: 查询客户}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -146,7 +146,7 @@ spec:
           properties:
             reason: {type: string, title: 原因}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata:
   name: pricing
@@ -157,7 +157,7 @@ spec:
   source: |
     function main(ctx, input) { return {}; }
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata:
   name: recalc
@@ -168,7 +168,7 @@ spec:
   kind: mutation
   run: {script: pricing}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata:
   name: sync_all
@@ -178,7 +178,7 @@ spec:
   kind: mutation
   run: {script: pricing}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -204,7 +204,7 @@ spec:
       when: "self.stage == 'lead'"
   appActions: [sync_all]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: manager

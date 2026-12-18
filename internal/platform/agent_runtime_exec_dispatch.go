@@ -432,7 +432,9 @@ callLoop:
 		if call.Name == AgentToolLoadSkill || call.Name == AgentToolFinish || call.Name == AgentToolAskUser || call.Name == AgentToolBash {
 			sideEffect := call.Name == AgentToolBash
 			startTitle := metaTitle(call.Name)
-			if t, ok := s.connectorSkillToolTitle(call); ok && call.Name == AgentToolLoadSkill {
+			if t, ok := s.toolSkillToolTitle(call); ok && call.Name == AgentToolLoadSkill {
+				startTitle = t // 随助理电脑提供的工具技能："使用技能：Word 文档"（ADR-459）
+			} else if t, ok := s.connectorSkillToolTitle(call); ok && call.Name == AgentToolLoadSkill {
 				startTitle = t // 随连接器提供的技能："使用技能：飞书消息"（ADR-419）
 			}
 			emitToolStarted(call, startTitle, sideEffect)
@@ -459,6 +461,20 @@ callLoop:
 					recorded = append(recorded, rec)
 					resultBlocks = append(resultBlocks, rb)
 					emitToolResult(call, sideEffect, false, map[string]any{"error": true})
+					if stop, err := persist(); err != nil {
+						return nil, err
+					} else if stop {
+						ended = true
+						break callLoop
+					}
+					continue
+				}
+				// 随助理电脑提供的工具技能（"<工具>/<名称>"，ADR-459）：优先于连接器技能，同样不占技能名额、不降级来源。
+				if s.isToolSkillKey(in.Name) {
+					raw, isErr := s.loadToolSkill(ctx, curTask, strings.TrimSpace(in.Name), agentBashAllowedForTask(curTask, opts))
+					recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, SideEffect: false, Result: rawJSON(raw)})
+					resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(raw), isErr))
+					emitToolResult(call, sideEffect, !isErr, map[string]any{"name": strings.TrimSpace(in.Name), "error": isErr})
 					if stop, err := persist(); err != nil {
 						return nil, err
 					} else if stop {

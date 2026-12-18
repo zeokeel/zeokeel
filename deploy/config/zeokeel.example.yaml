@@ -102,9 +102,9 @@ assistant:
   enabled: true                                  # 默认启用；模型地址/Key 在 platform.setting（第 14.2 节）配置
 
 runtime:
-  # 沙箱/助理电脑默认启用；容器内由启动代码挂载 rootfs.img 到 /run/zeokeel/rootfs 并写入 base_image。
+  # 沙箱/助理电脑默认启用；容器内由启动代码挂载 sandbox.img 到 /run/zeokeel/sandbox 并写入 base_image。
   enabled: true
-  rootfs_dir: /run/zeokeel/rootfs                # 容器内：/app/rootfs.img 只读 loop 挂载的 /run/zeokeel/rootfs/<sha256>；本地开发可改为自己的 rootfs 目录
+  rootfs_dir: /run/zeokeel/sandbox                # 容器内：/app/sandbox.img 只读 loop 挂载的 /run/zeokeel/sandbox/<sha256>；本地开发可改为自己的 rootfs 目录
   # base_image: "<64 位小写 sha256>"             # 容器内由 entrypoint 自动写入；本地开发目录唯一时可留空
   users_dir: /var/lib/zeokeel/users              # 容器内为 ./data/users
   cgroup_root: /sys/fs/cgroup/zeokeel            # 容器启动代码委派到 /sys/fs/cgroup 后的 cgroup 根

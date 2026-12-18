@@ -34,7 +34,6 @@ import (
 )
 
 const (
-	apiGroup    = "paas.example.com"
 	adminPass   = "e2e-admin-password"
 	salesPass   = "e2e-sales-password"
 	dbAdminPass = "e2e-db-admin"
@@ -45,14 +44,14 @@ const (
 
 // appDSL 是验收用应用：5 个对象（M1 类型：文本、数字、小数、金额、日期、布尔、枚举、关联、人员），
 // 角色 sales 只能读写自己负责的记录（rows: owner），看不到产品的折扣率（fields.deny）；角色 analyst 可读全部产品。MCP 阶段 write，以便验证 scope 检查。
-const appDSL = `apiVersion: paas.example.com/v1alpha1
+const appDSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: crm, title: 客户关系管理}
 spec:
   timezone: Asia/Shanghai
   mcp: {stage: write}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -69,7 +68,7 @@ spec:
       vip: {type: boolean, title: 重点客户}
   mcp: {tier: core}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: contact, title: 联系人}
 spec:
@@ -82,7 +81,7 @@ spec:
       customer: {type: string, format: uuid, title: 客户, x-zeokeel-ref: {object: customer}}
       age: {type: integer, title: 年龄}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: opportunity, title: 商机}
 spec:
@@ -97,7 +96,7 @@ spec:
       close_date: {type: string, format: date, title: 预计成交}
       reviewer: {type: string, format: uuid, title: 审核人, x-zeokeel-type: user}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -109,7 +108,7 @@ spec:
       name: {type: string, title: 产品名称}
       rate: {type: string, title: 折扣率, x-zeokeel-type: decimal, x-zeokeel-precision: 6, x-zeokeel-scale: 4}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: followup, title: 跟进记录}
 spec:
@@ -122,7 +121,7 @@ spec:
       customer: {type: string, format: uuid, title: 客户, x-zeokeel-ref: {object: customer}}
       happened_on: {type: string, format: date, title: 日期}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec:
@@ -138,7 +137,7 @@ spec:
       fields:
         deny: [rate]
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Role
 metadata: {name: analyst, title: 分析员}
 spec:
@@ -246,7 +245,7 @@ observability:
 	require.NoError(t, os.WriteFile(pw, []byte(adminPass), 0o600))
 	dbpw := filepath.Join(e.dir, "admin_db_pw")
 	require.NoError(t, os.WriteFile(dbpw, []byte(dbAdminPass), 0o600))
-	cmd := exec.Command(e.bin, "init", "--config", e.cfg, "--api-group", apiGroup, "--admin-url", e.adminURL,
+	cmd := exec.Command(e.bin, "init", "--config", e.cfg, "--admin-url", e.adminURL,
 		"--admin-db-password-file", dbpw,
 		"--admin-username", "admin", "--admin-password-file", pw,
 		"--migrator-password-file", filepath.Join(e.dir, "migrator_pw"), "--runtime-password-file", filepath.Join(e.dir, "runtime_pw"))

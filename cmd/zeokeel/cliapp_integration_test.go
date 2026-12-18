@@ -78,7 +78,7 @@ func TestDSLExport_AppExportImport(t *testing.T) {
 	assert.Contains(t, string(app), "name: "+src)
 	_, err = os.Stat(filepath.Join(dir, "objects", "customer.yaml"))
 	require.NoError(t, err)
-	stdout, err = runCmd(t, nil, "dsl", "validate", dir, "--api-group", testAPIGroup)
+	stdout, err = runCmd(t, nil, "dsl", "validate", dir)
 	require.NoError(t, err, stdout)
 
 	_, err = runCmd(t, cliDeps(), "dsl", "export", "nosuchapp", "--config", d.configPath, "--out", filepath.Join(t.TempDir(), "x"))

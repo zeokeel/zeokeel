@@ -53,7 +53,7 @@ describe('branding 校验（与后端 internal/schema/dsl/branding.go 一致，�
   })
 })
 
-const src = `apiVersion: paas.example.com/v1
+const src = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -64,7 +64,7 @@ spec:
     title: 销售
     footer: 旧页脚
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: deal

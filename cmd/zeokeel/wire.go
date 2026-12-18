@@ -22,6 +22,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/auth"
 	"github.com/zeokeel/zeokeel/internal/authz"
 	"github.com/zeokeel/zeokeel/internal/botchannel"
+	"github.com/zeokeel/zeokeel/internal/brand"
 	"github.com/zeokeel/zeokeel/internal/config"
 	"github.com/zeokeel/zeokeel/internal/crypto"
 	"github.com/zeokeel/zeokeel/internal/data"
@@ -164,6 +165,9 @@ func (w *wiring) openDatabase(ctx context.Context, env *serveEnv) error {
 	return w.platformTx(ctx, true, func(ctx context.Context, tx pgx.Tx) error {
 		if w.apiGroup, err = store.GetSettingString(ctx, tx, store.SettingAPIGroup); err != nil {
 			return fmt.Errorf("读取 %s: %w", store.SettingAPIGroup, err)
+		}
+		if err := store.CheckAPIGroupMatches(w.apiGroup, brand.APIGroup); err != nil {
+			return err
 		}
 		if w.deployID, err = store.GetSettingString(ctx, tx, store.SettingDeploymentID); err != nil {
 			return fmt.Errorf("读取 %s: %w", store.SettingDeploymentID, err)

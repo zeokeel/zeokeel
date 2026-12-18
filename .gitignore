@@ -37,7 +37,7 @@ web/packages/brand/src/brand.gen.json
 # 运行时与本地环境
 *.log
 tmp/
-rootfs-img/
+sandbox-img/
 deploy/rootfs/*.img
 scratchpad/
 
@@ -74,3 +74,4 @@ aieval-out/
 reports/
 
 deploy/compose/data/
+sandbox-container.log

@@ -213,8 +213,8 @@
     LICENSE / NOTICE    第三方许可证原文
   ```
 
-- 企业微信 CLI 是 npm 包：构建连接器包时把包和依赖一起打入，rootfs.img 已有 Node。
-- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。升级连接器不需要重建 rootfs.img 或本体镜像。
+- 企业微信 CLI 是 npm 包：构建连接器包时把包和依赖一起打入，sandbox.img 已有 Node。
+- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。升级连接器不需要重建 sandbox.img 或本体镜像。
 - 构建脚本 `deploy/connectors/build-connectors.sh`：按固定版本和校验值下载官方发布物，构建时校验，缺一项即失败（与 rootfs 构建同一做法）。
 - 第三方程序在规格第 2 章登记（名称、版本、许可证、来源）。
 

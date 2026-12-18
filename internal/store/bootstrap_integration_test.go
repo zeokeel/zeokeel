@@ -114,7 +114,7 @@ WHERE NOT m.admin_option`)
 			"kb_compile", "kb_grant", "kb_page", "kb_page_version", "kb_source", "kb_source_blob", "login_failure", "mcp_grant", "model_price", "notification",
 			"notify_pref", "oauth_auth_request", "oauth_client", "oauth_consent", "oauth_grant", "pending_confirmation", "position", "quota_usage", "role_binding", "runtime_uid",
 			"sandbox_egress", "sandbox_exec_result", "schedule_state", "schema_migration", "setting", "signing_key", "skill", "skill_grant", "skill_user_pref", "todo",
-			"ui_appearance", "usage_daily", "usage_record", "user_closure", "user_department", "user_identity", "user_position", "user_runtime", "user_runtime_event", "users", "web_session",
+			"ui_appearance", "usage_daily", "usage_record", "user_closure", "user_department", "user_identity", "user_position", "user_runtime", "user_runtime_event", "user_runtime_limit", "users", "web_session",
 			"webauthn_credential"}
 		if !slices.Equal(tables, want) {
 			t.Fatalf("平台表 = %v", tables)
@@ -206,7 +206,7 @@ WHERE i.inhparent = 'platform.call_log'::regclass ORDER BY 1`)
 				t.Error("首个管理员应绑定 platform_admin")
 			}
 			g, err := GetSettingString(ctx, tx, SettingAPIGroup)
-			if err != nil || g != "paas.example.com" {
+			if err != nil || g != "zeokeel.com" {
 				t.Errorf("dsl.api_group = %q %v", g, err)
 			}
 			dep, err := GetSettingString(ctx, tx, SettingDeploymentID)

@@ -20,7 +20,7 @@
 ### 1.1 事件触发示例
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata:
   name: on_opportunity_won
@@ -37,7 +37,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.transitioned
+          type: com.zeokeel.record.transitioned
           subject: crm/opportunity
           data:
             transition: win
@@ -98,16 +98,16 @@ spec:
 
 ### 1.3 平台事件
 
-| type（以组名 `paas.example.com` 为例） | subject | data |
+| type（以组名 `zeokeel.com` 为例） | subject | data |
 |---|---|---|
-| `com.example.paas.record.created` | `<key>/<对象>` | `{record, actor}` |
-| `com.example.paas.record.updated` | `<key>/<对象>` | `{record, changes, actor}` |
-| `com.example.paas.record.deleted` | `<key>/<对象>` | `{record, actor}` |
-| `com.example.paas.record.restored` | `<key>/<对象>` | `{record, actor}` |
-| `com.example.paas.record.transitioned` | `<key>/<对象>` | `{record, transition, from, to, input, actor}` |
-| `com.example.paas.approval.requested` | `<key>/<审批>` | `{instanceId, record, initiator}` |
-| `com.example.paas.approval.completed` | `<key>/<审批>` | `{instanceId, record, initiator, result}`（`approved` / `rejected` / `withdrawn`） |
-| `com.example.paas.schedule.fired` | `<key>/<流程>` | `{scheduledAt}` |
+| `com.zeokeel.record.created` | `<key>/<对象>` | `{record, actor}` |
+| `com.zeokeel.record.updated` | `<key>/<对象>` | `{record, changes, actor}` |
+| `com.zeokeel.record.deleted` | `<key>/<对象>` | `{record, actor}` |
+| `com.zeokeel.record.restored` | `<key>/<对象>` | `{record, actor}` |
+| `com.zeokeel.record.transitioned` | `<key>/<对象>` | `{record, transition, from, to, input, actor}` |
+| `com.zeokeel.approval.requested` | `<key>/<审批>` | `{instanceId, record, initiator}` |
+| `com.zeokeel.approval.completed` | `<key>/<审批>` | `{instanceId, record, initiator, result}`（`approved` / `rejected` / `withdrawn`） |
+| `com.zeokeel.schedule.fired` | `<key>/<流程>` | `{scheduledAt}` |
 
 - `type` 前缀是组名的反转形式（第 5.2.4 节）。
 - `data.record` 是写入后的完整记录，值为空的字段不出现；指派负责人产生 `record.updated`，`changes` 中含 `owner_id`。
@@ -128,7 +128,7 @@ spec:
 
 ### 1.5 运行身份与调用规则
 
-- 由 `metadata.annotations["<api-group>/run-as"]` 指定：`system`（默认，内置 `system` 用户，拥有本应用的管理员权限）或 `initiator`（触发者身份）。
+- 由 `metadata.annotations["zeokeel.com/run-as"]` 指定：`system`（默认，内置 `system` 用户，拥有本应用的管理员权限）或 `initiator`（触发者身份）。
 - 以 `system` 身份运行的流程只能调用**本应用**的能力和 `platform.notification.send`。
 - 被调用的能力必须是查询类，或支持幂等；平台自动为写操作带幂等键。
 - 只能调用 MCP 可见的能力（`mcp.tier: hidden` 的对象不可调用）。
@@ -156,7 +156,7 @@ spec:
 ### 2.1 示例
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata:
   name: leave_approval

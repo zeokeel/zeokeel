@@ -15,7 +15,7 @@
 声明可以被流程调用的外部 HTTP 接口：
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Connector
 metadata:
   name: erp
@@ -44,7 +44,7 @@ spec:
   webhooks:
     - name: erp_sync
       url: https://erp.example.com/hooks/zeokeel
-      events: [com.example.paas.record.created, com.example.paas.record.transitioned]
+      events: [com.zeokeel.record.created, com.zeokeel.record.transitioned]
       secretRef: erp_webhook_key
 ```
 

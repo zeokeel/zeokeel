@@ -155,7 +155,7 @@ func normalizeJSON(v any) any {
 	return out
 }
 
-// EventTypePrefix 返回反转的 API 组名（paas.example.com → com.example.paas），事件类型以它为前缀（第 5.7.2 节）。
+// EventTypePrefix 返回反转的 API 组名（zeokeel.com → com.zeokeel），事件类型以它为前缀（第 5.7.2 节）。
 func EventTypePrefix(apiGroup string) string { return contract.ReverseAPIGroup(apiGroup) }
 
 // NewEvent 构造平台事件：id 为 UUIDv7，source = zeokeel://<部署 ID>/<key>（第 5.7.2 节）。

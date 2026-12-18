@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const hintWorkflowYAML = `apiVersion: paas.example.com/v1
+const hintWorkflowYAML = `apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata:
   name: warranty_reminder
@@ -21,7 +21,7 @@ spec:
           as: valid
 `
 
-const hintRoleYAML = `apiVersion: paas.example.com/v1
+const hintRoleYAML = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: dept_handler
@@ -35,14 +35,14 @@ spec:
 
 func hintObjectYAML(name string, fields ...string) string {
 	var b strings.Builder
-	b.WriteString("apiVersion: paas.example.com/v1\nkind: Object\nmetadata:\n  name: " + name + "\nspec:\n  schema:\n    type: object\n    properties:\n")
+	b.WriteString("apiVersion: zeokeel.com/v1\nkind: Object\nmetadata:\n  name: " + name + "\nspec:\n  schema:\n    type: object\n    properties:\n")
 	for _, f := range fields {
 		b.WriteString("      " + f + ": {type: string}\n")
 	}
 	return b.String()
 }
 
-const hintFormYAML = `apiVersion: paas.example.com/v1
+const hintFormYAML = `apiVersion: zeokeel.com/v1
 kind: Form
 metadata:
   name: contract_form

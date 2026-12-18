@@ -18,7 +18,7 @@ func compileTaskYAML(t *testing.T, task string) error {
 		t.Fatalf("示例不是合法 YAML：%v\n%s", err, doc)
 	}
 	_, err = CompileWorkflow(WorkflowResource{ID: "flw_1", Name: "x", Spec: js,
-		Annotations: map[string]string{"paas.example.com/run-as": RunAsInitiator}}, testEngine, time.UTC, "paas.example.com")
+		Annotations: map[string]string{"zeokeel.com/run-as": RunAsInitiator}}, testEngine, time.UTC, "zeokeel.com")
 	return err
 }
 

@@ -14,7 +14,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/schema/dsl"
 )
 
-const scriptDoc = `apiVersion: paas.example.com/v1
+const scriptDoc = `apiVersion: zeokeel.com/v1
 kind: Script
 metadata:
   name: calc
@@ -83,12 +83,12 @@ func TestSplitScriptSource(t *testing.T) {
 	assert.NotContains(t, spec, "sourceFile")
 	assert.Equal(t, strings.Count(yml, "\n"), strings.Count(back, "\n"), "行数不变，诊断行号与文件一致")
 
-	_, _, ok = splitScriptSource("apiVersion: paas.example.com/v1\nkind: Script\nmetadata:\n  name: x\nspec:\n  language: javascript\n", "x")
+	_, _, ok = splitScriptSource("apiVersion: zeokeel.com/v1\nkind: Script\nmetadata:\n  name: x\nspec:\n  language: javascript\n", "x")
 	assert.False(t, ok, "没有 source 时保持原样")
 }
 
 func TestWriteDSLDir_AndReadBack(t *testing.T) {
-	src := append(crmSource(t, "paas.example.com"), []byte("---\n"+scriptDoc)...)
+	src := append(crmSource(t, "zeokeel.com"), []byte("---\n"+scriptDoc)...)
 	dir := filepath.Join(t.TempDir(), "out")
 	files, err := writeDSLDir(dir, src)
 	require.NoError(t, err)
@@ -130,7 +130,7 @@ func TestDSLValidate(t *testing.T) {
 	assert.Contains(t, out.String(), "校验通过")
 
 	out.Reset()
-	err = runDSLValidate(&out, filepath.Join(dir, "ok"), "paas.example.com")
+	err = runDSLValidate(&out, filepath.Join(dir, "ok"), "zeokeel.com")
 	require.Error(t, err, "指定 --api-group 时只接受该组名")
 	assert.Contains(t, out.String(), "application.yaml:")
 
@@ -139,7 +139,7 @@ func TestDSLValidate(t *testing.T) {
 
 	// 单个多文档文件也接受。
 	single := filepath.Join(dir, "app.yaml")
-	require.NoError(t, os.WriteFile(single, crmSource(t, "paas.example.com"), 0o600))
+	require.NoError(t, os.WriteFile(single, crmSource(t, "zeokeel.com"), 0o600))
 	out.Reset()
 	require.NoError(t, runDSLValidate(&out, single, ""), out.String())
 
@@ -166,7 +166,7 @@ func TestDSLValidate(t *testing.T) {
 func TestDSLValidate_FeaturesAll(t *testing.T) {
 	// 离线校验按全部功能（FeaturesAll）：M1 之外的 kind（Script）也接受。
 	dir := t.TempDir()
-	src := append(crmSource(t, "paas.example.com"), []byte("---\n"+scriptDoc)...)
+	src := append(crmSource(t, "zeokeel.com"), []byte("---\n"+scriptDoc)...)
 	_, err := writeDSLDir(filepath.Join(dir, "d"), src)
 	require.NoError(t, err)
 	var out bytes.Buffer
@@ -183,9 +183,10 @@ func TestDSLInputLocate(t *testing.T) {
 
 func TestDSLValidateCommand(t *testing.T) {
 	dir := t.TempDir()
-	_, err := writeDSLDir(filepath.Join(dir, "d"), crmSource(t, "paas.example.com"))
+	_, err := writeDSLDir(filepath.Join(dir, "d"), crmSource(t, "zeokeel.com"))
 	require.NoError(t, err)
-	out, err := runCmd(t, nil, "dsl", "validate", filepath.Join(dir, "d"), "--api-group", "paas.example.com")
+	// ADR-456：命令行接受任意组名（导入兼容），不再有 --api-group。
+	out, err := runCmd(t, nil, "dsl", "validate", filepath.Join(dir, "d"))
 	require.NoError(t, err, out)
 	assert.Contains(t, out, "校验通过")
 }

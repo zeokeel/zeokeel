@@ -119,7 +119,7 @@ func TestProvisionAndPublishLifecycle(t *testing.T) {
 	// 保存草稿：改写组名、分配缺失的 ID；校验错误不阻止保存但返回诊断。
 	actor := uuid.Must(uuid.NewV7())
 	src := appSource(t, svc, key, st.Join(st.Application, st.Customer))
-	src = strings.ReplaceAll(src, "apiVersion: paas.example.com/v1", "apiVersion: other.example.org/v1")
+	src = strings.ReplaceAll(src, "apiVersion: zeokeel.com/v1", "apiVersion: other.example.org/v1")
 	src = strings.Replace(src, ", x-zeokeel-id: "+st.CustNameID, "", 1)
 	saved, err := svc.SaveDraft(ctx, key, actor, []byte(src))
 	if err != nil {

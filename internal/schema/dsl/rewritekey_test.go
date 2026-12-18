@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const keyTemplate = `apiVersion: paas.example.com/v1
+const keyTemplate = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm   # 模板 key
@@ -13,7 +13,7 @@ metadata:
   title: 客户关系管理
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: on_won, title: 赢单}
 spec:
@@ -22,7 +22,7 @@ spec:
   schedule:
     on:
       one:
-        with: {type: com.example.paas.record.transitioned, subject: crm/opportunity}
+        with: {type: com.zeokeel.record.transitioned, subject: crm/opportunity}
   do:
     - a:
         call: zeokeel:1.0.0@default
@@ -71,17 +71,17 @@ func TestRewriteAppKey(t *testing.T) {
 	if _, ds := RewriteAppKey([]byte(keyTemplate), "Bad-Key"); !ds.HasErrors() {
 		t.Fatal("非法 key")
 	}
-	if _, ds := RewriteAppKey([]byte("apiVersion: paas.example.com/v1\nkind: Role\nmetadata: {name: r}\n"), "sales"); !ds.HasErrors() {
+	if _, ds := RewriteAppKey([]byte("apiVersion: zeokeel.com/v1\nkind: Role\nmetadata: {name: r}\n"), "sales"); !ds.HasErrors() {
 		t.Fatal("缺少 Application")
 	}
 }
 
-const keyTemplateRefs = `apiVersion: paas.example.com/v1
+const keyTemplateRefs = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: 客户关系管理}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: opportunity, title: 商机}
 spec:
@@ -106,7 +106,7 @@ spec:
         title: 伙伴
         x-zeokeel-ref: {object: partner, app: "crm"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: notify, title: 通知}
 spec:
@@ -128,7 +128,7 @@ spec:
         call: zeokeel
         with: {capability: platform.notification.send, args: {title: x, link: {app: hr, object: employee}}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata: {name: pricing, title: 报价}
 spec:

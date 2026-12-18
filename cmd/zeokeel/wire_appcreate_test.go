@@ -42,7 +42,7 @@ func TestAppLifecycle_EnqueueProvisionV2(t *testing.T) {
 	assert.True(t, p.TestEnv)
 	assert.Contains(t, p.Template, "apiVersion: corp.example.org/v1")
 	assert.Contains(t, p.Template, "name: "+app.Key+"\n")
-	assert.False(t, strings.Contains(p.Template, "paas.example.com"))
+	assert.False(t, strings.Contains(p.Template, "zeokeel.com"))
 
 	// 不存在的模板：invalid_input，不入队
 	err = store.InTx(ctx, rt, store.TxOptions{Role: store.RolePlatformRW, Session: store.SystemSession("")}, func(ctx context.Context, tx pgx.Tx) error {

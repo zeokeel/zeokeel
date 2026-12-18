@@ -13,7 +13,7 @@ func brandingApp(branding string) string {
 	src := replace(m1App, "  mcp:\n    stage: readonly\n", "  branding:\n"+branding+"  mcp:\n    stage: readonly\n")
 	return src + `
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: deals, title: 商机列表}
 spec:

@@ -13,7 +13,7 @@ var testEngine = expr.NewEngine(expr.EngineOptions{})
 const wonFlow = `{
   "document": {"dsl": "1.1.0", "namespace": "crm", "name": "on-opportunity-won", "version": "1.0.0"},
   "evaluate": {"language": "cel"},
-  "schedule": {"on": {"one": {"with": {"type": "com.example.paas.record.transitioned", "subject": "crm/opportunity", "data": {"transition": "win"}}}}},
+  "schedule": {"on": {"one": {"with": {"type": "com.zeokeel.record.transitioned", "subject": "crm/opportunity", "data": {"transition": "win"}}}}},
   "do": [
     {"createContract": {"call": "zeokeel", "with": {"capability": "crm.contract.create",
         "args": {"opportunity": "${ event.data.record.id }", "title": "${ \"赢单：\" + event.data.record.name }"}}}},
@@ -22,11 +22,11 @@ const wonFlow = `{
 }`
 
 func TestCompileWorkflowCELExpressions(t *testing.T) {
-	wf, err := CompileWorkflow(WorkflowResource{ID: "flw_1", Name: "on_opportunity_won", Spec: []byte(wonFlow)}, testEngine, time.UTC, "paas.example.com")
+	wf, err := CompileWorkflow(WorkflowResource{ID: "flw_1", Name: "on_opportunity_won", Spec: []byte(wonFlow)}, testEngine, time.UTC, "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if wf.RunAs != RunAsSystem || len(wf.On) != 1 || wf.On[0]["type"] != "com.example.paas.record.transitioned" {
+	if wf.RunAs != RunAsSystem || len(wf.On) != 1 || wf.On[0]["type"] != "com.zeokeel.record.transitioned" {
 		t.Fatalf("%+v", wf)
 	}
 	if len(wf.progs) != 3 {
@@ -63,7 +63,7 @@ func TestCompileWorkflowRejects(t *testing.T) {
 		"tooManyTasks": `{"document": {"dsl": "1.1.0", "namespace": "crm", "name": "x", "version": "1.0.0"}, "evaluate": {"language": "cel"}, "do": [` + strings.Repeat(`{"t": {"set": {"a": 1}}},`, 200) + `{"t": {"set": {"a": 1}}}]}`,
 	}
 	for name, spec := range cases {
-		if _, err := CompileWorkflow(WorkflowResource{ID: "flw_1", Name: "x", Spec: []byte(spec)}, testEngine, time.UTC, "paas.example.com"); err == nil {
+		if _, err := CompileWorkflow(WorkflowResource{ID: "flw_1", Name: "x", Spec: []byte(spec)}, testEngine, time.UTC, "zeokeel.com"); err == nil {
 			t.Errorf("%s: 应编译失败", name)
 		}
 	}
@@ -73,7 +73,7 @@ func TestCompileWorkflowRunAsAndCron(t *testing.T) {
 	spec := `{"document": {"dsl": "1.1.0", "namespace": "crm", "name": "x", "version": "1.0.0"}, "evaluate": {"language": "cel"},
 	  "schedule": {"cron": "30 9 * * 1-5"}, "do": [{"w": {"wait": {"seconds": 5}}}, {"l": {"listen": {"to": {"any": [{"with": {"type": "a"}}]}}}}]}`
 	wf, err := CompileWorkflow(WorkflowResource{ID: "flw_2", Name: "x", Spec: []byte(spec),
-		Annotations: map[string]string{"paas.example.com/run-as": "initiator"}}, testEngine, time.UTC, "paas.example.com")
+		Annotations: map[string]string{"zeokeel.com/run-as": "initiator"}}, testEngine, time.UTC, "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}

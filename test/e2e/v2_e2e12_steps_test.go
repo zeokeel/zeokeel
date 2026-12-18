@@ -15,7 +15,7 @@ import (
 
 const e2e12Objects = `
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: supplier, title: 供应商}
 spec:
@@ -27,7 +27,7 @@ spec:
       name: {type: string, title: 供应商名称}
       phone: {type: string, title: 电话, x-zeokeel-type: phone}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase, title: 采购单}
 spec:
@@ -49,7 +49,7 @@ spec:
 
 // e2e12Role：子步骤 3 角色权限（权限矩阵只有查看 / 新建 / 编辑 / 删除）。
 const e2e12Role = `
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: buyer, title: 采购员}
 spec:
@@ -61,7 +61,7 @@ spec:
 // e2e12Flow：子步骤 4 流程——状态机向导为采购单加 "提交审批" 流转并新建审批，角色获得该流转的权限。
 const e2e12Flow = `
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase, title: 采购单}
 spec:
@@ -90,7 +90,7 @@ spec:
         approval:
           name: purchase_approval
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: buyer, title: 采购员}
 spec:
@@ -101,7 +101,7 @@ spec:
 
 const e2e12Approval = `
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: purchase_approval, title: 采购审批}
 spec:
@@ -116,7 +116,7 @@ spec:
 
 const e2e12Pages = `
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: purchase_table, title: 采购单列表}
 spec:
@@ -125,7 +125,7 @@ spec:
   table:
     columns: [subject, supplier, amount, status]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: purchase_default, title: 采购单}
 spec:

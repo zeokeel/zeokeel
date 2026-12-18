@@ -15,7 +15,7 @@ import (
 // 本轮已形成提议后，后续模型调用出错（ADR-037，第 14.3.2 节）：已累积的候选照常作为提议输出（带校验结果、尚缺的部分与
 // 中断原因），本轮照常保存，错误仍由适配器以 event: error 输出。
 
-const appOnlyDSL = "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: crm\n"
+const appOnlyDSL = "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: crm\n"
 
 func TestModelErrorAfterProposalKeepsProposal(t *testing.T) {
 	// 第一批提交后，第二次模型调用返回 500（脚本用完）

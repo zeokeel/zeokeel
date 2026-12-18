@@ -45,8 +45,8 @@ describe('导航（第 5.12 节）', () => {
   })
 
   it('newNavigation', () => {
-    expect(newNavigation('paas.example.com/v1', ['a', 'b'])).toEqual({
-      apiVersion: 'paas.example.com/v1',
+    expect(newNavigation('zeokeel.com/v1', ['a', 'b'])).toEqual({
+      apiVersion: 'zeokeel.com/v1',
       kind: 'Navigation',
       metadata: { name: 'main', title: '主菜单' },
       spec: { items: [{ object: 'a' }, { object: 'b' }] },

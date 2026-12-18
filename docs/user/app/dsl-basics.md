@@ -15,14 +15,14 @@
 | 事件 | CloudEvents 1.0.2 |
 | 表单布局 | JSON Forms UI Schema |
 
-平台自己的扩展一律用 `x-zeokeel-` 前缀（JSON Schema、JSON Forms 中）或 `metadata.annotations` 的 `<api-group>/` 前缀。
+平台自己的扩展一律用 `x-zeokeel-` 前缀（JSON Schema、JSON Forms 中）或 `metadata.annotations` 的 `zeokeel.com/` 前缀。
 
 ## 2. 资源的基本结构
 
 每个资源是一个 YAML 文档（第 5.3.1 节）：
 
 ```yaml
-apiVersion: paas.example.com/v1      # 组名是部署时 init --api-group 设定的值
+apiVersion: zeokeel.com/v1      # 固定的 API 组
 kind: Object
 metadata:
   name: opportunity                  # 必须；程序名，同一应用同一 kind 内唯一
@@ -38,7 +38,7 @@ spec: {}
 - `metadata.id` 是稳定 ID。新建资源时可以省略，保存草稿时平台自动生成并写回（保留原有注释和键顺序）；之后不可修改。
 - **改名**：只改 `metadata.name`，保持 `metadata.id` 不变。字段改名同理（保持 `x-zeokeel-id`）。
 - 名称规则（api_name）：`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`，长度 1–48，不含 `__`；不得使用保留名（第 00 章 "保留名"）。
-- 组名：导入时接受任意组名的资源，保存时统一改写为本部署的组名（第 5.2.4 节）。本文档示例使用 `paas.example.com`。
+- 组名：固定为 `zeokeel.com`。导入时接受任意组名的资源（如旧示例的 `paas.example.com`），保存时统一改写为 `zeokeel.com`。
 
 ## 3. 资源类型一览
 
@@ -117,7 +117,7 @@ zeokeel dsl export crm --out ./crm          # 导出当前发布版本
 ## 5. `Application`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm                      # 必须等于应用 key，不可修改
@@ -164,7 +164,7 @@ spec:
 提示词模板映射为 MCP 的 `prompts/list` 与 `prompts/get`（MCP 资源与提示词在 M4 提供，第 10.9.5 节）：
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Prompt
 metadata:
   name: weekly_report

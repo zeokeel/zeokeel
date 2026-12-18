@@ -1,4 +1,4 @@
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: recruit_stats

@@ -20,7 +20,7 @@ import (
 )
 
 // m4DSL：BI 开启；member 含加密字段（第 5.5.10 节）与长文本；一个 Prompt（第 5.13 节）。
-const m4DSL = `apiVersion: paas.example.com/v1alpha1
+const m4DSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: ops, title: 运营}
 spec:
@@ -28,7 +28,7 @@ spec:
   mcp: {stage: write}
   bi: {enabled: true}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: member, title: 会员}
 spec:
@@ -41,7 +41,7 @@ spec:
       phone: {type: string, title: 手机, x-zeokeel-type: phone, x-zeokeel-sensitive: true, x-zeokeel-encrypted: true}
       note: {type: string, title: 备注, x-zeokeel-type: longtext}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Prompt
 metadata: {name: weekly, title: 会员周报}
 spec:

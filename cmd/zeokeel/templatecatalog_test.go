@@ -90,7 +90,7 @@ func TestTemplateCatalogFixture(t *testing.T) {
 	assert.Equal(t, []string{"行政部", "人事部"}, byName["oa"].Departments)
 	assert.Equal(t, "CRM 说明", crm.Description)
 	assert.Contains(t, crm.Sources, "apiVersion: corp.example.org/v1", "sources 改写为部署组名")
-	assert.NotContains(t, crm.Sources, "paas.example.com")
+	assert.NotContains(t, crm.Sources, "zeokeel.com")
 
 	for _, n := range []string{"crm", "oa"} {
 		it := byName[n]

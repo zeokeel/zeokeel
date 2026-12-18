@@ -25,7 +25,7 @@ func actionFixture(t *testing.T) *dsl.App {
 	app := schematest.Replace(schematest.Application, "  title: 客户关系管理\n", "  title: 客户关系管理\n  titles: {en-US: CRM}\n")
 	opp := schematest.Replace(schematest.Opportunity, "  title: 商机\n", "  title: 商机\n  titles: {en-US: Opportunity}\n")
 	opp = schematest.Replace(opp, "title: 预计金额,", "title: 预计金额, x-zeokeel-titles: {en-US: Amount},")
-	rest := `apiVersion: paas.example.com/v1
+	rest := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -35,12 +35,12 @@ spec:
     properties:
       name: {type: string, title: 产品名称}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata: {name: noop, title: 空}
 spec: {language: javascript, source: "function main(ctx, input) { return {}; }"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: recalc, title: 重新计算, titles: {en-US: Recalculate}, description: 按最新价格重新计算}
 spec:
@@ -58,7 +58,7 @@ spec:
   ui: {confirmText: 将覆盖现有金额，确定继续？, bulk: true}
   run: {script: noop}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: peek, title: 预览}
 spec:
@@ -67,7 +67,7 @@ spec:
   risk: high
   run: {script: noop}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: secret, title: 机密}
 spec:
@@ -75,7 +75,7 @@ spec:
   kind: mutation
   run: {script: noop}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: stock, title: 盘点}
 spec:
@@ -83,7 +83,7 @@ spec:
   kind: mutation
   run: {script: noop}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: sync_all, title: 全部同步}
 spec:
@@ -91,7 +91,7 @@ spec:
   confirm: human
   run: {script: noop}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: opps, title: 商机列表, titles: {en-US: Opportunities}}
 spec:

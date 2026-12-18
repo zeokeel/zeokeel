@@ -59,6 +59,24 @@ func main() {
 		} else {
 			fmt.Printf("lower-err=%v\n", err)
 		}
+	case "statfs":
+		// statfs <path>：打印文件系统总量与可用量（MB），用于验证沙箱内 df 看到的上限（ADR-462）
+		var st syscall.Statfs_t
+		if err := syscall.Statfs(os.Args[2], &st); err != nil {
+			fmt.Printf("statfs-err=%v\n", err)
+			os.Exit(1)
+		}
+		bs := int64(st.Bsize)
+		fmt.Printf("statfs-ok total=%d avail=%d\n", int64(st.Blocks)*bs>>20, int64(st.Bavail)*bs>>20)
+	case "fill":
+		// fill <path> <MB>：写入指定大小的文件（不经 argv 传内容）
+		mb, _ := strconv.Atoi(arg(os.Args[2:], 1))
+		_ = os.MkdirAll(filepath.Dir(os.Args[2]), 0o755)
+		if err := os.WriteFile(os.Args[2], make([]byte, mb<<20), 0o644); err != nil {
+			fmt.Printf("fill-err: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("fill-ok")
 	case "write":
 		writeFile(cmd, os.Args[2:], false)
 	case "trywrite":

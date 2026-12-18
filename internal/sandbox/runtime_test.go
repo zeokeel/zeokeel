@@ -92,7 +92,9 @@ func TestNormalizeExecRequest(t *testing.T) {
 	if n.Timeout != DefaultTimeout || n.WorkDir != DefaultWorkDir || n.Hostname != DefaultHostname {
 		t.Fatalf("默认值未回填: timeout=%v workdir=%q hostname=%q", n.Timeout, n.WorkDir, n.Hostname)
 	}
-	if n.Limits != sess.Limits {
+	want := sess.Limits
+	want.ScratchMB = DefaultScratchMB // 未给出的会话临时空间回填默认（ADR-462）
+	if n.Limits != want {
 		t.Fatalf("限额未保留: %+v", n.Limits)
 	}
 	// 请求中限额为零时回填配置默认

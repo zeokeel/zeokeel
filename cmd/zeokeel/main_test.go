@@ -53,11 +53,10 @@ func TestCommandTree(t *testing.T) {
 
 	flags := map[string][]string{
 		"serve":               {"listen"},
-		"init":                {"api-group", "admin-url", "admin-db-password-file", "admin-username", "admin-password-file", "migrator-password-file", "runtime-password-file"},
+		"init":                {"admin-url", "admin-db-password-file", "admin-username", "admin-password-file", "migrator-password-file", "runtime-password-file"},
 		"upgrade":             {"dry-run", "admin-url", "admin-db-password-file"},
 		"doctor":              {"after-restore"},
 		"version":             nil,
-		"dsl validate":        {"api-group"},
 		"dsl convert":         {"to"},
 		"dsl schema":          {"out"},
 		"dsl export":          {"out"},
@@ -100,12 +99,12 @@ func TestBuildInfo_FallsBackToDebugBuildInfo(t *testing.T) {
 }
 
 func TestValidateAPIGroup(t *testing.T) {
-	ok := []string{"paas.example.com", "a.b", "x-1.example.com", strings.Repeat("a", 59) + ".com"}
+	ok := []string{"zeokeel.com", "a.b", "x-1.example.com", strings.Repeat("a", 59) + ".com"}
 	for _, s := range ok {
 		assert.NoError(t, validateAPIGroup(s), s)
 	}
 	bad := []string{
-		"", "localhost", "Paas.example.com", "paas_x.example.com", "paas.example.com.",
+		"", "localhost", "Paas.example.com", "paas_x.example.com", "zeokeel.com.",
 		".example.com", "a..com", "-a.example.com", "a-.example.com", "paas.例子.com",
 		strings.Repeat("a", 60) + ".com", // 64 字符
 	}
@@ -119,19 +118,17 @@ func TestValidateAPIGroup(t *testing.T) {
 }
 
 func TestInit_Arguments(t *testing.T) {
-	_, err := runCmd(t, nil, "init")
+	// ADR-456：API 组名由品牌固定，init 不再接受 --api-group。
+	_, err := runCmd(t, nil, "init", "--api-group", "zeokeel.com")
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "--api-group")
+	assert.Contains(t, err.Error(), "unknown flag: --api-group")
+	require.Nil(t, findCmd(t, newRootCmd(&deps{}), "init").Flags().Lookup("api-group"))
 
-	_, err = runCmd(t, nil, "init", "--api-group", "Bad")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "API 组名")
-
-	_, err = runCmd(t, &deps{environ: []string{}}, "init", "--api-group", "paas.example.com", "--admin-username", "admin")
+	_, err = runCmd(t, &deps{environ: []string{}}, "init", "--admin-username", "admin")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--admin-url", "需要 zeokeel_admin 的连接地址")
 
-	_, err = runCmd(t, &deps{environ: []string{}}, "init", "--api-group", "paas.example.com",
+	_, err = runCmd(t, &deps{environ: []string{}}, "init",
 		"--admin-url", "postgres://zeokeel_admin:secret@localhost/zeokeel")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "不得包含密码", "--admin-url 含密码时拒绝执行（第 15.2 节）")
@@ -178,7 +175,7 @@ func TestOtherCommands_ArgumentValidation(t *testing.T) {
 		want string
 	}{
 		{[]string{"dsl", "validate"}, "目录"},
-		{[]string{"dsl", "validate", "d", "--api-group", "X"}, "API 组名"},
+		{[]string{"dsl", "validate", "d", "--api-group", "X"}, "unknown flag: --api-group"},
 		{[]string{"dsl", "convert", "d"}, "--to"},
 		{[]string{"dsl", "convert", "d", "--to", "v9"}, "不支持的 DSL 版本"},
 		{[]string{"dsl", "convert", "--to", "v1"}, "目录"},

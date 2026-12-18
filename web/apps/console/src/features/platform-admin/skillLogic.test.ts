@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseSkillSpec, skillSpecTemplate, subjectTypeKey, validSkillName } from './skillLogic.ts'
 
-const SPEC = `apiVersion: paas.example.com/v1
+const SPEC = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review

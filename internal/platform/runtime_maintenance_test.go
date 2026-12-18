@@ -53,7 +53,7 @@ func TestRuntimeMaintenanceExpiresAndRefreshes(t *testing.T) {
 	require.Equal(t, []time.Duration{RuntimeStaleExecAge}, fe.calls)
 	u, ok := cachedRuntimeDisk(live.ID)
 	require.True(t, ok, "活跃运行时用量应被刷新")
-	assert.EqualValues(t, 5, u.UsedMB())
+	assert.EqualValues(t, 2, u.UsedMB(), "用量只计工作区（ADR-462），会话可写层不计入")
 	_, ok = cachedRuntimeDisk(expired.ID)
 	assert.False(t, ok, "已回收运行时不应保留用量缓存")
 }

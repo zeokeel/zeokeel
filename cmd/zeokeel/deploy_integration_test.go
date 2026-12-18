@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
+	"github.com/zeokeel/zeokeel/internal/brand"
 	"github.com/zeokeel/zeokeel/internal/store"
 	"github.com/zeokeel/zeokeel/test/pgtest"
 )
@@ -34,10 +35,10 @@ type testDeploy struct {
 	initOut     string
 }
 
-const (
-	testAdminDBPassword = "cmd-test-admin-db"
-	testAPIGroup        = "paas.example.com"
-)
+const testAdminDBPassword = "cmd-test-admin-db"
+
+// testAPIGroup 是 init 写入的组名（ADR-456：品牌固定）。
+var testAPIGroup = brand.APIGroup
 
 var (
 	deployOnce sync.Once
@@ -147,7 +148,7 @@ func newDeploy(t *testing.T, super string) (*testDeploy, error) {
 	var out bytes.Buffer
 	dp := &deps{stdout: &out, stderr: &out, defaultConfigPath: "/nonexistent/zeokeel.yaml", environ: []string{}}
 	root := newRootCmd(dp)
-	root.SetArgs([]string{"init", "--config", d.configPath, "--api-group", testAPIGroup,
+	root.SetArgs([]string{"init", "--config", d.configPath,
 		"--admin-url", d.adminURL, "--admin-db-password-file", dbpwFile, "--admin-username", d.adminUser, "--admin-password-file", pwFile,
 		"--migrator-password-file", filepath.Join(dir, "migrator_pw"),
 		"--runtime-password-file", filepath.Join(dir, "runtime_pw")})

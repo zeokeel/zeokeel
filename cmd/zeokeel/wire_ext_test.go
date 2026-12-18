@@ -120,12 +120,12 @@ func TestAssistantCapabilityInfo(t *testing.T) {
 	assert.JSONEq(t, string(c.InputDoc), string(infos[0].Input))
 }
 
-const extTestDSL = `apiVersion: paas.example.com/v1
+const extTestDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: 客户关系管理}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -137,12 +137,12 @@ spec:
       secret: {type: string, title: 备注}
       parent: {type: string, format: uuid, title: 上级, x-zeokeel-ref: {object: customer}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: all_customers, title: 全部客户}
 spec: {object: customer, type: table}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Prompt
 metadata: {name: weekly, title: 周报, description: 汇总本周}
 spec:

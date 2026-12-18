@@ -182,7 +182,7 @@
 
 1. 加载并校验配置。
 2. 初始化日志、指标、追踪。
-3. 建立连接池；检查 PG 版本 ≥ 19.0；检查平台库结构版本：低于二进制要求则拒绝启动，提示运行 `zeokeel upgrade`；高于二进制要求时（回滚二进制、滚动升级），只要属于同一大版本即允许启动（兼容规则见第 15.4 节），否则拒绝启动。
+3. 建立连接池；检查 PG 版本 ≥ 19.0；检查 `dsl.api_group` 等于品牌 `apiGroup`（不一致拒绝启动，第 5.2.4 节）；检查平台库结构版本：低于二进制要求则拒绝启动，提示运行 `zeokeel upgrade`；高于二进制要求时（回滚二进制、滚动升级），只要属于同一大版本即允许启动（兼容规则见第 15.4 节），否则拒绝启动。
 4. 加载 KEK，解密 DEK。
 5. 登记实例（`platform.instance`）。
 6. 加载所有 `active` 应用的快照（并行，每个应用独立失败：加载失败的应用标记为不可用并告警，不影响其他应用）。
@@ -233,7 +233,7 @@ zeokeel/
 │   ├── fuzz/                   模糊测试（第 17.4 节夜间）
 │   ├── chaos/                  混沌测试（第 17.4 节夜间，//go:build chaos）
 │   └── fakemcp/                MCP 假服务端
-├── deploy/                     Dockerfile（+ Dockerfile.dockerignore）、唯一 compose（compose/docker-compose.yaml：db/zeokeel/caddy 三服务，内联 initdb 与 caddy 反代配置）、config 示例（本地开发）、Prometheus 告警（prometheus/）、rootfs 构建（rootfs/，输出 rootfs.img）、连接器构建（connectors/）、发布脚本共用库（lib/）、测试（*_test.go，package deploy，ADR-420）与 testdata/；旧编排资产、overlay 与验收脚本已删除
+├── deploy/                     Dockerfile（+ Dockerfile.dockerignore）、唯一 compose（compose/docker-compose.yaml：db/zeokeel/caddy 三服务，内联 initdb 与 caddy 反代配置）、config 示例（本地开发）、Prometheus 告警（prometheus/）、rootfs 构建（rootfs/，输出 sandbox.img）、连接器构建（connectors/）、发布脚本共用库（lib/）、测试（*_test.go，package deploy，ADR-420）与 testdata/；旧编排资产、overlay 与验收脚本已删除
 ├── docs/
 │   ├── spec/                   规格（00–23 章，唯一权威）
 │   ├── user/                   用户文档（admin/install/restore/business-user/sandbox-acceptance + ai/、app/、dev/）

@@ -89,7 +89,7 @@ func TestCompileRejectsReservedLoopVariableNames(t *testing.T) {
 		`[{"t": {"try": [{"s": {"set": {"a": 1}}}], "catch": {"as": "output"}}}]`,
 		`[{"t": {"try": [{"s": {"set": {"a": 1}}}], "catch": {"as": "reference"}}}]`,
 	} {
-		_, err := CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "paas.example.com")
+		_, err := CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "zeokeel.com")
 		if err == nil {
 			t.Fatalf("应拒绝: %s", do)
 		}

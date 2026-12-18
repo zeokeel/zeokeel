@@ -55,7 +55,7 @@ func TestStep7RollupDepth(t *testing.T) {
 
 // chainObj 生成对象 name：refField 引用上一层（为空时不引用）；有 child 时 s 汇总 child.<childField>（childField 为空时 count）。
 func chainObj(name, child, refField, childField string) string {
-	src := "---\napiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: " + name + ", title: " + name + "}\nspec:\n"
+	src := "---\napiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: " + name + ", title: " + name + "}\nspec:\n"
 	if child != "" {
 		src += "  relations:\n    kids: {object: " + child + ", field: " + name + "_ref}\n"
 	}

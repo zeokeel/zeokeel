@@ -4,7 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `brand.json` | 品牌事实（`id`、`name`、`shortName`、`description`、`tagline`、`subTagline`、`assistantName`、`docCreator`、`extensionName`、`extensionDescription`、`mailFrom`、`totpIssuer`、`webauthnRPDisplayName`、`oauthClientName`、`dwsAgentProduct`、`ilinkBotAgent`、`userAgent`）以及界面文案 `i18n.<locale>`（`product`、`tagline`、`subTagline`、`assistantName`、`poweredBy`、`extensionName`、`extensionPin`、`extensionDetect`） |
+| `brand.json` | 品牌事实（`id`、`name`、`apiGroup`（DSL API 组名，合法 DNS 名且至少含一个 `.`，官方 `zeokeel.com`，ADR-456）、`shortName`、`description`、`tagline`、`subTagline`、`assistantName`、`docCreator`、`extensionName`、`extensionDescription`、`mailFrom`、`totpIssuer`、`webauthnRPDisplayName`、`oauthClientName`、`dwsAgentProduct`、`ilinkBotAgent`、`userAgent`）以及界面文案 `i18n.<locale>`（`product`、`tagline`、`subTagline`、`assistantName`、`poweredBy`、`extensionName`、`extensionPin`、`extensionDetect`） |
 | `logo.svg` | 浅色源 logo（白色圆角方块 + 彩色渐变标记） |
 | `logo-dark.svg` | 暗色源 logo（黑色圆角方块 + 同一份标记；与 `logo.svg` 只允许方块底色不同） |
 

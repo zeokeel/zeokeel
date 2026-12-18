@@ -20,7 +20,7 @@ func bigApp(n int) string {
 	docs := []string{st.Application}
 	for i := 0; i < n; i++ {
 		var b strings.Builder
-		fmt.Fprintf(&b, "apiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: o%d, id: obj_01JF8Z6X3T8ZK4MNT9Q2W%05d, title: 对象%d}\n", i, i, i)
+		fmt.Fprintf(&b, "apiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: o%d, id: obj_01JF8Z6X3T8ZK4MNT9Q2W%05d, title: 对象%d}\n", i, i, i)
 		fmt.Fprintf(&b, "spec:\n  titleField: name\n  indexes:\n    - {id: idx_01JF8Z6X3T8ZK4MNT9Q2W%05d, fields: [name, f1]}\n", i)
 		b.WriteString("  schema:\n    type: object\n    required: [name]\n    properties:\n")
 		fmt.Fprintf(&b, "      name: {type: string, title: 名称, maxLength: 200, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q%05d00}\n", i)

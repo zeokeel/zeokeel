@@ -17,7 +17,7 @@ expect:
     exists: true
 reference:
   resources: |
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Object
     metadata:
       name: opportunity
@@ -113,7 +113,7 @@ reference:
           field: opportunity
           title: 跟进记录
     ---
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Approval
     metadata:
       name: discount_approval

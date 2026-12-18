@@ -115,5 +115,5 @@ func CheckAppKey(key string) error { return store.ValidateAppKey(key) }
 // CheckAPIGroup 检查 API 组名（第 5.2.4 节）：合法 DNS 名，规则唯一实现在 internal/store。
 func CheckAPIGroup(g string) error { return store.ValidateAPIGroup(g) }
 
-// ReverseGroup 把组名按 "." 分段后逆序拼接（paas.example.com → com.example.paas）。
+// ReverseGroup 把组名按 "." 分段后逆序拼接（zeokeel.com → com.zeokeel）。
 func ReverseGroup(g string) string { return contract.ReverseAPIGroup(g) }

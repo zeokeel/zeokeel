@@ -6,7 +6,7 @@ import (
 )
 
 const celObject = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: deal, title: 交易}
 spec:
@@ -35,7 +35,7 @@ spec:
         input: {type: object, properties: {why: {type: string, title: 原因}}}
         approval: {name: deal_apv, when: "self.amount > 100.0"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: deal_apv, title: 审批}
 spec:
@@ -43,7 +43,7 @@ spec:
   steps:
     - {name: s1, title: 一, when: "self.amount > 1.0", assignees: [{managerOf: self.owner_id}, {expr: "[self.owner2]"}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: viewer, title: 查看}
 spec:

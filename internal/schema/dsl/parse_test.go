@@ -7,7 +7,7 @@ import (
 )
 
 const sampleApp = `# 应用
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -17,7 +17,7 @@ spec:
   mcp:
     stage: off
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -65,7 +65,7 @@ func TestParseMultiDoc(t *testing.T) {
 	if obj.Field("amount").Default != json.Number("0.10") {
 		t.Fatalf("数字字面量应保留原文: %#v", obj.Field("amount").Default)
 	}
-	if !strings.HasPrefix(docs[1].Source, "apiVersion: paas.example.com/v1\nkind: Object") {
+	if !strings.HasPrefix(docs[1].Source, "apiVersion: zeokeel.com/v1\nkind: Object") {
 		t.Fatalf("Source = %q", docs[1].Source[:40])
 	}
 	if !strings.Contains(docs[1].Source, "# 注释") {
@@ -103,7 +103,7 @@ func TestParsePositions(t *testing.T) {
 }
 
 func TestParseSyntaxError(t *testing.T) {
-	src := "apiVersion: paas.example.com/v1\nkind: Object\nmetadata:\n  name: [a\n---\nkind: X\n"
+	src := "apiVersion: zeokeel.com/v1\nkind: Object\nmetadata:\n  name: [a\n---\nkind: X\n"
 	docs, ds := Parse([]byte(src))
 	if !ds.HasErrors() || ds[0].Step != 1 || ds[0].Code != CodeSyntax || ds[0].Line == 0 {
 		t.Fatalf("ds = %+v", ds)
@@ -119,7 +119,7 @@ func TestParseDuplicateKey(t *testing.T) {
 }
 
 func TestParseJSONInput(t *testing.T) {
-	src := `{"apiVersion":"paas.example.com/v1","kind":"Role","metadata":{"name":"sales","title":"销售"},"spec":{"permissions":[{"objects":["a"],"actions":["read"]}]}}`
+	src := `{"apiVersion":"zeokeel.com/v1","kind":"Role","metadata":{"name":"sales","title":"销售"},"spec":{"permissions":[{"objects":["a"],"actions":["read"]}]}}`
 	docs, ds := Parse([]byte(src))
 	if len(ds) != 0 || len(docs) != 1 {
 		t.Fatalf("%v %d", ds, len(docs))
@@ -131,7 +131,7 @@ func TestParseJSONInput(t *testing.T) {
 }
 
 func TestParseAliasesAndEmptyDocs(t *testing.T) {
-	src := "---\n# 只有注释\n---\napiVersion: paas.example.com/v1\nkind: Role\nmetadata: &m\n  name: sales\n  title: 销售\nspec:\n  members: {departments: [], groups: []}\n"
+	src := "---\n# 只有注释\n---\napiVersion: zeokeel.com/v1\nkind: Role\nmetadata: &m\n  name: sales\n  title: 销售\nspec:\n  members: {departments: [], groups: []}\n"
 	docs, ds := Parse([]byte(src))
 	if len(ds) != 0 || len(docs) != 1 {
 		t.Fatalf("%v %d", ds, len(docs))
@@ -142,7 +142,7 @@ func TestParseAliasesAndEmptyDocs(t *testing.T) {
 }
 
 func TestParseUnknownKind(t *testing.T) {
-	docs, ds := Parse([]byte("apiVersion: paas.example.com/v1\nkind: Foo\nmetadata: {name: x, title: y}\n"))
+	docs, ds := Parse([]byte("apiVersion: zeokeel.com/v1\nkind: Foo\nmetadata: {name: x, title: y}\n"))
 	if len(ds) != 0 || docs[0].Resource != nil || docs[0].Kind() != "Foo" {
 		t.Fatalf("未知 kind 应留给第 2 步报错: %v %v", ds, docs[0].Resource)
 	}

@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url'
 import { type ExtSink, type FakeLLM, startExtSink, startFakeLLM } from './fakes.ts'
 
 export const PG_IMAGE = 'postgres:19.0'
-export const API_GROUP = 'paas.example.com'
+// ADR-456：init 写入品牌固定的组名（brands/<brand>/brand.json 的 apiGroup；brand-apply 会同步此处）
+export const API_GROUP = 'zeokeel.com'
 export const ADMIN_USER = 'admin'
 /** fakellm 要求的 API Key（AI 向导用例经 platform.settings.update 写入 assistant.api_key）。 */
 export const FAKELLM_API_KEY = 'sk-e2e-fakellm'
@@ -198,8 +199,6 @@ observability:
       'init',
       '--config',
       cfg,
-      '--api-group',
-      API_GROUP,
       '--admin-url',
       `postgres://zeokeel_admin@${pg}/zeokeel?sslmode=disable`,
       '--admin-db-password-file',

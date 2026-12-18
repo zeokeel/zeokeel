@@ -1,0 +1,34 @@
+#!/bin/sh
+# zeokeel rootfs：把 Office 文档转换为 PDF（第 20.9.1 节，ADR-458），用 LibreOffice headless。
+#   office2pdf <输入文件> [输出目录]      输出目录默认与输入文件相同；成功时打印生成的 PDF 路径
+# 每次调用使用独立的 LibreOffice 用户配置目录（并发转换不会互相锁住），结束后删除。
+# 页面截图：先 office2pdf，再 pdftoppm -png -r 110 -f 1 -l 1 <PDF> <前缀>。
+set -eu
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+  echo "用法: office2pdf <输入文件> [输出目录]" >&2
+  echo "  支持 docx/xlsx/pptx/doc/xls/ppt/odt/ods/odp/rtf 等；输出 <文件名>.pdf" >&2
+  [ "$#" -ge 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; } && exit 0
+  exit 2
+fi
+in="$1"
+[ -f "$in" ] || { echo "office2pdf：找不到文件 $in" >&2; exit 1; }
+case "$in" in -*) in="./$in" ;; esac
+outdir="${2:-$(dirname -- "$in")}"
+mkdir -p -- "$outdir"
+base="$(basename -- "$in")"
+pdf="$outdir/${base%.*}.pdf"
+profile="$(mktemp -d "${TMPDIR:-/tmp}/lo-XXXXXXXX")"
+trap 'rm -rf -- "$profile"' EXIT INT TERM HUP
+rm -f -- "$pdf"
+if ! soffice --headless --norestore --nolockcheck --nologo --nodefault \
+  "-env:UserInstallation=file://$profile" --convert-to pdf --outdir "$outdir" "$in" >"$profile/convert.log" 2>&1; then
+  cat "$profile/convert.log" >&2
+  echo "office2pdf：转换失败（$in）" >&2
+  exit 1
+fi
+if [ ! -s "$pdf" ]; then
+  cat "$profile/convert.log" >&2
+  echo "office2pdf：没有生成 PDF（$in；文件可能已损坏或格式不受支持）" >&2
+  exit 1
+fi
+printf '%s\n' "$pdf"

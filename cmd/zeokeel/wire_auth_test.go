@@ -34,8 +34,8 @@ func TestAuthOptionsTrustedProxies(t *testing.T) {
 func TestRegistryOptionsSkipRecordReadOutputCheck(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Server.PublicURL = "https://paas.example.com/"
-	o := registryOptions(cfg, "paas.example.com")
-	if !o.SkipRecordReadOutputCheck || o.PublicURL != "https://paas.example.com" || o.APIGroup != "paas.example.com" {
+	o := registryOptions(cfg, "zeokeel.com")
+	if !o.SkipRecordReadOutputCheck || o.PublicURL != "https://paas.example.com" || o.APIGroup != "zeokeel.com" {
 		t.Fatalf("registry.Options = %+v", o)
 	}
 }

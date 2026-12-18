@@ -313,6 +313,8 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 		system += connPrompt
 		toolDefs = append(toolDefs, connDefs...)
 	}
+	// 工具技能（第 20.4.4.1 节，ADR-459）：随基础镜像提供，只有能执行命令时注入索引。
+	system += s.agentToolSkillPrompt(ctx, task, agentBashAllowedForTask(task, opts))
 	system += s.agentAutoRulePromptFor(ctx, task) // "总是允许" 规则段（ADR-266）
 
 	var baseMessages []AgentMessage

@@ -70,7 +70,7 @@ interface MigrationRow {
 }
 
 /** 草稿中商机对象的 YAML（DSL 编辑器的初始内容；properties 位于末尾，便于用例追加字段）。 */
-export const OPPORTUNITY_YAML = `apiVersion: paas.example.com/v1
+export const OPPORTUNITY_YAML = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -1076,7 +1076,7 @@ export class CrmScenario {
       content: {
         resources: [
           {
-            apiVersion: 'paas.example.com/v1',
+            apiVersion: 'zeokeel.com/v1',
             kind: 'Application',
             metadata: { name: 'crm', title: '客户关系管理' },
             spec: { mcp: { stage: 'readonly' } },

@@ -31,7 +31,7 @@ func fixture(t *testing.T) *dsl.App {
   indexes:
 `)
 	cust := schematest.Replace(schematest.Customer, "  titleField: name\n", "  titleField: name\n  relations:\n    opportunities: {object: opportunity, field: customer, title: 商机}\n")
-	product := `apiVersion: paas.example.com/v1
+	product := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -41,7 +41,7 @@ spec:
     properties:
       name: {type: string, title: 产品名称}
 `
-	views := `apiVersion: paas.example.com/v1
+	views := `apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: pipeline, title: 销售漏斗}
 spec:
@@ -49,14 +49,14 @@ spec:
   type: kanban
   kanban: {groupBy: stage}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: products, title: 产品列表}
 spec:
   object: product
   type: table
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: opp_form, title: 商机表单}
 spec:
@@ -66,7 +66,7 @@ spec:
     elements:
       - {type: Control, scope: "#/properties/name"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: product_form, title: 产品表单}
 spec:
@@ -76,7 +76,7 @@ spec:
     elements:
       - {type: Control, scope: "#/properties/name"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:

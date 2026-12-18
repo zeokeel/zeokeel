@@ -9,7 +9,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// 单一容器交付（2026-12 架构）：Release 只发 docker-compose.yaml；本体镜像在 GHCR（含 rootfs.img）；
+// 单一容器交付（2026-12 架构）：Release 只发 docker-compose.yaml；本体镜像在 GHCR（含 sandbox.img）；
 // postgres/caddy 用官方镜像；无 cgroup-init / overlay / 环境变量功能开关；rootfs 不落宿主机。
 
 func readText(t *testing.T, path string) string {
@@ -57,8 +57,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if got := svc("db")["image"]; got != "postgres:19.0" {
 		t.Errorf("db 镜像应为官方 postgres:19.0，实际 %v", got)
 	}
-	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.0" {
-		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.0，实际 %v", got)
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.1" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.1，实际 %v", got)
 	}
 	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
 		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)
@@ -94,8 +94,14 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if app["read_only"] != true {
 		t.Error("zeokeel 根文件系统必须 read_only")
 	}
-	if app["cgroup"] != "host" {
-		t.Error("zeokeel 必须 cgroup: host（private 下无法写委派子树的 cgroup.procs）")
+	if app["cgroup"] != "private" {
+		t.Error("zeokeel 必须 cgroup: private（沙箱 cgroup 嵌套在容器 cgroup 内，ADR-457）")
+	}
+	caps := strings.Join(flatten(app["cap_add"]), " ")
+	for _, c := range []string{"SYS_ADMIN", "MKNOD", "SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "NET_ADMIN", "SYS_RESOURCE"} {
+		if !strings.Contains(" "+caps+" ", " "+c+" ") {
+			t.Errorf("zeokeel cap_add 缺少 %s（第 20.2.3 节；SYS_RESOURCE 用于在线 resize2fs，ADR-461），实际: %s", c, caps)
+		}
 	}
 	if app["privileged"] == true {
 		t.Error("zeokeel 禁止 privileged")
@@ -106,21 +112,24 @@ func TestSingleComposeDelivery(t *testing.T) {
 			t.Errorf("compose 不应暴露功能开关 %s（功能默认开启/自动降级）", bad)
 		}
 	}
-	for _, need := range []string{"PUBLIC_URL", "API_GROUP", "DB_ADMIN_PASSWORD"} {
+	for _, need := range []string{"PUBLIC_URL", "DB_ADMIN_PASSWORD"} {
 		if _, ok := env[need]; !ok {
 			t.Errorf("zeokeel 环境缺少配置值 %s", need)
 		}
 	}
-	// 挂载：数据 + 宿主 cgroup 根；不得再挂 rootfs 数据目录；必须放行 loop-control。
+	// 挂载：只有数据卷；不挂宿主 cgroup 树（ADR-457）；不得挂 rootfs 数据目录；必须放行 loop-control。
 	vols := flatten(app["volumes"])
 	joined := strings.Join(vols, "\n")
-	for _, want := range []string{"./data/secrets:/var/lib/zeokeel/secrets", "./data/users:/var/lib/zeokeel/users", "/sys/fs/cgroup:/host-cgroup:rw"} {
+	for _, want := range []string{"./data/secrets:/var/lib/zeokeel/secrets", "./data/users:/var/lib/zeokeel/users"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("zeokeel 卷缺少 %q，实际: %s", want, joined)
 		}
 	}
 	if strings.Contains(joined, "/var/lib/zeokeel/rootfs") || strings.Contains(joined, "./data/rootfs") {
-		t.Error("rootfs 必须来自镜像内 rootfs.img 的只读 loop 挂载，不得挂宿主机 rootfs 目录")
+		t.Error("沙箱基础镜像必须来自镜像内 sandbox.img 的只读 loop 挂载，不得挂宿主机 rootfs 目录")
+	}
+	if strings.Contains(joined, "/sys/fs/cgroup") || strings.Contains(joined, "host-cgroup") {
+		t.Error("zeokeel 不得挂载宿主 cgroup 树（ADR-457）")
 	}
 	rules := strings.Join(flatten(app["device_cgroup_rules"]), "\n")
 	if !strings.Contains(rules, "c 10:237") || !strings.Contains(rules, "b 7:*") {
@@ -140,7 +149,7 @@ func TestDockerfileSingleImage(t *testing.T) {
 	s := readText(t, "Dockerfile")
 	for _, want := range []string{
 		"FROM debian:trixie-slim AS runtime",
-		"COPY --from=rootfs-img rootfs.img /app/rootfs.img",
+		"COPY --from=sandbox-img sandbox.img /app/sandbox.img",
 		"ENTRYPOINT [\"/app/zeokeel-entrypoint\"]",
 		"CMD [\"serve\"]",
 		"iproute2 nftables e2fsprogs", "curl", "openssl",
@@ -149,7 +158,7 @@ func TestDockerfileSingleImage(t *testing.T) {
 			t.Errorf("Dockerfile 缺少 %q", want)
 		}
 	}
-	for _, bad := range []string{"distroless", "AS sandbox", "ROOTFS_TAR", "/app/rootfs.tar", "FROM gcr.io", "USER nonroot"} {
+	for _, bad := range []string{"distroless", "AS sandbox", "ROOTFS_TAR", "/app/rootfs.tar", "FROM gcr.io", "USER nonroot", "rootfs.img", "host-cgroup"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("Dockerfile 仍含旧交付方式 %q（应删除）", bad)
 		}
@@ -166,12 +175,12 @@ func TestEntrypointFixedStartup(t *testing.T) {
 		t.Fatalf("entrypoint 语法错误: %v\n%s", err, out)
 	}
 	s := readText(t, p)
-	for _, want := range []string{"runtime cgroup-setup", "runtime rootfs-mount", "rootfs.img", "runtime doctor", " init ", " upgrade ", "exec \"$BIN\" serve"} {
+	for _, want := range []string{"runtime cgroup-setup", "runtime sandbox-mount", "/app/sandbox.img", "/run/zeokeel/sandbox", "runtime doctor", " init ", " upgrade ", "exec \"$BIN\" serve"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("entrypoint 缺少 %q", want)
 		}
 	}
-	for _, bad := range []string{"AIPAAS_", "ZEOKEEL_RUNTIME__ENABLED", "ZEOKEEL_ASSISTANT__ENABLED", "runtime rootfs import"} {
+	for _, bad := range []string{"AIPAAS_", "ZEOKEEL_RUNTIME__ENABLED", "ZEOKEEL_ASSISTANT__ENABLED", "runtime rootfs import", "host-cgroup", "rootfs-mount", "rootfs.img"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("entrypoint 仍含旧方式/开关 %q", bad)
 		}
@@ -181,7 +190,7 @@ func TestEntrypointFixedStartup(t *testing.T) {
 func TestReleasePublishesOnlyCompose(t *testing.T) {
 	s := readText(t, "../.github/workflows/release.yml")
 	for _, want := range []string{
-		"--build-context rootfs-img=rootfs-img",
+		"--build-context sandbox-img=sandbox-img",
 		"ghcr.io/",
 		"out/docker-compose.yaml",
 		"gh release create \"$GITHUB_REF_NAME\" out/docker-compose.yaml",
@@ -191,7 +200,7 @@ func TestReleasePublishesOnlyCompose(t *testing.T) {
 			t.Errorf("release.yml 缺少 %q", want)
 		}
 	}
-	for _, bad := range []string{"offline", "docker save", "zeokeel_*_image", "reproducible", "dist/*.tar.gz", "SBOM（SPDX）", "sandbox"} {
+	for _, bad := range []string{"offline", "docker save", "zeokeel_*_image", "reproducible", "dist/*.tar.gz", "SBOM（SPDX）", "zeokeel-sandbox:", "-sandbox:", "rootfs.img", "host-cgroup"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("release.yml 仍含旧发布物 %q（应删除）", bad)
 		}

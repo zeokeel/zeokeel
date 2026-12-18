@@ -36,10 +36,10 @@ func (m *bodyMailer) last() string {
 }
 
 func publicFormRes(spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"PublicForm","metadata":{"name":"repair","id":"pbf_1","title":"设备报修"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"PublicForm","metadata":{"name":"repair","id":"pbf_1","title":"设备报修"},"spec":` + spec + `}`
 }
 
-const repairObject = `{"apiVersion":"paas.example.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_t"},"spec":{"schema":{"type":"object",
+const repairObject = `{"apiVersion":"zeokeel.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_t"},"spec":{"schema":{"type":"object",
 "required":["title"],"properties":{
 "title":{"type":"string","title":"标题"},
 "number":{"type":"string","title":"编号","readOnly":true,"x-zeokeel-type":"autonumber"},
@@ -63,7 +63,7 @@ func (c *clock) add(d time.Duration) {
 func newPublicEnv(t *testing.T, spec string) (*testEnv, *clock, *bodyMailer) {
 	t.Helper()
 	te := newTestEnv(t)
-	te.publish(t, 1, `{"apiVersion":"paas.example.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1","title":"IT 服务台"},"spec":{"timezone":"Asia/Shanghai","branding":{"primaryColor":"#0F766E"}}}`,
+	te.publish(t, 1, `{"apiVersion":"zeokeel.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1","title":"IT 服务台"},"spec":{"timezone":"Asia/Shanghai","branding":{"primaryColor":"#0F766E"}}}`,
 		repairObject, publicFormRes(spec))
 	clk := &clock{t: time.Now()}
 	m := &bodyMailer{}
@@ -231,7 +231,7 @@ func TestPublicFormPerIPAndClosed(t *testing.T) {
 		t.Fatalf("一小时后：%v", err)
 	}
 	// 截止日期已过：页面显示已停止收集，提交被拒绝
-	te.publish(t, 2, `{"apiVersion":"paas.example.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1"},"spec":{"timezone":"Asia/Shanghai"}}`,
+	te.publish(t, 2, `{"apiVersion":"zeokeel.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1"},"spec":{"timezone":"Asia/Shanghai"}}`,
 		repairObject, publicFormRes(`{"object":"ticket","fields":["title"],"until":"2020-01-01"}`))
 	info, err := te.e.PublicFormInfo(ctx, te.key, "repair", "")
 	if err != nil || info["open"] != false || info["formToken"] != nil {

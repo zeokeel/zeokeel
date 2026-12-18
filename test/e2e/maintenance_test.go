@@ -14,13 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const maintDSL = `apiVersion: paas.example.com/v1alpha1
+const maintDSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: memo, title: 备忘}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: note, title: 便签}
 spec:

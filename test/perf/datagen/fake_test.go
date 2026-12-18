@@ -209,7 +209,7 @@ func (f *fakeServer) exec(capID string, body json.RawMessage) (int, any, map[str
 		if _, ok := f.apps[k]; ok {
 			return 409, nil, errBody("conflict", "key 已存在")
 		}
-		f.apps[k] = &fakeApp{status: "provisioning", source: "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: " + k +
+		f.apps[k] = &fakeApp{status: "provisioning", source: "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: " + k +
 			"\n  id: app_01JG2K8M4N6P8R0T2V4X6Z8B00\n  title: x\n"}
 		return 200, map[string]any{"key": k, "status": "provisioning"}, nil
 	case "platform.app.get":

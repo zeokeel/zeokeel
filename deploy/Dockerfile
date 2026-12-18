@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 # ZeoKeel 容器镜像（规格第 2.1 节、第 15.3 节、第 17.5 节）。在仓库根目录构建：
 #
-#   sudo deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
+#   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
 #   docker buildx build -f deploy/Dockerfile \
 #     --platform linux/amd64 \
-#     --build-context rootfs-img=rootfs-img \
+#     --build-context sandbox-img=sandbox-img \
 #     --build-arg VERSION=v1.0.0 --build-arg COMMIT=$(git rev-parse --short HEAD) \
-#     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.0.0 .
+#     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.0.1 .
 #
 # 可复现：-trimpath、-buildvcs=false（构建上下文不含 .git，版本信息由 ldflags 注入）、
 # 构建时间取自 SOURCE_DATE_EPOCH；BuildKit 以 SOURCE_DATE_EPOCH 设置镜像层时间戳。
@@ -101,12 +101,12 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     mkdir -p /out/app/dict /out/var/lib/zeokeel/files /out/var/lib/zeokeel/secrets && \
     cp dict/dict.txt dict/LICENSE /out/app/dict/ && cp LICENSE /out/app/LICENSE
 
-# ---- 唯一运行时镜像：Debian + 本体二进制 + 启动代码 + rootfs.img（沙箱全功能）----
-# 构建前先产出 rootfs.img：
-#   sudo deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
-#   docker buildx build --build-context rootfs-img=rootfs-img -f deploy/Dockerfile -t zeokeel:v1.2.3 .
-# rootfs.img 通过 named build context 注入，不进入主构建上下文（避免 COPY . . 重复拷贝与缓存失效）。
-# rootfs 不在构建期解压，也不落宿主机；启动代码只读 loop 挂载 /app/rootfs.img 到 /run/zeokeel/rootfs/<sha>。
+# ---- 唯一运行时镜像：Debian + 本体二进制 + 启动代码 + sandbox.img（沙箱全功能）----
+# 构建前先产出 sandbox.img：
+#   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+#   docker buildx build --build-context sandbox-img=sandbox-img -f deploy/Dockerfile -t zeokeel:v1.2.3 .
+# sandbox.img 通过 named build context 注入，不进入主构建上下文（避免 COPY . . 重复拷贝与缓存失效）。
+# rootfs 不在构建期解压，也不落宿主机；启动代码只读 loop 挂载 /app/sandbox.img 到 /run/zeokeel/sandbox/<sha>。
 # 沙箱需要 root + 最小 capability（compose 授予），镜像默认 root；禁止 privileged；根文件系统由 compose 置 read_only。
 FROM debian:trixie-slim AS runtime
 ARG VERSION=dev COMMIT=unknown
@@ -121,13 +121,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     printf 'root:100000:65536\n' > /etc/subuid && printf 'root:100000:65536\n' > /etc/subgid
 COPY --from=go /out/app/ /app/
 COPY --from=go /out/var/lib/zeokeel/ /var/lib/zeokeel/
-COPY --from=rootfs-img rootfs.img /app/rootfs.img
+COPY --from=sandbox-img sandbox.img /app/sandbox.img
 COPY deploy/entrypoint.sh /app/zeokeel-entrypoint
 RUN chmod 0755 /app/zeokeel-entrypoint && \
-    mkdir -p /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/secrets /var/lib/zeokeel/rootfs /host-cgroup && \
+    mkdir -p /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/secrets && \
     mkdir -p /etc/zeokeel && ln -s /run/zeokeel/zeokeel.yaml /etc/zeokeel/zeokeel.yaml && \
     ln -s /app/zeokeel /usr/local/bin/zeokeel && \
-    chmod 0755 /var/lib/zeokeel /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/rootfs
+    chmod 0755 /var/lib/zeokeel /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors
 WORKDIR /app
 USER 0
 EXPOSE 8080

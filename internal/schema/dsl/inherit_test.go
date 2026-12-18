@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const inheritBase = `apiVersion: paas.example.com/v1
+const inheritBase = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -31,7 +31,7 @@ func TestInheritIDs(t *testing.T) {
 	if ds.HasErrors() {
 		t.Fatal(ds)
 	}
-	next := `apiVersion: paas.example.com/v1
+	next := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer

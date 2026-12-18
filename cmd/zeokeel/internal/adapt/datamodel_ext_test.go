@@ -13,21 +13,21 @@ import (
 )
 
 // extSrc：一个外部对象（第 10.9.6 节）与一个含加密字段的普通对象（第 5.5.10 节）。
-const extSrc = `apiVersion: paas.example.com/v1
+const extSrc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, id: app_01JF8Z6X3T8ZK4MNT9Q2W7E400, title: 客户关系管理}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: cust
   id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E501
   title: 客户
   annotations:
-    paas.example.com/external: local.erp.customer
-    paas.example.com/external-key: cust_no
+    zeokeel.com/external: local.erp.customer
+    zeokeel.com/external-key: cust_no
 spec:
   titleField: name
   schema:
@@ -38,7 +38,7 @@ spec:
   capabilities:
     disabled: [create, update, assign, delete, restore, history, share, unshare, shares, bulk_update, bulk_transition, bulk_delete, import, export]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: person, id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E511, title: 人员}
 spec:

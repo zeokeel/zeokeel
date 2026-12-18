@@ -12,7 +12,7 @@ expect:
     contains: '9'
 reference:
   resources: |
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Workflow
     metadata:
       name: daily_reminder

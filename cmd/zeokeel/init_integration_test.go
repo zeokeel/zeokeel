@@ -73,7 +73,7 @@ func TestInit_CreatesDeployment(t *testing.T) {
 
 	// 同集群单部署：再次 init 被拒绝。
 	_, err = runCmd(t, &deps{environ: []string{}, defaultConfigPath: "/nonexistent"}, "init", "--config", d.configPath,
-		"--api-group", testAPIGroup, "--admin-url", d.adminURL, "--admin-db-password-file", filepath.Join(d.dir, "admin_db_pw"), "--admin-username", "x",
+		"--admin-url", d.adminURL, "--admin-db-password-file", filepath.Join(d.dir, "admin_db_pw"), "--admin-username", "x",
 		"--admin-password-file", filepath.Join(d.dir, "admin_pw"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "已存在 zeokeel 部署")

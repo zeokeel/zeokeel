@@ -58,7 +58,7 @@ func CustomerRollups() string {
 }
 
 // Application 是应用资源。
-const Application = `apiVersion: paas.example.com/v1
+const Application = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -69,7 +69,7 @@ spec:
 `
 
 // Customer 是客户对象（两个字段）。
-const Customer = `apiVersion: paas.example.com/v1
+const Customer = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -92,7 +92,7 @@ spec:
 `
 
 // Opportunity 是商机对象：引用客户、金额、带默认值的数量、枚举阶段、普通索引与唯一索引。
-const Opportunity = `apiVersion: paas.example.com/v1
+const Opportunity = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -120,7 +120,7 @@ spec:
 `
 
 // RoleSales 是只能看自己记录的销售角色。
-const RoleSales = `apiVersion: paas.example.com/v1
+const RoleSales = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

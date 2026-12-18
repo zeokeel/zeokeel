@@ -6,7 +6,7 @@ import (
 )
 
 // m1App 是一份 M1 范围内合法的应用 DSL。
-const m1App = `apiVersion: paas.example.com/v1
+const m1App = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -17,7 +17,7 @@ spec:
   mcp:
     stage: readonly
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -40,7 +40,7 @@ spec:
           - {const: B, title: 普通}
         x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E403
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -77,7 +77,7 @@ spec:
     descriptions:
       query: 查询商机
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -136,26 +136,26 @@ func TestValidM1App(t *testing.T) {
 }
 
 func TestStep1(t *testing.T) {
-	r := validate(t, replace(m1App, "apiVersion: paas.example.com/v1\nkind: Role", "apiVersion: corp.acme.io/v1\nkind: Role"), Options{})
+	r := validate(t, replace(m1App, "apiVersion: zeokeel.com/v1\nkind: Role", "apiVersion: corp.acme.io/v1\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "本部署的组名")
 	if r.LastStep != 1 || r.App != nil {
 		t.Fatal("第 1 步失败后不应继续")
 	}
-	r = validate(t, replace(m1App, "paas.example.com/v1\nkind: Role", "paas.example.com/v2\nkind: Role"), Options{})
+	r = validate(t, replace(m1App, "zeokeel.com/v1\nkind: Role", "zeokeel.com/v2\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "不支持的 DSL 版本")
-	r = validate(t, replace(m1App, "paas.example.com/v1\nkind: Role", "v1\nkind: Role"), Options{})
+	r = validate(t, replace(m1App, "zeokeel.com/v1\nkind: Role", "v1\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "格式非法")
 	// API 组名按 DNS label 严格校验：段不能以 - 开头或结尾。
-	r = validate(t, replace(m1App, "apiVersion: paas.example.com/v1\nkind: Role", "apiVersion: -a.example.com/v1\nkind: Role"), Options{})
+	r = validate(t, replace(m1App, "apiVersion: zeokeel.com/v1\nkind: Role", "apiVersion: -a.example.com/v1\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "格式非法")
-	r = validate(t, replace(m1App, "apiVersion: paas.example.com/v1\nkind: Role", "apiVersion: a-.example.com/v1\nkind: Role"), Options{})
+	r = validate(t, replace(m1App, "apiVersion: zeokeel.com/v1\nkind: Role", "apiVersion: a-.example.com/v1\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "格式非法")
 	// 离线校验：任意组名，但必须一致
-	r = ValidateSource([]byte(strings.ReplaceAll(m1App, "paas.example.com", "corp.acme.io")), Options{Expr: fakeExpr{}})
+	r = ValidateSource([]byte(strings.ReplaceAll(m1App, "zeokeel.com", "corp.acme.io")), Options{Expr: fakeExpr{}})
 	if !r.OK() {
 		t.Fatalf("离线校验应接受任意组名：%s", r.Diagnostics.Error())
 	}
-	r = ValidateSource([]byte(replace(m1App, "paas.example.com/v1\nkind: Role", "corp.acme.io/v1\nkind: Role")), Options{})
+	r = ValidateSource([]byte(replace(m1App, "zeokeel.com/v1\nkind: Role", "corp.acme.io/v1\nkind: Role")), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "组名不一致")
 	r = validate(t, m1App+"---\nkind: [\n", Options{})
 	expectDiag(t, r, 1, CodeSyntax, "", "YAML 语法错误")
@@ -194,7 +194,7 @@ func TestStep2Deprecated(t *testing.T) {
 
 func TestStep2UnsupportedKind(t *testing.T) {
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Prompt
 metadata: {name: weekly, title: 周报}
 spec:

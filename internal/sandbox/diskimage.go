@@ -129,21 +129,6 @@ func mountSourceAt(mountinfo, target string) (string, bool) {
 	return src, ok
 }
 
-// mountPointsUnder 返回 base 的直接子目录中作为挂载点的路径（每用户镜像挂载点）。
-func mountPointsUnder(mountinfo, base string) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, ln := range strings.Split(mountinfo, "\n") {
-		mp, src, good := parseMountInfoLine(ln)
-		if !good || filepath.Dir(mp) != base || seen[mp] || !strings.HasPrefix(src, "/dev/loop") {
-			continue
-		}
-		seen[mp] = true
-		out = append(out, mp)
-	}
-	return out
-}
-
 // parseMountInfoLine 解析 /proc/self/mountinfo 一行：返回挂载点与挂载源（处理 \040 等八进制转义）。
 func parseMountInfoLine(ln string) (mountPoint, source string, ok bool) {
 	f := strings.Fields(ln)
@@ -699,6 +684,9 @@ func (d *diskManager) shrink(ctx context.Context, img, userDir string, want int6
 	// 元数据开销大致与文件大小成正比：按比例估算后再少 2%，保证缩小后可见容量不超过目标，再在线补足到目标。
 	newSize := want + overhead*want/fi.Size() - want/50
 	newSize = (newSize + 4095) &^ 4095
+	if err := unmountNested(userDir); err != nil {
+		return err
+	}
 	if err := unix.Unmount(userDir, 0); err != nil {
 		return fmt.Errorf("卸载磁盘镜像失败（仍在使用）: %w", err)
 	}
@@ -791,7 +779,7 @@ func (d *diskManager) removeImageIfIdle(ctx context.Context, userID, userDir str
 // releaseAll 卸载本 users_dir 下全部用户镜像挂载（测试与停机清理；正常运行不需要）。
 func (d *diskManager) releaseAll() error {
 	var errs []error
-	for _, mp := range mountPointsUnder(readMountInfoText(), filepath.Clean(d.usersDir)) {
+	for _, mp := range loopMountsUnder(readMountInfoText(), d.usersDir) {
 		if err := unix.Unmount(mp, 0); err != nil {
 			errs = append(errs, fmt.Errorf("卸载 %s: %w", mp, err))
 		}

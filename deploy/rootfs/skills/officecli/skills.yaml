@@ -1,0 +1,17 @@
+# 随助理电脑提供的 OfficeCLI 工具技能（第 20.4.4.1 节，ADR-459）。
+# 官方技能目录在构建 rootfs 时从同一标签的官方源码归档原样复制到 skills/<dir>/（正文不改）；这里只写选用哪些与中文名。
+# name 与官方 SKILL.md 里路由表用的名称一致（word / excel / pptx …），官方原文的交叉引用才能对上。
+# morph-ppt、morph-ppt-3d 不选：依赖 .sh/.py 辅助脚本与 .pptx 样例（工具技能只允许引用 .md）。
+title: OfficeCLI
+source: https://github.com/iOfficeAI/OfficeCLI
+license: Apache-2.0
+skills:
+  - {name: general, dir: officecli, title: Office 文档通用操作}
+  - {name: word, dir: officecli-docx, title: Word 文档}
+  - {name: excel, dir: officecli-xlsx, title: Excel 表格}
+  - {name: pptx, dir: officecli-pptx, title: PPT 演示文稿}
+  - {name: word-form, dir: officecli-word-form, title: Word 表单与合同}
+  - {name: data-dashboard, dir: officecli-data-dashboard, title: Excel 数据看板}
+  - {name: financial-model, dir: officecli-financial-model, title: Excel 财务模型}
+  - {name: pitch-deck, dir: officecli-pitch-deck, title: 融资路演 PPT}
+  - {name: academic-paper, dir: officecli-academic-paper, title: 学术论文}

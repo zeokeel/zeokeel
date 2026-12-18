@@ -42,7 +42,7 @@ func validateTest(t *testing.T, s *jsonschema.Schema, v any) error {
 
 // 能力描述的静态不变式（registry.Build 的子集；本层不能导入 registry）。
 func TestAppCapabilitiesSpecs(t *testing.T) {
-	e, _ := New(Deps{DB: nilBeginner{}, Defs: NewCatalog(nil, testEngine, "paas.example.com")})
+	e, _ := New(Deps{DB: nilBeginner{}, Defs: NewCatalog(nil, testEngine, "zeokeel.com")})
 	specs := e.AppCapabilities("crm")
 	want := []string{"approval.list_tasks", "approval.list_instances", "approval.get", "approval.decide", "approval.return_to", "approval.withdraw", "approval.transfer",
 		"approval.add_signer", "approval.reassign", "job.get", "job.cancel", "flow.list", "flow.get", "flow.cancel", "inbound.list", "inbound.logs", "sla.get"}

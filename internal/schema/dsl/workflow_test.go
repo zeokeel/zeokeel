@@ -10,7 +10,7 @@ import (
 // wfApp 返回 m1App 加一个流程；body 是 spec 中 document 与 evaluate 之后的部分（缩进两格）。
 func wfApp(body string) string {
 	return m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: flow, title: 流程}
 spec:
@@ -23,7 +23,7 @@ const wfValid = `  schedule:
     on:
       one:
         with:
-          type: com.example.paas.record.transitioned
+          type: com.zeokeel.record.transitioned
           subject: crm/opportunity
           data: {transition: win}
   do:
@@ -99,7 +99,7 @@ func TestWorkflowSDKNoDuplicates(t *testing.T) {
 // 事件过滤只支持相等 / 子集匹配：运行时表达式与正则匹配校验失败（第 5.7 节第 5 条、第 11.3 节）。
 func TestWorkflowEventFilter(t *testing.T) {
 	on := "  schedule:\n    on:\n      one:\n        with: %s\n  do:\n    - a: {set: {a: 1}}\n"
-	listen := "  do:\n    - w:\n        listen:\n          to:\n            any:\n              - with: {type: com.example.paas.approval.completed}\n              - with: %s\n"
+	listen := "  do:\n    - w:\n        listen:\n          to:\n            any:\n              - with: {type: com.zeokeel.approval.completed}\n              - with: %s\n"
 	cases := []struct{ body, path, msg string }{
 		{fmtBody(on, `{type: x, subject: '${ "crm/" + "a" }'}`), "/spec/schedule/on/one/with/subject", "运行时表达式"},
 		{fmtBody(on, `{type: x, data: '${ input.x }'}`), "/spec/schedule/on/one/with/data", "运行时表达式"},
@@ -112,7 +112,7 @@ func TestWorkflowEventFilter(t *testing.T) {
 		expectDiag(t, r, 3, CodeEmbedded, c.path, c.msg)
 	}
 	// data 中的值按字面量比较，不当作正则
-	r := validate(t, wfApp(fmtBody(on, `{type: com.example.paas.record.created, source: 'zeokeel://d1/crm', data: {record: {name: 'a+b (c)'}}}`)),
+	r := validate(t, wfApp(fmtBody(on, `{type: com.zeokeel.record.created, source: 'zeokeel://d1/crm', data: {record: {name: 'a+b (c)'}}}`)),
 		Options{Features: FeaturesAll, Expr: fakeExpr{}})
 	if !r.OK() {
 		t.Fatal(r.Diagnostics.Error())

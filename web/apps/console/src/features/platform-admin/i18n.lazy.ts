@@ -9,6 +9,7 @@ import { imEnUS, imZhCN } from './imMessages.ts'
 import { orgEnUS, orgZhCN } from './orgMessages.ts'
 import { ownershipEnUS, ownershipZhCN } from './ownershipMessages.ts'
 import { personaAdminEnUS, personaAdminZhCN } from './personaAdminMessages.ts'
+import { runtimeLimitsEnUS, runtimeLimitsZhCN } from './runtimeLimitsMessages.ts'
 import { runtimeMirrorsEnUS, runtimeMirrorsZhCN } from './runtimeMirrorsMessages.ts'
 import { taskLimitsEnUS, taskLimitsZhCN } from './taskLimitsMessages.ts'
 import { webToolsEnUS, webToolsZhCN } from './webToolsMessages.ts'
@@ -66,6 +67,7 @@ export const messages = {
     ...webToolsZhCN,
     ...taskLimitsZhCN,
     ...runtimeMirrorsZhCN,
+    ...runtimeLimitsZhCN,
     ...wechatAdminZhCN,
     ...feedbackAdminZhCN,
     aiModel: {
@@ -1108,6 +1110,7 @@ export const messages = {
     ...webToolsEnUS,
     ...taskLimitsEnUS,
     ...runtimeMirrorsEnUS,
+    ...runtimeLimitsEnUS,
     ...wechatAdminEnUS,
     ...feedbackAdminEnUS,
     aiModel: {

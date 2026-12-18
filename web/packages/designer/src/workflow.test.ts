@@ -32,7 +32,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.transitioned
+          type: com.zeokeel.record.transitioned
           subject: crm/opportunity
           data: {transition: win}
   do:
@@ -112,7 +112,7 @@ describe('taskList / trigger', () => {
   it('触发方式：事件、定时、无', () => {
     expect(trigger(wf())).toEqual({
       kind: 'event',
-      type: 'com.example.paas.record.transitioned',
+      type: 'com.zeokeel.record.transitioned',
       subject: 'crm/opportunity',
       data: { transition: 'win' },
     })
@@ -230,8 +230,8 @@ describe('流程编辑', () => {
   })
 
   it('newWorkflow 生成文档标识与 CEL 求值设置', () => {
-    expect(newWorkflow('paas.example.com/v1', 'crm', 'daily_report', '日报')).toEqual({
-      apiVersion: 'paas.example.com/v1',
+    expect(newWorkflow('zeokeel.com/v1', 'crm', 'daily_report', '日报')).toEqual({
+      apiVersion: 'zeokeel.com/v1',
       kind: 'Workflow',
       metadata: { name: 'daily_report', title: '日报' },
       spec: {

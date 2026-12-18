@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-const refsSrc = `apiVersion: paas.example.com/v1
+const refsSrc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: CRM}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -22,7 +22,7 @@ spec:
   relations:
     orders: {object: order, field: customer}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order, title: 订单}
 spec:
@@ -40,7 +40,7 @@ spec:
     transitions:
       - {name: finish, title: 完成, from: [draft], to: done, approval: {name: big_order}, roles: [sales]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: big_order, title: 大额订单}
 spec:
@@ -48,7 +48,7 @@ spec:
   steps:
     - {name: s1, title: 经理, assignees: [{role: manager}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec:
@@ -57,28 +57,28 @@ spec:
     - {objects: ["*"], actions: [read]}
   appActions: [sync]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: manager, title: 经理}
 spec:
   permissions: [{objects: [order], actions: [read]}]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: order_list, title: 订单}
 spec: {object: order, type: table}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: order_form, title: 订单}
 spec: {object: order, uischema: {type: VerticalLayout}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: sync, title: 同步}
 spec: {kind: mutation, run: {workflow: do_sync}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 菜单}
 spec:

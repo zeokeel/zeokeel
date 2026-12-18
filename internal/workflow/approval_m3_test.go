@@ -7,14 +7,14 @@ import (
 )
 
 func TestBuildAppDefsApprovalM3(t *testing.T) {
-	content := testContent(t, `{"apiVersion":"paas.example.com/v1","kind":"Approval","metadata":{"name":"claim","id":"apv_c"},"spec":{"object":"claim",
+	content := testContent(t, `{"apiVersion":"zeokeel.com/v1","kind":"Approval","metadata":{"name":"claim","id":"apv_c"},"spec":{"object":"claim",
 "onReject":{"to":"any_previous","resubmit":"to_returner"},"dedupe":"adjacent","selfApprove":"skip","allowDelegate":false,
 "steps":[{"name":"line","title":"逐级","assignees":[{"managerChain":{"of":"self.owner_id","untilLevel":5,"maxLevels":4}}]},
 {"name":"meet","title":"会审","join":"any","parallel":[{"name":"dept","title":"部门","assignees":[{"departmentLeader":{"department":"self.dept"}}]},
 {"name":"fin","assignees":[{"roleInDepartment":{"role":"finance","department":"self.dept"}}],"mode":"all"}],"cc":[{"field":"owner_id"}],"ccOn":"finished"},
 {"name":"cfo","title":"CFO","assignees":[{"position":{"code":"CFO"}}],"editableFields":["pay_date"],"approverRequired":["pay_date"]}]}}`,
-		`{"apiVersion":"paas.example.com/v1","kind":"Approval","metadata":{"name":"old","id":"apv_o"},"spec":{"object":"claim","onReject":"terminate","steps":[{"name":"a","title":"A","assignees":[{"role":"x"}]}]}}`)
-	d, err := BuildAppDefs("crm", 1, content, testEngine, "paas.example.com")
+		`{"apiVersion":"zeokeel.com/v1","kind":"Approval","metadata":{"name":"old","id":"apv_o"},"spec":{"object":"claim","onReject":"terminate","steps":[{"name":"a","title":"A","assignees":[{"role":"x"}]}]}}`)
+	d, err := BuildAppDefs("crm", 1, content, testEngine, "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}

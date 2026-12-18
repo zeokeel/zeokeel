@@ -198,6 +198,11 @@ func (e *SandboxEngine) DiskUsage(userID string) (sandbox.DiskUsage, bool) {
 	return e.mgr.DiskUsage(userID)
 }
 
+// SessionDiskUsage 实现 RuntimeSessionDisks：会话临时镜像的 statfs 用量（ADR-462）。
+func (e *SandboxEngine) SessionDiskUsage(userID, runtimeID string) (sandbox.DiskUsage, bool) {
+	return e.mgr.SessionDiskUsage(userID, runtimeID)
+}
+
 // PathUsage 实现 RuntimeEngine：累计路径下普通文件大小；路径不存在返回 (0,false,nil)。
 func (e *SandboxEngine) PathUsage(ctx context.Context, path string) (int64, bool, error) {
 	if err := ctx.Err(); err != nil {

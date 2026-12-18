@@ -16,13 +16,13 @@ import (
 // 修正指引注册表与校验器对应（第 14.3.2 节、ADR-034）：每一项都有一份会触发它的最小 DSL，校验器对它报出的错误
 // 恰好被该项匹配（错误码与消息）；校验器改动错误码或措辞而注册表未更新时测试失败。
 
-const hintApp = `apiVersion: paas.example.com/v1
+const hintApp = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: 客户}
 spec: {timezone: Asia/Shanghai}
 `
 
-const hintObj = `apiVersion: paas.example.com/v1
+const hintObj = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -34,7 +34,7 @@ spec:
       dept: {type: string, title: 部门}
 `
 
-const hintObj2 = `apiVersion: paas.example.com/v1
+const hintObj2 = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: visit, title: 拜访}
 spec:
@@ -50,20 +50,20 @@ func hintDocs(docs ...string) string {
 }
 
 var fixHintSamples = map[string]string{
-	"duplicate_navigation": hintDocs(`apiVersion: paas.example.com/v1
+	"duplicate_navigation": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:
   items:
     - {object: customer}
-`, `apiVersion: paas.example.com/v1
+`, `apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: more, title: 更多}
 spec:
   items:
     - {object: visit}
 `),
-	"workflow_runtime_expr": hintDocs(`apiVersion: paas.example.com/v1
+	"workflow_runtime_expr": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: remind, title: 提醒}
 spec:
@@ -75,7 +75,7 @@ spec:
         set: {a: 1}
         export: {as: found}
 `),
-	"cel_undefined_field": hintDocs(`apiVersion: paas.example.com/v1
+	"cel_undefined_field": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: handler, title: 处理人}
 spec:
@@ -85,7 +85,7 @@ spec:
       rows:
         - filter: 'self.dept in user.departments'
 `),
-	"cel_field_access": hintDocs(`apiVersion: paas.example.com/v1
+	"cel_field_access": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: contract, title: 合同}
 spec:
@@ -102,7 +102,7 @@ spec:
         x-zeokeel-validations:
           - {rule: '!has(self.end_date) || self.end_date >= self.start_date', message: 到期日期不能早于生效日期}
 `),
-	"form_scope_field": hintDocs(`apiVersion: paas.example.com/v1
+	"form_scope_field": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: customer_form, title: 客户}
 spec:
@@ -112,7 +112,7 @@ spec:
     elements:
       - {type: Control, scope: '#/properties/owner_id'}
 `),
-	"view_field": hintDocs(`apiVersion: paas.example.com/v1
+	"view_field": hintDocs(`apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: customer_list, title: 客户}
 spec:
@@ -120,7 +120,7 @@ spec:
   type: table
   table: {columns: [name, nope]}
 `),
-	"filter_field": hintDocs(`apiVersion: paas.example.com/v1
+	"filter_field": hintDocs(`apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: customer_list, title: 客户}
 spec:
@@ -128,12 +128,12 @@ spec:
   type: table
   filter: {field: nope, op: eq, value: x}
 `),
-	"missing_object": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_object": hintDocs(`apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: deal_list, title: 商机}
 spec: {object: deal, type: table}
 `),
-	"missing_role": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_role": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: big_deal, title: 大单审批}
 spec:
@@ -144,14 +144,14 @@ spec:
       assignees: [{role: sales_director}]
       mode: single
 `),
-	"missing_view": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_view": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 菜单}
 spec:
   items:
     - {view: nope_list}
 `),
-	"missing_approval": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_approval": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: deal, title: 商机}
 spec:
@@ -170,7 +170,7 @@ spec:
         to: done
         approval: {name: nope}
 `),
-	"missing_script": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_script": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: recalc, title: 重算}
 spec:
@@ -180,7 +180,7 @@ spec:
   confirm: none
   run: {script: nope}
 `),
-	"missing_workflow": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_workflow": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: recalc, title: 重算}
 spec:
@@ -190,7 +190,7 @@ spec:
   confirm: none
   run: {workflow: nope}
 `),
-	"missing_action": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_action": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: clerk, title: 文员}
 spec:
@@ -199,7 +199,7 @@ spec:
       actions: [read]
   appActions: [nope]
 `),
-	"missing_object_action": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_object_action": hintDocs(`apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: customer_list, title: 客户}
 spec:
@@ -208,7 +208,7 @@ spec:
   table: {columns: [name]}
   actions: [nope]
 `),
-	"missing_capability": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_capability": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: remind, title: 提醒}
 spec:
@@ -220,7 +220,7 @@ spec:
         call: zeokeel
         with: {capability: crm.deal.query, args: {}}
 `),
-	"missing_calendar": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_calendar": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}
 spec:
@@ -232,7 +232,7 @@ spec:
   sla:
     - {name: resolve, calendar: cn_support, stop: "false", target: "duration('4h')"}
 `),
-	"sla_field_writable": hintDocs(`apiVersion: paas.example.com/v1
+	"sla_field_writable": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}
 spec:
@@ -244,14 +244,14 @@ spec:
       due_at: {type: string, format: date-time, x-zeokeel-type: datetime, title: 截止时间}
   sla:
     - {name: resolve, stop: "false", target: "duration('4h')", fields: {due: due_at}}
-`, `apiVersion: paas.example.com/v1
+`, `apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: agent, title: 坐席}
 spec:
   permissions:
     - {objects: [ticket], actions: [read, create, update]}
 `),
-	"missing_form": hintDocs(`apiVersion: paas.example.com/v1
+	"missing_form": hintDocs(`apiVersion: zeokeel.com/v1
 kind: PublicForm
 metadata: {name: apply, title: 申请}
 spec:
@@ -264,7 +264,7 @@ spec:
 // 入站接口调用尚未提交的能力（ADR-089）：同样由 missing_capability 匹配，中间批次视为待定。
 func TestFixHintInboundCapabilityMatchesValidator(t *testing.T) {
 	checker := adapt.NewExprChecker(expr.NewEngine(expr.EngineOptions{}))
-	src := hintDocs(`apiVersion: paas.example.com/v1
+	src := hintDocs(`apiVersion: zeokeel.com/v1
 kind: Inbound
 metadata: {name: erp, title: ERP}
 spec:

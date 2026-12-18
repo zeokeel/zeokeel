@@ -5,7 +5,7 @@
 // （由 Samples 返回，格式见第 14.8.1 节）。
 //
 // 每个模板是一个与 zeokeel dsl export 导出格式一致的目录（第 5.3.3 节），使用占位组名
-// paas.example.com 书写，不带稳定 ID。platform.app.create 的 template 参数取 Names() 中的名字，
+// zeokeel.com 书写，不带稳定 ID。platform.app.create 的 template 参数取 Names() 中的名字，
 // 用 Source 取得多文档 YAML 后按第 5.2.4 节改写组名（dsl.RewriteAPIGroup）、保存草稿时生成稳定 ID
 // （dsl.AssignIDs），再按第 6.19.1 节第 6 步首次发布。
 package templates
@@ -55,7 +55,7 @@ func Names() []string {
 }
 
 // Source 返回模板 name 的全部资源，拼接为一个多文档 YAML（"---" 分隔）：先 Application，其余按
-// 第 5.3.2 节的 kind 顺序、同一 kind 内按文件名排序。组名为占位组名 paas.example.com。
+// 第 5.3.2 节的 kind 顺序、同一 kind 内按文件名排序。组名为占位组名 zeokeel.com。
 func Source(name string) ([]byte, error) { return SourceFS(files, name) }
 
 // FS 返回内嵌的模板文件系统（根下每个目录一个模板）。

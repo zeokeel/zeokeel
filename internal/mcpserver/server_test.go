@@ -242,7 +242,7 @@ func newEnv(t *testing.T, mod ...func(*Options)) *env {
 	opts := Options{
 		PublicURL:      publicURL,
 		AllowedOrigins: []string{"https://tools.example.org"},
-		APIGroup:       "paas.example.com",
+		APIGroup:       "zeokeel.com",
 		Tokens:         e.tokens,
 		Registry:       e.reg,
 		Confirmations:  e.confs,
@@ -420,7 +420,7 @@ func TestListAndCall_BothProtocols(t *testing.T) {
 			if !strings.Contains(textOf(res), `"capability":"crm.opportunity.query"`) {
 				t.Fatalf("text = %s", textOf(res))
 			}
-			snap, _ := json.Marshal(res.Meta["com.example.paas/snapshot"])
+			snap, _ := json.Marshal(res.Meta["com.zeokeel/snapshot"])
 			if string(snap) != `{"app":"crm","snapshot":42}` {
 				t.Fatalf("_meta = %v", res.Meta)
 			}
@@ -448,7 +448,7 @@ func TestPlatformEndpoint(t *testing.T) {
 	if e.tokens.lastResource() != publicURL+"/mcp/platform" {
 		t.Fatalf("resource = %q", e.tokens.lastResource())
 	}
-	if _, ok := res.Meta["com.example.paas/snapshot"]; ok {
+	if _, ok := res.Meta["com.zeokeel/snapshot"]; ok {
 		t.Fatalf("platform result without snapshot must not carry snapshot meta: %v", res.Meta)
 	}
 }
@@ -757,7 +757,7 @@ func TestStageReadonly(t *testing.T) {
 
 func TestResultTextTruncation(t *testing.T) {
 	big := strings.Repeat("长", 10000)
-	r := mapResult(&contract.Result{Value: map[string]any{"s": big}}, "", 0, "com.example.paas/snapshot")
+	r := mapResult(&contract.Result{Value: map[string]any{"s": big}}, "", 0, "com.zeokeel/snapshot")
 	text := textOf(r)
 	if len(text) > textLimit+200 || !strings.Contains(text, "完整结果见 structuredContent") {
 		t.Fatalf("len=%d", len(text))

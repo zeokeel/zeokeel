@@ -14,7 +14,7 @@ const value = (src: string) => listResources(src)[0]?.value as never
 describe('节点位置持久化（注解 <api-group>/layout，第 5.3.1 节）', () => {
   it('layoutKey 取资源 apiVersion 的组名', () => {
     expect(layoutKey(value(OBJ))).toBe('corp.example.org/layout')
-    expect(layoutKey({} as never)).toBe('paas.example.com/layout')
+    expect(layoutKey({} as never)).toBe('zeokeel.com/layout')
   })
 
   it('writeLayout 写入取整的坐标（JSON 字符串），保留注释；readLayout 读回', () => {
@@ -35,9 +35,9 @@ describe('节点位置持久化（注解 <api-group>/layout，第 5.3.1 节）',
   })
 
   it('注解内容损坏时忽略', () => {
-    const bad = { apiVersion: 'paas.example.com/v1', metadata: { annotations: { 'paas.example.com/layout': '{x' } } }
+    const bad = { apiVersion: 'zeokeel.com/v1', metadata: { annotations: { 'zeokeel.com/layout': '{x' } } }
     expect(readLayout(bad as never, 'workflow')).toEqual({})
-    const bad2 = { metadata: { annotations: { 'paas.example.com/layout': '{"workflow":{"a":[1]}}' } } }
+    const bad2 = { metadata: { annotations: { 'zeokeel.com/layout': '{"workflow":{"a":[1]}}' } } }
     expect(readLayout(bad2 as never, 'workflow')).toEqual({})
   })
 

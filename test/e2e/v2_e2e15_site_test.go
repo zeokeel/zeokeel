@@ -32,13 +32,13 @@ func TestV2E2E15SiteBranding(t *testing.T) {
 	e.needInput(t, e.admin, "WP5", "", "platform.app.create", "stage")
 	_, user := e.makeEndUser("user15")
 	const app = "site15"
-	e.createApp(e.admin, app, "站点", `apiVersion: paas.example.com/v1
+	e.createApp(e.admin, app, "站点", `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: site15, title: 站点}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: note, title: 便签}
 spec:

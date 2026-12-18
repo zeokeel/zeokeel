@@ -11,12 +11,12 @@ import (
 )
 
 func actionResource(name, id, spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Action","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Action","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":` + spec + `}`
 }
 
 func scriptResource(name, id, src string) string {
 	b, _ := json.Marshal(src)
-	return `{"apiVersion":"paas.example.com/v1","kind":"Script","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":{"language":"javascript","source":` + string(b) + `}}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Script","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":{"language":"javascript","source":` + string(b) + `}}`
 }
 
 func TestActionScriptInnerCalls(t *testing.T) {

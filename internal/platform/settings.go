@@ -198,6 +198,9 @@ func validateSetting(key string, raw json.RawMessage) error {
 		}
 		return nil
 	}
+	if key == SettingRuntimeLimitsDefault { // runtime_limits.go：需要按本机容量校验，只能经专用能力修改（ADR-462）
+		return bad("请在「运行环境 → 资源限额」中修改（platform.runtime.limits.default.set）")
+	}
 	switch key {
 	case "ratelimit.read_rps", "ratelimit.write_rps":
 		if !positiveNumber(v, false) {

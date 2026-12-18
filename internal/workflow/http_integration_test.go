@@ -12,7 +12,7 @@ import (
 )
 
 func connectorResource(name, spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Connector","metadata":{"name":"` + name + `","id":"con_` + name + `"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Connector","metadata":{"name":"` + name + `","id":"con_` + name + `"},"spec":` + spec + `}`
 }
 
 func (te *testEnv) httpFixture(t *testing.T, auth, do string) *fakeEndpoint {
@@ -135,7 +135,7 @@ func TestCallHTTPErrorStatusCatchable(t *testing.T) {
 
 func TestCompileCallHTTP(t *testing.T) {
 	compile := func(do string) (*Workflow, error) {
-		return CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "paas.example.com")
+		return CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "zeokeel.com")
 	}
 	w, err := compile(`[{"h": {"call": "http", "with": {"method": "get", "endpoint": "https://erp.example.com/api/x"}}}]`)
 	if err != nil {

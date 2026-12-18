@@ -16,7 +16,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/store/storetest"
 )
 
-const group = "paas.example.com"
+const group = "zeokeel.com"
 
 // legacyFixture 在平台库中建一个由 DBA 维护的业务 schema（第 10.9.6 节 local 连接），并授予应用 rw 角色只读权限。
 func legacyFixture(t *testing.T) (env *storetest.Env, key, schema string) {
@@ -186,7 +186,7 @@ func TestAdopt(t *testing.T) {
 			t.Fatalf("skipped columns = %v", cm.Skipped)
 		}
 		// 生成的全部对象与应用一起通过 DSL 校验
-		src := []byte("apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: " + key +
+		src := []byte("apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: " + key +
 			"\n  title: 旧系统\nspec:\n  timezone: Asia/Shanghai\n")
 		for _, r := range rep.Objects {
 			src = append(append(src, "---\n"...), r.YAML...)

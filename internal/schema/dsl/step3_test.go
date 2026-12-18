@@ -182,7 +182,7 @@ func TestStep3InputSchemas(t *testing.T) {
 
 func TestStep3Script(t *testing.T) {
 	base := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata: {name: pricing, title: 报价, id: scr_01JF8Z6X3T8ZK4MNT9Q2W7E440}
 spec:
@@ -214,7 +214,7 @@ spec:
 
 func TestStep3Form(t *testing.T) {
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: opp_form, title: 表单, id: frm_01JF8Z6X3T8ZK4MNT9Q2W7E450}
 spec:
@@ -243,7 +243,7 @@ spec:
 
 func TestStep3Workflow(t *testing.T) {
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: on_won, title: 赢单, id: flw_01JF8Z6X3T8ZK4MNT9Q2W7E460}
 spec:

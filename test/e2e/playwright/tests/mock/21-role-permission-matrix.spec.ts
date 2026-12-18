@@ -3,7 +3,7 @@
 import { OPPORTUNITY_YAML } from '../../mock/crm.ts'
 import { expect, mockTest as test } from '../../support/fixtures.ts'
 
-const SALES_ROLE = `apiVersion: paas.example.com/v1
+const SALES_ROLE = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

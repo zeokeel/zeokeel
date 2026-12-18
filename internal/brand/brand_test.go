@@ -71,3 +71,13 @@ func TestBrandJSONMatchesDisk(t *testing.T) {
 		t.Errorf("内嵌品牌数据与 %s 不一致（重新运行 CMake 配置）", p)
 	}
 }
+
+// ADR-456：DSL API 组名由品牌固定，反转形式用于 CloudEvents type 与 _meta 键。
+func TestBrandAPIGroup(t *testing.T) {
+	if APIGroup != "zeokeel.com" {
+		t.Fatalf("APIGroup=%q，官方品牌应为 zeokeel.com", APIGroup)
+	}
+	if APIGroupReversed != "com.zeokeel" {
+		t.Fatalf("APIGroupReversed=%q，应为 com.zeokeel", APIGroupReversed)
+	}
+}

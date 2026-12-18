@@ -299,12 +299,13 @@
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | Linux amd64；内核支持 user namespace、cgroup v2。Windows 容器、macOS Docker Desktop 不支持（沙箱自动降级为 "只对话 + 调用应用"，不影响其他功能） |
-| 镜像 | 单本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（以 root 运行，内含 iproute2、nftables、e2fsprogs、`/app/rootfs.img` 与 `/etc/subuid`、`/etc/subgid`） |
-| 容器权限 | compose 已设置：`user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根与 device cgroup 规则（`b 7:*`、`c 10:237`）。compose 不映射 `/dev/loop-control` 节点；启动代码在节点不存在时自行 `mknod`。**不使用 `--privileged`**；不要删除这些设置（`cgroup: host` 也是必需的：私有 cgroup namespace 下无法写委派子树的 `cgroup.procs`） |
-| cgroup | 启动代码在容器启动时挂载 `/sys/fs/cgroup:/host-cgroup:rw`，创建 `/host-cgroup/zeokeel` 并启用 `cpu`/`memory`/`pids`，bind 到 `/sys/fs/cgroup` 后卸载 `/host-cgroup`；没有独立初始化服务 |
+| 镜像 | 单本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.1`（以 root 运行，内含 iproute2、nftables、e2fsprogs、`/app/sandbox.img` 与 `/etc/subuid`、`/etc/subgid`） |
+| 容器权限 | compose 已设置：`user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根与 device cgroup 规则（`b 7:*`、`c 10:237`）。compose 不映射 `/dev/loop-control` 节点；启动代码在节点不存在时自行 `mknod`。**不使用 `--privileged`**；不要删除这些设置 |
+| cgroup | 不挂载宿主机 cgroup。启动代码在容器自己的 cgroup 内创建 `/sys/fs/cgroup/zeokeel` 并启用 `cpu`/`memory`/`pids`；沙箱占用的资源计入 `zeokeel` 容器，受容器资源限制约束；没有独立初始化服务 |
 | uid 区间 | 镜像内置 `/etc/subuid`、`/etc/subgid`（`root:100000:65536`），覆盖默认 `runtime.uid_range: 100000-165535` |
 | 工作区卷 | `./data/users` 挂到 `/var/lib/zeokeel/users`，持久化并纳入备份；不能放在 NFS/tmpfs，不要在多实例间共享（当前单 compose 为单实例） |
-| 基础镜像（rootfs） | 镜像内置 `/app/rootfs.img`（ext4；含 Node 26.15、Python 3、办公软件与 `zeokeel-call`）；启动代码只读 loop 挂载到容器内 `/run/zeokeel/rootfs/<sha256>`，作为沙箱 overlay lowerdir。**不落宿主机、不解压碎文件、不需要手工导入或列出 rootfs**；升级随本体镜像更新 |
+| 资源限额 | 在 `/admin/runtime` 的「资源限额」设置全局默认：CPU（默认 1 核）、内存（默认 1024 MB）、工作区空间（默认 2048 MB）、会话临时空间（默认 2048 MB）。在「用户」页（`/admin/users`）员工那一行的操作菜单里点「资源限额」，可以给这名员工单独设置 CPU、内存、工作区空间，每项都能改回「沿用默认」。只有平台管理员能改，分级管理员不能改。CPU 和内存从员工下一条命令起生效；工作区空间调大立即生效，调小时如果已用空间超过新上限则暂不缩小并提示员工清理。会话临时空间存放 `apt-get` 安装的软件和临时文件，重置环境或会话结束后清空，不计入工作区空间 |
+| 基础镜像（rootfs） | 镜像内置 `/app/sandbox.img`（ext4；含 Node 26.15、Python 3、OfficeCLI、LibreOffice（导出 PDF）、中文 OCR 与办公软件、`zeokeel-call`）；启动代码只读 loop 挂载到容器内 `/run/zeokeel/sandbox/<sha256>`，作为沙箱 overlay lowerdir。**不落宿主机、不解压碎文件、不需要手工导入或列出 rootfs**；升级随本体镜像更新 |
 | 磁盘 | 按每人 2 GB 工作区估算（500 人约 1 TB，含冗余约 2 TB）；每人上限默认 2 GB。`runtime.disk.mode: auto`（启动入口固定渲染）：宿主能使用 loop 且镜像带 e2fsprogs 时为**硬限制**（每人稀疏 ext4 镜像 `users/.disks/<用户>.img`，`df` 显示配额）；否则退回软限制（平台定期测量，满时拒绝新命令）。`./data` 必须在本地 ext4/xfs；宿主缺 loop 模块/容器无 loop 设备权限时启动代码告警、沙箱自动降级（平台仍可启动；修复宿主后重启容器；推荐 `sudo modprobe loop`） |
 
 ### 13.2 使用与检查
@@ -316,7 +317,7 @@ assistant:
   enabled: true
 runtime:
   enabled: true
-  rootfs_dir: /run/zeokeel/rootfs
+  rootfs_dir: /run/zeokeel/sandbox
   users_dir: /var/lib/zeokeel/users
   cgroup_root: /sys/fs/cgroup/zeokeel
   egress:
@@ -325,7 +326,7 @@ runtime:
 
 检查步骤：
 
-1. **查看启动日志**：`docker compose logs zeokeel`，确认出现"cgroup 委派初始化完成"、"rootfs.img 已只读挂载"；若自检未通过，日志会打印"警告：助理电脑（沙箱）当前环境自检未通过"与 doctor 详情，服务仍继续启动。
+1. **查看启动日志**：`docker compose logs zeokeel`，确认出现"cgroup 委派初始化完成"、"sandbox.img 已只读挂载"；若自检未通过，日志会打印"警告：助理电脑（沙箱）当前环境自检未通过"与 doctor 详情，服务仍继续启动。
 2. **运行自检**：
    ```bash
    docker compose exec zeokeel zeokeel runtime doctor
@@ -349,7 +350,7 @@ runtime:
 | `image` | 容器以 root 运行（compose `user: "0:0"`） | 不要把 `zeokeel` 改成非 root；不要使用其它镜像变体 |
 | `apparmor` | AppArmor 是否拦截挂载 | 确认 compose 的 `apparmor=unconfined` 未被移除 |
 | `users-traverse` | 工作区目录各级父目录可被沙箱用户进入 | 把 `./data/users` 目录权限改为 0755 或 0711，确认目录不是 NFS/tmpfs |
-| `base-image`、`base-image-tools` | rootfs.img 已只读 loop 挂载，且包含 bash、python3、node、`zeokeel-call` | 查看启动日志中 rootfs 挂载告警；确认宿主 loop 模块可用、compose 的 `MKNOD` 与 `device_cgroup_rules` 未被删除；启动代码会在节点缺失时自建 `/dev/loop-control`。不需要手工导入 rootfs |
+| `base-image`、`base-image-tools` | sandbox.img 已只读 loop 挂载，且包含 bash、python3、node、`zeokeel-call` | 查看启动日志中 rootfs 挂载告警；确认宿主 loop 模块可用、compose 的 `MKNOD` 与 `device_cgroup_rules` 未被删除；启动代码会在节点缺失时自建 `/dev/loop-control`。不需要手工导入 rootfs |
 | `subuid` | `/etc/subuid`、`/etc/subgid` 覆盖 uid 区间 | 使用发布镜像（内置 `root:100000:65536`）；不要改镜像 |
 | `capabilities` | 容器 capability 齐全 | 恢复 compose 的 `cap_add` |
 | `egress`、`egress-proxy` | 出网代理配置与本机端口可用 | 检查 compose/网络是否被修改；查看日志中的端口占用 |

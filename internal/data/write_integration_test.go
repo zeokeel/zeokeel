@@ -80,7 +80,7 @@ func TestCreatePipeline(t *testing.T) {
 		t.Fatalf("changes %v", ch)
 	}
 	ev := e.sysRows(t, `SELECT event FROM SYS.outbox`)
-	if len(ev) != 1 || ev[0]["type"] != "com.example.paas.record.created" || ev[0]["subject"] != e.key+"/opportunity" ||
+	if len(ev) != 1 || ev[0]["type"] != "com.zeokeel.record.created" || ev[0]["subject"] != e.key+"/opportunity" ||
 		ev[0]["source"] != "zeokeel://dep_test/"+e.key || ev[0]["specversion"] != "1.0" {
 		t.Fatalf("event %v", ev)
 	}
@@ -152,7 +152,7 @@ func TestUpdatePipeline(t *testing.T) {
 	}
 	ev := e.sysRows(t, `SELECT event FROM SYS.outbox`)
 	data := ev[0]["data"].(map[string]any)
-	if ev[0]["type"] != "com.example.paas.record.updated" || fmt.Sprint(data["changes"].(map[string]any)["name"]) != "[旧名 新名]" {
+	if ev[0]["type"] != "com.zeokeel.record.updated" || fmt.Sprint(data["changes"].(map[string]any)["name"]) != "[旧名 新名]" {
 		t.Fatalf("%v", ev)
 	}
 	_, err := e.invoke(t, salesA, "opportunity", "update", `{"id":"`+id.String()+`","row_version":1,"name":"x"}`)
@@ -206,7 +206,7 @@ func TestAssignDeleteRestore(t *testing.T) {
 		t.Fatalf("转移后 salesA 不可读: %v", err)
 	}
 	ev := e.sysRows(t, `SELECT event FROM SYS.outbox ORDER BY id`)
-	if ev[0]["type"] != "com.example.paas.record.updated" || ev[0]["data"].(map[string]any)["changes"].(map[string]any)["owner_id"] == nil {
+	if ev[0]["type"] != "com.zeokeel.record.updated" || ev[0]["data"].(map[string]any)["changes"].(map[string]any)["owner_id"] == nil {
 		t.Fatalf("%v", ev)
 	}
 	if h := e.sysRows(t, `SELECT to_jsonb(h) FROM SYS.record_history h`); h[0]["action"] != "assign" {
@@ -231,7 +231,7 @@ func TestAssignDeleteRestore(t *testing.T) {
 	for _, ev := range e.sysRows(t, `SELECT event FROM SYS.outbox ORDER BY id`) {
 		types = append(types, ev["type"].(string))
 	}
-	if strings.Join(types, ",") != "com.example.paas.record.updated,com.example.paas.record.deleted,com.example.paas.record.restored" {
+	if strings.Join(types, ",") != "com.zeokeel.record.updated,com.zeokeel.record.deleted,com.zeokeel.record.restored" {
 		t.Fatal(types)
 	}
 	if _, err := e.invoke(t, salesB, "opportunity", "restore", `{"id":"`+id.String()+`"}`); codeOf(err) != contract.CodeNotFound {

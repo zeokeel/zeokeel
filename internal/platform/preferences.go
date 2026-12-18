@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -106,18 +108,26 @@ func (s *Service) preferencesSet(ctx context.Context, c *contract.Call) (*contra
 		} else {
 			m[in.Key] = in.Value
 		}
-		b, err := json.Marshal(m)
-		if err != nil {
-			return nil, err
-		}
-		if len(b) > maxPreferencesBytes {
-			return nil, validation("value", reasonInvalid, "界面偏好合计超过 64 KB")
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO platform.setting (key, value, updated_by, updated_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
-			prefKey(user), b, user, s.d.Now()); err != nil {
+		if err := savePreferencesTx(ctx, tx, user, m, s.d.Now()); err != nil {
 			return nil, err
 		}
 		return &outcome{Value: map[string]any{"key": in.Key, "value": in.Value}, Ident: map[string]any{"key": in.Key}}, nil
 	})
+}
+
+// savePreferencesTx 写回本人的全部界面偏好（合计不超过 64 KB）。
+func savePreferencesTx(ctx context.Context, tx pgx.Tx, user uuid.UUID, m map[string]json.RawMessage, now time.Time) error {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return fmt.Errorf("编码界面偏好失败: %w", err)
+	}
+	if len(b) > maxPreferencesBytes {
+		return validation("value", reasonInvalid, "界面偏好合计超过 64 KB")
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO platform.setting (key, value, updated_by, updated_at) VALUES ($1, $2, $3, $4)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+		prefKey(user), b, user, now); err != nil {
+		return fmt.Errorf("保存界面偏好失败: %w", err)
+	}
+	return nil
 }

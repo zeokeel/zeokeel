@@ -354,7 +354,7 @@ GRANT EXECUTE ON FUNCTION app_crm_sys.rollup_t9q2w7e4r5_a1b2c3d4e5(uuid) TO zeok
 - 父记录的汇总字段变化后，如果它又被祖父对象汇总，继续向上重算（最多 3 层），每层同样重算依赖的公式。
 - 汇总改变父记录后，在同一事务中对父记录运行 `spec.constraints`（ADR-063，第 7.5 节第 10b 步）；失败返回 422 `rule_violated` 并整体回滚（例如明细写入使父单超出额度）。
 - 组成写（7.5.1）时，明细对正在写的父记录的汇总延迟到明细全部写完后一次刷新，不写 recalc 历史；父记录被删除时，级联删除明细对它的汇总直接丢弃。
-- 汇总引起的父记录变化**写**父记录的变更历史（`action = 'recalc'`，`actor_id` 为触发写入的当前用户，`changes` 只含汇总字段与重算的公式字段），并产生 `<反转组名>.record.updated` 事件（`changes` 同上）；不递增 `row_version`。
+- 汇总引起的父记录变化**写**父记录的变更历史（`action = 'recalc'`，`actor_id` 为触发写入的当前用户，`changes` 只含汇总字段与重算的公式字段），并产生 `com.zeokeel.record.updated` 事件（`changes` 同上）；不递增 `row_version`。
 
 ## 7.8 软删除与引用
 
@@ -501,7 +501,7 @@ CREATE INDEX ix_comment_record ON app_<key>_sys.comment (object_id, record_id, c
 - 能力：`<app>.comment.list`、`<app>.comment.create`、`<app>.comment.delete`（第 10.4.2 节）。
 - 读取与发表：要求当前用户对该记录可读（经查询编译器按行级谓词判定，第 8.4 节 `read` 是评论读取的前提）；记录不可读时返回 `not_found`。
 - 删除：作者本人或应用 `admin`；软删除，列表中显示 "评论已删除"。
-- @ 提及：只通知对该记录可读的被提及用户；对不可读的用户不发通知，也不在响应中透露其不可读。通知通过 outbox 事件 `<反转组名>.comment.created` 发送（第 11 章）。
+- @ 提及：只通知对该记录可读的被提及用户；对不可读的用户不发通知，也不在响应中透露其不可读。通知通过 outbox 事件 `com.zeokeel.comment.created` 发送（第 11 章）。
 - 评论随记录的物理删除一并删除（7.8）。
 
 ## 7.14 过账与转换（ADR-065、066）

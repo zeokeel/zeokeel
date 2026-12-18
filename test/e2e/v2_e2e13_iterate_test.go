@@ -15,7 +15,7 @@ import (
 	"github.com/zeokeel/zeokeel/test/e2e/fakellm"
 )
 
-const it13DSL = `apiVersion: paas.example.com/v1
+const it13DSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: it13, title: 采购}
 spec:
@@ -24,7 +24,7 @@ spec:
 ` + it13Purchase + `---
 ` + it13Approval
 
-const it13Purchase = `apiVersion: paas.example.com/v1
+const it13Purchase = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase, title: 采购单}
 spec:
@@ -53,7 +53,7 @@ spec:
           name: purchase_approval
 `
 
-const it13Approval = `apiVersion: paas.example.com/v1
+const it13Approval = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: purchase_approval, title: 采购审批}
 spec:
@@ -68,7 +68,7 @@ spec:
 `
 
 // 提议：purchase 增加 urgent 字段；审批条件改为 "金额 > 500 或加急"（引用新字段 → 依赖 Object 项）。
-const it13PurchaseNew = `apiVersion: paas.example.com/v1
+const it13PurchaseNew = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase, title: 采购单}
 spec:
@@ -98,7 +98,7 @@ spec:
           name: purchase_approval
 `
 
-const it13ApprovalNew = `apiVersion: paas.example.com/v1
+const it13ApprovalNew = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: purchase_approval, title: 采购审批}
 spec:

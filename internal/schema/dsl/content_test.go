@@ -37,7 +37,7 @@ func TestSources(t *testing.T) {
 		t.Fatal(s)
 	}
 	// JSON 资源转换为 YAML，重新解析后与原资源一致
-	js := `{"apiVersion":"paas.example.com/v1","kind":"Role","metadata":{"name":"r","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E431","title":"R"},"spec":{"permissions":[{"objects":["a"],"actions":["read"]}]}}`
+	js := `{"apiVersion":"zeokeel.com/v1","kind":"Role","metadata":{"name":"r","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E431","title":"R"},"spec":{"permissions":[{"objects":["a"],"actions":["read"]}]}}`
 	docs, _ = Parse([]byte(js))
 	s, err = Sources(docs)
 	if err != nil {
@@ -58,7 +58,7 @@ func TestSources(t *testing.T) {
 }
 
 func TestNormalizeCalls(t *testing.T) {
-	src := `apiVersion: paas.example.com/v1
+	src := `apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: f, title: F}
 spec:
@@ -71,7 +71,7 @@ spec:
     - c:
         call: zeokeel:1.0.0@default
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: r, title: zeokeel}
 spec: {}

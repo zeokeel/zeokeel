@@ -115,7 +115,7 @@ CREATE INDEX ix_outbox_pending ON app_<key>_sys.outbox (id) WHERE dispatched_at 
 | `webhook:<名称>`（P1） | 事件类型在该 Webhook 的 `events` 中 | 投递到外部地址（`webhook` 队列，11.7） |
 | `search.index` | 记录事件，且对象声明了 `search.fields`（P1） | 更新 `search_doc`（第 13.2 节） |
 | `agent.routine.event`（cmd 登记，ADR-284） | 记录 created / updated / transitioned 事件，且该 应用/对象 上有启用的事件触发定时任务（每实例 30 秒刷新）；测试环境与 `zeokeelnoautomation` 事件不匹配 | 以员工身份判定条件后为匹配的定时任务建助理任务（第 21.13.2 节） |
-| `approval.execute` | `<反转组名>.approval.completed` 且实例 `approved` | 执行审批的 `purpose`（11.5.2 第 4 条） |
+| `approval.execute` | `com.zeokeel.approval.completed` 且实例 `approved` | 执行审批的 `purpose`（11.5.2 第 4 条） |
 
 - **IM 工作通知（`notify.im`，ADR-084）：** `notify` 订阅者（任务 `notify.deliver`）写入站内通知、入队通知渠道推送（`notify.channel`）之后，在同一平台事务中为接收人所在的每个 "开启工作通知" 的 IM 身份源（第 9.1.2 节 `messaging = true`，通知类别在 `messageKinds` 中）入队一个 `notify.im` 任务（`unique_key = <notify.deliver 任务 ID>:im:<IdP ID>`）。目标经注入的 `workflow.IMDirectory`（第 3.3 节）读取：启用的、`kind ∈ {wecom, dingtalk, feishu}` 且 `messaging = true` 的 IdP，以及接收人中在职且有 `im_user_id` 的用户。任务载荷只含 IdP ID、接收人平台用户 ID、类别、标题、正文、链接与轮次，不含密钥与 `im_user_id`；处理时重新读取目标（关闭工作通知或接收人不再可推送时直接完成）。测试环境（`env = test`）不入队。
   - 卡片：标题、正文（截断）与 "查看" 按钮，链接为 `<public_url>` + 站内路径（规则与前端 `notificationPath` 相同，两端共用 `test/fixtures/notification_links.json`；无法打开的链接指向 `/me/notifications`）。企业微信 `message/send`（`textcard`，每次 ≤ 1000 人）；钉钉 `corpconversation/asyncsend_v2`（`action_card`，每次 ≤ 100 人）；飞书 `im/v1/messages?receive_id_type=user_id`（`interactive` 卡片，逐人，并发 ≤ 5）。
@@ -205,7 +205,7 @@ CREATE TABLE app_<key>_sys.flow_step (
 - `listen`：写入 `waiting_for = {"event": <匹配条件>}`；`workflow.listen` 订阅者发现匹配事件时创建推进任务（此时实例没有 `running` 的推进任务，`unique_key = <实例 ID>:<outbox id>`）。等待超时由任务的 `timeout` 设置：有超时时把当前任务行改回 `queued`、`run_at` 为超时时间；该任务届时按上文校验，实例已被事件推进则直接结束。
 - `try` / `retry`：按 Open Workflow 语义；重试的退避通过把当前任务行改回 `queued`、设置 `run_at` 体现，不阻塞 worker。
 - 版本：实例的流程定义始终按启动时的 DSL 版本解释（`dsl_version` 中的已发布版本不删除；已编译工作流在内存中缓存最近 20 个版本，被未结束实例引用的更早版本按需从 `dsl_version` 重新编译）；其中的 `call: zeokeel` 按上面的规则使用当前快照。
-- **被 `Action.run.workflow` 同步调用的流程**（第 5.9 节）：以 **Action 的调用者**身份执行（`run_as` = 调用者，忽略 `<api-group>/run-as` 注解；通道仍为 `ChannelWorkflow`）；表达式变量同上（`input` 为动作参数，对象级动作另含 `id`；`user` 为调用者）。在调用请求内同步执行（不经过任务队列，仍写 `flow_instance` / `flow_step`），禁止 `wait` / `listen` / `call: http`（DSL 校验）；总时长上限 10 秒，超时时实例 `faulted`，调用返回 `unavailable`；最终输出按 `Action.spec.output` 校验后返回。
+- **被 `Action.run.workflow` 同步调用的流程**（第 5.9 节）：以 **Action 的调用者**身份执行（`run_as` = 调用者，忽略 `zeokeel.com/run-as` 注解；通道仍为 `ChannelWorkflow`）；表达式变量同上（`input` 为动作参数，对象级动作另含 `id`；`user` 为调用者）。在调用请求内同步执行（不经过任务队列，仍写 `flow_instance` / `flow_step`），禁止 `wait` / `listen` / `call: http`（DSL 校验）；总时长上限 10 秒，超时时实例 `faulted`，调用返回 `unavailable`；最终输出按 `Action.spec.output` 校验后返回。
 - 定时触发：见 11.6。
 - **`run: script`**（P1）：在流程中运行 `Script` 资源（11.8），形式：
 
@@ -290,7 +290,7 @@ CREATE INDEX ix_approval_task_delegated ON app_<key>_sys.approval_task (delegate
 ### 11.5.2 流程
 
 1. **创建：**
-   - 流转型：写入管道（第 7.5 节）第 8 步通过后，在第 16 步创建实例并加审批锁，发出 `<反转组名>.approval.requested`，返回 `{status: "pending_approval", approvalInstanceId}`。首次调用**不执行**第 11–15 步（不修改业务数据）。
+   - 流转型：写入管道（第 7.5 节）第 8 步通过后，在第 16 步创建实例并加审批锁，发出 `com.zeokeel.approval.requested`，返回 `{status: "pending_approval", approvalInstanceId}`。首次调用**不执行**第 11–15 步（不修改业务数据）。
    - 能力型：确认闸门（第 10.6.4 节）创建实例，`frozen_call` 存冻结的调用。
 2. **解析审批人：** 计算第一个满足 `when` 的步骤，按第 5.8 节解析审批人。
    - 发起人不能审批自己发起的实例：解析结果包含发起人时去掉发起人；去掉后为空则按第 9 条挂起。
@@ -301,7 +301,7 @@ CREATE INDEX ix_approval_task_delegated ON app_<key>_sys.approval_task (delegate
    - decide、withdraw、reassign、transfer、add_signer 的事务第一步执行 `SELECT … FROM approval_instance WHERE id = $1 FOR UPDATE`，在持有实例行锁时更新任务并判定本步是否完成；实例已不是 `running`（reassign 为 `suspended`）时返回 `conflict`。同一实例上的并发决定因此串行化：`all` 模式最后一人的事务一定能看到其他人已提交的决定，`any` 模式先提交的决定生效、后到的返回 `conflict`；任务本身仍以 `UPDATE … WHERE id = $1 AND status = 'pending'` 防重复；
    - `single`：一人决定即完成本步；`any`：任一人同意即完成，任一人拒绝即拒绝；`all`：全部同意才完成，任一人拒绝即拒绝；
    - 本步完成后取消本步其余未决任务，进入下一个满足 `when` 的步骤；没有下一步时实例 `approved`。
-4. **实例结束**：发出 `<反转组名>.approval.completed`（`data` 含 `instanceId`、`initiator`（发起人用户 ID）、`result`，流转型另含 `record`，第 5.7.2 节）。内置订阅者 `approval.execute`（11.3）在任务中执行 `purpose`：
+4. **实例结束**：发出 `com.zeokeel.approval.completed`（`data` 含 `instanceId`、`initiator`（发起人用户 ID）、`result`，流转型另含 `record`，第 5.7.2 节）。内置订阅者 `approval.execute`（11.3）在任务中执行 `purpose`：
    - `transition`：执行事务先 `SELECT … FOR UPDATE` 锁定实例，只有 `status = 'approved' AND executed_at IS NULL` 时才继续，成功时在同一事务中设置 `executed_at = now()`（保证任务重放不重复执行）。以**系统上下文**（第 8.10 节）执行写入管道：执行第 1、2 步；跳过第 3 步（功能权限与行范围）、第 4 步（row_version 检查）、第 5 步（字段权限）、第 6 步（审批锁）；执行第 7–19 步，其中第 8 步**重新求值** guard、`requiredFields` 与输入校验，第 16 步**不再**创建审批。`updated_by` 与历史中的操作人记为发起人，审计中同时记录 `system` 与审批实例 ID。
    - `capability`：先确认实例为 `approved` 且 `executed_at IS NULL`；以**发起人**身份（`frozen_call.principal`）、`idempotency_key = approval:<实例 ID>` 重新执行调用管道第 ②–⑥、⑧ 步，跳过第 ⑦ 步（第 10.6.4 节）；能力的 handler 自己开启事务（可能多个），因此不能与 `executed_at` 同事务：调用成功后在另一事务中设置 `executed_at = now()`，任务重放由幂等键去重。
    - **暂时性错误**（`unavailable`、`rate_limited`、`internal`）按任务重试（11.1.2），不改变实例状态；达到 `max_attempts` 后按下一条处理。

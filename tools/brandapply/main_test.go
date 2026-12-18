@@ -20,6 +20,17 @@ func TestNewReplacer(t *testing.T) {
 	}
 }
 
+// ADR-456：apiGroup（含反转形式）优先于 id 替换，OEM 品牌可以选与 id 无关的组名。
+func TestNewReplacerAPIGroup(t *testing.T) {
+	rep := newReplacer(identity{ID: "zeokeel", Name: "ZeoKeel", APIGroup: "zeokeel.com"}, identity{ID: "acme", Name: "Acme", APIGroup: "apps.acme.io"})
+	in := `apiVersion: zeokeel.com/v1 type: com.zeokeel.record.created zeokeel.com/run-as zeokeel_admin`
+	got := rep.Replace(in)
+	want := `apiVersion: apps.acme.io/v1 type: io.acme.apps.record.created apps.acme.io/run-as acme_admin`
+	if got != want {
+		t.Fatalf("替换结果:\n got %s\nwant %s", got, want)
+	}
+}
+
 func writeFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

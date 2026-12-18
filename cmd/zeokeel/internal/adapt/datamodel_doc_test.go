@@ -11,12 +11,12 @@ import (
 )
 
 // 单据引擎（ADR-060～066）的数据模型转换夹具，与 internal/schema/dsl/document_test.go 的 docApp 相同。
-const docSrc = `apiVersion: paas.example.com/v1
+const docSrc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: inv, title: 进销存}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: item, title: 物料}
 spec:
@@ -29,7 +29,7 @@ spec:
       status: {type: string, title: 状态, enum: [active, inactive]}
       secret_cost: {type: string, title: 内部成本, x-zeokeel-type: money, x-zeokeel-sensitive: true}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: warehouse, title: 仓库}
 spec:
@@ -40,7 +40,7 @@ spec:
       name: {type: string, title: 名称, maxLength: 100}
       allow_negative: {type: boolean, title: 允许负库存}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: stock_in, title: 入库单}
 spec:
@@ -73,7 +73,7 @@ spec:
       - {name: confirm, title: 确认, from: [draft], to: confirmed}
       - {name: cancel, title: 撤销, from: [confirmed], to: cancelled}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: stock_in_line, title: 入库明细}
 spec:
@@ -98,7 +98,7 @@ spec:
       rule: "self.returned_qty <= self.qty && parent.state != ''"
       message: 退货数量超过入库数量
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: stock_balance, title: 库存余额}
 spec:
@@ -120,7 +120,7 @@ spec:
       rule: "self.qty >= 0.0 || ref.warehouse.allow_negative"
       messageExpression: "'库存不足：' + ref.item.name + ' 仅剩 ' + string(oldSelf.qty)"
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: stock_return, title: 退货单}
 spec:
@@ -139,7 +139,7 @@ spec:
     transitions:
       - {name: void, title: 作废, from: [draft], to: void}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: return_line, title: 退货明细}
 spec:
@@ -152,7 +152,7 @@ spec:
       qty: {type: string, title: 数量, x-zeokeel-type: decimal, x-zeokeel-scale: 3}
       source_line: {type: string, format: uuid, title: 原明细, x-zeokeel-ref: {object: stock_in_line, onDelete: setNull}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: clerk, title: 库管}
 spec:
@@ -164,7 +164,7 @@ spec:
       actions: [read]
       fields: {readOnly: [unit_cost]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Posting
 metadata: {name: stock_in_post, title: 入库过账}
 spec:
@@ -185,7 +185,7 @@ spec:
   set:
     last_in_at: "now"
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Conversion
 metadata: {name: to_return, title: 生成退货单}
 spec:

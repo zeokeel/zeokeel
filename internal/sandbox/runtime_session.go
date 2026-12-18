@@ -111,6 +111,11 @@ func (m *Manager) prepareLocked(ctx context.Context, paths SessionPaths, s Sessi
 	if err := ensureRealDir(sessionsDir, 0o711, 0, 0); err != nil {
 		return err
 	}
+	// 会话临时镜像（ADR-462）：会话可写层与执行 work 目录放在独立镜像里，不计入工作区。
+	// 失败不阻断：本会话的可写层留在工作区镜像里，原因经 Exec 告警给出。
+	if err := m.disks.ensureSession(ctx, s.UserID, s.RuntimeID, paths.SessionDir, s.Limits.ScratchMB); err != nil {
+		m.disks.addNotice(s.UserID, "会话临时空间暂与工作区共用："+err.Error())
+	}
 	// 会话目录若已存在且属主不同（异常复用），递归改属主；否则仅设置顶层
 	if fi, err := os.Lstat(paths.SessionDir); err == nil {
 		if fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir() {
@@ -165,6 +170,9 @@ func (m *Manager) DestroySession(ctx context.Context, userID, runtimeID string) 
 	}
 	// 镜像模式：会话目录在用户镜像内，平台重启后需先挂上才能删到（否则会话可写层残留在镜像里占配额）。
 	_ = m.disks.mountExisting(ctx, userID, filepath.Dir(filepath.Dir(sessionDir)))
+	if err := m.disks.destroySession(ctx, userID, runtimeID, sessionDir); err != nil {
+		return err
+	}
 	if err := os.RemoveAll(sessionDir); err != nil {
 		return fmt.Errorf("删除会话目录 %q 失败: %w", sessionDir, err)
 	}

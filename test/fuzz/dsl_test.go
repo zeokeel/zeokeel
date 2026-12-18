@@ -9,7 +9,7 @@ import (
 	st "github.com/zeokeel/zeokeel/internal/schema/schematest"
 )
 
-const fuzzGroup = "paas.example.com"
+const fuzzGroup = "zeokeel.com"
 
 // dslSeeds 是模糊种子：夹具与若干边界输入。内置模板（30 KB 级）单次校验约 1 秒，作为种子会让变异几乎停滞，
 // 因此只在 TestTemplatesSurviveInvariants 中按同样的不变式检查一次。
@@ -19,11 +19,11 @@ func dslSeeds() [][]byte {
 		[]byte(st.Join(st.Application, st.Customer)),
 		[]byte(st.Join(st.Application, st.Customer, st.Opportunity)),
 		[]byte(st.Join(st.Application, st.Customer, st.Opportunity, st.RoleSales)),
-		[]byte("apiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: x, title: X}\nspec: {schema: {type: object, properties: {a: {type: string}}}}\n"),
+		[]byte("apiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: x, title: X}\nspec: {schema: {type: object, properties: {a: {type: string}}}}\n"),
 		[]byte("---\n---\n"),
-		[]byte("{\"apiVersion\":\"paas.example.com/v1\",\"kind\":\"Application\",\"metadata\":{\"name\":\"crm\",\"title\":\"C\"}}"),
+		[]byte("{\"apiVersion\":\"zeokeel.com/v1\",\"kind\":\"Application\",\"metadata\":{\"name\":\"crm\",\"title\":\"C\"}}"),
 		[]byte("a: &x [*x]\n"),
-		[]byte("apiVersion: paas.example.com/v1\nkind: Role\nmetadata: {name: r, title: R}\nspec:\n  permissions:\n    - {objects: ['*'], actions: [read], rows: [{scope: field, field: owner_id, filter: \"self.a == 'x'\"}]}\n"),
+		[]byte("apiVersion: zeokeel.com/v1\nkind: Role\nmetadata: {name: r, title: R}\nspec:\n  permissions:\n    - {objects: ['*'], actions: [read], rows: [{scope: field, field: owner_id, filter: \"self.a == 'x'\"}]}\n"),
 	}
 	return out
 }

@@ -16,12 +16,12 @@ import { StateMachineDesigner } from './StateMachineDesigner.tsx'
 import { ViewDesigner } from './ViewDesigner.tsx'
 import { WorkflowDesigner } from './WorkflowDesigner.tsx'
 
-const SRC = `apiVersion: paas.example.com/v1
+const SRC = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: CRM}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -34,7 +34,7 @@ spec:
   relations:
     opportunities: {object: opportunity, field: customer, title: 商机}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: opportunity, title: 商机}
 spec:
@@ -54,7 +54,7 @@ spec:
     transitions:
       - {name: win, title: 赢单流转, from: [lead], to: won, guard: "self.name != ''", guardMessage: 需要名称}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: on_won, title: 赢单后}
 spec:
@@ -66,7 +66,7 @@ spec:
         call: zeokeel:1.0.0@default
         with: {capability: platform.notification.send, args: {}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: big_deal, title: 大额审批}
 spec:
@@ -74,7 +74,7 @@ spec:
   steps:
     - {name: director, title: 销售总监, assignees: [{managerOf: self.owner_id}], mode: single}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: opportunity_form, title: 商机表单}
 spec:
@@ -84,7 +84,7 @@ spec:
     elements:
       - {type: Group, label: 基本信息, elements: [{type: Control, scope: "#/properties/name"}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: pipeline, title: 商机看板}
 spec:
@@ -92,7 +92,7 @@ spec:
   type: kanban
   kanban: {groupBy: stage, card: [name]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:
@@ -210,7 +210,7 @@ describe('设计器渲染（SSR）', () => {
   })
 
   it('ApprovalDesigner：并行分支、逐级上级、抄送与拒绝去向（ADR-072～074）', async () => {
-    const src = `apiVersion: paas.example.com/v1
+    const src = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: claim, title: 报销审批}
 spec:
@@ -365,7 +365,7 @@ spec:
   })
 
   it('节点位置：读取注解 <api-group>/layout 中保存的坐标', async () => {
-    const lay = (graphs: object) => `  annotations:\n    paas.example.com/layout: '${JSON.stringify(graphs)}'\n`
+    const lay = (graphs: object) => `  annotations:\n    zeokeel.com/layout: '${JSON.stringify(graphs)}'\n`
     const src = SRC.replace(
       'metadata: {name: opportunity, title: 商机}\n',
       `metadata:\n  name: opportunity\n  title: 商机\n${lay({ stateMachine: { won: [333, 444] }, relations: { self: [555, 666] } })}`,

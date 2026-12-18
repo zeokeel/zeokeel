@@ -18,7 +18,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/store/storetest"
 )
 
-const oldRoleSrc = `apiVersion: paas.example.com/v1alpha1  # 旧版本
+const oldRoleSrc = `apiVersion: zeokeel.com/v1alpha1  # 旧版本
 kind: Role
 metadata:
   name: sales
@@ -48,7 +48,7 @@ func TestConvertStoredDSL(t *testing.T) {
 		if _, err := tx.Exec(ctx, "SET LOCAL ROLE "+n.MigratorRole); err != nil {
 			return err
 		}
-		content := `{"resources":[{"apiVersion":"paas.example.com/v1alpha1","kind":"Role","metadata":{"name":"sales","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5"},"spec":{}}]}`
+		content := `{"resources":[{"apiVersion":"zeokeel.com/v1alpha1","kind":"Role","metadata":{"name":"sales","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5"},"spec":{}}]}`
 		src, _ := json.Marshal(map[string]string{"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5": oldRoleSrc})
 		for _, row := range []struct {
 			no     any
@@ -104,8 +104,8 @@ func TestConvertStoredDSL(t *testing.T) {
 		assert.Equal(t, "superseded", old.Status)
 		for _, v := range []*sysdb.Version{must(sysdb.GetVersion(ctx, tx, n, 2)), must(sysdb.GetDraft(ctx, tx, n))} {
 			src := v.Sources["rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5"]
-			assert.Contains(t, src, "apiVersion: paas.example.com/v1  # 旧版本\n")
-			assert.Contains(t, string(v.Content), `"paas.example.com/v1"`)
+			assert.Contains(t, src, "apiVersion: zeokeel.com/v1  # 旧版本\n")
+			assert.Contains(t, string(v.Content), `"zeokeel.com/v1"`)
 			assert.False(t, strings.Contains(string(v.Content), "v1alpha1"))
 			assert.Len(t, v.ContentHash, 64)
 		}

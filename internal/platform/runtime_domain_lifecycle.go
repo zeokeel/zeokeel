@@ -113,9 +113,13 @@ func (s *Service) EnsureRuntime(ctx context.Context, in EnsureRuntimeInput) (*Us
 	if err != nil {
 		return nil, err
 	}
-	limits := sandbox.DefaultLimits()
+	// 资源限额（ADR-462）：调用方未显式给出时按员工单独设置 ?? 全局默认 ?? 代码默认。
+	limits, lerr := s.RuntimeLimitsFor(ctx, in.UserID)
+	if lerr != nil {
+		s.d.Logger.WarnContext(ctx, "读取资源限额失败，按默认值创建运行时", "err", lerr)
+	}
 	if in.Limits != nil {
-		limits = in.Limits.Normalize(sandbox.DefaultLimits())
+		limits = in.Limits.Normalize(limits)
 	}
 	if err := limits.Validate(); err != nil {
 		return nil, contract.Errorf(contract.CodeInvalidInput, "资源限额非法：%v", err)
@@ -149,6 +153,7 @@ func (s *Service) EnsureRuntime(ctx context.Context, in EnsureRuntimeInput) (*Us
 			UserID: rt.UserID.String(), RuntimeID: rt.ID.String(), BaseImage: rt.BaseImage,
 			HostUID: uint32(rt.HostUID), HostGID: uint32(rt.HostGID), Limits: runtimeLimitsFromRow(rt),
 		}
+		sess.Limits.ScratchMB = limits.ScratchMB // 会话临时空间在创建时确定（ADR-462）
 		if needCleanup {
 			// 复用终态/过期行时先清理残留的旧会话 upper（workspace 保留）；新建行无需清理。
 			if derr := eng.DestroySession(ctx, rt.UserID.String(), rt.ID.String()); derr != nil {

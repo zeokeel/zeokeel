@@ -280,7 +280,7 @@ func newEnv(t *testing.T, platform []contract.CapabilitySpec, apps ...AppCapabil
 		Apps: e.apps, Decider: e.decider, Limiter: e.limiter, Confirmations: e.store,
 		CallLog: e.log, ServiceAccounts: e.svc, Approvals: e.approvals, Risk: e.risk,
 		Now: func() time.Time { return e.now },
-	}, Options{PublicURL: "https://paas.example.com", APIGroup: "paas.example.com"})
+	}, Options{PublicURL: "https://paas.example.com", APIGroup: "zeokeel.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

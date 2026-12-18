@@ -25,10 +25,10 @@ var testCatalog = fakeCatalog{
 func flowApp(capability, runAs string) string {
 	ann := ""
 	if runAs != "" {
-		ann = ", annotations: {paas.example.com/run-as: " + runAs + "}"
+		ann = ", annotations: {zeokeel.com/run-as: " + runAs + "}"
 	}
 	return replace(m3App(), "metadata: {name: sync_flow, title: 同步}", "metadata: {name: sync_flow, title: 同步"+ann+"}") + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: notify` + ann + `, title: 通知}
 spec:

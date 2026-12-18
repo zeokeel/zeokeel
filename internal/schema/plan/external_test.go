@@ -9,7 +9,7 @@ import (
 )
 
 func legacyCustomer(takeover bool) string {
-	head := `apiVersion: paas.example.com/v1
+	head := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: legacy_customer
@@ -18,8 +18,8 @@ metadata:
 `
 	if !takeover {
 		head += `  annotations:
-    paas.example.com/external: local.erp.customer_master
-    paas.example.com/external-key: cust_id
+    zeokeel.com/external: local.erp.customer_master
+    zeokeel.com/external-key: cust_id
 `
 	}
 	body := `spec:

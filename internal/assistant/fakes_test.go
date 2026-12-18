@@ -227,7 +227,7 @@ type harness struct {
 	now     time.Time
 }
 
-const draftYAML = "apiVersion: paas.example.com/v1\nkind: Object\nmetadata:\n  name: customer\n"
+const draftYAML = "apiVersion: zeokeel.com/v1\nkind: Object\nmetadata:\n  name: customer\n"
 
 func defaultCaps() []CapabilityInfo {
 	caps := []CapabilityInfo{

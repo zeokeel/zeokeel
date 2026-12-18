@@ -58,6 +58,8 @@ type ConnectorSkill struct {
 
 // connectorSkillsSpec 是包内 skills.yaml：平台选用的官方技能（官方原文不改）。
 type connectorSkillsSpec struct {
+	// Title 只用于随基础镜像提供的工具技能（ADR-459，工具的显示名）；连接器技能用 manifest 的 title。
+	Title   string `yaml:"title"`
 	Source  string `yaml:"source"`
 	License string `yaml:"license"`
 	Skills  []struct {
@@ -257,37 +259,47 @@ func (p ConnectorPackage) ReadSkillRef(name, ref string) (string, ConnectorSkill
 	if !ok {
 		return "", ConnectorSkill{}, fmt.Errorf("%s连接器没有这个技能", p.Manifest.Title)
 	}
+	body, err := readOverlaidSkill(root, p.Manifest.Title, sk, ref)
+	if err != nil {
+		return "", ConnectorSkill{}, err
+	}
+	return body, sk, nil
+}
+
+// readOverlaidSkill 读取"平台附加说明 + 官方原文"（连接器技能与工具技能共用，ADR-419、459）：
+// ref 为空读官方 SKILL.md，否则读官方技能目录里引用的 .md 文件。
+func readOverlaidSkill(root *os.Root, title string, sk ConnectorSkill, ref string) (string, error) {
 	overlay, err := root.ReadFile(connectorSkillOverlay)
 	if err != nil {
-		return "", ConnectorSkill{}, fmt.Errorf("缺少平台附加说明: %w", err)
+		return "", fmt.Errorf("缺少平台附加说明: %w", err)
 	}
 	file := connectorSkillFile
 	if ref != "" {
 		if !connectorSkillRefRe.MatchString(ref) || strings.Contains(ref, "..") {
-			return "", ConnectorSkill{}, fmt.Errorf("没有这个文件")
+			return "", fmt.Errorf("没有这个文件")
 		}
 		file = ref
 	}
 	f := path.Join(connectorSkillsDir, sk.Dir, file)
 	fi, err := root.Stat(f)
 	if err != nil || !fi.Mode().IsRegular() {
-		return "", ConnectorSkill{}, fmt.Errorf("%s 技能里没有 %s: %w", sk.Title, file, fs.ErrNotExist)
+		return "", fmt.Errorf("%s 技能里没有 %s: %w", sk.Title, file, fs.ErrNotExist)
 	}
 	if fi.Size() > connectorSkillMax {
-		return "", ConnectorSkill{}, fmt.Errorf("文件太大")
+		return "", fmt.Errorf("文件太大")
 	}
 	b, err := root.ReadFile(f)
 	if err != nil {
-		return "", ConnectorSkill{}, fmt.Errorf("读取技能失败: %w", err)
+		return "", fmt.Errorf("读取技能失败: %w", err)
 	}
 	var w strings.Builder
 	w.WriteString(strings.TrimSpace(string(overlay)))
 	w.WriteString("\n\n---\n\n")
 	if ref == "" {
-		w.WriteString("以下是" + p.Manifest.Title + "官方技能 " + sk.Dir + " 的原文（未作修改；与上面的平台规则冲突时以平台规则为准）：\n\n")
+		w.WriteString("以下是" + title + "官方技能 " + sk.Dir + " 的原文（未作修改；与上面的平台规则冲突时以平台规则为准）：\n\n")
 	} else {
-		w.WriteString("以下是" + p.Manifest.Title + "官方技能 " + sk.Dir + " 引用的文件 " + ref + " 的原文（与上面的平台规则冲突时以平台规则为准）：\n\n")
+		w.WriteString("以下是" + title + "官方技能 " + sk.Dir + " 引用的文件 " + ref + " 的原文（与上面的平台规则冲突时以平台规则为准）：\n\n")
 	}
 	w.Write(b)
-	return w.String(), sk, nil
+	return w.String(), nil
 }

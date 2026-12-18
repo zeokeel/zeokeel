@@ -196,7 +196,7 @@ func TestBulkJobs(t *testing.T) {
 	if r := e.row(t, "deal", ids[4]); r["stage"] != "lost" {
 		t.Fatalf("%v", r)
 	}
-	if ev := e.sysRows(t, `SELECT event->'data'->'input' FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.transitioned'`); len(ev) != 5 {
+	if ev := e.sysRows(t, `SELECT event->'data'->'input' FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.transitioned'`); len(ev) != 5 {
 		t.Fatalf("%v", ev)
 	}
 	res = e.mustInvoke(t, salesA, "deal", "bulk_delete", `{"filter":{"field":"stage","op":"eq","value":"lost"}}`)
@@ -300,7 +300,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if len(got) != 1 || got[0]["reason"] != "导入" || got[0]["amount"] != 1.0 {
 		t.Fatalf("别名映射与类型转换: %v", got)
 	}
-	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.created' AND event->'data'->'record'->>'name' = '新1'`)
+	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.created' AND event->'data'->'record'->>'name' = '新1'`)
 	if len(ev) != 1 || ev[0]["zeokeelnoautomation"] != true {
 		t.Fatalf("不触发自动化: %v", ev)
 	}

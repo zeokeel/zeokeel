@@ -404,7 +404,7 @@ func TestCRMContractFlow(t *testing.T) {
 			src = app.Doc(w).Source
 		}
 	}
-	for _, want := range []string{"type: com.example.paas.record.transitioned", "subject: crm/opportunity",
+	for _, want := range []string{"type: com.zeokeel.record.transitioned", "subject: crm/opportunity",
 		"transition: win", "capability: crm.contract.create", "capability: crm.contract.assign"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("流程 create_contract_on_win 应包含 %q", want)

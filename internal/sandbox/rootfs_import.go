@@ -49,6 +49,10 @@ var rootfsEssentials = []struct {
 	{"python3", []string{"usr/bin/python3", "usr/local/bin/python3"}},
 	{"node", []string{"usr/local/bin/node", "usr/bin/node"}},
 	{"zeokeel-call", []string{"usr/local/bin/zeokeel-call"}},
+	// 办公工具（ADR-458）：读写 Office 文档、导出 PDF、OCR。
+	{"officecli", []string{"usr/local/bin/officecli"}},
+	{"soffice", []string{"usr/bin/soffice", "usr/lib/libreoffice/program/soffice"}},
+	{"tesseract", []string{"usr/bin/tesseract"}},
 }
 
 // RootfsImportOptions 是一次导入的参数。

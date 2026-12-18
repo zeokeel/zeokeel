@@ -42,7 +42,7 @@ func TestRollupRecalculation(t *testing.T) {
 	if len(ch) != 3 || ch[deal.Field("lines_total").ID] == nil || ch[deal.Field("lines_count").ID] == nil || ch[deal.Field("grand").ID] == nil {
 		t.Fatalf("changes 只含汇总与重算的公式: %v", ch)
 	}
-	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.updated' AND event->>'subject' = $1`, e.key+"/deal")
+	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.updated' AND event->>'subject' = $1`, e.key+"/deal")
 	if len(ev) != 1 || fmt.Sprint(ev[0]["data"].(map[string]any)["changes"].(map[string]any)["grand"]) != "[<nil> 20.00]" {
 		t.Fatalf("事件: %v", ev)
 	}

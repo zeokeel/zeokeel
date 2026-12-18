@@ -56,7 +56,7 @@ func (m *memConfirms) DeleteIdempotency(context.Context, string, registry.Idempo
 func TestEndToEndWithRegistry(t *testing.T) {
 	confirms := &memConfirms{}
 	reg, err := registry.New(registry.Deps{Apps: activeApps{}, Decider: allowAll{}, Confirmations: confirms},
-		registry.Options{PublicURL: site, APIGroup: "paas.example.com"})
+		registry.Options{PublicURL: site, APIGroup: "zeokeel.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

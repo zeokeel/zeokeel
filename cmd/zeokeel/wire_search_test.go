@@ -17,20 +17,20 @@ import (
 
 // 第 13.2.2 节：记录的 create / update / 流转 / delete / restore 事件由 search.index 订阅者处理。
 func TestSearchIndexSubscriber(t *testing.T) {
-	s := searchIndexSubscriber("com.example.paas")
+	s := searchIndexSubscriber("com.zeokeel")
 	id := uuid.New()
 	for _, typ := range []string{"created", "updated", "transitioned", "deleted", "restored"} {
-		ev := &workflow.CloudEvent{Type: "com.example.paas.record." + typ, Subject: "crm/customer",
+		ev := &workflow.CloudEvent{Type: "com.zeokeel.record." + typ, Subject: "crm/customer",
 			Data: json.RawMessage(`{"record":{"id":"` + id.String() + `"}}`)}
 		require.True(t, s.Match(ev), typ)
 		assert.Equal(t, searchIndexPayload{App: "crm", Object: "customer", ID: id}, s.Payload("crm", ev))
 	}
-	assert.False(t, s.Match(&workflow.CloudEvent{Type: "com.example.paas.comment.created", Subject: "crm/customer"}))
-	assert.False(t, s.Match(&workflow.CloudEvent{Type: "com.example.paas.record.created", Subject: "crm/customer",
+	assert.False(t, s.Match(&workflow.CloudEvent{Type: "com.zeokeel.comment.created", Subject: "crm/customer"}))
+	assert.False(t, s.Match(&workflow.CloudEvent{Type: "com.zeokeel.record.created", Subject: "crm/customer",
 		Data: json.RawMessage(`{"record":{}}`)}), "没有记录 ID 的事件不入队")
 	assert.Equal(t, "search.index", s.Kind)
 	// v2：测试环境的事件（主题仍为 <key>/<对象>）按分发的应用引用索引到测试环境（第 6.20.4 节）
-	ev := &workflow.CloudEvent{Type: "com.example.paas.record.created", Subject: "crm/customer",
+	ev := &workflow.CloudEvent{Type: "com.zeokeel.record.created", Subject: "crm/customer",
 		Data: json.RawMessage(`{"record":{"id":"` + id.String() + `"}}`)}
 	assert.Equal(t, searchIndexPayload{App: "crm@test", Object: "customer", ID: id}, s.Payload("crm@test", ev))
 }

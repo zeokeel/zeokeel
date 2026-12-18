@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { ConnectorSkillsAdminSection } from '../assistant/skills/ConnectorSkills.tsx'
 import { PersonalSkillsOverview } from '../assistant/skills/SkillsAdminOverview.tsx'
+import { ToolSkillsAdminSection } from '../assistant/skills/ToolSkills.tsx'
 import { AdminPage } from './AdminPage.tsx'
 import { AdminScopeBanner } from './AdminScopeBanner.tsx'
 import { type AdminScope, useAdminScope } from './adminScope.ts'
@@ -211,6 +212,7 @@ export function SkillsAdminPage() {
       {role === 'all' && <PersonalSkillsOverview onPromoted={refresh} />}
       {/* 随连接器提供的技能（只读，ADR-419）：平台管理员可见 */}
       {role === 'all' && <ConnectorSkillsAdminSection />}
+      {role === 'all' && <ToolSkillsAdminSection />}
       {orgAdmin && (
         <Alert
           type="info"

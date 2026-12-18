@@ -9,12 +9,12 @@ import (
 
 // 第 11.3 节：模块登记的事件订阅者（如 search.index）与流程、Webhook 一同入队；zeokeelnoautomation 不影响它们。
 func TestAddSubscriber(t *testing.T) {
-	e := &Engine{prefix: "com.example.paas"}
+	e := &Engine{prefix: "com.zeokeel"}
 	e.AddSubscriber(EventSubscriber{Name: "search.index", Queue: "default", Kind: "search.index",
-		Match:   func(ev *CloudEvent) bool { return ev.Type == "com.example.paas.record.created" },
+		Match:   func(ev *CloudEvent) bool { return ev.Type == "com.zeokeel.record.created" },
 		Payload: func(app string, ev *CloudEvent) any { return map[string]string{"app": app, "subject": ev.Subject} }})
 	id := uuid.New()
-	ev := &CloudEvent{Type: "com.example.paas.record.created", Subject: "crm/customer",
+	ev := &CloudEvent{Type: "com.zeokeel.record.created", Subject: "crm/customer",
 		Extensions: map[string]any{"zeokeelnoautomation": true}}
 	subs := e.subscribers("crm", id, ev, nil, true)
 	if len(subs) != 1 {
@@ -29,7 +29,7 @@ func TestAddSubscriber(t *testing.T) {
 	if err := json.Unmarshal(j.Payload, &p); err != nil || p["app"] != "crm" || p["subject"] != "crm/customer" {
 		t.Fatalf("载荷: %s", j.Payload)
 	}
-	if subs := e.subscribers("crm", id, &CloudEvent{Type: "com.example.paas.approval.requested"}, nil, false); len(subs) != 0 {
+	if subs := e.subscribers("crm", id, &CloudEvent{Type: "com.zeokeel.approval.requested"}, nil, false); len(subs) != 0 {
 		t.Fatalf("不匹配的事件: %+v", subs)
 	}
 }

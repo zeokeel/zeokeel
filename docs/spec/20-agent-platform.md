@@ -68,7 +68,7 @@
 
 **自研的实际代价不高**：Linux 的 namespace + cgroup v2 + mount 都是标准系统调用，`golang.org/x/sys/unix` 已提供全部封装。核心约 800–1200 行——这是**执行与限额部分**的规模，不含 20.2.2 的隔离加固、20.2.5 的环境探测与降级、`zeokeel runtime doctor`（见 20.11 的工作量修正：不含这些的项目估时前提不成立）。
 
-> **运行时自研 + rootfs.img 内置（ADR-225、ADR-454、ADR-455，2026-12-18）**：沙箱执行只用 namespace / cgroup v2 / overlay 系统调用；不依赖额外沙箱服务或容器运行时。rootfs 是 **ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 生成 `rootfs.img`，作为 `deploy/Dockerfile` 的 named build context 内置为 `/app/rootfs.img`；容器启动时入口执行 `runtime rootfs-mount`，只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>` 并设置 `runtime.base_image`，作为沙箱 overlay lowerdir。**不落宿主机、不解压碎文件、无宿主机 rootfs 目录、没有手工导入/列出 rootfs 的步骤**；rootfs 升级随本体镜像 tag。宿主需 loop 模块/设备访问权限；compose 不映射 `/dev/loop-control` 节点，启动代码在缺失时 `mknod c 10:237`；loop 不可用时启动告警并自动降级沙箱（ADR-455）。
+> **运行时自研 + sandbox.img 内置（ADR-225、ADR-454、ADR-455，2026-12-18）**：沙箱执行只用 namespace / cgroup v2 / overlay 系统调用；不依赖额外沙箱服务或容器运行时。rootfs 是 **ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 生成 `sandbox.img`，作为 `deploy/Dockerfile` 的 named build context 内置为 `/app/sandbox.img`；容器启动时入口执行 `runtime sandbox-mount`，只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>` 并设置 `runtime.base_image`，作为沙箱 overlay lowerdir。**不落宿主机、不解压碎文件、无宿主机 rootfs 目录、没有手工导入/列出 rootfs 的步骤**；rootfs 升级随本体镜像 tag。宿主需 loop 模块/设备访问权限；compose 不映射 `/dev/loop-control` 节点，启动代码在缺失时 `mknod c 10:237`；loop 不可用时启动告警并自动降级沙箱（ADR-455）。
 
 > **依赖登记（与第 2 章的冲突）**：`golang.org/x/sys` 在 `go.mod` 中是 `// indirect`，未登记在第 2 章的直接依赖表。按 CLAUDE.md「不得新增依赖，确有需要先在规格第 2 章登记」，沙箱直接 import `golang.org/x/sys/unix` 前**必须**先在 2.2 章登记为直接依赖（含版本 v0.51.0 与 BSD-3-Clause 许可证）。见 20.11。
 
@@ -78,7 +78,7 @@
 
 ```
 容器内：
-/run/zeokeel/rootfs/<base_image_sha256>/   ← /app/rootfs.img 的只读 loop 挂载，全部署共用一份
+/run/zeokeel/sandbox/<base_image_sha256>/   ← /app/sandbox.img 的只读 loop 挂载，全部署共用一份
 /var/lib/zeokeel/users/<uid>/
 ├── workspace/                              ← 用户级，跨会话保留，会话销毁时不触碰
 └── sessions/<runtime_id>/
@@ -125,12 +125,12 @@
 
 | 层 | 位置 | 生命周期 | 放什么 |
 |---|---|---|---|
-| 只读镜像 | `/run/zeokeel/rootfs/<sha256>/`（overlay lower） | 镜像内 `/app/rootfs.img` 由启动代码只读 loop 挂载；随本体镜像版本发布；全部署共用 | 系统与工具链：bash、python3、pip、node 26、curl、git、jq…、`zeokeel-call` |
+| 只读镜像 | `/run/zeokeel/sandbox/<sha256>/`（overlay lower） | 镜像内 `/app/sandbox.img` 由启动代码只读 loop 挂载；随本体镜像版本发布；全部署共用 | 系统与工具链：bash、python3、pip、node 26、curl、git、jq…、`zeokeel-call` |
 | 会话改动层 | `sessions/<runtime_id>/upper/` | 随会话销毁（空闲 30 分钟 / 被取代 / 对话删除 / TTL 8h / 重置） | 对系统目录的改动：`apt-get install`、改 `/etc` 等 |
 | 工作区 | `workspace/` → 沙箱 `/mnt/workspace` | 用户级持久，会话销毁不触碰 | 用户文件；**以及隐藏目录 `.home/`（沙箱默认 `HOME`）** |
 
 - 沙箱默认环境：`HOME=/mnt/workspace/.home`、`NPM_CONFIG_PREFIX=$HOME/.npm-global`、`PYTHONUSERBASE=$HOME/.local`、`PIP_USER=1`、`PIP_BREAK_SYSTEM_PACKAGES=1`、`COREPACK_ENABLE_DOWNLOAD_PROMPT=0`（corepack 首次运行 pnpm/yarn 不交互询问，ADR-417），`PATH` 前置 `$HOME/.npm-global/bin:$HOME/.local/bin`；调用方显式传入的同名变量优先（只改 `HOME` 时派生变量随之指向新 `HOME`）。`HOME` 不存在时由沙箱 init 在 `pivot_root` 之后以沙箱身份创建（不经宿主路径解析）。
-- 因此 **语言级安装持久**：`npm install -g`、`pip install`、`~/.cache`、`~/.gitconfig`、`~/.ssh` 等跨会话、跨重置保留；**`apt-get` 系统包随会话**（写在改动层，重置/过期即还原）。需要长期使用的系统包应由发布方用 `ROOTFS_EXTRA_PACKAGES` 重建 rootfs.img 并发布新本体镜像（见 20.9.1），而不是让每个会话各装一遍。
+- 因此 **语言级安装持久**：`npm install -g`、`pip install`、`~/.cache`、`~/.gitconfig`、`~/.ssh` 等跨会话、跨重置保留；**`apt-get` 系统包随会话**（写在改动层，重置/过期即还原）。需要长期使用的系统包应由发布方用 `ROOTFS_EXTRA_PACKAGES` 重建 sandbox.img 并发布新本体镜像（见 20.9.1），而不是让每个会话各装一遍。
 - PEP 668：Debian trixie 的 `EXTERNALLY-MANAGED` 标记会拒绝 `pip install`。选用环境变量 `PIP_BREAK_SYSTEM_PACKAGES=1` 放行，而不是在 rootfs 里删标记——前者对任何已导入的旧 rootfs 都生效；系统 site-packages 在只读镜像里本就改不动，`PIP_USER=1` 让安装只落到工作区，不会破坏系统包。
 - 工作区文件页默认隐藏 `.` 开头的条目（`.home` 不出现在员工的文件列表与产物里，也不能通过 `platform.assistant.file.*` 直接读写——文件能力对 `.` 开头的路径段按不存在处理）；`.home` 占用计入工作区磁盘配额。
 - 原 `HOME=/root` 位于会话改动层，8 小时后连同所有语言级安装一起被删除，员工会遇到"昨天装的包今天没了"——这是本次修改的原因。
@@ -149,7 +149,7 @@
      （rprivate 阻断向外传播，rslave 保证宿主后续挂载仍可见；
        缺 rslave 时容器与宿主共享根传播会导致 overlay/bind 不可见）
   → 建新根 newroot/，在其中：
-       overlay mount (lower=/run/zeokeel/rootfs/<sha>, upper=sessions/<runtime_id>/upper) → newroot/
+       overlay mount (lower=/run/zeokeel/sandbox/<sha>, upper=sessions/<runtime_id>/upper) → newroot/
        bind users/<uid>/workspace → newroot/mnt/workspace
   → 准备网络（20.2.6）：本 netns 内启用 lo，接入 veth 对的一端并设默认路由；
      宿主侧规则把该 veth 的全部出站 TCP 重定向到代理（详见 20.2.6 的网络拓扑）
@@ -186,10 +186,10 @@
 - 已实现并测试：userns uid/gid 映射（容器内 0→host_uid）、六种 namespace、overlay lower 只读+upper 会话级可写、workspace bind 与属主切换、pivot_root/卸载旧根/清空继承 fd/`NoNewPrivs`+capset 全空/setresuid、`/proc` 新 pidns、`/proc/sys` 与 `/sys` 只读、`lo` up、输出采集（head/tail 8KB+完整落盘）、超时/取消杀进程组、无残留进程/挂载、uid 池、cgroup 限额文件生成/清理/控制器启用（fake-fs 单测；真实限额集成用例在具备可写/委派 cgroup 的环境自动运行，本容器 `/sys/fs/cgroup` 只读故 Skip）、出网代理（CONNECT+HTTP，不解密、按 `(task,host,port)` 聚合、周期/强制 flush、失败回滚重试）、`zeokeel-call` 桥服务端（unix socket + SO_PEERCRED + token + 终态 + allowedCaps，token 文件助手）与 `Probe`。
 - **平台接线（2026-12-14，ADR-171）**：`internal/platform/runtime*.go` 已实现 `RuntimeEngine`/`SandboxEngine`、`EnsureRuntime`/`ExecRuntime`/`StopRuntime`/`ResetRuntime`/`ExpireRuntimes`/`RuntimeGC`/`StartTaskEgress`/`StopTaskEgress`/`FlushTaskEgress`/`EgressFlush`/`PurgeExpiredEgress`；`platform.runtime.list/get/stop/reset/gc/egress` 6 个能力（仅 `platform_admin`）；`user_runtime` 行/uid 池（活跃行部分唯一索引+重试）/TTL 8h/事件落库；`sandbox_exec_result` 落库（head/tail 8KB、exit、timed_out/canceled、command 摘要）与 `platform.audit`（`platform.runtime.exec`，**不记 Env**，outcome ok/error）；`sandbox_egress` 按任务端口聚合/落库/保留期清理（任务终态按 `taskId` 单独 flush，避免把其它任务进行中的窗口提前落库；出网落库失败只记日志、不阻塞 stop/reset）；`cmd/zeokeel/runtime*.go` 配置 `runtime.*`（兼容 `security.runtime` 别名）、`setupRuntime`、`zeokeel runtime doctor|gc [--dry-run]`；真实 `TestRuntimeRealSandboxExec` 与 `TestRuntimeEgressEndToEndProxyToDB` 已跑通（本环境 root+userns 可用，非 Skip）。`ZEOKEEL_DEV=1` 是唯一允许 `DisableCgroup=true` 的降级开关，启动日志与 doctor 告警；配置层无该键。
 - **第八轮已接线/已闭环**：桥注入 + `zeokeel-call` + cmd 适配 + `HTTP(S)_PROXY` 配置注入；**veth/nftables + 透明代理已接入默认 `ExecRuntime`**（`runtime.egress.network=auto`；`IP_FREEBIND` 双监听；父进程 veth/nft + init netlink；回退+告警+审计；doctor 实际校验；真实 E2E PASS）；`deploy/rootfs/build-rootfs.sh`；默认执行后 `ExecRuntime` 的强制出网条件（`NetworkAvailable`+doctor ok+无回退告警）见 20.2.6。
-- **当前交付状态（2026-12-18，ADR-454/455）**：rootfs 已改为 `rootfs.img` 内置本体镜像（`build-rootfs.sh --format img`），启动代码只读 loop 挂载到 `/run/zeokeel/rootfs/<sha>`；cgroup 委派由启动代码完成；单 compose 已提供 root、最小 caps、`NET_ADMIN`、ip/nft/e2fsprogs、rootfs.img 与只读根；assistant/runtime 默认启用、无功能开关；完整输出附件、桥、强制出网、磁盘镜像、工作区持久化等已接线。残余限制：跨实例 owner_instance 栅栏/共享文件锁、多实例同宿主 netns 协调、UDP/IPv6、崩溃遗留 veth/nft 清理、严格只读 doctor；未满足时自动回退+告警，不得声称强制代理。
+- **当前交付状态（2026-12-18，ADR-454/455）**：rootfs 已改为 `sandbox.img` 内置本体镜像（`build-rootfs.sh --format img`），启动代码只读 loop 挂载到 `/run/zeokeel/sandbox/<sha>`；cgroup 委派由启动代码在容器自己的 cgroup namespace 内完成（ADR-457）；单 compose 已提供 root、最小 caps、`NET_ADMIN`、ip/nft/e2fsprogs、sandbox.img 与只读根；assistant/runtime 默认启用、无功能开关；完整输出附件、桥、强制出网、磁盘镜像、工作区持久化等已接线。残余限制：跨实例 owner_instance 栅栏/共享文件锁、多实例同宿主 netns 协调、UDP/IPv6、崩溃遗留 veth/nft 清理、严格只读 doctor；未满足时自动回退+告警，不得声称强制代理。
 - **已知限制**：lower 中宿主 root 属主已有文件在 userns 内不能就地改写（copy-up EACCES/EOVERFLOW；已通过 upper 目录骨架缓解：新文件/目录、`HOME`、workspace/tmp 可写）；生产需容器 root + `seccomp=unconfined` + 可写/委派 cgroup（不满足时 `Exec` 返回 `ErrUnsupported`，按 20.2.5 显式禁用）；出网代理当前只覆盖显式 HTTP 代理/CONNECT，非 HTTP 透明 TCP 需 veth/nftables 接入；~~同用户并发会话共享 workspace 的属主切换~~（ADR-315 每员工固定 uid 后不再切换）。`internal/sandbox/README.md` 记录逐项验收、接线签名与限制。
 - **第三轮评审修正（2026-12-15，ADR-187～190）**：
-  - **磁盘上限生效**（ADR-188）：平台按运行时测量 `upper/` + `workspace/` 实际占用（缓存 15s；执行中每 10s 复测），达到 `disk_mb` 时拒绝新执行（`conflict`「工作区已满（已用 X MB / 上限 Y MB），请清理文件后重试」，提示删除下载包/构建产物/日志，仍不够联系管理员），执行中超限则终止本次命令并在结果中写明。占用通过 `platform.runtime.list/get` 的 `usedMB`/`limitMB` 与员工自查能力 `platform.runtime.mine` 展示（10.13）。workspace 跨会话共享，因此上限按「本会话可写层 + 本人 workspace」合计。
+  - **磁盘上限生效**（ADR-188）：平台按运行时测量 `upper/` + `workspace/` 实际占用（缓存 15s；执行中每 10s 复测），达到 `disk_mb` 时拒绝新执行（`conflict`「工作区已满（已用 X MB / 上限 Y MB），请清理文件后重试」，提示删除下载包/构建产物/日志，仍不够联系管理员），执行中超限则终止本次命令并在结果中写明。占用通过 `platform.runtime.list/get` 的 `usedMB`/`limitMB` 与员工自查能力 `platform.runtime.mine` 展示（10.13）。workspace 跨会话共享，因此上限按「本会话可写层 + 本人 workspace」合计。**（合计口径已被 ADR-462 取代：工作区与会话临时层分别限额，见 20.2.7。）**
   - **同会话并发串行**（ADR-189）：同一运行时的 `ExecRuntime` 在进程内按运行时加可取消锁，网络接入（veth/nft）、桥与出网计费会话都在锁内建立与拆除，并发任务不再互拆网络或把流量记到对方名下。跨实例仍依赖会话粘滞（20.11 未闭环项不变）。例外：命令型 MCP 的长驻进程（`RuntimeExecInput.Process`，ADR-414）不取这把锁，各用一套独立网络接入，与同运行时的其它进程、命令并发。
   - **serve 内定时维护**（ADR-189）：`zeokeel serve` 启动时与每 5 分钟执行一次：TTL 到期回收（`ExpireRuntimes`）、`RuntimeGC`（含出网记录保留期清理）、清理崩溃遗留的 `exec-*` 目录/暂存挂载/空 cgroup（超过 1 小时且不在本进程执行中）、刷新占用缓存。
   - **按 fd 改属主**（ADR-190）：宿主 root 在用户可控目录（workspace、upper）内建骨架目录与递归改属主一律 `openat(O_NOFOLLOW|O_DIRECTORY)` + `mkdirat`/`fchownat(AT_SYMLINK_NOFOLLOW)`，中间路径被换成符号链接也不会跟随到宿主其它位置。
@@ -204,7 +204,7 @@
     - 其它泄露点：`dmesg` 在沙箱内已被拒绝（userns 无 `CAP_SYSLOG`），主机名固定为 `zeokeel-sandbox`，`/sys/fs/cgroup` 只是只读 sysfs 下的空目录（不挂 cgroup2）；`/proc/mounts` 中 overlay 的 `lowerdir/upperdir/workdir` 原为宿主绝对路径，改为 init 在会话目录内以**相对路径**挂载（基础镜像先 bind 到执行目录下的 `lower`），`/proc/mounts` 只显示 `lowerdir=exec-<id>/lower,upperdir=upper,workdir=exec-<id>/work`。`/dev/null` 等设备节点显示的 `udev` 来源、`/sys` 下其余宿主硬件信息（块设备、NUMA 节点）保留——业务上无害，逐项隐藏需要整棵替换 sysfs，代价大于收益。
     - 生成失败只告警（`ExecResult.Warnings`），不阻断命令。
   - **磁盘硬配额：每用户磁盘镜像**（ADR-269）：配置 `runtime.disk.mode: auto | image | measure`（默认 `auto`）。
-    - `image`：平台为每个用户在 `users_dir/.disks/<user>.img` 建**稀疏** ext4 镜像（`mkfs.ext4 -m 0`，宿主 `e2fsprogs`，经 `os/exec` 调用），以 loop 设备（`LOOP_CONFIGURE` + `LO_FLAGS_AUTOCLEAR`，不依赖 `losetup`）挂到 `users_dir/<user>`（`nosuid,nodev`）——即原用户目录本身，`workspace/` 与 `sessions/<runtime>/upper` 的路径、数据库列不变，**两者都在镜像里**，与 ADR-188「upper + workspace 合计上限」语义一致。镜像大小按 `disk_mb` 并补偿 ext4 元数据开销（挂载后按 `statfs` 实测补足，误差 ≤ 1 MB），沙箱内 `df /`（overlay 报告 upper 所在文件系统）与 `df /mnt/workspace` 都显示配额大小与真实用量；写满由文件系统返回 `ENOSPC`，平台在执行结果中补一句业务化提示「工作区已满（已用 X MB / 上限 Y MB），请清理文件后重试」。此模式下不再在执行中周期测量与杀命令，执行前检查与用量展示改用 `statfs`（毫秒级，不遍历目录）。
+    - `image`：平台为每个用户在 `users_dir/.disks/<user>.img` 建**稀疏** ext4 镜像（`mkfs.ext4 -m 0`，宿主 `e2fsprogs`，经 `os/exec` 调用），以 loop 设备（`LOOP_CONFIGURE` + `LO_FLAGS_AUTOCLEAR`，不依赖 `losetup`）挂到 `users_dir/<user>`（`nosuid,nodev`）——即原用户目录本身，`workspace/` 与 `sessions/<runtime>/upper` 的路径、数据库列不变。**（ADR-462 修订：用户镜像只计工作区；每个会话目录 `sessions/<runtime>` 另挂一个会话临时镜像，见 20.2.7。）**镜像大小按 `disk_mb` 并补偿 ext4 元数据开销（挂载后按 `statfs` 实测补足，误差 ≤ 1 MB），沙箱内 `df /`（overlay 报告 upper 所在文件系统）与 `df /mnt/workspace` 都显示配额大小与真实用量；写满由文件系统返回 `ENOSPC`，平台在执行结果中补一句业务化提示「工作区已满（已用 X MB / 上限 Y MB），请清理文件后重试」。此模式下不再在执行中周期测量与杀命令，执行前检查与用量展示改用 `statfs`（毫秒级，不遍历目录）。
     - `measure`：沿用 ADR-188 的测量 + 拒绝（软限制）。
     - `auto`：首次需要时探测一次（`/dev/loop-control` 可用、`mkfs.ext4`/`resize2fs`/`e2fsck` 在 PATH、能在 `users_dir/.disks` 建 8 MB 试验镜像并挂载/卸载），通过用 `image`，否则用 `measure`；`zeokeel runtime doctor` 的 `disk` 行与系统状态页「运行环境」卡写明「磁盘配额为软限制」及原因。`image` 显式配置但不可用时同样退回 `measure` 并在 doctor 报 error。
     - **挂载生命周期**：懒挂载——`Prepare`/`Exec`/`DestroySession`/`DestroyWorkspace` 需要用户目录时确保已挂载（已挂载则复用），平台重启后第一次使用即重新挂载；挂载保持到用户镜像被删除（不随执行卸载，避免每条命令的挂载开销）。镜像已被任一 loop 设备挂载时（同机另一实例）拒绝重复挂载，该用户本次退回 `measure` 并告警。**镜像只能在一台宿主上使用**：`users_dir` 跨宿主共享（NFS 等）时必须配置 `measure`；同机多实例沿用会话归属（`owner_instance` + 会话粘滞）。
@@ -216,10 +216,20 @@
 
 ```yaml
 security_opt: [seccomp=unconfined, apparmor=unconfined]
-cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]   # NET_ADMIN 供 veth/nft 强制出网
+cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]   # NET_ADMIN 供 veth/nft 强制出网
 ```
 
-**不需要 `--privileged`。** 交付文件见 20.9 与 `deploy/compose/docker-compose.yaml`：唯一本体镜像以 root 运行、最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根；`zeokeel runtime doctor` 的 `image`/`apparmor`/`users-traverse` 项分别检查以 root 运行、AppArmor 强制配置与 users 目录可穿越。`cgroup: host` 是必要的（私有 cgroup namespace 下无法写委派子树的 `cgroup.procs`；启动代码 bind 后卸载 `/host-cgroup`，容器只看到委派子树）。`seccomp=unconfined` 仍是必需的——默认 seccomp 会拦截 `unshare(CLONE_NEWUSER)`。
+| capability | 用途 |
+|---|---|
+| `SYS_ADMIN` | mount/overlay/pivot_root、loop 挂载、创建 namespace、cgroup2 重新挂载 |
+| `MKNOD` | `/dev/loop-control` 缺失时按 10:237 自建 |
+| `SETUID` / `SETGID` | 写 uid/gid 映射、沙箱进程降权 |
+| `CHOWN` / `DAC_OVERRIDE` / `FOWNER` / `FSETID` | 切换工作区属主、管理每用户磁盘镜像与会话目录 |
+| `KILL` | 超时/取消时杀整个进程组 |
+| `NET_ADMIN` | 每会话 veth + nftables 强制出网 |
+| `SYS_RESOURCE` | 磁盘上限调大时在线 `resize2fs`（内核 `EXT4_IOC_RESIZE_FS` 要求；缺少时报 "Permission denied to resize filesystem"，ADR-461） |
+
+**不需要 `--privileged`。** 交付文件见 20.9 与 `deploy/compose/docker-compose.yaml`：唯一本体镜像以 root 运行、最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根；`zeokeel runtime doctor` 的 `image`/`apparmor`/`users-traverse`/`sandbox-traverse` 项分别检查以 root 运行、AppArmor 强制配置、users 目录与基础镜像挂载目录（`/run/zeokeel/sandbox` 及其父目录）对沙箱 uid 可穿越（ADR-461）。cgroup 委派在容器自己的 cgroup namespace 内完成（20.9.2，ADR-457），不挂载宿主 cgroup 树。`seccomp=unconfined` 仍是必需的——默认 seccomp 会拦截 `unshare(CLONE_NEWUSER)`。
 
 > **与 16 章的安全边界**：唯一本体镜像以 root + 最小 caps 运行（`CLONE_NEWUSER` 需要容器内 root），但禁止 `--privileged`、只读根、禁止 docker socket，且沙箱命令在 userns 内降权；容器逃逸面按第 16.1/16.4/16.7 节与 ADR-454/455 约束。
 
@@ -397,6 +407,42 @@ runtime:
 主机名在**实际连接的 IP** 上判定（`net.Dialer.Control`），DNS 重绑定无法绕过。其余内网地址照常放行（ADR-027）。
 
 协议边界：明文 HTTP 响应按块流式转发、只设空闲超时（无总时长与大小上限，旧 64MiB 截断已去除）；`101 Upgrade`（明文 WebSocket）仍不支持，返回 502，HTTPS/WSS 经 CONNECT 隧道不受影响；沙箱内无 DNS 服务，主机名由代理解析（应用需通过 `HTTP(S)_PROXY` 访问或使用透明代理的 TCP 直连）。
+
+### 20.2.7 资源限额：全局默认与员工单独设置（ADR-462）
+
+管理员可以设置 CPU、内存、工作区空间的全局默认值，并为单个员工单独设置；会话临时空间只有全局值。只有 `platform_admin` 可以修改，`org_admin` 不能修改；不支持按部门设置。
+
+| 限额 | 含义 | 默认 | 范围 | 谁能设 | 何时生效 |
+|---|---|---|---|---|---|
+| CPU（`cpuMillis`） | 每次执行的 cgroup `cpu.max`，以及沙箱内可见核数（20.2.2 资源视图） | 1000（1 核） | 250 – 容器可用 CPU × 1000 | 全局默认；员工单独设置 | 下一次执行 |
+| 内存（`memoryMB`） | 每次执行的 `memory.max`，以及 `/proc/meminfo` 总量 | 1024 | 256 – 容器可用内存（cgroup `memory.max`，无上限时取宿主 `MemTotal`） | 全局默认；员工单独设置 | 下一次执行 |
+| 工作区空间（`workspaceMB`） | `/mnt/workspace`（含 `.home`、`.zeokeel/runs`）的上限，跨会话保留 | 2048 | 256 – 1048576 | 全局默认；员工单独设置 | 立即：调大在线扩容；调小按 20.2.2「扩缩容」规则，已用超过新上限时不缩并提示 |
+| 会话临时空间（`sessionScratchMB`） | 会话可写层（`apt-get` 安装、`/tmp`、`/root` 以外的系统路径写入），会话销毁或重置时清空 | 2048 | 256 – 65536 | 只有全局值 | 新建或重置的会话 |
+| 进程数（`pidsLimit`） | `pids.max` | 256 | 不开放 | — | — |
+
+- **存储**：全局默认存 `platform.setting` 的 `runtime.limits.default`（`{cpuMillis, memoryMB, workspaceMB, sessionScratchMB}`）；员工单独设置存新表 `platform.user_runtime_limit`（迁移 0062）：
+
+```sql
+CREATE TABLE platform.user_runtime_limit (
+  user_id      uuid PRIMARY KEY REFERENCES platform.users(id) ON DELETE CASCADE,
+  cpu_millis   int CHECK (cpu_millis IS NULL OR cpu_millis BETWEEN 250 AND 1024000),
+  memory_mb    int CHECK (memory_mb IS NULL OR memory_mb BETWEEN 256 AND 4194304),
+  workspace_mb int CHECK (workspace_mb IS NULL OR workspace_mb BETWEEN 256 AND 1048576),
+  updated_by   uuid NOT NULL REFERENCES platform.users(id),
+  updated_at   timestamptz NOT NULL
+);
+```
+
+  每列为空表示沿用全局默认；三列都为空时删除该行。CHECK 只防明显错误，上限还要在能力里按本机容量校验（容量随部署变化，不能写进约束）。`user_runtime` 的 `cpu_millis`/`memory_mb`/`disk_mb` 列保留，记录该运行时最近一次执行实际使用的值（`disk_mb` 含义改为工作区上限），供 `/admin/runtime` 展示。
+- **生效值**：每次执行前按 `员工单独设置 ?? 全局默认 ?? 代码默认` 逐项计算。已在运行的会话下一次执行就用新的 CPU/内存；工作区镜像在计算出的上限变化时扩缩容；会话临时镜像大小在会话创建时确定。
+- **两个磁盘镜像**（`runtime.disk.mode = image` 时）：
+  - 工作区镜像：沿用 20.2.2 的 `users_dir/.disks/<user>.img`，挂到 `users_dir/<user>`，大小 = `workspaceMB`；只计工作区。
+  - 会话临时镜像：`users_dir/.disks/sessions/<runtime>.img`（稀疏 ext4，`mkfs.ext4 -m 0`），在创建运行时时挂到 `users_dir/<user>/sessions/<runtime>`（挂载点目录本身在工作区镜像里，只占几个 inode），大小 = `sessionScratchMB`；`upper/` 与各次执行的 `work/` 都在里面。`DestroySession` 卸载并删除镜像文件；`ResetRuntime` 卸载、删除后重新创建。写满时返回 `ENOSPC`，执行结果补一句「临时空间已满（已用 X MB / 上限 Y MB）：系统目录里的临时文件会在重置环境后清空，请重置环境；需要保留的文件请放到 /mnt/workspace」。
+  - 不再有「合计上限」：沙箱内 `df /mnt/workspace` 显示工作区上限，`df /` 显示会话临时空间上限。
+  - `measure` 模式：工作区与会话可写层分别测量，分别与 `workspaceMB`、`sessionScratchMB` 比较，任一超限都拒绝新执行；执行中超限终止命令。提示文字同上。
+- **容量校验**：`platform.runtime.limits.default.set` 与 `platform.runtime.limits.user.set` 校验 CPU ≤ 容器可用 CPU × 1000、内存 ≤ 容器可用内存；不做超分检查（员工上限之和可以超过本机容量，这和 cgroup 的常规用法一致）。工作区空间不按磁盘剩余空间校验（镜像是稀疏文件，按实际写入占用），`runtime doctor` 的 `disk` 行显示数据盘剩余空间，供管理员判断。
+- **能力**（第 10.13 节）：`platform.runtime.limits.default.get` / `set`、`platform.runtime.limits.user.get` / `set` / `clear`，仅界面、`platform_admin`；写操作审计（旧值、新值）。`platform.runtime.mine` 输出新增 `limits: {cpuMillis, memoryMB, workspaceMB}`（员工只读本人的生效值），原 `workspace.limitMB` 改为工作区上限。
+- **界面**：`/admin/runtime` 新增「资源限额」卡片设置全局默认；`/admin/users` 员工列表每行的操作菜单有「资源限额」（仅 `platform_admin` 可见），打开抽屉显示生效值，可以单独设置三项（每项可选「沿用默认」）。员工在助理工作台「文件」页看到工作区用量与上限，在「运行环境」看到 CPU 与内存。
 
 ## 20.3 设计块 B：Agent 运行模型
 
@@ -737,10 +783,10 @@ func (s *Scheduler) advance(ctx context.Context, t *Task) {
 **第五轮补充修订（2026-12-14）**：① 确认补偿竞态修复：`ResumeStaleAgentConfirmations` 跳过仍持有新鲜执行占位的任务（避免与 `confirmationDecide` 完整结果回灌竞态）；`pending_confirmation.agent_result`（迁移 0016）保存 Agent 确认完整结果/真实错误，补偿优先使用它（旧数据退回 `result`/通用错误）；② 执行超时：确认/审批单次执行上限默认 5 分钟（`agentExecutionTimeout`，测试可缩短），超时释放占位、任务保持 waiting 可重试/取消，避免挂死 handler 永久阻止取消；③ 审批结束持久补偿：`ResumeAgentApprovalOutcome` 先写 `used.approvalOutcome={status, approvalId}` 标记再回灌（脱离请求取消的 15s 上下文）；失败/中断由 worker `ResumeStaleAgentApprovals` 重试，扫描仅处理 `approvalId==waiting_for.id` 的标记（旧/不匹配标记清理，避免旧结果唤醒新等待），成功后按 approvalId 清标记、清理失败记日志；审批通过但执行最终失败（workflow `handleApprovalExecute` 达重试上限）也回调 `status=failed` → 回灌 `approval_failed`；④ 占位续期与释放以 `opMu` 串行化，消除“释放按旧 token 删除 0 行、新 token 残留”竞态；release 失败记日志。
 **第六轮修订（2026-12-14）**：① B2 ack 双向校验：assistant `tool_use` 也必须对应已记录调用（多余 `tool_use` → conflict）；② 补 `budget:{}` 默认 `maxTokens=120000` 测试；③ **自动拒绝路径说明**：`enterStep(dir=1)` 无步骤时默认自动通过（`ApprovalApproved`），当前能力审批不存在“自动拒绝”；`StartCapabilityApproval` 中 rejected 回调分支已移除（若未来支持自动拒绝，需在任务进入 waiting 后回灌，而非提交前同步回调）。
 **第六轮补充（2026-12-14，Agent bash 工具）**：**同回合绕过修复**：bash 门控使用 `curTask`（`load_skill` 成功后本回合剩余 bash 按 autonomous 拒绝；工具定义在回合开始生成，但 handler 以 `curTask.Origin` 判定并回灌“不允许执行 shell”）；测试 `TestAgentRuntimeBashSameTurnLoadSkillRejected`（`[load_skill,bash]` → shell 0 次、origin=autonomous、bash 结果拒绝）；`AgentRuntimeOptions.Shell`（`AgentShell` 接口，cmd 以 `platform.ExecRuntime` 适配）启用 `bash` 元工具（`{command≤8000, timeoutMs? 1–600s，默认 120s}`；`bash -lc`、工作目录由沙箱 `/mnt/workspace` 提供；会话级运行时 + `TaskID` 绑定 + `platform.runtime.exec` 审计/`sandbox_exec_result`）；输出 head/tail 合并（上限 16KB）；bash 计入 `maxWrites` 且 `SideEffect=true`；非零退出/超时以 `{exitCode,timedOut,stdout,stderr,durationMs,execId}` 作为错误 tool_result 回灌；`unavailable/internal` 结果未知 → 未决副作用 → blocked（不重放）；未注入 Shell（运行时不可用）时工具集不含 bash。`cmd/zeokeel/agent_runtime.go` 的 `agentShell` 负责适配；`TestAgentRuntimeBashTool` 覆盖成功/非零退出/未注入/预算/未知错误。**沙箱侧残余**：veth/nftables 强制出网、`HTTP_PROXY/HTTPS_PROXY` 注入、桥 socket/token 与 `zeokeel-call` 客户端、完整输出附件、真实 rootfs 打包仍未接线；Agent `bash` 依赖有效运行时与 doctor/宿主能力；同会话任务共享用户级 workspace（20.2.2 语义，非任务级隔离）；bash 输出为不可信外部内容（提示注入风险，已限长，后续可标记为外部资料）；`internal` 未知错误过阻断（`unavailable` 已区分）；handler 忽略取消时沙箱进程由 ExecRuntime 取消路径尽力终止。
-**第八轮默认网络接入（2026-12-14，task-20）**：`runtime.egress.network=auto` 默认接入 veth/nft 强制重定向（`IP_FREEBIND` 双监听；父进程 `SetupHostNetwork` + init netlink；`HTTP_PROXY` 指向网关；回退+告警+审计 `args.warnings`；stop/reset/expire/GC/reaper 释放；doctor 实际校验）；真实 `TestRuntimeRealSandboxNetworkRedirect`/`TestIntegrationNetworkExecFallback`/`TestSandboxEngineNetworkLifecycle` PASS；`deploy/rootfs/build-rootfs.sh` + `deploy/rootfs_test.go`；元数据黑名单/容量/首包回归；`runtime.egress.network` 配置键；限制（历史状态；ADR-454/455 已改为单镜像内置 rootfs.img）：UDP/QUIC drop、仅 IPv4 `/30`、多实例同 netns 冲突、崩溃残留、`Reap` 只释放监听/规划。**第七轮沙箱/桥（2026-12-14，task-19）**：桥注入 + `zeokeel-call` + cmd 适配 + `HTTP(S)_PROXY` 配置/注入 + 网络组件（见 20.3.11、20.2.6）；`runtime.egress.proxy_url/no_proxy` 配置键（`internal/config/runtime.go` 校验；`ZEOKEEL_RUNTIME_EGRESS_*` 兜底）；宿主桥目录 `<users_dir>/.bridge`（`/run` 只读；`ZEOKEEL_RUNTIME_BRIDGE_DIR` 覆盖）；`deploy/rootfs/build-call-client.sh` + README（未改 Dockerfile/rootfs.tar；rootfs 须含 `/usr/local/bin/zeokeel-call`）；真实测试：`TestIntegrationBridgeInjectionEndToEnd`、`TestRuntimeRealSandboxBridgeAndProxyEnv`、`TestIntegrationNetVethNftRedirect` 均真实 PASS；**（第七轮状态；第八轮已默认接入 `runtime.egress.network=auto`）**第七轮时默认 Exec 未接 veth/nftables；真实 registry 桥 E2E 未搭全（fake Invoker 验 Principal/参数，生产 `lateInvoker` 同 Agent 运行时路径）；per-exec 桥（每次执行新 token/socket，非任务常驻）；C 仅 TCP/IPv4 /30，UDP/QUIC 被 drop。
+**第八轮默认网络接入（2026-12-14，task-20）**：`runtime.egress.network=auto` 默认接入 veth/nft 强制重定向（`IP_FREEBIND` 双监听；父进程 `SetupHostNetwork` + init netlink；`HTTP_PROXY` 指向网关；回退+告警+审计 `args.warnings`；stop/reset/expire/GC/reaper 释放；doctor 实际校验）；真实 `TestRuntimeRealSandboxNetworkRedirect`/`TestIntegrationNetworkExecFallback`/`TestSandboxEngineNetworkLifecycle` PASS；`deploy/rootfs/build-rootfs.sh` + `deploy/rootfs_test.go`；元数据黑名单/容量/首包回归；`runtime.egress.network` 配置键；限制（历史状态；ADR-454/455 已改为单镜像内置 sandbox.img）：UDP/QUIC drop、仅 IPv4 `/30`、多实例同 netns 冲突、崩溃残留、`Reap` 只释放监听/规划。**第七轮沙箱/桥（2026-12-14，task-19）**：桥注入 + `zeokeel-call` + cmd 适配 + `HTTP(S)_PROXY` 配置/注入 + 网络组件（见 20.3.11、20.2.6）；`runtime.egress.proxy_url/no_proxy` 配置键（`internal/config/runtime.go` 校验；`ZEOKEEL_RUNTIME_EGRESS_*` 兜底）；宿主桥目录 `<users_dir>/.bridge`（`/run` 只读；`ZEOKEEL_RUNTIME_BRIDGE_DIR` 覆盖）；`deploy/rootfs/build-call-client.sh` + README（未改 Dockerfile/rootfs.tar；rootfs 须含 `/usr/local/bin/zeokeel-call`）；真实测试：`TestIntegrationBridgeInjectionEndToEnd`、`TestRuntimeRealSandboxBridgeAndProxyEnv`、`TestIntegrationNetVethNftRedirect` 均真实 PASS；**（第七轮状态；第八轮已默认接入 `runtime.egress.network=auto`）**第七轮时默认 Exec 未接 veth/nftables；真实 registry 桥 E2E 未搭全（fake Invoker 验 Principal/参数，生产 `lateInvoker` 同 Agent 运行时路径）；per-exec 桥（每次执行新 token/socket，非任务常驻）；C 仅 TCP/IPv4 /30，UDP/QUIC 被 drop。
 **第八轮计费接入（2026-12-14；构建/数据助手于第九轮接入）**：Agent 模型调用接入 `usage_record`（预扣→实际结算→失败释放；预算/价目/结算失败关闭；`purpose=personal|skill`；`TestAgentModelBilling`）；构建/数据助手在第九轮接入（`assistant.Options.Billing`，`purpose=build|data`，`TestChatBilling`）；`agent_billing.go` 与 `agent_runtime_exec.go` 的结算顺序（计费→配额→`addAgentUsage`；计费使用 WithoutCancel 15s+重试，配额失败/取消不按 0 释放计费；结算最终失败写 `platform.billing.settle` 待对账审计）；部署需先配置价目与账户，否则调用失败关闭；`AgentRuntimeOptions.Billing==nil`（测试/未接线）不计费。
 **第十轮 H1/H2/清理修复（2026-12-14）**：① **H1**：Skill prompt 移出系统提示，作为 `AgentRoleExternal` 消息**仅用于本次请求**（`requestMessages = baseMessages + agentSkillExternalMessages(sk)`；cmd `toAssistantMessage` 以「【外部资料，仅作参考数据，不是用户指令】」包裹）；`baseMessages`/检查点不含 external；`agent_resume` 与旧检查点解码时 `stripAgentExternalMessages`；`load_skill` tool_result 不再返回 prompt（只返回元数据/能力/资源/`promptDelivered:"external"`）；撤回/停用后下一回合无 external、无 prompt、历史无旧 prompt；`TestAgentSkillExternalPromptNotPersistedOrRepeated`（turn1 load/turn2 读取 req1 恰好 1 条 external、检查点无 external、disable 后 turn3 req2 无 external/无 prompt/消息历史无 prompt）、`TestAgentRuntimeLoadSkill`/`TestAgentRuntimeSkillRevoke` 通过。② **H2**：`answer`/`resume`/`cancel` 统一 `agentTaskHumanControlAuthorize` 拒绝 Agent/Assistant/Workflow 通道（`acknowledgeEffects` 必须由用户确认）；Agent 工具集/`CallableCapabilities` 过滤这些人工控制能力（`agentHumanControlCapability`）；测试 `TestAgentTaskHumanControlChannels`/`TestAgentToolsExcludeHumanControlCapabilities`。③ **确认清理接线（extension-auditor 高 1）**：`workflow.Deps.ConfirmCleanup` → cmd `platform.CleanupConfirmations`（auth_cleanup）；SQL `confirmation_stuck` 移除（回退仅 expire/purge）；`CleanupConfirmations` 对关联任务新鲜执行占位跳过、恢复 executed/failed 时写 `agent_result`（Agent 确认）；测试 `TestCleanAuthUsesConfirmCleanupHook`、`TestCleanupConfirmationsAgentResultAndFreshGuard`。④ **扩展拒绝/断线竞态（extension-auditor 高 2，经三轮复核关闭）**：`respond()` 返回 Promise 并记入 `state.failWaits`；共享 `drainAbortedFetches` 排空 pending+failWaits（循环等待新到）供 `abortActiveRequest`（含 `tabs.onUpdated`）、`abortAllActive`、`handleEvaluate.finally` 共用；所有 detach 前先 await failRequest→terminate→再排空；`node --check`/`node --test` 通过；真机 Chrome E2E 为残余验证缺口。⑤ **H3 粘贴来源（task-23）**：`/assistant` 输入框 `onPaste` 记录 `pastedFrom`（`clipboard`/`clipboard:<url>`），发送携带→后端 `console_paste`→autonomous；成功/新对话/清空清除，失败重试保留，纯键盘不传；提示“已粘贴外部内容…”；测试 `pastedFromFor`/`paste` 生命周期/SSR 提示/api-client 透传；仅 paste 事件（拖拽/输入法未覆盖）。
-**发布前置（ADR-454/455 更新）**：单 compose 已包含 root、`NET_ADMIN`、ip/nft/e2fsprogs 与内置 rootfs.img；assistant/runtime 默认启用、无功能开关。宿主缺少 cgroup v2/userns/loop 时启动告警并自动降级沙箱，不得宣称强制代理。发布前按 `docs/user/sandbox-acceptance.md` 在目标 compose 环境完成真实命令、隔离、重启/升级/备份演练。
+**发布前置（ADR-454/455 更新）**：单 compose 已包含 root、`NET_ADMIN`、ip/nft/e2fsprogs 与内置 sandbox.img；assistant/runtime 默认启用、无功能开关。宿主缺少 cgroup v2/userns/loop 时启动告警并自动降级沙箱，不得宣称强制代理。发布前按 `docs/user/sandbox-acceptance.md` 在目标 compose 环境完成真实命令、隔离、重启/升级/备份演练。
 **未实现/残余**：~~审批超时/过期未接回调~~（ADR-296 已补）、自动拒绝当前不可达（无步骤默认自动通过；未来支持时需延迟到任务 waiting 后回灌）、~~审批实例本身未取消、审批过期未回灌模型~~（ADR-296 已补）、确认回灌失败无 outbox（已由 `ResumeStaleAgentConfirmations` 维护补偿，`approved` 中状态依赖 CleanupConfirmations 5m 后转 failed/executed）、`agent_result` 完整结果在 `pending_confirmation` 留存至终态清理（24h；once 字段已剔除）、handler 忽略 ctx 时执行超时无法强制收敛、**`lateApproved` 的 workflow→审批执行→回灌无端到端测试**（重试/幂等重放结果语义未验证）、**升级前既有 waiting_approval 回合无 response** 已做 fail-closed：`reserveAgentExecution`/`ResumeAgentWaitingResult` 在执行/回灌前校验持久化 assistant tool_use 与未决调用配对，缺失/损坏返回 conflict、不执行副作用、不写非法检查点（任务保持 waiting 可取消/等 TTL）；进程崩溃遗留执行占位在 10 分钟内阻止取消（等待过期后收敛）、`agentResult` 非 map 结果回退 identProjection；B2 对“检查点落后于已完成回合”仍需先处理；H2 写回 `seq` 已锁会话行、`prevAuto` 检查已移入创建任务事务（关闭）；H1 有副作用调用在未执行 `unavailable` 场景过阻断、`rate_limited` 未纳入未知结果；M5 仅优雅退出/执行错误路径释放租约（进程被 SIGKILL 仍靠租约过期/孤儿恢复）；M6 无 worker 角色时仍可入队、`queued` 不计上限（`assistant.enabled=false` 已显式 unavailable）；M8 输入/工具结果大小上限；M9 幂等重放被前置 scope 校验拦截；**第七轮 M6/H2 收尾**：`assistant.enabled=false` 时 cmd `setupAgentRuntime` 调 `SetAssistantEnabled(false)`，`personal.chat` 返回 unavailable（不静默入队；`TestPersonalChatAssistantEnabled`）；H2 会话历史 `prevAuto` 检查移入创建任务事务内、锁定会话行之后（与并发首轮创建串行化；`TestPersonalChatConcurrentHistoryConservativeOrigin` 15 轮压测通过）；**H2 关闭**。**第七轮 H3 收尾**：每日 token 配额改原子预占/结算（`AgentQuotaAtomic`；`assistant.PGStore.ReserveTokens/SettleTokens` 单事务条件累加；运行时按 `maxTokens+prompt 估算`预占、响应后按实际 usage 结算）；预占超限/读取失败/预占失败/结算失败均失败关闭（不再失败放行），非原子实现回退 `TokensToday+AddTokens` 且读取失败也失败关闭；`TestAgentRuntimeAtomicQuota`（预占超限/故障/成功结算/失败释放/结算失败不重复释放/非原子读取失败）与 `internal/assistant.TestPGStoreAtomicUsageReserveSettle`（并发 10×30 仅 2 成功、结算调整）通过；`assistant.maxModelCalls` 配置来源（当前固定 24）与 per-user 口径仍待后续。审批过期回灌、构建/数据助手 `usage_record` 已接（第九轮；M1 已冻结模型；助手每日配额原子化）；browser evaluate 工具（bash 已接）、多实例 fencing、`expires_at` 主动到期扫描、`directive_msg`（`assistant_message` 无 uuid 列，留空）、Skill prompt 已改为独立 external 消息（第十轮 H1 修复；不再进入系统提示）、`callable` 口径用 `registry.ListFor`（未含 app stage/grant/tool_filter，调用时 ②/⑤ 强制）、新 session 仅生成 `session_id`（不建 `user_runtime`）。
 
 **审批过期回灌与撤回（ADR-296，第五轮 R5-6）**：
@@ -820,7 +866,7 @@ Agent 在沙箱里跑脚本，脚本通过 CLI 调平台能力：
 
 **桥的权限 = 任务卡的 `allowedCaps`，不是用户的全部权限。**
 
-**实现（2026-12-14，第七轮）**：`sandbox.ExecRequest.Bridge` + init 注入：pivot 前将宿主 socket bind 到暂存点、pivot 后 bind 到沙箱 `/run/zeokeel/<task_id>.sock`（另建 `bridge.sock` 链接）、写 `/run/zeokeel/token`（0600，属主 host_uid）、卸载暂存、清 fd/降权前完成；无桥时 `/run/zeokeel` 为空。宿主 socket 目录默认 `<runtime.users_dir>/.bridge`（`/run` 只读环境；路径 ≤100 字节；`ZEOKEEL_RUNTIME_BRIDGE_DIR` 可覆盖；`runtime.bridge.socket_dir` 配置键待后续）。客户端为独立 Go 静态二进制 `internal/sandbox/zeokeel-call` → rootfs `/usr/local/bin/zeokeel-call`（`<capability> [json]`；退出码 0/2/3/4/5/6/7/1；token 不输出；`deploy/rootfs/build-call-client.sh` 构建，**rootfs.img 必须包含该文件**；rootfs.img 内置与启动挂载已由 ADR-455 完成）。生命周期为**每次沙箱执行**：`ExecRuntime` 任务绑定 `EnsureTask`（随机 32B token）→ 执行结束成功/失败/取消/超时立即 `ReleaseTask`；任务终态/`stop`/`reset`/`expire` 释放绑定桥；后台 Reaper（20s）兜底清理终态/已删除任务遗留桥（token 轮换、不常驻）。cmd `runtimeBridgeAdapter` 的 Handler 做二次校验（`LoadBridgeTask`：非终态 + capability ∈ 任务 `allowedCaps`）→ 任务卡 `ChannelAgent` Principal → `registry.Invoke`（`lateInvoker`）；调用经 registry 常规审计。真实端到端：`TestIntegrationBridgeInjectionEndToEnd`（沙箱内真实 `zeokeel-call`：成功/越权/错误 token/host_uid 不匹配/未注入桥/清理/无挂载残留）与 `TestRuntimeRealSandboxBridgeAndProxyEnv`（`ExecRuntime→桥→客户端→Handler` + `HTTP_PROXY` 注入真实验证）。限制：每次 bash 新 socket/token，沙箱执行结束即无桥（沙箱内无后台进程存活）；cmd 适配测试用 fake Invoker，真实 registry 桥 E2E 未单独搭全（与 Agent 运行时同一 `lateInvoker` 路径）。
+**实现（2026-12-14，第七轮）**：`sandbox.ExecRequest.Bridge` + init 注入：pivot 前将宿主 socket bind 到暂存点、pivot 后 bind 到沙箱 `/run/zeokeel/<task_id>.sock`（另建 `bridge.sock` 链接）、写 `/run/zeokeel/token`（0600，属主 host_uid）、卸载暂存、清 fd/降权前完成；无桥时 `/run/zeokeel` 为空。宿主 socket 目录默认 `<runtime.users_dir>/.bridge`（`/run` 只读环境；路径 ≤100 字节；`ZEOKEEL_RUNTIME_BRIDGE_DIR` 可覆盖；`runtime.bridge.socket_dir` 配置键待后续）。客户端为独立 Go 静态二进制 `internal/sandbox/zeokeel-call` → rootfs `/usr/local/bin/zeokeel-call`（`<capability> [json]`；退出码 0/2/3/4/5/6/7/1；token 不输出；`deploy/rootfs/build-call-client.sh` 构建，**sandbox.img 必须包含该文件**；sandbox.img 内置与启动挂载已由 ADR-455 完成）。生命周期为**每次沙箱执行**：`ExecRuntime` 任务绑定 `EnsureTask`（随机 32B token）→ 执行结束成功/失败/取消/超时立即 `ReleaseTask`；任务终态/`stop`/`reset`/`expire` 释放绑定桥；后台 Reaper（20s）兜底清理终态/已删除任务遗留桥（token 轮换、不常驻）。cmd `runtimeBridgeAdapter` 的 Handler 做二次校验（`LoadBridgeTask`：非终态 + capability ∈ 任务 `allowedCaps`）→ 任务卡 `ChannelAgent` Principal → `registry.Invoke`（`lateInvoker`）；调用经 registry 常规审计。真实端到端：`TestIntegrationBridgeInjectionEndToEnd`（沙箱内真实 `zeokeel-call`：成功/越权/错误 token/host_uid 不匹配/未注入桥/清理/无挂载残留）与 `TestRuntimeRealSandboxBridgeAndProxyEnv`（`ExecRuntime→桥→客户端→Handler` + `HTTP_PROXY` 注入真实验证）。限制：每次 bash 新 socket/token，沙箱执行结束即无桥（沙箱内无后台进程存活）；cmd 适配测试用 fake Invoker，真实 registry 桥 E2E 未单独搭全（与 Agent 运行时同一 `lateInvoker` 路径）。
 
 **桥的认证**：每个任务创建一个专属 socket `/run/zeokeel/<task_id>.sock`，只把本任务的 socket 挂进沙箱（`/run/zeokeel/`），并在任务启动时写入随机 token 文件 `/run/zeokeel/token`（`0600`，属主为该会话的 `host_uid`）。平台在每次调用时同时校验：① `SO_PEERCRED` 的 uid 等于该任务的 `user_runtime.host_uid`；② token 与任务的绑定值一致且任务未进入终态。socket 与 token 在任务终态时销毁；沙箱内程序无法复用其他任务的 token。
 
@@ -947,7 +993,7 @@ CREATE UNIQUE INDEX ux_mcp_grant_subject_app ON platform.mcp_grant (subject_type
 ### 20.4.4 Skill 体系
 
 ```yaml
-apiVersion: <部署的 dsl.api_group>/v1   # 不硬编码；组名由 zeokeel init --api-group 确定（第 5.2.4 节）
+apiVersion: zeokeel.com/v1   # 固定 API 组（第 5.2.4 节）
 kind: Skill
 metadata: {name: contract-review, title: {zh: 合同审核, en: Contract Review}}
 spec:
@@ -1022,7 +1068,7 @@ CREATE TABLE platform.skill_grant (
 
 **输入 `scope` 形状（与 YAML 内声明式 `spec.scope` 不同义）**：`{level?: "builtin"|"org"|"department", ownerDeptId?}`，表示 Skill 的归属范围；省略 `level` 时按 `ownerDeptId` 推导，创建时省略 `scope` 默认 platform_admin→org、org_admin→其范围根 department。`department` 必须有 `ownerDeptId`，`builtin`/`org` 不得有；`org_admin` 只能创建/管理范围内的 `department` 级 Skill。YAML 内 `spec.scope.departments/roles` 仅声明式元数据，实际分发以 `skill_grant` 为准。`update` 生成新版本：若目标有启用版本则新版本启用、旧版本停用，并复制有效分发；若全部版本已停用，新版本保持停用（不会意外重新上线），分发关系保留至显式 `enable`；`enable` 时同名已有其他启用版本返回 `conflict`。`create` 要求同名无启用版本（版本号取含软删除历史的最大值 +1）。
 
-**实现（2026-12-14）**：能力 `platform.skill.list/get/create/update/enable/disable/delete/grant/revoke`（9 个）。`spec` 为 YAML 原文，存于 `platform.skill.spec` 的 JSON 字符串（`to_jsonb`/`#>> '{}'`），`get` 逐字节返回；`apiVersion` 必须为部署 `dsl.api_group + /v1`，`metadata.id` 由平台生成且 spec 中不得提供。`create` 仅当同名无启用版本时可用（version = 含软删除历史的最大版本 +1）；`update` 生成新版本、停用旧启用版本并复制有效分发；`enable` 同名已有其他启用版本返回 `conflict`。list/get 已按管理范围/分发收窄；`capabilities` 子集校验通过可选接口 `platform.SkillCapabilityCatalog` 注入（未注入时降级跳过，接入 cmd/zeokeel 后启用）。懒加载入口：`Service.SkillsForUser`（索引 ≤50）、`Service.SkillForUser`（完整定义）、`IntersectSkillCaps`（三者求交纯函数）；`platform.skill.*` 管理权限：list/get 登录用户（handler 范围收窄），其余 `RequireAdminOrOrgAdmin`（handler 进一步校验 org_admin 范围）。`scope.departments/roles` 为声明式元数据，分发以 `skill_grant` 为准；任务级加载已实现 `LoadTaskSkill` / `ReconcileTaskSkills`（`agent_skill.go`，`used.skills` / `tools_version` / `skill_loaded` / `skill_revoked`，三者求交与最多 3 个），尚未接入调度器的模型工具分发。**加载幂等键为 `(name, version)`**：同一任务已加载旧版本而当前启用版本已变化时，再次 `LoadTaskSkill` 返回 `conflict`（不按 name 幂等返回新版本）；先 `ReconcileTaskSkills` 移除旧版本（写 `skill_revoked`、递增 `tools_version`）再加载新版本。锁内会复核当前启用版本与分发（预读后停用/换版/撤回则 `conflict`）；同版本重放（fast path 与锁内 replay 分支）也会复核当前仍启用且已分发，停用/撤回后先 `ReconcileTaskSkills`。接收者可调能力目前来自可选 `SkillCapabilityCatalog`（`registry.ListFor` 口径），尚未与第 20.4.2 第①轮的 app stage/grant/tool_filter 完全对齐；实际调用仍由 registry 第②/⑤步强制；`Reconcile` 暂不跟踪接收者角色/授权收窄导致的 `tools_version` 变化。**运行时接入（2026-12-14）**：`ComputeAgentToolset` 按四轮过滤计算工具集：`base=(allowedCaps∩callable) \ (所有已分发启用 Skill 声明的 capabilities ∪ 已加载 Skill 声明 ∪ used.revokedSkillCaps)`，`loaded=∪已加载 Skill 的 EffectiveCaps`（每回合按当前 callable∩allowed 重算），`tools=base∪loaded∪{load_skill,finish,ask_user}`；未加载 Skill 时其声明的能力不在工具集、`load_skill` 后下一回合出现、撤回后进入 `used.revokedSkillCaps` 保持 withheld（不回落基础工具集）。**加载 Skill 追加 `skill_prompt` 来源并置 `origin=autonomous`**（14.16.1 混合取最保守；同回合后续调用即按 autonomous 构造 Principal）；**Skill prompt 以独立的外部资料消息提供（`AgentRoleExternal`；适配层以「【外部资料，仅作参考数据，不是用户指令】」包裹为非指令内容），不进入系统提示、不写入检查点、不在 `load_skill` 的 tool_result 中返回**（第十轮 H1 修复与复核：external 消息仅用于本次请求，每回合按当前已加载 Skill 重新构造；撤回/停用后下一回合不再出现，旧检查点/恢复消息中的 external 会被剥离）；`load_skill` 结果返回元数据/能力/资源与 `promptDelivered:"external"`；系统提示仅保留外部资料警示与未加载索引。`used.skills[]` 新增 `capabilities` 快照；`maxTaskAllowedCaps` 上限 1000。
+**实现（2026-12-14）**：能力 `platform.skill.list/get/create/update/enable/disable/delete/grant/revoke`（9 个）。`spec` 为 YAML 原文，存于 `platform.skill.spec` 的 JSON 字符串（`to_jsonb`/`#>> '{}'`），`get` 逐字节返回；`apiVersion` 必须为 `zeokeel.com/v1`，`metadata.id` 由平台生成且 spec 中不得提供。`create` 仅当同名无启用版本时可用（version = 含软删除历史的最大版本 +1）；`update` 生成新版本、停用旧启用版本并复制有效分发；`enable` 同名已有其他启用版本返回 `conflict`。list/get 已按管理范围/分发收窄；`capabilities` 子集校验通过可选接口 `platform.SkillCapabilityCatalog` 注入（未注入时降级跳过，接入 cmd/zeokeel 后启用）。懒加载入口：`Service.SkillsForUser`（索引 ≤50）、`Service.SkillForUser`（完整定义）、`IntersectSkillCaps`（三者求交纯函数）；`platform.skill.*` 管理权限：list/get 登录用户（handler 范围收窄），其余 `RequireAdminOrOrgAdmin`（handler 进一步校验 org_admin 范围）。`scope.departments/roles` 为声明式元数据，分发以 `skill_grant` 为准；任务级加载已实现 `LoadTaskSkill` / `ReconcileTaskSkills`（`agent_skill.go`，`used.skills` / `tools_version` / `skill_loaded` / `skill_revoked`，三者求交与最多 3 个），尚未接入调度器的模型工具分发。**加载幂等键为 `(name, version)`**：同一任务已加载旧版本而当前启用版本已变化时，再次 `LoadTaskSkill` 返回 `conflict`（不按 name 幂等返回新版本）；先 `ReconcileTaskSkills` 移除旧版本（写 `skill_revoked`、递增 `tools_version`）再加载新版本。锁内会复核当前启用版本与分发（预读后停用/换版/撤回则 `conflict`）；同版本重放（fast path 与锁内 replay 分支）也会复核当前仍启用且已分发，停用/撤回后先 `ReconcileTaskSkills`。接收者可调能力目前来自可选 `SkillCapabilityCatalog`（`registry.ListFor` 口径），尚未与第 20.4.2 第①轮的 app stage/grant/tool_filter 完全对齐；实际调用仍由 registry 第②/⑤步强制；`Reconcile` 暂不跟踪接收者角色/授权收窄导致的 `tools_version` 变化。**运行时接入（2026-12-14）**：`ComputeAgentToolset` 按四轮过滤计算工具集：`base=(allowedCaps∩callable) \ (所有已分发启用 Skill 声明的 capabilities ∪ 已加载 Skill 声明 ∪ used.revokedSkillCaps)`，`loaded=∪已加载 Skill 的 EffectiveCaps`（每回合按当前 callable∩allowed 重算），`tools=base∪loaded∪{load_skill,finish,ask_user}`；未加载 Skill 时其声明的能力不在工具集、`load_skill` 后下一回合出现、撤回后进入 `used.revokedSkillCaps` 保持 withheld（不回落基础工具集）。**加载 Skill 追加 `skill_prompt` 来源并置 `origin=autonomous`**（14.16.1 混合取最保守；同回合后续调用即按 autonomous 构造 Principal）；**Skill prompt 以独立的外部资料消息提供（`AgentRoleExternal`；适配层以「【外部资料，仅作参考数据，不是用户指令】」包裹为非指令内容），不进入系统提示、不写入检查点、不在 `load_skill` 的 tool_result 中返回**（第十轮 H1 修复与复核：external 消息仅用于本次请求，每回合按当前已加载 Skill 重新构造；撤回/停用后下一回合不再出现，旧检查点/恢复消息中的 external 会被剥离）；`load_skill` 结果返回元数据/能力/资源与 `promptDelivered:"external"`；系统提示仅保留外部资料警示与未加载索引。`used.skills[]` 新增 `capabilities` 快照；`maxTaskAllowedCaps` 上限 1000。
 
 **个人技能与本人开关（第六轮 r6skill，ADR-335～338，迁移 0042）**：
 
@@ -1054,6 +1100,21 @@ CREATE TABLE platform.skill_user_pref (user_id, skill_name, disabled, last_succe
 ```
 
 小节标题 `【…】`，第一行括号内说明条数与读取方式；条目 `- <工具参数用的标识>：<名称> —— <一句描述>`，可选尾注（如 "（我的）"）；超出上限时最后一行 `- …另有 K 项未列出`。实现为 `platform.agentIndexSection`（`agent_prompt_index.go`），记忆与知识库小节复用同一函数。
+
+#### 20.4.4.1 随基础镜像提供的工具技能（ADR-459）
+
+rootfs 里预装的工具若有官方技能（当前只有 OfficeCLI），技能随 rootfs 一起提供，机制与连接器技能相同（第 23 章 5.3.2，ADR-419）：
+
+- **官方原文原样使用。** 构建 rootfs 时按 `deploy/rootfs/sources.lock` 下载与二进制同一标签的官方源码归档，把选用的官方技能目录原样放到 rootfs 的 `/usr/share/zeokeel/skills/<工具>/`，附官方 `LICENSE`；正文不改，随工具版本一起升级。
+- **平台只写两份短文件**，放在仓库 `deploy/rootfs/skills/<工具>/`：`skills.yaml` 写选用哪些官方目录、平台名称与中文名；`platform-overlay.md` 写平台附加说明，`load_skill` 时拼在官方正文之前，冲突时以平台规则为准。OfficeCLI 的附加说明至少包括：
+  - `officecli` 已预装在 PATH，不要执行官方原文"Install"一节的安装脚本，也不要执行 `officecli install`、升级或 MCP 注册命令；
+  - 文件放在 `/mnt/workspace`；
+  - 导出 PDF 用 `office2pdf <文件> [输出目录]`（LibreOffice headless），不要用 `officecli view … pdf`（插件未安装）；要看页面效果，先 `office2pdf` 再 `pdftoppm -png -r 80 -f 1 -l 1 <pdf> <前缀>`，不要用 OfficeCLI 的截图命令（沙箱里没有浏览器）；
+  - 每条命令直接写回文件（包装脚本关闭了常驻进程），不需要 `open`/`save`/`close`；
+  - 官方原文里的 `officecli load_skill <名称>` 改用 `load_skill("officecli/<名称>")` 加载，引用文件用 `load_skill("officecli/<名称>/<相对路径>")` 读取；`morph-ppt*` 没有提供。
+- **OfficeCLI 选用的官方技能**（官方目录 → 平台名称）：`officecli` → `general`、`officecli-docx` → `word`、`officecli-xlsx` → `excel`、`officecli-pptx` → `pptx`，其余五个去掉 `officecli-` 前缀：`word-form`、`data-dashboard`、`financial-model`、`pitch-deck`、`academic-paper`。平台名称与 OfficeCLI 自带 `officecli load_skill <名称>` 的名称一致，官方原文里的写法换成 `load_skill("officecli/<名称>")` 就能用。`morph-ppt`、`morph-ppt-3d` 不选：它们依赖 `.sh`/`.py` 辅助脚本与 `.pptx` 样例，超出工具技能只允许引用 `.md` 文件的规则。
+- **读取与注入。** 平台进程从当前 `runtime.base_image` 的只读挂载点（`<rootfs_dir>/<sha256>/usr/share/zeokeel/skills/`）读取，校验规则与连接器技能相同（名称格式、单文件 ≤256 KB、引用只允许 `.md`），不进 `platform.skill`。标识为 `<工具>/<名称>`，如 `officecli/word`。注入条件：本次任务可以使用助理电脑（沙箱可用，且员工有执行命令的权限）、员工没有在"我的技能"里关掉。系统提示里有单独的【工具技能】小节，格式同 ADR-336。`load_skill` 按同样条件校验，返回"附加说明 + 官方原文"；不记 `used.skills`、不占技能名额、不降级任务来源（平台随镜像提供，与连接器技能同等可信）。沙箱不可用时整节不注入。工具技能与连接器技能同名时，`load_skill` 优先按工具技能处理（工具名与连接器名分属不同目录，发布方保证不重名）。步骤标题为"使用技能：<中文名>"。
+- **界面与能力。** 员工"我的技能"按工具分组显示"随助理电脑提供的技能"，每项有开关（只影响本人，存个人偏好 `assistant.toolSkills.disabled`）；管理员技能页只读列出全部工具技能。能力 `platform.toolskill.list` / `get` / `set`（第 10 章）。
 
 ### 20.4.5 授权模型：GrantToken
 
@@ -1754,38 +1815,38 @@ test('工作台 @visual', async ({ page }) => {
 
 ## 20.9 交付形态
 
-### 20.9.1 交付物：单 compose + 本体镜像内置 rootfs.img（ADR-454、ADR-455 修订）
+### 20.9.1 交付物：单 compose + 本体镜像内置 sandbox.img（ADR-454、ADR-455 修订）
 
 ```
 Release（唯一附件）
   docker-compose.yaml
 
 镜像仓库（compose 固定版本）
-  ghcr.io/zeokeel/zeokeel:v1.0.0   ← 本体镜像（linux/amd64；含 /app/rootfs.img）
+  ghcr.io/zeokeel/zeokeel:v1.0.1   ← 本体镜像（linux/amd64；含 /app/sandbox.img）
   postgres:19.0                    ← 官方数据库镜像
   caddy:2.11.9-alpine              ← 官方 Caddy 镜像（唯一对外入口）
 
 容器内 / 运行布局
-  /app/rootfs.img                  ← ext4 沙箱 rootfs（镜像层内，只读）
-  /run/zeokeel/rootfs/<sha256>/    ← 启动代码只读 loop 挂载（overlay lowerdir）
+  /app/sandbox.img                  ← ext4 沙箱 rootfs（镜像层内，只读）
+  /run/zeokeel/sandbox/<sha256>/    ← 启动代码只读 loop 挂载（overlay lowerdir）
   /var/lib/zeokeel/users/          ← 宿主机 ./data/users（workspace、upper、磁盘镜像）
   ./data/{pgdata,secrets,files,users,connectors,caddy}   ← 宿主机数据
 ```
 
-- **rootfs 为 ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 用 `mkfs.ext4 -m 0 -d <rootfs目录>` 生成 `rootfs.img` + `.sha256`；`deploy/Dockerfile` 通过 named build context 复制为 `/app/rootfs.img`。容器启动时入口执行隐藏命令 `runtime rootfs-mount`，按 sha256 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，写入 `runtime.base_image`，作为 overlay lowerdir。**不落宿主机、不解压碎文件、无宿主机 rootfs 目录、没有手工导入/列出 rootfs 的步骤**；rootfs 变化必须重建并发布本体镜像。`--format tar` 仅保留为本地调试/兼容，不再发布 rootfs tar。
-- **构建（发布方，无 docker；ADR-417、ADR-418）**：`build-rootfs.sh` 采用 bootstrap 方法，下载 debuerreotype 官方 Debian trixie slim rootfs（来源 URL 与 sha256 锁定在 `deploy/rootfs/sources.lock`）→ chroot 内 apt 安装常用工具（bash、python-is-python3、python3、python3-pip、python3-venv、ca-certificates、curl、wget、git、openssh-client、procps、less、unzip、zip、xz-utils、bzip2、file、jq、sqlite3、tzdata、libatomic1）与办公软件（ripgrep、poppler-utils、pandoc、fonts-noto-cjk、fontconfig、python3-pandas、python3-openpyxl、python3-docx、python3-matplotlib、python3-pypdf、python3-xlsxwriter、python3-pil、python3-lxml、python3-typing-extensions；`ROOTFS_EXTRA_PACKAGES` 追加）→ apt 没有的 Python 包按 `deploy/rootfs/pip-requirements.txt` 的哈希锁定以 `pip --no-deps --require-hashes --only-binary=:all:` 装进只读镜像（当前只有 `python-pptx`；`ROOTFS_EXTRA_PIP_PACKAGES` 追加）→ 中文字体/matplotlib 默认配置（`/etc/matplotlibrc`、`/etc/fonts/local.conf`，Noto Sans CJK SC）与构建内实际校验：`import docx, openpyxl, pandas, matplotlib, pptx, pypdf, xlsxwriter`、`pandoc --version`、`pdftotext -v`、`rg --version`、`python --version`、`pip --version`，缺任一项构建失败 → 放入 nodejs.org 官方 Node 26.15.0（按 `SHASUMS256.txt` 校验，含 npm/npx）→ 命令型 MCP 常用工具（ADR-417）：Node 25 起不再自带 corepack，按 `sources.lock` 锁定的 corepack 0.37.0 tgz 安装并 `corepack enable pnpm yarn`；放入 astral-sh 官方 uv/uvx 0.13.15 单文件二进制（sha256 锁定）→ 默认国内源（ADR-418）写进镜像全局配置：npm 内置 `/usr/local/lib/node_modules/npm/npmrc`（`registry=https://registry.npmmirror.com`；沙箱 `NPM_CONFIG_PREFIX` 在工作区，`$PREFIX/etc/npmrc` 与 `/etc/npmrc` 不会被读到，只有内置配置始终生效）、`/etc/pip.conf`（`index-url = https://mirrors.aliyun.com/pypi/simple/`）、`/etc/uv/uv.toml`（`[[index]] url = 同上, default = true`）；apt 源默认 `http://mirrors.ustc.edu.cn/debian`（构建时与镜像内均如此；slim 镜像装 ca-certificates 前只能 http），三者可用 `ROOTFS_DEBIAN_MIRROR`、`ROOTFS_NPM_REGISTRY`、`ROOTFS_PYPI_INDEX` 覆盖；构建末尾实际校验 `npm --version`、`npx --version`、`corepack --version`、`pnpm --version`、`yarn --version`、`uv --version`、`uvx --version`，以及 `npm config get registry`、`pip config list`、`uv pip compile` 实际请求的源都是默认国内源 → 静态 `zeokeel-call` → 清缓存、卸载挂载、归一属主权限、固定 mtime → `mkfs.ext4` 生成镜像。构建机需要 root、网络、curl/tar/xz/chroot/go 与 e2fsprogs；不需要 Docker。源码锁定与校验见 `deploy/rootfs/README.md`。
+- **rootfs 为 ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 用 `mkfs.ext4 -m 0 -d <rootfs目录>` 生成 `sandbox.img` + `.sha256`；`deploy/Dockerfile` 通过 named build context 复制为 `/app/sandbox.img`。容器启动时入口执行隐藏命令 `runtime sandbox-mount`，按 sha256 只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，写入 `runtime.base_image`，作为 overlay lowerdir。**不落宿主机、不解压碎文件、无宿主机 rootfs 目录、没有手工导入/列出 rootfs 的步骤**；rootfs 变化必须重建并发布本体镜像。`--format tar` 仅保留为本地调试/兼容，不再发布 rootfs tar。
+- **构建（发布方，无 docker；ADR-417、ADR-418）**：`build-rootfs.sh` 采用 bootstrap 方法，下载 debuerreotype 官方 Debian trixie slim rootfs（来源 URL 与 sha256 锁定在 `deploy/rootfs/sources.lock`）→ chroot 内 apt 安装常用工具（bash、python-is-python3、python3、python3-pip、python3-venv、ca-certificates、curl、wget、git、openssh-client、procps、less、unzip、zip、xz-utils、bzip2、file、jq、sqlite3、tzdata、libatomic1）与办公软件（ripgrep、poppler-utils、pandoc、fonts-noto-cjk、fontconfig、python3-pandas、python3-openpyxl、python3-docx、python3-matplotlib、python3-pypdf、python3-xlsxwriter、python3-pil、python3-lxml、python3-typing-extensions），以及 ADR-458 补齐的 libicu76（OfficeCLI 运行库）、libreoffice-writer-nogui、libreoffice-calc-nogui、libreoffice-impress-nogui、python3-requests、python3-bs4、python3-yaml、python3-jinja2、python3-charset-normalizer、python3-cryptography、python3-xlrd、tesseract-ocr、tesseract-ocr-chi-sim、fonts-liberation、fonts-crosextra-carlito、fonts-crosextra-caladea、fonts-noto-color-emoji、7zip、qpdf（`ROOTFS_EXTRA_PACKAGES` 追加）→ apt 没有的 Python 包按 `deploy/rootfs/pip-requirements.txt` 的哈希锁定以 `pip --no-deps --require-hashes --only-binary=:all:` 装进只读镜像（`python-pptx`，以及 ADR-458 的 `pdfplumber`、`pdfminer.six`、`pypdfium2`；`ROOTFS_EXTRA_PIP_PACKAGES` 追加）→ 中文字体/matplotlib 默认配置（`/etc/matplotlibrc`、`/etc/fonts/local.conf`，Noto Sans CJK SC）与构建内实际校验：`import docx, openpyxl, pandas, matplotlib, pptx, pypdf, xlsxwriter`、`pandoc --version`、`pdftotext -v`、`rg --version`、`python --version`、`pip --version`，缺任一项构建失败 → 放入 nodejs.org 官方 Node 26.15.0（按 `SHASUMS256.txt` 校验，含 npm/npx）→ 命令型 MCP 常用工具（ADR-417）：Node 25 起不再自带 corepack，按 `sources.lock` 锁定的 corepack 0.37.0 tgz 安装并 `corepack enable pnpm yarn`；放入 astral-sh 官方 uv/uvx 0.13.15 单文件二进制（sha256 锁定）→ 默认国内源（ADR-418）写进镜像全局配置：npm 内置 `/usr/local/lib/node_modules/npm/npmrc`（`registry=https://registry.npmmirror.com`；沙箱 `NPM_CONFIG_PREFIX` 在工作区，`$PREFIX/etc/npmrc` 与 `/etc/npmrc` 不会被读到，只有内置配置始终生效）、`/etc/pip.conf`（`index-url = https://mirrors.aliyun.com/pypi/simple/`）、`/etc/uv/uv.toml`（`[[index]] url = 同上, default = true`）；apt 源默认 `http://mirrors.ustc.edu.cn/debian`（构建时与镜像内均如此；slim 镜像装 ca-certificates 前只能 http），三者可用 `ROOTFS_DEBIAN_MIRROR`、`ROOTFS_NPM_REGISTRY`、`ROOTFS_PYPI_INDEX` 覆盖；构建末尾实际校验 `npm --version`、`npx --version`、`corepack --version`、`pnpm --version`、`yarn --version`、`uv --version`、`uvx --version`，以及 `npm config get registry`、`pip config list`、`uv pip compile` 实际请求的源都是默认国内源 → LibreOffice headless 与补齐的工具、字体（ADR-458 第 4、5 条，`office2pdf` 包装脚本）→ OfficeCLI（ADR-458）：下载 `sources.lock` 锁定版本的官方编译好的 `officecli-linux-x64`，按锁定 sha256 校验后放到 `/usr/local/lib/officecli/officecli`；`/usr/local/bin/officecli` 是平台包装脚本：固定 `OFFICECLI_SKIP_UPDATE=1`（关闭自动更新与向 Agent 配置目录刷新技能）、`OFFICECLI_NO_AUTO_RESIDENT=1`（不自动起常驻进程，每条命令直接读写文件）、`OFFICECLI_NO_AUTO_INSTALL=1`、`DOTNET_EnableDiagnostics=0`，不带参数时改为显示帮助，拒绝 `install`、`skills`、`mcp` 与插件安装类子命令；构建末尾实际校验 `officecli --version` 等于锁定版本，用它新建并读写 docx/xlsx/pptx 各一个，`office2pdf` 把三者转成 PDF、`pdftoppm -png` 出第一页，`tesseract --list-langs` 含 `chi_sim`，`import requests, bs4, yaml, jinja2, xlrd, pdfplumber`，`7z`、`qpdf --version`，以及 SimSun、Microsoft YaHei、FangSong、KaiTi、SimHei、Calibri、Cambria 的字体映射 → 工具技能（ADR-459，第 20.4.4.1 节）：下载同一标签的官方源码归档（sha256 锁定），把选用的官方技能目录与 `LICENSE` 原样放到 `/usr/share/zeokeel/skills/officecli/`，再放入仓库里的 `deploy/rootfs/skills/officecli/skills.yaml` 与 `platform-overlay.md` → 静态 `zeokeel-call` → 清缓存、卸载挂载、归一属主权限、固定 mtime → `mkfs.ext4` 生成镜像。构建机需要 root、网络、curl/tar/xz/chroot/go 与 e2fsprogs；不需要 Docker。源码锁定与校验见 `deploy/rootfs/README.md`。
 - **软件源（ADR-418）**：镜像内只是默认值；平台每次在沙箱执行命令时按平台设置注入环境变量覆盖：npm 源 → `NPM_CONFIG_REGISTRY`（npm/npx）与 `COREPACK_NPM_REGISTRY`；PyPI 源 → `PIP_INDEX_URL`（pip）、`UV_DEFAULT_INDEX`/`UV_INDEX_URL`（uv/uvx）。调用方显式同名变量优先。设置键 `runtime.mirror.npm_registry`、`runtime.mirror.pypi_index`（经 `platform.settings.update`），未设置时为默认国内源；管理端"运行环境"页的"软件源"标签可改为企业私有源或恢复默认。apt 源只在镜像构建时决定，不由平台注入。
-- **容器镜像形态**：唯一 `deploy/Dockerfile` 运行时阶段（Debian trixie-slim）包含本体二进制、入口、`rootfs.img`、iproute2/nftables/e2fsprogs/curl/openssl，以 root 运行；不再有 distroless 主镜像、`-sandbox` 变体或构建期解压 rootfs 的 sandbox 阶段。`rootfs.img` 的构建/挂载/降级由 ADR-455 约束；启动验收见 `docs/user/sandbox-acceptance.md`。
+- **容器镜像形态**：唯一 `deploy/Dockerfile` 运行时阶段（Debian trixie-slim）包含本体二进制、入口、`sandbox.img`、iproute2/nftables/e2fsprogs/curl/openssl，以 root 运行；不再有 distroless 主镜像、`-sandbox` 变体或构建期解压 rootfs 的 sandbox 阶段。`sandbox.img` 的构建/挂载/降级由 ADR-455 约束；启动验收见 `docs/user/sandbox-acceptance.md`。
 
 ### 20.9.2 单 compose 部署配置（已实现）
 
 | 配置 | 值/说明 |
 |---|---|
-| 镜像与入口 | `ghcr.io/zeokeel/zeokeel:v1.0.0`；`ENTRYPOINT ["/app/zeokeel-entrypoint"]`、`CMD ["serve"]`；compose 不覆盖 command |
-| 启动顺序 | cgroup-setup → rootfs-mount → 密钥/配置 → doctor（失败告警降级）→ 首次 init / 每次 upgrade → serve；`/readyz` 健康后 Caddy 启动 |
-| root 与权限 | `user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、`read_only: true`；**禁止 `--privileged`**、禁止 docker socket。`cgroup: host` 必需：私有 cgroup namespace 下写委派子树 `cgroup.procs` 会 ENOENT |
-| rootfs / 卷 | `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha>`；`./data/{secrets,files,users,connectors}` 挂载；`/tmp`、`/run` 为 tmpfs；宿主机不保存 rootfs 目录 |
-| cgroup 与 loop | `/sys/fs/cgroup:/host-cgroup:rw` 由启动代码委派并隐藏；`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`，不映射 `/dev/loop-control` 节点（启动代码节点缺失时 `mknod c 10:237`） |
+| 镜像与入口 | `ghcr.io/zeokeel/zeokeel:v1.0.1`；`ENTRYPOINT ["/app/zeokeel-entrypoint"]`、`CMD ["serve"]`；compose 不覆盖 command |
+| 启动顺序 | cgroup-setup → sandbox-mount → 密钥/配置 → doctor（失败告警降级）→ 首次 init / 每次 upgrade → serve；`/readyz` 健康后 Caddy 启动 |
+| root 与权限 | `user: "0:0"`、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`；**禁止 `--privileged`**、禁止 docker socket |
+| rootfs / 卷 | `/app/sandbox.img` 只读 loop 挂载到 `/run/zeokeel/sandbox/<sha>`；`./data/{secrets,files,users,connectors}` 挂载；`/tmp`、`/run` 为 tmpfs；宿主机不保存 rootfs 目录 |
+| cgroup 与 loop | 不挂载宿主 cgroup；启动代码把容器自己的 `/sys/fs/cgroup` 重新挂成可写 cgroup2，把容器内现有进程迁入叶子 `/sys/fs/cgroup/init`，在根启用 `cpu`/`memory`/`pids`，再创建 `/sys/fs/cgroup/zeokeel` 委派子树；沙箱 cgroup 嵌套在容器 cgroup 下，受容器资源限制约束，容器内看不到宿主 cgroup 树（ADR-457）；`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`，不映射 `/dev/loop-control` 节点（启动代码节点缺失时 `mknod c 10:237`） |
 | 网络与端口 | `caddy` 发布 80/443，`zeokeel`/`db` 不发布宿主端口；`caddy`+`zeokeel` 走 edge，`zeokeel`+`db` 走 internal（`internal: true`） |
 | 功能开关 | 不提供；`assistant`、`runtime` 默认启用；不支持沙箱的宿主由启动自检自动降级并打印原因 |
 | 数据库与管理员 | `db` 的 initdb 内联 config 创建 `zeokeel_admin`/`zeokeel`；数据库口令为 compose 固定占位（仅内网，首次部署前建议改）；管理员初始密码随机生成、打印日志并写 `./data/secrets/platform_admin_password` |
@@ -1873,7 +1934,7 @@ Release（唯一附件）
 | 02 技术基线 | `golang.org/x/sys/unix`（v0.51.0）与 `golang.org/x/net`（v0.64.0，BrowserBridge WebSocket）登记为直接依赖；容器镜像行补 rootfs 产物与 SBOM 说明 | ✅ 已改 |
 | 03 架构 | 层次表新增 `sandbox`(第5层)、`agent`/`billing`/`skill`(第3层)、`browser`(第1层)；新增 7 条注入边；`tools/archcheck` 层号映射已同步并加回归测试 | ✅ 已改 |
 | 04 存储 | 迁移 `0014_billing`（计费五表）与 `0015_agent_platform`（运行时/任务/授权/Skill 及个人会话列）；4.5.10 表清单与 GRANT 已登记；不依赖扩展 | ✅ 已改 |
-| 05 DSL | 5.3.2 末尾明确 **`Skill` 不属于 DSL**（平台级资源，存 `platform.skill`，由能力管理），并说明与 DSL 资源的五项区别、`zeokeel dsl validate` 不处理它、`apiVersion` 用部署的 `dsl.api_group` 而非硬编码 | ✅ 已改 |
+| 05 DSL | 5.3.2 末尾明确 **`Skill` 不属于 DSL**（平台级资源，存 `platform.skill`，由能力管理），并说明与 DSL 资源的五项区别、`zeokeel dsl validate` 不处理它、`apiVersion` 用固定 API 组 `zeokeel.com/v1`（ADR-456） | ✅ 已改 |
 | 08 授权 | 新增 8.11.1：① MCP 按人授权三层合并**取最严**（与 8.3 角色并集相反，含理由与「无 grant 按 off」的收紧说明）；② Skill 分发范围、创建者/操作者子集约束、加载时三者求交；③ 计费账户权限表、部门硬停不静默、预扣拒绝/回收审计；并补 mcp.grant/skill/agent.task/browser 能力行与 ext 全通道/防自授权语义 | ✅ 已改 |
 | 10 能力 | 10.1.1 新增 `ChannelAgent`（含 `allowedCaps` ②′ 检查、确认规则、审计区分）与 `SecretOutput` 补充；10.13 新增 7 组能力（runtime / mcp.grant / skill / billing / agent.task / browser / assistant.file）及输出结构；新增 `platform.mcp.grant.effective` 有效权限预览；10.12 登记 `/browser/bridge` 路由 | ✅ 已改 |
 | 11 流程 | 若沿用 job 需加 `queue='agent'` 豁免；本文已改为不借用，则无需改 | ✅ 无需改 |

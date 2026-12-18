@@ -18,13 +18,13 @@ import (
 )
 
 // bv2DSL：加密字段、附件字段、自引用与跨对象引用，用于验证 v2 导出包往返。
-const bv2DSL = `apiVersion: paas.example.com/v1alpha1
+const bv2DSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: bvs, title: 往返来源}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -43,7 +43,7 @@ spec:
         x-zeokeel-type: file
         x-zeokeel-file: {accept: [text/plain]}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: visit, title: 拜访}
 spec:

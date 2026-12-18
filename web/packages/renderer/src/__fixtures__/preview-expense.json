@@ -19,7 +19,7 @@
           "titles": { "en-US": "Expense" },
           "description": "员工在线提交报销单与费用明细，明细金额自动汇总；部门经理审批，5000 元以上再经 CFO 审批；批准后通知财务付款，付款后通知申请人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Approval",
@@ -51,7 +51,7 @@
           "title": "报销审批",
           "description": "部门经理审批；应付金额超过 5000 元时再由财务总监（CFO）审批。48 小时未处理提醒审批人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -85,7 +85,7 @@
           "name": "expense_category_default",
           "title": "费用类别表单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -151,7 +151,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTHSFM69W", "name": "expense_claim_default", "title": "报销单表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -185,7 +185,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTM5MN05P", "name": "expense_line_default", "title": "费用明细表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -210,7 +210,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2GBFCHG0J0FTQ53R73F", "name": "payment_default", "title": "付款记录表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Navigation",
@@ -242,7 +242,7 @@
           ]
         },
         "metadata": { "id": "nav_01M9HRX2GBFCHG0J0FV4Y8TV99", "name": "main", "title": "主菜单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -328,7 +328,7 @@
           "titles": { "en-US": "Expense Category" },
           "description": "报销的费用科目（差旅、交通、招待等），可设置单笔限额；明细按类别汇总"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -549,7 +549,7 @@
           "titles": { "en-US": "Expense Claim" },
           "description": "一次报销申请。明细金额汇总为报销总额，扣除借款冲抵后为应付金额；状态：草稿 → 已提交 → 审批中 → 已批准 → 已付款，审批驳回为已驳回，可修改后重新提交"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -655,7 +655,7 @@
           "titles": { "en-US": "Expense Line" },
           "description": "报销单中的一条费用：类别、发生日期、金额与发票；金额汇总到报销单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -759,7 +759,7 @@
           "titles": { "en-US": "Payment" },
           "description": "财务对报销单的一笔付款；金额汇总为报销单的已付金额"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -778,7 +778,7 @@
           "titles": { "en-US": "CFO" },
           "description": "财务总监（CFO）：只读查看全部报销与付款，审批 5000 元以上的报销"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -805,7 +805,7 @@
           "titles": { "en-US": "Department Manager" },
           "description": "部门经理：查看本部门与下属的报销（审批在审批中心进行），看不到收款账号"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -840,7 +840,7 @@
           "titles": { "en-US": "Employee" },
           "description": "全体员工：填写并查看自己的报销单与费用明细；报销单在草稿或已驳回时可以修改；看不到付款流水号"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -875,7 +875,7 @@
           "titles": { "en-US": "Finance" },
           "description": "财务：查看全部报销单，维护费用类别，登记付款并确认付款，导出数据"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -889,7 +889,7 @@
           "object": "expense_category"
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTSRQ91YB", "name": "expense_category_table", "title": "费用类别" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -901,7 +901,7 @@
           "actions": ["submit", "pay"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTT359ZCN", "name": "expense_claim_board", "title": "报销看板" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -938,7 +938,7 @@
           "actions": ["submit", "pay"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTW41SR5C", "name": "expense_claim_detail", "title": "报销单详情" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -954,7 +954,7 @@
           "actions": ["submit"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTWDRBEBY", "name": "expense_claim_mine", "title": "我的报销" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -969,7 +969,7 @@
           "actions": ["submit", "pay"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FTWJVFV5X", "name": "expense_claim_table", "title": "全部报销单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -982,7 +982,7 @@
           "actions": ["pay"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV05R3XYB", "name": "expense_claim_to_pay", "title": "待付款" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1011,7 +1011,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV0D4313K", "name": "expense_line_stats", "title": "费用结构" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1034,7 +1034,7 @@
           "object": "expense_line"
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV0TFVH1Z", "name": "expense_line_table", "title": "费用明细" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1091,7 +1091,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV1QSWT20", "name": "expense_stats", "title": "费用统计" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1106,7 +1106,7 @@
           "actions": ["void"]
         },
         "metadata": { "id": "viw_01M9HRX2GBFCHG0J0FV3WNVASR", "name": "payment_table", "title": "付款记录" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1139,7 +1139,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "pay" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "expense/expense_claim"
                 }
               }
@@ -1152,7 +1152,7 @@
           "title": "付款通知",
           "description": "财务确认付款后通知申请人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1233,7 +1233,7 @@
           "evaluate": { "language": "cel" },
           "schedule": {
             "on": {
-              "one": { "with": { "type": "com.example.paas.approval.completed", "subject": "expense/claim_approval" } }
+              "one": { "with": { "type": "com.zeokeel.approval.completed", "subject": "expense/claim_approval" } }
             }
           }
         },
@@ -1243,7 +1243,7 @@
           "title": "审批结果处理",
           "description": "审批通过时通知财务待付款与申请人；驳回或撤回时把报销单置为已驳回并通知申请人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1287,7 +1287,7 @@
           "title": "待付款提醒",
           "description": "每个工作日上午 10 点，提醒财务处理已批准、尚未付款的报销单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1320,7 +1320,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "submit" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "expense/expense_claim"
                 }
               }
@@ -1333,7 +1333,7 @@
           "title": "提交后发起审批",
           "description": "报销单提交后自动进入审批中并发起报销审批（部门经理，超过 5000 元再经 CFO）"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       }
     ]
   },

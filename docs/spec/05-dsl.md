@@ -4,7 +4,7 @@
 
 一个应用的 DSL 同时决定三件事：**业务规则**、**界面生成**、**数据存到哪里**。为了让 DSL 能跟着标准一起升级，DSL 不自创格式，而是按层采用公开标准；没有标准的部分，用带命名空间的扩展补充。
 
-| 层 | 采用的标准 | 版本（`<api-group>/v1` 固定） | 用途 |
+| 层 | 采用的标准 | 版本（`zeokeel.com/v1` 固定） | 用途 |
 |---|---|---|---|
 | 资源封装与版本 | Kubernetes 资源模型约定（KRM：`apiVersion` / `kind` / `metadata` / `spec`）及其多版本转换模式 | 约定文档，无版本号 | 每个 DSL 文件的外层结构；DSL 自身的版本升级 |
 | 数据模型与字段校验 | JSON Schema | 2020-12 | 对象的字段、类型、约束。同一份 Schema 直接用于 MCP 工具的 inputSchema、前端表单、前后端校验 |
@@ -16,9 +16,9 @@
 | 对外接口描述（生成，不手写） | OpenAPI | 3.2.1 | 由能力注册表自动生成 `/api/openapi.json` |
 | 对话内界面（P2） | MCP Apps 扩展 `io.modelcontextprotocol/ui` | 2026-01-26 | |
 
-**没有公开标准、需要平台自定义的部分：** 列表、看板、日历、仪表盘等视图；导航；审批（人工任务）；角色与数据权限；对象到 PG 表的存储映射。这些都定义为 `<api-group>/v1` 下的独立 `kind`，字段命名风格与 KRM 一致。`<api-group>` 是部署时确定的 API 组名（5.2.4）。
+**没有公开标准、需要平台自定义的部分：** 列表、看板、日历、仪表盘等视图；导航；审批（人工任务）；角色与数据权限；对象到 PG 表的存储映射。这些都定义为 `zeokeel.com/v1` 下的独立 `kind`，字段命名风格与 KRM 一致。`zeokeel.com` 是固定的 API 组名（5.2.4）。
 
-**扩展的命名规则：** 嵌入在标准文档中的所有平台扩展，一律使用 `x-zeokeel-` 前缀（JSON Schema、JSON Forms 中），或放在 `metadata.annotations` 的 `<api-group>/` 前缀下。这样不会与标准未来新增的关键字冲突。`x-zeokeel-` 是产品名前缀而不是域名，不随 API 组名变化。
+**扩展的命名规则：** 嵌入在标准文档中的所有平台扩展，一律使用 `x-zeokeel-` 前缀（JSON Schema、JSON Forms 中），或放在 `metadata.annotations` 的 `zeokeel.com/` 前缀下。这样不会与标准未来新增的关键字冲突。`x-zeokeel-` 是产品名前缀而不是域名，不随 API 组名变化。
 
 **与标准的偏离（明确声明）：**
 
@@ -40,53 +40,51 @@
 
 ### 5.2.1 两层版本号
 
-1. **DSL 版本**：`apiVersion: <api-group>/v1`（组名见 5.2.4）。它固定了 5.1 表中每个标准的版本。
+1. **DSL 版本**：`apiVersion: zeokeel.com/v1`（组名见 5.2.4）。它固定了 5.1 表中每个标准的版本。
 2. **内嵌标准自己的版本**：每份内嵌文档同时带上自己的版本标记，例如 JSON Schema 的 `$schema`、工作流的 `document.dsl: '1.1.0'`。
 
 ### 5.2.2 升级规则（参照 Kubernetes CRD 多版本）
 
-- 任何内嵌标准升级到不兼容的新版本时，平台发布新的 DSL 版本（例如 `<api-group>/v2`）。
+- 任何内嵌标准升级到不兼容的新版本时，平台发布新的 DSL 版本（例如 `zeokeel.com/v2`）。
 - 平台同时支持最近两个 DSL 版本。其中一个是**存储版本**：数据库中只保存存储版本。
 - 加载旧版本文档时，通过**中心辐射式转换**（以存储版本为中心，每个版本只实现与存储版本之间的双向转换）自动转换成存储版本。
 - 平台升级时，`zeokeel upgrade` 会把所有应用的 DSL 转换到新的存储版本，并作为一个普通的 DSL 版本发布（不涉及 DDL 时不需要迁移；应用 schema 的操作经 `zeokeel_migrator` 再 `SET ROLE` 到各应用的 owner 执行，第 15.4 节）。
 - `zeokeel dsl convert --to v2` 可以离线转换 DSL 文件（只改版本，组名保持输入文件中的组名）。
-- 内嵌标准发布兼容的小版本（例如 Open Workflow 1.0.x → 1.1.0）时，平台在当前 DSL 版本内直接支持，文档中的 `document.dsl` 可以是任一支持的版本（`<api-group>/v1`：`1.0.0`、`1.0.1`、`1.1.0`）。
+- 内嵌标准发布兼容的小版本（例如 Open Workflow 1.0.x → 1.1.0）时，平台在当前 DSL 版本内直接支持，文档中的 `document.dsl` 可以是任一支持的版本（`zeokeel.com/v1`：`1.0.0`、`1.0.1`、`1.1.0`）。
 
 ### 5.2.3 版本状态
 
 | apiVersion | 状态 |
 |---|---|
-| `<api-group>/v1alpha1` | M1–M2 开发期间使用，不承诺兼容 |
-| `<api-group>/v1` | M3 起的存储版本，承诺兼容 |
+| `zeokeel.com/v1alpha1` | M1–M2 开发期间使用，不承诺兼容 |
+| `zeokeel.com/v1` | M3 起的存储版本，承诺兼容 |
 
 ### 5.2.4 API 组名
 
-DSL 的 API 组名不在规范中写死，而是在部署时确定。本规范规则中写作 `<api-group>`（DNS 反转形式写作 `<反转组名>`），示例统一使用 `paas.example.com`（反转为 `com.example.paas`）。
+DSL 的 API 组名**固定**为品牌的 `apiGroup`（`brands/<brand>/brand.json`，ADR-456）；官方品牌为 `zeokeel.com`，DNS 反转形式为 `com.zeokeel`。本规范规则与示例直接写作 `zeokeel.com` / `com.zeokeel`；OEM 品牌改 `apiGroup` 后由 `brand-apply` 同步全仓静态文本（`brands/README.md`）。
 
-- **确定方式：** `zeokeel init` 的必填参数 `--api-group <域名>`（第 15.2、15.3.2 节），应当使用企业实际控制的域名，例如 `paas.example.com`。校验为合法 DNS 名：只含小写字母、数字、`-`、`.`，至少含一个 `.`，总长 ≤ 63 字符；不符时 `init` 拒绝执行。写入 `platform.setting` 的 `dsl.api_group`。
-- **不可修改：** 初始化后**禁止**修改 `dsl.api_group`（修改会使全部已保存 DSL、事件类型、注解失效）；`platform.settings.update` 拒绝修改该键。
+- **确定方式：** 不由部署方选择，没有 `--api-group` 参数，也没有 compose 环境变量。后端从 `internal/brand`（`brand.APIGroup`、`brand.APIGroupReversed`）读取；`zeokeel init` 把它写入 `platform.setting` 的 `dsl.api_group`（第 15.3.2 节），运行时各组件从该设置读取。品牌生成器校验 `apiGroup` 为合法 DNS 名：只含小写字母、数字、`-`、`.`，至少含一个 `.`，总长 ≤ 63 字符；不符时 CMake 配置失败。
+- **不可修改：** `dsl.api_group` 为只读设置，`platform.settings.update` 拒绝修改该键。启动（第 3.5 节）与 `zeokeel doctor` 检查它等于当前二进制的 `brand.APIGroup`，不一致时拒绝启动（换了品牌的二进制不能接管其他品牌初始化的库）。
 - **派生的标识：**
 
-| 标识 | 形式 | 示例（组名 `paas.example.com`） |
+| 标识 | 形式 | 值 |
 |---|---|---|
-| DSL `apiVersion` | `<api-group>/v1alpha1`、`<api-group>/v1` | `paas.example.com/v1` |
-| `metadata.annotations` 的平台前缀 | `<api-group>/` | `paas.example.com/run-as`、`paas.example.com/external` |
-| CloudEvents `type` 前缀（5.7.2） | `<反转组名>.` | `com.example.paas.record.created` |
-| 能力结果 `_meta` 键前缀（第 10.3 节） | `<反转组名>/` | `com.example.paas/snapshot` |
+| DSL `apiVersion` | `zeokeel.com/v1alpha1`、`zeokeel.com/v1` | `zeokeel.com/v1` |
+| `metadata.annotations` 的平台前缀 | `zeokeel.com/` | `zeokeel.com/run-as`、`zeokeel.com/external` |
+| CloudEvents `type` 前缀（5.7.2） | `com.zeokeel.` | `com.zeokeel.record.created` |
+| 能力结果 `_meta` 键前缀（第 10.3 节） | `com.zeokeel/` | `com.zeokeel/snapshot` |
 
-  `<反转组名>` 是组名按 `.` 分段后逆序拼接（`paas.example.com` → `com.example.paas`）。
-- **不随组名变化的产品名标识：** 二进制 `zeokeel`、PG 角色前缀 `zeokeel_`、schema 名、`zeokeel_*` NOTIFY 通道、`x-zeokeel-*` 扩展关键字（JSON Schema 扩展关键字不是域名）、默认目录函数名 `call: zeokeel:1.0.0@default`、事件 `source` 的 `zeokeel://` 方案。
-- **可移植性：** 组名只是部署标签，不影响语义。导出的 DSL 使用本部署的组名。`zeokeel app import`、`<app>.dsl.draft.save` 接受任意组名的资源（`kind` 与版本必须受支持），保存时把 `apiVersion` 的组名、`metadata.annotations` 中的平台注解前缀、事件类型（`Workflow` 的事件过滤、`Application.spec.webhooks[].events` 等）的前缀统一改写为本部署的组名（基于原始 YAML 文本修改，5.3.1）。`zeokeel dsl validate` 离线校验时接受任意组名，也可以用 `--api-group` 指定只接受该组名。
-- **Schema 与模板：** 各 kind 的 JSON Schema 由 `zeokeel dsl schema` 与 `<app>.dsl.schema` 按本部署的组名生成；内置应用模板以占位组名保存，创建应用时按上一条改写。
-
-## 5.3 文档结构
+  反转组名是组名按 `.` 分段后逆序拼接（`zeokeel.com` → `com.zeokeel`）。
+- **不随组名变化的产品名标识：** 二进制 `zeokeel`、PG 角色前缀 `zeokeel_`、schema 名、`zeokeel_*` NOTIFY 通道、`x-zeokeel-*` 扩展关键字（JSON Schema 扩展关键字不是域名）、默认目录函数名 `call: zeokeel:1.0.0@default`、事件 `source` 的 `zeokeel://` 方案。这些由品牌 `id` 派生（ADR-447）。
+- **导入兼容：** `zeokeel app import`、`<app>.dsl.draft.save` 接受任意组名的资源（`kind` 与版本必须受支持），保存时把 `apiVersion` 的组名、`metadata.annotations` 中的平台注解前缀、事件类型（`Workflow` 的事件过滤、`Application.spec.webhooks[].events` 等）的前缀统一改写为 `zeokeel.com`（基于原始 YAML 文本修改，5.3.1）。用途是导入其他品牌或旧示例（如 `paas.example.com`）写的 DSL。导出的 DSL 一律使用 `zeokeel.com`。`zeokeel dsl validate` 离线校验时同样接受任意组名。
+- **Schema 与模板：** 各 kind 的 JSON Schema（`zeokeel dsl schema`、`<app>.dsl.schema`）与内置应用模板（`dsl/templates/`）都直接使用 `zeokeel.com`。
 
 ### 5.3.1 资源封装
 
 每个 DSL 资源都是一个 YAML 文档（也可以是等价的 JSON）：
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: <Kind>
 metadata:
   name: <api_name>          # 必须；同一应用、同一 kind 内唯一；规则见第 00 章 api_name 与 "保留名" 表
@@ -96,7 +94,7 @@ metadata:
     en-US: Opportunity
   description: <说明>        # 应当提供；用于 MCP 工具描述，面向模型和人（平台扩展字段）
   labels: {}                # 可选；键值对，用于筛选和分组
-  annotations: {}           # 可选；<api-group>/ 前缀保留给平台
+  annotations: {}           # 可选；zeokeel.com/ 前缀保留给平台
 spec: {}                    # 各 kind 自己的内容
 ```
 
@@ -104,7 +102,7 @@ spec: {}                    # 各 kind 自己的内容
 - `metadata.id`：新建资源时可以省略，平台在保存草稿时生成（前缀按第 00 章稳定 ID 前缀表）并写回；保存草稿后每个资源都必须有 `id`。之后提交的版本中如果同一资源的 `id` 与已有值不一致，校验失败。
 - 平台写回 DSL 时（例如自动生成 `id`、把 `call: zeokeel` 规范化为完整形式），基于该资源保存的原始 YAML 文本修改，保持原有的键顺序和注释（5.3.3）。
 - 改名：修改 `metadata.name`，保持 `metadata.id` 不变。
-- 画布布局注解 `<api-group>/layout`：可视化建模（第 12 章）把用户拖动后的节点位置保存在资源自身的这个注解中，值为 JSON 字符串 `{"<图>": {"<节点>": [x, y]}}`（整数像素）。图名：`Object` 上的 `stateMachine`（节点 = 状态值）与 `relations`（对象关系图，节点固定为 `self`，即该对象自己的位置）；`Workflow` 上的 `workflow`（顶层 `do` 的任务名）与 `workflow:<路径>`（嵌套任务列表，路径为相对 `spec` 的 `.` 分隔路径，如 `for` 任务 `loop` 的循环体为 `workflow:do.0.loop.do`）；`Approval` 上的 `approval`（节点 = 步骤名，开始 / 结束为 `__start` / `__end`）。没有保存位置的节点由设计器自动布局；删除的节点由设计器在下次写入时清理。该注解只影响设计器显示：平台不校验其内容（必须是字符串），不参与迁移计划（只改布局时计划没有步骤，但仍产生新的内容哈希与版本）。
+- 画布布局注解 `zeokeel.com/layout`：可视化建模（第 12 章）把用户拖动后的节点位置保存在资源自身的这个注解中，值为 JSON 字符串 `{"<图>": {"<节点>": [x, y]}}`（整数像素）。图名：`Object` 上的 `stateMachine`（节点 = 状态值）与 `relations`（对象关系图，节点固定为 `self`，即该对象自己的位置）；`Workflow` 上的 `workflow`（顶层 `do` 的任务名）与 `workflow:<路径>`（嵌套任务列表，路径为相对 `spec` 的 `.` 分隔路径，如 `for` 任务 `loop` 的循环体为 `workflow:do.0.loop.do`）；`Approval` 上的 `approval`（节点 = 步骤名，开始 / 结束为 `__start` / `__end`）。没有保存位置的节点由设计器自动布局；删除的节点由设计器在下次写入时清理。该注解只影响设计器显示：平台不校验其内容（必须是字符串），不参与迁移计划（只改布局时计划没有步骤，但仍产生新的内容哈希与版本）。
 
 ### 5.3.2 资源类型一览
 
@@ -138,7 +136,7 @@ spec: {}                    # 各 kind 自己的内容
 | 存储 | `dsl_version` 中的 YAML 文本，随快照编译 | `platform.skill` 表（第 4.5.10 节），由能力管理 |
 | 变更方式 | 草稿 → 校验 → 迁移计划 → 发布 | `platform.skill.create` / `update` 直接生效 |
 | 授权 | 应用角色（第 8 章） | `skill_grant` 按部门/组/用户分发（第 8.11.1 节） |
-| 资源头 | `apiVersion: <api-group>/v1` + `metadata.{name,id,title,titles}` | 同一套资源头字段，但 `apiVersion` 固定为部署的 `dsl.api_group`（不硬编码 `zeokeel.io`——组名由 `zeokeel init --api-group` 确定，第 5.2.4 节） |
+| 资源头 | `apiVersion: zeokeel.com/v1` + `metadata.{name,id,title,titles}` | 同一套资源头字段，`apiVersion` 同为 `zeokeel.com/v1`（第 5.2.4 节） |
 
 因此：
 
@@ -179,7 +177,7 @@ spec: {}                    # 各 kind 自己的内容
 ## 5.4 `Application`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm                      # 必须等于应用 key，不可修改；不得使用第 00 章保留的应用 key
@@ -215,7 +213,7 @@ spec:
   webhooks:                      # P1，第 11.7 节
     - name: erp_sync             # api_name，应用内唯一
       url: https://erp.example.com/hooks/zeokeel   # 出站规则见第 16.6 节
-      events: [com.example.paas.record.created, com.example.paas.record.transitioned]   # 5.7.2 中的 type
+      events: [com.zeokeel.record.created, com.zeokeel.record.transitioned]   # 5.7.2 中的 type
       secretRef: erp_webhook_key # 签名密钥的引用名
 ```
 
@@ -245,7 +243,7 @@ spec:
 ### 5.5.1 完整示例
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -741,13 +739,13 @@ spec:
 - `target` 是**工作时长**：只在日历的工作时段内计时，节假日不计，调休上班日计入。
 - 写回字段：`fields.due` 必须是 `datetime` 字段，写入截止时间（暂停或停止后清空 / 保持最后的值）；`fields.state` 必须是 `enum` 字段，取值至少包含 `running`、`paused`、`met`、`breached`。写回字段不能是公式或汇总字段，不能被另一个 SLA 写回，且对所有角色只读（Schema `readOnly`，或每个可创建 / 修改本对象的角色都在 `fields.readOnly` / `deny` 中列出它）。写回经系统身份进行（第 11.12 节），变更历史 action 为 `sla`；写回不递增 `row_version`、不更新 `updated_at`（与汇总字段相同，ADR-101），用户正在编辑的表单与流程中持有的版本号不因计时变化而失效。
 - `onWarn` / `onBreach.notify`：`toField` 为本对象的 `user` / `multiuser` 字段，`toRole` 为本应用的角色名；两者都给出时通知并集。通知类别为 `sla`（站内，并按接收人偏好推送 IM，ADR-093）。
-- 事件：开始计时后，达成时发 `<反转组名>.sla.met`，到预警时刻发 `sla.warning`，超时发 `sla.breached`（5.7.2）；`Workflow` 可以订阅它们做升级、改派。
+- 事件：开始计时后，达成时发 `com.zeokeel.sla.met`，到预警时刻发 `sla.warning`，超时发 `sla.breached`（5.7.2）；`Workflow` 可以订阅它们做升级、改派。
 - 详情页显示各时限的状态、剩余工作时间与截止时间（第 12 章，`<app>.sla.get`）。
 
 ## 5.6 `Role`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -814,7 +812,7 @@ spec:
 6. **strict 模式的表达式写法**：任务的 `if`、`switch` 分支与 `catch` 的 `when` / `exceptWhen`、`for.in`，以及字符串形式的 `input.from`、`output.as`、`export.as` 只能是运行时表达式，必须写成 `${ … }`，否则校验失败。`for.each` / `for.at` / `catch.as` 不能使用 `task` 的保留名（第 11.4.2 节）。
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata:
   name: on_opportunity_won
@@ -832,7 +830,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.transitioned  # CloudEvents type
+          type: com.zeokeel.record.transitioned  # CloudEvents type
           subject: crm/opportunity                 # 应用 key/对象名
           data:
             transition: win
@@ -878,7 +876,7 @@ spec:
 | 事件消费策略 `all` / `until`（`schedule.on`、`listen.to`）、`for` 任务的 `while` | 不支持 | 执行器不实现；校验时报 "尚未支持"（`unsupported`）。事件消费只支持 `one` 与 `any` |
 
 - 触发方式：`schedule.on`（事件触发）、`schedule.cron`（定时，恰好 5 个字段，按应用时区，第 11.6 节）、或被 `Action` / 其他流程调用。
-- 流程以**系统身份**或**触发者身份**运行，由 `metadata.annotations["<api-group>/run-as"]` 指定：`system`（默认，内置 `system` 用户）或 `initiator`。被 `Action` 调用时一律以调用者身份运行（忽略该注解），动作不能借流程提升权限。
+- 流程以**系统身份**或**触发者身份**运行，由 `metadata.annotations["zeokeel.com/run-as"]` 指定：`system`（默认，内置 `system` 用户）或 `initiator`。被 `Action` 调用时一律以调用者身份运行（忽略该注解），动作不能借流程提升权限。
 - **被 `Action.run.workflow` 调用的流程**在调用请求内同步执行：禁止包含 `wait`、`listen`、`call: http`（存在引用它的 `Action` 时校验失败）；执行超时 10 秒，超时返回 `unavailable`。
 - 平台使用 Open Workflow 的官方 Go SDK（v4.1.0）解析和校验文档，执行器由平台实现（第 11 章）。
 
@@ -886,20 +884,20 @@ spec:
 
 | type | subject | data |
 |---|---|---|
-| `<反转组名>.record.created` | `<key>/<object>` | `{record, actor}` |
-| `<反转组名>.record.updated` | `<key>/<object>` | `{record, changes, actor}` |
-| `<反转组名>.record.deleted` | `<key>/<object>` | `{record, actor}` |
-| `<反转组名>.record.restored` | `<key>/<object>` | `{record, actor}` |
-| `<反转组名>.record.transitioned` | `<key>/<object>` | `{record, transition, from, to, input, actor}` |
-| `<反转组名>.approval.requested` | `<key>/<approval>` | `{instanceId, record, initiator}` |
-| `<反转组名>.approval.completed` | `<key>/<approval>` | `{instanceId, record, initiator, result: approved \| rejected \| withdrawn}` |
-| `<反转组名>.schedule.fired` | `<key>/<workflow>` | `{scheduledAt}` |
-| `<反转组名>.inbound.received` | `<key>/<inbound>` | `{inbound, request, receivedAt}`（`Inbound` 的 `emit` 模式，5.20；`request` 同 5.20 的 CEL 变量） |
-| `<反转组名>.sla.warning` / `sla.breached` / `sla.met` | `<key>/<object>` | `{sla, title, object, record: {id, title}, dueAt, elapsedSeconds, targetSeconds}`（服务时限，5.5.13、第 11.12 节） |
+| `com.zeokeel.record.created` | `<key>/<object>` | `{record, actor}` |
+| `com.zeokeel.record.updated` | `<key>/<object>` | `{record, changes, actor}` |
+| `com.zeokeel.record.deleted` | `<key>/<object>` | `{record, actor}` |
+| `com.zeokeel.record.restored` | `<key>/<object>` | `{record, actor}` |
+| `com.zeokeel.record.transitioned` | `<key>/<object>` | `{record, transition, from, to, input, actor}` |
+| `com.zeokeel.approval.requested` | `<key>/<approval>` | `{instanceId, record, initiator}` |
+| `com.zeokeel.approval.completed` | `<key>/<approval>` | `{instanceId, record, initiator, result: approved \| rejected \| withdrawn}` |
+| `com.zeokeel.schedule.fired` | `<key>/<workflow>` | `{scheduledAt}` |
+| `com.zeokeel.inbound.received` | `<key>/<inbound>` | `{inbound, request, receivedAt}`（`Inbound` 的 `emit` 模式，5.20；`request` 同 5.20 的 CEL 变量） |
+| `com.zeokeel.sla.warning` / `sla.breached` / `sla.met` | `<key>/<object>` | `{sla, title, object, record: {id, title}, dueAt, elapsedSeconds, targetSeconds}`（服务时限，5.5.13、第 11.12 节） |
 
 - `<key>` 为应用 key。`source` 一律为 `zeokeel://<部署 ID>/<key>`（部署 ID 见第 00 章术语表），`id` 为 UUIDv7，`time` 为事件时间。
 - 审批事件的 `initiator` 为发起人用户 ID（字符串）；能力型审批（第 10.6.4 节）没有关联记录，`record` 不出现。
-- `assign`（负责人变更）产生 `<反转组名>.record.updated`，`changes` 中包含 `owner_id`。
+- `assign`（负责人变更）产生 `com.zeokeel.record.updated`，`changes` 中包含 `owner_id`。
 - 记录事件的 `data.record` 是写入后的完整记录（值为 NULL 的字段不出现，5.15.1），始终包含 `id` 与 `row_version`；订阅者据 `row_version` 丢弃过期事件（第 11.3 节）。`deleted` 的 `record` 为删除前的记录。
 - 平台使用的 CloudEvents 扩展属性（名称按 CloudEvents 规则只用小写字母与数字）：
 
@@ -913,7 +911,7 @@ spec:
 审批是人工任务，公开标准（BPMN 除外）都没有覆盖，因此自定义。审批与流程之间通过 5.7.2 的事件对接。
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata:
   name: big_deal_approval
@@ -1012,7 +1010,7 @@ spec:
 ### 5.9.1 `Action`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata:
   name: calc_best_price
@@ -1070,7 +1068,7 @@ spec:
 ### 5.9.2 `Script`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata:
   name: pricing
@@ -1114,7 +1112,7 @@ spec:
 ## 5.10 `Form`（JSON Forms UI Schema）
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata:
   name: opportunity_default
@@ -1184,7 +1182,7 @@ spec:
 ## 5.11 `View`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: opportunity_pipeline
@@ -1230,7 +1228,7 @@ spec:
 ## 5.12 `Navigation`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata:
   name: main
@@ -1255,7 +1253,7 @@ spec:
 ## 5.13 `Prompt`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Prompt
 metadata:
   name: weekly_report
@@ -1277,7 +1275,7 @@ spec:
 ## 5.14 `Connector`（P1）
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Connector
 metadata:
   name: erp
@@ -1383,8 +1381,8 @@ spec:
 
 保存草稿和发布前，平台按以下顺序校验，任何一步失败都返回全部错误（带资源、路径、行号）：
 
-1. YAML/JSON 语法。`apiVersion` 的组名在此之前已按第 5.2.4 节改写为本部署的组名（保存草稿时）；之后各步只接受本部署的组名。
-2. 每个资源的结构：用平台为每个 `kind` 发布的 JSON Schema（按本部署的 API 组名生成，可通过 `zeokeel dsl schema` 导出，也是编辑器补全的来源）校验。已废弃的键（`Application.spec.mcp.enabled`、`Object.spec.mcp.hidden`）在此报错。
+1. YAML/JSON 语法。`apiVersion` 的组名在此之前已按第 5.2.4 节改写为 `zeokeel.com`（保存草稿时）；之后各步只接受 `zeokeel.com`。
+2. 每个资源的结构：用平台为每个 `kind` 发布的 JSON Schema（可通过 `zeokeel dsl schema` 导出，也是编辑器补全的来源）校验。已废弃的键（`Application.spec.mcp.enabled`、`Object.spec.mcp.hidden`）在此报错。
 3. 内嵌标准的校验：JSON Schema 元模式校验（并检查 5.5.2 的允许 / 禁止关键字）；Open Workflow 文档用官方 Go SDK v4.1.0 解析校验（SDK 按 jq 校验运行时表达式，校验前把每个 `${ … }` 替换为 jq 合法的占位符，CEL 在第 6 步检查；SDK 的错误定位到最内层出错的任务或字段），并检查 5.7.1 的子集（含 `schedule` 只支持 `on` 与 `cron`、cron 恰好 5 个字段、单个流程文档的任务数含嵌套不超过 200（第 11.4.3 节））与 5.7 的约定；JSON Forms UI Schema 结构校验；`Script` 源码用 goja 编译（语法错误、使用 `import` / `export`、缺少顶层 `main` 均报错）。
 4. 命名：api_name 规则（第 00 章）；**保留名**（第 00 章 "保留名" 表：应用 key、对象名与应用级 `Action` 名、流转名与对象级 `Action` 名）；角色名 `admin`、`Approval` 名前缀 `capability_`（5.6、5.8）；物理名重用（第 6.5 节）；BI 中间表视图名 `<对象 api_name>__<字段 api_name>` ≤ 63 字节（第 6.18 节）；MCP 工具名长度和冲突（第 10.2 节）；inputSchema 序列化后 ≤ 8 KB（第 10.4.3 节）；`core` 层工具数 > 30 时警告（第 10.9.1 节）。
 5. 引用：ref 指向的对象存在（跨应用时目标应用与对象存在）；视图、表单、导航引用的字段和对象存在；流转引用的 `Approval` 存在；`transitions[].roles`、`appActions`、`assignees.role` 引用的角色存在；`Action.run` 引用的 `Workflow` / `Script` 存在，被 `Action` 同步调用的流程不含 `wait` / `listen` / `call: http`；流程调用的能力存在、`Expose.MCP = true`，且为 `Kind = query` 或 `Idempotent = true`；`run-as: system` 的流程写死的能力 ID 属于本应用或为 `platform.notification.send`；`webhooks[].events` 是 5.7.2 中的 type；自动编号格式（5.5.3）；`x-zeokeel-ref.match` 的字段与类型（5.5.3）；`Action.spec.ui.bulk` 只用于对象级动作（5.9.1）；带 `pattern` 的字段可得到能力示例（5.5.2 `examples` 一行）；组成关系、带值、Posting、Conversion 的引用与结构规则（5.5.11、5.5.3、5.18、5.19）；`pivot` / `gantt` / `tree` 视图与仪表盘部件的字段、来源与 `join`（5.11）；`PrintTemplate` 的对象、`expand`、`lines`、角色、CSS 与模板语法（5.22）；`Inbound` 的鉴权、密钥名、IP 白名单、`runAs` 与被调用能力（5.20）；`PublicForm` 的对象、字段白名单、`defaults`、身份字段、表单与进度字段（5.21）；表单 `Control` 的 scope 可以是组成关系名。`Application.spec.calendar` 与对象 `sla[].calendar` 引用的平台工作日历存在；对象 `sla` 的写回字段与通知字段、角色（5.5.13）。
@@ -1399,10 +1397,10 @@ spec:
 | 能力 | 说明 |
 |---|---|
 | `<app>.dsl.get` | 获取当前发布版本或指定版本（`content` 与 `sources`） |
-| `<app>.dsl.schema` | 获取各 kind 的 JSON Schema（按本部署的 API 组名生成，第 5.2.4 节） |
+| `<app>.dsl.schema` | 获取各 kind 的 JSON Schema（第 5.2.4 节） |
 | `<app>.dsl.versions` | 版本历史（版本号、发布人、时间、迁移 ID、业务语言的变更摘要 `summary`，ADR-043） |
 | `<app>.dsl.draft.get` | 获取当前草稿 |
-| `<app>.dsl.draft.save` | 保存草稿（整份或按资源）。导入 DSL 即整份保存草稿；接受任意组名，保存时改写为本部署的组名（第 5.2.4 节）。v2：按资源保存时可用 `remove`（资源稳定 ID 或 `<Kind>/<name>` 列表）删除草稿中的资源；可选 `ifContentHash`：与当前草稿（无草稿时为当前发布版本）的 `content_hash` 不一致时返回 `conflict`，不保存（AI 提议的逐项接受用它防止覆盖他人的修改，第 14.3 节）。保存后 `valid = true` 且应用有测试环境时，自动入队测试环境同步（第 6.20.2 节） |
+| `<app>.dsl.draft.save` | 保存草稿（整份或按资源）。导入 DSL 即整份保存草稿；接受任意组名，保存时改写为 `zeokeel.com`（第 5.2.4 节）。v2：按资源保存时可用 `remove`（资源稳定 ID 或 `<Kind>/<name>` 列表）删除草稿中的资源；可选 `ifContentHash`：与当前草稿（无草稿时为当前发布版本）的 `content_hash` 不一致时返回 `conflict`，不保存（AI 提议的逐项接受用它防止覆盖他人的修改，第 14.3 节）。保存后 `valid = true` 且应用有测试环境时，自动入队测试环境同步（第 6.20.2 节） |
 | `<app>.dsl.draft.validate` | 执行 5.16 校验。v2：可选输入 `sources`（与 `draft.save` 相同的资源文本集合，表示**候选**：当前草稿（无草稿时为发布版本）叠加这些资源、去掉 `remove` 列出的资源）——只校验，不保存；此时另输出 `candidate`：基线与候选的 `contentHash` 及相对基线的资源级变更（`before` / `after` 完整文本、`afterHash`、`requires`，细节见第 19 章） |
 | `<app>.dsl.draft.plan` | 返回与当前发布版本的资源级差异，以及迁移计划与风险等级；输入 `rehearse: true` 时另返回预演报告（第 6.6.5 节）。v2：可选输入 `sources` / `remove`，对候选而不是已保存的草稿生成差异与计划（不允许与 `rehearse` 同时使用） |
 | `<app>.dsl.draft.revert`（v2） | 把草稿中的指定资源恢复为当前发布版本的内容（发布版本中不存在的资源从草稿中删除）。输入 `{resources: [<资源稳定 ID 或 Kind/name>], ifContentHash?}`，输出与 `draft.save` 相同。草稿因此与发布版本完全相同时，草稿置为 `discarded`。构建工作室 "变更" 面板的逐项撤销使用它（第 14.3.4 节） |
@@ -1497,7 +1495,7 @@ spec:
 - 处理顺序：接口存在且启用（否则 404）→ 频率（429）→ IP 白名单（403）→ 请求体大小（413）→ 鉴权（401）→ 解析（`accept` 不符 400）→ `when`（为假返回 202 `{ignored: true}`）→ `call` 或 `emit`。
 - `call` 与 `emit: {}` 恰好一个：
   - `call`：以 `runAs` 身份（`ChannelWorkflow`，`ClientID = inbound:<稳定 ID>`）调用本应用能力，约束同流程中的 `call: zeokeel`（能力存在、`Expose.MCP`、query 或 `Idempotent`、不需要人工确认）。`args` 为 CEL（结果为 map）。响应 200，响应体为 `response.body` 的求值结果（可用 `result`），缺省为 `{ok: true}`；能力返回错误时按第 10.8 节的状态码返回统一错误结构。
-  - `emit`：写 outbox 事件 `<反转组名>.inbound.received`（5.7.2），返回 202 `{eventId}`；流程用 `schedule.on` 订阅。`emit` 不能带 `response`。
+  - `emit`：写 outbox 事件 `com.zeokeel.inbound.received`（5.7.2），返回 202 `{eventId}`；流程用 `schedule.on` 订阅。`emit` 不能带 `response`。
 - `dedupe`（CEL，结果为字符串）：幂等键 `hex(sha256("inbound:" ‖ 稳定 ID ‖ ":" ‖ 值))`。`call` 模式作为 `idempotency_key` 传入（重复请求按第 10.7 节重放）；`emit` 模式的事件 ID 为 `UUIDv5(幂等键)`，重复请求返回 200 `{duplicate: true, eventId}`。
 - 每次投递写入 `inbound_log`（第 4.6 节）；鉴权失败等被拒绝的请求按接口每秒最多记 1 条。
 - 校验（5.16）：第 5 步检查 `secretRef` 为 api_name、hmac 必须有 `header`、`timestamp_body` 必须有 `timestampHeader`、token 的 `header` 与 `query` 不能同时出现且不能带 hmac 专用键、`ipAllowlist` 为 CIDR 或地址、`runAs` 为 `system` 或用户名、`call` / `emit` 恰好一个、被调用能力属于本应用且不是隐藏对象的能力；第 6 步检查 `when`（bool）、`dedupe`（string）、`call.args`（map）、`response.body`（任意）。

@@ -187,7 +187,15 @@ export function activeTaskIdsOf(e: unknown): string[] | undefined {
 
 export type WorkspaceUsage =
   | { kind: 'disabled'; reason?: string | undefined }
-  | { kind: 'ok' | 'near' | 'full'; usedMB: number; limitMB: number; percent: number }
+  | {
+      kind: 'ok' | 'near' | 'full'
+      usedMB: number
+      limitMB: number
+      percent: number
+      /** 每条命令可用的 CPU 核数与内存 MB（ADR-462；旧后端不返回时缺省）。 */
+      cpuCores?: number
+      memoryMB?: number
+    }
 
 /** 工作区用量的展示状态：未启用给后端的业务说明；≥ 90% 提示将满；已满提示清理。 */
 export function workspaceUsage(out: MyRuntimeOutput): WorkspaceUsage {
@@ -196,7 +204,15 @@ export function workspaceUsage(out: MyRuntimeOutput): WorkspaceUsage {
   const limitMB = Math.round(out.workspace.limitMB)
   const percent = limitMB > 0 ? Math.min(100, Math.round((out.workspace.usedMB / out.workspace.limitMB) * 100)) : 0
   const kind = out.workspace.full ? 'full' : percent >= 90 ? 'near' : 'ok'
-  return { kind, usedMB, limitMB, percent }
+  if (!out.limits) return { kind, usedMB, limitMB, percent }
+  return {
+    kind,
+    usedMB,
+    limitMB,
+    percent,
+    cpuCores: Math.round(out.limits.cpuMillis / 10) / 100,
+    memoryMB: out.limits.memoryMB,
+  }
 }
 
 // ---------- 文件 ----------

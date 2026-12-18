@@ -130,7 +130,7 @@ func TestStep4NameReuse(t *testing.T) {
 func TestStep4ToolNames(t *testing.T) {
 	// 对象 a_b 的 query 与对象 a 的动作 b_query 冲突
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer_level, title: 等级}
 spec:
@@ -163,7 +163,7 @@ func TestStep4InputSchemaSize(t *testing.T) {
 func TestStep4CoreToolsWarning(t *testing.T) {
 	var b strings.Builder
 	for i := 0; i < 8; i++ {
-		fmt.Fprintf(&b, "---\napiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: o%d, title: O}\nspec:\n  titleField: name\n  schema: {type: object, properties: {name: {type: string, title: N}}}\n", i)
+		fmt.Fprintf(&b, "---\napiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: o%d, title: O}\nspec:\n  titleField: name\n  schema: {type: object, properties: {name: {type: string, title: N}}}\n", i)
 	}
 	r := validate(t, m1App+b.String(), Options{Expr: fakeExpr{}})
 	if !r.OK() {

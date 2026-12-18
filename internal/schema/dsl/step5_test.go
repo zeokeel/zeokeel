@@ -53,7 +53,7 @@ const smApp = `
 `
 
 const lineObj = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: line, title: 明细}
 spec:
@@ -65,7 +65,7 @@ spec:
       subtotal: {type: string, title: 小计, x-zeokeel-type: money}
       opportunity: {type: string, format: uuid, title: 商机, x-zeokeel-ref: {object: opportunity}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: big_deal, title: 大额}
 spec:
@@ -181,7 +181,7 @@ func TestStep5Role(t *testing.T) {
 }
 
 func TestStep5Application(t *testing.T) {
-	src := replace(m1App, "    stage: readonly", "    stage: readonly\n    defaultRisk: {delete: low, bulk: critical}\n  webhooks:\n    - {name: erp, url: https://e.example.com/h, events: [com.example.paas.record.created, com.example.paas.record.foo, com.acme.record.created], secretRef: k}")
+	src := replace(m1App, "    stage: readonly", "    stage: readonly\n    defaultRisk: {delete: low, bulk: critical}\n  webhooks:\n    - {name: erp, url: https://e.example.com/h, events: [com.zeokeel.record.created, com.zeokeel.record.foo, com.acme.record.created], secretRef: k}")
 	r := validate(t, src, Options{Features: FeaturesAll})
 	expectDiag(t, r, 5, CodeSemantic, "/spec/mcp/defaultRisk/delete", "medium")
 	expectDiag(t, r, 5, CodeReference, "/spec/webhooks/0/events/1", "record.foo")
@@ -189,7 +189,7 @@ func TestStep5Application(t *testing.T) {
 }
 
 const extraKinds = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: calc, title: 计算}
 spec:
@@ -197,7 +197,7 @@ spec:
   kind: query
   run: {script: pricing}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: sync_all, title: 同步}
 spec:
@@ -205,18 +205,18 @@ spec:
   confirm: approval
   run: {workflow: sync_flow}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: capability_sync_all, title: 能力审批}
 spec:
   steps: [{name: a, title: 管理员, assignees: [{role: sales}]}]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata: {name: pricing, title: 报价}
 spec: {language: javascript, source: "function main(ctx, input) { return {}; }"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: sync_flow, title: 同步}
 spec:
@@ -226,7 +226,7 @@ spec:
     - step1:
         set: {a: 1}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: opp_form, title: 表单}
 spec:
@@ -239,7 +239,7 @@ spec:
         scope: "#/properties/amount"
         rule: {effect: SHOW, condition: {scope: "#/properties/won", schema: {const: true}}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: pipeline, title: 看板}
 spec:
@@ -250,7 +250,7 @@ spec:
   sort: [{field: updated_at, dir: desc}]
   actions: [win, calc]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:
@@ -294,7 +294,7 @@ func TestStep5OtherKinds(t *testing.T) {
 
 func TestStep5Connector(t *testing.T) {
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Connector
 metadata: {name: erp, title: ERP}
 spec:

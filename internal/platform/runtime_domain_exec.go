@@ -187,6 +187,11 @@ func (s *Service) execRuntime(ctx context.Context, in RuntimeExecInput) (*Runtim
 	if rt.State != RuntimeStateRunning {
 		return nil, contract.Errorf(contract.CodeConflict, "运行时状态为 %s，不能执行命令（请先 ensure/reset）", rt.State)
 	}
+	// 资源限额（ADR-462）：每次执行前重新计算生效值，管理员调整后已在运行的会话下一条命令即用新值；变化时回写运行时行。
+	limits, err := s.applyRuntimeLimits(ctx, rt)
+	if err != nil {
+		return nil, err
+	}
 	// 可选任务绑定校验：任务存在、属于该用户、未终态；若已绑定其它运行时则拒绝（一个任务只在一个会话运行时内执行）。
 	// 同时读取 allowedCaps/origin 供 zeokeel-call 桥使用（桥权限=任务卡 allowedCaps；Handler 侧还会二次校验）。
 	var taskAllowedCaps []string
@@ -317,7 +322,7 @@ func (s *Service) execRuntime(ctx context.Context, in RuntimeExecInput) (*Runtim
 	req := sandbox.ExecRequest{
 		Session: sandbox.Session{
 			UserID: rt.UserID.String(), RuntimeID: rt.ID.String(), BaseImage: rt.BaseImage,
-			HostUID: uint32(rt.HostUID), HostGID: uint32(rt.HostGID), Limits: runtimeLimitsFromRow(rt),
+			HostUID: uint32(rt.HostUID), HostGID: uint32(rt.HostGID), Limits: limits,
 		},
 		Command: in.Command, Env: env, WorkDir: in.WorkDir, Timeout: in.Timeout, Hostname: in.Hostname,
 	}

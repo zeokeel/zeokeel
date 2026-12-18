@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { addIntField, fieldNameByTitle, renameField, setAliasDays } from './dsl-transforms.ts'
 
-const OBJECT = `apiVersion: paas.example.com/v1
+const OBJECT = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -21,7 +21,7 @@ spec:
     required: [name]
 `
 
-const FORM = `apiVersion: paas.example.com/v1
+const FORM = `apiVersion: zeokeel.com/v1
 kind: Form
 metadata:
   name: opportunity_default

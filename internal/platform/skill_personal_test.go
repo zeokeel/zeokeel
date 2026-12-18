@@ -11,7 +11,7 @@ import (
 // 个人技能的纯逻辑（ADR-335～338）：YAML 可选字段、表单生成 YAML、经验笔记、索引小节、加载全文、草稿解析。
 
 func TestParseSkillOptionalStructuredFields(t *testing.T) {
-	raw := `apiVersion: paas.example.com/v1
+	raw := `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: monthly-report

@@ -54,17 +54,17 @@ func TestRegisterRoutineTick(t *testing.T) {
 
 func TestRoutineEventSubscriberMatchesOnlyTargets(t *testing.T) {
 	idx := &routineTargetIndex{}
-	sub := routineEventSubscriber("com.example.paas", idx)
+	sub := routineEventSubscriber("com.zeokeel", idx)
 	assert.Equal(t, routineEventJobKind, sub.Name)
 	rec := uuid.Must(uuid.NewV7())
-	ev := &workflow.CloudEvent{ID: "e1", Type: "com.example.paas.record.updated", Subject: "crm/contract",
+	ev := &workflow.CloudEvent{ID: "e1", Type: "com.zeokeel.record.updated", Subject: "crm/contract",
 		Data: json.RawMessage(`{"record":{"id":"` + rec.String() + `","row_version":2},"changes":{"stage":["a","b"],"amount":[1,2]}}`)}
 	idx.set(nil)
 	assert.False(t, sub.Match(ev), "没有关注该对象的定时任务时不入队")
 	idx.set([]string{"crm/contract"})
 	assert.True(t, sub.Match(ev))
 	ev2 := *ev
-	ev2.Type = "com.example.paas.record.deleted"
+	ev2.Type = "com.zeokeel.record.deleted"
 	assert.False(t, sub.Match(&ev2), "删除事件不触发")
 	ev3 := *ev
 	ev3.Extensions = map[string]any{"zeokeelnoautomation": true}

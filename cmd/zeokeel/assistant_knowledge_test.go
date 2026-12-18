@@ -34,7 +34,7 @@ func TestAssistantTemplateSummary(t *testing.T) {
 // AI 构建助手的静态知识（第 14.3.1 节）：DSL 规范摘要、工作流与脚本、CEL 函数库均由各包注册表生成，非空、
 // 覆盖查询 / 聚合的操作符与函数，且在体积预算内。
 func TestAssistantKnowledge(t *testing.T) {
-	k := assistantKnowledge("paas.example.com")
+	k := assistantKnowledge("zeokeel.com")
 	require.NotEmpty(t, k.DSLSummary)
 	require.NotEmpty(t, k.Workflow)
 	require.NotEmpty(t, k.CELFunctions)
@@ -44,7 +44,7 @@ func TestAssistantKnowledge(t *testing.T) {
 	for _, fn := range query.AggFns {
 		assert.Contains(t, k.DSLSummary, fn, "聚合函数 %s", fn)
 	}
-	for _, s := range []string{"### Object", "`money`", "call: zeokeel", "ctx.call", "daysBetween", "com.example.paas.record.transitioned"} {
+	for _, s := range []string{"### Object", "`money`", "call: zeokeel", "ctx.call", "daysBetween", "com.zeokeel.record.transitioned"} {
 		assert.Contains(t, k.DSLSummary+k.Workflow+k.CELFunctions, s)
 	}
 	static := len(k.DSLSummary) + len(k.Workflow) + len(k.CELFunctions)

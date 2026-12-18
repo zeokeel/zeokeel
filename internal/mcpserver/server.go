@@ -142,7 +142,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.Serv
 
 func (h *Handler) now() time.Time { return h.opts.Now() }
 
-// reverseGroup 把 "paas.example.com" 反转为 "com.example.paas"。
+// reverseGroup 把 "zeokeel.com" 反转为 "com.zeokeel"。
 func reverseGroup(g string) string {
 	parts := strings.Split(g, ".")
 	slices.Reverse(parts)

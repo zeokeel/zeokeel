@@ -1212,6 +1212,17 @@ describe('/assistant/files：我的文件', () => {
     expect(html).toContain('href="/assistant/files"')
     expect(html).toContain('data-action="workspace-clean"')
   })
+
+  it('文件页显示本人可用的 CPU 与内存（ADR-462）', async () => {
+    const html = await renderHtml(
+      <WorkspaceUsageView
+        usage={{ kind: 'ok', usedMB: 10, limitMB: 4096, percent: 1, cpuCores: 1.5, memoryMB: 2048 }}
+        filesLink={false}
+      />,
+    )
+    expect(html).toContain('data-zk="runtime-limits-mine"')
+    expect(html).toContain('每条命令最多可用 1.5 核 CPU、2 GB 内存')
+  })
 })
 
 describe('运行时新能力（命令审批、外部内容提示、中断命令）', () => {

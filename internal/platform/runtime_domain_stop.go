@@ -139,6 +139,13 @@ func (s *Service) resetRuntimeTx(ctx context.Context, tx pgx.Tx, eng RuntimeEngi
 		return nil, err
 	}
 	limits := runtimeLimitsFromRow(row)
+	// 资源限额（ADR-462）：重置即新会话，按当前生效值（含会话临时空间）重建；读取失败沿用运行时行上的值。
+	if eff, lerr := s.RuntimeLimitsFor(ctx, row.UserID); lerr == nil {
+		eff.PidsLimit = limits.PidsLimit
+		limits = eff
+	} else {
+		s.logRuntimeWarn("读取资源限额失败，重置沿用原限额", "runtime_id", row.ID.String(), "err", lerr)
+	}
 	var owner *uuid.UUID
 	if settings.OwnerInstance != uuid.Nil {
 		o := settings.OwnerInstance

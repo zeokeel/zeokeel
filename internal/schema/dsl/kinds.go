@@ -1,6 +1,9 @@
 package dsl
 
-import "github.com/zeokeel/zeokeel/internal/schema/naming"
+import (
+	"github.com/zeokeel/zeokeel/internal/brand"
+	"github.com/zeokeel/zeokeel/internal/schema/naming"
+)
 
 // Kind 是 DSL 资源类型（第 5.3.2 节）。
 type Kind string
@@ -74,5 +77,5 @@ const (
 // SupportedVersions 是当前支持的 DSL 版本。两者结构相同，v1alpha1 不承诺兼容。
 var SupportedVersions = []string{VersionV1Alpha1, VersionV1}
 
-// ExampleAPIGroup 是规范示例与提交到仓库的 JSON Schema、内置模板使用的占位组名。
-const ExampleAPIGroup = "paas.example.com"
+// ExampleAPIGroup 是提交到仓库的 JSON Schema、内置模板与示例使用的组名：即品牌固定的 API 组名（ADR-456）。
+var ExampleAPIGroup = brand.APIGroup

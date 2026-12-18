@@ -12,7 +12,7 @@
 | Node.js | **26.15.0 LTS**（构建前端用，运行时不需要） | 26 为当前 Active LTS，2029-04-30 停止维护 |
 | pnpm | **12.28.0**（`latest` 标签；12.29.0 为 `next` 预发布，不采用） | |
 | 操作系统 | Linux x86_64 / arm64（glibc 2.31+ 或 musl）；构建产物为静态链接二进制（`CGO_ENABLED=0`）。v1.0.0 发布只构建/发布 linux/amd64（ADR-453），arm64 源码可交叉编译但不在发布与门禁中 | 不依赖 cgo。**仅支持在 Linux 上构建/运行**：`internal/sandbox` 使用 Linux `x/sys/unix`（namespace/cgroup/overlay/netlink/`SO_PEERCRED`），不提供 macOS/Windows stub；非 Linux 开发机请在 Linux 容器内构建/测试（`GOOS=darwin/windows go build ./cmd/zeokeel` 不支持） |
-| 容器基础镜像 | `debian:trixie-slim`（唯一运行时镜像） | 含本体二进制、启动入口、iproute2/nftables/e2fsprogs/curl/openssl 等；镜像内置 `/app/rootfs.img`（ext4 磁盘镜像，Debian trixie slim + bash/python3/node 等，含 `zeokeel-call`），由 `deploy/rootfs/build-rootfs.sh --format img` 构建（ADR-225、ADR-455）。启动代码只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，作为沙箱 overlay lowerdir；不落宿主机、不解压碎文件；rootfs 来源、版本与许可证须并入 SBOM（第 17.4 节）。不再发布单独 rootfs 发布物，也不需手工导入 rootfs；不再有 `-sandbox` 变体镜像 |
+| 容器基础镜像 | `debian:trixie-slim`（唯一运行时镜像） | 含本体二进制、启动入口、iproute2/nftables/e2fsprogs/curl/openssl 等；镜像内置 `/app/sandbox.img`（ext4 磁盘镜像，Debian trixie slim + bash/python3/node 等，含 `zeokeel-call`），由 `deploy/rootfs/build-rootfs.sh --format img` 构建（ADR-225、ADR-455）。启动代码只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，作为沙箱 overlay lowerdir；不落宿主机、不解压碎文件；rootfs 来源、版本与许可证须并入 SBOM（第 17.4 节）。不再发布单独 rootfs 发布物，也不需手工导入 rootfs；不再有 `-sandbox` 变体镜像 |
 
 ### 2.1.1 为什么要求 PostgreSQL 19
 
@@ -51,6 +51,11 @@ PG 19 的其他不兼容变化（`standard_conforming_strings` 强制开启、`m
 | corepack | 0.37.0 | MIT | registry.npmjs.org 官方 tgz（Node 25 起官方包不再自带） | pnpm / yarn 启动器（首次运行按 npm 源下载对应版本到工作区缓存），ADR-417 |
 | uv / uvx | 0.13.15 | MIT OR Apache-2.0 | astral-sh/uv GitHub 官方发布的单文件二进制 | Python 包与命令行工具管理；uvx 启动命令型 MCP，ADR-417 |
 | python-pptx | 1.0.2 | MIT | PyPI（哈希锁定） | 生成 PPT，ADR-363 |
+| OfficeCLI | 1.0.165 | Apache-2.0 | iOfficeAI/OfficeCLI GitHub Release 官方编译好的单文件二进制 `officecli-linux-x64`（自带 .NET 运行时；按官方 `SHA256SUMS` 校验，sha256 锁定在 `sources.lock`） | 助理读写 docx/xlsx/pptx 的主力工具，ADR-458 |
+| pdfplumber | 0.11.9（`pip-requirements.txt` 锁定；0.11.10 起要求 Pillow ≥ 12，trixie 为 11.1） | MIT | PyPI（哈希锁定） | PDF 表格提取（Debian 无包），ADR-458 |
+| pdfminer.six | 20251230（pdfplumber 0.11.9 要求的固定版本；Debian 的 python3-pdfminer 为 20221105，不安装） | MIT | PyPI（哈希锁定） | pdfplumber 的依赖，ADR-458 |
+| pypdfium2 | 4.30.1（amd64、arm64 两个 wheel 哈希） | Apache-2.0 / BSD-3-Clause（内含 PDFium） | PyPI（哈希锁定） | pdfplumber 的页面渲染依赖，ADR-458 |
+| OfficeCLI 官方技能 | 与二进制同一标签 | Apache-2.0 | 同仓库同标签源码归档里的 `skills/` 与 `SKILL.md`（sha256 锁定） | 随 rootfs 提供的工具技能（第 20.4.4.1 节），正文不改，ADR-459 |
 
 pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境里运行 Python 命令行工具）且更快；员工确有需要可在沙箱里 `pip install pipx`（ADR-417）。
 

@@ -12,7 +12,7 @@ import {
 } from './source.ts'
 
 const SRC = `# 应用 DSL
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -20,7 +20,7 @@ metadata:
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer   # 客户
@@ -33,7 +33,7 @@ spec:
     properties:
       name: {type: string, title: 名称}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: customer_list
@@ -134,7 +134,7 @@ describe('editResource（只重写被修改的文档，保留注释与键顺序�
 describe('增删资源与单个资源的 YAML 文本', () => {
   it('addResource 追加到末尾', () => {
     const out = addResource(SRC, {
-      apiVersion: 'paas.example.com/v1',
+      apiVersion: 'zeokeel.com/v1',
       kind: 'Form',
       metadata: { name: 'f', title: 'F' },
       spec: { object: 'customer', uischema: { type: 'VerticalLayout', elements: [] } },

@@ -4,7 +4,7 @@
 #   2. 生成随机数据库/平台管理员密码与 KEK（$PERF_DIR/{admin_db_password,platform_admin_password,kek}，目录 0700）；
 #   3. 复用 deploy/compose/initdb/10-zeokeel-admin.sh 创建 zeokeel_admin 角色与 zeokeel 数据库（不复制 SQL）；
 #   4. 用 test/perf/zeokeel.yaml 模板渲染 $PERF_DIR/zeokeel.yaml（@PERF_DIR@ / @PG_PORT@ 替换为实际值）；
-#   5. 执行 zeokeel init（--api-group perf.example.com、管理员 admin）。
+#   5. 执行 zeokeel init（管理员 admin）。
 # 后续 ci.yml 步骤（datagen、startup.sh、make perf）共用该容器与 $PERF_DIR/zeokeel.yaml。
 # 用法：test/perf/init.sh
 # 环境变量：PERF_DIR（默认 ${TMPDIR:-/tmp}/zeokeel-perf）、RESULT_DIR（默认 test/perf/results/nightly）、
@@ -68,8 +68,8 @@ echo "== 渲染配置 $PERF_DIR/zeokeel.yaml"
 sed -e "s|@PERF_DIR@|$PERF_DIR|g" -e "s|@PG_PORT@|$PG_PORT|g" "$here/zeokeel.yaml" >"$PERF_DIR/zeokeel.yaml"
 chmod 600 "$PERF_DIR/zeokeel.yaml"
 
-echo "== zeokeel init（api-group=perf.example.com）"
-"$BIN" init --config "$PERF_DIR/zeokeel.yaml" --api-group perf.example.com \
+echo "== zeokeel init"
+"$BIN" init --config "$PERF_DIR/zeokeel.yaml" \
 	--admin-url "postgres://zeokeel_admin@127.0.0.1:$PG_PORT/zeokeel?sslmode=disable" \
 	--admin-db-password-file "$PERF_DIR/admin_db_password" \
 	--admin-username admin --admin-password-file "$PERF_DIR/platform_admin_password" \

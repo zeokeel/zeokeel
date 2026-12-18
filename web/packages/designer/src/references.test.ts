@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { renameFieldEverywhere } from './references.ts'
 import { listResources } from './source.ts'
 
-const SRC = `apiVersion: paas.example.com/v1
+const SRC = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: CRM}
 spec: {}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -22,7 +22,7 @@ spec:
   relations:
     deals: {object: deal, field: customer, title: 商机}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: deal, title: 商机}
 spec:
@@ -47,7 +47,7 @@ spec:
     transitions:
       - {name: win, from: [lead], to: won, requiredFields: [amount], guard: "self.amounts > 0 && self.amount > 0"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: deal_form, title: 表单}
 spec:
@@ -61,14 +61,14 @@ spec:
         scope: "#/properties/name"
         rule: {effect: SHOW, condition: {type: x-zeokeel-cel, expression: "self.amount > 10"}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: customer_form, title: 客户表单}
 spec:
   object: customer
   uischema: {type: VerticalLayout, elements: [{type: Control, scope: "#/properties/amount"}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: deals, title: 列表}
 spec:
@@ -84,7 +84,7 @@ spec:
     widgets:
       - {type: bar, title: 金额, aggregate: {groupBy: [stage], metrics: [{fn: sum, field: amount, as: total}]}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: big_deal, title: 大额}
 spec:
@@ -92,7 +92,7 @@ spec:
   steps:
     - {name: s1, title: 经理, when: "self.amount > 1000", assignees: [{managerOf: self.owner_id}, {field: owner_id}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec:
@@ -102,13 +102,13 @@ spec:
     - {objects: ['*'], actions: [read], fields: {deny: [amount, name]}}
     - {objects: [customer], actions: [read], fields: {deny: [amount]}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: on_deal, title: 流程}
 spec:
   document: {dsl: '1.1.0', namespace: crm, name: on-deal, version: '1.0.0'}
   schedule:
-    on: {one: {with: {type: com.example.paas.record.created, subject: crm/deal, data: {record: {amount: 5}}}}}
+    on: {one: {with: {type: com.zeokeel.record.created, subject: crm/deal, data: {record: {amount: 5}}}}}
   do:
     - upd:
         call: zeokeel:1.0.0@default

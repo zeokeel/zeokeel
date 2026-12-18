@@ -60,7 +60,7 @@ var (
 `, "", 1)
 	withDefault = strings.Replace(base+phone, "title: 电话,", "title: 电话, default: x,", 1)
 	withNN      = strings.Replace(base+phone, "title: 电话,", "title: 电话, default: x, x-zeokeel-db: {notNull: true},", 1)
-	project     = `apiVersion: paas.example.com/v1
+	project     = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: project

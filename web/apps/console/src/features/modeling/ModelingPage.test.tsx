@@ -10,7 +10,7 @@ import * as eager from './i18n.ts'
 import { ModelingPage } from './ModelingPage.tsx'
 import { nav, routes } from './routes.tsx'
 
-const SRC = `apiVersion: paas.example.com/v1
+const SRC = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:
@@ -19,7 +19,7 @@ spec:
     properties:
       name: {type: string, title: 客户名称}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: asset, title: 资产}
 spec:
@@ -28,7 +28,7 @@ spec:
     properties:
       tag: {type: string, title: 资产编号}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: claim, id: apv_01ABCDEF, title: 领用审批}
 spec:

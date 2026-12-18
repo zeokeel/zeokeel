@@ -508,6 +508,8 @@ export interface MyRuntimeOutput {
   /** 未启用 / 不可用时的业务说明（后端给出）。 */
   reason?: string
   workspace: { usedMB: number; limitMB: number; full: boolean }
+  /** 本人生效的资源限额（ADR-462）：CPU 毫核、内存 MB、工作区上限 MB。 */
+  limits?: { cpuMillis: number; memoryMB: number; workspaceMB: number }
   runtimes: Array<{
     id: string
     sessionId?: string

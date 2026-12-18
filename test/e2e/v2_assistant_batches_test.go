@@ -92,7 +92,7 @@ func TestV2AssistantBatchedCreate(t *testing.T) {
 		require.NotEmpty(t, tableOf[o], "模板对象 %s 应有 table 视图", o)
 		navItems.WriteString("    - {view: " + tableOf[o] + "}\n")
 	}
-	partialNav := upsert("Navigation", "main", "apiVersion: paas.example.com/v1\nkind: Navigation\nmetadata: {name: main, title: 主菜单}\nspec:\n  items:\n"+navItems.String())
+	partialNav := upsert("Navigation", "main", "apiVersion: zeokeel.com/v1\nkind: Navigation\nmetadata: {name: main, title: 主菜单}\nspec:\n  items:\n"+navItems.String())
 
 	visitor := templateChanges(t, "visitor")
 	// 先提交对象、角色、流程与审批，再提交界面；公开表单引用表单，按系统提示的顺序与界面一起提交（ADR-089）。

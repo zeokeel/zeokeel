@@ -13,7 +13,7 @@ interface Resource {
   metadata?: { annotations?: Record<string, unknown> }
 }
 
-const DEFAULT_GROUP = 'paas.example.com'
+const DEFAULT_GROUP = 'zeokeel.com'
 
 export function layoutKey(r: Resource): string {
   const v = typeof r.apiVersion === 'string' && r.apiVersion.includes('/') ? r.apiVersion : ''

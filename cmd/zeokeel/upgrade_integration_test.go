@@ -82,8 +82,8 @@ VALUES ($1, $2, 'review', $3, 'pending', now())`, task, inst, member)
 	// 已发布的 DSL 是旧版本 v1alpha1（第 5.2.2 节：upgrade 转换为存储版本并重新发布）。
 	_, err = super.Exec(ctx, `INSERT INTO `+n.SysSchema+`.dsl_version (id, version_no, status, content, sources, content_hash, created_by, created_at, updated_by, updated_at)
 VALUES ($1, 1, 'published', $2, $3, 'h', $4, now(), $4, now())`, uuid.New(),
-		`{"resources":[{"apiVersion":"paas.example.com/v1alpha1","kind":"Role","metadata":{"name":"sales","title":"销售","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5"},"spec":{}}]}`,
-		`{"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5":"apiVersion: paas.example.com/v1alpha1\nkind: Role\nmetadata:\n  name: sales\n  title: 销售\n  id: rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5\nspec: {}\n"}`,
+		`{"resources":[{"apiVersion":"zeokeel.com/v1alpha1","kind":"Role","metadata":{"name":"sales","title":"销售","id":"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5"},"spec":{}}]}`,
+		`{"rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5":"apiVersion: zeokeel.com/v1alpha1\nkind: Role\nmetadata:\n  name: sales\n  title: 销售\n  id: rol_01JF8Z6X3T8ZK4MNT9Q2W7E4R5\nspec: {}\n"}`,
 		store.SystemUserID)
 	require.NoError(t, err)
 	_, err = super.Exec(ctx, `UPDATE `+n.SysSchema+`.current_state SET published_version_no = 1`)
@@ -131,7 +131,7 @@ VALUES ($1, 1, 'published', $2, $3, 'h', $4, now(), $4, now())`, uuid.New(),
 		}
 		ver, src := published()
 		assert.Equal(t, 2, ver)
-		assert.Contains(t, src, "paas.example.com/v1\\n")
+		assert.Contains(t, src, "zeokeel.com/v1\\n")
 		assert.NotContains(t, src, "v1alpha1")
 	}
 	// M3 新列已补齐（ADR-071、ADR-072～075），已有数据取默认值；按部门授予后同一成员可在多个部门各有一条绑定。

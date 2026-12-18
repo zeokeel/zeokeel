@@ -8,11 +8,11 @@ import (
 	"github.com/zeokeel/zeokeel/internal/contract"
 )
 
-const testSkillAPIGroup = "paas.example.com"
+const testSkillAPIGroup = "zeokeel.com"
 
 // TestParseSkillYAMLValid 校验 20.4.4 示例的 Skill YAML 解析结果。
 func TestParseSkillYAMLValid(t *testing.T) {
-	raw := `apiVersion: paas.example.com/v1
+	raw := `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review
@@ -53,7 +53,7 @@ spec:
 	}
 
 	// apiVersion 必须匹配部署的 dsl.api_group，而不是硬编码 zeokeel.io。
-	other := strings.Replace(raw, "apiVersion: paas.example.com/v1", "apiVersion: corp.example.com/v1", 1)
+	other := strings.Replace(raw, "apiVersion: zeokeel.com/v1", "apiVersion: corp.example.com/v1", 1)
 	if _, cerr := parseAndValidateSkill("corp.example.com", "contract-review", other); cerr != nil {
 		t.Fatalf("应接受本部署组名: %v", cerr)
 	}
@@ -65,7 +65,7 @@ spec:
 // TestParseSkillTitleVariants 校验 title 的字符串 / 多语言 map 与回退顺序。
 func TestParseSkillTitleVariants(t *testing.T) {
 	base := func(title string) string {
-		return `apiVersion: paas.example.com/v1
+		return `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: t-skill
@@ -102,7 +102,7 @@ spec:
 
 // TestParseSkillYAMLErrors 校验 YAML / 资源头 / spec 的各类校验失败。
 func TestParseSkillYAMLErrors(t *testing.T) {
-	const head = `apiVersion: paas.example.com/v1
+	const head = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review
@@ -127,12 +127,12 @@ metadata:
 		{"空白", "   \n", "spec 不能为空"},
 		{"YAML 语法错误", "kind: [unclosed\n", "spec"},
 		{"未知顶层字段", valid + "extra: 1\n", "spec"},
-		{"缺少 kind", "apiVersion: paas.example.com/v1\nmetadata:\n  name: contract-review\n  title: 合同审核\n" + specOK, "kind 必须是 Skill"},
+		{"缺少 kind", "apiVersion: zeokeel.com/v1\nmetadata:\n  name: contract-review\n  title: 合同审核\n" + specOK, "kind 必须是 Skill"},
 		{"kind 错误", strings.Replace(valid, "kind: Skill", "kind: Workflow", 1), "kind 必须是 Skill"},
 		{"kind 大小写错误", strings.Replace(valid, "kind: Skill", "kind: skill", 1), "kind 必须是 Skill"},
-		{"缺少 apiVersion", strings.Replace(valid, "apiVersion: paas.example.com/v1\n", "", 1), "apiVersion"},
-		{"apiVersion 硬编码 zeokeel.io", strings.Replace(valid, "paas.example.com/v1", "zeokeel.io/v1", 1), "apiVersion"},
-		{"apiVersion 版本号错误", strings.Replace(valid, "paas.example.com/v1", "paas.example.com/v2", 1), "apiVersion"},
+		{"缺少 apiVersion", strings.Replace(valid, "apiVersion: zeokeel.com/v1\n", "", 1), "apiVersion"},
+		{"apiVersion 硬编码 zeokeel.io", strings.Replace(valid, "zeokeel.com/v1", "zeokeel.io/v1", 1), "apiVersion"},
+		{"apiVersion 版本号错误", strings.Replace(valid, "zeokeel.com/v1", "zeokeel.com/v2", 1), "apiVersion"},
 		{"缺少 metadata.name", strings.Replace(valid, "  name: contract-review\n", "", 1), "metadata.name"},
 		{"metadata.name 与输入不一致", valid, "metadata.name"},
 		{"缺少 metadata.title", strings.Replace(valid, "  title:\n    zh: 合同审核\n", "", 1), "metadata.title"},

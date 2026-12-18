@@ -20,14 +20,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const m4wDSL = `apiVersion: paas.example.com/v1
+const m4wDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: m4w, title: 集成走查}
 spec:
   timezone: Asia/Shanghai
   mcp: {stage: write}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order, title: 订单}
 spec:
@@ -43,7 +43,7 @@ spec:
   relations:
     lines: {object: order_line, field: order, title: 明细, composition: true, maxItems: 50}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order_line, title: 订单明细}
 spec:
@@ -56,7 +56,7 @@ spec:
       item: {type: string, title: 品名}
       amount: {type: string, title: 金额, x-zeokeel-type: money, x-zeokeel-precision: 18, x-zeokeel-scale: 2}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: task, title: 任务}
 spec:
@@ -72,7 +72,7 @@ spec:
       hours: {type: integer, title: 工时}
       parent: {type: string, format: uuid, title: 上级任务, x-zeokeel-ref: {object: task}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: task_pivot, title: 工时透视}
 spec:
@@ -83,7 +83,7 @@ spec:
     metrics:
       - {fn: sum, field: hours, as: hours}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: task_gantt, title: 任务甘特图}
 spec:
@@ -91,7 +91,7 @@ spec:
   type: gantt
   gantt: {startField: start_on, endField: end_on, titleField: name, parentField: parent, scale: day}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: task_tree, title: 任务树}
 spec:
@@ -99,7 +99,7 @@ spec:
   type: tree
   tree: {parentField: parent, titleField: name, columns: [kind, hours]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: order_print, title: 订单打印}
 spec:
@@ -110,7 +110,7 @@ spec:
     <table>{{range $i, $l := .lines.lines}}<tr><td>{{seq $i}}</td><td>{{$l.item}}</td><td>{{money $l.amount}}</td></tr>{{end}}</table>
     <p>合计：{{money .record.total}}（{{rmb .record.total}}）</p>
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Inbound
 metadata: {name: erp_order, title: ERP 订单}
 spec:
@@ -122,7 +122,7 @@ spec:
     args: "{'title': request.body.title, 'contact': request.body.contact}"
   response: {body: "{'orderId': result.id}"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PublicForm
 metadata: {name: order_request, title: 在线下单}
 spec:

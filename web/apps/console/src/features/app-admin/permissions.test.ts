@@ -2,13 +2,13 @@ import { listResources } from '@zeokeel/designer'
 import { describe, expect, it } from 'vitest'
 import { addRole, permissionMatrix, setPermission, setScope } from './permissions.ts'
 
-const APP = `apiVersion: paas.example.com/v1
+const APP = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
   title: 客户管理
 `
-const OBJ = (name: string, title: string) => `apiVersion: paas.example.com/v1
+const OBJ = (name: string, title: string) => `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: ${name}
@@ -19,7 +19,7 @@ spec:
     properties:
       name: {type: string}
 `
-const ROLE = `apiVersion: paas.example.com/v1
+const ROLE = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -121,7 +121,7 @@ describe('setPermission', () => {
   })
 
   it('角色没有 permissions 时创建', () => {
-    const src = `${SRC}---\napiVersion: paas.example.com/v1\nkind: Role\nmetadata:\n  name: viewer\n  title: 只读\n`
+    const src = `${SRC}---\napiVersion: zeokeel.com/v1\nkind: Role\nmetadata:\n  name: viewer\n  title: 只读\n`
     const next = setPermission(src, 'viewer', 'ticket', 'read', true)
     expect(permissionMatrix(next).cell('viewer', 'ticket').actions.read).toBe(true)
   })
@@ -149,7 +149,7 @@ describe('addRole', () => {
     const next = addRole(SRC, 'viewer', '只读')
     const r = listResources(next).find((x) => x.kind === 'Role' && x.name === 'viewer')
     expect(r?.value.metadata).toEqual({ name: 'viewer', title: '只读' })
-    expect(r?.value.apiVersion).toBe('paas.example.com/v1')
+    expect(r?.value.apiVersion).toBe('zeokeel.com/v1')
     expect(() => addRole(next, 'viewer', '重复')).toThrow()
     expect(() => addRole(SRC, 'admin', '管理员')).toThrow()
     expect(() => addRole(SRC, 'Bad-Name', 'x')).toThrow()

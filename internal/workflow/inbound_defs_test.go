@@ -8,7 +8,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/expr"
 )
 
-const ticketObject = `{"apiVersion":"paas.example.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_t"},"spec":{"schema":{"type":"object",
+const ticketObject = `{"apiVersion":"zeokeel.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_t"},"spec":{"schema":{"type":"object",
 "required":["title","category","reporter"],"properties":{
 "title":{"type":"string","title":"标题","maxLength":200,"x-zeokeel-id":"fld_1"},
 "category":{"type":"string","title":"类别","oneOf":[{"const":"hw","title":"硬件"},{"const":"sw","title":"软件"}],"x-zeokeel-validations":[{"rule":"true"}]},
@@ -18,10 +18,10 @@ const ticketObject = `{"apiVersion":"paas.example.com/v1","kind":"Object","metad
 
 func TestBuildAppDefsIntegration(t *testing.T) {
 	content := testContent(t, ticketObject,
-		`{"apiVersion":"paas.example.com/v1","kind":"Inbound","metadata":{"name":"mail_in","id":"inb_1"},"spec":{"auth":{"type":"token","secretRef":"k"},"accept":"email","emit":{},"dedupe":"request.email.messageId"}}`,
-		`{"apiVersion":"paas.example.com/v1","kind":"Inbound","metadata":{"name":"gl","id":"inb_2","title":"GitLab"},"spec":{"auth":{"type":"hmac","secretRef":"k","header":"X-S"},"maxBodyBytes":5000000,"when":"request.body.a == 1","call":{"capability":"crm.ticket.create","args":"{'title': request.body.t}"},"response":{"body":"{'id': result.id}"}}}`,
-		`{"apiVersion":"paas.example.com/v1","kind":"PublicForm","metadata":{"name":"repair","id":"pbf_1","title":"报修"},"spec":{"object":"ticket","fields":["title","category","contact_email"],"defaults":{"status":"'new'"},"identity":{"mode":"email","emailField":"contact_email"},"antiSpam":{"proofOfWork":30,"honeypot":false},"status":{"fields":["status"]}}}`)
-	d, err := BuildAppDefs("crm", 1, content, expr.NewEngine(expr.EngineOptions{}), "paas.example.com")
+		`{"apiVersion":"zeokeel.com/v1","kind":"Inbound","metadata":{"name":"mail_in","id":"inb_1"},"spec":{"auth":{"type":"token","secretRef":"k"},"accept":"email","emit":{},"dedupe":"request.email.messageId"}}`,
+		`{"apiVersion":"zeokeel.com/v1","kind":"Inbound","metadata":{"name":"gl","id":"inb_2","title":"GitLab"},"spec":{"auth":{"type":"hmac","secretRef":"k","header":"X-S"},"maxBodyBytes":5000000,"when":"request.body.a == 1","call":{"capability":"crm.ticket.create","args":"{'title': request.body.t}"},"response":{"body":"{'id': result.id}"}}}`,
+		`{"apiVersion":"zeokeel.com/v1","kind":"PublicForm","metadata":{"name":"repair","id":"pbf_1","title":"报修"},"spec":{"object":"ticket","fields":["title","category","contact_email"],"defaults":{"status":"'new'"},"identity":{"mode":"email","emailField":"contact_email"},"antiSpam":{"proofOfWork":30,"honeypot":false},"status":{"fields":["status"]}}}`)
+	d, err := BuildAppDefs("crm", 1, content, expr.NewEngine(expr.EngineOptions{}), "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}

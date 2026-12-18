@@ -90,7 +90,7 @@ func testModel(key string) *model.App {
 		o.CreateInput = createSchema(o)
 		o.UpdateInput = updateSchema(o)
 	}
-	return &model.App{Key: key, SnapshotNo: 1, TimeZone: "Asia/Shanghai", APIGroup: "paas.example.com",
+	return &model.App{Key: key, SnapshotNo: 1, TimeZone: "Asia/Shanghai", APIGroup: "zeokeel.com",
 		DeploymentID: "dep_test", Objects: []*model.Object{cust, opp, deal, line}}
 }
 

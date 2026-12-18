@@ -58,7 +58,7 @@ func TestFixedRoleNames(t *testing.T) {
 }
 
 func TestValidateAPIGroup(t *testing.T) {
-	for _, g := range []string{"paas.example.com", "a.b", "x-1.corp.local"} {
+	for _, g := range []string{"zeokeel.com", "a.b", "x-1.corp.local"} {
 		if err := ValidateAPIGroup(g); err != nil {
 			t.Errorf("%q 应合法: %v", g, err)
 		}
@@ -135,5 +135,16 @@ func TestNoBIInTestEnv(t *testing.T) {
 	}
 	if err := EnsureSQLLogin(t.Context(), nil, "crm@test", "x"); !errors.Is(err, ErrNoBIInTestEnv) {
 		t.Fatalf("EnsureSQLLogin: %v", err)
+	}
+}
+
+// ADR-456：库里的 dsl.api_group 必须等于当前二进制的品牌组名；换了品牌的二进制不能接管其他品牌初始化的库。
+func TestCheckAPIGroupMatches(t *testing.T) {
+	if err := CheckAPIGroupMatches("zeokeel.com", "zeokeel.com"); err != nil {
+		t.Fatalf("一致时不应报错: %v", err)
+	}
+	err := CheckAPIGroupMatches("paas.example.com", "zeokeel.com")
+	if err == nil || !strings.Contains(err.Error(), "paas.example.com") || !strings.Contains(err.Error(), "zeokeel.com") {
+		t.Fatalf("不一致应报错并写明两个组名，got %v", err)
 	}
 }

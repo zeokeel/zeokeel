@@ -102,6 +102,7 @@ func TestParseMountInfoFor(t *testing.T) {
 	info := `22 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw
 100 22 7:3 / /var/lib/zeokeel/users/u-1 rw,nosuid,nodev,relatime shared:50 - ext4 /dev/loop3 rw
 101 22 0:50 / /var/lib/zeokeel/users/u-2/workspace rw - tmpfs tmpfs rw
+102 100 7:4 / /var/lib/zeokeel/users/u-1/sessions/rt-1 rw,nosuid,nodev,relatime shared:51 - ext4 /dev/loop4 rw
 `
 	src, ok := mountSourceAt(info, "/var/lib/zeokeel/users/u-1")
 	if !ok || src != "/dev/loop3" {
@@ -110,8 +111,9 @@ func TestParseMountInfoFor(t *testing.T) {
 	if _, ok := mountSourceAt(info, "/var/lib/zeokeel/users/u-2"); ok {
 		t.Fatal("u-2 本身不是挂载点")
 	}
-	pts := mountPointsUnder(info, "/var/lib/zeokeel/users")
-	if len(pts) != 1 || pts[0] != "/var/lib/zeokeel/users/u-1" {
-		t.Fatalf("mountPointsUnder=%v", pts)
+	// 会话临时镜像挂在用户镜像之内：先卸深的（ADR-462）
+	pts := loopMountsUnder(info, "/var/lib/zeokeel/users")
+	if len(pts) != 2 || pts[0] != "/var/lib/zeokeel/users/u-1/sessions/rt-1" || pts[1] != "/var/lib/zeokeel/users/u-1" {
+		t.Fatalf("loopMountsUnder=%v", pts)
 	}
 }

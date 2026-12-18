@@ -42,7 +42,7 @@ export function resourceOptions(
     .map((r) => ({ value: r.name, label: (r.value.metadata as { title?: string } | undefined)?.title || r.name }))
 }
 
-const DEFAULT_API_VERSION = 'paas.example.com/v1'
+const DEFAULT_API_VERSION = 'zeokeel.com/v1'
 
 /** apiVersionOf 取已有资源的 apiVersion：保存时平台会改写为本部署的组名（第 5.2.4 节），这里沿用即可。 */
 export function apiVersionOf(resources: readonly ResourceEntry[]): string {

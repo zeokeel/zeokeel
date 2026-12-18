@@ -77,7 +77,7 @@ func TestCommittedSchemasUpToDate(t *testing.T) {
 
 func TestTranslateMessages(t *testing.T) {
 	src := m1App + `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: v, title: V}
 spec:
@@ -86,7 +86,7 @@ spec:
   table: {pageSize: 500, columns: [name, {field: x, width: 0}]}
   sort: [{field: a}, {field: b}, {field: c}, {field: d}]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: ap, title: A}
 spec:

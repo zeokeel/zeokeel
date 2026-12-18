@@ -54,7 +54,7 @@ describe('技能编辑：业务表单为主，YAML 是高级选项（U6，ADR-37
     const spec = buildSkillSpec(
       'contract-review',
       { title: '合同审核', when: '审核合同时', prompt: '先读合同', capabilities: ['crm.contract.get'] },
-      'paas.example.com/v1',
+      'zeokeel.com/v1',
     )
     const html = await renderHtml(
       wrap(
@@ -78,7 +78,7 @@ describe('技能编辑：业务表单为主，YAML 是高级选项（U6，ADR-37
 
   it('编辑手写的定义（含业务表单不支持的字段）：直接打开高级编辑，并说明原因', async () => {
     const spec =
-      'apiVersion: paas.example.com/v1\nkind: Skill\nmetadata:\n  name: t\n  title: 示例\nspec:\n  when: x\n  capabilities: []\n  prompt: y\n  resources: [a]\n'
+      'apiVersion: zeokeel.com/v1\nkind: Skill\nmetadata:\n  name: t\n  title: 示例\nspec:\n  when: x\n  capabilities: []\n  prompt: y\n  resources: [a]\n'
     const html = await renderHtml(
       wrap(
         <SkillEditorForm

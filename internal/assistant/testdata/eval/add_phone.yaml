@@ -8,7 +8,7 @@ expect:
     - {type: field, object: customer, titleContains: 手机, logicalType: phone, required: true}
 reference:
   resources: |
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Object
     metadata: {name: customer, title: 客户}
     spec:

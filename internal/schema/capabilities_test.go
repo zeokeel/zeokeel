@@ -22,9 +22,9 @@ func (c capCatalog) CapabilityInfo(id string) (dsl.CapabilityInfo, bool) {
 
 func flowSource(key, capability string) string {
 	return `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
-metadata: {name: notify, title: 通知, annotations: {paas.example.com/run-as: initiator}}
+metadata: {name: notify, title: 通知, annotations: {zeokeel.com/run-as: initiator}}
 spec:
   document: {dsl: '1.1.0', namespace: ` + key + `, name: notify, version: '1.0.0'}
   evaluate: {language: cel}

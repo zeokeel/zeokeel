@@ -3,19 +3,19 @@ import { renderHtml } from '../../shared/testing.tsx'
 import { PermissionMatrixView } from './PermissionMatrix.tsx'
 import { permissionMatrix } from './permissions.ts'
 
-const SRC = `apiVersion: paas.example.com/v1
+const SRC = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
   title: 客户
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: contract
   title: 合同
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

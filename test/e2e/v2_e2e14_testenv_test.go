@@ -20,7 +20,7 @@ import (
 // iso14DSL：record.created 触发 Webhook 与一个 call: http 流程（连接器指向外部假服务）。
 func iso14DSL(appID, sinkURL string) string {
 	host := strings.TrimPrefix(sinkURL, "http://")
-	return fmt.Sprintf(`apiVersion: paas.example.com/v1
+	return fmt.Sprintf(`apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: iso14, id: %s, title: 隔离}
 spec:
@@ -29,10 +29,10 @@ spec:
   webhooks:
     - name: erp_sync
       url: https://%s/hooks/zeokeel
-      events: [com.example.paas.record.created]
+      events: [com.zeokeel.record.created]
       secretRef: hook_key
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}
 spec:
@@ -44,7 +44,7 @@ spec:
       subject: {type: string, title: 主题}
       note: {type: string, title: 备注}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Connector
 metadata: {name: ext, title: 外部系统}
 spec:
@@ -52,7 +52,7 @@ spec:
   auth: {type: none}
   allowedPaths: ["/api/*"]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: notify_ext, title: 通知外部系统}
 spec:
@@ -62,7 +62,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.created
+          type: com.zeokeel.record.created
           subject: iso14/ticket
   do:
     - ping:

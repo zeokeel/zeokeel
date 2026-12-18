@@ -9,7 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zeokeel/zeokeel/internal/contract"
-	"github.com/zeokeel/zeokeel/internal/sandbox"
 )
 
 // platform.runtime.mine：员工自助查看本人的运行环境（ADR-188）。
@@ -26,8 +25,9 @@ func runtimeMineOut() string {
 	item := outSchema(`"id":`+uuidType+`,"sessionId":`+uuidType+`,"state":`+runtimeStateEnum+`,"lastActiveAt":`+dateTime+`,"expiresAt":`+dateTime+
 		`,"usedMB":{"type":"integer","minimum":0},"limitMB":{"type":"integer","minimum":0}`,
 		"id", "sessionId", "state", "lastActiveAt", "expiresAt", "limitMB")
-	return outSchema(`"enabled":{"type":"boolean"},"reason":{"type":"string"},"workspace":`+ws+`,"runtimes":{"type":"array","items":`+item+`}`,
-		"enabled", "workspace", "runtimes")
+	lim := outSchema(runtimeLimitItemProps, "cpuMillis", "memoryMB", "workspaceMB")
+	return outSchema(`"enabled":{"type":"boolean"},"reason":{"type":"string"},"workspace":`+ws+`,"limits":`+lim+`,"runtimes":{"type":"array","items":`+item+`}`,
+		"enabled", "workspace", "limits", "runtimes")
 }
 
 func (s *Service) runtimeMine(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -36,8 +36,14 @@ func (s *Service) runtimeMine(ctx context.Context, c *contract.Call) (*contract.
 	}
 	me := c.Principal.UserID
 	eng := s.runtimeEngine()
-	limit := sandbox.DefaultLimits().DiskMB
-	out := map[string]any{"enabled": false, "runtimes": []any{}, "workspace": map[string]any{"usedMB": 0, "limitMB": limit, "full": false}}
+	// 本人生效的资源限额（ADR-462）；workspace.limitMB 是工作区上限（不含会话临时空间）。
+	eff, lerr := s.RuntimeLimitsFor(ctx, me)
+	if lerr != nil {
+		s.d.Logger.WarnContext(ctx, "读取资源限额失败，按默认值展示", "err", lerr)
+	}
+	limit := eff.DiskMB
+	out := map[string]any{"enabled": false, "runtimes": []any{}, "limits": limitsOut(eff),
+		"workspace": map[string]any{"usedMB": 0, "limitMB": limit, "full": false}}
 	if eng == nil {
 		out["reason"] = "管理员尚未开启助理运行环境，助理暂时只能对话和调用应用功能，不能执行命令"
 		return result(out), nil
@@ -88,12 +94,12 @@ WHERE user_id = $1 AND purpose = 'session' ORDER BY last_active_at DESC, id LIMI
 	for _, rt := range active {
 		item := map[string]any{
 			"id": rt.ID.String(), "sessionId": rt.SessionID.String(), "state": string(rt.State),
-			"lastActiveAt": rt.LastActiveAt.UTC(), "expiresAt": rt.ExpiresAt.UTC(), "limitMB": rt.DiskMB,
+			"lastActiveAt": rt.LastActiveAt.UTC(), "expiresAt": rt.ExpiresAt.UTC(), "limitMB": limit,
 		}
 		if u, uerr := s.runtimeDiskUsage(ctx, eng, rt, runtimeMineFreshness); uerr == nil {
 			item["usedMB"] = u.UsedMB()
 			if !measured || u.UsedBytes > wsBytes {
-				wsBytes, wsLimit, measured = u.UsedBytes, rt.DiskMB, true
+				wsBytes, measured = u.UsedBytes, true
 				best = u
 			}
 		}
@@ -102,7 +108,7 @@ WHERE user_id = $1 AND purpose = 'session' ORDER BY last_active_at DESC, id LIMI
 	if !measured && latest != nil && latest.WorkspaceDir != "" {
 		// 没有活跃会话：只统计用户级 workspace（会话可写层已随会话销毁）。
 		if n, _, uerr := eng.PathUsage(ctx, latest.WorkspaceDir); uerr == nil {
-			wsBytes, wsLimit = n, latest.DiskMB
+			wsBytes = n
 		}
 	}
 	u := RuntimeDiskUsage{UsedBytes: wsBytes, LimitMB: wsLimit}

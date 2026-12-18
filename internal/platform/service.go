@@ -147,6 +147,8 @@ type Service struct {
 	batch batchExecutors
 	// conn 是连接器框架的目录与驱动（ADR-382、384，SetConnectorsDir / RegisterConnectorDriver）。
 	conn connectorRegistry
+	// runtimeCapacity 覆盖本机容量探测（测试注入）；nil 时读取容器 cgroup 与 /proc/meminfo（ADR-462）。
+	runtimeCapacity func() RuntimeCapacity
 }
 
 // SetAssistantEnabled 设置个人助理总开关（assistant.enabled）；false 时 personal.chat 返回 unavailable（不静默排队）。

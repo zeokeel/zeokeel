@@ -13,7 +13,7 @@ import (
 
 // biApp 是开启 BI 的应用：客户带敏感字段 phone（未列入 includeSensitive）与 secret_note（列入），
 // 商机带 multiref 字段 partners。
-const biApplication = `apiVersion: paas.example.com/v1
+const biApplication = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm

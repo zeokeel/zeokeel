@@ -146,7 +146,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 - 静态能力（平台能力）不使用 `init()` 全局注册：各领域包通过 `Specs()` 返回自己的平台能力，`cmd/zeokeel` 在启动第 7 步（第 3.5 节）收集后调用 `registry.SetPlatform` 一次性组装（组装失败时保留原注册表快照，启动失败）。应用能力在构建应用快照时由 DSL 生成，快照替换后由 `cmd/zeokeel` 调用 `registry.PutApp` 放入注册表（失败时保留该应用原有的能力并告警）。
 - 注册表快照 = 平台能力 + 每个应用当前快照中的能力。任何应用快照变化都会构建新的注册表快照，原子替换。
 - 每次调用在开始时绑定注册表快照，调用结束前不变。
-- 结果的 `_meta` 中包含 `<反转组名>/snapshot`（第 5.2.4 节），例如组名为 `paas.example.com` 时：`"com.example.paas/snapshot": {"app": "crm", "snapshot": 42}`。
+- 结果的 `_meta` 中包含 `com.zeokeel/snapshot`（第 5.2.4 节），例如组名为 `zeokeel.com` 时：`"com.zeokeel/snapshot": {"app": "crm", "snapshot": 42}`。
 
 ## 10.4 能力全集
 
@@ -576,7 +576,7 @@ MCP 2026-07-28 没有定义工具搜索或渐进式披露机制。官方 Progres
 
 企业已有的业务库可以分三步接入：
 
-1. **只读接入**：登记一个外部 PostgreSQL 连接（只读账号）；平台读取表结构，生成 `Object` 草稿（带注解 `<api-group>/external: "<连接名>.<schema>.<表>"`），由管理员补充标题和描述；发布后生成只读能力（query、get、aggregate），查询直接发往外部库，行级权限由平台注入。
+1. **只读接入**：登记一个外部 PostgreSQL 连接（只读账号）；平台读取表结构，生成 `Object` 草稿（带注解 `zeokeel.com/external: "<连接名>.<schema>.<表>"`），由管理员补充标题和描述；发布后生成只读能力（query、get、aggregate），查询直接发往外部库，行级权限由平台注入。
 2. **影子同步**：定时把外部表同步到平台管理的表，平台侧可以增加字段、规则、流程。
 3. **迁入**：业务切换到平台后，取消外部注解，表成为普通的平台托管表。
 
@@ -585,7 +585,7 @@ MCP 2026-07-28 没有定义工具搜索或渐进式披露机制。官方 Progres
 **生成规则**（`internal/schema/adopt`；能力 `<app>.dsl.adopt` 与 CLI 调用它）：
 
 - 读取 `pg_catalog`：普通表与分区父表（`relkind` 为 `r` / `p`，不含分区子表）；视图、外部表（FDW）不接入。
-- **主键**：必须是单列，类型为 `uuid`、`smallint`、`integer`、`bigint`、`text`、`varchar`。没有主键或复合主键的表跳过并报告原因。主键列映射为系统列 `id`（不在 `properties` 中声明），列名记入注解 `<api-group>/external-key: "<列名>"`。记录 `id` 的 JSON 表示一律为字符串（整数主键为十进制字符串）。
+- **主键**：必须是单列，类型为 `uuid`、`smallint`、`integer`、`bigint`、`text`、`varchar`。没有主键或复合主键的表跳过并报告原因。主键列映射为系统列 `id`（不在 `properties` 中声明），列名记入注解 `zeokeel.com/external-key: "<列名>"`。记录 `id` 的 JSON 表示一律为字符串（整数主键为十进制字符串）。
 - **对象名** = 表名；不满足 api_name 规则（第 00 章）或是保留名时由调用方指定，否则该表跳过。
 - **字段**：每列一个字段，名称 = 列名。列名不满足字段 api_name 规则（含系统列名 `created_at` 等、PG 系统列名、`_` 开头）的列跳过并报告——外部对象只有 `id` 一个系统列。类型映射：
 
@@ -651,7 +651,7 @@ MCP 2026-07-28 没有定义工具搜索或渐进式披露机制。官方 Progres
 - `tools/list` 固定只有三个目录工具（不随快照变化，`tools.listChanged = false`，不提供 `subscriptions/listen`）；不提供 resources、prompts、MCP Apps 与 Tasks 扩展（这些只在应用端点提供）。
 - 目录中的名称 = **能力 ID**（如 `crm.opportunity.win`、`platform.user.me`），不是端点上的工具名：不同应用的同名工具不冲突。`catalog_search` / `catalog_describe` 的输出结构与 10.9.1 相同，`name` 为能力 ID；`catalog_describe` 的描述中不附 `app://` 资源 URI（聚合端点没有资源）。
 - scope：令牌受众为 `https://<host>/mcp`，scope 取值与各端点相同（`platform:*`、`app:<key>:*`，第 8.2 节）。`catalog_search` / `catalog_describe` 只需有效令牌；`catalog_invoke` 在 handler 中检查被调用能力的 scope（未声明 scope 的能力取其所属端点的基础读 scope），不足时返回 `insufficient_scope` 的 `isError` 结果（与 10.9.1 相同，不能 step-up）。未认证时 `WWW-Authenticate` 的 `scope` 为 `platform:read`；PRM（`/.well-known/oauth-protected-resource/mcp`）的 `scopes_supported` 为 `["platform:read", "platform:write", "platform:admin", "offline_access"]`（应用 scope 按应用动态，不逐一列出）。
-- `catalog_invoke` 把能力 ID 交给 `registry.Invoke`，确认闸门（含 `write_confirm` 阶段）、幂等、审计与直接调用相同；结果 `_meta` 的 `<反转组名>/snapshot` 取被调用能力所属应用的快照号。确认指引与 MRTR 重试与 10.6.3 相同。
+- `catalog_invoke` 把能力 ID 交给 `registry.Invoke`，确认闸门（含 `write_confirm` 阶段）、幂等、审计与直接调用相同；结果 `_meta` 的 `com.zeokeel/snapshot` 取被调用能力所属应用的快照号。确认指引与 MRTR 重试与 10.6.3 相同。
 - 未找到或不可调用的名称返回 JSON-RPC `-32602`。适配器通过注入的接口取得用户可访问的应用列表（`mcpserver.AppLister`），再逐个取端点视图。
 
 **控制台中的接入地址（ADR-105）：** 端点地址以 `server.public_url`（`platform.deployment.info` 的 `publicUrl`；旧后端未返回时取当前页面 origin）为基准拼出，不让管理员查文档。个人设置 "连接 AI 助手"（`/me/mcp`）显示聚合地址与复制、接入步骤、通用配置片段（标准 `mcpServers` 写法：`{"type": "http", "url": …}`；命令行 `claude mcp add --transport http …`；不支持浏览器登录的客户端以个人 API 令牌经 `Authorization: Bearer` 携带）、平台端点与本人在正式版有角色的应用端点（`platform.app.list` 的 `mcpStage` 为 `off` 的应用不列出，其余在应用名旁以标签显示 "只读" / "写入需确认" / "可写入"）；平台管理 OAuth 客户端页页首显示聚合地址、平台端点与客户端策略说明；应用设置 "MCP 接入" 显示本应用端点（测试版能力分区已加载时附 `/test` 端点）与当前阶段的业务说明，阶段为 `off` 时提示该应用不出现在聚合地址中（第 12.2 节）。
@@ -664,7 +664,7 @@ MCP 2026-07-28 没有定义工具搜索或渐进式披露机制。官方 Progres
   - 只在应用端点提供。`server/discover` 的 `capabilities.extensions["io.modelcontextprotocol/tasks"] = {"cancel": {}, "requests": {"tools": {"call": {}}}}`；不提供 `tasks/list`（`-32601`）。`tools/list` 中 `Kind = KindJob` 的工具带 `_meta["io.modelcontextprotocol/tasks"] = {"taskSupport": "optional"}`（SDK 的 `Tool` 没有 `execution` 字段）。
   - **创建**：`tools/call` 的 `params` 带 `task`（`{ttl?}`），且目标是 job 能力（直接调用，或渐进式下经 `catalog_invoke`）时，执行调用管道，取结果中的 `jobId`，返回 `{"task": Task}`。task ID 即任务 ID（`platform.job.id`）。目标不是 job 能力时忽略 `task`，按普通调用处理；调用失败返回普通 `isError` 结果；需要确认时返回 10.6.3 的降级文本结果（这条路径不返回 MRTR）。`Mcp-Method` / `Mcp-Name` 与请求体不一致时返回 400 + `-32020`。
   - `Task` = `{taskId, status, statusMessage?, createdAt, lastUpdatedAt, ttl, pollInterval, _meta?}`。状态映射：`queued` / `running` → `working`，`succeeded` → `completed`，`failed` → `failed`，`cancelled` → `cancelled`。`ttl` = 7 天（任务保留期，第 11.1.2 节），`pollInterval` = 2000 毫秒。
-  - **进度**：`statusMessage` 由 `platform.job.progress` 生成（`"<message>（done/total）"`），原始值放在 `_meta["<反转组名>/progress"]`；无状态模式不推送 `notifications/tasks/status`，客户端用 `tasks/get` 轮询。
+  - **进度**：`statusMessage` 由 `platform.job.progress` 生成（`"<message>（done/total）"`），原始值放在 `_meta["com.zeokeel/progress"]`；无状态模式不推送 `notifications/tasks/status`，客户端用 `tasks/get` 轮询。
   - `tasks/get {taskId}` → `Task`，经 `<app>.job.get` 读取，scope 同 `job.get`。`tasks/cancel {taskId}` → `Task`，经 `<app>.job.cancel`，scope 同 `job.cancel`（只读 token 返回 403 step-up）；任务已结束时返回 `-32602`。`tasks/result {taskId}` 阻塞到任务结束（客户端断开即取消）：`completed` 返回与普通调用相同映射的结果（`structuredContent` = 任务 `result`），`failed` / `cancelled` 返回 `isError` 结果；结果 `_meta["io.modelcontextprotocol/related-task"] = {"taskId"}`。
   - 任务不存在或不属于调用者（所有权规则见第 11.1.1 节）一律返回 `-32602`。
 - 进度：长于 2 秒的同步能力，**仅当**请求 `_meta` 中带 `progressToken` 时，在响应流中发送 `notifications/progress`。
@@ -858,12 +858,16 @@ CI 检查后端只注册以下 HTTP 路由；新增路由必须修改本表并�
 | `platform.runtime.list` / `get` 用量字段（2026-12-15，ADR-188，向后兼容新增） | 每项新增 `limitMB`（= `diskMb`）与可选 `usedMB`（最近一次测量的会话可写层 + 本人 workspace 占用，MB；尚未测量时省略） |
 | `platform.runtime.list` 回收原因（ADR-366，向后兼容新增） | 已停止 / 失败的项带 `endReason`：最近一次结束事件的原因（`ttl`、`idle`、`superseded`、`conversation_deleted`、`stale`），手动停止为 `stopped`、强制结束为 `killed`、无原因的失败为 `failed`；运行中的项省略。界面列表增加 "回收原因" 列，已停止 / 失败的项不显示到期时间 |
 | `platform.runtime.mine`（2026-12-15，ADR-188；仅界面，`RequireLoggedIn`，只读，只返回本人） | 输入 `{}`；输出 `{enabled, reason?, workspace: {usedMB, limitMB, full}, runtimes: [{id, sessionId, state, lastActiveAt, expiresAt, usedMB?, limitMB}]}`。运行时未启用时返回 `enabled=false` 与业务化 `reason`（不报错），供员工端展示「工作区已用 X / Y MB」及「工作区已满，请清理文件」 |
+| `platform.runtime.mine` 限额字段（2026-12-18，ADR-462，向后兼容新增） | 输出新增 `limits: {cpuMillis, memoryMB, workspaceMB}`（本人生效值）；`workspace.limitMB` 改为工作区上限（不再含会话可写层） |
+| `platform.runtime.limits.default.get` / `set`（ADR-462；仅界面，`platform_admin`） | `get` 输入 `{}`，输出 `{cpuMillis, memoryMB, workspaceMB, sessionScratchMB, capacity: {cpuMillis, memoryMB}}`（`capacity` 为本机可设上限）；`set` 输入同四项（全部必填），超出范围或本机容量返回 `validation_failed`；写审计（旧值、新值） |
+| `platform.runtime.limits.user.get` / `set` / `clear`（ADR-462；仅界面，`platform_admin`；`org_admin` 不可用） | `get` 输入 `{userId}`，输出 `{userId, override: {cpuMillis?, memoryMB?, workspaceMB?}, effective: {cpuMillis, memoryMB, workspaceMB}}`；`set` 输入 `{userId, cpuMillis?: int \| null, memoryMB?: int \| null, workspaceMB?: int \| null}`（省略不改，`null` 恢复沿用默认）；`clear` 输入 `{userId}` 三项全部恢复默认；用户不存在返回 `not_found`；写审计 |
 | `platform.runtime.stop` / `reset` / `gc`（`platform_admin`；`reset` 销毁并重建会话运行时，`workspace` 保留；`stop`/`reset`/`gc` 为 high+human+destructive） | `stop`/`reset` 输入 `{runtimeId}`，输出 `{runtimeId, state}`；`gc` 输入 `{dryRun?}`，输出 `{deleted, freedBytes}`（`deleted` = 实际/将删除的目录数：会话 upper 整目录 + 仅当显式配置 `runtime.workspace_retention_days > 0` 时超保留期的用户 workspace；`freedBytes` 为这些目录普通文件字节和；过期 `sandbox_egress` 清理不计入 `deleted`，另在内部 `egressDeleted` 摘要/审计记录；`dryRun` 不改 DB/FS，幂等；workspace 默认 0=永不删除，显式清理时写 `platform.runtime.workspace_purge` 审计 + `system` 站内通知）；`stop` 对 failed 保持 failed、对 stopped/absent 幂等 |
 | `platform.runtime.egress`（第 20.2.6 节；只读流量） | 输入 `{taskId?, userId?, host?, from?, to?, limit?, cursor?}`（`from` 含/`to` 不含，按 `first_at`；游标按 `(lastAt, taskId, host, port)`）；输出 `{items: [{taskId, userId, host, port, requestCount, bytesOut, bytesIn, firstAt, lastAt}], nextCursor?}`；跨 flush 窗口的行按 `(task,user,host,port)` 求和 |
 | `platform.mcp.grant.list` / `get`（第 20.4.1 节） | 项 `{id, subjectType, subjectId, subjectName, includeSubDepartments, app, maxStage, toolFilter, createdBy, createdAt}`；`list` 可选过滤 `{subjectType?, subjectId?, app?}`（`app` 精确匹配，不含全局 NULL 授权）；`org_admin` 只见管理范围内主体的 `ext:<prefix>` 授权 |
 | `platform.mcp.grant.set`（输入 `{subjectType, subjectId, app?, maxStage, toolFilter?, includeSubDepartments?}`，`app` 省略即全部应用；**生效值合并取最严，同一主体+应用重复 set 是显式替换，允许放宽/清空 filter，保留 id/createdBy/createdAt**；`org_admin` 仅可管理 `ext:<prefix>`、范围内主体且不得自授权） / `delete`（输入 `{id}`，输出同 `list` 项） | 同 `list` 的项；`toolFilter` 的 allow 条目可按能力 ID、MCP 工具名或外部工具键匹配，deny 优先；`allow: []` 表示全部不允许，缺省/`null` 表示不限 |
 | `platform.mcp.grant.effective`（有效权限预览，2026-12-14 新增；`platform_admin` 或 `org_admin` 仅限范围内用户的 `ext:` 目标） | 输入 `{userId, app, clientId?}`（`app` 为应用 key 或 `ext:<prefix>`）；输出 `{userId, target, appStage, appStatus, clientStage, clientPolicyApplied, grantStage, effectiveStage, allow, deny, hiddenMatches, matches: [list 项]}`：`effectiveStage = min(appStage, clientStage, grantStage)`；`allow` 为 nil 表示不限、`[]` 表示全部不允许；应用目标的 `appStage` 与运行时一致（快照未加载/未配置/非法时默认 `readonly`），`appStatus` 为平台 app 状态；未给 `clientId` 时 `clientStage=null`、`clientPolicyApplied=false`（生效值不含客户端策略，仅为上限），给出时策略损坏按 `off`；ext 目标 `appStage/appStatus/clientStage=null` 且只受 ext 授权约束；无匹配 grant 时 `grantStage`/`effectiveStage` 为 `off`；`org_admin` 的 `matches` 只含其可见的 ext 授权，其余参与生效值合并的授权计入 `hiddenMatches`（平台管理员看到全部）；预览只计算正式版 stage（不检查应用状态/测试环境；`appStatus` 仅提示，禁用/构建中应用或测试版实际调用可能失败/阶段不同） |
 | `platform.skill.list` / `get`（第 20.4.4 节） | 项 `{id, name, version, title, scopeLevel, ownerDeptId?, enabled, createdBy, updatedAt}`；`get` 另加 `spec`（YAML 原文）、`grants: [{subjectType, subjectId, includeSubDepartments}]`；`list` 可选过滤 `{name?, scopeLevel?, ownerDeptId?, enabled?, limit?}`（默认 200，最大 500；超限截断） |
+| `platform.toolskill.list` / `get` / `set`（第 20.4.4.1 节，ADR-459；仅界面，任何已登录用户，`set` 只影响本人） | `list` 输入 `{}`，输出 `{available, tools: [{name, title, source?, license?, skills: [{key, name, title, description, enabled}]}]}`（助理电脑不可用时 `available=false`、`tools` 为空）；`get` 输入 `{key}`（如 `officecli/word`），输出 `{key, title, description?, tool, toolTitle, content, source?, license?}`（`content` 为平台附加说明 + 官方原文）；`set` 输入 `{key, enabled}`，输出 `{key, enabled}`，存个人偏好 `assistant.toolSkills.disabled`；未知 `key` 返回 `not_found`，助理电脑不可用时 `get`/`set` 返回 `unavailable` |
 | `platform.skill.create` / `update` / `enable` / `disable` / `delete`（`capabilities` 必须是创建者/操作者当前可调能力的子集；update 生成新版本并复制有效分发，目标已停用时新版本保持停用；enable 已有同名启用版本时返回 `conflict`） | `create`/`update` 输入 `{name, spec, scope?}`，`scope` 形状 `{level?: builtin|org|department, ownerDeptId?}`（归属范围，默认 platform_admin→org、org_admin→范围根 department）；`enable`/`disable`/`delete`/`get` 输入 `{id}`；输出同 `get` |
 | `platform.skill.grant` / `revoke`（分级管理员只能授本部门及下级；grant 幂等恢复已撤回） | 输入 `{skillId, subjectType, subjectId, includeSubDepartments?}`，输出同 `get` |
 | `platform.skill.mine.list` / `get`（第 21.3.9 节，ADR-335/336；仅界面，登录用户本人） | `list` 输出 `{items, mineCount, mineLimit}`，项 `{id, title, description?, when, source: mine|team, scopeLevel, ownerDeptId?, status: enabled|trial|disabled, shareRequested, fileCount, noteCount, stepCount, lastSuccessAt?, stale, createdAt, updatedAt}`（`status` 为对本人的生效状态，`stale` 为超过 90 天没有成功使用）；`get` 另加 `instructions`、`steps`、`inputs`、`outputs`、`files: [{name, content}]`、`notes: [{text, verified}]`、`capabilities`（仅团队技能，界面映射为应用名）、`sourceConversationIds`、`sourceTaskIds` |

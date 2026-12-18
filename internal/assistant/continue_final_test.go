@@ -9,18 +9,18 @@ import (
 
 // 新建应用的完整性与 final（第 14.3.2 节、ADR-039）：final: true 不能结束不完整的新应用。
 
-const blankApp = "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: crm\n"
+const blankApp = "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: crm\n"
 
 func tableView(name, obj string) string {
-	return "apiVersion: paas.example.com/v1\nkind: View\nmetadata:\n  name: " + name + "\nspec: {object: " + obj + ", type: table}\n"
+	return "apiVersion: zeokeel.com/v1\nkind: View\nmetadata:\n  name: " + name + "\nspec: {object: " + obj + ", type: table}\n"
 }
 
 func objForm(name, obj string) string {
-	return "apiVersion: paas.example.com/v1\nkind: Form\nmetadata:\n  name: " + name + "\nspec:\n  object: " + obj +
+	return "apiVersion: zeokeel.com/v1\nkind: Form\nmetadata:\n  name: " + name + "\nspec:\n  object: " + obj +
 		"\n  uischema:\n    type: VerticalLayout\n    elements:\n      - {type: Control, scope: '#/properties/title'}\n"
 }
 
-const navAll = "apiVersion: paas.example.com/v1\nkind: Navigation\nmetadata:\n  name: main\nspec:\n  items:\n    - {view: a_list}\n    - {view: b_list}\n    - {object: c}\n"
+const navAll = "apiVersion: zeokeel.com/v1\nkind: Navigation\nmetadata:\n  name: main\nspec:\n  items:\n    - {view: a_list}\n    - {view: b_list}\n    - {object: c}\n"
 
 // threeObjects 是三个对象各有表单与列表视图、一个角色的变更；导航只覆盖 a。
 func threeObjects() []map[string]any {

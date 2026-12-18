@@ -7,7 +7,7 @@
 ## 1. `Action`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata:
   name: calc_best_price
@@ -58,7 +58,7 @@ spec:
 ## 2. `Script`
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata:
   name: pricing

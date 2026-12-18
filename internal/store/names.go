@@ -147,7 +147,7 @@ var dnsLabelRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 // 至少含一个 .，总长 ≤ 63。这是 API 组名规则的唯一实现。
 func ValidateAPIGroup(g string) error {
 	bad := func(why string) error {
-		return fmt.Errorf("API 组名 %q 无效：%s（应为企业控制的小写域名，如 paas.example.com）", g, why)
+		return fmt.Errorf("API 组名 %q 无效：%s（应为企业控制的小写域名，如 zeokeel.com）", g, why)
 	}
 	switch {
 	case g == "":
@@ -161,6 +161,14 @@ func ValidateAPIGroup(g string) error {
 		if !dnsLabelRe.MatchString(label) {
 			return bad("每段只能包含小写字母、数字和 -，不能为空，且不能以 - 开头或结尾")
 		}
+	}
+	return nil
+}
+
+// CheckAPIGroupMatches（ADR-456）：库里的 dsl.api_group 必须等于当前二进制的品牌组名。
+func CheckAPIGroupMatches(stored, expected string) error {
+	if stored != expected {
+		return fmt.Errorf("平台库的 API 组名 dsl.api_group=%q 与本程序品牌的 API 组名 %q 不一致：这个库由其他品牌的程序初始化，不能用本程序启动", stored, expected)
 	}
 	return nil
 }

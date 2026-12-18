@@ -19,7 +19,7 @@
 
 也可以由 Agent 调用 `platform.app.create`（参数 `template` 为模板名）完成。
 
-**改写规则：** 新应用的 key 可以与模板名不同。平台自动改写：组名（改为本部署的组名）、`Application.metadata.name`、流程的 `document.namespace`、流程中调用的本应用能力 ID 前缀、流程中以 `<旧 key>/` 开头的字符串（事件 `subject`、通知的 `toRole`）。CEL 表达式和标题、说明等自由文本**不改写**（第 6.19.1 节第 6 步）。
+**改写规则：** 新应用的 key 可以与模板名不同。平台自动改写：组名（改为 `zeokeel.com`）、`Application.metadata.name`、流程的 `document.namespace`、流程中调用的本应用能力 ID 前缀、流程中以 `<旧 key>/` 开头的字符串（事件 `subject`、通知的 `toRole`）。CEL 表达式和标题、说明等自由文本**不改写**（第 6.19.1 节第 6 步）。
 
 ## 3. 新建后要做的事
 

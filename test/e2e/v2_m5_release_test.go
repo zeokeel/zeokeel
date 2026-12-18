@@ -20,14 +20,14 @@ import (
 	"github.com/zeokeel/zeokeel/internal/schema/bundle"
 )
 
-const m5rDSL = `apiVersion: paas.example.com/v1
+const m5rDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: m5r, title: 发布走查}
 spec:
   timezone: Asia/Shanghai
   mcp: {stage: write} # API 令牌属于外部通道，写操作需要 MCP 接入阶段允许写
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: item, title: 物品}
 spec:
@@ -122,7 +122,7 @@ func TestV2M5Release(t *testing.T) {
 		e := e.forT(t)
 		// 回滚后发布版本即最初的版本（src）；在其上增加一个字段，模拟另一个部署导出的新版本
 		next := strings.TrimRight(src, "\n") + "\n      size: {type: string, title: 规格}\n"
-		next = strings.ReplaceAll(next, "paas.example.com/", "test.example.com/") // 来自另一个部署（组名不同）
+		next = strings.ReplaceAll(next, "zeokeel.com/", "test.example.com/") // 来自另一个部署（组名不同）
 		raw, err := bundle.Encode(bundle.New("m5r", "发布走查", "test.example.com", 9, next, time.Now()))
 		require.NoError(t, err)
 		// 导入是人工确认操作；确认结果只保留标识性字段（第 10.6 节），草稿与计划随后按应用能力读取

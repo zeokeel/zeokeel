@@ -1,5 +1,5 @@
 # 评测集的初始 DSL：精简的客户关系管理应用（第 14.4 节）
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -8,7 +8,7 @@ spec:
   defaultLocale: zh-CN
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -77,7 +77,7 @@ spec:
       field: customer
       title: 跟进记录
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -170,7 +170,7 @@ spec:
       field: opportunity
       title: 跟进记录
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: followup
@@ -217,7 +217,7 @@ spec:
         - const: email
           title: 邮件
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -250,7 +250,7 @@ spec:
     rows:
     - scope: owner
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales_manager
@@ -277,7 +277,7 @@ spec:
     rows:
     - scope: subordinates
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: customer_table
@@ -298,7 +298,7 @@ spec:
   - field: updated_at
     dir: desc
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: opportunity_table

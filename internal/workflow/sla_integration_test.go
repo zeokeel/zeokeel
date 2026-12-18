@@ -55,7 +55,7 @@ func (f *fakeSLAWriter) last(t *testing.T) slaWritten {
 	return f.writes[len(f.writes)-1]
 }
 
-const slaTicketObject = `{"apiVersion":"paas.example.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_ticket","title":"工单"},"spec":{
+const slaTicketObject = `{"apiVersion":"zeokeel.com/v1","kind":"Object","metadata":{"name":"ticket","id":"obj_ticket","title":"工单"},"spec":{
 "titleField":"title",
 "schema":{"type":"object","properties":{
  "title":{"type":"string"},

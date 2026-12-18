@@ -19,6 +19,7 @@ import (
 type Config struct {
 	ID                    string          `json:"id"`
 	Name                  string          `json:"name"`
+	APIGroup              string          `json:"apiGroup"`
 	ShortName             string          `json:"shortName"`
 	Description           string          `json:"description"`
 	Tagline               string          `json:"tagline"`
@@ -71,7 +72,19 @@ var (
 	DWSAgentProduct       = cfg.DWSAgentProduct
 	ILinkBotAgent         = cfg.ILinkBotAgent
 	UserAgent             = cfg.UserAgent
+	// APIGroup 是固定的 DSL API 组名（ADR-456）：DSL apiVersion、平台注解前缀由它派生。
+	APIGroup = cfg.APIGroup
+	// APIGroupReversed 是按 . 分段逆序拼接的组名：CloudEvents type 前缀、能力结果 _meta 键前缀由它派生。
+	APIGroupReversed = reverseDNS(cfg.APIGroup)
 )
+
+func reverseDNS(g string) string {
+	parts := strings.Split(g, ".")
+	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+		parts[i], parts[j] = parts[j], parts[i]
+	}
+	return strings.Join(parts, ".")
+}
 
 // mustLoadConfig 解析构建期注入的 brandJSON；必须同时校验 id（派生标识的来源）与展示/邮件/认证显示字段。
 func mustLoadConfig() Config {
@@ -79,8 +92,8 @@ func mustLoadConfig() Config {
 	if err := json.Unmarshal([]byte(brandJSON), &c); err != nil {
 		panic(fmt.Sprintf("brand: 解析 brand.json 失败: %v", err))
 	}
-	if c.ID == "" || c.Name == "" || c.MailFrom == "" || c.TOTPIssuer == "" || c.OAuthClientName == "" || len(c.I18n) == 0 {
-		panic("brand: brand.json 缺少必填字段（id/name/mailFrom/totpIssuer/oauthClientName/i18n）")
+	if c.ID == "" || c.Name == "" || c.APIGroup == "" || c.MailFrom == "" || c.TOTPIssuer == "" || c.OAuthClientName == "" || len(c.I18n) == 0 {
+		panic("brand: brand.json 缺少必填字段（id/name/apiGroup/mailFrom/totpIssuer/oauthClientName/i18n）")
 	}
 	return c
 }

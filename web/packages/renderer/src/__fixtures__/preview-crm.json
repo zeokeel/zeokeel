@@ -19,7 +19,7 @@
           "titles": { "en-US": "CRM" },
           "description": "管理客户、联系人、商机、合同与跟进记录；销售看自己负责的数据，经理看下属与本部门的数据"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Approval",
@@ -50,7 +50,7 @@
           "title": "大额商机审批",
           "description": "成交金额 ≥ 50 万的商机赢单前，由负责人的直属上级审批；≥ 200 万时再由销售总监审批"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -101,7 +101,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTHM51ZVS", "name": "contact_default", "title": "联系人表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -134,7 +134,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTN594GFF", "name": "contract_default", "title": "合同表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -187,7 +187,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRWGQBKBSAB2PBTPN639T4", "name": "customer_default", "title": "客户表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -232,7 +232,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRWGQCV07Q18Z6WEQMPS6Z", "name": "followup_default", "title": "跟进记录表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -316,7 +316,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRWGQCV07Q18Z6WF592Z5W", "name": "opportunity_default", "title": "商机表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -352,7 +352,7 @@
           "name": "opportunity_line_default",
           "title": "商机明细表单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Navigation",
@@ -384,7 +384,7 @@
           ]
         },
         "metadata": { "id": "nav_01M9HRWGQCV07Q18Z6X5XFCMFX", "name": "main", "title": "主菜单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -491,7 +491,7 @@
           "titles": { "en-US": "Contact" },
           "description": "客户企业中的联系人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -634,7 +634,7 @@
           "titles": { "en-US": "Contract" },
           "description": "与客户签订的销售合同。商机赢单后由流程自动创建（每个商机至多一份），负责人为商机负责人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -821,7 +821,7 @@
           "titles": { "en-US": "Customer" },
           "description": "与本企业有业务往来或潜在往来的企业客户。无负责人的客户属于公海，销售可以领取（assign 给自己）"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -925,7 +925,7 @@
           "titles": { "en-US": "Follow-up" },
           "description": "对客户的一次跟进（电话、拜访、会议等），可关联商机与联系人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -1176,7 +1176,7 @@
           "titles": { "en-US": "Opportunity" },
           "description": "一次潜在的销售机会，从线索确认到赢单或输单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -1268,7 +1268,7 @@
           "titles": { "en-US": "Opportunity Line" },
           "description": "商机中的产品或服务明细，小计汇总到商机的明细合计"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1307,7 +1307,7 @@
           "titles": { "en-US": "Sales Rep" },
           "description": "一线销售：只能查看和维护自己负责的客户、联系人、商机与跟进记录，可以从公海领取客户"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1326,7 +1326,7 @@
           "titles": { "en-US": "Sales Director" },
           "description": "销售总监：只读查看全部客户与商机，审批大额商机"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1357,7 +1357,7 @@
           "titles": { "en-US": "Sales Manager" },
           "description": "销售团队负责人：查看和管理自己、下属及本部门成员负责的数据；分配客户；删除与恢复记录"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1371,7 +1371,7 @@
           "object": "contact"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WJVWP4ST", "name": "contact_table", "title": "联系人" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1396,7 +1396,7 @@
           "actions": ["sign", "complete", "terminate"]
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WKGCRBXE", "name": "contract_table", "title": "合同" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1422,7 +1422,7 @@
           "object": "customer"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WKJ362VJ", "name": "customer_detail", "title": "客户详情" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1437,7 +1437,7 @@
           "object": "customer"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WMY90286", "name": "customer_pool", "title": "公海客户" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1463,7 +1463,7 @@
           "object": "customer"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WPX953XQ", "name": "customer_table", "title": "我的客户" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1473,7 +1473,7 @@
           "calendar": { "startField": "followed_at", "titleField": "subject" }
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WQ5NF4QC", "name": "followup_calendar", "title": "跟进日历" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1496,7 +1496,7 @@
           "object": "followup"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WRSASNX6", "name": "followup_table", "title": "跟进记录" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1534,7 +1534,7 @@
           "actions": ["qualify", "quote", "negotiate", "win", "lose", "reopen"]
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WT9FVCQ4", "name": "opportunity_detail", "title": "商机详情" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1557,7 +1557,7 @@
           "object": "opportunity_line"
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WW86Q7GB", "name": "opportunity_line_table", "title": "商机明细" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1570,7 +1570,7 @@
           "actions": ["win", "lose"]
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WZCPM2ZC", "name": "opportunity_pipeline", "title": "商机看板" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1594,7 +1594,7 @@
           "actions": ["qualify", "quote", "negotiate", "win", "lose"]
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6WZTA27X3", "name": "opportunity_table", "title": "商机列表" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1658,7 +1658,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRWGQCV07Q18Z6X2KVEVZD", "name": "sales_dashboard", "title": "销售仪表盘" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1702,7 +1702,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "win" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "crm/opportunity"
                 }
               }
@@ -1715,7 +1715,7 @@
           "title": "赢单后创建合同",
           "description": "商机赢单（需要审批时在审批通过、流转执行后）自动创建待签订的合同，并交给商机负责人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1763,7 +1763,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "win" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "crm/opportunity"
                 }
               }
@@ -1776,7 +1776,7 @@
           "title": "赢单通知",
           "description": "商机赢单后通知销售经理与销售总监"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1831,7 +1831,7 @@
           "title": "跟进提醒",
           "description": "每个工作日早上 9 点，提醒今天需要跟进的记录的负责人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       }
     ]
   },

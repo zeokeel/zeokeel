@@ -62,7 +62,7 @@ spec:
 - 状态字段**不出现**在 `create` / `update` 的输入中：新建时取 `initial`，之后只能通过流转修改（第 5.5.7、8.8 节）。
 - 流转能力的输入为 `{id, row_version, ...requiredFields, ...input 的属性, comment?}`（第 10.4.3 节）。
 - 执行流转需要：`Role` 中有授予该流转名的条目、记录在该条目的数据范围内、条目的 `when` 为真、满足 `roles`（见 [权限与数据范围](roles-permissions.md)）。
-- 流转成功会产生事件 `<反转组名>.record.transitioned`，可以触发自动化流程（见 [流程与审批](workflows-approvals.md)）。
+- 流转成功会产生事件 `com.zeokeel.record.transitioned`，可以触发自动化流程（见 [流程与审批](workflows-approvals.md)）。
 - 校验第 7 步检查可达性：从 `initial` 到达不了的状态会给出警告。
 
 ## 4. 带审批的流转

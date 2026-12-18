@@ -89,7 +89,7 @@ func TestAssistantSummaryCoversCodeRegistries(t *testing.T) {
 		}
 	}
 	// 事件类型按部署的 API 组名反转生成
-	if !strings.Contains(sum, "com.example.paas.record.created") {
+	if !strings.Contains(sum, "com.zeokeel.record.created") {
 		t.Error("事件类型应带反转组名前缀")
 	}
 }

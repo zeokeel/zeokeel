@@ -8,7 +8,7 @@ import (
 
 // m4Views 是透视、甘特、树与多来源仪表盘的合法示例（ADR-088）。
 const m4Views = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: task, title: 任务}
 spec:
@@ -28,7 +28,7 @@ spec:
       customer: {type: string, format: uuid, title: 客户, x-zeokeel-ref: {object: customer}}
       sort_no: {type: integer, title: 排序}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: opp_pivot, title: 透视}
 spec:
@@ -40,7 +40,7 @@ spec:
     metrics: [{fn: sum, field: amount, as: amount}, {fn: count, as: n}]
     totals: {rows: true, columns: true}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: task_gantt, title: 甘特}
 spec:
@@ -48,7 +48,7 @@ spec:
   type: gantt
   gantt: {startField: start_date, endField: due_date, titleField: name, progressField: progress, dependsOnField: predecessors, parentField: parent, scale: week}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: task_tree, title: 树}
 spec:
@@ -56,7 +56,7 @@ spec:
   type: tree
   tree: {parentField: parent, titleField: name, columns: [start_date, due_date], expandDepth: 1, orderBy: sort_no}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: board, title: 驾驶舱}
 spec:

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
@@ -58,19 +59,42 @@ func start() {
 		return
 	}
 	ctx := context.Background()
-	c, err := tcpg.Run(ctx, image,
-		tcpg.WithDatabase("postgres"),
-		tcpg.WithUsername("postgres"),
-		tcpg.WithPassword("postgres"),
-		tcpg.BasicWaitStrategies(),
-		testcontainers.WithCmd(testServerArgs...),
-		testcontainers.WithTmpfs(tmpfsDirs),
-	)
-	if err != nil {
-		initErr = err
-		return
+	baseDSN, initErr = startWithRetry(startAttempts, startRetryDelay, func() (string, error) {
+		c, err := tcpg.Run(ctx, image,
+			tcpg.WithDatabase("postgres"),
+			tcpg.WithUsername("postgres"),
+			tcpg.WithPassword("postgres"),
+			tcpg.BasicWaitStrategies(),
+			testcontainers.WithCmd(testServerArgs...),
+			testcontainers.WithTmpfs(tmpfsDirs),
+		)
+		if err != nil {
+			return "", err
+		}
+		return c.ConnectionString(ctx, "sslmode=disable")
+	})
+}
+
+// 多个测试进程同时启动容器时，testcontainers 共用的 Ryuk 回收容器可能恰好在删除中，
+// 返回 `unexpected container status "removing"` 这类瞬时错误；重试几次即可恢复。
+const (
+	startAttempts   = 3
+	startRetryDelay = 2 * time.Second
+)
+
+// startWithRetry 调用 run 至多 attempts 次，成功即返回；全部失败时返回最后一次的错误。
+func startWithRetry(attempts int, delay time.Duration, run func() (string, error)) (string, error) {
+	var err error
+	for i := 0; i < attempts; i++ {
+		if i > 0 {
+			time.Sleep(delay)
+		}
+		var dsn string
+		if dsn, err = run(); err == nil {
+			return dsn, nil
+		}
 	}
-	baseDSN, initErr = c.ConnectionString(ctx, "sslmode=disable")
+	return "", fmt.Errorf("启动 PG 测试容器（已尝试 %d 次）: %w", attempts, err)
 }
 
 // NewDatabase 创建一个空的独立数据库并返回其超级用户 DSN；测试结束时删除。

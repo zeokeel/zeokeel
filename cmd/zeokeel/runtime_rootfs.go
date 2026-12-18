@@ -7,7 +7,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/sandbox"
 )
 
-// 沙箱基础镜像由本体镜像内置的 rootfs.img 启动时只读 loop 挂载；不再提供手工 `runtime rootfs import/list`。
+// 沙箱基础镜像由本体镜像内置的 sandbox.img 启动时只读 loop 挂载；不再提供手工 `runtime rootfs import/list`。
 // 这里只保留 doctor 输出与 connector CLI 共用的配置/摘要辅助。
 
 func loadRuntimeCLIConfig(d *deps, g *globalFlags) (*config.Config, error) {
@@ -31,7 +31,7 @@ func rootfsSummary(img sandbox.RootfsImage) string {
 		parts = append(parts, "Node "+v)
 	}
 	if len(parts) == 0 {
-		return "未附版本说明（非平台 rootfs.img）"
+		return "未附版本说明（非平台 sandbox.img）"
 	}
 	return strings.Join(parts, " · ")
 }
@@ -46,6 +46,9 @@ func rootfsMissingText(missing []string) string {
 		"python3":      "无法运行 Python 脚本",
 		"node":         "无法运行 JS 脚本",
 		"zeokeel-call": "脚本内无法调用平台能力",
+		"officecli":    "助理无法按结构读写 Word/Excel/PPT",
+		"soffice":      "无法把文档导出为 PDF 或截图",
+		"tesseract":    "无法识别图片与扫描件里的文字",
 	}
 	var parts []string
 	for _, m := range missing {

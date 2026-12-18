@@ -47,7 +47,7 @@
                 PostgreSQL 19（platform + 每个应用的 app_<key>* schema）     附件：本地磁盘 / S3
 ```
 
-技术栈：Go 1.27、PostgreSQL 19、React + antd 6（前端内嵌在本体程序中）。容器交付为 `caddy` → `zeokeel` → `postgres` 三个服务；沙箱（助理电脑）在 `zeokeel` 容器内执行，`rootfs.img` 内置在本体镜像中、启动时只读 loop 挂载。详见 [`docs/spec/02-tech-baseline.md`](docs/spec/02-tech-baseline.md) 与 [`docs/spec/03-architecture.md`](docs/spec/03-architecture.md)。
+技术栈：Go 1.27、PostgreSQL 19、React + antd 6（前端内嵌在本体程序中）。容器交付为 `caddy` → `zeokeel` → `postgres` 三个服务；沙箱（助理电脑）在 `zeokeel` 容器内执行，`sandbox.img` 内置在本体镜像中、启动时只读 loop 挂载。详见 [`docs/spec/02-tech-baseline.md`](docs/spec/02-tech-baseline.md) 与 [`docs/spec/03-architecture.md`](docs/spec/03-architecture.md)。
 
 ## 快速开始
 
@@ -55,15 +55,15 @@
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.0/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.1/docker-compose.yaml
 docker compose up -d
 ```
 
 - 需要 Linux amd64、Docker Compose v2、cgroup v2、user namespace、宿主 loop 模块/设备访问权限（启动代码会在 `/dev/loop-control` 缺失时自建节点；loop 不可用时平台仍可启动但沙箱自动降级），以及可访问 GHCR 与 Docker Hub（或内网镜像）；不支持 macOS / Windows Docker Desktop 运行沙箱。
-- compose 固定三个镜像：`ghcr.io/zeokeel/zeokeel:v1.0.0`（本体 + 内置 rootfs.img；GHCR 包需为 Public，组织管理员可在 Packages → zeokeel → Settings 设置，或用户先 `docker login ghcr.io`）、`postgres:19.0`、`caddy:2.11.9-alpine`。Release 只发布 compose 文件，不发布其他交付物；完全离线环境需自行同步三个镜像。
+- compose 固定三个镜像：`ghcr.io/zeokeel/zeokeel:v1.0.1`（本体 + 内置 sandbox.img；GHCR 包需为 Public，组织管理员可在 Packages → zeokeel → Settings 设置，或用户先 `docker login ghcr.io`）、`postgres:19.0`、`caddy:2.11.9-alpine`。Release 只发布 compose 文件，不发布其他交付物；完全离线环境需自行同步三个镜像。
 - 首次启动自动生成密钥、初始化数据库、渲染配置；管理员 `admin`，初始密码在首次启动日志和 `./data/secrets/platform_admin_password`。默认访问 `http://localhost`；正式环境只改 compose 内 `x-site-url` 一行（Caddy 自动 HTTPS）。
-- 首次使用前在 "平台管理 → AI 模型" 配置模型。助理电脑（沙箱）默认启用：启动代码自动完成 cgroup 委派，并把镜像内 `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>` 作为沙箱 lowerdir；不落宿主机、不解压 rootfs 碎文件。宿主不支持时自动降级并打印原因。可用 `docker compose exec zeokeel zeokeel runtime doctor`（能力探测）与 `docker compose exec zeokeel zeokeel runtime selftest`（真实沙箱执行 python3/node）自检。
-- 升级：`docker compose pull && docker compose up -d`（自动执行 `zeokeel upgrade`，并挂载新镜像里的 rootfs.img）。备份：`docker compose down` 后复制 `./data`，KEK 必须离线另存；重置：`docker compose down && rm -rf ./data`。
+- 首次使用前在 "平台管理 → AI 模型" 配置模型。助理电脑（沙箱）默认启用：启动代码自动完成 cgroup 委派，并把镜像内 `/app/sandbox.img` 只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>` 作为沙箱 lowerdir；不落宿主机、不解压 rootfs 碎文件。宿主不支持时自动降级并打印原因。可用 `docker compose exec zeokeel zeokeel runtime doctor`（能力探测）与 `docker compose exec zeokeel zeokeel runtime selftest`（真实沙箱执行 python3/node）自检。
+- 升级：`docker compose pull && docker compose up -d`（自动执行 `zeokeel upgrade`，并挂载新镜像里的 sandbox.img）。备份：`docker compose down` 后复制 `./data`，KEK 必须离线另存；重置：`docker compose down && rm -rf ./data`。
 - 用首个平台管理员登录后，在 "平台管理 → 应用" 中从 `crm` 或 `oa` 模板新建应用。
 - 让 Agent 接入：在 MCP 客户端中添加远程服务器 `https://<host>/mcp/apps/<应用 key>`，按提示完成 OAuth 授权（见 [接入 MCP 客户端](docs/user/ai/mcp-clients.md)）。
 

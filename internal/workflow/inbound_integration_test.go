@@ -18,7 +18,7 @@ import (
 )
 
 func inboundRes(name, id, spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Inbound","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Inbound","metadata":{"name":"` + name + `","id":"` + id + `"},"spec":` + spec + `}`
 }
 
 type inboundLogRow struct {
@@ -291,7 +291,7 @@ func TestInboundCapabilities(t *testing.T) {
 		t.Skip("集成测试")
 	}
 	te, _, _ := newPublicEnv(t, `{"object":"ticket","fields":["title"],"antiSpam":{"proofOfWork":0,"minSeconds":0}}`)
-	te.publish(t, 2, `{"apiVersion":"paas.example.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1"},"spec":{"timezone":"Asia/Shanghai"}}`,
+	te.publish(t, 2, `{"apiVersion":"zeokeel.com/v1","kind":"Application","metadata":{"name":"itsm","id":"app_1"},"spec":{"timezone":"Asia/Shanghai"}}`,
 		repairObject, publicFormRes(`{"object":"ticket","fields":["title"],"antiSpam":{"proofOfWork":0,"minSeconds":0}}`),
 		inboundRes("mail_in", "inb_m", `{"auth":{"type":"token","secretRef":"mail"},"accept":"email","emit":{}}`))
 	ctx := context.Background()

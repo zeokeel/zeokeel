@@ -27,3 +27,13 @@ UV_SHA256_arm64=9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767
 COREPACK_VERSION=0.37.0
 COREPACK_URL=https://registry.npmjs.org/corepack/-/corepack-0.37.0.tgz
 COREPACK_SHA256=6d6d915f2ff791d251248003ba839842735be525adec278f7058755c51f5ef60
+
+# OfficeCLI（iOfficeAI/OfficeCLI，Apache-2.0；ADR-458）：官方 Release 编译好的单文件二进制（.NET 自包含，运行需要 libicu）。
+# sha256 取自该 Release 附带的 SHA256SUMS（构建时再次下载比对）。
+OFFICECLI_VERSION=1.0.165
+OFFICECLI_DIST_URL=https://github.com/iOfficeAI/OfficeCLI/releases/download
+OFFICECLI_SHA256_amd64=cd86f8811322388cbc3790f720aa712271182b467b94b21cc4e32b7d124e9396
+OFFICECLI_SHA256_arm64=c70f153ade9e0a141b5054f6aa9b98b26d2066de121c35da9541cf25f5d30c48
+# 同版本源码包：只取其中的官方技能（skills/）与 LICENSE（ADR-459）
+OFFICECLI_SRC_URL=https://github.com/iOfficeAI/OfficeCLI/archive/refs/tags/v1.0.165.tar.gz
+OFFICECLI_SRC_SHA256=48f2c90c02b0277fa0fb774a73fc9e58ad3218b2a4e27ecbfc51969b53bc2b89

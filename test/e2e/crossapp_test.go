@@ -15,13 +15,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const xhrDSL = `apiVersion: paas.example.com/v1alpha1
+const xhrDSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: xhr, title: 人事}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: employee, title: 员工}
 spec:
@@ -32,7 +32,7 @@ spec:
     properties:
       name: {type: string, title: 姓名}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Role
 metadata: {name: viewer, title: 查看}
 spec:
@@ -43,13 +43,13 @@ spec:
         - scope: all
 `
 
-const xcrmDSL = `apiVersion: paas.example.com/v1alpha1
+const xcrmDSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: xcrm, title: 客户}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: deal, title: 交易}
 spec:
@@ -61,7 +61,7 @@ spec:
       name: {type: string, title: 名称}
       contact: {type: string, format: uuid, title: 对接人, x-zeokeel-ref: {app: xhr, object: employee}}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec:

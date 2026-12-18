@@ -156,7 +156,7 @@ func TestRoundTripRandom(t *testing.T) {
 			fields = append(fields, &field{id: fid(step), name: fmt.Sprintf("f%d", step), ty: r.IntN(len(types))})
 			kinds["add_field"]++
 		case 1: // 新对象
-			extra += "---\n" + fmt.Sprintf(`apiVersion: paas.example.com/v1
+			extra += "---\n" + fmt.Sprintf(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: o%d, id: obj_01JF8Z6X3T8ZK4MNT9Q2W7F%03d, title: 对象%d}
 spec:

@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/zeokeel/zeokeel/cmd/zeokeel/internal/adapt"
+	"github.com/zeokeel/zeokeel/internal/brand"
 	"github.com/zeokeel/zeokeel/internal/config"
 	"github.com/zeokeel/zeokeel/internal/crypto"
 	"github.com/zeokeel/zeokeel/internal/expr"
@@ -68,7 +69,7 @@ func runDoctor(ctx context.Context, cfg *config.Config, afterRestore bool) ([]st
 		return nil, err
 	}
 	defer pools.Close()
-	checks, err := store.Doctor(ctx, pools.Runtime, store.DoctorOptions{PlatformRole: store.RolePlatformRW})
+	checks, err := store.Doctor(ctx, pools.Runtime, store.DoctorOptions{PlatformRole: store.RolePlatformRW, APIGroup: brand.APIGroup})
 	if err != nil {
 		return checks, err
 	}

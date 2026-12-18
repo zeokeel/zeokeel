@@ -13,7 +13,7 @@
 | 数据盘 | compose 同目录 `./data` 位于本地 ext4/xfs；不是 NFS/tmpfs |
 | 权限 | 验收人可使用 Docker 与 compose；有平台管理员账号；有测试员工账号（不要用真实员工） |
 | 模型（可选） | `runtime selftest` 不依赖模型或数据库；如还要验证助理对话，平台管理员需在 "平台管理 → AI 模型"（`/admin/ai`）配置可用模型 |
-| 镜像 | 三个镜像版本与 compose 一致：`ghcr.io/zeokeel/zeokeel:v1.0.0`、`postgres:19.0`、`caddy:2.11.9-alpine` |
+| 镜像 | 三个镜像版本与 compose 一致：`ghcr.io/zeokeel/zeokeel:v1.0.1`、`postgres:19.0`、`caddy:2.11.9-alpine` |
 
 arm64、Windows/macOS Docker Desktop 及其他编排方式不在本次交付与验收范围内；宿主缺少 cgroup v2/userns/loop 时按失败记录。
 
@@ -37,22 +37,20 @@ docker inspect --format 'caps={{json .HostConfig.CapAdd}}' "$ZID"
 docker inspect --format 'devices={{json .HostConfig.Devices}} deviceRules={{json .HostConfig.DeviceCgroupRules}}' "$ZID"
 ```
 
-期望：`privileged=false`、`readonlyRoot=true`、`cgroupns=host`；caps 包含 `SYS_ADMIN`、`MKNOD`、`SETUID`、`SETGID`、`CHOWN`、`DAC_OVERRIDE`、`FOWNER`、`FSETID`、`KILL`、`NET_ADMIN`；compose 不映射设备节点（`devices` 为空），但 device cgroup 规则含 `b 7:*` 与 `c 10:237`；**没有 privileged 或 docker socket**。cgroupns 必须是 `host`（私有 cgroup namespace 会导致沙箱迁移进程写 `cgroup.procs` 报 ENOENT）；容器内仍只通过启动代码 bind 的委派子树访问 cgroup，`/host-cgroup` 会被卸载隐藏。
+期望：`privileged=false`、`readonlyRoot=true`、`cgroupns=private`；caps 包含 `SYS_ADMIN`、`MKNOD`、`SETUID`、`SETGID`、`CHOWN`、`DAC_OVERRIDE`、`FOWNER`、`FSETID`、`KILL`、`NET_ADMIN`、`SYS_RESOURCE`；compose 不映射设备节点（`devices` 为空），但 device cgroup 规则含 `b 7:*` 与 `c 10:237`；**没有 privileged 或 docker socket**。compose 不挂载宿主机 cgroup。
 
 确认容器内 loop-control 节点（启动代码按 10:237 自建）与 cgroup 委派、rootfs 挂载（启动代码已完成）：
 
 ```bash
 docker compose exec zeokeel ls -l /dev/loop-control
-docker compose exec zeokeel sh -c 'ls /sys/fs/cgroup'
-docker compose exec zeokeel sh -c 'grep /run/zeokeel/rootfs /proc/mounts'
-docker compose exec zeokeel sh -c 'test -d /host-cgroup && ls -A /host-cgroup | wc -l'
+docker compose exec zeokeel sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup/zeokeel/cgroup.subtree_control'
+docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 ```
 
 期望：
 
-- `/sys/fs/cgroup` 显示委派后的 cgroup2 视图（可见 `cgroup.controllers` 等，不应看到宿主整棵 cgroup 树）；
-- `/run/zeokeel/rootfs/<sha256>` 是只读 ext4 挂载（`ro`），sha256 与镜像内 `/app/rootfs.img` 对应；
-- `/host-cgroup` 已卸载隐藏（目录为空；`mountpoint` 不显示宿主机 cgroup 挂载）。
+- `/proc/self/cgroup` 为 `0::/init`（容器内进程已迁入叶子 `init`，路径相对容器自己的 cgroup，看不到宿主路径）；`/sys/fs/cgroup/zeokeel/cgroup.subtree_control` 含 `cpu memory pids`；
+- `/run/zeokeel/sandbox/<sha256>` 是只读 ext4 挂载（`ro`），sha256 与镜像内 `/app/sandbox.img` 对应；
 
 ## 3. 运行时自检
 
@@ -67,8 +65,8 @@ docker compose exec zeokeel zeokeel runtime selftest
 |---|---|
 | `linux` / `root` / `userns` | OK |
 | `cgroup` | OK：cgroup v2 可委派，`cpu`/`memory`/`pids` 可用 |
-| `rootfs` | OK：rootfs 目录存在（`/run/zeokeel/rootfs`） |
-| `base-image` / `base-image-tools` | OK：rootfs.img 已挂载，包含 bash、python3、node、`zeokeel-call` |
+| `rootfs` | OK：rootfs 目录存在（`/run/zeokeel/sandbox`） |
+| `base-image` / `base-image-tools` | OK：sandbox.img 已挂载，包含 bash、python3、node、`zeokeel-call` |
 | `users` / `users-traverse` | OK：`/var/lib/zeokeel/users` 可写、可穿越 |
 | `staging-mounts` | OK |
 | `capabilities` / `image` / `apparmor` | OK（容器 root、caps、unconfined 生效） |
@@ -87,7 +85,7 @@ docker compose exec zeokeel zeokeel runtime selftest
 docker compose exec zeokeel zeokeel runtime selftest
 ```
 
-期望退出码 0，stdout 两行：`Python 3.x` 与 `v26.x`。它真实经过 userns/overlay/cgroup/pivot_root，验证 rootfs.img、cgroup 委派和沙箱执行链；不依赖模型或数据库。
+期望退出码 0，stdout 两行：`Python 3.x` 与 `v26.x`。它真实经过 userns/overlay/cgroup/pivot_root，验证 sandbox.img、cgroup 委派和沙箱执行链；不依赖模型或数据库。
 
 **4.2 推荐（可选，需配置模型）：更多预装工具与工作区验证（通过助理对话）**
 
@@ -107,6 +105,16 @@ docker compose exec zeokeel zeokeel runtime selftest
    ```
 
    期望 `office-ok`、pandoc 版本与 `zeokeel-call` 用法。
+
+   OfficeCLI 验证（同一对话）：
+
+   ```text
+   请执行：officecli --version && officecli create /mnt/workspace/check.docx && officecli view /mnt/workspace/check.docx --json | head -5
+   ```
+
+   期望版本号与 `deploy/rootfs/sources.lock` 中的 OfficeCLI 版本一致，并能新建、读取文档。再让助理"用 Office 技能做一份三页的周报 PPT"，确认它加载了 `officecli/pptx` 技能，且生成的文件能在 "文件" 页下载打开。
+
+   PDF 导出验证：让助理"把刚才的周报导出成 PDF"，期望它调用 `office2pdf`，生成的 PDF 中文字体正常、页数正确。
 
 4. 工作区与重置：
    - 让助理写入 `/mnt/workspace/persist-check.txt`，新建对话/重置环境后检查文件仍在；
@@ -150,7 +158,7 @@ docker compose exec zeokeel zeokeel runtime selftest
    docker compose up -d
    docker compose logs zeokeel | grep -E "upgrade|升级|rootfs|沙箱"
    ```
-   确认自动执行 `upgrade`、挂载新 `rootfs.img`、启动后 `/readyz` 正常；再次执行 `runtime selftest`。升级前按 [备份与恢复演练](restore.md) 备份。
+   确认自动执行 `upgrade`、挂载新 `sandbox.img`、启动后 `/readyz` 正常；再次执行 `runtime selftest`。升级前按 [备份与恢复演练](restore.md) 备份。
 
 3. **备份恢复演练：** 按 [备份与恢复演练](restore.md) 停服拷贝 `./data`，在演练目录恢复后用 `doctor --after-restore` 与一次沙箱命令验证。
 
@@ -161,9 +169,9 @@ docker compose exec zeokeel zeokeel runtime selftest
 只有以下全部满足才算通过：
 
 - [ ] 宿主/容器隔离检查通过（非 privileged、只读根、cgroup private、只有 Caddy 暴露端口、capability 正确）；
-- [ ] cgroup 委派与 rootfs.img 只读挂载成功，`/host-cgroup` 已隐藏；
+- [ ] cgroup 委派（容器内 `/sys/fs/cgroup/zeokeel`）与 sandbox.img 只读挂载成功；
 - [ ] `runtime doctor` 无 ERROR，cgroup/rootfs/base-image/base-image-tools/disk 等关键项通过；
-- [ ] 真实沙箱命令成功：`runtime selftest` 输出 Python 3 / v26（必要条件）；如配置了模型，助理对话中的办公软件、`zeokeel-call`、工作区配额验证通过；
+- [ ] 真实沙箱命令成功：`runtime selftest` 输出 Python 3 / v26（必要条件）；如配置了模型，助理对话中的办公软件、OfficeCLI 读写与 Office 技能、PDF 导出、`zeokeel-call`、工作区配额验证通过；
 - [ ] 工作区持久化、重置、重启、升级后数据与沙箱均正常；
 - [ ] 出网代理记录可见；逃逸负向抽查全部失败/被拒绝；
 - [ ] 已按 `restore.md` 完成一次备份/恢复演练。
@@ -173,7 +181,7 @@ docker compose exec zeokeel zeokeel runtime selftest
 | 验收日期 | |
 | 验收人（非作者） | |
 | 宿主 / 内核 / Docker / Compose 版本 | |
-| 镜像 tag | `ghcr.io/zeokeel/zeokeel:v1.0.0`（实际填写） |
+| 镜像 tag | `ghcr.io/zeokeel/zeokeel:v1.0.1`（实际填写） |
 | 数据盘文件系统 | |
 | `runtime doctor` 摘要（cgroup/disk/egress） | |
 | 实际命令结果（selftest Python/Node、办公软件） | |

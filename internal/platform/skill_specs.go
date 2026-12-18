@@ -94,7 +94,7 @@ func (s *Service) skillSpecs() []contract.CapabilitySpec {
 // ---- 示例契约数据 ----
 
 const (
-	skillExSpecContract = `apiVersion: paas.example.com/v1
+	skillExSpecContract = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review
@@ -110,7 +110,7 @@ spec:
   resources: [checklist.pdf, clause-templates.md]
   scope: {departments: [法务部], roles: [contract_reviewer]}
 `
-	skillExSpecCopy = `apiVersion: paas.example.com/v1
+	skillExSpecCopy = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review-copy
@@ -124,7 +124,7 @@ spec:
     你是合同复核专家。复核前先列出待核对条款。
   resources: [checklist.pdf]
 `
-	skillExSpecTemp = `apiVersion: paas.example.com/v1
+	skillExSpecTemp = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: example-temp
@@ -137,7 +137,7 @@ spec:
   prompt: |
     这是一个示例临时技能。
 `
-	skillExSpecDisable = `apiVersion: paas.example.com/v1
+	skillExSpecDisable = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: example-disable
@@ -150,7 +150,7 @@ spec:
   prompt: |
     这是一个示例停用技能。
 `
-	skillExSpecEnable = `apiVersion: paas.example.com/v1
+	skillExSpecEnable = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: example-enable
@@ -163,7 +163,7 @@ spec:
   prompt: |
     这是一个示例启用技能。
 `
-	skillExSpecCreated = `apiVersion: paas.example.com/v1
+	skillExSpecCreated = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: example-created

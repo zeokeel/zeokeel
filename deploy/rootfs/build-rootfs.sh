@@ -13,7 +13,7 @@
 #   4. 放入静态 zeokeel-call（build-call-client.sh）；实际校验 npx/uv/uvx/pnpm/yarn 与源配置；写 /etc/zeokeel-rootfs-release；
 #   5. 清 apt 缓存/日志，卸载挂载；归一属主权限（internal/sandbox/README.md 的 lower 约束）；
 #   6. 固定 mtime、按名排序写 ext4 镜像（--format img，mkfs.ext4 -d）或可复现 tar（--format tar，仅调试），旁写 .sha256。
-# 产物只作为本体镜像构建输入（rootfs-img/rootfs.img）；运行时由启动代码只读 loop 挂载，不落宿主机、不需要用户手工导入。
+# 产物只作为本体镜像构建输入（sandbox-img/sandbox.img）；运行时由启动代码只读 loop 挂载，不落宿主机、不需要用户手工导入。
 #
 # 另有两个子命令供测试与高级用法（不需要网络）：
 #   --normalize DIR        只对已解压的 rootfs 目录做属主/权限归一
@@ -30,6 +30,10 @@ repo="$(cd "$here/../.." && pwd)"
 # 第二段是规格 21.9.3 承诺的办公软件（ADR-363）：员工最常见的需求是生成 Word/Excel/PPT/图表、读 PDF、转换文档格式，
 # 这些必须开箱即用，不能依赖沙箱内临时 pip install。python-is-python3 提供 python 命令（模型常先敲 python，ADR-375）。python3-pil/lxml/xlsxwriter/typing-extensions 同时是
 # python-pptx（apt 没有，见 pip-requirements.txt）的依赖。
+# 第三段是 ADR-458 的补齐：libicu76 是 OfficeCLI（.NET 自包含二进制）的运行库；LibreOffice 三个 nogui 组件只用于
+# office2pdf 导出 PDF / 截图；requests/bs4/yaml/jinja2/charset-normalizer/xlrd 是常用 Python 库，cryptography 同时是
+# pdfminer.six（pip 安装，见 pip-requirements.txt）的依赖；tesseract 中文 OCR；Liberation/Carlito/Caladea 是
+# Arial/Times/Calibri/Cambria 的同度量字体（转换 PDF 时版式不走样）；彩色 emoji；7zip 解压 7z/rar5 以外常见压缩包；qpdf 处理 PDF。
 DEFAULT_PACKAGES=(
   bash
   python3
@@ -66,6 +70,25 @@ DEFAULT_PACKAGES=(
   python3-pil
   python3-lxml
   python3-typing-extensions
+  libicu76
+  libreoffice-writer-nogui
+  libreoffice-calc-nogui
+  libreoffice-impress-nogui
+  python3-requests
+  python3-bs4
+  python3-yaml
+  python3-jinja2
+  python3-charset-normalizer
+  python3-cryptography
+  python3-xlrd
+  tesseract-ocr
+  tesseract-ocr-chi-sim
+  fonts-liberation
+  fonts-crosextra-carlito
+  fonts-crosextra-caladea
+  fonts-noto-color-emoji
+  7zip
+  qpdf
 )
 
 usage() {
@@ -78,7 +101,7 @@ matplotlib/pandoc/poppler-utils/ripgrep/fonts-noto-cjk + /usr/local/bin/zeokeel-
 镜像内默认国内源：npm → registry.npmmirror.com；pip/uv → 阿里云 PyPI 镜像；apt → 中科大（USTC）Debian 镜像。
 不需要 docker：方法 bootstrap = 官方 Debian 最小 rootfs + chroot 内 apt + Node 官方二进制。
 构建机需要 root、网络、curl、tar、xz、chroot、go；构建 ext4 img 还需要 e2fsprogs（mkfs.ext4）。
-产物 img 仅作为本体镜像的构建输入（rootfs-img/rootfs.img），运行时由启动代码只读 loop 挂载，不落宿主机。
+产物 img 仅作为本体镜像的构建输入（sandbox-img/sandbox.img），运行时由启动代码只读 loop 挂载，不落宿主机。
 
 选项:
   --out-dir DIR       产物目录（默认 ./dist/rootfs；亦可 ROOTFS_OUT_DIR）
@@ -109,8 +132,8 @@ USAGE
   <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>.sha256 sha256（runtime.base_image 值 / 镜像 digest 参考）
 
 容器交付:
-  构建 img 后放到 rootfs-img/rootfs.img，作为 docker buildx --build-context rootfs-img=rootfs-img 的输入；
-  本体镜像内置 /app/rootfs.img，启动代码只读 loop 挂载到 /run/zeokeel/rootfs/<sha256>。
+  构建 img 后放到 sandbox-img/sandbox.img，作为 docker buildx --build-context sandbox-img=sandbox-img 的输入；
+  本体镜像内置 /app/sandbox.img，启动代码只读 loop 挂载到 /run/zeokeel/sandbox/<sha256>。
   用户无需手工导入 rootfs，也不需要宿主机 rootfs 目录。
 USAGE
 }
@@ -253,10 +276,17 @@ uv_sha="${LOCK[UV_SHA256_$arch]:-}"
 corepack_ver="${LOCK[COREPACK_VERSION]:-}"
 corepack_url="${LOCK[COREPACK_URL]:-}"
 corepack_sha="${LOCK[COREPACK_SHA256]:-}"
+officecli_ver="${LOCK[OFFICECLI_VERSION]:-}"
+officecli_dist="${LOCK[OFFICECLI_DIST_URL]:-}"
+officecli_sha="${LOCK[OFFICECLI_SHA256_$arch]:-}"
+officecli_src_url="${LOCK[OFFICECLI_SRC_URL]:-}"
+officecli_src_sha="${LOCK[OFFICECLI_SRC_SHA256]:-}"
 [[ -n "$deb_url" && -n "$deb_sha" && -n "$node_ver" && -n "$node_dist" && -n "$node_sha" ]] \
   || die "sources.lock 缺少 $arch 的来源或 sha256"
 [[ -n "$uv_ver" && -n "$uv_dist" && -n "$uv_sha" && -n "$corepack_ver" && -n "$corepack_url" && -n "$corepack_sha" ]] \
   || die "sources.lock 缺少 uv / corepack 的版本或 sha256"
+[[ -n "$officecli_ver" && -n "$officecli_dist" && -n "$officecli_sha" && -n "$officecli_src_url" && -n "$officecli_src_sha" ]] \
+  || die "sources.lock 缺少 OfficeCLI 的版本或 $arch 的 sha256"
 
 epoch="$(release_epoch day)"
 export SOURCE_DATE_EPOCH="$epoch"
@@ -294,6 +324,17 @@ uv_cached="$cache_dir/uv-$uv_ver-$uv_triple.tar.gz"
 fetch "$uv_dist/$uv_ver/$uv_file" "$uv_cached" "$uv_sha"
 corepack_cached="$cache_dir/corepack-$corepack_ver.tgz"
 fetch "$corepack_url" "$corepack_cached" "$corepack_sha"
+
+echo "==> [2c/7] 获取 OfficeCLI $officecli_ver 官方二进制（linux-$node_arch，ADR-458）"
+officecli_file="officecli-linux-$node_arch"
+curl -fsSL --retry 5 --retry-delay 3 -o "$work/officecli-SHA256SUMS" "$officecli_dist/v$officecli_ver/SHA256SUMS"
+official="$(awk -v f="$officecli_file" '$2 == f {print $1}' "$work/officecli-SHA256SUMS")"
+[[ "$official" == "$officecli_sha" ]] || die "官方 SHA256SUMS 中 $officecli_file 的 sha256（$official）与 sources.lock（$officecli_sha）不一致"
+officecli_cached="$cache_dir/officecli-$officecli_ver-linux-$node_arch"
+fetch "$officecli_dist/v$officecli_ver/$officecli_file" "$officecli_cached" "$officecli_sha"
+# 官方技能（ADR-459）：取同版本源码包（sources.lock 的 OFFICECLI_SRC_SHA256 锁定），只用其中 skills/ 与 LICENSE。
+officecli_src_cached="$cache_dir/officecli-$officecli_ver-src.tar.gz"
+fetch "$officecli_src_url" "$officecli_src_cached" "$officecli_src_sha"
 
 echo "==> [3/7] 解压 Debian rootfs → $root"
 mkdir -p "$root"
@@ -375,6 +416,29 @@ cat >"$root/etc/fonts/local.conf" <<'FCLOCAL'
   <alias><family>sans-serif</family><prefer><family>DejaVu Sans</family><family>Noto Sans CJK SC</family></prefer></alias>
   <alias><family>serif</family><prefer><family>DejaVu Serif</family><family>Noto Serif CJK SC</family></prefer></alias>
   <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family><family>Noto Sans Mono CJK SC</family></prefer></alias>
+  <!-- 常见 Windows 中文字体名 → Noto CJK（ADR-458）：Office 文档里写死的字体名在转 PDF 时有对应字形 -->
+  <alias binding="same"><family>SimSun</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>NSimSun</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>宋体</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>新宋体</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>FangSong</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>仿宋</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>FangSong_GB2312</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>仿宋_GB2312</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>KaiTi</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>楷体</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>KaiTi_GB2312</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>楷体_GB2312</family><accept><family>Noto Serif CJK SC</family></accept></alias>
+  <alias binding="same"><family>SimHei</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>黑体</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>Microsoft YaHei</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>微软雅黑</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>DengXian</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>等线</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <alias binding="same"><family>PingFang SC</family><accept><family>Noto Sans CJK SC</family></accept></alias>
+  <!-- 同度量替代（fontconfig 30-metric-aliases 已有，这里写明以便构建校验）：Calibri → Carlito，Cambria → Caladea -->
+  <alias binding="same"><family>Calibri</family><accept><family>Carlito</family></accept></alias>
+  <alias binding="same"><family>Cambria</family><accept><family>Caladea</family></accept></alias>
 </fontconfig>
 FCLOCAL
 chroot "$root" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 fc-cache -f >/dev/null
@@ -406,7 +470,76 @@ assert name == \"Noto Sans CJK SC\", name
       case "$got" in *"CJK SC") ;; *) echo "fontconfig $fam 中文回退不是简体: $got" >&2; exit 1 ;; esac
     done
   ' || die "python/pip 命令或简体中文字体校验失败（python-is-python3/matplotlib/fontconfig）"
-rm -rf "$root/tmp/pip-requirements.txt" "$root/tmp/extract-cjk-sc.py" "$root/tmp/matplotlib"* "$root/root/.cache"
+
+# OfficeCLI 与 PDF 导出（ADR-458）：真实二进制放 /usr/local/lib/officecli，/usr/local/bin 下是平台包装脚本。
+install -d -m 0755 "$root/usr/local/lib/officecli"
+install -m 0755 "$officecli_cached" "$root/usr/local/lib/officecli/officecli"
+install -m 0755 "$here/bin/officecli" "$root/usr/local/bin/officecli"   # rootfs/bin/officecli
+install -m 0755 "$here/bin/office2pdf" "$root/usr/local/bin/office2pdf" # rootfs/bin/office2pdf
+# 工具技能（第 20.4.4.1 节，ADR-459）：官方技能目录原样复制（不改一字），平台只加 skills.yaml 与 platform-overlay.md。
+# 选用的目录与 rootfs/skills/officecli/skills.yaml 一致；morph-ppt* 依赖浏览器预览与脚本，不提供。
+officecli_skill_dirs=(officecli officecli-docx officecli-xlsx officecli-pptx officecli-word-form
+  officecli-data-dashboard officecli-financial-model officecli-pitch-deck officecli-academic-paper)
+skills_dst="$root/usr/share/zeokeel/skills/officecli"
+officecli_src_tmp="$work/officecli-src"
+mkdir -p "$officecli_src_tmp"
+tar -xzf "$officecli_src_cached" -C "$officecli_src_tmp" --no-same-owner --no-same-permissions \
+  "OfficeCLI-$officecli_ver/LICENSE" "${officecli_skill_dirs[@]/#/OfficeCLI-$officecli_ver/skills/}"
+install -d -m 0755 "$skills_dst/skills"
+for d in "${officecli_skill_dirs[@]}"; do
+  [[ -f "$officecli_src_tmp/OfficeCLI-$officecli_ver/skills/$d/SKILL.md" ]] || die "OfficeCLI 源码包缺少官方技能 $d"
+  # 只收 .md 文件（官方技能目录里现在也只有 .md）
+  (cd "$officecli_src_tmp/OfficeCLI-$officecli_ver/skills" && find "$d" -type f -name '*.md' -print0) \
+    | while IFS= read -r -d '' f; do
+        install -D -m 0644 "$officecli_src_tmp/OfficeCLI-$officecli_ver/skills/$f" "$skills_dst/skills/$f"
+      done
+done
+find "$skills_dst" -type d -exec chmod 0755 {} +
+install -m 0644 "$officecli_src_tmp/OfficeCLI-$officecli_ver/LICENSE" "$skills_dst/LICENSE"
+install -m 0644 "$here/skills/officecli/skills.yaml" "$skills_dst/skills.yaml"                 # rootfs/skills/officecli/skills.yaml
+install -m 0644 "$here/skills/officecli/platform-overlay.md" "$skills_dst/platform-overlay.md" # rootfs/skills/officecli/platform-overlay.md
+mkdir -p "$root/usr/share/doc/officecli"
+printf 'OfficeCLI %s（https://github.com/iOfficeAI/OfficeCLI），Apache License 2.0。\n' "$officecli_ver" \
+  >"$root/usr/share/doc/officecli/README.zeokeel"
+
+# 办公工具实际可用校验（ADR-458）：缺任一项不产出半成品。在沙箱同样的环境（HOME 在 /tmp 下、无网络依赖）里：
+# OfficeCLI 新建并读写 docx/xlsx/pptx；office2pdf 把三者都转成 PDF；pdftoppm 出第一页 PNG；OCR、Python 库、7z、qpdf、字体映射。
+chroot "$root" /usr/bin/env -i PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin LANG=C.UTF-8 HOME=/tmp/officetest \
+  WANT_OFFICECLI="$officecli_ver" /bin/sh -ec '
+    mkdir -p "$HOME" && cd "$HOME"
+    got="$(officecli --version)"; echo "officecli $got"
+    [ "$got" = "$WANT_OFFICECLI" ] || { echo "officecli 版本 $got 与锁定的 $WANT_OFFICECLI 不一致" >&2; exit 1; }
+    officecli >/dev/null
+    if officecli install >/dev/null 2>&1; then echo "officecli install 应被拒绝" >&2; exit 1; fi
+    officecli create a.docx
+    officecli add a.docx /body --type paragraph --prop text=办公校验
+    officecli get a.docx /body --json | grep -q 办公校验
+    officecli create b.xlsx
+    officecli set b.xlsx /Sheet1/A1 --prop value=2
+    officecli get b.xlsx /Sheet1/A1 --json | grep -q "\"2\""
+    officecli create c.pptx
+    officecli add c.pptx / --type slide
+    officecli view c.pptx outline >/dev/null
+    mkdir -p png
+    for f in a.docx b.xlsx c.pptx; do
+      pdf="$(office2pdf "$f" pdf)"
+      [ -s "$pdf" ] || { echo "office2pdf 没有生成 $f 的 PDF" >&2; exit 1; }
+      pdftoppm -png -r 50 -f 1 -l 1 "$pdf" "png/${f%.*}"
+    done
+    ls png/*.png | wc -l | grep -qx 3 || { echo "pdftoppm -png 截图数量不对" >&2; ls -la png >&2; exit 1; }
+    ls /tmp | grep -q "^lo-" && { echo "office2pdf 没有清理 LibreOffice 配置目录" >&2; exit 1; }
+    tesseract --list-langs 2>&1 | grep -qx chi_sim || { echo "tesseract 缺少 chi_sim" >&2; exit 1; }
+    python3 -c "import requests, bs4, yaml, jinja2, xlrd, pdfplumber, charset_normalizer; import pdfplumber.display"
+    7z i >/dev/null
+    qpdf --version | head -1
+    for pair in "SimSun:Noto Serif CJK SC" "Microsoft YaHei:Noto Sans CJK SC" "FangSong:Noto Serif CJK SC" \
+      "KaiTi:Noto Serif CJK SC" "SimHei:Noto Sans CJK SC" "Calibri:Carlito" "Cambria:Caladea"; do
+      want="${pair#*:}"; got="$(fc-match -f "%{family[0]}" "${pair%%:*}")"
+      [ "$got" = "$want" ] || { echo "字体 ${pair%%:*} 应映射到 $want，实际 $got" >&2; exit 1; }
+    done
+  ' || die "办公工具校验失败（officecli/office2pdf/pdftoppm/tesseract chi_sim/Python 库/7z/qpdf/字体映射）"
+rm -rf "$root/tmp/officetest" "$root"/tmp/lo-* "$root/tmp/pip-requirements.txt" "$root/tmp/extract-cjk-sc.py" \
+  "$root/tmp/matplotlib"* "$root/root/.cache"
 
 echo "==> [5/7] 放入 Node $node_ver（npm/npx）、corepack $corepack_ver（pnpm/yarn）、uv $uv_ver（uv/uvx）、默认国内源与 zeokeel-call"
 # 不带 C 头文件（约 58MB）：rootfs 默认没有编译器；需要编译原生扩展时 node-gyp 会经代理自行下载头文件。
@@ -490,6 +623,7 @@ DEBIAN_ROOTFS_SHA256=$deb_sha
 NODE_SHA256=$node_sha
 UV_VERSION=$uv_ver
 COREPACK_VERSION=$corepack_ver
+OFFICECLI_VERSION=$officecli_ver
 NPM_REGISTRY=$npm_registry
 PYPI_INDEX=$pypi_index
 DEBIAN_MIRROR=$debian_mirror
@@ -507,7 +641,8 @@ normalize_rootfs "$root"
 # 必需内容校验：缺任一项不产出半成品
 for want in bin/bash usr/bin/python3 usr/local/bin/node usr/local/bin/npm usr/local/bin/npx usr/local/bin/corepack \
   usr/local/bin/pnpm usr/local/bin/yarn usr/local/bin/uv usr/local/bin/uvx usr/local/bin/zeokeel-call usr/bin/curl usr/bin/git \
-  etc/pip.conf etc/uv/uv.toml usr/local/lib/node_modules/npm/npmrc; do
+  etc/pip.conf etc/uv/uv.toml usr/local/lib/node_modules/npm/npmrc \
+  usr/local/bin/officecli usr/local/lib/officecli/officecli usr/local/bin/office2pdf usr/bin/soffice usr/bin/tesseract; do
   [[ -e "$root/$want" ]] || die "rootfs 缺少必需文件 /$want"
 done
 
@@ -524,12 +659,12 @@ cat <<INFO
 ==> 已生成沙箱根文件系统发布物
   文件:    $out（$(du -h "$out" | cut -f1)）
   sha256:  $sha（已写入 $(basename "$out").sha256）
-  内容:    Debian $deb_ver（$deb_suite slim）+ Python $py_ver + Node $node_ver + corepack $corepack_ver + uv $uv_ver + zeokeel-call
+  内容:    Debian $deb_ver（$deb_suite slim）+ Python $py_ver + Node $node_ver + corepack $corepack_ver + uv $uv_ver + OfficeCLI $officecli_ver + LibreOffice（PDF 导出）+ zeokeel-call
   默认源:  npm $npm_registry；PyPI $pypi_index；apt $debian_mirror
   软件包:  ${packages[*]}
   pip 包:  $pip_pkgs
 
-容器镜像构建（rootfs.img 作为 named build context 内置；运行时不落宿主机、不解压）:
-  docker buildx build --build-context rootfs-img=$(dirname "$out") -f deploy/Dockerfile -t zeokeel:<tag> .
-  # 若文件名不是 rootfs.img，先复制/链接为 rootfs-img/rootfs.img
+容器镜像构建（sandbox.img 作为 named build context 内置；运行时不落宿主机、不解压）:
+  docker buildx build --build-context sandbox-img=$(dirname "$out") -f deploy/Dockerfile -t zeokeel:<tag> .
+  # 若文件名不是 sandbox.img，先复制/链接为 sandbox-img/sandbox.img
 INFO

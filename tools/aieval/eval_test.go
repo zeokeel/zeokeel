@@ -84,7 +84,7 @@ func TestMapAnswers(t *testing.T) {
 	assert.Equal(t, []assistant.Answer{{QuestionID: "notify", Choices: []string{}, Other: "短信"}}, got)
 }
 
-const baseDSL = `apiVersion: paas.example.com/v1
+const baseDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: ev1, title: 新应用}
 spec: {timezone: Asia/Shanghai}
@@ -93,11 +93,11 @@ spec: {timezone: Asia/Shanghai}
 func completeItems() []assistant.ProposalItem {
 	s := func(v string) *string { return &v }
 	return []assistant.ProposalItem{
-		{ID: "i1", Kind: "Object", Name: "leave", Change: "added", After: s("apiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: leave}\nspec: {schema: {type: object, properties: {reason: {type: string}}}}\n")},
-		{ID: "i2", Kind: "Form", Name: "leave_form", Change: "added", After: s("apiVersion: paas.example.com/v1\nkind: Form\nmetadata: {name: leave_form}\nspec: {object: leave}\n")},
-		{ID: "i3", Kind: "View", Name: "leave_list", Change: "added", After: s("apiVersion: paas.example.com/v1\nkind: View\nmetadata: {name: leave_list}\nspec: {object: leave, type: table}\n")},
-		{ID: "i4", Kind: "Role", Name: "employee", Change: "added", After: s("apiVersion: paas.example.com/v1\nkind: Role\nmetadata: {name: employee}\nspec: {}\n")},
-		{ID: "i5", Kind: "Navigation", Name: "main", Change: "added", After: s("apiVersion: paas.example.com/v1\nkind: Navigation\nmetadata: {name: main}\nspec: {items: [{view: leave_list}]}\n")},
+		{ID: "i1", Kind: "Object", Name: "leave", Change: "added", After: s("apiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: leave}\nspec: {schema: {type: object, properties: {reason: {type: string}}}}\n")},
+		{ID: "i2", Kind: "Form", Name: "leave_form", Change: "added", After: s("apiVersion: zeokeel.com/v1\nkind: Form\nmetadata: {name: leave_form}\nspec: {object: leave}\n")},
+		{ID: "i3", Kind: "View", Name: "leave_list", Change: "added", After: s("apiVersion: zeokeel.com/v1\nkind: View\nmetadata: {name: leave_list}\nspec: {object: leave, type: table}\n")},
+		{ID: "i4", Kind: "Role", Name: "employee", Change: "added", After: s("apiVersion: zeokeel.com/v1\nkind: Role\nmetadata: {name: employee}\nspec: {}\n")},
+		{ID: "i5", Kind: "Navigation", Name: "main", Change: "added", After: s("apiVersion: zeokeel.com/v1\nkind: Navigation\nmetadata: {name: main}\nspec: {items: [{view: leave_list}]}\n")},
 	}
 }
 

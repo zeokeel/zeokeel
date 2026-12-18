@@ -16,7 +16,7 @@ func TestTemplateSource(t *testing.T) {
 	require.NoError(t, err)
 	s := string(src)
 	assert.Contains(t, s, "apiVersion: corp.example.org/v1")
-	assert.NotContains(t, s, "paas.example.com")
+	assert.NotContains(t, s, "zeokeel.com")
 	assert.Contains(t, s, "name: sales")
 
 	empty, err := templateSource("", "x", "corp.example.org")

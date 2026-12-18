@@ -14,7 +14,7 @@
 | Caddy 状态 | `./data/caddy` | 证书与配置（建议备份；丢失后 Caddy 会重新申请） |
 | **KEK** | `./data/secrets/kek` | **必须另外离线保管**，不要与备份放在同一台机器；丢失后加密字段无法解密 |
 
-rootfs 不在 `./data` 里：它在 `zeokeel` 镜像的 `/app/rootfs.img` 中，升级/恢复时由镜像版本决定，不需要备份。`./data` 中不应存在 `rootfs` 目录。
+rootfs 不在 `./data` 里：它在 `zeokeel` 镜像的 `/app/sandbox.img` 中，升级/恢复时由镜像版本决定，不需要备份。`./data` 中不应存在 `rootfs` 目录。
 
 ## 2. 做一次备份
 

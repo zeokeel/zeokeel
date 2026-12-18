@@ -81,6 +81,17 @@ export function WorkspaceUsageView({
         size="small"
         status={usage.kind === 'full' ? 'exception' : usage.kind === 'near' ? 'active' : 'normal'}
       />
+      {!filesLink && usage.cpuCores !== undefined && usage.memoryMB !== undefined && (
+        <span
+          data-zk="runtime-limits-mine"
+          style={{ fontSize: tokens.font.size.xs, color: cssVar('color.textSecondary') }}
+        >
+          {t('assistantWorkbench.usage.limits', {
+            cpu: usage.cpuCores,
+            memory: formatBytes(usage.memoryMB * 1024 * 1024),
+          })}
+        </span>
+      )}
       {usage.kind !== 'ok' && (
         <Alert
           type={usage.kind === 'full' ? 'error' : 'warning'}

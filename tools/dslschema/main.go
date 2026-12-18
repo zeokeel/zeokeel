@@ -1,5 +1,5 @@
 // Command dslschema 由 Go 类型生成各 kind 的 JSON Schema，写入 dsl/schemas/（规格第 3.7、5.16 节）。
-// 用法（在仓库根目录）：go run ./tools/dslschema [-out dsl/schemas] [-api-group paas.example.com]
+// 用法（在仓库根目录）：go run ./tools/dslschema [-out dsl/schemas] [-api-group zeokeel.com]
 // 也可以 go generate ./internal/schema/dsl。
 package main
 
@@ -14,9 +14,8 @@ import (
 
 func main() {
 	out := flag.String("out", "dsl/schemas", "输出目录")
-	group := flag.String("api-group", dsl.ExampleAPIGroup, "API 组名")
 	flag.Parse()
-	files, err := dsl.GenerateSchemaFiles(*group)
+	files, err := dsl.GenerateSchemaFiles(dsl.ExampleAPIGroup) // 品牌固定组名（ADR-456）
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

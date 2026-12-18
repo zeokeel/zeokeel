@@ -91,7 +91,7 @@ func TestPolicyCompilerErrors(t *testing.T) {
 
 // 没有任何 Role 时：只有内置 admin（以及共享、本事务写入的行）。
 func TestPolicyCompilerNoRoles(t *testing.T) {
-	src := fixtureSrc[:strings.Index(fixtureSrc, "---\napiVersion: paas.example.com/v1\nkind: Role")]
+	src := fixtureSrc[:strings.Index(fixtureSrc, "---\napiVersion: zeokeel.com/v1\nkind: Role")]
 	docs, ds := dsl.Parse([]byte(src))
 	if ds.HasErrors() {
 		t.Fatal(ds.Error())

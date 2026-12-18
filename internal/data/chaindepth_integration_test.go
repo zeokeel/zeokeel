@@ -14,7 +14,7 @@ func TestEventsCarryChainDepth(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.mustInvoke(t, salesA, "opportunity", "create", `{"name":"用户建的"}`)
-	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.created' ORDER BY id`)
+	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.created' ORDER BY id`)
 	if len(ev) != 2 || ev[0]["zeokeeldepth"] != 2.0 {
 		t.Fatalf("流程事件: %v", ev)
 	}

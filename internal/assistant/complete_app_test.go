@@ -79,7 +79,7 @@ func TestCompleteAppGapHints(t *testing.T) {
 	assert.Contains(t, got["没有 Navigation"], "{view: <对象的 table 视图>}")
 	// 已有 table 视图的对象：导航入口建议直接用该视图
 	r = hintResources(t, hintObjectYAML("a", "title"), viewV, navN, hintObjectYAML("b", "title"),
-		"apiVersion: paas.example.com/v1\nkind: View\nmetadata:\n  name: b_grid\nspec: {object: b, type: table}\n")
+		"apiVersion: zeokeel.com/v1\nkind: View\nmetadata:\n  name: b_grid\nspec: {object: b, type: table}\n")
 	for _, g := range CompleteAppGaps(r) {
 		if g.Problem == "导航未覆盖对象 b" {
 			assert.Contains(t, g.Hint, "{view: b_grid}")

@@ -48,7 +48,7 @@ func TestDiagnosticsHelpers(t *testing.T) {
 
 func TestDocumentAccessors(t *testing.T) {
 	docs, _ := Parse([]byte(m1App))
-	if docs[0].ID() != "app_01JF8Z6X3T8ZK4MNT9Q2W7E400" || docs[0].APIVersion() != "paas.example.com/v1" {
+	if docs[0].ID() != "app_01JF8Z6X3T8ZK4MNT9Q2W7E400" || docs[0].APIVersion() != "zeokeel.com/v1" {
 		t.Fatal("访问器")
 	}
 	if !TypeMoney.Known() || LogicalType("x").Known() {
@@ -64,7 +64,7 @@ func TestDocumentAccessors(t *testing.T) {
 	if got := strings.Join(o.Field("stage").EnumValues(), ","); got != "lead,won,lost" {
 		t.Fatal(got)
 	}
-	if len(PlatformEventTypes("paas.example.com")) != 9 || !slices.Contains(PlatformEventTypes("a.b"), "b.a.inbound.received") || PlatformEventTypes("a.b")[0] != "b.a.record.created" {
+	if len(PlatformEventTypes("zeokeel.com")) != 9 || !slices.Contains(PlatformEventTypes("a.b"), "b.a.inbound.received") || PlatformEventTypes("a.b")[0] != "b.a.record.created" {
 		t.Fatal("PlatformEventTypes")
 	}
 	if SchemaFileName(KindObject) != "object.schema.json" {

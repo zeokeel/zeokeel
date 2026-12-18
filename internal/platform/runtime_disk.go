@@ -15,7 +15,10 @@ import (
 	"github.com/zeokeel/zeokeel/internal/sandbox"
 )
 
-// 磁盘配额（评审 #3，ADR-188）：user_runtime.disk_mb 是「本会话可写系统层 upper + 用户级 workspace」的合计上限。
+// 磁盘配额（评审 #3，ADR-188；ADR-462 起工作区与会话临时空间分开限额）：
+//   - user_runtime.disk_mb 是用户级 workspace 的上限（工作区空间，跨会话保留）；
+//   - 会话可写层（upper，apt 安装、/tmp 等系统路径写入）另按会话临时空间（runtime.limits.default.sessionScratchMB）限额，
+//     会话销毁或重置时清空。
 //
 // 两种模式（ADR-269，runtime.disk.mode）：image 由每用户 ext4 镜像在文件系统层强制（用量取 statfs，不周期杀命令）；
 // measure（以及 image 不可用时的退回）由平台周期测量用量：
@@ -31,14 +34,43 @@ var runtimeDiskWatchInterval = 10 * time.Second
 
 // RuntimeDiskUsage 是一个运行时的磁盘用量快照。
 type RuntimeDiskUsage struct {
-	UsedBytes      int64     // upper + workspace
-	WorkspaceBytes int64     // 其中用户级 workspace
-	LimitMB        int       // user_runtime.disk_mb
+	UsedBytes      int64     // 用户级 workspace（ADR-462：不含会话可写层）
+	WorkspaceBytes int64     // 同 UsedBytes（保留字段名供调用方读取）
+	LimitMB        int       // user_runtime.disk_mb（工作区上限）
 	MeasuredAt     time.Time // 测量时刻
 	// Hard 表示用量来自每用户磁盘镜像的 statfs（ADR-269，文件系统强制上限）；AvailBytes 为镜像剩余可用空间。
 	Hard       bool
 	AvailBytes int64
+
+	// 会话临时空间（ADR-462）。ScratchMeasured=false 表示可写层与工作区同在一个镜像里（无单独用量）。
+	ScratchMeasured bool
+	ScratchBytes    int64
+	ScratchLimitMB  int
+	ScratchHard     bool
+	ScratchAvail    int64
 }
+
+// RuntimeSessionDisks 是引擎可选的会话临时镜像能力（ADR-462）：SandboxEngine 实现。
+type RuntimeSessionDisks interface {
+	// SessionDiskUsage 返回会话临时镜像的 statfs 用量；ok=false 表示该会话未使用临时镜像。
+	SessionDiskUsage(userID, runtimeID string) (sandbox.DiskUsage, bool)
+}
+
+// ScratchFull 报告会话临时空间是否已满（未单独测量时为 false）。
+func (u RuntimeDiskUsage) ScratchFull() bool {
+	if !u.ScratchMeasured {
+		return false
+	}
+	if u.ScratchHard {
+		return u.ScratchAvail < runtimeDiskFullAvail
+	}
+	return u.ScratchLimitMB > 0 && u.ScratchBytes >= int64(u.ScratchLimitMB)<<20
+}
+
+// ScratchUsedMB 返回向上取整的会话临时空间已用 MB。
+func (u RuntimeDiskUsage) ScratchUsedMB() int64 { return (u.ScratchBytes + (1<<20 - 1)) >> 20 }
+
+func ceilMB(b int64) int { return int((b + (1<<20 - 1)) >> 20) }
 
 // RuntimeDiskImages 是引擎可选的每用户磁盘镜像能力（ADR-269）：SandboxEngine 实现；未实现的引擎按 measure 处理。
 type RuntimeDiskImages interface {
@@ -100,15 +132,27 @@ func (c *runtimeDiskCache) drop(id uuid.UUID) {
 	delete(c.m, id)
 }
 
-// measureRuntimeDisk 测量运行时的 upper + workspace 用量并写入缓存。
+// runtimeScratchLimitMB 返回当前全局会话临时空间上限（读取失败用代码默认）。
+func (s *Service) runtimeScratchLimitMB(ctx context.Context) int {
+	l, err := s.RuntimeLimitsFor(ctx, uuid.Nil)
+	if err != nil || l.ScratchMB <= 0 {
+		return sandbox.DefaultScratchMB
+	}
+	return l.ScratchMB
+}
+
+// measureRuntimeDisk 分别测量运行时的工作区与会话可写层用量并写入缓存（ADR-462）。
 func (s *Service) measureRuntimeDisk(ctx context.Context, eng RuntimeEngine, rt *UserRuntime) (RuntimeDiskUsage, error) {
 	u := RuntimeDiskUsage{LimitMB: rt.DiskMB, MeasuredAt: s.d.Now()}
-	// 磁盘镜像模式（ADR-269）：statfs 即是镜像内 upper + workspace 的合计用量，毫秒级、不遍历目录。
+	// 磁盘镜像模式（ADR-269）：statfs 即是工作区镜像用量，毫秒级、不遍历目录；会话临时镜像单独 statfs。
 	if di, ok := eng.(RuntimeDiskImages); ok {
 		if du, ok := di.DiskUsage(rt.UserID.String()); ok {
-			u.Hard, u.UsedBytes, u.AvailBytes = true, du.UsedBytes, du.AvailBytes
-			if rt.WorkspaceDir != "" {
-				u.WorkspaceBytes = du.UsedBytes
+			u.Hard, u.UsedBytes, u.AvailBytes, u.WorkspaceBytes = true, du.UsedBytes, du.AvailBytes, du.UsedBytes
+			if sd, ok := eng.(RuntimeSessionDisks); ok {
+				if su, ok := sd.SessionDiskUsage(rt.UserID.String(), rt.ID.String()); ok {
+					u.ScratchMeasured, u.ScratchHard = true, true
+					u.ScratchBytes, u.ScratchAvail, u.ScratchLimitMB = su.UsedBytes, su.AvailBytes, ceilMB(su.TotalBytes)
+				}
 			}
 			sharedRuntimeDisk.put(rt.ID, u)
 			return u, nil
@@ -119,14 +163,14 @@ func (s *Service) measureRuntimeDisk(ctx context.Context, eng RuntimeEngine, rt 
 		if err != nil {
 			return u, fmt.Errorf("统计会话可写层用量: %w", err)
 		}
-		u.UsedBytes += n
+		u.ScratchMeasured, u.ScratchBytes, u.ScratchLimitMB = true, n, s.runtimeScratchLimitMB(ctx)
 	}
 	if rt.WorkspaceDir != "" {
 		n, _, err := eng.PathUsage(ctx, rt.WorkspaceDir)
 		if err != nil {
 			return u, fmt.Errorf("统计工作区用量: %w", err)
 		}
-		u.UsedBytes += n
+		u.UsedBytes = n
 		u.WorkspaceBytes = n
 	}
 	sharedRuntimeDisk.put(rt.ID, u)
@@ -145,8 +189,19 @@ func (s *Service) runtimeDiskUsage(ctx context.Context, eng RuntimeEngine, rt *U
 // cachedRuntimeDisk 返回缓存中的用量（不测量；没有测量过返回 false）。
 func cachedRuntimeDisk(id uuid.UUID) (RuntimeDiskUsage, bool) { return sharedRuntimeDisk.get(id) }
 
-// runtimeDiskFullError 是工作区已满时的业务化错误（员工与 Agent 都能看懂并知道怎么处理）。
+// runtimeScratchFullText 是会话临时空间已满的说明（第 20.2.7 节）。
+func runtimeScratchFullText(u RuntimeDiskUsage) string {
+	return fmt.Sprintf("临时空间已满（已用 %d MB / 上限 %d MB）：系统目录里的临时文件会在重置环境后清空，请重置环境；需要保留的文件请放到 /mnt/workspace",
+		u.ScratchUsedMB(), u.ScratchLimitMB)
+}
+
+// runtimeDiskFullError 是工作区或会话临时空间已满时的业务化错误（员工与 Agent 都能看懂并知道怎么处理）。
 func runtimeDiskFullError(u RuntimeDiskUsage) *contract.Error {
+	if u.ScratchFull() && !u.Full() {
+		e := contract.Errorf(contract.CodeConflict, "临时空间已满（已用 %d MB / 上限 %d MB），请重置环境后重试", u.ScratchUsedMB(), u.ScratchLimitMB)
+		e.Hint = "系统目录里的临时文件（如 apt 安装的软件、/tmp）会在重置环境后清空；需要保留的文件请放到 /mnt/workspace"
+		return e
+	}
 	e := contract.Errorf(contract.CodeConflict,
 		"工作区已满（已用 %d MB / 上限 %d MB），请清理文件后重试", u.UsedMB(), u.LimitMB)
 	e.Hint = "删除工作区中不再需要的文件（如下载包、构建产物、日志）后重试；仍不够用请联系管理员调整磁盘上限"
@@ -163,7 +218,7 @@ func (s *Service) checkRuntimeDiskBeforeExec(ctx context.Context, eng RuntimeEng
 		s.logRuntimeWarn("执行前测量工作区用量失败（本次不做磁盘配额检查）", "runtime_id", rt.ID.String(), "err", err)
 		return nil
 	}
-	if u.Full() {
+	if u.Full() || u.ScratchFull() {
 		return runtimeDiskFullError(u)
 	}
 	return nil
@@ -195,7 +250,7 @@ func (s *Service) watchRuntimeDisk(ctx context.Context, eng RuntimeEngine, rt *U
 				if err != nil {
 					continue
 				}
-				if u.Full() {
+				if u.Full() || u.ScratchFull() {
 					onFull(u)
 					return nil
 				}
@@ -259,6 +314,9 @@ func (s *Service) runtimeDiskENOSPCWarning(ctx context.Context, eng RuntimeEngin
 		if strings.Contains(string(b), "No space left on device") {
 			nospace = true
 		}
+	}
+	if u.ScratchFull() && !u.Full() {
+		return runtimeScratchFullText(u)
 	}
 	if !nospace && !u.Full() {
 		return ""

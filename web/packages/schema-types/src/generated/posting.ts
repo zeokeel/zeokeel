@@ -4,7 +4,7 @@ export interface PostingResource {
 /**
  * <api-group>/v1alpha1 或 <api-group>/v1
  */
-apiVersion: ("paas.example.com/v1alpha1" | "paas.example.com/v1")
+apiVersion: ("zeokeel.com/v1alpha1" | "zeokeel.com/v1")
 kind: "Posting"
 metadata: Metadata
 spec: PostingSpec

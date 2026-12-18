@@ -3820,7 +3820,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   3. 源码仍可用 `-DZEOKEEL_DIST_ARCHS="amd64;arm64"`、`-DZEOKEEL_IMAGE_PLATFORMS=linux/amd64,linux/arm64` 自行构建其他架构，但不在 v1.0.0 发布与 CI 门禁内。
 - **后果：** 发布构建时间、镜像层数、离线包数量与 Release 体积明显下降；arm64 部署需等待后续版本或自行按覆盖参数构建。
 
-## ADR-454 单一容器 compose 交付：Release 只发一个 compose，三个镜像从仓库拉取（已接受，2026-12-18；取代 ADR-452 第 6 条、ADR-453 的交付资产部分、ADR-298 的验收/备份与交付部分）
+## ADR-454 单一容器 compose 交付：Release 只发一个 compose，三个镜像从仓库拉取（已接受，2026-12-18；取代 ADR-452 第 6 条、ADR-453 的交付资产部分、ADR-298 的验收/备份与交付部分；第 3 条的 `API_GROUP` 已被 ADR-456 移除）
 
 - **背景：** 上一版发布会生成离线综合包（二进制 + 镜像 tar + 配置/systemd 等）并作为 Release 附件；用户明确要求“发布产品不要 caddy 的镜像，不要带 pgsql 镜像，每次 Release 里只发布一个标准的 compose 文件，其他都去仓库里自己拉；compose 指定版本号，我们自己镜像推到自己的镜像仓库”。同时产品需要避免多套部署方式（二进制/systemd/Helm/Kubernetes/overlay/手工 rootfs 导入）长期分叉。
 - **决策：**
@@ -3836,15 +3836,103 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   7. **验收与发布**：本地先构建 rootfs.img 与本体镜像、跑通 compose、验证真实沙箱命令/重启/升级/备份，再 push 与重打 `v1.0.0`；CI 构建并推送本体镜像、生成该 tag 的 compose，Release 只附 compose；CI 产物需下载到全新目录 `docker compose up -d` 验证通过后发版完成。v1.0.0 仍只发布 linux/amd64（ADR-453 的架构范围保留）。
 - **后果：** 用户入口变为下载一个 compose 后 `docker compose up -d`，三个镜像分别来自 GHCR 与 Docker Hub（需要网络或内网镜像）；完全离线部署不再由 Release 直接提供，需自行同步镜像。CI 不再构建/导出 caddy、postgres 镜像或离线综合包。旧部署方式与旧脚本没有原位迁移路径；Release 资产和文档收敛为单一 compose。GHCR 包公开可见性、Docker Hub 可达性成为发布检查项。
 
-## ADR-455 rootfs.img 内置本体镜像 + 启动代码 cgroup 委派（已接受，2026-12-18；修订 ADR-225、ADR-189、ADR-298 的 rootfs 交付、loop 映射与 cgroup 交付部分；取代 ADR-225 的发布物/导入方式）
+## ADR-455 rootfs.img 内置本体镜像 + 启动代码 cgroup 委派（已接受，2026-12-18；修订 ADR-225、ADR-189、ADR-298 的 rootfs 交付、loop 映射与 cgroup 交付部分；取代 ADR-225 的发布物/导入方式；第 3 条的 cgroup 交付方式已被 ADR-457 取代；镜像与挂载目录名已被 ADR-461 改为 `sandbox.img`、`/run/zeokeel/sandbox`）
 
 - **背景：** 旧方案把 rootfs 作为独立 tar 发布，客户需要手工导入并解压成宿主机上的大量碎文件；或者把 rootfs 解压目录放在镜像层直接做沙箱 overlay lowerdir，存在嵌套 overlay 的兼容性风险且镜像/升级耦合。旧 prototype 另有独立初始化服务来绕开 Docker 容器内 `/sys/fs/cgroup` 只读；用户要求“用 img 这种磁盘镜像，升级方便，不需要解压出一堆碎文件，也不需要放到宿主机”“不要单独初始化服务，把 cgroup 初始化写进本体代码/入口”。
 - **决策：**
   1. **rootfs 为 ext4 磁盘镜像**：`deploy/rootfs/build-rootfs.sh --format img` 生成 `rootfs.img`（+ `.sha256`），`deploy/Dockerfile` 通过 named build context 将其内置为 `/app/rootfs.img`；`rootfs.img` 只作为本体镜像构建输入，不单独发布，不落宿主机、不在宿主机创建 rootfs 目录。`--format tar` 仅保留为本地调试/兼容，不再是交付路径。
   2. **启动时只读 loop 挂载**：入口脚本执行隐藏内部命令 `zeokeel runtime rootfs-mount --image /app/rootfs.img --rootfs-dir /run/zeokeel/rootfs`，按 sha256 计算并只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`（`LO_FLAGS_READ_ONLY`/`AUTOCLEAR`），写入渲染配置的 `runtime.base_image=<sha256>`；该挂载点即沙箱 overlay 的 `lowerdir`，`upper`/workspace 仍在宿主机 `./data/users`。rootfs 升级随本体镜像 tag；不提供手工导入/列出 rootfs 的用户步骤。
-  3. **cgroup 初始化进启动代码**：compose 只把宿主 `/sys/fs/cgroup` 挂到 `/host-cgroup`，并设置 `cgroup: host`（**不是 private**：实测/CI 冒烟确认私有 cgroup namespace 下子进程迁移写 `/sys/fs/cgroup/zeokeel/exec-*/cgroup.procs` 会 ENOENT；host 命名空间 + bind 后卸载 `/host-cgroup` 仍只向容器暴露委派子树）、root + 最小 caps、`seccomp=unconfined`、`apparmor=unconfined`、只读根；不再有独立初始化服务。入口执行隐藏命令 `zeokeel runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup`：创建 `/host-cgroup/zeokeel`、启用 `cpu`/`memory`/`pids`、bind 到 `/sys/fs/cgroup`、`umount /host-cgroup` 隐藏宿主 cgroup 根；之后容器只看到委派子树。每次启动幂等，宿主重启后自动重建。
+  3. **cgroup 初始化进启动代码**（不再有独立初始化服务，保留；**交付方式已被 ADR-457 取代**）：原方案由 compose 把宿主 `/sys/fs/cgroup` 挂到 `/host-cgroup`，入口执行 `zeokeel runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup` 创建宿主根下的 `/zeokeel` 子树、bind 到 `/sys/fs/cgroup` 后卸载 `/host-cgroup`。实测在 `cgroup: private` 下该子树位于容器 cgroup namespace 根之外，写 `cgroup.procs` 返回 ENOENT；曾临时改为 `cgroup: host`（提交 089ae77），因其让沙箱脱离容器 cgroup、容器内仍可重新挂载看到宿主 cgroup 树，由 ADR-457 改为 private + 容器内嵌套委派。
   4. **loop 节点与降级**：compose 不映射 `/dev/loop-control` 设备节点（避免宿主缺节点时容器无法创建），改为 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` + 启动代码在 `/dev/loop-control` 缺失时按 10:237 自行 `mknod`；宿主仍需 loop 模块与设备访问权限。loop 不可用时容器仍启动，`rootfs-mount`/磁盘镜像失败会打印告警并自动降级沙箱（`runtime doctor` 对应项失败/软限制），其余功能继续。
   5. **启动顺序**：cgroup 委派 → rootfs.img 只读 loop 挂载 → 密钥/配置（含随机管理员初始密码）→ 自检（失败仅告警降级）→ 首次 init / 每次 upgrade → `serve`；`/readyz` 健康后 Caddy 启动。所有功能默认启用，无 `runtime.enabled`/`assistant.enabled` 用户开关。
   6. **验收与测试**：容器启动后必须验证真实命令，不能只依赖 doctor。提供诊断命令 `zeokeel runtime selftest`（在真实沙箱中执行 `python3 --version && node --version`，输出两行，不依赖模型/数据库）；`zeokeel runtime doctor` 只做能力探测。验收步骤见 `docs/user/sandbox-acceptance.md`（compose 单路径、`doctor` + `selftest` + 助理对话/办公软件/`zeokeel-call`、重启/升级/备份）。CI 发布流水线包含 smoke job 实际运行 `doctor`/`selftest` 并检查 rootfs 挂载与 cgroup 委派；CI 真实验证与本地/发布产物验证均使用 rootfs.img 路径；rootfs 构建来源与校验仍在 `deploy/rootfs/sources.lock`、`pip-requirements.txt`。
   7. **文档/资产清理**：删除 `-sandbox` 镜像变体、compose overlay、Helm/systemd/Kubernetes 路径、旧 acceptance 脚本与备份 sidecar 的用户文档；`deploy/rootfs/README.md` 改为面向开发者的 img 构建说明（不面向用户手工导入）。
-- **后果：** 镜像内含 rootfs.img，镜像体积较大（rootfs.img 约 1.3GB+，压缩后随镜像层分发），但用户无需解压/导入/维护宿主机 rootfs；升级 rootfs 必须重建并发布本体镜像（不能单独替换 tar）。rootfs 只读 ext4 挂载避免嵌套 overlay；沙箱执行仍在本体容器内，宿主需 cgroup v2、user namespace、loop 模块/设备权限和本地 ext4/xfs 的 `./data`。cgroup 委派由启动代码短暂访问 `/host-cgroup` 后立即卸载隐藏，不引入 privileged 或常驻 helper。
+- **后果：** 镜像内含 rootfs.img，镜像体积较大（rootfs.img 约 1.3GB+，压缩后随镜像层分发），但用户无需解压/导入/维护宿主机 rootfs；升级 rootfs 必须重建并发布本体镜像（不能单独替换 tar）。rootfs 只读 ext4 挂载避免嵌套 overlay；沙箱执行仍在本体容器内，宿主需 cgroup v2、user namespace、loop 模块/设备权限和本地 ext4/xfs 的 `./data`。cgroup 委派不引入 privileged 或常驻 helper（交付方式见 ADR-457）。
+
+## ADR-456 DSL API 组名固定为品牌 `apiGroup`（官方 `zeokeel.com`）（已接受，2026-12-18，用户决策；取代第 5.2.4 节"部署时确定"与 ADR-454 第 3 条的 `API_GROUP`）
+
+- **背景：** 原设计让部署方在 `zeokeel init --api-group <域名>` 时选择组名（compose 里是 `API_GROUP`，默认 `paas.example.com`），初始化后不可改。实际上几乎所有部署都沿用默认示例值；这个参数增加了一个初始化后改不了的决定，却没有带来语义上的好处，还让模板、示例和导出的 DSL 在不同部署之间不一致。v1.0.0 尚无用户，不需要兼容已初始化的库。
+- **决策：**
+  1. 组名固定为品牌 `brand.json` 的新字段 `apiGroup`，官方品牌 `zeokeel.com`（反转 `com.zeokeel`）。不用不带点的 `zeokeel`：第 5.2.4 节要求至少含一个 `.`，KRM 惯例中无点组名保留给核心 API。
+  2. 后端经 `internal/brand`（`brand.APIGroup`、`brand.APIGroupReversed`）、前端经 `@zeokeel/brand` 读取；品牌生成器校验 DNS 名格式，不合法时 CMake 配置失败。`brand-apply` 换品牌时同步替换全仓静态文本中的组名。
+  3. 删除 `zeokeel init --api-group`、`zeokeel dsl validate --api-group` 与 compose 的 `API_GROUP`。`init` 仍把组名写入只读设置 `dsl.api_group`；启动与 `zeokeel doctor` 检查该值等于二进制的 `brand.APIGroup`，不一致拒绝启动。
+  4. 导入时接受任意组名并改写为 `zeokeel.com` 的逻辑保留（兼容 `paas.example.com` 等旧示例与其他品牌）；JSON Schema、内置模板、规格与用户文档示例统一使用 `zeokeel.com`。
+- **后果：** 部署少一个参数；所有部署的 DSL 可直接互通。OEM 品牌必须在 `brand.json` 里给出自己的 `apiGroup`。测试夹具中的 `paas.example.com` 仅用于验证"导入改写"时保留，其余改为品牌值。
+
+## ADR-457 cgroup 委派改为 `cgroup: private` + 容器内嵌套委派（已接受，2026-12-18；取代 ADR-455 第 3 条的交付方式与提交 089ae77 的 `cgroup: host`）
+
+- **背景：** ADR-455 让启动代码在宿主 cgroup 根下创建 `/zeokeel` 并 bind 到容器内。私有 cgroup namespace 下该子树在 namespace 根之外，内核对迁移进程返回 ENOENT；临时修复改用 `cgroup: host`，但这样（1）容器有 `SYS_ADMIN`，可随时重新挂载 cgroup2 看到整棵宿主 cgroup 树，"只看到委派子树"不成立；（2）沙箱进程挂在宿主根下，脱离 docker 对容器的资源统计与限制；（3）绕开 systemd 的委派约定。2026-12-18 在本机（Docker 29.1.3、cgroup v2、systemd 驱动）实测：`--cgroupns=private --read-only --cap-add SYS_ADMIN` 的容器内卸载并重新挂载 cgroup2 后，把现有进程迁入 `/init`，根启用 `+cpu +memory +pids`，即可在 `/zeokeel/exec-1` 迁入进程并设置 `pids.max`/`memory.max`，容器的 `--memory` 限制在根上生效。
+- **决策：**
+  1. compose 恢复 `cgroup: private`，删除 `/sys/fs/cgroup:/host-cgroup:rw` 卷；镜像不再创建 `/host-cgroup`。
+  2. `zeokeel runtime cgroup-setup --target /sys/fs/cgroup`（删除 `--host-cgroup`）：把 `/sys/fs/cgroup` 重新挂载为可写 cgroup2（`nosuid,nodev,noexec`）→ 创建叶子 `init` 并把根 `cgroup.procs` 里的进程逐个迁入（cgroup v2 不允许有进程的节点给子节点启用控制器）→ 根 `cgroup.subtree_control` 启用 `+cpu +memory +pids` → 创建 `zeokeel` 并启用同样控制器。全部幂等；控制器缺失或不是 cgroup2 时返回错误，入口告警并降级沙箱。
+  3. 沙箱仍以 `runtime.cgroup_root: /sys/fs/cgroup/zeokeel` 为根，`exec-*` 子 cgroup 与 `AddPID` 逻辑不变；沙箱内 `/sys/fs/cgroup` 仍只读（第 16.7 节）。
+  4. CI 冒烟改为检查 `/proc/self/cgroup` 为 `0::/init`、`/sys/fs/cgroup/zeokeel/cgroup.subtree_control` 含 `cpu memory pids`，并由 `runtime selftest` 验证真实迁移。
+- **后果：** 容器看不到宿主 cgroup 树；沙箱资源计入 `zeokeel` 容器，compose 将来加资源上限可直接限住沙箱。部署少一个宿主卷。依赖 Docker 的 cgroup namespace 支持（Docker 20.10+、cgroup v2 宿主默认即是）。
+
+## ADR-458 rootfs 办公与常用工具补齐：OfficeCLI、LibreOffice headless 与常用库（已接受，2026-12-18，用户决策；补充 ADR-363）
+
+- **背景：** 现有办公能力是 python-docx/openpyxl/python-pptx/pandas/pandoc，模型要自己写脚本，复杂排版容易出错，Excel 写入后不重算公式。OfficeCLI（iOfficeAI/OfficeCLI，Apache-2.0）是面向 Agent 的单文件命令行工具，按稳定路径读写 docx/xlsx/pptx，输出 JSON、错误带结构化代码，写入时计算公式，不依赖 Office 或 LibreOffice。对比过 LibreOffice headless（约 300–500 MB，长于格式转换、不适合细粒度编辑）与 OnlyOffice DocBuilder（AGPL-3.0）。
+- **决策：**
+  1. rootfs 预装官方 Release 里编译好的 `officecli-linux-x64`（首个版本 1.0.165），不从源码编译；版本与 sha256 锁定在 `deploy/rootfs/sources.lock`，构建时按锁定值校验。
+  2. 二进制放 `/usr/local/lib/officecli/officecli`；`/usr/local/bin/officecli` 是平台包装脚本：固定 `OFFICECLI_SKIP_UPDATE=1`（官方代码中该变量同时跳过自动更新与向 Agent 配置目录刷新技能）；不带参数时显示帮助（官方行为是触发安装）；拒绝 `install` 等安装/升级子命令。
+  3. Python 办公库与 pandoc 保留，用于数据分析与格式转换兜底。
+  4. **PDF 导出与页面截图用 LibreOffice headless**：OfficeCLI 的 PDF 导出插件（`officecli-pdf`）只在插件协议里定义、没有公开发布。apt 安装 `libreoffice-writer-nogui`、`libreoffice-calc-nogui`、`libreoffice-impress-nogui`（实测干净 trixie-slim 上约 470 MB）。平台包装脚本 `/usr/local/bin/office2pdf <输入> [输出目录]` 为每次调用使用独立的 `-env:UserInstallation=file:///tmp/lo-<随机>`（避免并发转换互相锁住）并在结束后删除；截图为 `office2pdf` 后用已有的 poppler `pdftoppm -png`。对比过无头 Chromium 打印 OfficeCLI 的 HTML（分页还原差）、pandoc + typst（只保留内容）、独立转换服务（违反单镜像交付）。
+  5. **同时补齐**（apt，除注明外）：Python 常用库 `python3-requests`、`python3-bs4`、`python3-yaml`、`python3-jinja2`、`python3-charset-normalizer`、`python3-xlrd`（读 `.xls`）、`python3-pdfminer`；`pdfplumber`（PDF 表格提取，Debian 无包，按 `pip-requirements.txt` 哈希锁定安装）；OCR `tesseract-ocr` + `tesseract-ocr-chi-sim`；版式兼容字体 `fonts-liberation2`、`fonts-crosextra-carlito`、`fonts-crosextra-caladea`，并在 `/etc/fonts/local.conf` 把宋体、黑体、微软雅黑、仿宋、楷体等常见中文字体名映射到 Noto CJK；`fonts-noto-color-emoji`；`7zip`、`qpdf`。
+  6. **不默认安装**：编译工具链（`build-essential`、`python3-dev`，约 375 MB）、`ffmpeg`（约 431 MB）、ImageMagick（Pillow 已够用，安全历史差）、RAR 解码（需 non-free）。出现明确需求再评估。
+  7. 构建末尾校验：`officecli --version` 等于锁定版本，并实际新建、读取 docx/xlsx/pptx 各一个；`office2pdf` 把这三个文件都转成 PDF 并用 `pdftoppm` 出第一页 PNG；`tesseract --list-langs` 含 `chi_sim`；`import requests, bs4, yaml, jinja2, xlrd, pdfplumber`；`7z`、`qpdf --version`。缺一项构建失败。`runtime doctor` 的 `base-image-tools` 增加 `officecli`、`soffice`、`tesseract`；验收清单增加 OfficeCLI 读写与 PDF 导出。
+- **实施校准（2026-12-18，实测后修正上面第 2、5 条）：**
+  - OfficeCLI 是 .NET 自包含二进制，干净 trixie-slim 上缺 ICU 直接退出，apt 增加 `libicu76`。
+  - OfficeCLI 的 `create` 默认在后台起常驻进程、空闲 2–10 秒后才写回文件；沙箱每条命令结束会回收整个进程组，会丢修改。包装脚本另外固定 `OFFICECLI_NO_AUTO_RESIDENT=1`（每条命令直接读写文件）、`OFFICECLI_NO_AUTO_INSTALL=1` 与 `DOTNET_EnableDiagnostics=0`（不在 /tmp 留调试管道），并拒绝 `skills`、`mcp` 与插件安装子命令。
+  - Debian trixie 的 `python3-pdfminer` 是 20221105，pdfplumber 每个版本都要求固定的新版 pdfminer.six；pdfplumber 0.11.10 起还要求 Pillow ≥ 12（trixie 是 11.1）。因此不装 `python3-pdfminer`，改为按哈希锁定 pip 安装 `pdfplumber==0.11.9`、`pdfminer.six==20251230`、`pypdfium2==4.30.1`；它们的依赖 charset-normalizer、cryptography、Pillow 来自 apt（增加 `python3-cryptography`）。
+  - trixie 的 `fonts-liberation2` 只是过渡空包，改装 `fonts-liberation`（同一套 Liberation 2.x 字体）。
+- **后果：** rootfs 约从 1.5 GB 增加到 2.0 GB，本体镜像拉取变慢。升级 OfficeCLI 要改 `sources.lock` 并重建本体镜像；LibreOffice 随 Debian 源版本。OfficeCLI 自带的 PNG 截图依赖无头浏览器，仍不可用，截图统一走 `office2pdf` + `pdftoppm`。单次 PDF 转换冷启动 2–5 秒、内存约 200–500 MB，在沙箱默认限额内。
+
+## ADR-459 随基础镜像提供的工具技能：OfficeCLI 官方技能原样使用（已接受，2026-12-18，用户决策；新增第 20.4.4.1 节）
+
+- **背景：** 用户要求把 Office 技能放进平台自带技能。`platform.skill` 的 `builtin` 级别需要分发，且内容要和 rootfs 里的工具版本对齐；连接器技能（ADR-419）已经有"官方原文原样使用 + 平台附加说明 + 不进技能表"的成熟机制。
+- **决策：**
+  1. 新增"工具技能"：官方技能目录在构建 rootfs 时按同一标签下载、sha256 锁定、原样放到 `/usr/share/zeokeel/skills/<工具>/`，平台只写 `skills.yaml` 与 `platform-overlay.md`（仓库 `deploy/rootfs/skills/<工具>/`）。技能与工具在同一个 rootfs 里，版本天然一致。
+  2. 平台从当前 `runtime.base_image` 的只读挂载点读取，复用连接器技能的校验与加载代码；标识 `<工具>/<名称>`；不进 `platform.skill`，不需要分发；沙箱可用且员工可执行命令时注入，员工可以逐项关掉。
+  3. OfficeCLI 选用 9 个官方技能（第 20.4.4.1 节），`morph-ppt`/`morph-ppt-3d` 因依赖非 `.md` 辅助文件不选。附加说明覆盖官方原文的安装步骤与平台不支持的功能。
+  4. 新增能力 `platform.toolskill.get {key}` 查看全文（员工与管理员都可读，沙箱不可用时返回 `unavailable`）。
+- **后果：** 不需要数据库迁移，也没有导入步骤；升级随本体镜像。沙箱不可用时这些技能不出现，这是正确的，因为对应工具也用不了。`platform.skill` 的 `builtin` 级别保留给以后平台自己写的技能。
+- **实施校准（2026-12-18）：**
+  1. 平台名称改为与 OfficeCLI 自带 `officecli load_skill` 一致（`word`、`excel`、`pptx`，不是 `docx`、`xlsx`），官方原文里的加载写法只需换成 `load_skill("officecli/<名称>")`，附加说明一句话就能覆盖。
+  2. 能力补齐为三个：`platform.toolskill.list`（列出工具技能与本人开关状态）、`get`、`set {key, enabled}`（本人开关，存个人偏好 `assistant.toolSkills.disabled`）；均为仅界面、任何已登录用户。
+  3. 官方源码归档 `OFFICECLI_SRC_URL` / `OFFICECLI_SRC_SHA256` 锁在 `deploy/rootfs/sources.lock`；构建只取 9 个选用目录里的 `.md` 文件与 `LICENSE`。
+  4. "能用助理电脑"按本次任务能否执行命令判断（与 `bash` 元工具同一条件），且当前基础镜像目录存在；读不到技能目录时视为没有工具技能，不报错。
+
+## ADR-460 规格勘误：可复现构建使用 `-buildvcs=false`（已接受，2026-12-18；修正第 17.5 节）
+
+- **背景：** 第 17.5 节写的是 `-buildvcs=true`，`deploy/Dockerfile` 实际使用 `-buildvcs=false`。镜像构建上下文不含 `.git`（`Dockerfile.dockerignore`），`-buildvcs=true` 在这种上下文下会构建失败。
+- **决策：** 以实现为准修正规格：`-buildvcs=false`，版本、提交、构建时间由 `-ldflags -X main.version/commit/buildTime` 注入，构建时间取 `SOURCE_DATE_EPOCH`。
+- **后果：** 规格与 Dockerfile 一致；`zeokeel version` 的输出来源不变。
+
+## ADR-461 沙箱镜像改名 `sandbox.img`、挂载目录改为 `/run/zeokeel/sandbox`；补 `SYS_RESOURCE` 与挂载目录权限（已接受，2026-12-18，用户决策与本地实测；修订 ADR-455）
+
+- **背景：**
+  1. 用户要求镜像文件和挂载目录都不用 `rootfs` 命名，避免和 rootfs 构建脚本、rootfs 内容混淆。
+  2. 2026-12-18 在 KVM 虚机上用与 compose 相同的安全选项跑 `internal/sandbox` 全部真实集成测试（138 项）：135 项通过。失败项暴露两个产品缺陷：（a）入口脚本 `umask 027` 使 `MkdirAll(0o755)` 建出的基础镜像挂载父目录为 0750，沙箱 uid 无法穿越，overlay 挂载 `EACCES`，`runtime selftest` 失败（与 089ae77 发布冒烟的失败一致；手动 `chmod 755` 后 selftest 输出 Python 3.13.5 / v26.15.0）；（b）在线 `resize2fs` 报 "Permission denied to resize filesystem"，内核 `EXT4_IOC_RESIZE_FS` 需要 `CAP_SYS_RESOURCE`，compose 未授予，磁盘上限调大不生效（加上后相关用例通过）。
+- **决策：**
+  1. 镜像文件 `rootfs.img` → `sandbox.img`（镜像内 `/app/sandbox.img`，构建上下文 `sandbox-img`）；挂载目录 `/run/zeokeel/rootfs` → `/run/zeokeel/sandbox`；隐藏命令 `runtime rootfs-mount --rootfs-dir` → `runtime sandbox-mount --mount-dir`。配置键 `runtime.rootfs_dir`、doctor 检查项名 `rootfs`、构建脚本 `deploy/rootfs/build-rootfs.sh` 不改名（它们指 rootfs 内容）。
+  2. compose `cap_add` 增加 `SYS_RESOURCE`（各 capability 的用途见第 20.2.3 节）。
+  3. `sandbox-mount` 创建挂载父目录后显式 `chmod 0755`，不受 umask 影响；doctor 新增 `sandbox-traverse` 检查：挂载目录及各级父目录对沙箱 uid 可穿越，否则 ERROR。
+  4. 本地验收增加"按 compose 安全选项在容器内跑 `internal/sandbox` 真实集成测试"一步（脚本化，见第 17 章）。
+- **后果：** 用户可见的镜像、目录名不再出现 rootfs；`SYS_RESOURCE` 允许容器内进程突破部分资源限制（如 rlimit），沙箱进程在 userns 内且 capability 全清空，不受影响。
+
+## ADR-462 沙箱资源限额：全局默认 + 员工单独设置；工作区与会话临时空间分开限额（已接受，2026-12-18，用户决策；取代 ADR-188/269 的"upper + workspace 合计上限"口径，新增第 20.2.7 节）
+
+- **背景：** CPU、内存、磁盘上限此前全部是代码默认值（`sandbox.DefaultLimits()`：1 核 / 1024 MB / 2048 MB），规格第 15 章提到的 `runtime.limits.disk_mb` 没有代码读取，管理员无法调整。用户要求：空间、内存、CPU 都可由管理员设默认值并按员工单独调整；不支持按部门；分级管理员不能调整。磁盘上限原为"会话可写层 + 工作区"合计，员工看到的上限混入了会话销毁即清空的临时数据；但会话可写层也在数据盘上（与 `pgdata` 同盘），会话最长 8 小时，不限会被失控命令写满整块数据盘。
+- **决策：**
+  1. CPU（`cpuMillis`）、内存（`memoryMB`）、工作区空间（`workspaceMB`）：全局默认存 `platform.setting` 的 `runtime.limits.default`，员工单独设置存新表 `platform.user_runtime_limit`（迁移 0062，列可空表示沿用默认）。生效值 = 员工设置 ?? 全局默认 ?? 代码默认，每次执行前计算。
+  2. 会话临时空间（`sessionScratchMB`）只有全局值，默认 2048 MB；image 模式下每个会话一个稀疏 ext4 镜像，会话销毁/重置时删除；工作区镜像只计工作区。
+  3. 只有 `platform_admin` 可改；新增能力 `platform.runtime.limits.default.get/set`、`platform.runtime.limits.user.get/set/clear`（仅界面，写审计）；`platform.runtime.mine` 增加本人生效值。
+  4. 容量校验：CPU、内存不超过容器可用容量；不做超分检查；进程数上限不开放。
+- **后果：** 新增一张表和五个能力；每个活跃会话多占一个 loop 设备，创建会话多一次 `mkfs.ext4`（约 0.1 秒）。`user_runtime.disk_mb` 含义改为工作区上限。v1.0.0 无存量用户，旧的合计口径不需要迁移数据。
+
+## ADR-463 大测试包按顶层用例拆分并行（已接受，2026-12-18，用户决策；修订第 17.4 节）
+
+- **背景：** 本地 48 核机器上跑完整测试，分片加到 16 后负载仍只有 8 左右：`internal/platform`（366 秒）、`cmd/zeokeel`（266 秒）、`cmd/zeokeel/internal/adapt`（210 秒）、`internal/schema/exec`（175 秒）各自在一个 `go test` 进程里串行执行，成为整轮的长尾。用户要求本地把 CPU 和内存用满。
+- **决策：** 新增 `test/gosplit/gosplit.sh`：`go test -list` 列出顶层用例，按序号轮转取第 K 份，用 `-run '^(…)$'` 运行；`-list` 与正式运行使用同样参数，共用编译缓存。CMake 缓存变量 `ZEOKEEL_TEST_SPLIT`（`<包路径后缀>=<份数>`）列出要拆的包，每份作为独立单元先于普通包参与分片轮转；`test-fast` 仍按整包运行。每份是独立进程、各自启动 PG 容器，隔离方式与按包分片相同。
+- **后果：** 本地完整测试的长尾从单包耗时降到单份耗时；CI 8 个分片的总工作量不变，只多了少量 PG 容器启动与 `-list` 时间。拆分按用例名轮转，不按耗时均衡；用例之间若有依赖执行顺序的隐含耦合，拆分后会暴露出来，应修用例而不是取消拆分。
+

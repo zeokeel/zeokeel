@@ -20,7 +20,7 @@ import (
 
 // 候选中的新资源：都不带稳定 ID（AI 候选只给内容）。
 const (
-	contactSrc = `apiVersion: paas.example.com/v1
+	contactSrc = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: contact
@@ -33,7 +33,7 @@ spec:
       name: {type: string, title: 姓名}
       customer: {type: string, format: uuid, title: 客户, x-zeokeel-ref: {object: customer}}
 `
-	contactViewSrc = `apiVersion: paas.example.com/v1
+	contactViewSrc = `apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: contact_list
@@ -43,7 +43,7 @@ spec:
   type: table
   table: {columns: [name]}
 `
-	salesRoleSrc = `apiVersion: paas.example.com/v1
+	salesRoleSrc = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales
@@ -52,7 +52,7 @@ spec:
   permissions:
     - {objects: [customer, contact], actions: [read]}
 `
-	promoteApprovalSrc = `apiVersion: paas.example.com/v1
+	promoteApprovalSrc = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata:
   name: promote_approval

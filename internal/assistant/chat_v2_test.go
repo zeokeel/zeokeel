@@ -28,7 +28,7 @@ type fakeDSL struct {
 }
 
 func objYAML(name, extra string) string {
-	return fmt.Sprintf("apiVersion: paas.example.com/v1\nkind: Object\nmetadata:\n  name: %s\n  title: %s\n%s", name, name, extra)
+	return fmt.Sprintf("apiVersion: zeokeel.com/v1\nkind: Object\nmetadata:\n  name: %s\n  title: %s\n%s", name, name, extra)
 }
 
 func normalized(s string) string {
@@ -138,7 +138,7 @@ func errDiag(kind, name, msg string) map[string]any {
 // 第 14.3 节：propose_changes 组装候选、校验、计划并输出按资源的提议；草稿不保存。
 func TestProposeChangesProducesProposal(t *testing.T) {
 	contact := objYAML("contact", "spec: {}\n")
-	view := "apiVersion: paas.example.com/v1\nkind: View\nmetadata:\n  name: contact_list\n  title: 联系人\nspec: {object: contact, type: table}\n"
+	view := "apiVersion: zeokeel.com/v1\nkind: View\nmetadata:\n  name: contact_list\n  title: 联系人\nspec: {object: contact, type: table}\n"
 	cust := objYAML("customer", "spec: {x: 1}\n")
 	h := newHarness(t,
 		toolReply("propose_changes", proposeArgs("新增联系人", upsert("Object", "contact", contact), upsert("View", "contact_list", view),
@@ -426,7 +426,7 @@ func TestSystemPromptForNewApp(t *testing.T) {
 	h.inv.handlers["crm.dsl.draft.get"] = func(json.RawMessage) (*contract.Result, error) {
 		return nil, contract.Errorf(contract.CodeNotFound, "草稿不存在")
 	}
-	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: paas.example.com/v1\nkind: Application\nmetadata: {name: crm, title: 报销}\nspec: {timezone: Asia/Shanghai}\n"})
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata: {name: crm, title: 报销}\nspec: {timezone: Asia/Shanghai}\n"})
 	h.inv.handlers["platform.app.get"] = value(map[string]any{"key": "crm", "description": "APP_DESCRIPTION_MARKER"})
 	_, err := h.chat(t, ChatInput{Message: "做报销"})
 	require.NoError(t, err)

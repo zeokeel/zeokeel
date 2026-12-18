@@ -25,7 +25,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/schema/bundle"
 )
 
-const bundleTestDSL = `apiVersion: paas.example.com/v1
+const bundleTestDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: src
@@ -128,7 +128,7 @@ func TestAppBundlerExportImport(t *testing.T) {
 		data: fd, files: ff, tempDir: t.TempDir(),
 		model: func(_ context.Context, app string) (*model.App, error) { return &model.App{Key: app}, nil },
 		dsl: func(_ context.Context, key, name string) (*bundle.Bundle, error) {
-			return bundle.New(key, name, "paas.example.com", 4, bundleTestDSL, at), nil
+			return bundle.New(key, name, "zeokeel.com", 4, bundleTestDSL, at), nil
 		},
 		knownUsers: func(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
 			out := map[uuid.UUID]bool{}
@@ -184,7 +184,7 @@ func TestAppBundlerWithoutFiles(t *testing.T) {
 	b := appBundler{data: fd, tempDir: t.TempDir(),
 		model: func(_ context.Context, app string) (*model.App, error) { return &model.App{Key: app}, nil },
 		dsl: func(_ context.Context, key, name string) (*bundle.Bundle, error) {
-			return bundle.New(key, name, "paas.example.com", 1, bundleTestDSL, time.Now()), nil
+			return bundle.New(key, name, "zeokeel.com", 1, bundleTestDSL, time.Now()), nil
 		}}
 	var buf bytes.Buffer
 	m, _, err := b.Export(ctx, "src", "来源", &buf)

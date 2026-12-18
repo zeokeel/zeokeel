@@ -38,6 +38,7 @@ import { idem } from '../../../shared/useAction.ts'
 import { ConnectorSkillsSection } from './ConnectorSkills.tsx'
 import { SkillDraftModal, type SkillDraftPick } from './SkillDraftModal.tsx'
 import { SkillEditorDrawer, type SkillEditorTarget } from './SkillEditor.tsx'
+import { ToolSkillsSection } from './ToolSkills.tsx'
 
 const TABS: MySkillFilter[] = ['all', 'mine', 'team']
 const STATUS: SkillStatus[] = ['enabled', 'trial', 'disabled']
@@ -409,6 +410,7 @@ export function MySkillsPage() {
       </Card>
       {/* 随连接器提供的技能（只读，ADR-419） */}
       <ConnectorSkillsSection />
+      <ToolSkillsSection />
       <SkillEditorDrawer target={editor} onClose={() => setEditor(undefined)} onSaved={() => setEditor(undefined)} />
       <SkillDraftModal
         open={draft.open}

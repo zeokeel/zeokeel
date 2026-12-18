@@ -5,7 +5,7 @@ import { installAdminOps } from '../../mock/adminOps.ts'
 import { OPPORTUNITY_YAML } from '../../mock/crm.ts'
 import { expect, mockTest as test } from '../../support/fixtures.ts'
 
-const APPROVAL = `apiVersion: paas.example.com/v1
+const APPROVAL = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata:
   name: big_deal

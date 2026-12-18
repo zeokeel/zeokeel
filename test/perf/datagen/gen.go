@@ -24,7 +24,7 @@ const PerfRole = "member"
 // query 场景按 status 过滤、按 due_date 排序命中索引）与角色 member。appID 是首次发布时生成的应用稳定 ID。
 // 组名写占位组名，保存草稿时由平台改写为本部署组名（第 5.2.4 节）。
 func PerfDSL(key, appID string) string {
-	return fmt.Sprintf(`apiVersion: paas.example.com/v1
+	return fmt.Sprintf(`apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: %[1]s
@@ -36,7 +36,7 @@ spec:
     stage: write
     exposure: progressive
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: item
@@ -67,7 +67,7 @@ spec:
     - fields: [status, due_date]
     - fields: [code]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: member

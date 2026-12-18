@@ -176,25 +176,27 @@ func probeRuntimeEnvironment(ctx context.Context, cfg *config.Config) []runtimeD
 	add("apparmor", st, detail)
 	st, detail = checkRuntimeUsersTraversable(settings.UsersDir)
 	add("users-traverse", st, detail)
+	st, detail = checkRuntimeSandboxTraversable(settings.RootfsDir)
+	add("sandbox-traverse", st, detail)
 	// 磁盘配额方式（ADR-269/270）：auto 会探测一次（在 users_dir/.disks 建 8MB 试验镜像并挂载/卸载）。
 	st, detail = checkRuntimeDisk(cfg.Runtime.Disk.Mode, mgr.DiskMode(), mgr.DiskModeReason())
 	add("disk", st, detail)
 
-	// 3) 基础镜像目录（单一容器镜像：rootfs.img 由启动代码只读 loop 挂载到 runtime.rootfs_dir/<sha>）
+	// 3) 基础镜像目录（单一容器镜像：sandbox.img 由启动代码只读 loop 挂载到 runtime.rootfs_dir/<sha>）
 	if settings.BaseImage == "" {
-		add("base-image", "error", fmt.Sprintf("未找到基础镜像：%q 下需有且仅有一个 64 位 sha256 目录，或配置 runtime.base_image；请检查容器启动日志中 rootfs.img 只读 loop 挂载是否成功（需要宿主 /dev/loop-control）", settings.RootfsDir))
+		add("base-image", "error", fmt.Sprintf("未找到基础镜像：%q 下需有且仅有一个 64 位 sha256 目录，或配置 runtime.base_image；请检查容器启动日志中 sandbox.img 只读 loop 挂载是否成功（需要宿主 /dev/loop-control）", settings.RootfsDir))
 	} else {
 		baseDir := filepath.Join(settings.RootfsDir, settings.BaseImage)
 		if fi, err := os.Stat(baseDir); err != nil || !fi.IsDir() {
-			add("base-image", "error", fmt.Sprintf("基础镜像目录 %q 不存在或不是目录（检查 rootfs.img 挂载与 runtime.base_image）", baseDir))
+			add("base-image", "error", fmt.Sprintf("基础镜像目录 %q 不存在或不是目录（检查 sandbox.img 挂载与 runtime.base_image）", baseDir))
 		} else if img, err := sandbox.InspectRootfs(settings.RootfsDir, settings.BaseImage); err != nil {
 			add("base-image", "error", fmt.Sprintf("基础镜像 %s 无法读取: %v", settings.BaseImage, err))
 		} else {
 			add("base-image", "ok", fmt.Sprintf("基础镜像 %s（rootfs/%s）· %s", settings.BaseImage, settings.BaseImage, rootfsSummary(img)))
 			if len(img.Missing) > 0 {
-				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：检查官方本体镜像完整性（rootfs.img 由 deploy/rootfs/build-rootfs.sh 构建并内置）")
+				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：检查官方本体镜像完整性（sandbox.img 由 deploy/rootfs/build-rootfs.sh 构建并内置）")
 			} else {
-				add("base-image-tools", "ok", "包含 bash、python3、node、zeokeel-call")
+				add("base-image-tools", "ok", "包含 bash、python3、node、zeokeel-call、officecli、soffice、tesseract")
 			}
 		}
 	}
@@ -380,6 +382,37 @@ func checkRuntimeAppArmor(current string) (string, string) {
 
 // checkRuntimeUsersTraversable 检查 runtime.users_dir（不存在时取最近的已存在祖先）的每一级祖先目录对 others 可执行：
 // 沙箱 init 以宿主非特权 uid 运行，必须能穿越到 users/.init 与 workspace，否则每次执行都失败（permission denied）。
+// checkRuntimeSandboxTraversable（ADR-461）：基础镜像挂载目录不可穿越时 overlay 挂载 lowerdir 返回 EACCES。
+func checkRuntimeSandboxTraversable(dir string) (string, string) {
+	if p, ok := firstUntraversableDir(dir); !ok {
+		return "error", fmt.Sprintf("目录 %s 权限为 %o，沙箱用户无法穿越到基础镜像目录 %s（overlay 挂载会报 permission denied）；处置：使用官方镜像入口（sandbox-mount 会把挂载目录设为 0755），或执行 chmod o+x %s", p.path, p.perm, dir, p.path)
+	}
+	return "ok", fmt.Sprintf("%s 的各级父目录允许沙箱用户穿越", dir)
+}
+
+type dirPerm struct {
+	path string
+	perm os.FileMode
+}
+
+// firstUntraversableDir 从 dir 向上找第一个其他用户不可进入（缺 o+x）的已存在目录。
+func firstUntraversableDir(dir string) (dirPerm, bool) {
+	p, err := filepath.Abs(dir)
+	if err != nil {
+		return dirPerm{path: dir}, false
+	}
+	for {
+		if fi, err := os.Stat(p); err == nil && fi.IsDir() && fi.Mode().Perm()&0o001 == 0 {
+			return dirPerm{path: p, perm: fi.Mode().Perm()}, false
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return dirPerm{}, true
+		}
+		p = parent
+	}
+}
+
 func checkRuntimeUsersTraversable(usersDir string) (string, string) {
 	p, err := filepath.Abs(usersDir)
 	if err != nil {

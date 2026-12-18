@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -14,106 +15,138 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// 容器内启动准备（2026-12 单一镜像交付）：
-//   - PrepareHostCgroup：把 compose 挂到 /host-cgroup 的宿主 cgroup v2 根委派出一棵子树，并 bind 到
-//     /sys/fs/cgroup 后卸载 /host-cgroup，让本体进程只看到委派子树；不再需要独立 cgroup-init 服务。
-//   - MountRootfsImage：把镜像内置的只读 ext4 rootfs.img 挂到 /run/zeokeel/rootfs/<sha>，供沙箱 overlay
-//     作为 lowerdir；不在宿主机解压 rootfs 碎文件。
+// 容器内启动准备（单一镜像交付）：
+//   - PrepareCgroup（ADR-457）：compose 使用 cgroup: private，不挂载宿主 cgroup 树。把容器自己的 /sys/fs/cgroup
+//     重新挂成可写 cgroup2，把现有进程迁入叶子 init，再在根与 zeokeel 子树启用 cpu/memory/pids；
+//     沙箱 cgroup 嵌套在容器 cgroup 之下，受容器资源限制约束。
+//   - MountSandboxImage（ADR-455、ADR-461）：把镜像内置的只读 ext4 sandbox.img 挂到 /run/zeokeel/sandbox/<sha>，
+//     供沙箱 overlay 作为 lowerdir；挂载父目录固定 0755，不受入口脚本 umask 影响。
 
 const (
-	// DefaultHostCgroupDir 是 compose 挂载的宿主 cgroup 根。
-	DefaultHostCgroupDir = "/host-cgroup"
 	// DefaultCgroupTarget 是容器内的 cgroup2 挂载点。
 	DefaultCgroupTarget = "/sys/fs/cgroup"
-	// DefaultRootfsImage 是本体镜像内置的 rootfs 磁盘镜像。
-	DefaultRootfsImage = "/app/rootfs.img"
-	// DefaultRootfsMountDir 是 rootfs 镜像挂载父目录（容器内 tmpfs）。
-	DefaultRootfsMountDir = "/run/zeokeel/rootfs"
+	// DefaultSandboxImage 是本体镜像内置的沙箱基础镜像（ext4）。
+	DefaultSandboxImage = "/app/sandbox.img"
+	// DefaultSandboxMountDir 是沙箱基础镜像的挂载父目录（容器内 tmpfs）。
+	DefaultSandboxMountDir = "/run/zeokeel/sandbox"
 
 	cgroup2SuperMagic = 0x63677270
+
+	// 嵌套委派的叶子与子树名（ADR-457）。
+	cgroupInitLeaf   = "init"
+	cgroupDelegated  = "zeokeel"
+	sandboxMountMode = 0o755
 )
 
-// PrepareHostCgroup 在容器启动早期执行一次宿主 cgroup 委派。
-//
-// 若 hostDir 未被 compose 挂载（本地开发/非容器测试），返回 (false, nil)；
-// 容器内正常挂载时必须成功创建 /host-cgroup/zeokeel、启用 cpu/memory/pids、bind 到 /sys/fs/cgroup，
-// 并卸载 hostDir 以隐藏宿主 cgroup 根。整个过程幂等（重复执行的容器启动会重新创建）。
-func PrepareHostCgroup(hostDir, target string) (bool, error) {
-	if hostDir == "" {
-		hostDir = DefaultHostCgroupDir
-	}
+var delegatedControllers = []string{"cpu", "memory", "pids"}
+
+// PrepareCgroup 在容器启动早期执行一次 cgroup 委派（幂等）。target 必须是 cgroup2 挂载点。
+func PrepareCgroup(ctx context.Context, target string) error {
 	if target == "" {
 		target = DefaultCgroupTarget
 	}
-	if _, err := os.Stat(hostDir); errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	} else if err != nil {
-		return false, fmt.Errorf("读取宿主 cgroup 挂载点 %q 失败: %w", hostDir, err)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	var st unix.Statfs_t
 	if err := unix.Statfs(target, &st); err != nil {
-		return false, fmt.Errorf("读取 %q 文件系统类型失败: %w", target, err)
+		return fmt.Errorf("读取 %q 文件系统类型失败: %w", target, err)
 	}
 	if st.Type != cgroup2SuperMagic {
-		return false, fmt.Errorf("%q 不是 cgroup2 挂载（type=%x）；需要 Linux cgroup v2 宿主", target, st.Type)
+		return fmt.Errorf("%q 不是 cgroup2 挂载（type=%x）；需要 Linux cgroup v2 宿主", target, st.Type)
 	}
+	if err := ensureWritableCgroup2(target); err != nil {
+		return err
+	}
+	return delegateNestedCgroup(ctx, target, writeCgroupFile)
+}
 
-	delegated := filepath.Join(hostDir, "zeokeel")
-	if err := os.MkdirAll(delegated, 0o755); err != nil {
-		return false, fmt.Errorf("创建委派 cgroup 目录 %q 失败: %w", delegated, err)
+// ensureWritableCgroup2 处理 docker 以只读方式挂载容器 cgroup2 的情况：卸载后以 nosuid,nodev,noexec 重新挂载。
+// 私有 cgroup namespace 下新挂载的根就是容器自己的 cgroup，看不到宿主 cgroup 树。
+func ensureWritableCgroup2(target string) error {
+	if unix.Access(target, unix.W_OK) == nil {
+		return nil
 	}
-	// 先确认父 cgroup 可提供的控制器；再在本子树启用 cpu/memory/pids。
-	controllers, err := os.ReadFile(filepath.Join(delegated, "cgroup.controllers"))
+	if err := unix.Unmount(target, unix.MNT_DETACH); err != nil {
+		return fmt.Errorf("卸载只读 cgroup2 %q 失败: %w", target, err)
+	}
+	if err := unix.Mount("cgroup2", target, "cgroup2", unix.MS_NOSUID|unix.MS_NODEV|unix.MS_NOEXEC, ""); err != nil {
+		return fmt.Errorf("以可写方式重新挂载 cgroup2 到 %q 失败（需要 SYS_ADMIN 与 cgroup: private）: %w", target, err)
+	}
+	return nil
+}
+
+// delegateNestedCgroup 把 root 上的进程迁入叶子 init，再在 root 与 root/zeokeel 启用委派控制器。
+// cgroup v2 不允许有进程的节点给子节点启用控制器，所以必须先迁移。write 便于测试替换。
+func delegateNestedCgroup(ctx context.Context, root string, write func(path, content string) error) error {
+	controllers, err := os.ReadFile(filepath.Join(root, "cgroup.controllers"))
 	if err != nil {
-		return false, fmt.Errorf("读取 %q/cgroup.controllers 失败: %w", delegated, err)
+		return fmt.Errorf("读取 %q/cgroup.controllers 失败: %w", root, err)
 	}
 	avail := map[string]bool{}
 	for _, c := range strings.Fields(string(controllers)) {
 		avail[c] = true
 	}
-	for _, c := range []string{"cpu", "memory", "pids"} {
+	for _, c := range delegatedControllers {
 		if !avail[c] {
-			return false, fmt.Errorf("宿主 cgroup 缺少控制器 %s（可用：%s）", c, strings.TrimSpace(string(controllers)))
+			return fmt.Errorf("容器 cgroup 缺少控制器 %s（可用：%s）", c, strings.TrimSpace(string(controllers)))
 		}
 	}
-	if err := os.WriteFile(filepath.Join(delegated, "cgroup.subtree_control"), []byte("+cpu +memory +pids\n"), 0o644); err != nil {
-		return false, fmt.Errorf("委派 cgroup 控制器失败: %w", err)
+	leaf := filepath.Join(root, cgroupInitLeaf)
+	if err := os.MkdirAll(leaf, 0o755); err != nil {
+		return fmt.Errorf("创建 cgroup 叶子 %q 失败: %w", leaf, err)
 	}
-	if err := unix.Mount(delegated, target, "", unix.MS_BIND, ""); err != nil {
-		return false, fmt.Errorf("将委派子树 bind 到 %q 失败: %w", target, err)
+	procs, err := os.ReadFile(filepath.Join(root, "cgroup.procs"))
+	if err != nil {
+		return fmt.Errorf("读取 %q/cgroup.procs 失败: %w", root, err)
 	}
-	// 宿主 cgroup 根只用于启动时创建/委派子树；完成 bind 后立即卸载，容器内只保留 /sys/fs/cgroup 的委派视图。
-	if err := unix.Unmount(hostDir, unix.MNT_DETACH); err != nil {
-		return false, fmt.Errorf("隐藏宿主 cgroup 挂载点 %q 失败: %w", hostDir, err)
+	for _, pid := range strings.Fields(string(procs)) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := write(filepath.Join(leaf, "cgroup.procs"), pid+"\n"); err != nil && !errors.Is(err, unix.ESRCH) {
+			return fmt.Errorf("迁移进程 %s 到 %q 失败: %w", pid, leaf, err)
+		}
 	}
-	return true, nil
+	enable := "+" + strings.Join(delegatedControllers, " +") + "\n"
+	if err := write(filepath.Join(root, "cgroup.subtree_control"), enable); err != nil {
+		return fmt.Errorf("在 cgroup 根启用控制器失败: %w", err)
+	}
+	sub := filepath.Join(root, cgroupDelegated)
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		return fmt.Errorf("创建委派子树 %q 失败: %w", sub, err)
+	}
+	if err := write(filepath.Join(sub, "cgroup.subtree_control"), enable); err != nil {
+		return fmt.Errorf("在委派子树启用控制器失败: %w", err)
+	}
+	return nil
 }
 
-// MountRootfsImage 计算 rootfs.img 的 sha256，并以只读 loop 方式挂载到 rootfsDir/<sha>。
+// MountSandboxImage 计算 sandbox.img 的 sha256，并以只读 loop 方式挂载到 mountDir/<sha>。
 // 已挂载（目录下存在 rootfs 版本标记）时幂等返回；返回 sha256。
-func MountRootfsImage(image, rootfsDir string) (string, error) {
+func MountSandboxImage(ctx context.Context, image, mountDir string) (string, error) {
 	if image == "" {
-		image = DefaultRootfsImage
+		image = DefaultSandboxImage
 	}
-	if rootfsDir == "" {
-		rootfsDir = DefaultRootfsMountDir
+	if mountDir == "" {
+		mountDir = DefaultSandboxMountDir
 	}
-	sha, err := rootfsImageSHA256(image)
+	if err := ensureTraversableDir(mountDir); err != nil {
+		return "", err
+	}
+	sha, err := sandboxImageSHA256(ctx, image)
 	if err != nil {
-		return "", fmt.Errorf("读取 rootfs 镜像 %q 失败: %w", image, err)
+		return "", fmt.Errorf("读取沙箱镜像 %q 失败: %w", image, err)
 	}
-	if err := os.MkdirAll(rootfsDir, 0o755); err != nil {
-		return "", fmt.Errorf("创建 rootfs 挂载目录 %q 失败: %w", rootfsDir, err)
-	}
-	target := filepath.Join(rootfsDir, sha)
+	target := filepath.Join(mountDir, sha)
 	if _, err := os.Stat(filepath.Join(target, "etc", "zeokeel-rootfs-release")); err == nil {
 		return sha, nil
 	}
 	if err := os.RemoveAll(target); err != nil {
-		return "", fmt.Errorf("清理未挂载的 rootfs 目录 %q 失败: %w", target, err)
+		return "", fmt.Errorf("清理未挂载的沙箱镜像目录 %q 失败: %w", target, err)
 	}
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		return "", fmt.Errorf("创建 rootfs 挂载点 %q 失败: %w", target, err)
+	if err := ensureTraversableDir(target); err != nil {
+		return "", err
 	}
 	if err := attachReadOnlyExt4(image, target); err != nil {
 		_ = os.RemoveAll(target)
@@ -122,19 +155,49 @@ func MountRootfsImage(image, rootfsDir string) (string, error) {
 	if _, err := os.Stat(filepath.Join(target, "etc", "zeokeel-rootfs-release")); err != nil {
 		_ = unix.Unmount(target, unix.MNT_DETACH)
 		_ = os.RemoveAll(target)
-		return "", fmt.Errorf("rootfs 镜像已挂载但缺少 /etc/zeokeel-rootfs-release: %w", err)
+		return "", fmt.Errorf("沙箱镜像已挂载但缺少 /etc/zeokeel-rootfs-release: %w", err)
 	}
 	return sha, nil
 }
 
-func rootfsImageSHA256(path string) (string, error) {
+// ensureTraversableDir 创建目录，并把本次新建的每一级与目标目录本身显式设为 0755：MkdirAll 的权限会被 umask 削减
+// （入口脚本 umask 027 → 0750），沙箱 uid 无法穿越时 overlay 挂载 lowerdir 返回 EACCES（ADR-461）。
+// 已存在的上级目录不改（不擅自放宽别人的目录）；doctor 的 sandbox-traverse 会报告它们。
+func ensureTraversableDir(dir string) error {
+	var created []string
+	for p := filepath.Clean(dir); ; p = filepath.Dir(p) {
+		if _, err := os.Lstat(p); err == nil {
+			break
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("检查目录 %q 失败: %w", p, err)
+		}
+		created = append(created, p)
+		if filepath.Dir(p) == p {
+			break
+		}
+	}
+	if err := os.MkdirAll(dir, sandboxMountMode); err != nil {
+		return fmt.Errorf("创建目录 %q 失败: %w", dir, err)
+	}
+	if len(created) == 0 {
+		created = []string{filepath.Clean(dir)}
+	}
+	for _, p := range created {
+		if err := os.Chmod(p, sandboxMountMode); err != nil {
+			return fmt.Errorf("设置目录 %q 权限失败: %w", p, err)
+		}
+	}
+	return nil
+}
+
+func sandboxImageSHA256(ctx context.Context, path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(h, ctxReader{ctx: ctx, r: f}); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
@@ -144,7 +207,7 @@ func rootfsImageSHA256(path string) (string, error) {
 func attachReadOnlyExt4(image, target string) error {
 	imgF, err := os.Open(image)
 	if err != nil {
-		return fmt.Errorf("打开 rootfs 镜像失败: %w", err)
+		return fmt.Errorf("打开沙箱镜像失败: %w", err)
 	}
 	defer imgF.Close()
 	if err := ensureLoopControlNode(); err != nil {
@@ -184,7 +247,7 @@ func attachReadOnlyExt4(image, target string) error {
 		merr := unix.Mount(dev, target, "ext4", unix.MS_RDONLY|unix.MS_NOSUID|unix.MS_NODEV, "")
 		_ = loopF.Close()
 		if merr != nil {
-			return fmt.Errorf("只读挂载 rootfs 镜像到 %q 失败: %w", target, merr)
+			return fmt.Errorf("只读挂载沙箱镜像到 %q 失败: %w", target, merr)
 		}
 		return nil
 	}

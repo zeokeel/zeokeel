@@ -9,7 +9,7 @@
 采用 JSON Forms UI Schema。
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Form
 metadata:
   name: opportunity_default
@@ -62,7 +62,7 @@ spec:
 ## 2. 视图（`View`）
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata:
   name: opportunity_pipeline
@@ -132,7 +132,7 @@ spec:
 ## 3. 导航（`Navigation`）
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata:
   name: main

@@ -116,7 +116,7 @@ func TestFeaturesM3(t *testing.T) {
 		expectDiag(t, r, 3, CodeUnsupported, c.path, c.msg)
 	}
 	r = validate(t, m3App()+`---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Prompt
 metadata: {name: weekly, title: 周报}
 spec:

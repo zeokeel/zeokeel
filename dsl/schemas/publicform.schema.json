@@ -207,8 +207,8 @@
     "apiVersion": {
       "type": "string",
       "enum": [
-        "paas.example.com/v1alpha1",
-        "paas.example.com/v1"
+        "zeokeel.com/v1alpha1",
+        "zeokeel.com/v1"
       ],
       "description": "\u003capi-group\u003e/v1alpha1 或 \u003capi-group\u003e/v1"
     },
@@ -230,5 +230,5 @@
     "metadata",
     "spec"
   ],
-  "title": "PublicForm（paas.example.com DSL）"
+  "title": "PublicForm（zeokeel.com DSL）"
 }

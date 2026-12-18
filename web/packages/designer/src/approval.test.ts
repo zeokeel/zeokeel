@@ -118,17 +118,17 @@ describe('审批流编辑', () => {
   })
 
   it('newApproval 名称不得使用 capability_ 前缀', () => {
-    expect(newApproval('paas.example.com/v1', 'a', '审批', 'opportunity')).toMatchObject({
+    expect(newApproval('zeokeel.com/v1', 'a', '审批', 'opportunity')).toMatchObject({
       kind: 'Approval',
       spec: { object: 'opportunity', steps: [{ name: 'step', assignees: [{ role: '' }] }] },
     })
-    expect(() => newApproval('paas.example.com/v1', 'capability_x', 'x', 'o')).toThrow()
+    expect(() => newApproval('zeokeel.com/v1', 'capability_x', 'x', 'o')).toThrow()
   })
 })
 
 // ---------- M3：链式审批人、并行分支、抄送、审批人填写字段、退回任意已完成节点（design-m3 3.1、ADR-072～074） ----------
 
-const CLAIM = `apiVersion: paas.example.com/v1
+const CLAIM = `apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: claim_approval, title: 报销审批}
 spec:

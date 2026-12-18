@@ -45,6 +45,7 @@ type fakeRuntimeEngine struct {
 	activity map[string]int64 // 按任务标签的出网访问计数（fakeEgressActivityMu 保护）
 
 	diskImages map[string]sandbox.DiskUsage // 用户 → 磁盘镜像 statfs 用量（RuntimeDiskImages，ADR-269）
+	sessDisks  map[string]sandbox.DiskUsage // 运行时 → 会话临时镜像 statfs 用量（RuntimeSessionDisks，ADR-462）
 
 	mounts   map[string]int // 用户 → EnsureUserDisk 调用次数（RuntimeWorkspaceMounter，ADR-299）
 	mountErr error
@@ -81,6 +82,24 @@ func (f *fakeRuntimeEngine) setDiskImage(userID string, u sandbox.DiskUsage) {
 		f.diskImages = map[string]sandbox.DiskUsage{}
 	}
 	f.diskImages[userID] = u
+}
+
+// setSessionDisk 声明运行时使用会话临时镜像及其 statfs 用量。
+func (f *fakeRuntimeEngine) setSessionDisk(runtimeID string, u sandbox.DiskUsage) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sessDisks == nil {
+		f.sessDisks = map[string]sandbox.DiskUsage{}
+	}
+	f.sessDisks[runtimeID] = u
+}
+
+// SessionDiskUsage 实现 RuntimeSessionDisks。
+func (f *fakeRuntimeEngine) SessionDiskUsage(userID, runtimeID string) (sandbox.DiskUsage, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	u, ok := f.sessDisks[runtimeID]
+	return u, ok
 }
 
 // DiskMode 实现 RuntimeDiskImages：声明过任一用户镜像即为 image。

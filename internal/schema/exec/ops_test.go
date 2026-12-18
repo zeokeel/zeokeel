@@ -37,7 +37,7 @@ var (
 		"      tags: {type: array, title: 标签, x-zeokeel-type: multienum, items: {type: string, enum: [a, b, c]}, x-zeokeel-id: " + fTags + "}\n" +
 		"      old: {type: string, title: 旧, x-zeokeel-id: " + fOld + "}\n" +
 		"      buddy: {type: string, format: uuid, title: 伙伴, x-zeokeel-ref: {object: customer}, x-zeokeel-id: " + fBud + "}\n"
-	projectSrc = `apiVersion: paas.example.com/v1
+	projectSrc = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: project, id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E501, title: 项目}
 spec:

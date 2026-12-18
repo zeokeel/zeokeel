@@ -18,13 +18,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const orgAppDSL = `apiVersion: paas.example.com/v1
+const orgAppDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: orgx, title: 组织审批}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: claim, title: 报销}
 spec:
@@ -52,7 +52,7 @@ spec:
         to: approved
         approval: {name: claim_approval}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: staff, title: 员工}
 spec:
@@ -62,7 +62,7 @@ spec:
       rows:
         - scope: owner
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: reviewer, title: 审核}
 spec:
@@ -70,7 +70,7 @@ spec:
     - objects: [claim]
       actions: [read, history]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: finance, title: 财务}
 spec:
@@ -78,7 +78,7 @@ spec:
     - objects: [claim]
       actions: [read, history]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: dept_viewer, title: 部门查看}
 spec:
@@ -89,7 +89,7 @@ spec:
       rows:
         - {scope: departmentField, field: dept, includeChildren: true}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: claim_approval, title: 报销审批}
 spec:

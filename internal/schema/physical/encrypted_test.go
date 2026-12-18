@@ -9,7 +9,7 @@ import (
 
 // 加密字段（第 5.5.10 节）：密文列为 text，另有盲索引列 _bidx_<字段短码>（bytea）与索引 bx_<对象短码>_<字段短码>。
 func TestCompileEncryptedField(t *testing.T) {
-	obj := `apiVersion: paas.example.com/v1
+	obj := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: contact

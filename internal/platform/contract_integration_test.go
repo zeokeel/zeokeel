@@ -107,6 +107,7 @@ func (e *testEnv) seedExamples(t *testing.T) {
 	e.seedSkillMineExamples(t)     // 我的技能示例（skill_mine_integration_test.go）
 	e.seedAgentTaskExamples(t)     // Agent 任务卡示例（agent_task_examples_test.go）
 	e.seedRuntimeExamples(t)       // 用户运行时示例（runtime_examples_test.go）
+	e.seedToolSkillExamples(t)     // 工具技能示例（tool_skill_test.go）
 	e.seedAssistantFileExamples(t) // 个人助理工作区文件示例（agent_files_integration_test.go）
 	e.seedRoutineExamples(t)       // 定时任务示例（agent_routine_integration_test.go）
 	e.seedAgentMemoryExamples(t)   // 助理记忆示例（agent_memory_integration_test.go）

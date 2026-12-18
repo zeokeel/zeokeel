@@ -43,7 +43,7 @@ describe('资源目录', () => {
 
   it('apiVersionOf 取已有资源的 apiVersion（部署的 API 组名，第 5.2.4 节）；没有资源时用默认值', () => {
     expect(apiVersionOf(listResources(SRC))).toBe('corp.example.org/v1')
-    expect(apiVersionOf([])).toBe('paas.example.com/v1')
+    expect(apiVersionOf([])).toBe('zeokeel.com/v1')
   })
 
   it('createResource 按 kind 生成新资源并追加到源文本', () => {

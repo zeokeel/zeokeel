@@ -53,7 +53,7 @@ func newRealRootfsFixture(t *testing.T, mod ...func(*RuntimeConfig)) *realRootfs
 	cfg.UsersDir = filepath.Join(base, "users")
 	cfg.StagingDir = filepath.Join(cfg.UsersDir, ".staging")
 	cfg.UIDRange = "100000-100010"
-	cfg.Limits = Limits{CPUMillis: 1500, MemoryMB: 300, PidsLimit: 128, DiskMB: 200}
+	cfg.Limits = Limits{CPUMillis: 1500, MemoryMB: 300, PidsLimit: 128, DiskMB: 200, ScratchMB: 120}
 	cfg.DiskMode = DiskModeAuto // 与生产配置默认一致：能用磁盘镜像就用
 	cgRoot := "/sys/fs/cgroup/zeokeel-it-res-" + strconv.Itoa(os.Getpid())
 	if err := os.MkdirAll(cgRoot, 0o755); err != nil || ensureCgroupControllers(cgRoot, cfg.Limits) != nil {
@@ -72,7 +72,7 @@ func newRealRootfsFixture(t *testing.T, mod ...func(*RuntimeConfig)) *realRootfs
 		t.Fatalf("New: %v", err)
 	}
 	t.Cleanup(func() { _ = m.ReleaseDisks(context.Background()) })
-	return &realRootfsFixture{m: m, base: base, sess: Session{UserID: "user-res", RuntimeID: "rt-res", BaseImage: sha, HostUID: 100003, HostGID: 100003}}
+	return &realRootfsFixture{m: m, base: base, sess: Session{UserID: "user-res", RuntimeID: "rt-res", BaseImage: sha, HostUID: 100003, HostGID: 100003, Limits: cfg.Limits}}
 }
 
 func (f *realRootfsFixture) sh(t *testing.T, script string) string {
@@ -131,7 +131,7 @@ func TestIntegrationResourceViewRealRootfs(t *testing.T) {
 	if f.m.DiskMode() != DiskModeImage {
 		t.Logf("本机不能使用磁盘镜像（%s），跳过 df 断言", f.m.DiskModeReason())
 	} else {
-		// df -m：/ 与 /mnt/workspace 都显示配额大小（ext4 元数据开销已补偿，允许 ±2MB）
+		// df -m（ADR-462）：/ 显示会话临时空间上限（120），/mnt/workspace 显示工作区上限（200）；ext4 元数据开销已补偿，允许 ±2MB
 		dfRe := regexp.MustCompile(`(?m)^\S+\s+(\d+)\s+\d+\s+\d+\s+\d+%\s+(/|/mnt/workspace)$`)
 		ms := dfRe.FindAllStringSubmatch(out, -1)
 		if len(ms) != 2 {
@@ -139,8 +139,12 @@ func TestIntegrationResourceViewRealRootfs(t *testing.T) {
 		}
 		for _, m := range ms {
 			n, _ := strconv.Atoi(m[1])
-			if n < 198 || n > 202 {
-				t.Errorf("df -m %s 容量 = %d MB，期望约 200", m[2], n)
+			want := 200
+			if m[2] == "/" {
+				want = 120
+			}
+			if n < want-2 || n > want+2 {
+				t.Errorf("df -m %s 容量 = %d MB，期望约 %d", m[2], n, want)
 			}
 		}
 	}
@@ -181,7 +185,7 @@ func TestIntegrationMeminfoDynamicRealRootfs(t *testing.T) {
 		t.Skip("cgroup 不可委派：动态内存视图依赖 cgroup memory.current")
 	}
 	out := f.sh(t, `grep meminfo /proc/self/mountinfo; `+
-		`python3 -c 'import time,re; f=lambda: int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read()).group(1))//1024; a=f(); b=bytearray(b"x"*(150*1024*1024)); time.sleep(2.5); print("avail", a, f())'; `+
+		`python3 -c 'import time,re; f=lambda: int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read()).group(1))//1024; a=f(); b=b"x"*(150*1024*1024); time.sleep(2.5); print("avail", a, f())'; `+
 		`echo x > /proc/meminfo 2>/dev/null && echo "writable" || echo "readonly"`)
 	t.Logf("沙箱内输出：\n%s", out)
 	m := regexp.MustCompile(`avail (\d+) (\d+)`).FindStringSubmatch(out)

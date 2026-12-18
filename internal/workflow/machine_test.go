@@ -43,7 +43,7 @@ func compileT(t *testing.T, do string, extra ...string) *Workflow {
 	t.Helper()
 	spec := `{"document": {"dsl": "1.1.0", "namespace": "crm", "name": "x", "version": "1.0.0"}, "evaluate": {"language": "cel"}` +
 		strings.Join(extra, "") + `, "do": ` + do + `}`
-	wf, err := CompileWorkflow(WorkflowResource{ID: "flw_t", Name: "x", Spec: []byte(spec)}, testEngine, time.UTC, "paas.example.com")
+	wf, err := CompileWorkflow(WorkflowResource{ID: "flw_t", Name: "x", Spec: []byte(spec)}, testEngine, time.UTC, "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}

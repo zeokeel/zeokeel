@@ -18,7 +18,7 @@ const item = (over: Partial<SkillItem> = {}): SkillItem => ({
 
 const detail = (over: Partial<SkillDetail> = {}): SkillDetail => ({
   ...item(),
-  spec: `apiVersion: paas.example.com/v1
+  spec: `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: contract-review

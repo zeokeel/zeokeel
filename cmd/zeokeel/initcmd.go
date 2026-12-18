@@ -15,6 +15,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/zeokeel/zeokeel/internal/auth"
+	"github.com/zeokeel/zeokeel/internal/brand"
 	"github.com/zeokeel/zeokeel/internal/config"
 	"github.com/zeokeel/zeokeel/internal/crypto"
 	"github.com/zeokeel/zeokeel/internal/oauth"
@@ -28,23 +29,17 @@ const (
 )
 
 type initOptions struct {
-	apiGroup, adminUsername, adminPasswordFile, migratorPasswordFile, runtimePasswordFile string
-	admin                                                                                 adminConnFlags
+	adminUsername, adminPasswordFile, migratorPasswordFile, runtimePasswordFile string
+	admin                                                                       adminConnFlags
 }
 
 func newInitCmd(d *deps, g *globalFlags) *cobra.Command {
 	var o initOptions
 	c := &cobra.Command{
-		Use:   "init --api-group <域名>",
+		Use:   "init",
 		Short: "首次安装：创建角色、schema、平台表、种子数据与首个管理员（第 15.3.2 节）",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := requireFlag("api-group", o.apiGroup); err != nil {
-				return err
-			}
-			if err := validateAPIGroup(o.apiGroup); err != nil {
-				return err
-			}
 			if err := o.admin.validate(); err != nil {
 				return err
 			}
@@ -56,7 +51,6 @@ func newInitCmd(d *deps, g *globalFlags) *cobra.Command {
 		},
 	}
 	f := c.Flags()
-	f.StringVar(&o.apiGroup, "api-group", "", "API 组名（必填，初始化后不可修改，如 paas.example.com）")
 	o.admin.register(c)
 	f.StringVar(&o.adminUsername, "admin-username", "", "首个平台管理员的用户名（不指定时交互输入）")
 	f.StringVar(&o.adminPasswordFile, "admin-password-file", "", "首个平台管理员的密码文件（不指定时交互输入）")
@@ -140,7 +134,7 @@ func runInit(ctx context.Context, d *deps, cfg *config.Config, o initOptions) er
 	}
 	defer conn.Close(context.Background())
 	res, err := store.Bootstrap(ctx, conn, store.BootstrapOptions{
-		APIGroup:    o.apiGroup,
+		APIGroup:    brand.APIGroup, // ADR-456：品牌固定
 		Admin:       admin,
 		DataKeys:    []store.DataKey{toStoreKey(hmacRec), toStoreKey(secRec)},
 		SigningKeys: []store.SigningKey{sk},

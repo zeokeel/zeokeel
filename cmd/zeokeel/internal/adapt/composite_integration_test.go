@@ -24,7 +24,7 @@ import (
 )
 
 // 组成写的全链路（ADR-060～064）：DSL 发布 → 迁移（含明细表 RLS）→ 权限编译（明细条目派生自父对象）→ data。
-const compositeDSL = `apiVersion: paas.example.com/v1
+const compositeDSL = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -37,7 +37,7 @@ spec:
       status: {type: string, title: 状态, enum: [active, stopped]}
       list_price: {type: string, title: 标价, x-zeokeel-type: money}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase_order, title: 采购单}
 spec:
@@ -69,7 +69,7 @@ spec:
     transitions:
       - {name: submit, title: 提交, from: [draft], to: submitted}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order_line, title: 采购明细}
 spec:
@@ -87,7 +87,7 @@ spec:
       cost: {type: string, title: 成本, x-zeokeel-type: money}
       subtotal: {type: string, title: 小计, readOnly: true, x-zeokeel-type: money, x-zeokeel-formula: "has(self.qty) && has(self.price) ? self.qty * self.price : 0.0"}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: clerk, title: 采购员}
 spec:
@@ -101,7 +101,7 @@ spec:
       actions: [read]
       fields: {deny: [cost]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: viewer, title: 查看}
 spec:

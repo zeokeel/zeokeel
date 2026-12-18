@@ -14,7 +14,7 @@ import (
 // 打印模板与仪表盘部件按读权限裁剪（ADR-087、ADR-088）。
 func m4Fixture(t *testing.T) *dsl.App {
 	t.Helper()
-	product := `apiVersion: paas.example.com/v1
+	product := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -25,7 +25,7 @@ spec:
       name: {type: string, title: 产品名称}
       customer: {type: string, format: uuid, title: 客户, x-zeokeel-ref: {object: customer}}
 `
-	more := `apiVersion: paas.example.com/v1
+	more := `apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: board, title: 驾驶舱}
 spec:
@@ -48,7 +48,7 @@ spec:
           o: {object: opportunity, aggregate: {groupBy: [customer], metrics: [{fn: count, as: opps}]}}
         join: customer
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: product_pivot, title: 产品透视}
 spec:
@@ -56,7 +56,7 @@ spec:
   type: pivot
   pivot: {rows: [customer], metrics: [{fn: count, as: n}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: opp_print, title: 商机单}
 spec:
@@ -64,7 +64,7 @@ spec:
   paper: {size: A5, orientation: landscape}
   body: "<h1>{{.record.name}}</h1>"
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: opp_manager, title: 经理版}
 spec:
@@ -72,7 +72,7 @@ spec:
   roles: [manager]
   body: "<h1>{{.record.name}}</h1>"
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: product_label, title: 产品标签}
 spec:
@@ -80,7 +80,7 @@ spec:
   mode: list
   body: "{{range .records}}{{.name}}{{end}}"
 `
-	manager := `apiVersion: paas.example.com/v1
+	manager := `apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: manager, title: 经理}
 spec:

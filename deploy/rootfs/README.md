@@ -1,10 +1,10 @@
 # 沙箱 rootfs 构建（开发者文档）
 
-该目录构建沙箱的用户态根文件系统。**产物是 `rootfs.img`（ext4 磁盘镜像），只作为 ZeoKeel 本体镜像的构建输入**，不单独发布，也不面向用户手工导入。
+该目录构建沙箱的用户态根文件系统。**产物是 `sandbox.img`（ext4 磁盘镜像），只作为 ZeoKeel 本体镜像的构建输入**，不单独发布，也不面向用户手工导入。
 
-- 运行方式：本体镜像内置 `/app/rootfs.img`；容器启动代码只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，作为沙箱 overlay 的 `lowerdir`；不落宿主机、不解压碎文件。
+- 运行方式：本体镜像内置 `/app/sandbox.img`；容器启动代码只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，作为沙箱 overlay 的 `lowerdir`；不落宿主机、不解压碎文件。
 - 用户侧：`docker compose up -d` 时镜像自动携带；没有手工导入/列出 rootfs 的步骤，rootfs 也不落宿主机目录。
-- 升级：rootfs 变化随本体镜像版本发布；修改包清单后需重建 rootfs.img、重建并推送本体镜像。
+- 升级：rootfs 变化随本体镜像版本发布；修改包清单后需重建 sandbox.img、重建并推送本体镜像。
 
 ## 环境要求
 
@@ -16,25 +16,25 @@
 
 ```bash
 # 推荐：直接生成 ext4 镜像（本体镜像构建输入）
-sudo deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
+sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
 
-# 输出：rootfs-img/rootfs.img 与 rootfs-img/rootfs.img.sha256
+# 输出：sandbox-img/sandbox.img 与 sandbox-img/sandbox.img.sha256
 # 也可用 --out-dir 指定目录（默认 ./dist/rootfs），文件名 zeokeel-rootfs-<YYYYMMDD>.img
 ```
 
-然后构建本体镜像，把 rootfs.img 作为 named build context 注入（见 `deploy/Dockerfile`）：
+然后构建本体镜像，把 sandbox.img 作为 named build context 注入（见 `deploy/Dockerfile`）：
 
 ```bash
 docker buildx build \
-  --build-context rootfs-img=rootfs-img \
+  --build-context sandbox-img=sandbox-img \
   -f deploy/Dockerfile \
   --platform linux/amd64 \
   --build-arg VERSION=v1.0.0 --build-arg COMMIT=$(git rev-parse --short HEAD) \
   --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) \
-  -t ghcr.io/zeokeel/zeokeel:v1.0.0 .
+  -t ghcr.io/zeokeel/zeokeel:v1.0.1 .
 ```
 
-`deploy/Dockerfile` 的 `COPY --from=rootfs-img rootfs.img /app/rootfs.img` 要求 named context 目录下的文件名是 `rootfs.img`；如果 `build-rootfs.sh` 输出的是 `zeokeel-rootfs-<日期>.img`，构建前在 `rootfs-img/` 中复制/链接为 `rootfs.img`。
+`deploy/Dockerfile` 的 `COPY --from=sandbox-img sandbox.img /app/sandbox.img` 要求 named context 目录下的文件名是 `sandbox.img`；如果 `build-rootfs.sh` 输出的是 `zeokeel-rootfs-<日期>.img`，构建前在 `sandbox-img/` 中复制/链接为 `sandbox.img`。
 
 `--format tar` 仍可用于本地调试/兼容（输出普通 tar），但不是本版的交付与镜像构建路径。镜像**不会**在构建期解压 rootfs，也不会把它写到宿主机。
 
@@ -52,7 +52,7 @@ docker buildx build \
 
 ```bash
 sudo ROOTFS_EXTRA_PACKAGES="build-essential" \
-  deploy/rootfs/build-rootfs.sh --format img --out rootfs-img/rootfs.img
+  deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
 ```
 
 额外 pip 包（apt 没有时才用）：`ROOTFS_EXTRA_PIP_PACKAGES`。
@@ -72,7 +72,7 @@ sudo ROOTFS_EXTRA_PACKAGES="build-essential" \
 固定 `SOURCE_DATE_EPOCH` 与 `--cache-dir` 可复用下载缓存；构建结果应可复现（镜像层时间由 BuildKit 的 `SOURCE_DATE_EPOCH` 固定）。构建后可在有 root 和 loop 的宿主机上只读挂载并检查：
 
 ```bash
-sudo mount -o loop,ro rootfs-img/rootfs.img /mnt/rootfs
+sudo mount -o loop,ro sandbox-img/sandbox.img /mnt/rootfs
 cat /mnt/rootfs/etc/zeokeel-rootfs-release
 sudo umount /mnt/rootfs
 ```
@@ -82,14 +82,14 @@ sudo umount /mnt/rootfs
 容器启动时（`deploy/entrypoint.sh`）执行内部隐藏命令：
 
 ```bash
-/app/zeokeel runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup
-/app/zeokeel runtime rootfs-mount --image /app/rootfs.img --rootfs-dir /run/zeokeel/rootfs
+/app/zeokeel runtime cgroup-setup --target /sys/fs/cgroup
+/app/zeokeel runtime sandbox-mount --image /app/sandbox.img --mount-dir /run/zeokeel/sandbox
 ```
 
 然后 `runtime doctor` 检查 `rootfs`、`base-image`、`base-image-tools`、`disk` 等；`zeokeel runtime selftest` 在真实沙箱执行 `python3 --version && node --version` 并输出两行（不依赖模型/数据库）；完整验收按 `docs/user/sandbox-acceptance.md`（`selftest`、办公软件、`zeokeel-call`、重启/升级/备份）。
 
 ## 限制
 
-- `rootfs.img` 只读挂载依赖宿主的 loop 模块与容器对 loop 设备的访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行，不映射设备节点；启动代码在 `/dev/loop-control` 节点不存在时会 `mknod c 10:237` 自建）。宿主缺少 loop 模块/权限时不会阻止容器创建，但 rootfs 挂载会失败、启动日志告警、沙箱自动降级；需在宿主加载 loop 模块（`sudo modprobe loop`）后重启容器。
+- `sandbox.img` 只读挂载依赖宿主的 loop 模块与容器对 loop 设备的访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行，不映射设备节点；启动代码在 `/dev/loop-control` 节点不存在时会 `mknod c 10:237` 自建）。宿主缺少 loop 模块/权限时不会阻止容器创建，但 rootfs 挂载会失败、启动日志告警、沙箱自动降级；需在宿主加载 loop 模块（`sudo modprobe loop`）后重启容器。
 - 修改 rootfs 必须重建并发布新的本体镜像；没有在线替换 rootfs 的路径。
 - 许可证/第三方声明随仓库与镜像的 `THIRD_PARTY_NOTICES` 维护；rootfs 中的 Debian 包与独立程序来源见 `sources.lock`、`pip-requirements.txt` 与规格第 2 章。

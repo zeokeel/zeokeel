@@ -9,7 +9,7 @@ import (
 // Inbound 与 PublicForm 的校验（第 5.20、5.21 节，ADR-081、086）。
 
 const inboundDoc = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Inbound
 metadata: {name: gitlab, title: GitLab}
 spec:
@@ -26,7 +26,7 @@ spec:
 `
 
 const publicFormDoc = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PublicForm
 metadata: {name: signup, title: 报名}
 spec:

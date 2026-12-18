@@ -4,7 +4,7 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 
 | 服务 | 镜像 | 来源 |
 |---|---|---|
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.0` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `rootfs.img`） |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.1` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
 | `db` | `postgres:19.0` | Docker Hub 官方镜像 |
 | `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
 
@@ -20,10 +20,11 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | Docker | Docker Engine + Docker Compose v2（`docker compose version` 可用） |
 | 端口 | 宿主机 `80`、`443` 可用（Caddy 对外）；`zeokeel` 的 8080 与 `db` 的 5432 不发布到宿主机 |
 | 内核 | cgroup v2（`stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs`）、user namespace 可用 |
-| loop | 宿主机 loop 模块可用、容器有 loop 设备访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行；`/dev/loop-control` 节点不存在时启动代码会按 10:237 自行 `mknod`，不需要 compose 映射设备节点）。沙箱的 `rootfs.img` 只读挂载与每用户磁盘限额都依赖 loop；宿主缺少 loop 模块/权限时平台仍可启动，但沙箱自动降级并打印原因 |
+| loop | 宿主机 loop 模块可用、容器有 loop 设备访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行；`/dev/loop-control` 节点不存在时启动代码会按 10:237 自行 `mknod`，不需要 compose 映射设备节点）。沙箱的 `sandbox.img` 只读挂载与每用户磁盘限额都依赖 loop；宿主缺少 loop 模块/权限时平台仍可启动，但沙箱自动降级并打印原因 |
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
-| 资源 | 至少 4 GB 内存、10 GB 可用磁盘；本体镜像包含完整 rootfs，镜像下载与解压需要额外空间 |
-| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.0`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+| 资源 | 至少 4 核、4 GB 内存（建议 8 GB 以上）；每个正在执行命令的助理电脑默认最多用 1 核、1 GB 内存，按同时使用的人数加。本体镜像下载约 0.8 GB、解压后约 3.1 GB，Docker 所在磁盘至少留 20 GB |
+| 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。按「员工数 × 工作区上限 + 同时会话数 × 临时空间上限」预留，上限可在管理界面调整（见第 4 节） |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.1`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
 
 **关于沙箱降级：** `assistant` 与 `runtime`（助理电脑/沙箱）在镜像里默认启用，不提供功能开关。compose 不再映射 `/dev/loop-control` 设备节点，因此宿主没有该节点不会阻止容器创建：启动代码会尝试 `mknod`（10:237）；如果宿主没有 loop 模块或容器没有设备访问权限，rootfs 挂载/磁盘镜像会失败，启动日志打印明确原因并自动降级沙箱，其余功能继续可用。推荐宿主先 `sudo modprobe loop`。
 
@@ -33,7 +34,7 @@ Release 页面只提供一个 `docker-compose.yaml`：
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.0/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.1/docker-compose.yaml
 
 # 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
 docker compose up -d
@@ -42,7 +43,7 @@ docker compose up -d
 首次启动会自动完成：
 
 1. `db` 初始化（`postgres:19.0`，创建平台数据库与 `zeokeel_admin` 角色）；
-2. `zeokeel` 启动代码委派 cgroup 子树，并只读挂载镜像内的 `/app/rootfs.img` 到 `/run/zeokeel/rootfs/<sha256>`；
+2. `zeokeel` 启动代码委派 cgroup 子树，并只读挂载镜像内的 `/app/sandbox.img` 到 `/run/zeokeel/sandbox/<sha256>`；
 3. 生成/加载 KEK、数据库口令、随机管理员初始密码，渲染容器内运行配置；
 4. 首次自动执行 `zeokeel init`，每次启动自动执行 `zeokeel upgrade`；
 5. 启动 API/worker/沙箱运行时；健康后 Caddy 对外提供访问。
@@ -92,10 +93,10 @@ docker compose exec zeokeel zeokeel runtime selftest
 
 ```bash
 docker compose exec zeokeel ls /sys/fs/cgroup
-docker compose exec zeokeel sh -c 'grep /run/zeokeel/rootfs /proc/mounts'
+docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 ```
 
-确认 `/sys/fs/cgroup` 是委派后的 cgroup2 视图、`/run/zeokeel/rootfs/<sha256>` 是只读 ext4 挂载；`runtime doctor` 应有 `cgroup`、`rootfs`、`base-image`、`base-image-tools`、`disk` 等 OK 项，`runtime selftest` 应输出 Python 3 与 v26 两行。宿主不支持时启动日志会给出降级原因。
+确认 `/sys/fs/cgroup` 是委派后的 cgroup2 视图、`/run/zeokeel/sandbox/<sha256>` 是只读 ext4 挂载；`runtime doctor` 最后一行应为「必需检查全部通过」，其中 `cgroup`、`rootfs`、`sandbox-traverse`、`base-image`、`base-image-tools`（含 bash、python3、node、zeokeel-call、officecli、soffice、tesseract）、`disk`、`capabilities` 为 OK，`runtime selftest` 应输出 Python 3 与 v26 两行。宿主不支持时启动日志会给出降级原因。
 
 **助理对话验证（可选）：** 配置模型后，用测试账号让助理执行 `python3 --version && node --version && pwd && df -h /mnt/workspace`，确认工作目录 `/mnt/workspace`、配额与预装办公软件；完整验收步骤见 [助理电脑上线验收](sandbox-acceptance.md)。
 
@@ -106,7 +107,6 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/rootfs /proc/mounts'
 | compose 项 | 默认值 | 说明 |
 |---|---|---|
 | `x-site-url` | `http://localhost` | 对外访问地址；改 `https://你的域名` 后 Caddy 自动申请/使用 HTTPS。域名须解析到本机且 80/443 可达 |
-| `API_GROUP` | `paas.example.com` | DSL 的 API 组名；**首次初始化后不可修改**，正式部署前改成企业域名 |
 | `x-db-admin-password` | 占位值 | `zeokeel_admin` 的口令，db initdb 与 zeokeel 共用；**首次部署前建议修改** |
 | `db.environment.POSTGRES_PASSWORD` | 占位值 | PostgreSQL 超级用户口令；**首次部署前建议修改** |
 | `ADMIN_USERNAME` | `admin` | 首个平台管理员用户名（首次初始化前有效） |
@@ -117,8 +117,9 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/rootfs /proc/mounts'
 
 - 数据库口令只影响**首次初始化**。初始化后只改 compose 而不改数据库，会导致 `zeokeel` 连不上数据库；需要同时执行对应的 `ALTER ROLE`（或备份后重置 `./data` 重新初始化）。
 - 修改 `x-site-url` 只改 compose 这一行；若需内网自签证书，按 compose 注释给 caddy 的 `command` 加 `--internal-certs`，并让客户端信任 Caddy 内部 CA。
-- `API_GROUP` 在首次 `init` 时写入数据库；初始化后修改 compose 不会改变已初始化的值，只能重置数据后重新初始化。
+- **改对外端口**（例如宿主 80 已被占用）：`x-site-url` 与 caddy 的 `ports` 要一起改，并且两边端口相同，例如 `x-site-url` 改为 `http://服务器地址:8080`、`ports` 改为 `"8080:8080"`。只改 `ports` 不改 `x-site-url` 时页面能打开，但登录会提示「请求来源不允许」：平台按 `x-site-url` 校验浏览器请求来源。
 - 其他业务设置（用户、权限、模型地址/Key、搜索、计费、浏览器插件等）在管理界面中配置，不在 compose 里增加开关。
+- **助理电脑资源限额**：平台管理员在 `/admin/runtime` 的「资源限额」设全员默认（CPU、内存、工作区空间、会话临时空间），在「用户」页员工那一行的操作菜单里点「资源限额」可以单独调整某个员工；不能按部门设置，分级管理员不能修改。详见 [管理员手册](admin.md)。
 
 ## 5. 升级
 
@@ -129,9 +130,9 @@ docker compose pull
 docker compose up -d
 ```
 
-- 新本体镜像自带新的 `rootfs.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理宿主机 rootfs。
+- 新本体镜像自带新的 `sandbox.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理宿主机 rootfs。
 - 启动代码会自动执行 `zeokeel upgrade`；数据库迁移失败时容器不会进入 `serve`，请先排查日志。
-- Release 的 `docker-compose.yaml` 里镜像版本已固定；升级时用新 Release 的 compose 文件，并重新应用你改过的 `x-site-url`、`API_GROUP`、数据库口令等值（`API_GROUP` 已写入数据库，不会因替换 compose 改变）。
+- Release 的 `docker-compose.yaml` 里镜像版本已固定；升级时用新 Release 的 compose 文件，并重新应用你改过的 `x-site-url`、数据库口令等值。
 - 旧镜像可用 `docker image prune` 清理；旧版本的 GHCR 标签可能保留，回滚需使用对应版本的 compose 与镜像，并遵守同一大版本内回滚限制（跨大版本不支持直接回退）。
 
 ## 6. 备份、恢复与重置
@@ -207,9 +208,10 @@ docker compose exec zeokeel zeokeel version
 | 现象 | 排查 |
 |---|---|
 | 日志提示 rootfs 挂载失败 / 沙箱降级，或 `runtime doctor` 的 `rootfs`/`disk` 失败或 WARN | 这是宿主 loop 不可用：确认宿主可 `sudo modprobe loop`，容器有 `MKNOD` 与 `c 10:237`/`b 7:*` device 规则；平台仍可启动，修复宿主后重启容器即可恢复沙箱；另确认 `./data` 在本地 ext4/xfs |
-| 拉取 `ghcr.io/zeokeel/zeokeel` 401/402 | 确认镜像为公开包；私有镜像或内网 registry 需 `docker login` 并修改 compose 的镜像地址 |
+| 拉取 `ghcr.io/zeokeel/zeokeel` 报 `unauthorized` / `denied` | 确认镜像为公开包；私有镜像或内网 registry 需 `docker login` 并修改 compose 的镜像地址 |
 | 拉取 postgres/caddy 失败 | 检查 Docker Hub 访问或镜像加速；三个镜像版本固定在 compose 中 |
-| 80/443 被占用 | 停止占用进程，或修改 caddy 的 `ports` 映射；Caddy 是唯一对外入口 |
+| 80/443 被占用 | 停止占用进程，或换端口：`x-site-url` 与 caddy 的 `ports` 一起改成同一个端口（见第 4 节）；Caddy 是唯一对外入口 |
+| 页面能打开，登录提示「请求来源不允许」 | 浏览器地址与 `x-site-url` 不一致（端口、协议或域名不同）；把 `x-site-url` 改成实际访问地址后 `docker compose up -d` |
 | `zeokeel` 启动后 unhealthy | `docker compose logs zeokeel`；常见为数据库口令不一致（只改了 compose 未改库）、`./data` 权限或磁盘满 |
 | 沙箱自检失败/日志提示降级 | 查看启动日志与 `runtime doctor` 输出：确认 Linux amd64、cgroup v2、user namespace、`/dev/loop-control`、`./data` 所在文件系统（必须本地 ext4/xfs），不要用 Docker Desktop |
 | 管理员初始密码找不到 | `cat ./data/secrets/platform_admin_password`；首次启动日志中也有；若数据已重置则生成新的随机密码 |
@@ -220,7 +222,7 @@ docker compose exec zeokeel zeokeel version
 
 - 这是唯一支持的部署方式；不要混用其他编排方式、额外 overlay 文件或手工 rootfs 导入。
 - 平台默认开启个人助理、助理电脑（沙箱）与浏览器插件；模型 API 地址与 Key 需要管理员在界面配置，未配置模型时助理不可用，其余功能正常。
-- 沙箱在 `zeokeel` 容器内执行：root + 最小 capabilities、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、只读根；**不使用 privileged**。使用 host cgroup namespace 是必需的：私有 cgroup namespace 下容器无法写宿主委派子树的 `cgroup.procs`（沙箱迁移进程会报 ENOENT）。启动代码把 `/host-cgroup/zeokeel` 绑定到 `/sys/fs/cgroup` 后立即卸载并隐藏 `/host-cgroup`，容器只看到委派子树；loop-control 节点缺失时用 `mknod`（10:237）自建，配合 compose 的 `device_cgroup_rules`。
+- 沙箱在 `zeokeel` 容器内执行：root + 最小 capabilities、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、只读根；**不使用 privileged**，也不挂载宿主机 cgroup。compose 里的 capabilities 都是必需的，不要删减：`SYS_ADMIN`（挂载与创建 namespace）、`MKNOD`（缺少 `/dev/loop-control` 时自建）、`SETUID`/`SETGID`（uid 映射与降权）、`CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`FSETID`（工作区属主与磁盘镜像）、`KILL`（超时杀进程组）、`NET_ADMIN`（每会话强制出网）、`SYS_RESOURCE`（调大磁盘上限时在线扩容）。各项用途见规格第 20.2.3 节。启动代码在容器自己的 cgroup 内创建沙箱的委派子树，沙箱占用的资源计入 `zeokeel` 容器；loop-control 节点缺失时用 `mknod`（10:237）自建，配合 compose 的 `device_cgroup_rules`。
 - Caddy 是唯一对外入口；数据库和 `zeokeel` 不暴露宿主机端口。
 - 数据库口令在 compose 内以占位值提供，仅 compose internal 网络可访问；**正式部署前请修改**。管理员初始密码随机生成并落盘/打印日志。
 - 需要 HTTPS 才能使用浏览器插件（`wss://`）；本地 `http://localhost` 下除插件外其余功能可用。

@@ -10,7 +10,7 @@ export interface SkillBasic {
 }
 
 /** 默认的 API 版本；与部署不一致时，保存失败的提示里带正确值，表单会自动改用它重试（apiVersionFromError）。 */
-export const DEFAULT_SKILL_API_VERSION = 'paas.example.com/v1'
+export const DEFAULT_SKILL_API_VERSION = 'zeokeel.com/v1'
 
 const q = (s: string) => JSON.stringify(s)
 

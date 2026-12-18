@@ -88,7 +88,7 @@ func TestTransitionPipeline(t *testing.T) {
 	if len(h) != 1 || h[0]["transition"] != "quote" {
 		t.Fatalf("history %v", h)
 	}
-	ev := e.sysRows(t, `SELECT event->'data' FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.transitioned'`)
+	ev := e.sysRows(t, `SELECT event->'data' FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.transitioned'`)
 	if len(ev) != 1 || ev[0]["from"] != "lead" || ev[0]["to"] != "quoting" || ev[0]["transition"] != "quote" || ev[0]["comment"] != "报价了" {
 		t.Fatalf("event %v", ev)
 	}
@@ -203,7 +203,7 @@ func TestTransitionInputRolesAndConcurrency(t *testing.T) {
 	if ok.Load() != 1 || conflict.Load() != 5 {
 		t.Fatalf("ok=%d conflict=%d", ok.Load(), conflict.Load())
 	}
-	ev := e.sysRows(t, `SELECT event->'data'->'input' FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.record.transitioned'`)
+	ev := e.sysRows(t, `SELECT event->'data'->'input' FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.record.transitioned'`)
 	if len(ev) != 1 || ev[0]["lost_reason"] != "并发" {
 		t.Fatalf("input 进入事件: %v", ev)
 	}

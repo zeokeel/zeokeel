@@ -188,7 +188,7 @@ func TestJobCancelByOtherUserNotFound(t *testing.T) {
 }
 
 func TestAppCapabilitiesTiersAndAnnotations(t *testing.T) {
-	e, _ := New(Deps{DB: nilBeginner{}, Defs: NewCatalog(nil, testEngine, "paas.example.com")})
+	e, _ := New(Deps{DB: nilBeginner{}, Defs: NewCatalog(nil, testEngine, "zeokeel.com")})
 	tiers := map[string]contract.Tier{}
 	for _, s := range e.AppCapabilities("crm") {
 		tiers[s.ID] = s.Tier

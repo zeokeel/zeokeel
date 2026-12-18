@@ -73,7 +73,7 @@ ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协
 | 能力 | 平台的一个功能单元，同时以界面操作、HTTP 接口和 MCP 工具暴露 |
 | 平台管理员 | 拥有平台角色 `platform_admin` 的用户 |
 | 应用负责人 | 拥有某应用内置角色 `admin`（界面称 "应用负责人"）的用户，可修改该应用的 DSL 与成员；另有应用开发者、业务管理员两个内置角色 |
-| API 组名 | 首次启动自动初始化时由 compose 的 `API_GROUP` 确定的域名，如 `paas.example.com`；初始化后不可修改；DSL 的 `apiVersion` 为 `<组名>/v1` |
+| API 组名 | 固定为 `zeokeel.com`，部署时不需要设置；DSL 的 `apiVersion` 为 `zeokeel.com/v1` |
 | 确认页 | 高风险操作由发起人本人在浏览器中确认的页面 `/confirm/<id>` |
 
 完整术语表见规格第 00 章。

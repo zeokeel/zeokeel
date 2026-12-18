@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { findManualRefs } from './references.ts'
 import { resourceText } from './source.ts'
 
-const SRC = `apiVersion: paas.example.com/v1
+const SRC = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: CRM}
 spec: {}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec:
@@ -21,7 +21,7 @@ spec:
       when: "self.other > 0"
     - {objects: [deal], actions: [read], rows: [{filter: "self.amount < 1"}]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: wf, title: 流程}
 spec:

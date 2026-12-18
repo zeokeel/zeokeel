@@ -197,7 +197,7 @@ func TestAggregate_Invoke(t *testing.T) {
 	if c := e.reg.called(); c[len(c)-1] != "crm.opportunity.win" || e.reg.args[len(e.reg.args)-1] != `{"id":"9"}` {
 		t.Fatalf("calls = %v %v", c, e.reg.args)
 	}
-	snap, _ := json.Marshal(res.Meta["com.example.paas/snapshot"])
+	snap, _ := json.Marshal(res.Meta["com.zeokeel/snapshot"])
 	if string(snap) != `{"app":"crm","snapshot":42}` {
 		t.Fatalf("_meta = %v", res.Meta)
 	}
@@ -277,7 +277,7 @@ func TestAggregate_Confirmation(t *testing.T) {
 	if err != nil || res.IsError || !strings.Contains(textOf(res), `"done":true`) {
 		t.Fatalf("retry: %v %s", err, textOf(res))
 	}
-	snap, _ := json.Marshal(res.Meta["com.example.paas/snapshot"])
+	snap, _ := json.Marshal(res.Meta["com.zeokeel/snapshot"])
 	if string(snap) != `{"app":"crm","snapshot":41}` {
 		t.Fatalf("_meta = %v", res.Meta)
 	}

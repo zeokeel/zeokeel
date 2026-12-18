@@ -63,7 +63,7 @@ const (
 		`{"apiVersion":"g/v1","kind":"Application","metadata":{"name":"crm","id":"app_01JF8Z6X3T8ZK4MNT9Q2W7E400"}},` +
 		`{"apiVersion":"g/v1","kind":"Object","metadata":{"name":"customer","id":"obj_01JF8Z6X3T8ZK4MNT9Q2W7E401"},` +
 		`"spec":{"schema":{"type":"object","properties":{"name":{"type":"string","title":"名称","x-zeokeel-id":"fld_01JF8Z6X3T8ZK4MNT9Q2W7E402"}}}}}]}}`
-	applyApp = `apiVersion: paas.example.com/v1
+	applyApp = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
@@ -71,7 +71,7 @@ metadata:
   title: 客户
 `
 	applyObj = `# 客户对象（注释应保留）
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer

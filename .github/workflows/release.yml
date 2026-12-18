@@ -4,7 +4,7 @@
 #   - 本体镜像 ghcr.io/zeokeel/zeokeel:<tag> 由本工作流构建并推送到 GHCR（公开）；
 #   - postgres:19.0、caddy:2.11.9-alpine 使用官方镜像，由 compose 从镜像仓库拉取；不打包、不发布其镜像 tar。
 #   - 不发布二进制、systemd/Helm、离线包、SBOM 附件。
-# 可复现相关：本体镜像仍固定 SOURCE_DATE_EPOCH；rootfs.img 是构建输入，随本体镜像推送。
+# 可复现相关：本体镜像仍固定 SOURCE_DATE_EPOCH；sandbox.img 是构建输入，随本体镜像推送。
 name: release
 on:
   push:
@@ -39,8 +39,8 @@ jobs:
           f="docs/releases/${GITHUB_REF_NAME}.md"
           test -s "$f" || { echo "缺少升级说明 $f（含 DSL 兼容性与平台库迁移说明，第 17.5 节）"; exit 1; }
 
-  rootfs:
-    name: 构建 rootfs.img
+  sandbox-img:
+    name: 构建 sandbox.img
     needs: [verify-tag]
     runs-on: ubuntu-24.04
     steps:
@@ -52,19 +52,19 @@ jobs:
       - name: 构建 ext4 rootfs 镜像
         run: |
           set -euo pipefail
-          mkdir -p rootfs-img
+          mkdir -p sandbox-img
           sudo env "PATH=$PATH" "HOME=$HOME" \
-            deploy/rootfs/build-rootfs.sh --format img --out "$PWD/rootfs-img/rootfs.img"
-          ls -lh rootfs-img/rootfs.img
+            deploy/rootfs/build-rootfs.sh --format img --out "$PWD/sandbox-img/sandbox.img"
+          ls -lh sandbox-img/sandbox.img
       - uses: actions/upload-artifact@v7
         with:
-          name: rootfs-img
-          path: rootfs-img/rootfs.img
+          name: sandbox-img
+          path: sandbox-img/sandbox.img
           retention-days: 1
 
   image:
     name: 构建并推送本体镜像（linux/amd64）
-    needs: [ci, verify-tag, rootfs]
+    needs: [ci, verify-tag, sandbox-img]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -78,8 +78,8 @@ jobs:
         with: { go-version-file: go.mod }
       - uses: actions/download-artifact@v8
         with:
-          name: rootfs-img
-          path: rootfs-img
+          name: sandbox-img
+          path: sandbox-img
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -95,7 +95,7 @@ jobs:
           img=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel
           docker buildx build -f deploy/Dockerfile \
             --platform linux/amd64 \
-            --build-context rootfs-img=rootfs-img \
+            --build-context sandbox-img=sandbox-img \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT="$(git rev-parse --short HEAD)" \
             --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
@@ -122,7 +122,7 @@ jobs:
           fi
 
   smoke:
-    name: 镜像端到端冒烟（compose + rootfs.img + cgroup + 沙箱执行）
+    name: 镜像端到端冒烟（compose + sandbox.img + cgroup + 沙箱执行）
     needs: [image]
     runs-on: ubuntu-24.04
     permissions:
@@ -140,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/zeokeel-smoke
-          sed "s|ghcr.io/zeokeel/zeokeel:v1.0.0|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
+          sed -E "s|ghcr\.io/zeokeel/zeokeel:v[0-9]+\.[0-9]+\.[0-9]+|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
             deploy/compose/docker-compose.yaml > /tmp/zeokeel-smoke/docker-compose.yaml
           cd /tmp/zeokeel-smoke
           docker compose up -d
@@ -152,12 +152,12 @@ jobs:
             sleep 2
           done
           if [ "$ok" != 1 ]; then echo "::error::compose 启动后 /readyz 未就绪"; cat /tmp/zeokeel-smoke/logs.txt 2>/dev/null || true; docker compose logs --no-color zeokeel; exit 1; fi
-          docker compose exec -T zeokeel sh -c 'test -d /run/zeokeel/rootfs && test -f /run/zeokeel/rootfs/*/etc/zeokeel-rootfs-release && test ! -e /host-cgroup/zeokeel && grep -q cpu /sys/fs/cgroup/zeokeel/cgroup.controllers'
+          docker compose exec -T zeokeel sh -c 'test -f /run/zeokeel/sandbox/*/etc/zeokeel-rootfs-release && test "$(stat -c %a /run/zeokeel/sandbox)" = 755 && grep -qx "0::/init" /proc/self/cgroup && grep -q memory /sys/fs/cgroup/zeokeel/cgroup.subtree_control'
           docker compose exec -T zeokeel zeokeel runtime doctor
           docker compose exec -T zeokeel zeokeel runtime selftest | tee /tmp/zeokeel-smoke/selftest.txt
           grep -q 'Python 3' /tmp/zeokeel-smoke/selftest.txt
           grep -q 'v26\.' /tmp/zeokeel-smoke/selftest.txt
-          echo "冒烟通过：Caddy 入口、rootfs.img 只读 loop 挂载、cgroup 委派、沙箱内 python3/node 执行均成功"
+          echo "冒烟通过：Caddy 入口、sandbox.img 只读 loop 挂载、cgroup 委派、沙箱内 python3/node 执行均成功"
 
   publish:
     name: 发布 GitHub Release（只附 docker-compose.yaml）
@@ -171,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          sed "s|ghcr.io/zeokeel/zeokeel:v1.0.0|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
+          sed -E "s|ghcr\.io/zeokeel/zeokeel:v[0-9]+\.[0-9]+\.[0-9]+|ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}|g" \
             deploy/compose/docker-compose.yaml > out/docker-compose.yaml
           grep -q "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zeokeel:${GITHUB_REF_NAME}" out/docker-compose.yaml
           # 只用标准 docker compose 校验文件（不拉镜像）

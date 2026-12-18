@@ -12,6 +12,7 @@ import (
 const validBrand = `{
   "id": "zeokeel",
   "name": "ZeoKeel",
+  "apiGroup": "zeokeel.com",
   "shortName": "ZeoKeel",
   "description": "d",
   "tagline": "t",
@@ -74,7 +75,7 @@ func TestGenerate(t *testing.T) {
 
 func TestRejectsInvalidBrand(t *testing.T) {
 	brands := t.TempDir()
-	writeBrand(t, brands, "official", `{"id":"x","name":"X","shortName":"X","description":"d","tagline":"t","subTagline":"s","mailFrom":"m"}`)
+	writeBrand(t, brands, "official", `{"id":"x","name":"X","apiGroup":"x.example.com","shortName":"X","description":"d","tagline":"t","subTagline":"s","mailFrom":"m"}`)
 	goOut := filepath.Join(t.TempDir(), "g.go")
 	webOut := filepath.Join(t.TempDir(), "w.json")
 	if err := run(brands, "official", goOut, webOut, false); err == nil || !strings.Contains(err.Error(), "i18n") {
@@ -86,5 +87,23 @@ func TestRejectsInvalidBrand(t *testing.T) {
 	}
 	if err := run(brands, "missing", goOut, webOut, false); err == nil {
 		t.Fatal("缺少品牌目录应报错")
+	}
+}
+
+// ADR-456：apiGroup 必填，必须是合法 DNS 名且至少含一个点。
+func TestRejectsInvalidAPIGroup(t *testing.T) {
+	brands := t.TempDir()
+	goOut := filepath.Join(t.TempDir(), "g.go")
+	webOut := filepath.Join(t.TempDir(), "w.json")
+	for _, bad := range []string{"", "zeokeel", "Zeokeel.com", "zeo_keel.com", "-zeokeel.com", "zeokeel.com.", strings.Repeat("a", 60) + ".com"} {
+		body := strings.Replace(validBrand, `"apiGroup": "zeokeel.com"`, `"apiGroup": "`+bad+`"`, 1)
+		writeBrand(t, brands, "official", body)
+		if err := run(brands, "official", goOut, webOut, false); err == nil || !strings.Contains(err.Error(), "apiGroup") {
+			t.Errorf("apiGroup=%q 应被拒绝，got %v", bad, err)
+		}
+	}
+	writeBrand(t, brands, "official", validBrand)
+	if err := run(brands, "official", goOut, webOut, false); err != nil {
+		t.Fatalf("合法 apiGroup 应通过: %v", err)
 	}
 }

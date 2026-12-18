@@ -13,12 +13,12 @@ import (
 
 // 采购夹具（ADR-060、064、066）：采购申请（组成明细 lines）→ 采购订单（组成明细 lines），转换 to_order；
 // 明细单价从产品带值；明细上有引用跨对象变量的规则。
-const m2Source = `apiVersion: paas.example.com/v1
+const m2Source = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm, title: 采购}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: product, title: 产品}
 spec:
@@ -29,7 +29,7 @@ spec:
       name: {type: string, title: 产品名称}
       list_price: {type: string, title: 标准价, x-zeokeel-type: money}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase_request, title: 采购申请}
 spec:
@@ -55,7 +55,7 @@ spec:
     transitions:
       - {name: approve, title: 批准, from: [draft], to: approved}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: request_line, title: 申请明细}
 spec:
@@ -70,7 +70,7 @@ spec:
       quantity: {type: number, title: 数量}
       converted_qty: {type: number, title: 已转数量, readOnly: true, default: 0}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase_order, title: 采购订单}
 spec:
@@ -82,7 +82,7 @@ spec:
     properties:
       title: {type: string, title: 标题}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order_line, title: 订单明细}
 spec:
@@ -95,7 +95,7 @@ spec:
       source_line: {type: string, format: uuid, title: 来源明细, x-zeokeel-ref: {object: request_line, onDelete: setNull}}
       quantity: {type: number, title: 数量}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Conversion
 metadata: {name: to_order, title: 生成采购订单}
 spec:

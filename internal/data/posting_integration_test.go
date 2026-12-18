@@ -165,7 +165,7 @@ func postingModel(key string) *model.App {
 		o.CreateInput = createSchema(o)
 		o.UpdateInput = updateSchema(o)
 	}
-	app := &model.App{Key: key, SnapshotNo: 1, TimeZone: "Asia/Shanghai", APIGroup: "paas.example.com", DeploymentID: "dep_test", Objects: objs,
+	app := &model.App{Key: key, SnapshotNo: 1, TimeZone: "Asia/Shanghai", APIGroup: "zeokeel.com", DeploymentID: "dep_test", Objects: objs,
 		PostingsByTarget: map[string][]*model.Posting{"stock_balance": append(in.Postings, out.Postings...), "budget": claim.Postings},
 		Converted:        map[string][]*model.Conversion{"purchase_order": {toOrder}}}
 	return app

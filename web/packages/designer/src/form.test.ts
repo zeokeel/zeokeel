@@ -100,7 +100,7 @@ describe('表单布局（第 5.10 节，JSON Forms UI Schema）', () => {
   })
 
   it('newForm 使用默认布局', () => {
-    expect(newForm('paas.example.com/v1', 'o_form', '表单', OBJ)).toMatchObject({
+    expect(newForm('zeokeel.com/v1', 'o_form', '表单', OBJ)).toMatchObject({
       kind: 'Form',
       spec: { object: 'o', purpose: ['create', 'edit'], uischema: { type: 'VerticalLayout' } },
     })

@@ -101,7 +101,7 @@ VALUES ($1, $2, $3, $4, now(), now())`, name, purpose, ct, uuid.New())
 }
 
 func appResource(spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Application","metadata":{"name":"crm","id":"app_1"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Application","metadata":{"name":"crm","id":"app_1"},"spec":` + spec + `}`
 }
 
 func webhookApp(url string) string {
@@ -244,8 +244,8 @@ func TestWebhookFailuresDisableAndReset(t *testing.T) {
 
 func TestBuildAppDefsWebhooksAndConnectors(t *testing.T) {
 	content := testContent(t, webhookApp("https://erp.example.com/h"),
-		`{"apiVersion":"paas.example.com/v1","kind":"Connector","metadata":{"name":"erp","id":"con_1"},"spec":{"baseUrl":"https://erp.example.com/api","auth":{"type":"bearer","secretRef":"tok"},"allowedPaths":["/orders/*"],"timeoutMs":60000}}`)
-	d, err := BuildAppDefs("crm", 1, content, testEngine, "paas.example.com")
+		`{"apiVersion":"zeokeel.com/v1","kind":"Connector","metadata":{"name":"erp","id":"con_1"},"spec":{"baseUrl":"https://erp.example.com/api","auth":{"type":"bearer","secretRef":"tok"},"allowedPaths":["/orders/*"],"timeoutMs":60000}}`)
+	d, err := BuildAppDefs("crm", 1, content, testEngine, "zeokeel.com")
 	if err != nil {
 		t.Fatal(err)
 	}

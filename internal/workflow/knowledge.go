@@ -38,7 +38,7 @@ var TaskDocs = []TaskDoc{
 	{"emit", "发出 CloudEvents 事件到平台事件总线：`emit.event.with: {type, subject?, data}`",
 		"- tell:\n    emit:\n      event:\n        with: {type: com.example.custom, subject: crm/order, data: {id: '${ input.id }'}}"},
 	{"listen", "等待事件（如审批完成）：`listen.to.one|any: {with: {type, subject?, data?}}`；只支持相等 / 子集匹配；可设 timeout",
-		"- waitApproval:\n    listen:\n      to:\n        one:\n          with: {type: com.example.paas.approval.completed, subject: crm/big_deal_approval}"},
+		"- waitApproval:\n    listen:\n      to:\n        one:\n          with: {type: com.zeokeel.approval.completed, subject: crm/big_deal_approval}"},
 	{"call: http", "调用 Connector 中声明的外部 HTTP 接口：`with: {method, endpoint: <URL 或 ${ }>, query?, headers?, body?, output?: content|response|raw}`；" +
 		"URL 必须落在某个 Connector 的 baseUrl 与 allowedPaths 内，认证由 Connector 提供（不能写 authentication）",
 		"- getOrder:\n    call: http\n    with: {method: get, endpoint: '${ \"https://erp.example.com/api/orders/\" + string(input.id) }'}"},

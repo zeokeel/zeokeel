@@ -6,7 +6,7 @@ import "testing"
 func TestDataModelCalendar(t *testing.T) {
 	app := fixtureApp(t, nil)
 	app.Application.Spec.Calendar = "support"
-	a, err := DataModel(app, fixtureModel(t, app), 1, "paas.example.com", "dep_1")
+	a, err := DataModel(app, fixtureModel(t, app), 1, "zeokeel.com", "dep_1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 func approvalResource(name, id, spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Approval","metadata":{"name":"` + name + `","id":"` + id + `","title":"` + name + `"},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Approval","metadata":{"name":"` + name + `","id":"` + id + `","title":"` + name + `"},"spec":` + spec + `}`
 }
 
 type approvalFixture struct {

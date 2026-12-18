@@ -29,6 +29,8 @@ const (
 	DefaultPidsLimit = 256
 	// DefaultDiskMB 默认磁盘配额：image 模式由每用户 ext4 磁盘镜像硬限制（ADR-269），measure 模式由平台测量强制（ADR-188）。
 	DefaultDiskMB = 2048
+	// DefaultScratchMB 默认会话临时空间（ADR-462）：会话可写层（upper/work）的上限，会话销毁或重置时清空。
+	DefaultScratchMB = 2048
 
 	// DefaultTimeout 是 Exec 未指定 Timeout 时的命令执行超时。
 	DefaultTimeout = 5 * time.Minute
@@ -61,6 +63,7 @@ type Limits struct {
 	MemoryMB         int    `json:"memoryMb"`
 	PidsLimit        int    `json:"pidsLimit"`
 	DiskMB           int    `json:"diskMb"`
+	ScratchMB        int    `json:"scratchMb,omitempty"`        // 会话临时空间（ADR-462）：image 模式下会话临时镜像大小，measure 模式下会话可写层上限
 	IODevice         string `json:"ioDevice,omitempty"`         // 可选，块设备 "major:minor"；与 IOMaxBytesPerSec 同时给出时写 io.max
 	IOMaxBytesPerSec int64  `json:"ioMaxBytesPerSec,omitempty"` // 可选，读写带宽上限（字节/秒）
 }
@@ -72,6 +75,7 @@ func DefaultLimits() Limits {
 		MemoryMB:  DefaultMemoryMB,
 		PidsLimit: DefaultPidsLimit,
 		DiskMB:    DefaultDiskMB,
+		ScratchMB: DefaultScratchMB,
 	}
 }
 
@@ -88,6 +92,9 @@ func (l Limits) Normalize(fallback Limits) Limits {
 	}
 	if l.DiskMB == 0 {
 		l.DiskMB = fallback.DiskMB
+	}
+	if l.ScratchMB == 0 {
+		l.ScratchMB = fallback.ScratchMB
 	}
 	return l
 }

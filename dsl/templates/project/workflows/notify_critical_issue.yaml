@@ -1,4 +1,4 @@
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata:
   name: notify_critical_issue
@@ -16,7 +16,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.created
+          type: com.zeokeel.record.created
           subject: project/issue
   do:
     - route:

@@ -1,10 +1,10 @@
 #!/bin/sh
 # ZeoKeel 单一容器入口（固定 ENTRYPOINT/CMD；用户只需 docker compose up -d）：
-#   zeokeel-entrypoint [serve]   容器启动代码：cgroup 委派 → rootfs.img 只读 loop 挂载 → 密钥/配置 →
+#   zeokeel-entrypoint [serve]   容器启动代码：cgroup 委派 → sandbox.img 只读 loop 挂载 → 密钥/配置 →
 #                                首次 init → 每次 upgrade → serve
 #   zeokeel-entrypoint <其他参数> 透传给 /app/zeokeel（如 version、runtime doctor、user ...）
 #
-# 本地测试可以给内部命令传路径参数（runtime cgroup-setup / rootfs-mount 的 --host-cgroup / --image 等）；
+# 本地测试可以给内部命令传路径参数（runtime cgroup-setup --target、sandbox-mount --image/--mount-dir）；
 # 容器镜像默认启动路径全部固定，不依赖部署者拼装。
 set -eu
 
@@ -15,41 +15,41 @@ if [ "${1:-}" != "serve" ] && [ -n "${1:-}" ]; then
 fi
 
 if [ "$(id -u)" != "0" ]; then
-  echo "错误：zeokeel serve 需要 root（cgroup 委派、rootfs loop 挂载与沙箱）。请通过 docker compose 部署；只读命令可用 zeokeel version 等子命令。" >&2
+  echo "错误：zeokeel serve 需要 root（cgroup 委派、sandbox.img loop 挂载与沙箱）。请通过 docker compose 部署；只读命令可用 zeokeel version 等子命令。" >&2
   exit 1
 fi
 
 S=/var/lib/zeokeel/secrets
 CFG=/run/zeokeel/zeokeel.yaml
-ROOTFS_IMG=/app/rootfs.img
-ROOTFS_DIR=/run/zeokeel/rootfs
+SANDBOX_IMG=/app/sandbox.img
+SANDBOX_DIR=/run/zeokeel/sandbox
 
 mkdir -p "$S" /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /run/zeokeel
 umask 027
 log() { echo "[zeokeel] $*"; }
 
-# 1) cgroup 委派（compose 使用 cgroup: host，否则私有 cgroupns 下无法写委派子树的 cgroup.procs）：
-#    compose 将宿主 /sys/fs/cgroup 挂到 /host-cgroup；代码创建 /host-cgroup/zeokeel、
-#    启用 cpu/memory/pids、bind 到 /sys/fs/cgroup，然后卸载 /host-cgroup 隐藏宿主 cgroup 根。
-#    不再是独立 cgroup-init 服务；每次容器启动幂等执行。
-if "$BIN" runtime cgroup-setup --host-cgroup /host-cgroup --target /sys/fs/cgroup; then
+# 1) cgroup 委派（ADR-457）：compose 使用 cgroup: private，不挂载宿主 cgroup 树；启动代码把容器自己的
+#    /sys/fs/cgroup 重新挂成可写，把现有进程迁入叶子 init，再启用 cpu/memory/pids 并创建 zeokeel 子树。
+#    每次容器启动幂等执行；不是独立初始化服务。
+if "$BIN" runtime cgroup-setup --target /sys/fs/cgroup; then
   log "cgroup 委派初始化完成"
 else
   log "警告：cgroup 委派初始化失败（宿主不支持 cgroup v2 或无权限）；沙箱将不可用，其他功能继续"
 fi
 
-# 2) rootfs.img 只读 loop 挂载到容器内 /run/zeokeel/rootfs/<sha>；不落宿主机、不解压碎文件。
-ROOTFS_SHA=""
-if [ -f "$ROOTFS_IMG" ]; then
-  if ROOTFS_SHA=$("$BIN" runtime rootfs-mount --image "$ROOTFS_IMG" --rootfs-dir "$ROOTFS_DIR" 2>/tmp/rootfs-mount.err); then
-    log "rootfs.img 已只读挂载：$ROOTFS_DIR/$ROOTFS_SHA"
+# 2) sandbox.img 只读 loop 挂载到容器内 /run/zeokeel/sandbox/<sha>；不落宿主机、不解压碎文件。
+#    挂载目录由 sandbox-mount 固定为 0755（不受上面的 umask 影响，ADR-461）。
+SANDBOX_SHA=""
+if [ -f "$SANDBOX_IMG" ]; then
+  if SANDBOX_SHA=$("$BIN" runtime sandbox-mount --image "$SANDBOX_IMG" --mount-dir "$SANDBOX_DIR" 2>/tmp/sandbox-mount.err); then
+    log "sandbox.img 已只读挂载：$SANDBOX_DIR/$SANDBOX_SHA"
   else
-    log "警告：rootfs.img 挂载失败（需要宿主 /dev/loop-control 与 loop 模块）；沙箱将不可用"
-    sed -n '1,20p' /tmp/rootfs-mount.err >&2 || true
-    ROOTFS_SHA=""
+    log "警告：sandbox.img 挂载失败（需要宿主 /dev/loop-control 与 loop 模块）；沙箱将不可用"
+    sed -n '1,20p' /tmp/sandbox-mount.err >&2 || true
+    SANDBOX_SHA=""
   fi
 else
-  log "警告：镜像内缺少 $ROOTFS_IMG；沙箱将不可用"
+  log "警告：镜像内缺少 $SANDBOX_IMG；沙箱将不可用"
 fi
 
 # 3) 密钥（幂等；重启/升级不重建）。DB 管理员口令由 compose 传入并与 db 的 initdb 使用同一个值；
@@ -67,10 +67,9 @@ chmod 644 "$S/platform_admin_password"
 
 # 4) 渲染运行配置（公共配置内置在镜像里；只把部署地址/口令等入口变量代入）。
 PUBLIC_URL="${PUBLIC_URL:-http://localhost}"
-API_GROUP="${API_GROUP:-paas.example.com}"
 ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
 BASE_IMAGE_LINE=""
-[ -n "$ROOTFS_SHA" ] && BASE_IMAGE_LINE="  base_image: \"$ROOTFS_SHA\""
+[ -n "$SANDBOX_SHA" ] && BASE_IMAGE_LINE="  base_image: \"$SANDBOX_SHA\""
 
 cat > "$CFG" <<YAML
 server:
@@ -100,7 +99,7 @@ assistant:
   enabled: true
 runtime:
   enabled: true
-  rootfs_dir: /run/zeokeel/rootfs
+  rootfs_dir: /run/zeokeel/sandbox
 ${BASE_IMAGE_LINE}
   users_dir: /var/lib/zeokeel/users
   cgroup_root: /sys/fs/cgroup/zeokeel
@@ -120,8 +119,8 @@ ADMIN_URL="postgres://zeokeel_admin@db:5432/zeokeel?sslmode=disable"
 
 # 6) 首次启动：自动初始化（幂等标记在 secrets 卷）。
 if [ ! -f "$S/.initialized" ]; then
-  log "首次启动：初始化平台库（API 组 ${API_GROUP}）…"
-  "$BIN" init --config "$CFG" --api-group "$API_GROUP" --admin-url "$ADMIN_URL" \
+  log "首次启动：初始化平台库…"
+  "$BIN" init --config "$CFG" --admin-url "$ADMIN_URL" \
     --admin-db-password-file "$S/db_admin_password" \
     --admin-username "$ADMIN_USERNAME" \
     --admin-password-file "$S/platform_admin_password" \

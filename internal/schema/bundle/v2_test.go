@@ -73,10 +73,10 @@ func TestV2_RoundTrip(t *testing.T) {
 	// v1 视图：用于改写组名与 key、生成 content 兼容包。
 	b := got.Bundle(src)
 	assert.Equal(t, Format, b.Format)
-	out, err := b.Source("crm2", "paas.example.com")
+	out, err := b.Source("crm2", "zeokeel.com")
 	require.NoError(t, err)
 	assert.Contains(t, string(out), "name: crm2")
-	assert.Contains(t, string(out), "apiVersion: paas.example.com/")
+	assert.Contains(t, string(out), "apiVersion: zeokeel.com/")
 }
 
 func TestV2_NextReturnsManifestEntry(t *testing.T) {

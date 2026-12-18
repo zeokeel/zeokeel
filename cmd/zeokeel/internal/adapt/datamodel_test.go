@@ -29,7 +29,7 @@ func fixtureModel(t *testing.T, app *dsl.App) *physical.Model {
 func fixtureDataModel(t *testing.T) *model.App {
 	t.Helper()
 	app := fixtureApp(t, nil)
-	a, err := DataModel(app, fixtureModel(t, app), 7, "paas.example.com", "dep_1")
+	a, err := DataModel(app, fixtureModel(t, app), 7, "zeokeel.com", "dep_1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func fixtureDataModel(t *testing.T) *model.App {
 
 func TestDataModelApp(t *testing.T) {
 	a := fixtureDataModel(t)
-	if a.Key != fixtureKey || a.SnapshotNo != 7 || a.TimeZone != "Asia/Shanghai" || a.APIGroup != "paas.example.com" || a.DeploymentID != "dep_1" {
+	if a.Key != fixtureKey || a.SnapshotNo != 7 || a.TimeZone != "Asia/Shanghai" || a.APIGroup != "zeokeel.com" || a.DeploymentID != "dep_1" {
 		t.Fatalf("App = %+v", a)
 	}
 	if len(a.Objects) != 2 || a.Objects[0].Name != "customer" || a.Objects[1].Name != "opportunity" {
@@ -287,7 +287,7 @@ func TestDataModelAliases(t *testing.T) {
 	}
 	now := time.Now()
 	col.Aliases = []physical.Alias{{Name: "title_old", Until: now.Add(24 * time.Hour)}, {Name: "gone", Until: now.Add(-time.Hour)}}
-	a, err := DataModel(app, m, 7, "paas.example.com", "dep_1")
+	a, err := DataModel(app, m, 7, "zeokeel.com", "dep_1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestDataModelUniqueKeys(t *testing.T) {
 				dsl.Index{Fields: []string{"name", "level"}, Unique: true}, dsl.Index{Fields: []string{"level"}})
 		}
 	}
-	a, err := DataModel(app, m, 7, "paas.example.com", "dep_1")
+	a, err := DataModel(app, m, 7, "zeokeel.com", "dep_1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -19,7 +19,7 @@
           "titles": { "en-US": "Quality Inspection" },
           "description": "按巡检计划自动生成每日 / 每周巡检任务，巡检员逐项填写检查结果；不合格项自动生成整改单，整改人整改后提交复核，质量主管审批关闭"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Approval",
@@ -51,7 +51,7 @@
           "title": "整改关闭审批",
           "description": "质量主管复核确认整改有效；重大问题另需责任部门负责人确认"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -97,7 +97,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX3B12ECVPFX3JZ9HPK1C", "name": "check_item_default", "title": "检查项表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -139,7 +139,7 @@
           "name": "inspection_plan_default",
           "title": "巡检计划表单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -185,7 +185,7 @@
           "name": "inspection_result_default",
           "title": "检查结果表单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -219,7 +219,7 @@
           "name": "inspection_task_default",
           "title": "巡检任务表单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -266,7 +266,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX3B12ECVPFX3K6074K4N", "name": "nonconformance_default", "title": "整改单表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Navigation",
@@ -301,7 +301,7 @@
           ]
         },
         "metadata": { "id": "nav_01M9HRX3B12ECVPFX3KSKWZP2T", "name": "main", "title": "主菜单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -419,7 +419,7 @@
           "titles": { "en-US": "Check Item" },
           "description": "巡检计划中的一个检查点：检查内容、合格标准与检查方法；可设数值上下限。关键项不合格时整改单定为严重"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -582,7 +582,7 @@
           "titles": { "en-US": "Inspection Plan" },
           "description": "定期巡检的安排：巡检区域 / 对象、频率与负责巡检员。启用后系统按频率自动生成巡检任务；检查项挂在计划下"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -668,7 +668,7 @@
           "titles": { "en-US": "Inspection Result" },
           "description": "巡检任务中对一个检查项的判定（合格 / 不合格 / 不适用），可附实测值与现场照片。判定为不合格时系统自动生成整改单并通知质量主管"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -825,7 +825,7 @@
           "titles": { "en-US": "Inspection Task" },
           "description": "某天按巡检计划执行的一次巡检。由系统按计划频率自动生成，巡检员开始后逐项填写检查结果，全部填完后完成；合格率由检查结果汇总"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -1032,7 +1032,7 @@
           "titles": { "en-US": "Nonconformance" },
           "description": "巡检发现的不合格问题及其整改。状态：待整改 → 整改中 → 待复核 → 已关闭；质量主管指派整改人与期限，整改人提交整改措施后由质量主管复核，关闭需审批，复核不通过退回整改"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1068,7 +1068,7 @@
           "titles": { "en-US": "Inspector" },
           "description": "现场巡检员：查看巡检计划与检查项，执行分配给自己的巡检任务并填写检查结果，可手工登记发现的问题"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1096,7 +1096,7 @@
           "titles": { "en-US": "Quality Manager" },
           "description": "质量主管：维护巡检计划与检查项，查看全部巡检任务与结果，指派整改并复核关闭整改单"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1136,7 +1136,7 @@
           "titles": { "en-US": "Rectifier" },
           "description": "整改责任人：只看指派给自己的整改单，填写原因分析、整改措施与整改照片后提交复核；不能改动问题本身与整改期限"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1161,7 +1161,7 @@
           "object": "check_item"
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3K9HEX0M8", "name": "check_item_table", "title": "检查项" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1198,7 +1198,7 @@
           "name": "inspection_plan_detail",
           "title": "巡检计划详情"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1223,7 +1223,7 @@
           "actions": ["activate", "pause", "retire"]
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KG5HE80T", "name": "inspection_plan_table", "title": "巡检计划" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1237,7 +1237,7 @@
           "object": "inspection_result"
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KH99V41K", "name": "inspection_result_table", "title": "检查结果" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1247,7 +1247,7 @@
           "calendar": { "startField": "planned_date", "titleField": "code" }
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KKTY7YWA", "name": "inspection_task_calendar", "title": "巡检日历" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1285,7 +1285,7 @@
           "name": "inspection_task_detail",
           "title": "巡检任务详情"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1309,7 +1309,7 @@
           "actions": ["start", "complete", "miss"]
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KNC1EQXV", "name": "inspection_task_table", "title": "巡检任务" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1321,7 +1321,7 @@
           "actions": ["dispatch", "submit_review", "send_back", "close"]
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KNNFXPSY", "name": "nonconformance_board", "title": "整改看板" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1370,7 +1370,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KPDXECSP", "name": "nonconformance_stats", "title": "整改统计" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1395,7 +1395,7 @@
           "actions": ["dispatch", "submit_review", "send_back", "close"]
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KQBS2YEY", "name": "nonconformance_table", "title": "整改单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1459,7 +1459,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX3B12ECVPFX3KR1XAZK5", "name": "quality_stats", "title": "巡检合格率" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1523,7 +1523,7 @@
           "title": "生成每日巡检任务",
           "description": "每天早上 7 点，为所有启用中的每日巡检计划生成当天的巡检任务，并通知巡检员"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1580,7 +1580,7 @@
           "title": "生成每周巡检任务",
           "description": "每周一早上 7 点，为所有启用中的每周巡检计划生成本周的巡检任务"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1610,7 +1610,7 @@
           "schedule": {
             "on": {
               "one": {
-                "with": { "type": "com.example.paas.record.transitioned", "subject": "inspection/nonconformance" }
+                "with": { "type": "com.zeokeel.record.transitioned", "subject": "inspection/nonconformance" }
               }
             }
           }
@@ -1621,7 +1621,7 @@
           "title": "整改指派通知",
           "description": "整改单指派或退回整改时通知整改人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1685,7 +1685,7 @@
           "schedule": {
             "on": {
               "one": {
-                "with": { "type": "com.example.paas.record.created", "subject": "inspection/inspection_result" }
+                "with": { "type": "com.zeokeel.record.created", "subject": "inspection/inspection_result" }
               }
             }
           }
@@ -1696,7 +1696,7 @@
           "title": "不合格自动生成整改单",
           "description": "检查结果判定为不合格时，自动生成整改单（关键项定为严重），并通知质量主管指派整改"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1770,7 +1770,7 @@
           "title": "整改逾期提醒",
           "description": "每个工作日上午 9 点，提醒整改人已到期仍未提交复核的整改单，并向质量主管汇总"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       }
     ]
   },

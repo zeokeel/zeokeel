@@ -111,7 +111,7 @@ func New(deps Deps, opts Options) (*Registry, error) {
 	return r, nil
 }
 
-// ReverseAPIGroup 把组名按 "." 分段后逆序拼接（paas.example.com → com.example.paas，第 5.2.4 节）。
+// ReverseAPIGroup 把组名按 "." 分段后逆序拼接（zeokeel.com → com.zeokeel，第 5.2.4 节）。
 func ReverseAPIGroup(group string) string { return contract.ReverseAPIGroup(group) }
 
 // Snapshot 返回当前注册表快照。

@@ -11,7 +11,7 @@ import {
   waitLatestMigration,
 } from '../../support/real.ts'
 
-const CONTRACT = `apiVersion: paas.example.com/v1
+const CONTRACT = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: contract
@@ -27,7 +27,7 @@ spec:
       amount: {type: string, title: 合同金额, x-zeokeel-type: money, x-zeokeel-precision: 18, x-zeokeel-scale: 2}
 `
 
-const WORKFLOW = `apiVersion: paas.example.com/v1
+const WORKFLOW = `apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata:
   name: create_contract_on_win
@@ -39,7 +39,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.transitioned
+          type: com.zeokeel.record.transitioned
           subject: crm/opportunity
           data: {transition: win}
   do:

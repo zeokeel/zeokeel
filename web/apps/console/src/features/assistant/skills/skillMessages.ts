@@ -155,6 +155,18 @@ export const skillZhCN = {
     authorize: '去授权',
     readOnly: '这是随{{title}}连接器提供的技能，只能查看，不能修改。',
   },
+  toolSkills: {
+    title: '随助理电脑提供的技能',
+    intro:
+      '助理电脑里预装的办公工具自带这些技能，助理处理 Word、Excel、PPT 等文件时会照着做。它们随助理电脑更新，不能修改；不想让助理用的可以关掉，只影响你自己。',
+    adminIntro:
+      '助理电脑里预装的办公工具自带这些技能，随助理电脑的基础镜像更新，不能在这里修改。员工可以在"我的技能"里逐项关掉。',
+    from: '随 {{title}} 提供',
+    unavailable: '助理电脑当前不可用，这些技能暂时用不了。',
+    toggle: '启用{{title}}',
+    toggleFailed: '没能保存，请稍后再试',
+    readOnly: '这是随 {{title}} 提供的技能，只能查看，不能修改。',
+  },
 }
 
 export const skillEnUS = {
@@ -316,5 +328,17 @@ export const skillEnUS = {
     inactiveHint: 'These skills take effect after you authorize {{title}}',
     authorize: 'Authorize',
     readOnly: 'This skill comes with the {{title}} connector and is read-only.',
+  },
+  toolSkills: {
+    title: "Skills from the assistant's computer",
+    intro:
+      "Office tools preinstalled on the assistant's computer come with these skills. The assistant follows them when working on Word, Excel and PowerPoint files. They update with the computer and cannot be edited; turn off any you don't want the assistant to use (only affects you).",
+    adminIntro:
+      "Office tools preinstalled on the assistant's computer come with these skills. They update with the base image and cannot be edited here. Employees can turn off individual skills under My skills.",
+    from: 'Provided by {{title}}',
+    unavailable: "The assistant's computer is unavailable right now, so these skills can't be used.",
+    toggle: 'Enable {{title}}',
+    toggleFailed: "Couldn't save, please try again later",
+    readOnly: 'This skill comes with {{title}} and is read-only.',
   },
 }

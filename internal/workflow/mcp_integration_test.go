@@ -30,8 +30,8 @@ func (f *fakeMCP) CallMCP(_ context.Context, p *contract.Principal, c MCPCall) (
 }
 
 func initiatorWf(name, id, spec string) string {
-	return `{"apiVersion":"paas.example.com/v1","kind":"Workflow","metadata":{"name":"` + name + `","id":"` + id +
-		`","annotations":{"paas.example.com/run-as":"initiator"}},"spec":` + spec + `}`
+	return `{"apiVersion":"zeokeel.com/v1","kind":"Workflow","metadata":{"name":"` + name + `","id":"` + id +
+		`","annotations":{"zeokeel.com/run-as":"initiator"}},"spec":` + spec + `}`
 }
 
 func mcpTask(method, params string) string {
@@ -99,7 +99,7 @@ func TestCallMCPErrorsAndUnavailable(t *testing.T) {
 func TestCompileCallMCP(t *testing.T) {
 	compile := func(do string) error {
 		_, err := CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do)),
-			Annotations: map[string]string{"paas.example.com/run-as": "initiator"}}, testEngine, nil, "paas.example.com")
+			Annotations: map[string]string{"zeokeel.com/run-as": "initiator"}}, testEngine, nil, "zeokeel.com")
 		return err
 	}
 	if err := compile(mcpTask("tools/list", "")); err != nil {

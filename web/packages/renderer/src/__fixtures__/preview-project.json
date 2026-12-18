@@ -19,7 +19,7 @@
           "titles": { "en-US": "Project Management" },
           "description": "项目、里程碑、任务、工时与问题：任务完成率与工时自动汇总为项目进度；项目提交立项需要审批；任务看板与截止日历推进，逾期提醒；里程碑达成通知项目成员"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Approval",
@@ -50,7 +50,7 @@
           "title": "立项审批",
           "description": "项目经理提交立项后，由项目经理的部门负责人审批，预算 20 万元以上的项目再由管理层审批；通过后项目进入进行中"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -83,7 +83,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R194F4FAM6", "name": "issue_default", "title": "问题表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -107,7 +107,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R1986MTR9A", "name": "milestone_default", "title": "里程碑表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -153,7 +153,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R199KB7E49", "name": "project_default", "title": "项目表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -199,7 +199,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R19ACN503V", "name": "task_default", "title": "任务表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Form",
@@ -229,7 +229,7 @@
           }
         },
         "metadata": { "id": "frm_01M9HRX2XZ7RW9M6R19C297MZW", "name": "timesheet_default", "title": "工时记录表单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Navigation",
@@ -260,7 +260,7 @@
           ]
         },
         "metadata": { "id": "nav_01M9HRX2Y1B01H0T2CG53EKPC0", "name": "main", "title": "主菜单" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -424,7 +424,7 @@
           "titles": { "en-US": "Issue" },
           "description": "项目中的缺陷、风险、变更或疑问。状态：待处理 → 处理中 → 已解决 → 已关闭（可重开）；严重问题自动通知项目经理"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -546,7 +546,7 @@
           "titles": { "en-US": "Milestone" },
           "description": "项目的关键节点。关联任务全部完成后由项目经理标记达成，达成后通知项目成员"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -822,7 +822,7 @@
           "titles": { "en-US": "Project" },
           "description": "一个项目。状态：规划中 →（提交立项，审批）→ 进行中 ⇄ 暂停 → 已完成 / 已取消；任务完成率、实际工时、未关闭问题数由子记录汇总"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -1036,7 +1036,7 @@
           "titles": { "en-US": "Task" },
           "description": "项目中的一项工作。状态：待开始 → 进行中 → 待验收 → 已完成（可退回、可取消）；实际工时由工时记录汇总"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Object",
@@ -1120,7 +1120,7 @@
           "titles": { "en-US": "Timesheet" },
           "description": "成员在某天为某个任务投入的工时，汇总到任务与项目的实际工时"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1139,7 +1139,7 @@
           "titles": { "en-US": "Executive" },
           "description": "管理层：只读查看全部项目、里程碑、任务、工时与问题及统计报表；参与立项审批"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1195,7 +1195,7 @@
           "titles": { "en-US": "Member" },
           "description": "项目成员：查看参与的项目（不含预算），处理分配给自己的任务并提交验收，填报自己的工时，提出与处理问题"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Role",
@@ -1251,7 +1251,7 @@
           "titles": { "en-US": "Project Manager" },
           "description": "项目经理：创建项目，管理自己创建或担任项目经理的项目；管理本部门的里程碑、任务、问题，验收任务，查看本部门工时"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1266,7 +1266,7 @@
           "actions": ["start", "resolve", "close", "reopen"]
         },
         "metadata": { "id": "viw_01M9HRX2XZ7RW9M6R19CMXEPVH", "name": "issue_table", "title": "问题列表" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1290,7 +1290,7 @@
           "actions": ["complete", "reopen"]
         },
         "metadata": { "id": "viw_01M9HRX2XZ7RW9M6R19DGN8TKA", "name": "milestone_table", "title": "里程碑" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1332,7 +1332,7 @@
           "actions": ["submit", "suspend", "resume", "complete", "cancel"]
         },
         "metadata": { "id": "viw_01M9HRX2Y0GTX068AAHY660M99", "name": "project_detail", "title": "项目详情" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1404,7 +1404,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFHVQN099", "name": "project_stats", "title": "项目进度" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1431,7 +1431,7 @@
           "actions": ["submit", "suspend", "resume", "complete"]
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFKMMEH3Q", "name": "project_table", "title": "项目列表" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1444,7 +1444,7 @@
           "actions": ["begin", "submit", "accept", "rework"]
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFMZW2Y0Q", "name": "task_board", "title": "任务看板" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1455,7 +1455,7 @@
           "calendar": { "startField": "due_date", "titleField": "title" }
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFNNG8MNY", "name": "task_calendar", "title": "任务截止日历" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1476,7 +1476,7 @@
           "actions": ["begin", "submit"]
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFQNGSKYA", "name": "task_mine", "title": "我的任务" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1503,7 +1503,7 @@
           "actions": ["begin", "submit", "accept", "rework"]
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFRFTN972", "name": "task_table", "title": "任务列表" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1515,7 +1515,7 @@
           "object": "timesheet"
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFVC1CGQ9", "name": "timesheet_mine", "title": "我的工时" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1567,7 +1567,7 @@
           }
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CFYJM0MVS", "name": "timesheet_stats", "title": "工时统计" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "View",
@@ -1581,7 +1581,7 @@
           "object": "timesheet"
         },
         "metadata": { "id": "viw_01M9HRX2Y1B01H0T2CG1D8ZGPJ", "name": "timesheet_table", "title": "工时记录" },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1623,7 +1623,7 @@
           "document": { "dsl": "1.1.0", "name": "notify-critical-issue", "version": "1.0.0", "namespace": "project" },
           "evaluate": { "language": "cel" },
           "schedule": {
-            "on": { "one": { "with": { "type": "com.example.paas.record.created", "subject": "project/issue" } } }
+            "on": { "one": { "with": { "type": "com.zeokeel.record.created", "subject": "project/issue" } } }
           }
         },
         "metadata": {
@@ -1632,7 +1632,7 @@
           "title": "严重问题通知",
           "description": "提出严重程度为“严重”的问题时，通知所属项目的项目经理"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1676,7 +1676,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "complete" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "project/milestone"
                 }
               }
@@ -1689,7 +1689,7 @@
           "title": "里程碑达成通知",
           "description": "里程碑标记达成后，读取所属项目，通知项目经理与全体项目成员"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1718,7 +1718,7 @@
           "document": { "dsl": "1.1.0", "name": "notify-task-assigned", "version": "1.0.0", "namespace": "project" },
           "evaluate": { "language": "cel" },
           "schedule": {
-            "on": { "one": { "with": { "type": "com.example.paas.record.created", "subject": "project/task" } } }
+            "on": { "one": { "with": { "type": "com.zeokeel.record.created", "subject": "project/task" } } }
           }
         },
         "metadata": {
@@ -1727,7 +1727,7 @@
           "title": "任务分派通知",
           "description": "新建任务指定了负责人时通知负责人"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1758,7 +1758,7 @@
               "one": {
                 "with": {
                   "data": { "transition": "submit" },
-                  "type": "com.example.paas.record.transitioned",
+                  "type": "com.zeokeel.record.transitioned",
                   "subject": "project/task"
                 }
               }
@@ -1771,7 +1771,7 @@
           "title": "待验收通知",
           "description": "任务提交验收后通知任务创建人验收"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       },
       {
         "kind": "Workflow",
@@ -1877,7 +1877,7 @@
           "title": "任务逾期提醒",
           "description": "每个工作日上午 9 点，提醒负责人已过截止日期、尚未完成的任务，以及明天到期的任务"
         },
-        "apiVersion": "paas.example.com/v1"
+        "apiVersion": "zeokeel.com/v1"
       }
     ]
   },

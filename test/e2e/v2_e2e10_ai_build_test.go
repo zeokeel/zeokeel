@@ -20,7 +20,7 @@ import (
 
 const e2e10Requirement = "我需要一个请假管理系统：员工提交请假申请，填写事由与天数"
 
-const leaveObjectBad = `apiVersion: paas.example.com/v1
+const leaveObjectBad = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: leave_request, title: 请假申请}
 spec:
@@ -33,7 +33,7 @@ spec:
       days: {type: integer, title: 天数, x-zeokeel-type: no_such_type}
 `
 
-const leaveObjectGood = `apiVersion: paas.example.com/v1
+const leaveObjectGood = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: leave_request, title: 请假申请}
 spec:
@@ -47,7 +47,7 @@ spec:
       start_date: {type: string, format: date, title: 开始日期}
 `
 
-const leaveRole = `apiVersion: paas.example.com/v1
+const leaveRole = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: employee, title: 员工}
 spec:
@@ -59,7 +59,7 @@ spec:
 `
 
 // 完整应用（第 14.4 节）还需要表单、列表视图与覆盖全部对象的导航；新建应用缺这些时平台会自动续写（第 14.3.2 节）。
-const leaveForm = `apiVersion: paas.example.com/v1
+const leaveForm = `apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: leave_request_form, title: 请假申请}
 spec:
@@ -72,7 +72,7 @@ spec:
       - {type: Control, scope: '#/properties/start_date'}
 `
 
-const leaveTable = `apiVersion: paas.example.com/v1
+const leaveTable = `apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: leave_request_table, title: 请假申请}
 spec:
@@ -82,7 +82,7 @@ spec:
     columns: [reason, days, start_date]
 `
 
-const leaveNav = `apiVersion: paas.example.com/v1
+const leaveNav = `apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:

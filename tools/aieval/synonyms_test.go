@@ -14,11 +14,11 @@ import (
 )
 
 func objDoc(name string) string {
-	return "apiVersion: paas.example.com/v1\nkind: Object\nmetadata: {name: " + name + "}\nspec: {schema: {type: object, properties: {n: {type: string}}}}\n"
+	return "apiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: " + name + "}\nspec: {schema: {type: object, properties: {n: {type: string}}}}\n"
 }
 
 func approvalDoc(name, object string) string {
-	return "apiVersion: paas.example.com/v1\nkind: Approval\nmetadata: {name: " + name + "}\nspec: {object: " + object + "}\n"
+	return "apiVersion: zeokeel.com/v1\nkind: Approval\nmetadata: {name: " + name + "}\nspec: {object: " + object + "}\n"
 }
 
 func parse(t *testing.T, docs ...string) assistant.Resources {

@@ -1,6 +1,7 @@
 {
   "id": "zeokeel",
   "name": "ZeoKeel",
+  "apiGroup": "zeokeel.com",
   "shortName": "ZeoKeel",
   "description": "按你的流程长出来的系统",
   "tagline": "按你的流程长出来的系统",

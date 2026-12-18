@@ -193,7 +193,7 @@ func TestDefaultLiteral(t *testing.T) {
 }
 
 func TestCompileOtherTypes(t *testing.T) {
-	obj := `apiVersion: paas.example.com/v1
+	obj := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: project

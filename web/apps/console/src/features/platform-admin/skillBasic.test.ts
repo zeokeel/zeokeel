@@ -29,7 +29,7 @@ describe('技能业务表单 ⇄ 定义（U6，ADR-370）', () => {
   })
 
   it('手写的、含业务表单不支持字段（steps、resources 等）的定义：不能还原，只能在高级选项里改', () => {
-    const hand = `apiVersion: paas.example.com/v1
+    const hand = `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: t

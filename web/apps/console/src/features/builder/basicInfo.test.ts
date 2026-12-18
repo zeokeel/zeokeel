@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { applyBasicInfo, basicInfoErrors, basicInfoOf } from './basicInfo.ts'
 
 const SRC = `# 应用
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: crm
   title: 客户管理 # 名称
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec: {}

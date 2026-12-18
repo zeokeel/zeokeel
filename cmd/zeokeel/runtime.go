@@ -192,7 +192,7 @@ func (w *wiring) setupRuntime(ctx context.Context, env *serveEnv) error {
 		log.Warn("用户隔离运行时降级：cgroup 限额未强制（ZEOKEEL_DEV=1）；仅限开发/测试")
 	}
 	if settings.BaseImage == "" {
-		return disable("未找到基础镜像：runtime.rootfs_dir 下需有且仅有一个 sha256 目录，或配置 runtime.base_image（使用官方容器镜像并检查 rootfs.img 挂载日志）")
+		return disable("未找到基础镜像：runtime.rootfs_dir 下需有且仅有一个 sha256 目录，或配置 runtime.base_image（使用官方容器镜像并检查 sandbox.img 挂载日志）")
 	}
 	rep := eng.Probe(ctx)
 	if !rep.Supported {
@@ -435,6 +435,6 @@ func registerRuntime(root *cobra.Command, d *deps, g *globalFlags) {
 func newRuntimeCmd(d *deps, g *globalFlags) *cobra.Command {
 	c := &cobra.Command{Use: "runtime", Short: "用户隔离运行时（沙箱）运维（第 15.2 节、ADR-148）", Args: noArgs}
 	c.AddCommand(newRuntimeDoctorCmd(d, g), newRuntimeGCCmd(d, g),
-		newRuntimeCgroupSetupCmd(), newRuntimeRootfsMountCmd(), newRuntimeSelftestCmd(d, g))
+		newRuntimeCgroupSetupCmd(), newRuntimeSandboxMountCmd(), newRuntimeSelftestCmd(d, g))
 	return c
 }

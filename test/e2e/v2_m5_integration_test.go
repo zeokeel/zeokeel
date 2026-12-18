@@ -17,14 +17,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const m5wDSL = `apiVersion: paas.example.com/v1
+const m5wDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: m5w, title: 服务台}
 spec:
   timezone: Asia/Shanghai
   calendar: e2e_sla
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}
 spec:
@@ -68,7 +68,7 @@ spec:
       onBreach:
         notify: {toField: assignee}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: purchase, title: 采购申请}
 spec:
@@ -90,7 +90,7 @@ spec:
     transitions:
       - {name: submit, title: 提交审批, from: [draft], to: approved, approval: {name: purchase_approval}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: contract, title: 合同}
 spec:
@@ -103,7 +103,7 @@ spec:
       title: {type: string, title: 合同名称}
       company: {type: string, format: uuid, title: 签约公司, x-zeokeel-type: department}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: agent, title: 坐席}
 spec:
@@ -111,7 +111,7 @@ spec:
     - objects: [ticket, purchase]
       actions: [read, create, update, submit]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: approver, title: 审批人}
 spec:
@@ -119,7 +119,7 @@ spec:
     - objects: [purchase]
       actions: [read]
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: company_staff, title: 公司员工}
 spec:
@@ -129,7 +129,7 @@ spec:
       rows:
         - scope: company
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Approval
 metadata: {name: purchase_approval, title: 采购审批}
 spec:
@@ -143,13 +143,13 @@ spec:
 `
 
 // 第二个应用：只用于全局搜索按权限返回。
-const m5xDSL = `apiVersion: paas.example.com/v1
+const m5xDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: m5x, title: 知识库}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: note, title: 笔记}
 spec:
@@ -161,7 +161,7 @@ spec:
     properties:
       title: {type: string, title: 标题}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: reader, title: 读者}
 spec:

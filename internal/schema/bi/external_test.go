@@ -7,15 +7,15 @@ import (
 	st "github.com/zeokeel/zeokeel/internal/schema/schematest"
 )
 
-const biExternal = `apiVersion: paas.example.com/v1
+const biExternal = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: legacy_customer
   id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E4E0
   title: 旧客户
   annotations:
-    paas.example.com/external: local.erp.customer_master
-    paas.example.com/external-key: cust_id
+    zeokeel.com/external: local.erp.customer_master
+    zeokeel.com/external-key: cust_id
 spec:
   titleField: name
   schema:

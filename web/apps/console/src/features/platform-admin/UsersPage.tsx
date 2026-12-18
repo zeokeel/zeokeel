@@ -23,6 +23,7 @@ import { UserAppAccess } from './AppOwnership.tsx'
 import { useAdminScope } from './adminScope.ts'
 import { type LineUser, reportingLine, type UserPositionRow, userPositionsInput } from './org.ts'
 import { usePositions } from './PositionsPage.tsx'
+import { UserRuntimeLimits } from './RuntimeLimitsCard.tsx'
 import { type UserAction, type UserForm, userActionBlocks, userCreateInput, userUpdatePatch } from './users.ts'
 
 const USERS_KEY = 'platform.user.list'
@@ -110,6 +111,8 @@ export function UsersPage() {
   // 人员详情 "应用与角色"（platform.user.app_access，ADR-239）
   const [accessFor, setAccessFor] = useState<PlatformUser>()
   const [sessionsFor, setSessionsFor] = useState<PlatformUser>()
+  // 员工资源限额（ADR-462）：只有平台管理员可设置，分级管理员看不到入口
+  const [limitsFor, setLimitsFor] = useState<PlatformUser>()
   const perms = usePermissionSet()
   const [form] = Form.useForm<UserFormValues>()
   const navigate = useNavigate()
@@ -377,6 +380,13 @@ export function UsersPage() {
                         onClick: () => setSessionsFor(u),
                       },
                       {
+                        key: 'runtimeLimits',
+                        label: t('runtimeLimits.userTitle'),
+                        action: 'user-runtime-limits',
+                        hidden: u.isService || !hasAbility(perms, 'admin.overview'),
+                        onClick: () => setLimitsFor(u),
+                      },
+                      {
                         key: 'revokeSessions',
                         label: t('admin.user.revokeSessions'),
                         action: 'user-revoke-sessions',
@@ -420,6 +430,15 @@ export function UsersPage() {
           destroyOnHidden
         >
           {sessionsFor && <UserLoginSessions userId={sessionsFor.id} />}
+        </Drawer>
+        <Drawer
+          open={limitsFor !== undefined}
+          size="large"
+          title={limitsFor ? `${t('runtimeLimits.userTitle')} · ${limitsFor.displayName}` : ''}
+          onClose={() => setLimitsFor(undefined)}
+          destroyOnHidden
+        >
+          {limitsFor && <UserRuntimeLimits userId={limitsFor.id} />}
         </Drawer>
         <Drawer
           open={delegateFor !== undefined}

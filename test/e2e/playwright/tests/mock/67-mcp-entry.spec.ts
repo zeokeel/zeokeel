@@ -113,7 +113,7 @@ test('应用设置：接入阶段为关闭时提示不会出现在聚合地址�
     content: {
       resources: [
         {
-          apiVersion: 'paas.example.com/v1',
+          apiVersion: 'zeokeel.com/v1',
           kind: 'Application',
           metadata: { name: 'crm', title: '客户关系管理' },
           spec: { mcp: { stage: 'off' } },

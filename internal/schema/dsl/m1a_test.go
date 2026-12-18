@@ -8,7 +8,7 @@ import (
 
 // 级联选择（x-zeokeel-ref.match，第 5.5.3 节，ADR-051）的夹具：联系人属于客户，商机的联系人按商机的客户筛选。
 const contactObj = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: contact, title: 联系人}
 spec:

@@ -22,7 +22,7 @@ func flowSpec(app, on, do string) string {
 	return s + `, "do": ` + do + `}`
 }
 
-const prefix = "com.example.paas"
+const prefix = "com.zeokeel"
 
 func TestEventTriggersWorkflowEndToEnd(t *testing.T) {
 	te := newTestEnv(t)

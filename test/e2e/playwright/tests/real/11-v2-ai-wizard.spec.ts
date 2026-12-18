@@ -16,7 +16,7 @@ const adminPass = process.env.ZEOKEEL_E2E_ADMIN_PASSWORD ?? ''
 
 const REQUIREMENT = '我需要一个请假管理系统：员工提交请假申请，填写事由、天数与开始日期'
 
-const LEAVE_OBJECT = `apiVersion: paas.example.com/v1
+const LEAVE_OBJECT = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: leave_request, title: 请假申请}
 spec:
@@ -30,7 +30,7 @@ spec:
       start_date: {type: string, format: date, title: 开始日期}
 `
 
-const EMPLOYEE_ROLE = `apiVersion: paas.example.com/v1
+const EMPLOYEE_ROLE = `apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: employee, title: 员工}
 spec:
@@ -41,7 +41,7 @@ spec:
         - scope: owner
 `
 
-const LEAVE_FORM = `apiVersion: paas.example.com/v1
+const LEAVE_FORM = `apiVersion: zeokeel.com/v1
 kind: Form
 metadata: {name: leave_request_default, title: 请假申请表单}
 spec:
@@ -55,7 +55,7 @@ spec:
       - {type: Control, scope: "#/properties/start_date"}
 `
 
-const LEAVE_TABLE = `apiVersion: paas.example.com/v1
+const LEAVE_TABLE = `apiVersion: zeokeel.com/v1
 kind: View
 metadata: {name: leave_request_table, title: 请假申请列表}
 spec:
@@ -65,7 +65,7 @@ spec:
     columns: [reason, days, start_date]
 `
 
-const NAVIGATION = `apiVersion: paas.example.com/v1
+const NAVIGATION = `apiVersion: zeokeel.com/v1
 kind: Navigation
 metadata: {name: main, title: 主菜单}
 spec:

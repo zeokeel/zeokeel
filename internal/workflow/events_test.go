@@ -15,8 +15,8 @@ func ev(t *testing.T, s string) *CloudEvent {
 }
 
 func TestCloudEventRoundTripKeepsExtensions(t *testing.T) {
-	e := ev(t, `{"specversion":"1.0","id":"1","source":"zeokeel://d/crm","type":"com.example.paas.record.created","subject":"crm/opp","time":"2026-01-01T00:00:00Z","data":{"a":1},"zeokeeldepth":2,"x":"y"}`)
-	if e.Depth != 2 || e.Type != "com.example.paas.record.created" || e.Extensions["x"] != "y" {
+	e := ev(t, `{"specversion":"1.0","id":"1","source":"zeokeel://d/crm","type":"com.zeokeel.record.created","subject":"crm/opp","time":"2026-01-01T00:00:00Z","data":{"a":1},"zeokeeldepth":2,"x":"y"}`)
+	if e.Depth != 2 || e.Type != "com.zeokeel.record.created" || e.Extensions["x"] != "y" {
 		t.Fatalf("%+v", e)
 	}
 	b, _ := json.Marshal(e)

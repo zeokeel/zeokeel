@@ -19,7 +19,7 @@ import {
 } from './object.ts'
 import { editResource, listResources } from './source.ts'
 
-const OBJ = `apiVersion: paas.example.com/v1
+const OBJ = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -287,7 +287,7 @@ describe('字段编辑（写回 YAML，保留注释）', () => {
 
 describe('newObject', () => {
   it('生成带一个名称字段的对象资源', () => {
-    const r = newObject('paas.example.com/v1', 'contract', '合同')
+    const r = newObject('zeokeel.com/v1', 'contract', '合同')
     expect(r).toMatchObject({
       kind: 'Object',
       metadata: { name: 'contract', title: '合同' },

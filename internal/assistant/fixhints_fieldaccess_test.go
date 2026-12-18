@@ -9,13 +9,13 @@ import (
 
 // "类型 X 不支持字段访问"（错误码 expr）的修正指引：按出错列定位子表达式，结合字段逻辑类型给出替换建议。
 
-const faAppYAML = `apiVersion: paas.example.com/v1
+const faAppYAML = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: crm}
 spec: {timezone: Asia/Tokyo}
 `
 
-const faContractYAML = `apiVersion: paas.example.com/v1
+const faContractYAML = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: contract}
 spec:
@@ -32,7 +32,7 @@ spec:
             message: 到期日期不能早于生效日期
 `
 
-const faDealYAML = `apiVersion: paas.example.com/v1
+const faDealYAML = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: deal}
 spec:

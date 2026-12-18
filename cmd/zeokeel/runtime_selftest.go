@@ -12,7 +12,7 @@ import (
 )
 
 // runtime selftest：在真实沙箱（userns/overlay/cgroup/pivot_root）中执行 python3/node 版本命令，
-// 验证 rootfs.img 只读挂载、cgroup 委派、overlay upper 等完整执行链；不依赖模型或数据库。
+// 验证 sandbox.img 只读挂载、cgroup 委派、overlay upper 等完整执行链；不依赖模型或数据库。
 // 用于容器本地验收/发布验证（runtime doctor 只做能力探测，不执行用户命令）。
 func newRuntimeSelftestCmd(d *deps, g *globalFlags) *cobra.Command {
 	return &cobra.Command{
@@ -32,7 +32,7 @@ func newRuntimeSelftestCmd(d *deps, g *globalFlags) *cobra.Command {
 				return fmt.Errorf("runtime.enabled=false，无法执行沙箱自检")
 			}
 			if settings.BaseImage == "" {
-				return fmt.Errorf("未找到基础镜像（rootfs_dir=%s）；请检查 rootfs.img 只读 loop 挂载日志", settings.RootfsDir)
+				return fmt.Errorf("未找到基础镜像（rootfs_dir=%s）；请检查 sandbox.img 只读 loop 挂载日志", settings.RootfsDir)
 			}
 			mgr, err := sandbox.New(sandboxConfigFromSettings(settings, false))
 			if err != nil {

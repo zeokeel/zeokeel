@@ -1,3 +1,10 @@
 # 沙箱 rootfs 构建时用 pip 安装的 Python 包（ADR-363）：只放 Debian trixie 没有打包的；依赖一律由 apt 提供
 # （build-rootfs.sh 以 --no-deps --require-hashes --only-binary=:all: 安装）。哈希取自 PyPI 官方 JSON 的 wheel sha256。
 python-pptx==1.0.2 --hash=sha256:160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba
+# PDF 表格与版面提取（ADR-458）：pdfplumber 锁定 0.11.9（0.11.10 起要求 Pillow ≥ 12，trixie 是 11.1）；
+# 它要求的 pdfminer.six 版本比 Debian 的 python3-pdfminer（20221105）新，因此 pdfminer.six 也从这里装（不装 python3-pdfminer，
+# 避免同名模块冲突）。pdfminer.six 的依赖 charset-normalizer、cryptography 与 pdfplumber 的 Pillow 来自 apt；
+# pypdfium2 是二进制 wheel（amd64 与 arm64 各一个哈希，pip 按平台选择）。
+pdfplumber==0.11.9 --hash=sha256:33ec5580959ba524e9100138746e090879504c42955df1b8a997604dd326c443
+pdfminer.six==20251230 --hash=sha256:9ff2e3466a7dfc6de6fd779478850b6b7c2d9e9405aa2a5869376a822771f485
+pypdfium2==4.30.1 --hash=sha256:f454032a0bc7681900170f67d8711b3942824531e765f91c2f5ce7937f999794 --hash=sha256:1de7a3a36803171b3f66911131046d65a732f9e7834438191cb58235e6163c4e

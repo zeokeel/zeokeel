@@ -9,9 +9,9 @@ import (
 	"github.com/zeokeel/zeokeel/internal/schema/dsl"
 )
 
-const group = "paas.example.com"
+const group = "zeokeel.com"
 
-const appDoc = `apiVersion: paas.example.com/v1
+const appDoc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: legacy
@@ -177,7 +177,7 @@ func TestGenerate_YAMLValidates(t *testing.T) {
 	if ds.HasErrors() || len(docs) != 1 {
 		t.Fatalf("parse: %v\n%s", ds, r.YAML)
 	}
-	if !strings.HasPrefix(string(r.YAML), "apiVersion: paas.example.com/v1\nkind: Object\n") {
+	if !strings.HasPrefix(string(r.YAML), "apiVersion: zeokeel.com/v1\nkind: Object\n") {
 		t.Fatalf("key order not kept:\n%s", r.YAML)
 	}
 	res := dsl.ValidateSource(append([]byte(appDoc), r.YAML...), dsl.Options{APIGroup: group, Features: dsl.FeaturesAll})

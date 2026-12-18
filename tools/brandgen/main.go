@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 type brandDoc struct {
 	ID          string                       `json:"id"`
 	Name        string                       `json:"name"`
+	APIGroup    string                       `json:"apiGroup"`
 	ShortName   string                       `json:"shortName"`
 	Description string                       `json:"description"`
 	Tagline     string                       `json:"tagline"`
@@ -34,6 +36,22 @@ type brandDoc struct {
 var requiredCopyFields = []string{
 	"product", "tagline", "subTagline", "assistantName", "poweredBy",
 	"extensionName", "extensionPin", "extensionDetect",
+}
+
+// dnsLabel 与 internal/store.ValidateAPIGroup 的规则一致：小写字母、数字、-，不能以 - 开头或结尾。
+var dnsLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
+
+// validateAPIGroup（ADR-456）：DSL API 组名必须是合法 DNS 名，至少含一个 .，总长 ≤ 63。
+func validateAPIGroup(g string) error {
+	if g == "" || len(g) > 63 || !strings.Contains(g, ".") {
+		return fmt.Errorf("brand.json apiGroup=%q 无效：必须是至少含一个 . 且总长不超过 63 的小写域名（如 zeokeel.com）", g)
+	}
+	for _, label := range strings.Split(g, ".") {
+		if !dnsLabel.MatchString(label) {
+			return fmt.Errorf("brand.json apiGroup=%q 无效：每段只能包含小写字母、数字和 -，不能为空，且不能以 - 开头或结尾", g)
+		}
+	}
+	return nil
 }
 
 func validate(raw []byte) (brandDoc, error) {
@@ -49,6 +67,9 @@ func validate(raw []byte) (brandDoc, error) {
 		if strings.TrimSpace(kv.val) == "" {
 			return b, fmt.Errorf("brand.json 缺少必填字段 %s", kv.name)
 		}
+	}
+	if err := validateAPIGroup(b.APIGroup); err != nil {
+		return b, err
 	}
 	if len(b.I18n) == 0 {
 		return b, errors.New("brand.json 缺少 i18n 文案")

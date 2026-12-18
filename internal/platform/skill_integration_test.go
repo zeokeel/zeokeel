@@ -18,7 +18,7 @@ import (
 
 // ---- 测试辅助 ----
 
-// basicSkillYAML 生成一份合法的 Skill YAML（apiGroup 取部署的 dsl.api_group；测试环境为 paas.example.com）。
+// basicSkillYAML 生成一份合法的 Skill YAML（apiGroup 取部署的 dsl.api_group；测试环境为 zeokeel.com）。
 func basicSkillYAML(apiGroup, name, title string) string {
 	return "apiVersion: " + apiGroup + "/v1\n" +
 		"kind: Skill\n" +

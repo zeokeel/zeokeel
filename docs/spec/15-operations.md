@@ -50,8 +50,8 @@ runtime:
   enabled: true                                    # 默认启用；平台不提供关闭开关，宿主不满足前置时由启动自检自动降级
   uid_range: "100000-165535"                       # 映射到宿主的非特权 uid 区间；不含 0；默认 100000–165535（第 20.2.2 节）
   # 容器内由启动入口渲染（见 15.3.3）：
-  # rootfs_dir: /run/zeokeel/rootfs               # /app/rootfs.img 只读 loop 挂载到 /run/zeokeel/rootfs/<sha256>
-  # base_image: "<64 位小写 sha256>"             # entrypoint 写入当前 rootfs.img 的 sha256
+  # rootfs_dir: /run/zeokeel/sandbox               # /app/sandbox.img 只读 loop 挂载到 /run/zeokeel/sandbox/<sha256>
+  # base_image: "<64 位小写 sha256>"             # entrypoint 写入当前 sandbox.img 的 sha256
   # users_dir: /var/lib/zeokeel/users
   # cgroup_root: /sys/fs/cgroup/zeokeel
   egress:
@@ -170,7 +170,7 @@ search:
 | PDF 转换服务 `print.pdf_converter_url` | `platform.setting`（字符串，兼容 Gotenberg 的服务地址，如 `http://gotenberg:3000`；为空时打印只提供浏览器打印；每次打印时读取，经出站客户端调用，超时 30 秒） | 第 10.4.1 节、ADR-087 |
 | 计费（第 20.5 节）：`billing.user_daily_limit`（每用户日限额，金额，0 或未设 = 不限）、`billing.carry_over_limit`（组织结转上限，0 = 不结转；仅 org；新账期 org/dept/user 均延续上期预算，ADR-196）、`billing.enforce`（计费拦截总开关，布尔，默认 false = 只计量不拦截，ADR-196）、`billing.default_user_budget` / `billing.default_department_budget`（按需开通账户时的默认月预算，金额；未设 = 该层不限额）、`browser.site_blocklist`（浏览器插件站点黑名单，主机名/后缀数组，第 20.6.5 节） | `platform.setting` | 第 20 章 |
 | 站点名称、通知渠道 `notify.channels`、审计保留天数 `audit.retention_days`、`deployment_id` | `platform.setting` | `deployment_id` 由 `init` 生成，只读。`notify.channels` 为数组 `[{name, type: wecom\|dingtalk\|feishu, url, secret?, kinds?}]`：`name` 唯一（1–64 字符），`url` 为机器人 Webhook 的 http(s) 地址，`secret` 是钉钉、飞书的加签密钥（`dek_platform_secrets` 加密保存，`settings.get`、响应与审计中为 `"***"`；更新时传 `"***"` 表示沿用同名渠道已保存的密钥），`kinds` 为推送的通知类别（`approval`、`mention`、`automation`、`system`，省略为全部）。站内通知（`notify.deliver` 任务与 `platform.notification.send`）写入后，每条通知向匹配类别的渠道各推送一次（`notify.channel` 任务，经出站客户端，第 16.6 节） |
-| API 组名 `dsl.api_group` | `platform.setting` | 由 `zeokeel init --api-group` 写入，只读，初始化后不可修改（第 5.2.4 节） |
+| API 组名 `dsl.api_group` | `platform.setting` | 由 `zeokeel init` 写入品牌固定值 `zeokeel.com`，只读（第 5.2.4 节） |
 | 内置定时任务时区 `server.timezone` | 配置文件 | 第 11.6 节 |
 | KEK `security.kek_file` / `security.kek_files` | 配置文件 | 第 4.4 节 |
 
@@ -181,21 +181,21 @@ search:
 | 命令 | 说明 |
 |---|---|
 | `zeokeel serve` | 启动服务 |
-| `zeokeel init --api-group <域名>` | 首次安装：用 `zeokeel_admin` 连接，创建登录角色与平台角色、schema、平台表、`system` 用户、`deployment_id`、API 组名 `dsl.api_group`（必填，初始化后不可修改，第 5.2.4 节）、首个管理员（交互输入或 `--admin-username`、`--admin-password-file`），生成签名密钥。单 compose 下由启动入口在首次启动时自动执行（15.3.2）；CLI 保留用于本地开发/排障 |
+| `zeokeel init` | 首次安装：用 `zeokeel_admin` 连接，创建登录角色与平台角色、schema、平台表、`system` 用户、`deployment_id`、API 组名 `dsl.api_group`（品牌固定值，第 5.2.4 节）、首个管理员（交互输入或 `--admin-username`、`--admin-password-file`），生成签名密钥。单 compose 下由启动入口在首次启动时自动执行（15.3.2）；CLI 保留用于本地开发/排障 |
 | `zeokeel upgrade` | 平台库结构升级、应用系统表升级、DSL 存储版本转换（用 `zeokeel_admin` 连接；应用 schema 的操作经成员关系链 `zeokeel_admin` → `zeokeel_migrator` → 应用角色 `SET ROLE` 执行，15.4）；读取配置文件中的 `search.embedding`，配置了嵌入接口时为各应用执行 `semantic.EnsureTable`（第 13.3 节）；`--dry-run` 只打印将执行的变更 |
 | `zeokeel doctor` | 检查项见 15.2.1 |
-| `zeokeel runtime doctor` | 用户隔离运行时的环境自检（第 16.7 节、ADR-148）：内核支持 user namespace 与 cgroup v2、`/etc/subuid` 可映射、容器 capability 集合是否足够、rootfs.img 已只读 loop 挂载（`/run/zeokeel/rootfs/<sha256>`）、`/var/lib/zeokeel/users` 可写且属主正确。会短暂创建/清理探测目录（不是严格只读）；任一必需项失败时非零退出并给出处置建议。运行时默认启用；启动入口在启动时执行自检，失败时**自动降级并在启动日志与 `/admin/runtime` 显式提示原因**，不阻断其他功能 |
-| `zeokeel runtime cgroup-setup` / `rootfs-mount`（隐藏内部命令） | 容器启动入口调用，不作为用户命令文档：`cgroup-setup` 把 compose 挂到 `/host-cgroup` 的宿主 cgroup v2 根委派到 `/sys/fs/cgroup` 并卸载 `/host-cgroup`；`rootfs-mount` 把镜像内 `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>` 并输出 sha256。rootfs 不再由用户手工导入/列出 |
+| `zeokeel runtime doctor` | 用户隔离运行时的环境自检（第 16.7 节、ADR-148）：内核支持 user namespace 与 cgroup v2、`/etc/subuid` 可映射、容器 capability 集合是否足够、sandbox.img 已只读 loop 挂载（`/run/zeokeel/sandbox/<sha256>`）、`/var/lib/zeokeel/users` 可写且属主正确。会短暂创建/清理探测目录（不是严格只读）；任一必需项失败时非零退出并给出处置建议。运行时默认启用；启动入口在启动时执行自检，失败时**自动降级并在启动日志与 `/admin/runtime` 显式提示原因**，不阻断其他功能 |
+| `zeokeel runtime cgroup-setup` / `sandbox-mount`（隐藏内部命令） | 容器启动入口调用，不作为用户命令文档：`cgroup-setup` 在容器自己的 cgroup namespace 内创建委派子树 `/sys/fs/cgroup/zeokeel`（15.3.3）；`sandbox-mount` 把镜像内 `/app/sandbox.img` 只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>` 并输出 sha256。rootfs 不再由用户手工导入/列出 |
 | `zeokeel connector import <tar>` / `list` | 离线导入连接器发布物（ADR-382，第 23.5.1.1 节）：校验 sha256 与每个包的 `connector.yaml`、二进制，整包通过才落盘到 `connectors.dir/<名称>/<版本>/` 并把 `current` 指向新版本；任何一个包不合法则整包拒绝、不改动现有连接器。已导入的版本跳过解压。`list` 列出各连接器及其版本并标出当前版本。不需要网络与数据库；`zeokeel runtime doctor` 含"connectors"检查 |
 | `zeokeel runtime gc` | 回收无引用的用户运行时目录与过期快照（P1）：删除 `state = absent` 的 `upper/`，按 `platform.user_runtime.last_active_at` 清理超过配置保留期且 `workspace/` 已被用户确认删除的运行时；`--dry-run` 只打印将删除的路径 |
 | `zeokeel version` | 版本、提交、构建时间、支持的 PG 范围、DSL 版本 |
-| `zeokeel dsl validate <目录> [--api-group <域名>]` | 离线校验 DSL；默认接受任意组名，指定 `--api-group` 时只接受该组名（第 5.2.4 节）。输入为第 5.3.3 节的导出目录（递归读取 `*.yaml` / `*.yml`，按 kind 顺序拼接；Script 的 `sourceFile` 读入同目录的脚本文件）或单个多文档 YAML 文件；按全部功能（全部里程碑的 kind 与特性）校验，不连接数据库，因此不检查跨应用引用与其他应用的能力。逐条打印诊断 `<文件>:<行>:<列>: 错误 / 警告：…`，有错误时非零退出 |
+| `zeokeel dsl validate <目录>` | 离线校验 DSL；接受任意组名（按第 5.2.4 节改写为 `zeokeel.com` 后校验）。输入为第 5.3.3 节的导出目录（递归读取 `*.yaml` / `*.yml`，按 kind 顺序拼接；Script 的 `sourceFile` 读入同目录的脚本文件）或单个多文档 YAML 文件；按全部功能（全部里程碑的 kind 与特性）校验，不连接数据库，因此不检查跨应用引用与其他应用的能力。逐条打印诊断 `<文件>:<行>:<列>: 错误 / 警告：…`，有错误时非零退出 |
 | `zeokeel dsl convert --to <版本> <目录>` | 离线转换 DSL 版本（如 `--to v1`；组名保持不变，第 5.2.2 节） |
-| `zeokeel dsl schema --out <目录>` | 导出各 kind 的 JSON Schema（按本部署的 API 组名生成；以 `database.url` 连接，只读读取 `dsl.api_group`）。文件名为 `<kind 小写>.schema.json` |
+| `zeokeel dsl schema --out <目录>` | 导出各 kind 的 JSON Schema（不连接数据库）。文件名为 `<kind 小写>.schema.json` |
 | `zeokeel dsl export <app> --out <目录>` | 导出应用当前发布版本的 DSL：每个资源一个 YAML 文件，内容为保存时的原始文本（`dsl_version.sources`，保留注释和键顺序），目录结构见第 5.3.3 节（`--out` 即该结构的根目录，必须不存在或为空；Script 的 `source` 另存为 `scripts/<name>.js`）。使用 `database.migrator_url` 连接，以应用 migrator 角色在只读事务中读取 |
 | `zeokeel dsl apply <目录> --server <URL> --app <key> [--token-file <文件>] [--plan-only] [--publish] [--max-risk medium] [--write-ids] [--create --name <名称>]` | 经开放 API 把 Git 目录中的 DSL 推送到某个部署的应用（ADR-097，第 15.13 节）：读取目录（与 `dsl validate` 同一读取函数）→ 读取服务端基线（草稿，没有时为发布版本）→ `<app>.dsl.draft.validate`（候选：每个文件一项 `sources`，基线中目录里没有的资源列入 `remove`）→ `draft.save`（按资源保存，`ifContentHash` 为基线哈希；缺少的稳定 ID 沿用基线或新分配）→ `draft.plan`，打印摘要、风险与计划。`--publish` 且计划可执行、风险不超过 `--max-risk`（`low`/`medium`/`high`/`critical`，默认 `medium`）时调用 `dsl.publish {contentHash}`；风险超过时非零退出（草稿保留）。发布需要人工确认（428）时打印 `confirmUrl`，以**退出码 3** 结束。`--write-ids` 把服务端草稿中的稳定 ID 写回目录中的文件（只补缺少的 ID，保留注释与键顺序）。`--create` 应用不存在时以目录内容组成 v1 导出包调用 `platform.app.import` 新建（保留目录中的稳定 ID；需要平台管理员令牌），等待应用就绪后照常生成计划。令牌取自 `--token-file`（去掉首尾空白），否则取环境变量 `ZK_TOKEN`——它是 CLI 的运行参数，不是配置项，因此不用 `ZEOKEEL_` 前缀（15.1.1）。令牌需要 `app:<key>:admin` scope（第 8.2 节）；API 令牌属于外部通道，应用的 MCP 接入阶段（第 10.9.3 节）须为 `write_confirm` 或 `write`，只读阶段下保存草稿返回 `forbidden` |
 | `zeokeel app export <key> --out <文件>` | 导出应用：DSL + 数据 + 附件，生成 `.zeokeel.tar.zst`（v2，`internal/schema/bundle`）：zstd 压缩的 tar，条目依次为 `manifest.json`（`{format: "zeokeel.app-bundle/v2", app: {key, name}, apiGroup, versionNo, exportedAt, entries}`，`entries` 按出现顺序列出其余条目的路径、类型、长度、SHA-256 与行数）、`dsl.yaml`（当前发布版本保存时的原始多文档 YAML，含稳定 ID）、`files.jsonl`（就绪附件的元数据与记录关联）、`blobs/<sha256>`（附件内容，按哈希去重）、`tables/NNN-<对象 ID>.jsonl`（每对象一张表，按引用拓扑排序；每行一条记录：保留记录 ID 与系统列，加密字段为明文、不含盲索引列）、`m2m/NNN-<对象 ID>-<字段 ID>.jsonl`、`counter-NNN.jsonl`（编号计数器）。数据在应用 migrator 角色的一个 `REPEATABLE READ, READ ONLY` 事务中以 `COPY (…) TO STDOUT (FORMAT json)` 读取（SQL 由 data 模块生成）。CLI 以 `system` 用户执行 `platform.app.export`，等待导出任务完成（由运行中的 `zeokeel serve` 的 worker 执行），再按任务结果的 `sha256` 从附件存储复制文件到 `--out` 并校验；未启用附件存储时写出 v1 兼容包。v1 兼容包为 UTF-8 JSON 文本 `{format: "zeokeel.app-bundle/v1", app: {key, name}, apiGroup, versionNo, exportedAt, dsl}`，只含 DSL |
-| `zeokeel app import <文件> --admin <用户名> [--key <新 key>]`；`zeokeel app import <文件> --into <key> --admin <用户名> [--replace-draft]` | 导入应用；DSL 的组名改写为本部署的组名（第 5.2.4 节）。能力 `platform.app.import` 校验导出包（格式标识、DSL 可解析、恰有一个 Application），把组名与应用 key 改写后作为初始 DSL 入队建库任务（6.19.1，首次发布即导入的 DSL）；无效导出包同步返回 `validation_failed`。v2 导出包另在同一事务中入队 `app.import_data`：应用仍为 `provisioning` 时每 3 秒重试（不计失败次数），建库任务失败则放弃；应用可用后逐条目导入——附件写入新应用的存储与 `files` / `file_link`，业务表要求为空，记录 ID 与系统列保留，加密字段用新应用 DEK 重新加密并重算盲索引，本部署不存在的用户（创建人、负责人、用户字段等）映射为 `system`，尚未导入或自引用的可空引用先置空、全部导入后回填，计数器取较大值；结果为 `{tables, rows, files}`；完成后入队 `app.search_reindex`（队列 `backfill`），逐条执行与 `search.index` 相同的重建（全文索引，语义检索开启时同步向量），结果 `{records}`。CLI 读取导出包：v1 以 `content` 执行同一能力；v2 以其中的 DSL 组成 v1 兼容包执行能力（同样的校验、改写与平台审计），把导出包暂存到新应用的附件存储并入队同一个 `app.import_data`（与能力共用导入函数，完成后删除暂存对象）。CLI 必须用 `--admin` 指定一个已存在的用户（用户名不区分大小写），以其身份执行能力，建库任务把该用户绑定为新应用的 `rol_admin`；未指定时报错拒绝，避免导入出没人能访问的应用（能力调用时发起人即为管理员）；`--key` 省略时使用导出包中的应用 key。任务由运行中的 `zeokeel serve`（含 worker 角色）执行，CLI 打印任务 ID 后返回、不等待。未导出：记录历史、评论、审批与流程实例、部门关联。**`--into`（升级导入，ADR-097）：** 以 `--admin` 用户执行 `platform.app.import {targetApp, content, replaceDraft?}`（第 6.19.3 节；v2 导出包只取 DSL），把导出包的 DSL 存为已有应用的草稿并打印诊断或迁移计划与回收站保留天数；不导入数据、不发布，不能与 `--key` 同时使用 |
+| `zeokeel app import <文件> --admin <用户名> [--key <新 key>]`；`zeokeel app import <文件> --into <key> --admin <用户名> [--replace-draft]` | 导入应用；DSL 的组名改写为 `zeokeel.com`（第 5.2.4 节）。能力 `platform.app.import` 校验导出包（格式标识、DSL 可解析、恰有一个 Application），把组名与应用 key 改写后作为初始 DSL 入队建库任务（6.19.1，首次发布即导入的 DSL）；无效导出包同步返回 `validation_failed`。v2 导出包另在同一事务中入队 `app.import_data`：应用仍为 `provisioning` 时每 3 秒重试（不计失败次数），建库任务失败则放弃；应用可用后逐条目导入——附件写入新应用的存储与 `files` / `file_link`，业务表要求为空，记录 ID 与系统列保留，加密字段用新应用 DEK 重新加密并重算盲索引，本部署不存在的用户（创建人、负责人、用户字段等）映射为 `system`，尚未导入或自引用的可空引用先置空、全部导入后回填，计数器取较大值；结果为 `{tables, rows, files}`；完成后入队 `app.search_reindex`（队列 `backfill`），逐条执行与 `search.index` 相同的重建（全文索引，语义检索开启时同步向量），结果 `{records}`。CLI 读取导出包：v1 以 `content` 执行同一能力；v2 以其中的 DSL 组成 v1 兼容包执行能力（同样的校验、改写与平台审计），把导出包暂存到新应用的附件存储并入队同一个 `app.import_data`（与能力共用导入函数，完成后删除暂存对象）。CLI 必须用 `--admin` 指定一个已存在的用户（用户名不区分大小写），以其身份执行能力，建库任务把该用户绑定为新应用的 `rol_admin`；未指定时报错拒绝，避免导入出没人能访问的应用（能力调用时发起人即为管理员）；`--key` 省略时使用导出包中的应用 key。任务由运行中的 `zeokeel serve`（含 worker 角色）执行，CLI 打印任务 ID 后返回、不等待。未导出：记录历史、评论、审批与流程实例、部门关联。**`--into`（升级导入，ADR-097）：** 以 `--admin` 用户执行 `platform.app.import {targetApp, content, replaceDraft?}`（第 6.19.3 节；v2 导出包只取 DSL），把导出包的 DSL 存为已有应用的草稿并打印诊断或迁移计划与回收站保留天数；不导入数据、不发布，不能与 `--key` 同时使用 |
 | `zeokeel files migrate --from local --to s3` | 附件迁移（第 13.1.1 节）：逐个应用（`active`、`disabled`）复制 `uploading` / `ready` / `orphan` 行引用的对象，读取时校验 SHA-256 与大小、写入后读回再校验；目标已有且哈希正确的跳过，可重复执行；成功的对象把 `files.backend` 列改为目标后端；有失败项时列出并非零退出。完成后切换配置 `files.backend` 并滚动重启 |
 | `zeokeel rotate-kek --new-kek-file <文件>` | 轮换主密钥（P1）：用新 KEK 重新加密 `platform.data_key` 中的全部 DEK 并更新 `kek_version`。前提：全部实例已滚动更新为 `security.kek_files` 同时含新旧版本；完成后再滚动删除旧版本（第 4.4 节）。`--new-kek-file` 必须与 `security.kek_files` 中版本号最大的一项一致（否则拒绝）；在一个事务中（`database.url`）重新包裹 `kek_version` 不是该版本的全部 DEK。没有对应的运行时能力 |
 | `zeokeel user reset-password <用户名> [--password-file <文件>]` | 紧急重置管理员密码（需要 `zeokeel_admin`）：新密码来自 `--password-file` 或交互输入两次，按 `security.password_policy` 校验（服务账号与 `system` 拒绝）；同一事务中写入 argon2id 哈希、清除登录失败计数与锁定、删除该用户全部会话并吊销其刷新令牌，并重新开启账号密码登录（`auth.password_login`，第 9.1.3 节，ADR-423） |
@@ -224,7 +224,7 @@ search:
 | 实例时钟不超前：`platform.instance.last_seen`（实例以本机时间写入）晚于数据库当前时间 2 秒以上的实例列为时钟超前。时钟落后与心跳延迟无法区分，不单独检查，由 `last_seen` 过旧（15.8 "实例失联"）间接发现 | 警告 |
 | KEK 可用：配置中的 KEK（`kek_file` 或 `kek_files` 中对应 `kek_version` 的版本）能解密全部 DEK | 错误 |
 | 各应用快照可加载 | 错误（逐个应用列出） |
-| `platform.setting` 中存在合法的 `dsl.api_group`（第 5.2.4 节），且 `platform.data_key` 中存在 `dek_platform_hmac` 与 `dek_platform_secrets`（第 4.4 节） | 错误 |
+| `platform.setting` 中的 `dsl.api_group` 等于当前二进制的品牌 `apiGroup`（第 5.2.4 节），且 `platform.data_key` 中存在 `dek_platform_hmac` 与 `dek_platform_secrets`（第 4.4 节） | 错误 |
 | 未配置独立文件域名 `files.public_url`（附件使用同源 `/files/*`，第 13.1.5 节） | 提示 |
 | PG 19 升级提示：`pg_database.datlocprovider` 不是 libc（`c`）且平台库记录的上次 PG 大版本 < 19 时，提示重建 `search_doc`（第 2.1.1 节） | 警告 |
 | 分区维护：分区表未来 3 个月的分区存在（15.10） | 警告 |
@@ -233,7 +233,7 @@ search:
 | 平台审计哈希链（第 10.8.1 节，M5）：校验末尾 10000 条；未启用（迁移 0004 未执行）时提示，有未入链的记录时警告 | 错误 |
 | `--after-restore`：`active`、`disabled` 应用的 `files` 中 `ready` 状态的文件在当前 `files.backend` 存储中都存在（15.5） | 错误（逐个文件列出） |
 | `--after-restore`：`platform.user_runtime` 登记过的每个用户在 `runtime.users_dir` 下有工作区目录或磁盘镜像 `.disks/<user>.img`（检查项 `workspaces`，ADR-298）；`users_dir` 不存在为错误，个别用户缺失为警告并逐个列出（可能已按保留期回收）；运行时不可用时为提示 | 错误 / 警告 |
-| 用户隔离运行时前置（默认启用，等价于 `zeokeel runtime doctor`，第 16.7 节）：user namespace 可用、cgroup v2 已挂载且委派可写、`/etc/subuid` 与 `/etc/subgid` 含配置区间、rootfs.img 已只读 loop 挂载、`/var/lib/zeokeel/users` 可写 | 错误（列出缺项；失败时启动自检会自动降级沙箱） |
+| 用户隔离运行时前置（默认启用，等价于 `zeokeel runtime doctor`，第 16.7 节）：user namespace 可用、cgroup v2 已挂载且委派可写、`/etc/subuid` 与 `/etc/subgid` 含配置区间、sandbox.img 已只读 loop 挂载、`/var/lib/zeokeel/users` 可写 | 错误（列出缺项；失败时启动自检会自动降级沙箱） |
 
 ## 15.3 安装
 
@@ -244,18 +244,18 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 服务 | 镜像 | 说明 |
 |---|---|---|
 | `db` | `postgres:19.0`（Docker Hub 官方） | 只连 internal 网络，不发布宿主端口；initdb 内联在 compose configs 中，首次创建 `zeokeel_admin` 与 `zeokeel` 库 |
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.0`（GHCR 公开，linux/amd64） | 本体二进制、入口脚本、`/app/rootfs.img`、iproute2/nftables/e2fsprogs/curl/openssl；root+最小 caps、只读根、cgroup private；connect edge + internal；不发布宿主端口 |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.1`（GHCR 公开，linux/amd64） | 本体二进制、入口脚本、`/app/sandbox.img`、iproute2/nftables/e2fsprogs/curl/openssl；root+最小 caps、只读根、cgroup private；connect edge + internal；不发布宿主端口 |
 | `caddy` | `caddy:2.11.9-alpine`（Docker Hub 官方） | 唯一对外入口，发布 80/443；`caddy reverse-proxy --from <x-site-url> --to zeokeel:8080`；证书/状态在 `./data/caddy` |
 
 - 数据全在 compose 同目录 `./data/{pgdata,secrets,files,users,connectors,caddy}`；rootfs 不在宿主机（见 15.3.3）。
-- 不使用 `.env`、外部配置文件、额外编排文件、功能开关或独立初始化/升级服务；配置值直接在 compose 内（`x-site-url`、`API_GROUP`、数据库占位口令、`ADMIN_USERNAME`、`TZ` 等）。
+- 不使用 `.env`、外部配置文件、额外编排文件、功能开关或独立初始化/升级服务；配置值直接在 compose 内（`x-site-url`、数据库占位口令、`ADMIN_USERNAME`、`TZ` 等）。
 - Release 只发布 compose；镜像 tar、二进制包、旧编排产物等不再发布（ADR-454）；完全离线环境需自行同步三个镜像到内网 registry（或镜像加速）。多实例/多宿主共享工作区不属于本版单 compose 交付。
 - v1.0.0 只构建与发布 `linux/amd64`（ADR-453）。
 
 ### 15.3.2 首次安装步骤
 
 1. 从对应版本 Release 下载 `docker-compose.yaml`（唯一附件），放在一个本地 ext4/xfs 目录。
-2. 首次启动前按需编辑 compose 内固定值：`x-site-url`（默认 `http://localhost`；正式环境 `https://域名`，Caddy 自动 HTTPS）、`API_GROUP`（默认 `paas.example.com`，**首次初始化后不可改**）、`x-db-admin-password` / `POSTGRES_PASSWORD`（固定占位，仅 compose 内网可达，正式部署前建议修改）、`ADMIN_USERNAME`、可选 `ADMIN_PASSWORD`（不填则随机生成）、`TZ`。
+2. 首次启动前按需编辑 compose 内固定值：`x-site-url`（默认 `http://localhost`；正式环境 `https://域名`，Caddy 自动 HTTPS）、`x-db-admin-password` / `POSTGRES_PASSWORD`（固定占位，仅 compose 内网可达，正式部署前建议修改）、`ADMIN_USERNAME`、可选 `ADMIN_PASSWORD`（不填则随机生成）、`TZ`。
 3. 启动：
 
    ```bash
@@ -263,9 +263,9 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
    ```
 
 4. 启动入口自动完成（不需要人工执行 `init`/`upgrade`/`doctor`/`serve`）：
-   1. `cgroup-setup`：将 compose 挂到 `/host-cgroup` 的宿主 cgroup v2 根委派到 `/sys/fs/cgroup`，随后卸载 `/host-cgroup`（见 15.3.3）；
-   2. `rootfs-mount`：把镜像内 `/app/rootfs.img` 只读 loop 挂载到 `/run/zeokeel/rootfs/<sha256>`，并写入 `runtime.base_image`；
-   3. 生成/加载密钥与配置：`/var/lib/zeokeel/secrets`（KEK 0600、`db_admin_password`、随机/指定的初始管理员密码、`.initialized`），渲染 `/run/zeokeel/zeokeel.yaml`（数据库指向 `db`、`public_url`、`trusted_proxies`、`assistant.enabled=true`、`runtime.enabled=true`、`rootfs_dir=/run/zeokeel/rootfs`、`users_dir=/var/lib/zeokeel/users`、`cgroup_root=/sys/fs/cgroup/zeokeel`、egress auto）；
+   1. `cgroup-setup`：在容器自己的 cgroup namespace 内创建委派子树 `/sys/fs/cgroup/zeokeel`（见 15.3.3）；
+   2. `sandbox-mount`：把镜像内 `/app/sandbox.img` 只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，并写入 `runtime.base_image`；
+   3. 生成/加载密钥与配置：`/var/lib/zeokeel/secrets`（KEK 0600、`db_admin_password`、随机/指定的初始管理员密码、`.initialized`），渲染 `/run/zeokeel/zeokeel.yaml`（数据库指向 `db`、`public_url`、`trusted_proxies`、`assistant.enabled=true`、`runtime.enabled=true`、`rootfs_dir=/run/zeokeel/sandbox`、`users_dir=/var/lib/zeokeel/users`、`cgroup_root=/sys/fs/cgroup/zeokeel`、egress auto）；
    4. `runtime doctor` 自检：通过则日志记录；失败时打印详情并继续启动，沙箱自动降级；
    5. 首次（`.initialized` 不存在）执行 `zeokeel init`，随后写 `.initialized`，并打印"ZeoKeel 初始化完成"、访问地址、管理员账号与初始密码（同时落盘 `./data/secrets/platform_admin_password`）；
    6. 每次启动执行 `zeokeel upgrade`；
@@ -275,7 +275,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 
 `zeokeel init` 事务语义（自动执行，不需要人工操作；以 `zeokeel_admin` 连接，失败整体回滚）：
 
-1. 校验 `--api-group`（合法 DNS 名、小写、至少含一个 `.`、≤ 63 字符，第 5.2.4 节）；检查同集群单部署：存在 `zeokeel_migrator`、`zeokeel_runtime` 或任何 `zeokeel_platform_*` / `zeokeel_app_*` 角色时拒绝执行（ADR-013）。
+1. 检查同集群单部署：存在 `zeokeel_migrator`、`zeokeel_runtime` 或任何 `zeokeel_platform_*` / `zeokeel_app_*` 角色时拒绝执行（ADR-013）。
 2. `REVOKE ALL ON SCHEMA public FROM PUBLIC`。
 3. 创建 `zeokeel_migrator`（LOGIN、CREATEROLE、BYPASSRLS）并 `GRANT CREATE ON DATABASE zeokeel TO zeokeel_migrator`、`GRANT pg_read_all_stats TO zeokeel_migrator`、`GRANT zeokeel_migrator TO zeokeel_admin WITH INHERIT FALSE, SET TRUE`（`upgrade` 经由它到达应用角色，15.4）；创建 `zeokeel_runtime`（LOGIN，无其他属性）。密码随机生成，以 SCRAM 方式设置。
 4. 创建平台功能角色 `zeokeel_platform_owner`、`zeokeel_platform_rw`（NOLOGIN）；`GRANT zeokeel_platform_owner TO zeokeel_admin, zeokeel_migrator WITH INHERIT FALSE, SET TRUE`；`GRANT zeokeel_platform_rw TO zeokeel_runtime WITH INHERIT FALSE, SET TRUE`（第 4.2 节）。
@@ -293,11 +293,11 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 前置 | 要求 |
 |---|---|
 | 宿主操作系统 | Linux amd64。**不支持** Windows 容器、macOS Docker Desktop、无 `SYS_ADMIN` 的强化容器；此时助理退回「只对话 + 调能力」模式，不报错退出 |
-| 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.0`（root、iproute2/nftables/e2fsprogs、`/app/rootfs.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: host`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排。`cgroup: host` 是必要的：私有 cgroup namespace 下子进程迁移写委派子树 `cgroup.procs` 会 ENOENT（启动代码 bind 后卸载 `/host-cgroup`，容器只看到委派子树） |
-| cgroup 初始化 | 启动代码（不是独立服务）挂载 `/host-cgroup`（compose 将宿主 `/sys/fs/cgroup` 挂到此处），创建 `/host-cgroup/zeokeel`、启用 `cpu`/`memory`/`pids`，bind 到 `/sys/fs/cgroup` 后 `umount /host-cgroup` 隐藏宿主根；容器内只看到委派子树。每次启动幂等；宿主重启后自动重建；没有独立的初始化服务 |
+| 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.1`（root、iproute2/nftables/e2fsprogs、`/app/sandbox.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排 |
+| cgroup 初始化 | compose 使用 `cgroup: private`，不挂载宿主 `/sys/fs/cgroup`（ADR-457）。启动代码把容器自己的 `/sys/fs/cgroup` 重新挂成可写 cgroup2，把容器内现有进程迁入叶子 `/sys/fs/cgroup/init`，在根启用 `cpu`/`memory`/`pids`，再创建 `/sys/fs/cgroup/zeokeel` 委派子树；沙箱 cgroup 嵌套在容器 cgroup 下，受容器资源限制约束，容器内看不到宿主 cgroup 树。cgroup v2 不允许有进程的节点给子节点启用控制器，所以必须先迁入 `init`。每次启动幂等；没有独立的初始化服务 |
 | 内核能力 | user namespace（`/proc/sys/user/max_user_namespaces` > 0）、cgroup v2 已挂载且可委派、`/etc/subuid` 与 `/etc/subgid` 覆盖配置的 `runtime.uid_range`（镜像内置 `root:100000:65536`，默认 `100000–165535`）；当前实现通过 userns 单映射 `0→host_uid` + workspace 递归 `Lchown` 切换属主（同用户并发会话需串行化） |
 | 卷与数据盘 | `./data/users` 挂为 `/var/lib/zeokeel/users`（根文件系统仍 `read_only: true`），属于用户数据并纳入备份；`./data` 必须在本地 ext4/xfs，不能是 NFS/tmpfs；rootfs **不**落宿主机、不在宿主机保留 rootfs 目录；数据盘容量按 500 用户 × 2GB × 2 冗余估算约 2TB，workspace 不随重置清空 |
-| rootfs 镜像 | 镜像内置 `/app/rootfs.img`（ext4；Node 26.15、Python 3/pip/uv、pnpm/yarn、pandoc、办公软件、`zeokeel-call`，来源见 `deploy/rootfs/sources.lock` 与 `pip-requirements.txt`）；由 `deploy/rootfs/build-rootfs.sh --format img` 构建；启动代码只读 loop 挂载到容器内 `/run/zeokeel/rootfs/<sha256>` 作为 overlay lowerdir。**不落宿主机、不解压碎文件、没有手工导入/列出 rootfs 的步骤**；改动 rootfs 需要重建并发布本体镜像。宿主缺少 loop 模块/容器无 loop 设备权限时 rootfs 无法挂载：容器仍可创建，启动代码告警、沙箱自动降级；需宿主加载 loop 模块（`modprobe loop`）后重启容器 |
+| rootfs 镜像 | 镜像内置 `/app/sandbox.img`（ext4；Node 26.15、Python 3/pip/uv、pnpm/yarn、pandoc、OfficeCLI、LibreOffice headless、tesseract OCR 与办公软件、OfficeCLI 官方技能、`zeokeel-call`，来源见 `deploy/rootfs/sources.lock` 与 `pip-requirements.txt`）；由 `deploy/rootfs/build-rootfs.sh --format img` 构建；启动代码只读 loop 挂载到容器内 `/run/zeokeel/sandbox/<sha256>` 作为 overlay lowerdir。**不落宿主机、不解压碎文件、没有手工导入/列出 rootfs 的步骤**；改动 rootfs 需要重建并发布本体镜像。宿主缺少 loop 模块/容器无 loop 设备权限时 rootfs 无法挂载：容器仍可创建，启动代码告警、沙箱自动降级；需宿主加载 loop 模块（`modprobe loop`）后重启容器 |
 | 磁盘硬限制 | 镜像带 e2fsprogs（`mkfs.ext4`/`resize2fs`/`e2fsck`）；compose 放行 `b 7:*`、`c 10:237`，启动代码在 `/dev/loop-control` 缺失时自行 `mknod`（compose 不映射设备节点）。`runtime.disk.mode: auto`：loop 可用时每用户稀疏 ext4 镜像（`users/.disks/<用户>.img`，硬限制，`df` 显示配额）；不可用时退回 `measure` 软限制并告警；`./data` 不能在多宿主间共享 |
 | 出网 | `runtime.egress.network: auto`：容器有 `NET_ADMIN` 与 `ip`/`nft`，每会话 veth + nftables 透明代理；失败自动回退环回代理并写 `Warnings`，不声称强制出网。只有 `NetworkProbe` 通过、doctor `egress-network=ok` 且执行结果无回退告警时，才可声称该次执行强制经代理 |
 | 自检 | 启动入口在每次启动时执行 `zeokeel runtime doctor`；失败时打印详情并继续，沙箱自动降级、其余功能继续，`/admin/runtime` 显示失败原因。`doctor` 复用 `sandbox.Probe`（会短暂创建/清理临时目录、staging 挂载与 cgroup 探测目录，不是严格只读）；`egress-network` 实际校验，缺 `CAP_NET_ADMIN`/`ip`/`nft` → ERROR；`disk` 报告 `image`/`measure` 模式与原因 |
@@ -311,11 +311,11 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 
 | 项 | 说明 |
 |---|---|
-| 镜像 | 唯一 `ghcr.io/zeokeel/zeokeel:v1.0.0`（含本体、入口、rootfs.img、ip/nft/e2fsprogs）；`postgres:19.0` 与 `caddy:2.11.9-alpine` 为官方镜像；Release 只附 compose，不附镜像 tar |
-| 编排 | 唯一 `deploy/compose/docker-compose.yaml`：`db`、`zeokeel`、`caddy` 三服务；`zeokeel` 只读根、root + 上述 caps、`cgroup: host`、`/host-cgroup` 与 `./data/*` 卷；`caddy` 是唯一发布端口；无 `.env`、无 overlay、无额外配置文件 |
-| doctor 项 | `image`（非 root 报错）、`apparmor`（AppArmor 拦截挂载）、`users-traverse`（users 父目录可穿越）、`rootfs`/`base-image`/`base-image-tools`（rootfs.img 已挂载且含 bash/python3/node/zeokeel-call）、`cgroup`（委派可写）、`disk`、`egress*` 等 |
+| 镜像 | 唯一 `ghcr.io/zeokeel/zeokeel:v1.0.1`（含本体、入口、sandbox.img、ip/nft/e2fsprogs）；`postgres:19.0` 与 `caddy:2.11.9-alpine` 为官方镜像；Release 只附 compose，不附镜像 tar |
+| 编排 | 唯一 `deploy/compose/docker-compose.yaml`：`db`、`zeokeel`、`caddy` 三服务；`zeokeel` 只读根、root + 上述 caps、`cgroup: private`、`./data/*` 卷；`caddy` 是唯一发布端口；无 `.env`、无 overlay、无额外配置文件 |
+| doctor 项 | `image`（非 root 报错）、`apparmor`（AppArmor 拦截挂载）、`users-traverse`（users 父目录可穿越）、`rootfs`/`base-image`/`base-image-tools`（sandbox.img 已挂载且含 bash/python3/node/zeokeel-call）、`cgroup`（委派可写）、`disk`、`egress*` 等 |
 | 定时维护 | `zeokeel serve` 启动时与每 5 分钟：到期运行时回收、`RuntimeGC`（含出网记录保留期）、清理崩溃遗留执行目录/暂存挂载/空 cgroup（> 1 小时）、刷新磁盘占用；结果写日志，无需外部 cron |
-| 磁盘上限 | `runtime.limits.disk_mb` 由平台强制（硬限制用每人 ext4 镜像；软限制用测量 + 拒绝）；员工在助理界面查看用量（`platform.runtime.mine`），管理员在 `/admin/runtime` 查看每个运行时的已用/上限 |
+| 资源限额 | CPU、内存、工作区空间由管理员在 `/admin/runtime` 设置全局默认，并可为单个员工单独设置；会话临时空间只有全局值（第 20.2.7 节，ADR-462）。磁盘由平台强制（硬限制用每人工作区镜像 + 每会话临时镜像；软限制用测量 + 拒绝）；员工在助理界面查看用量（`platform.runtime.mine`），管理员在 `/admin/runtime` 查看每个运行时的已用/上限 |
 | 出网拦截 | 沙箱不能访问宿主环回、宿主网卡地址、云元数据、其它沙箱网关、平台数据库与监听地址（20.2.6.x）；其余内网照常可达 |
 | 上线验收 | 正式对试点员工开放前由**非作者验收人**按 `docs/user/sandbox-acceptance.md` 在目标 compose 环境执行：宿主/容器隔离检查、`runtime doctor`（能力探测）+ `runtime selftest`（真实执行 `python3 --version && node --version`，输出 Python 3 / v26）、助理对话中的办公软件/`zeokeel-call`/工作区验证、逃逸负向抽查、重启/升级/备份演练并签字。`runtime doctor` 通过不能单独判定沙箱可用；旧验收脚本与其他编排路径已删除 |
 | CI | CI 的沙箱 job 在具备 Linux root/userns/cgroup v2/loop 的 runner 上运行真实沙箱集成与 `runtime doctor`；真实 rootfs 由 `build-rootfs.sh --format img` 构建（夜间/手动/发布）；CI 不能替代上一行的部署验收 |
@@ -325,7 +325,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 ## 15.4 升级
 
 - 平台版本号：语义化版本。同一大版本内保证 DSL 兼容、平台库可在线升级。
-- 单 compose 升级：先按 15.5 停服备份 `./data`，再 `docker compose pull && docker compose up -d`；入口脚本每次启动自动执行 `zeokeel upgrade`（失败时不进入 `serve`），并只读挂载新镜像内的 `rootfs.img`（新的 `<sha256>`）；不需要手工升级数据库或导入 rootfs。`zeokeel upgrade --dry-run` 仍可用于本地诊断。
+- 单 compose 升级：先按 15.5 停服备份 `./data`，再 `docker compose pull && docker compose up -d`；入口脚本每次启动自动执行 `zeokeel upgrade`（失败时不进入 `serve`），并只读挂载新镜像内的 `sandbox.img`（新的 `<sha256>`）；不需要手工升级数据库或导入 rootfs。`zeokeel upgrade --dry-run` 仍可用于本地诊断。
 - 旧部署方式不再属于本版交付；使用企业外部 PostgreSQL/多实例滚动升级时，数据库迁移规则仍按本节执行。
 - 前端随二进制发布：浏览器中打开着的旧页面由 Service Worker 发现新版本并提示 "有新版本 · 刷新"（第 12.14 节，ADR-433）；Service Worker 不缓存任何内容，升级后无需清理浏览器缓存。反向代理不要缓存 `sw.js`、`*.webmanifest` 与 `index.html`（平台返回 `Cache-Control: no-cache`，代理应遵从）；`/assets/*` 带内容哈希，可长期缓存。可安装应用要求 HTTPS（`server.public_url` 为 https，或本机 `localhost`）。
 - 平台库迁移规则：

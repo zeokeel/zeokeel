@@ -175,7 +175,7 @@ func TestTasks_Get(t *testing.T) {
 	if res["taskId"] != "job-2" || res["status"] != "working" || res["statusMessage"] != "导出中（3/10）" {
 		t.Fatalf("task = %v", res)
 	}
-	p, _ := json.Marshal(res["_meta"].(map[string]any)["com.example.paas/progress"])
+	p, _ := json.Marshal(res["_meta"].(map[string]any)["com.zeokeel/progress"])
 	if string(p) != `{"done":3,"message":"导出中","total":10}` {
 		t.Fatalf("progress meta = %s", p)
 	}

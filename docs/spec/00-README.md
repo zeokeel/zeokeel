@@ -58,7 +58,7 @@
 | 平台 | ZeoKeel 本身：一个 Go 进程 + PostgreSQL |
 | 部署 | 一套 ZeoKeel 安装：一个平台库加上连接它的全部实例。**同一 PG 集群只允许一套部署**（第 4.2 节） |
 | 部署 ID | `zeokeel init` 生成的 26 位 ULID，存在 `platform.setting` 的键 `deployment_id` 中，此后不变。用作 CloudEvents `source`（`zeokeel://<部署 ID>/<app>`，第 5.7.2 节）等需要区分部署的场合 |
-| API 组名 | DSL 的 API 组名，由 `zeokeel init --api-group <域名>` 在部署时确定（应当是企业实际控制的域名），存在 `platform.setting` 的键 `dsl.api_group` 中，初始化后不可修改。DSL `apiVersion`、平台注解前缀、CloudEvents `type` 前缀、能力结果 `_meta` 键前缀都由它派生；二进制名、PG 角色、`x-zeokeel-*` 关键字等产品名标识不随它变化（第 5.2.4 节）。示例：`paas.example.com` |
+| API 组名 | DSL 的 API 组名，固定为品牌 `apiGroup`（官方 `zeokeel.com`，`brands/<brand>/brand.json`），不由部署方选择；`zeokeel init` 写入 `platform.setting` 的只读键 `dsl.api_group`。DSL `apiVersion`、平台注解前缀、CloudEvents `type` 前缀、能力结果 `_meta` 键前缀都由它派生；二进制名、PG 角色、`x-zeokeel-*` 关键字等由品牌 `id` 派生（第 5.2.4 节，ADR-456） |
 | 实例 | 一个运行中的 ZeoKeel 进程，登记在 `platform.instance` 中。生产环境可以有多个实例 |
 | 应用（App） | 平台上的一个业务系统，例如 CRM。由一份 DSL 定义，拥有自己的一组 schema |
 | 应用 key | 应用的稳定标识，`^[a-z][a-z0-9]{1,23}$`，创建后不可修改，不得使用保留名（见下文 "保留名"），例如 `crm` |
@@ -71,7 +71,7 @@
 | api_name | DSL 元素的程序名，可以修改，修改时物理名随之改名 |
 | 能力（Capability） | 平台的一个功能单元，由 registry 统一鉴权、确认、审计。默认同时以 MCP 工具和 HTTP 接口暴露（例外见第 10.12 节） |
 | 快照（Snapshot） | 某一时刻编译完成的 DSL + 物理结构 + 能力注册表，不可变 |
-| 快照号 | 每个应用单调递增的整数。每次构建新快照 +1，包括 DSL 发布和**回填状态变化**（某个字段开始或完成回填）。保存在 `app_<key>_sys.current_state.snapshot_no`；`platform.instance.loaded`、`pending_confirmation.snapshot_no`、能力结果 `_meta` 中的 `<反转组名>/snapshot` 都指快照号 |
+| 快照号 | 每个应用单调递增的整数。每次构建新快照 +1，包括 DSL 发布和**回填状态变化**（某个字段开始或完成回填）。保存在 `app_<key>_sys.current_state.snapshot_no`；`platform.instance.loaded`、`pending_confirmation.snapshot_no`、能力结果 `_meta` 中的 `com.zeokeel/snapshot` 都指快照号 |
 | DSL 版本号 | 每个应用单调递增的整数，每次**发布** DSL +1，对应 `app_<key>_sys.dsl_version` 中的一行。一个 DSL 版本可以对应多个快照号（发布后的回填会产生新快照），因此**快照号 ≠ DSL 版本号**，禁止混用 |
 | Principal | 一次调用的身份：用户、客户端、scope、角色、通道 |
 | 迁移（Migration） | 把应用从一个 DSL 版本变更到另一个版本的过程。迁移 ID 为 `mig_` + ULID |
@@ -101,8 +101,8 @@
 | `<sk>` | 环境的存储键：正式版为 `<key>`，测试版为 `<key>_test`（第 6.20 节） | 需要同时适用于两个环境的 schema 与角色名，例如 `app_<sk>_sys`、`zeokeel_app_<sk>_rw` |
 | `<app>` | 应用 key（与 `<key>` 取值相同） | 能力 ID、MCP 工具与端点、CloudEvents `source`，例如 `<app>.<obj>.query`、`/mcp/apps/{app}` |
 | `<obj>`、`<对象>` | 对象的 api_name | 能力 ID、文件路径 |
-| `<api-group>` | 本部署的 API 组名（第 5.2.4 节）；示例使用 `paas.example.com` | DSL `apiVersion`、注解前缀，例如 `<api-group>/v1`、`<api-group>/run-as` |
-| `<反转组名>` | API 组名按 `.` 分段逆序拼接；示例使用 `com.example.paas` | CloudEvents `type`、`_meta` 键，例如 `<反转组名>.record.created`、`<反转组名>/snapshot` |
+| `zeokeel.com` | 固定的 API 组名（第 5.2.4 节） | DSL `apiVersion`、注解前缀，例如 `zeokeel.com/v1`、`zeokeel.com/run-as` |
+| `com.zeokeel` | API 组名按 `.` 分段逆序拼接 | CloudEvents `type`、`_meta` 键，例如 `com.zeokeel.record.created`、`com.zeokeel/snapshot` |
 | `<对象短码>`、`<字段短码>`、`<迁移短码>` | 对应 ID 的短码 | 派生物理名 |
 
 各章不得再使用 `<k>` 等其他写法表示应用 key。

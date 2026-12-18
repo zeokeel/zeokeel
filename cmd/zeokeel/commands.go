@@ -18,21 +18,14 @@ import (
 func newDSLCmd(d *deps, g *globalFlags) *cobra.Command {
 	c := &cobra.Command{Use: "dsl", Short: "DSL 工具（离线校验与转换，经开放 API 推送）", Args: noArgs}
 
-	var apiGroup string
 	validate := &cobra.Command{
-		Use:   "validate <目录> [--api-group <域名>]",
-		Short: "离线校验 DSL（第 5.2.4 节）",
+		Use:   "validate <目录>",
+		Short: "离线校验 DSL（接受任意组名，第 5.2.4 节）",
 		Args:  exactArgs("<目录>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if apiGroup != "" {
-				if err := validateAPIGroup(apiGroup); err != nil {
-					return err
-				}
-			}
-			return runDSLValidate(cmd.OutOrStdout(), args[0], apiGroup) // dslfiles.go
+			return runDSLValidate(cmd.OutOrStdout(), args[0], "") // dslfiles.go
 		},
 	}
-	validate.Flags().StringVar(&apiGroup, "api-group", "", "只接受该 API 组名（默认接受任意组名）")
 
 	var to string
 	convert := &cobra.Command{

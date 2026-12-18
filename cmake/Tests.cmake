@@ -2,6 +2,10 @@
 # ZEOKEEL_GO_TEST_PLAN=OFF 时不在配置阶段运行 go list ./...（不需要跑 Go 测试的 CI job 使用，避免配置阶段下载模块）。
 option(ZEOKEEL_GO_TEST_PLAN "配置阶段生成 Go 测试分片计划（会运行 go list ./...）" ON)
 option(ZEOKEEL_GO_TEST_EXCLUDE_E2E "Go 测试分片排除 ./test/e2e（由独立 test-e2e 分片任务运行）" OFF)
+# 大包按顶层用例拆成多份（test/gosplit/gosplit.sh），每份作为独立单元参与分片并排在最前，避免单包成为长尾。
+# 格式：<包路径后缀>=<份数>；份数按本地完整测试耗时定（2026-12-18：platform 366s、cmd/zeokeel 266s、adapt 210s、schema/exec 175s）。
+set(ZEOKEEL_TEST_SPLIT "internal/platform=6;cmd/zeokeel=4;cmd/zeokeel/internal/adapt=3;internal/schema/exec=2"
+  CACHE STRING "按用例拆分的大测试包：<包路径后缀>=<份数>，分号分隔")
 
 set(_go_test_flags -tags ne -count=1 -timeout 60m -p 1)
 if(ZEOKEEL_TEST_RACE)
@@ -22,6 +26,8 @@ if(ZEOKEEL_GO_TEST_PLAN)
 
   string(REPLACE "\n" ";" _go_pkg_lines "${_go_pkg_out}")
   set(_weighted)
+  set(_split_units)
+  set(_split_pkgs)
   foreach(_line IN LISTS _go_pkg_lines)
     string(STRIP "${_line}" _line)
     if(_line STREQUAL "")
@@ -42,6 +48,32 @@ if(ZEOKEEL_GO_TEST_PLAN)
     if(_w EQUAL 0)
       continue()
     endif()
+    set(_split_n 0)
+    foreach(_spec IN LISTS ZEOKEEL_TEST_SPLIT)
+      if(_spec MATCHES "^(.+)=([0-9]+)$")
+        set(_suffix "${CMAKE_MATCH_1}")
+        set(_parts_n "${CMAKE_MATCH_2}")
+        string(LENGTH "${_pkg}" _pl)
+        string(LENGTH "/${_suffix}" _sl)
+        if(_pl GREATER_EQUAL _sl)
+          math(EXPR _off "${_pl}-${_sl}")
+          string(SUBSTRING "${_pkg}" ${_off} -1 _tail)
+          if(_tail STREQUAL "/${_suffix}")
+            set(_split_n ${_parts_n})
+          endif()
+        endif()
+      elseif(NOT _spec STREQUAL "")
+        message(FATAL_ERROR "ZEOKEEL_TEST_SPLIT 项格式应为 <包路径后缀>=<份数>：${_spec}")
+      endif()
+    endforeach()
+    if(_split_n GREATER 1)
+      math(EXPR _last_part "${_split_n}-1")
+      foreach(_k RANGE ${_last_part})
+        list(APPEND _split_units "${_pkg}|${_split_n}|${_k}")
+      endforeach()
+      list(APPEND _split_pkgs "${_pkg}") # test-fast 仍按整包运行
+      continue()
+    endif()
     set(_pad "0000${_w}")
     string(LENGTH "${_pad}" _len)
     math(EXPR _start "${_len}-4")
@@ -57,7 +89,22 @@ if(ZEOKEEL_GO_TEST_PLAN)
   foreach(_i RANGE ${_last_shard})
     set(_shard_${_i})
   endforeach()
+  foreach(_i RANGE ${_last_shard})
+    set(_shard_cmds_${_i})
+  endforeach()
+  # 先轮转拆分单元（最重），再接着轮转普通包。
   set(_idx 0)
+  foreach(_unit IN LISTS _split_units)
+    string(REPLACE "|" ";" _u "${_unit}")
+    list(GET _u 0 _upkg)
+    list(GET _u 1 _un)
+    list(GET _u 2 _uk)
+    math(EXPR _slot "${_idx} % ${ZEOKEEL_TEST_SHARDS}")
+    list(APPEND _shard_cmds_${_slot}
+      COMMAND "${CMAKE_COMMAND}" -E env "GO=${GO_EXECUTABLE}"
+        sh test/gosplit/gosplit.sh "${_upkg}" ${_un} ${_uk} ${_go_test_flags})
+    math(EXPR _idx "${_idx}+1")
+  endforeach()
   foreach(_entry IN LISTS _weighted)
     string(REGEX REPLACE "^[0-9]+ " "" _pkg "${_entry}")
     math(EXPR _slot "${_idx} % ${ZEOKEEL_TEST_SHARDS}")
@@ -66,9 +113,13 @@ if(ZEOKEEL_GO_TEST_PLAN)
   endforeach()
 
   foreach(_i RANGE ${_last_shard})
+    set(_cmds ${_shard_cmds_${_i}})
     if(_shard_${_i})
+      list(APPEND _cmds COMMAND "${GO_EXECUTABLE}" test ${_go_test_flags} ${_shard_${_i}})
+    endif()
+    if(_cmds)
       add_custom_target(test-go-shard-${_i}
-        COMMAND "${GO_EXECUTABLE}" test ${_go_test_flags} ${_shard_${_i}}
+        ${_cmds}
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         USES_TERMINAL
         VERBATIM)
@@ -91,7 +142,7 @@ if(ZEOKEEL_GO_TEST_PLAN)
     endforeach()
   endif()
 
-  set(_fast_pkgs)
+  set(_fast_pkgs ${_split_pkgs})
   foreach(_entry IN LISTS _weighted)
     string(REGEX REPLACE "^[0-9]+ " "" _pkg "${_entry}")
     if(NOT _pkg MATCHES "/test/e2e$")
@@ -153,6 +204,14 @@ add_custom_target(test-assistant-eval
 add_custom_target(test-sandbox-root
   COMMAND "${CMAKE_COMMAND}" -E env "GO=${GO_EXECUTABLE}"
     bash test/sandbox-root.sh
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  USES_TERMINAL
+  VERBATIM)
+
+# 容器内真实沙箱集成（ADR-461）：安全选项取自 deploy/compose/docker-compose.yaml；需要 docker 与本地镜像（IMAGE，默认 zeokeel:dev）。
+add_custom_target(test-sandbox-container
+  COMMAND "${CMAKE_COMMAND}" -E env "GO=${GO_EXECUTABLE}"
+    bash test/sandbox-container.sh
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   USES_TERMINAL
   VERBATIM)

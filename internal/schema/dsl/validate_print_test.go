@@ -8,7 +8,7 @@ import (
 
 // m4Print 是打印模板的合法示例（ADR-087）：商机带组成明细 lines。
 const m4Print = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: opp_print, title: 商机单}
 spec:
@@ -28,7 +28,7 @@ spec:
     {{range $i, $l := .lines.lines}}<tr><td>{{seq $i}}</td><td>{{$l.product}}</td></tr>{{end}}
     {{if gt (len .lines.lines) 0}}{{pagebreak}}{{end}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: opp_label, title: 标签}
 spec:

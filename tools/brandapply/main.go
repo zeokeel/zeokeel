@@ -33,8 +33,9 @@ import (
 )
 
 type identity struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	APIGroup string `json:"apiGroup,omitempty"` // DSL API 组名（ADR-456）；旧的 applied.json 可能没有
 }
 
 type options struct {
@@ -105,8 +106,8 @@ func run(o options) error {
 	if !nameRe.MatchString(target.Name) {
 		return fmt.Errorf("brand.name/id：name %q 必须为字母数字（Pascal 风格，用于 HTTP 头前缀）", target.Name)
 	}
-	if target.ID == applied.ID && target.Name == applied.Name {
-		fmt.Printf("品牌标识未变化（id=%s name=%s）；无需重写。\n", target.ID, target.Name)
+	if target.ID == applied.ID && target.Name == applied.Name && target.APIGroup == applied.APIGroup {
+		fmt.Printf("品牌标识未变化（id=%s name=%s apiGroup=%s）；无需重写。\n", target.ID, target.Name, target.APIGroup)
 		return nil
 	}
 	rep := newReplacer(applied, target)
@@ -171,7 +172,7 @@ func run(o options) error {
 		}
 	}
 	// 5) applied.json 记录新身份（含 shortName 供后续参考）。
-	appliedOut := map[string]string{"id": target.ID, "name": target.Name, "shortName": target.Name}
+	appliedOut := map[string]string{"id": target.ID, "name": target.Name, "shortName": target.Name, "apiGroup": target.APIGroup}
 	for _, k := range []string{"shortName", "tagline", "subTagline"} {
 		var m map[string]any
 		if readJSON(filepath.Join(brandDir, "brand.json"), &m) == nil {
@@ -219,12 +220,18 @@ func readJSON(path string, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-// newReplacer 生成同时替换的规则：展示名、全大写 id、小写 id（按旧 token 长度降序，避免短 token 抢先）。
+// newReplacer 生成同时替换的规则：API 组名（含反转形式）、展示名、全大写 id、小写 id
+// （按旧 token 长度降序，避免短 token 抢先；组名含 id，必须先于 id 替换）。
 func newReplacer(old, next identity) *strings.Replacer {
 	pairs := []struct{ old, new string }{
 		{old.Name, next.Name},
 		{strings.ToUpper(old.ID), strings.ToUpper(next.ID)},
 		{old.ID, next.ID},
+	}
+	if old.APIGroup != "" && next.APIGroup != "" {
+		pairs = append(pairs,
+			struct{ old, new string }{old.APIGroup, next.APIGroup},
+			struct{ old, new string }{reverseDNS(old.APIGroup), reverseDNS(next.APIGroup)})
 	}
 	sort.SliceStable(pairs, func(i, j int) bool { return len(pairs[i].old) > len(pairs[j].old) })
 	var args []string
@@ -428,4 +435,12 @@ func runCmd(dir, name string, args ...string) error {
 		return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return nil
+}
+
+func reverseDNS(g string) string {
+	parts := strings.Split(g, ".")
+	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+		parts[i], parts[j] = parts[j], parts[i]
+	}
+	return strings.Join(parts, ".")
 }

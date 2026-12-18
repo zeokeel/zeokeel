@@ -8,8 +8,8 @@ import (
 )
 
 func TestParseAPIVersion(t *testing.T) {
-	g, v, ok := ParseAPIVersion("paas.example.com/v1")
-	if !ok || g != "paas.example.com" || v != "v1" {
+	g, v, ok := ParseAPIVersion("zeokeel.com/v1")
+	if !ok || g != "zeokeel.com" || v != "v1" {
 		t.Fatal(g, v, ok)
 	}
 	for _, s := range []string{"v1", "/v1", "a.b/", "a.b/v1/x"} {
@@ -62,21 +62,21 @@ spec:
 `
 
 func TestRewriteAPIGroup(t *testing.T) {
-	out, ds := RewriteAPIGroup([]byte(foreignGroupSrc), "paas.example.com")
+	out, ds := RewriteAPIGroup([]byte(foreignGroupSrc), "zeokeel.com")
 	if len(ds) != 0 {
 		t.Fatal(ds)
 	}
 	s := string(out)
 	for _, want := range []string{
-		"apiVersion: paas.example.com/v1\n",
-		"paas.example.com/external: \"true\"",
-		"\"paas.example.com/other\": x",
+		"apiVersion: zeokeel.com/v1\n",
+		"zeokeel.com/external: \"true\"",
+		"\"zeokeel.com/other\": x",
 		"keep.me/x: y",
-		"events: [com.example.paas.record.created, \"com.example.paas.record.updated\"]",
-		"apiVersion: \"paas.example.com/v1alpha1\"   # 带注释",
-		"annotations: {paas.example.com/run-as: initiator}",
-		"type: com.example.paas.record.transitioned",
-		"with: {type: 'com.example.paas.approval.completed'}",
+		"events: [com.zeokeel.record.created, \"com.zeokeel.record.updated\"]",
+		"apiVersion: \"zeokeel.com/v1alpha1\"   # 带注释",
+		"annotations: {zeokeel.com/run-as: initiator}",
+		"type: com.zeokeel.record.transitioned",
+		"with: {type: 'com.zeokeel.approval.completed'}",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("缺少 %q\n%s", want, s)
@@ -86,7 +86,7 @@ func TestRewriteAPIGroup(t *testing.T) {
 		t.Errorf("仍有旧组名:\n%s", s)
 	}
 	// 已是本部署组名时不变
-	out2, _ := RewriteAPIGroup(out, "paas.example.com")
+	out2, _ := RewriteAPIGroup(out, "zeokeel.com")
 	if string(out2) != s {
 		t.Fatal("幂等")
 	}
@@ -96,13 +96,13 @@ func TestRewriteAPIGroupInvalid(t *testing.T) {
 	if _, ds := RewriteAPIGroup([]byte(foreignGroupSrc), "bad"); !ds.HasErrors() {
 		t.Fatal("非法目标组名")
 	}
-	_, ds := RewriteAPIGroup([]byte("apiVersion: v1\nkind: Role\n"), "paas.example.com")
+	_, ds := RewriteAPIGroup([]byte("apiVersion: v1\nkind: Role\n"), "zeokeel.com")
 	if !ds.HasErrors() || ds[0].Code != CodeAPIVersion {
 		t.Fatalf("%v", ds)
 	}
 }
 
-const idSrc = `apiVersion: paas.example.com/v1
+const idSrc = `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: opportunity
@@ -137,7 +137,7 @@ spec:
     - fields: [name]
     - {fields: [stage], unique: true}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: sales, title: 销售}
 spec: {}
@@ -209,7 +209,7 @@ func TestAssignIDs(t *testing.T) {
 // AssignIDsWith：ID 由调用方给出（zeokeel dsl apply --write-ids 把服务端分配的 ID 写回文件），保留注释与键顺序；pick 返回空串时跳过。
 func TestAssignIDsWith(t *testing.T) {
 	src := `# 客户对象
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer  # 名称

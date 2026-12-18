@@ -12,7 +12,7 @@ expect:
     equals: 2
 reference:
   resources: |
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Object
     metadata:
       name: customer

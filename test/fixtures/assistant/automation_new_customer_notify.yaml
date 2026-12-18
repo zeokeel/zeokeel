@@ -12,7 +12,7 @@ expect:
     equals: crm/customer
 reference:
   resources: |
-    apiVersion: paas.example.com/v1
+    apiVersion: zeokeel.com/v1
     kind: Workflow
     metadata:
       name: notify_new_customer
@@ -29,7 +29,7 @@ reference:
         'on':
           one:
             with:
-              type: com.example.paas.record.created
+              type: com.zeokeel.record.created
               subject: crm/customer
       do:
       - notify:

@@ -90,7 +90,7 @@ func (m *Manager) Probe(ctx context.Context) ProbeReport {
 
 	// 4) rootfs 目录
 	if fi, err := os.Stat(m.cfg.RootfsDir); err != nil {
-		add("rootfs", true, false, fmt.Sprintf("rootfs 目录 %q 不可用: %v（检查 rootfs.img 只读 loop 挂载日志与宿主 /dev/loop-control）", m.cfg.RootfsDir, err))
+		add("rootfs", true, false, fmt.Sprintf("rootfs 目录 %q 不可用: %v（检查 sandbox.img 只读 loop 挂载日志与宿主 /dev/loop-control）", m.cfg.RootfsDir, err))
 	} else if !fi.IsDir() {
 		add("rootfs", true, false, fmt.Sprintf("rootfs 路径 %q 不是目录", m.cfg.RootfsDir))
 	} else {

@@ -163,7 +163,7 @@ func (s *Service) runtimeSpecs() []contract.CapabilitySpec {
 		"员工查看本人的运行环境（助理执行命令的隔离沙箱）：是否可用、工作区磁盘用量（usedMB / limitMB / full）与当前活跃的会话运行时。"+
 			"工作区已满时助理无法再执行命令，需要清理文件。运行时未启用时返回 enabled=false 与原因（不报错）。任何已登录用户只能看到自己的。",
 		``, runtimeMineOut(), s.runtimeMine,
-		ex("查看我的运行环境", `{}`, `{"enabled":true,"workspace":{"usedMB":120,"limitMB":2048,"full":false},"runtimes":[{"id":"`+exRuntimeRunning+`","sessionId":"`+exRuntimeSession+`","state":"running","lastActiveAt":"2026-12-14T09:05:00Z","expiresAt":"2026-12-14T17:00:00Z","usedMB":120,"limitMB":2048}]}`))
+		ex("查看我的运行环境", `{}`, `{"enabled":true,"workspace":{"usedMB":120,"limitMB":2048,"full":false},"limits":{"cpuMillis":1000,"memoryMB":1024,"workspaceMB":2048},"runtimes":[{"id":"`+exRuntimeRunning+`","sessionId":"`+exRuntimeSession+`","state":"running","lastActiveAt":"2026-12-14T09:05:00Z","expiresAt":"2026-12-14T17:00:00Z","usedMB":120,"limitMB":2048}]}`))
 
 	return []contract.CapabilitySpec{runtimeList, runtimeGet, runtimeStop, runtimeReset, runtimeGC, runtimeEgress, runtimeMine}
 }

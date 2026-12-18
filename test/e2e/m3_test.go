@@ -65,7 +65,7 @@ func (e *env) putAppSecret(app, name string, value []byte) {
 
 // finDSL 是 Agent 经 MCP 为应用 fin 发布的结构：回款对象（状态机）、记录新建触发的流程、每分钟的定时流程、
 // 审批型应用级动作（脚本执行体）与 Webhook。
-const finDSL = `apiVersion: paas.example.com/v1
+const finDSL = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: fin, id: APPID, title: 财务}
 spec:
@@ -74,10 +74,10 @@ spec:
   webhooks:
     - name: erp
       url: HOOKURL
-      events: [com.example.paas.record.created]
+      events: [com.zeokeel.record.created]
       secretRef: erp_key
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: payment, title: 回款}
 spec:
@@ -108,7 +108,7 @@ spec:
     transitions:
       - {name: confirm, title: 确认到账, from: [pending], to: confirmed}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: tick, title: 定时记录}
 spec:
@@ -119,7 +119,7 @@ spec:
     properties:
       label: {type: string, title: 标签}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: auto_note, title: 回款自动备注}
 spec:
@@ -129,7 +129,7 @@ spec:
     on:
       one:
         with:
-          type: com.example.paas.record.created
+          type: com.zeokeel.record.created
           subject: fin/payment
   do:
     - note:
@@ -141,7 +141,7 @@ spec:
             row_version: ${ event.data.record.row_version }
             note: 流程已处理
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Workflow
 metadata: {name: every_minute, title: 每分钟}
 spec:
@@ -156,7 +156,7 @@ spec:
           capability: fin.tick.create
           args: {label: 定时}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Script
 metadata: {name: close_script, title: 月结脚本}
 spec:
@@ -167,7 +167,7 @@ spec:
       return {done: true};
     }
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Action
 metadata: {name: close_month, title: 月结, description: 执行月结（需要应用管理员审批）}
 spec:

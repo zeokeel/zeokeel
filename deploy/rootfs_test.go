@@ -224,7 +224,7 @@ func TestRootfsReadme(t *testing.T) {
 	}
 	r := string(data)
 	for _, want := range []string{
-		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "rootfs.img", "mkfs.ext4",
+		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "sandbox.img", "mkfs.ext4",
 		"sha256", "loop", "不需要 Docker",
 	} {
 		if !strings.Contains(r, want) {

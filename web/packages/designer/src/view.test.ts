@@ -66,8 +66,8 @@ describe('视图（第 5.11 节）', () => {
   })
 
   it('newView 生成带默认配置的视图', () => {
-    expect(newView('paas.example.com/v1', 'o_board', '看板', OBJ, 'kanban')).toEqual({
-      apiVersion: 'paas.example.com/v1',
+    expect(newView('zeokeel.com/v1', 'o_board', '看板', OBJ, 'kanban')).toEqual({
+      apiVersion: 'zeokeel.com/v1',
       kind: 'View',
       metadata: { name: 'o_board', title: '看板' },
       spec: { object: 'o', type: 'kanban', kanban: { groupBy: 'stage', card: ['name'] } },

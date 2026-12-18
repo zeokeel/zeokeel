@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { manifestFromDsl, previewLists } from './preview.ts'
 
 const res = (kind: string, name: string, spec: unknown, meta: Record<string, unknown> = {}) => ({
-  apiVersion: 'paas.example.com/v1',
+  apiVersion: 'zeokeel.com/v1',
   kind,
   metadata: { name, id: `${kind.toLowerCase().slice(0, 3)}_${name}`, ...meta },
   spec,

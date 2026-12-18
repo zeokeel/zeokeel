@@ -60,7 +60,7 @@ func TestComments(t *testing.T) {
 		return m
 	}
 	c1 := mustApp(salesA, "comment.create", `{"object":"deal","record_id":"`+d+`","body":"请 @admin @B 看看","mentions":["`+adminUser.String()+`","`+salesB.String()+`"]}`)["id"].(string)
-	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.example.paas.comment.created'`)
+	ev := e.sysRows(t, `SELECT event FROM SYS.outbox WHERE event->>'type' = 'com.zeokeel.comment.created'`)
 	if len(ev) != 1 {
 		t.Fatalf("%v", ev)
 	}

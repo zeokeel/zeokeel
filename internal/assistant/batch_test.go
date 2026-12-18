@@ -20,11 +20,11 @@ func finalArgs(summary string, changes ...map[string]any) string {
 }
 
 const (
-	viewV  = "apiVersion: paas.example.com/v1\nkind: View\nmetadata:\n  name: a_list\nspec: {object: a, type: table}\n"
-	formF  = "apiVersion: paas.example.com/v1\nkind: Form\nmetadata:\n  name: a_form\nspec:\n  object: a\n  uischema:\n    type: VerticalLayout\n    elements:\n      - {type: Control, scope: '#/properties/zz'}\n"
-	formOK = "apiVersion: paas.example.com/v1\nkind: Form\nmetadata:\n  name: a_form\nspec:\n  object: a\n  uischema:\n    type: VerticalLayout\n    elements:\n      - {type: Control, scope: '#/properties/title'}\n"
-	roleR  = "apiVersion: paas.example.com/v1\nkind: Role\nmetadata:\n  name: r\nspec:\n  permissions: []\n"
-	navN   = "apiVersion: paas.example.com/v1\nkind: Navigation\nmetadata:\n  name: main\nspec:\n  items:\n    - {object: a}\n"
+	viewV  = "apiVersion: zeokeel.com/v1\nkind: View\nmetadata:\n  name: a_list\nspec: {object: a, type: table}\n"
+	formF  = "apiVersion: zeokeel.com/v1\nkind: Form\nmetadata:\n  name: a_form\nspec:\n  object: a\n  uischema:\n    type: VerticalLayout\n    elements:\n      - {type: Control, scope: '#/properties/zz'}\n"
+	formOK = "apiVersion: zeokeel.com/v1\nkind: Form\nmetadata:\n  name: a_form\nspec:\n  object: a\n  uischema:\n    type: VerticalLayout\n    elements:\n      - {type: Control, scope: '#/properties/title'}\n"
+	roleR  = "apiVersion: zeokeel.com/v1\nkind: Role\nmetadata:\n  name: r\nspec:\n  permissions: []\n"
+	navN   = "apiVersion: zeokeel.com/v1\nkind: Navigation\nmetadata:\n  name: main\nspec:\n  items:\n    - {object: a}\n"
 )
 
 var (
@@ -168,7 +168,7 @@ func TestNewAppIncompleteAutoContinues(t *testing.T) {
 		toolReply("propose_changes", finalArgs("界面与权限", upsert("Form", "a_form", formOK), upsert("View", "a_list", viewV),
 			upsert("Navigation", "main", navN), upsert("Role", "r", roleR))),
 		textReply("完整应用已生成"))
-	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
 	f := &fakeDSL{}
 	f.install(t, h)
 	out, err := h.chat(t, ChatInput{Message: "新建一个应用"})
@@ -194,7 +194,7 @@ func TestAutoContinueCapped(t *testing.T) {
 	h := newHarness(t, toolReply("propose_changes", proposeArgs("对象", upsert("Object", "a", objA))))
 	h.model.fallback = textReply("先到这里")
 	h.svc.opts.Limits.MaxContinueRounds = 2
-	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
 	f := &fakeDSL{}
 	f.install(t, h)
 	out, err := h.chat(t, ChatInput{Message: "新建一个应用"})
@@ -204,7 +204,7 @@ func TestAutoContinueCapped(t *testing.T) {
 	require.NotNil(t, out.Proposal)
 
 	h = newHarness(t, textReply("你好，我可以帮你设计应用"))
-	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: paas.example.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": "apiVersion: zeokeel.com/v1\nkind: Application\nmetadata:\n  name: crm\n"})
 	_, err = h.chat(t, ChatInput{Message: "你能做什么"})
 	require.NoError(t, err)
 	assert.Equal(t, 1, h.model.calls())

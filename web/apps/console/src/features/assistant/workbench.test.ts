@@ -234,6 +234,20 @@ describe('工作区用量（platform.runtime.mine）', () => {
       workspaceUsage({ enabled: true, workspace: { usedMB: 5, limitMB: 0, full: false }, runtimes: [] }),
     ).toMatchObject({ kind: 'ok', percent: 0 })
   })
+
+  it('本人生效的 CPU 与内存（ADR-462）：换算为核与 GB；旧后端没有 limits 时不带', () => {
+    expect(
+      workspaceUsage({
+        enabled: true,
+        workspace: { usedMB: 1, limitMB: 4096, full: false },
+        limits: { cpuMillis: 1500, memoryMB: 2048, workspaceMB: 4096 },
+        runtimes: [],
+      }),
+    ).toMatchObject({ kind: 'ok', cpuCores: 1.5, memoryMB: 2048 })
+    expect(
+      workspaceUsage({ enabled: true, workspace: { usedMB: 1, limitMB: 4096, full: false }, runtimes: [] }),
+    ).not.toHaveProperty('cpuCores')
+  })
 })
 
 describe('删除会话的冲突', () => {

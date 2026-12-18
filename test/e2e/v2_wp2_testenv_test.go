@@ -18,13 +18,13 @@ import (
 )
 
 func wp2DSL(appID string) string {
-	return fmt.Sprintf(`apiVersion: paas.example.com/v1
+	return fmt.Sprintf(`apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: iso2, id: %s, title: 隔离二}
 spec:
   timezone: Asia/Shanghai
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}
 spec:
@@ -43,7 +43,7 @@ spec:
         x-zeokeel-type: file
         x-zeokeel-file: {accept: [text/plain]}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata: {name: reader, title: 只读}
 spec:

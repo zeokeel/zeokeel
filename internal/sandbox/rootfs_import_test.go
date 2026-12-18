@@ -143,8 +143,8 @@ func TestImportRootfsNormalizesAndRecords(t *testing.T) {
 	if img.Release["NODE_VERSION"] != "26.15.0" || img.Release["PACKAGES"] != "bash curl" {
 		t.Errorf("发布信息解析异常: %v", img.Release)
 	}
-	if strings.Join(img.Missing, ",") != "python3,node,zeokeel-call" {
-		t.Errorf("Missing = %v，期望 python3,node,zeokeel-call（bash 经 bin→usr/bin 可解析）", img.Missing)
+	if strings.Join(img.Missing, ",") != "python3,node,zeokeel-call,officecli,soffice,tesseract" {
+		t.Errorf("Missing = %v，期望 python3,node,zeokeel-call,officecli,soffice,tesseract（bash 经 bin→usr/bin 可解析；办公工具 ADR-458）", img.Missing)
 	}
 	if !img.ImportedAt.Equal(now) || img.Source != "zeokeel-rootfs-20261215.tar" || img.SizeBytes <= 0 {
 		t.Errorf("导入记录异常: %+v", img)
@@ -259,7 +259,7 @@ func TestListRootfsIgnoresNonImages(t *testing.T) {
 		t.Fatalf("只应列出 64 位摘要目录: %+v %v", list, err)
 	}
 	// 手工解压（无导入记录）的镜像也能列出，并报告缺失的必需工具。
-	if strings.Join(list[0].Missing, ",") != "bash,python3,node,zeokeel-call" {
+	if strings.Join(list[0].Missing, ",") != "bash,python3,node,zeokeel-call,officecli,soffice,tesseract" {
 		t.Errorf("Missing = %v", list[0].Missing)
 	}
 	if empty, err := ListRootfs(filepath.Join(dir, "absent")); err != nil || len(empty) != 0 {

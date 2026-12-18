@@ -1,4 +1,4 @@
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: customer
@@ -23,7 +23,7 @@ spec:
     transitions:
       - {name: submit, title: 提交, from: [draft], to: submitted}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

@@ -199,13 +199,13 @@ func TestBIViewNames(t *testing.T) {
 }
 
 func TestReverseGroup(t *testing.T) {
-	if ReverseGroup("paas.example.com") != "com.example.paas" {
+	if ReverseGroup("zeokeel.com") != "com.zeokeel" {
 		t.Fatal("ReverseGroup")
 	}
 }
 
 func TestCheckAPIGroup(t *testing.T) {
-	for _, g := range []string{"paas.example.com", "a.b", "x-1.y"} {
+	for _, g := range []string{"zeokeel.com", "a.b", "x-1.y"} {
 		if err := CheckAPIGroup(g); err != nil {
 			t.Errorf("%q: %v", g, err)
 		}

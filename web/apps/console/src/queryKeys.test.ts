@@ -89,6 +89,8 @@ const REVIEWED: Record<string, Record<string, string>> = {
       'getKbPage → KbPage；page.save / page.rollback 返回同一 KbPage（后端都走 loadKBPageTx）后 setQueryData',
     '[<KB_LIST_KEY>]': 'listKnowledgeBases → { items, canCreate }（列表页与详情页同一 queryFn）',
     '[<MY_SKILLS_KEY>]': 'listMySkills → MySkillList；启停乐观更新展开旧值只改 items[].status',
+    "['platform.toolskill.list']":
+      'platform.toolskill.list → ToolSkillList（useToolSkillList）；开关乐观更新用 toggleToolSkill 展开旧值只改 skills[].enabled，失败时写回原值（ADR-459）',
     '[<mySkillKey(*)>]':
       'getMySkill → MySkillDetail；skill.mine.save 返回同一详情（后端都走 loadSkillMine）后 setQueryData',
   },

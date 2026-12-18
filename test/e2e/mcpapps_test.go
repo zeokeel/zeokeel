@@ -13,14 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const mcpAppsDSL = `apiVersion: paas.example.com/v1alpha1
+const mcpAppsDSL = `apiVersion: zeokeel.com/v1alpha1
 kind: Application
 metadata: {name: mapp, title: 卡片应用}
 spec:
   timezone: Asia/Shanghai
   mcp: {stage: write}
 ---
-apiVersion: paas.example.com/v1alpha1
+apiVersion: zeokeel.com/v1alpha1
 kind: Object
 metadata: {name: customer, title: 客户}
 spec:

@@ -22,7 +22,8 @@ func TestLegacyMigrationChecksumsAccepted(t *testing.T) {
 	for v := 1; v <= len(legacyMigrationChecksums); v++ {
 		applied = append(applied, AppliedMigration{Version: v, Checksum: legacyMigrationChecksums[v]})
 	}
-	if err := compareSchemaVersion(bin, applied); err != nil {
+	// 版本检查只比到旧表覆盖的版本：之后新增的迁移（0062 起）属于正常的待升级，由下面的 pending 覆盖。
+	if err := compareSchemaVersion(bin[:len(legacyMigrationChecksums)], applied); err != nil {
 		t.Fatalf("旧校验和应被接受: %v", err)
 	}
 	ms, err := pending(bin, applied)

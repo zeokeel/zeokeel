@@ -14,7 +14,7 @@
 
 约定：
 
-- 模板使用占位组名 `paas.example.com` 书写，不带稳定 ID；从模板创建应用时，平台按第 5.2.4 节改写组名（`dsl.RewriteAPIGroup`），保存草稿时生成稳定 ID（`dsl.AssignIDs`）。
+- 模板使用占位组名 `zeokeel.com` 书写，不带稳定 ID；从模板创建应用时，平台按第 5.2.4 节改写组名（`dsl.RewriteAPIGroup`），保存草稿时生成稳定 ID（`dsl.AssignIDs`）。
 - 目录格式与 `zeokeel dsl export` 的导出格式一致（第 5.3.3 节），每个文件一个资源，文件名等于 `metadata.name`。`templates.Source(name)` 把它们按 kind 顺序拼接为一个多文档 YAML。
 - 模板名等于 `Application.metadata.name`；应用 key 与模板名不同时用 `dsl.RewriteAppKey` 改写（第 6.19.1 节）。
 - 测试用全部功能（`dsl.FeaturesAll`）与真实的 CEL 检查器校验每个模板（无错误、无警告），并检查第 14.8.1 节的元数据、示例数据（条数、引用、create 输入 Schema、新建时的 CEL 规则）、UI 覆盖与第 14.8.2 节的范围；修改模板后运行 `go test -tags ne ./dsl/templates/`。`test/e2e/templates_test.go` 用真实二进制从每个模板建应用并写入全部示例数据。

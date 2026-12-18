@@ -91,7 +91,7 @@ func setup(super string) (*Env, error) {
 	if err := store.PrepareCluster(ctx, conn, store.PrepareOptions{AdminPassword: AdminPassword, Database: "zeokeel"}); err != nil {
 		return nil, err
 	}
-	e := &Env{APIGroup: "paas.example.com"}
+	e := &Env{APIGroup: "zeokeel.com"}
 	if e.AdminDSN, err = dsn(super, store.RoleAdmin, AdminPassword); err != nil {
 		return nil, err
 	}

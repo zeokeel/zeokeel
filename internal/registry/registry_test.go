@@ -70,7 +70,7 @@ func TestInvokeSuccess(t *testing.T) {
 	if res.Value.(map[string]any)["name"] != "甲" {
 		t.Fatalf("结果 %v", res.Value)
 	}
-	if got := res.Meta["com.example.paas/snapshot"]; got == nil {
+	if got := res.Meta["com.zeokeel/snapshot"]; got == nil {
 		t.Fatalf("_meta 快照: %v", res.Meta)
 	} else if m := got.(map[string]any); m["app"] != "crm" || m["snapshot"] != int64(42) {
 		t.Fatalf("_meta 快照: %v", m)
@@ -409,7 +409,7 @@ func TestInvokeBindsSnapshotAtStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Meta["com.example.paas/snapshot"].(map[string]any)["snapshot"] != int64(50) {
+	if res.Meta["com.zeokeel/snapshot"].(map[string]any)["snapshot"] != int64(50) {
 		t.Fatal("结果按调用开始时绑定的快照")
 	}
 }
@@ -473,7 +473,7 @@ func TestRequestInfoRoundTrip(t *testing.T) {
 }
 
 func TestReverseAPIGroup(t *testing.T) {
-	if ReverseAPIGroup("paas.example.com") != "com.example.paas" {
+	if ReverseAPIGroup("zeokeel.com") != "com.zeokeel" {
 		t.Fatal("反转组名")
 	}
 }

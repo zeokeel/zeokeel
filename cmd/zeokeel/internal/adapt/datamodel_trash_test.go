@@ -14,7 +14,7 @@ func TestDataModelTrashDays(t *testing.T) {
 	app := fixtureApp(t, nil)
 	days := 90
 	app.Application.Spec.Retention = &dsl.Retention{TrashDays: &days}
-	a, err := DataModel(app, fixtureModel(t, app), 1, "paas.example.com", "dep_1")
+	a, err := DataModel(app, fixtureModel(t, app), 1, "zeokeel.com", "dep_1")
 	if err != nil {
 		t.Fatal(err)
 	}

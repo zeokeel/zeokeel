@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const extApp = `apiVersion: paas.example.com/v1
+const extApp = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata:
   name: legacy
@@ -18,14 +18,14 @@ spec:
 
 // extObject 是 adopt 生成形状的外部对象；extra 追加到 spec 下（两个空格缩进）。
 func extObject(props, extra string) string {
-	return `apiVersion: paas.example.com/v1
+	return `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: cust
   title: 客户
   annotations:
-    paas.example.com/external: local.erp.customer
-    paas.example.com/external-key: cust_no
+    zeokeel.com/external: local.erp.customer
+    zeokeel.com/external-key: cust_no
 spec:
   titleField: name
   schema:
@@ -38,7 +38,7 @@ spec:
 }
 
 const plainObject = `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: deal
@@ -88,7 +88,7 @@ func TestExternalOf(t *testing.T) {
 func TestExternal_AnnotationFormat(t *testing.T) {
 	src := strings.Replace(extObject("", ""), "local.erp.customer", "local.customer", 1)
 	wantExtErr(t, src, "<连接名>.<schema>.<表>")
-	src = strings.Replace(extObject("", ""), "    paas.example.com/external-key: cust_no\n", "", 1)
+	src = strings.Replace(extObject("", ""), "    zeokeel.com/external-key: cust_no\n", "", 1)
 	wantExtErr(t, src, "external-key")
 }
 
@@ -121,7 +121,7 @@ func TestExternal_ForbiddenFeatures(t *testing.T) {
 
 func TestExternal_NotReferenced(t *testing.T) {
 	ref := `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: deal
@@ -140,7 +140,7 @@ spec:
 func TestExternal_RoleRows(t *testing.T) {
 	role := func(objects, actions, rows string) string {
 		return `---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

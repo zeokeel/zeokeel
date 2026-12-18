@@ -82,7 +82,7 @@ func mustConnect(t *testing.T, dsn string) *pgx.Conn {
 
 func testBootstrapOptions() BootstrapOptions {
 	return BootstrapOptions{
-		APIGroup: "paas.example.com",
+		APIGroup: "zeokeel.com",
 		Admin:    FirstAdmin{Username: "admin", DisplayName: "管理员", PasswordHash: "$argon2id$v=19$m=65536,t=3,p=2$c2FsdA$aGFzaA"},
 		DataKeys: []DataKey{{ID: PlatformHMACKeyID, Purpose: "platform_hmac", Ciphertext: bytes.Repeat([]byte{1}, 60), KEKVersion: 1}},
 		Now:      time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC),

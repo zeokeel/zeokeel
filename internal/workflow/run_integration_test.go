@@ -73,7 +73,7 @@ func TestRunScriptInFlow(t *testing.T) {
 
 func TestCompileRunTask(t *testing.T) {
 	compile := func(do string) error {
-		_, err := CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "paas.example.com")
+		_, err := CompileWorkflow(WorkflowResource{ID: "w", Name: "w", Spec: []byte(flowSpec("crm", "", do))}, testEngine, nil, "zeokeel.com")
 		return err
 	}
 	if err := compile(`[{"r": {"run": {"script": {"language": "javascript", "code": "1"}}}}]`); err == nil {

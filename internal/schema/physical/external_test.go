@@ -13,7 +13,7 @@ const extObjectID = "obj_01JF8Z6X3T8ZK4MNT9Q2W7E4E0"
 
 // ExternalCustomer 是外部对象（第 10.9.6 节）；takeover 为 true 时去掉外部注解与只读限制（迁入后的 DSL）。
 func externalCustomer(takeover bool) string {
-	head := `apiVersion: paas.example.com/v1
+	head := `apiVersion: zeokeel.com/v1
 kind: Object
 metadata:
   name: legacy_customer
@@ -22,8 +22,8 @@ metadata:
 `
 	if !takeover {
 		head += `  annotations:
-    paas.example.com/external: local.erp.customer_master
-    paas.example.com/external-key: cust_id
+    zeokeel.com/external: local.erp.customer_master
+    zeokeel.com/external-key: cust_id
 `
 	}
 	body := `spec:

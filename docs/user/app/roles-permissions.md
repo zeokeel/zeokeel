@@ -29,7 +29,7 @@
 ## 3. `Role` 示例
 
 ```yaml
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Role
 metadata:
   name: sales

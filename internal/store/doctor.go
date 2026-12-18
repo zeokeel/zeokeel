@@ -40,6 +40,8 @@ type DoctorOptions struct {
 	PlatformRole string
 	Now          time.Time     // 分区检查的参考时间；为零时取数据库当前时间
 	LiveWindow   time.Duration // 视为存活的实例 last_seen 窗口，默认 5 分钟
+	// APIGroup 是本程序品牌的 API 组名（ADR-456）；非空时检查库里的 dsl.api_group 与之一致。
+	APIGroup string
 }
 
 // Doctor 执行第 15.2.1 节中与数据库相关的检查（KEK、文件目录、快照加载等由调用方另行检查）。
@@ -461,7 +463,7 @@ WHERE last_seen > now() + interval '2 seconds'`)
 	return result(bad, StatusWarning, "以下实例的时钟比数据库超前 2 秒以上")
 }
 
-func checkSettings(ctx context.Context, q pgx.Tx, _ DoctorOptions) Check {
+func checkSettings(ctx context.Context, q pgx.Tx, opts DoctorOptions) Check {
 	var bad []string
 	g, err := GetSettingString(ctx, q, SettingAPIGroup)
 	switch {
@@ -472,6 +474,10 @@ func checkSettings(ctx context.Context, q pgx.Tx, _ DoctorOptions) Check {
 	default:
 		if verr := ValidateAPIGroup(g); verr != nil {
 			bad = append(bad, verr.Error())
+		} else if opts.APIGroup != "" {
+			if merr := CheckAPIGroupMatches(g, opts.APIGroup); merr != nil {
+				bad = append(bad, merr.Error())
+			}
 		}
 	}
 	var n int

@@ -31,12 +31,12 @@ func TestPrintTemplatesModel(t *testing.T) {
 	}
 }
 
-const printLabelSrc = `apiVersion: paas.example.com/v1
+const printLabelSrc = `apiVersion: zeokeel.com/v1
 kind: Application
 metadata: {name: inv, title: 进销存}
 spec: {timezone: Asia/Shanghai}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order, title: 订单}
 spec:
@@ -49,7 +49,7 @@ spec:
   relations:
     lines: {object: order_line, field: order, title: 明细, composition: true}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: order_line, title: 明细}
 spec:
@@ -61,7 +61,7 @@ spec:
       unit: {type: string, title: 单位, enum: [pcs, box]}
       order: {type: string, format: uuid, title: 订单, x-zeokeel-ref: {object: order, onDelete: cascade}}
 ---
-apiVersion: paas.example.com/v1
+apiVersion: zeokeel.com/v1
 kind: PrintTemplate
 metadata: {name: order_print, title: 订单}
 spec:

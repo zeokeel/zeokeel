@@ -157,7 +157,7 @@ export function parseSkillSpec(spec: string): ParsedSkillSpec {
 /** 新建 Skill 时的示例 YAML（默认值先行）；apiVersion 若与部署 API 组不一致，后端校验会给出正确值。 */
 export function skillSpecTemplate(name: string): string {
   const safe = validSkillName(name) ? name.trim() : 'my-skill'
-  return `apiVersion: paas.example.com/v1
+  return `apiVersion: zeokeel.com/v1
 kind: Skill
 metadata:
   name: ${safe}
