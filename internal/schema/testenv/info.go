@@ -12,6 +12,7 @@ import (
 
 	"github.com/zeokeel/zeokeel/internal/contract"
 	"github.com/zeokeel/zeokeel/internal/schema"
+	"github.com/zeokeel/zeokeel/internal/schema/sysdb"
 	"github.com/zeokeel/zeokeel/internal/store"
 )
 
@@ -33,11 +34,16 @@ type Info struct {
 	LoadError *string `json:"loadError,omitempty"`
 	// CapabilityErrors 是因定义无效被丢弃、未注册的测试版能力及原因。
 	CapabilityErrors []schema.CapabilityLoadIssue `json:"capabilityErrors,omitempty"`
+	// snapshotNo 是测试环境当前快照号（不输出）；本实例尚未加载到该快照时 inSync = false。
+	snapshotNo int64
 }
 
 // applyLoadStatus 把测试版能力注册结果并入 info（ADR-468）：被丢弃的能力列入 capabilityErrors；整体注册失败时
 // ready / syncing 改为 failed（测试版能力不可用，不能显示为正常）、inSync = false，lastError 为原因。
 func applyLoadStatus(info *Info, st schema.CapabilityLoadStatus, ok bool) {
+	if info.snapshotNo > 0 && (!ok || st.SnapshotNo < info.snapshotNo) {
+		info.InSync = false // 新快照已写入但本实例尚未加载（快照替换事件异步处理）
+	}
 	if !ok || !st.HasProblems() {
 		return
 	}
@@ -121,6 +127,11 @@ func (m *Manager) get(ctx context.Context, key string) (*Info, error) {
 	}
 	err = m.testTx(ctx, key, func(ctx context.Context, tx pgx.Tx, n store.AppNames) error {
 		sys := func(t string) string { return pgx.Identifier{n.SysSchema, t}.Sanitize() }
+		st, err := sysdb.GetState(ctx, tx, n)
+		if err != nil {
+			return fmt.Errorf("读取测试环境快照号: %w", err)
+		}
+		info.snapshotNo = st.SnapshotNo
 		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM `+sys("role_binding")+`), (SELECT count(*) FROM `+sys("intercepted_effect")+`),
   (SELECT count(*) FROM `+sys("audit")+` WHERE at > now() - interval '7 days' AND outcome = 'ok' AND capability_id NOT LIKE '%.get' AND capability_id NOT LIKE '%.list' AND capability_id NOT LIKE '%.search')`).
 			Scan(&info.Members, &info.InterceptedEffects, &info.Usage.Mutations7d); err != nil {

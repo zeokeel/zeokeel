@@ -413,6 +413,16 @@ func ensureApp(ctx context.Context, c *Client, cfg Config, key, groupID string) 
 			return err
 		}
 	}
+	// 迁移完成后各实例异步加载新快照（快照替换事件）：加载前压测对象的能力不存在、角色也还没有，轮询等待。
+	if err := poll(ctx, cfg, "应用 "+key+" 的能力加载", func() (bool, error) {
+		_, err := countItems(ctx, c, key)
+		if isCode(err, "not_found") {
+			return false, nil
+		}
+		return err == nil, err
+	}); err != nil {
+		return err
+	}
 	return c.Call(ctx, key+".role.bind", map[string]any{"role": PerfRole, "subjectType": "group", "subjectId": groupID}, nil)
 }
 

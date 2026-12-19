@@ -984,7 +984,7 @@ DROP ROLE IF EXISTS zeokeel_app_crm_bi, zeokeel_app_crm_rw,
 | `<app>.testenv.seed` | job | low / none | 6.20.5 | `{jobId, status}`；任务结果见 6.20.5 第 3 条 |
 | `<app>.testenv.effects` | query | low / none | `{kind?, limit?, cursor?}` | `{items: [{id, at, kind, source, target, summary, recordIds?, flowInstanceId?}], hasMore, nextCursor?}`，按 `at` 降序 |
 
-**测试版能力的加载问题（ADR-468）：** 测试环境存在时，`get` 并入本实例最近一次注册测试版能力的结果（第 10.3 节的应用加载问题）：有能力因定义无效被丢弃时，`capabilityErrors` 列出能力 ID、能力标题（`title`）与中文原因（界面只显示标题，第 12.10.6 节；能力 ID 供搭建助手修复，ADR-470）、`loadError` 为一句话简述，`status` 不变；整体注册失败（测试版通常没有可保留的旧能力，全部能力不可用）时另把 `ready` / `syncing` 显示为 `failed`、`inSync = false`，`lastError` 没有其他原因时取 `loadError`——只影响 `get` 的输出，`platform.app.test_env_status` 不变。构建工作室 · 测试版据此显示具体原因，并提供 "让助手修复"（把原因作为消息发给应用搭建助手，第 14.3.1 节）。
+**测试版能力的加载问题（ADR-468）：** 测试环境存在时，`get` 并入本实例最近一次注册测试版能力的结果（第 10.3 节的应用加载问题）：有能力因定义无效被丢弃时，`capabilityErrors` 列出能力 ID、能力标题（`title`）与中文原因（界面只显示标题，第 12.10.6 节；能力 ID 供搭建助手修复，ADR-470）、`loadError` 为一句话简述，`status` 不变；整体注册失败（测试版通常没有可保留的旧能力，全部能力不可用）时另把 `ready` / `syncing` 显示为 `failed`、`inSync = false`，`lastError` 没有其他原因时取 `loadError`——只影响 `get` 的输出，`platform.app.test_env_status` 不变。本实例尚未加载测试环境当前快照（同步刚完成、快照替换事件尚未处理）时 `inSync = false`，`status` 不变（ADR-482）。构建工作室 · 测试版据此显示具体原因，并提供 "让助手修复"（把原因作为消息发给应用搭建助手，第 14.3.1 节）。
 
 测试环境不存在时，除 `get`（返回 `{status: "none", inSync: false, …}`）与 `sync` 外均返回 `conflict`（"测试环境尚未创建"）。测试环境的系统表尚未建立时（创建或重置进行中 `provisioning`，或创建中途失败 `failed`），`get` 不读取测试环境存储，只返回 `status`、`draftHash`、`lastError?` 等平台侧字段（`inSync = false`，`members`、`interceptedEffects` 为 0，`records` 为 `{}`），不报错。
 

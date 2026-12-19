@@ -35,6 +35,7 @@ type fakeServer struct {
 	calls    map[string]int
 	tokens   []string // 已签发令牌的 resource
 	failOnce map[string]bool
+	notYet   map[string]int // 能力 → 前若干次返回 404 not_found（模拟发布后注册表尚未加载新快照）
 	settings map[string]any
 	jwk      map[string]any
 	jtis     map[string]bool
@@ -66,7 +67,7 @@ func needsConfirm(capID string) bool {
 
 func newFakeServer(t *testing.T) *fakeServer {
 	f := &fakeServer{t: t, users: map[string]string{}, groups: map[string]string{}, members: map[string]bool{},
-		apps: map[string]*fakeApp{}, pending: map[string]fakePending{}, calls: map[string]int{}, failOnce: map[string]bool{}, settings: map[string]any{}, jtis: map[string]bool{}}
+		apps: map[string]*fakeApp{}, pending: map[string]fakePending{}, calls: map[string]int{}, failOnce: map[string]bool{}, notYet: map[string]int{}, settings: map[string]any{}, jtis: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/login", f.login)
 	mux.HandleFunc("POST /api/call/{cap}", f.call)
@@ -124,6 +125,11 @@ func (f *fakeServer) call(w http.ResponseWriter, r *http.Request) {
 	if f.failOnce[capID] {
 		delete(f.failOnce, capID)
 		writeJSON(w, 503, errBody("unavailable", "暂时不可用"))
+		return
+	}
+	if f.notYet[capID] > 0 {
+		f.notYet[capID]--
+		writeJSON(w, 404, errBody("not_found", "能力 "+capID+" 不存在"))
 		return
 	}
 	if capID == "platform.confirmation.decide" {
@@ -267,6 +273,9 @@ func (f *fakeServer) exec(capID string, body json.RawMessage) (int, any, map[str
 		}
 		return 200, map[string]any{"id": str("id"), "status": "completed"}, nil
 	case "role.bind":
+		if f.notYet[key+".item.aggregate"] > 0 { // 新快照尚未加载：角色还不存在
+			return 200, nil, errBody("validation_failed", "应用 "+key+" 没有角色 "+str("role"))
+		}
 		a.bindings = append(a.bindings, str("role")+"/"+str("subjectType")+"/"+str("subjectId"))
 		return 200, map[string]any{"role": str("role"), "created": true}, nil
 	case "item.create":

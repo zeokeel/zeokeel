@@ -41,3 +41,23 @@ func TestApplyLoadStatus(t *testing.T) {
 		t.Fatalf("受阻: %+v", info)
 	}
 }
+
+// 同步完成后本实例异步加载新快照：加载到的快照号落后于测试环境当前快照时 inSync = false，
+// 避免调用方看到"已同步"后立即调用却命中旧能力（参数校验失败或能力不存在）。
+func TestApplyLoadStatusWaitsForSnapshot(t *testing.T) {
+	info := &Info{Status: StatusReady, InSync: true, snapshotNo: 5}
+	applyLoadStatus(info, schema.CapabilityLoadStatus{OK: true, SnapshotNo: 4}, true)
+	if info.InSync || info.Status != StatusReady {
+		t.Fatalf("快照未加载: %+v", info)
+	}
+	info = &Info{Status: StatusReady, InSync: true, snapshotNo: 5}
+	applyLoadStatus(info, schema.CapabilityLoadStatus{}, false)
+	if info.InSync {
+		t.Fatalf("本实例尚未加载测试版: %+v", info)
+	}
+	info = &Info{Status: StatusReady, InSync: true, snapshotNo: 5}
+	applyLoadStatus(info, schema.CapabilityLoadStatus{OK: true, SnapshotNo: 5}, true)
+	if !info.InSync {
+		t.Fatalf("已加载: %+v", info)
+	}
+}

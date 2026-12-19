@@ -163,6 +163,21 @@ func TestGenerateEndToEnd(t *testing.T) {
 	}
 }
 
+// 发布完成后注册表异步加载新快照（EventDSLPublished），刚发布的应用能力可能短暂不存在，应等待而不是失败。
+func TestGenerateWaitsForPublishedCapabilities(t *testing.T) {
+	f := newFakeServer(t)
+	c := loggedIn(t, f)
+	f.notYet["perf01.item.aggregate"] = 3
+	cfg := Config{Apps: 1, Users: 1, RowsPerApp: 5, Workers: 2, KeyPrefix: "perf", UserPrefix: "pu", Password: "Perf-pass-2026",
+		Group: "perf-users", PollInterval: time.Millisecond, PollTimeout: time.Second, Samples: 2}
+	if _, err := Generate(context.Background(), c, cfg, &HTTPSeeder{Client: c, Workers: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(f.apps["perf01"].items); n != 5 {
+		t.Fatalf("记录数 %d", n)
+	}
+}
+
 // 调用频率限制按用户计（第 8.12 节，默认读 20、写 5 次/秒）：压测环境可提高，避免压测工具本身被限流。
 func TestGenerateRaisesRateLimits(t *testing.T) {
 	f := newFakeServer(t)
