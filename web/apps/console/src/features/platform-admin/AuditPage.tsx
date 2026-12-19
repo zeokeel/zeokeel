@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { AuditEntry, AuditOutcome, AuditQueryOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useUserNames } from '@zeokeel/renderer'
-import { ErrorState, StatusTag, Toolbar, tokens } from '@zeokeel/ui'
+import { EmptyState, ErrorState, StatusTag, Toolbar, tokens } from '@zeokeel/ui'
 import { Button, Card, DatePicker, Form, Select, Space, Table, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -80,6 +80,11 @@ export function AuditTable({
       size="small"
       loading={loading}
       dataSource={rows}
+      locale={{
+        emptyText: (
+          <EmptyState size="inline" illustration="search" title={t('audit.empty')} description={t('audit.emptyHint')} />
+        ),
+      }}
       pagination={false}
       tableLayout="fixed"
       scroll={{ x: 960 }}

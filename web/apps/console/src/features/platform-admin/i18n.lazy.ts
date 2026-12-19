@@ -958,6 +958,8 @@ export const messages = {
       lastAdmin: '至少保留一名平台管理员',
     },
     audit: {
+      empty: '没有符合条件的操作记录',
+      emptyHint: '换个时间范围或筛选条件再试。',
       app: '应用',
       platformScope: '平台审计',
       user: '用户',
@@ -2102,6 +2104,8 @@ export const messages = {
       lastAdmin: 'At least one platform admin is required',
     },
     audit: {
+      empty: 'No matching activity',
+      emptyHint: 'Try a different time range or filter.',
       app: 'App',
       platformScope: 'Platform audit',
       user: 'User',

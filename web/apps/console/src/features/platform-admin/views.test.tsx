@@ -16,6 +16,12 @@ describe('平台管理视图', () => {
     expect(html).toContain('r-1')
   })
 
+  it('审计列表没有结果：说明原因并提示换筛选条件，而不是只写 "暂无数据"', async () => {
+    const html = await renderHtml(<AuditTable rows={[]} userName={() => ''} capabilityTitle={(id) => id} />)
+    expect(html).toContain('没有符合条件的操作记录')
+    expect(html).toContain('换个时间范围或筛选条件再试')
+  })
+
   it('审计列表：本地时间、用户姓名、能力标题与结果名称', async () => {
     const html = await renderHtml(
       <AuditTable
