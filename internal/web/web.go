@@ -480,7 +480,9 @@ func SecurityHeaders(filesPublicURL string) (func(http.Handler) http.Handler, er
 			hd.Set("X-Content-Type-Options", "nosniff")
 			hd.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 			hd.Set("Permissions-Policy", permissionsPolicy(r.URL.Path))
-			hd.Set("Cross-Origin-Opener-Policy", "same-origin")
+			// same-origin-allow-popups：本页打开的授权弹窗（个人 MCP 登录授权等）跳到对方站点后仍保留 opener 关系，
+			// 原页面能判断弹窗是否关闭、回调页能通知原页面；same-origin 会切断关系，弹窗一跳走就被当作已关闭（ADR-484）
+			hd.Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
 			next.ServeHTTP(w, r)
 		})
 	}, nil

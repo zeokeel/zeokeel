@@ -4136,6 +4136,16 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-484 浏览器插件桥握手与个人 MCP 登录授权弹窗（已接受，2026-12-19；修订第 16.2 节，补充 ADR-378、379）
+
+- **背景**：demo 上两个连接问题。① 浏览器插件始终连不上：`/browser/bridge` 的 WebSocket 握手在服务端 panic（`*obs.statusWriter is not http.Hijacker`）——访问日志中间件包装的 ResponseWriter 只实现了 `Unwrap`，而 `golang.org/x/net/websocket` 直接做 `http.Hijacker` 类型断言；桥自身的测试直接用它的 Handler，没有经过 serve 的中间件链。② 连接销售易 MCP 时，员工在对方页面授权，系统一直提示 "还没有完成授权"：主站响应头 `Cross-Origin-Opener-Policy: same-origin` 让授权弹窗一跳到对方站点就与原页面断开，原页面立即把弹窗当作已关闭（`win.closed = true`）显示 "还没有完成授权"，回调页的 `window.opener.postMessage` 也到不了原页面。
+- **决策**：
+  1. `obs.statusWriter` 实现 `Hijack`（经 `http.ResponseController` 取底层连接，访问日志记 101）；回归测试 `cmd/zeokeel` 的 `TestServeChainWebSocketUpgrade` 按 serve 的同一处理链（读超时 → 访问日志 → 安全头 → 路由）握手。
+  2. 主站 COOP 改为 `same-origin-allow-popups`（第 16.2 节）：本站打开的弹窗保留 opener 关系，其他站点打开本站仍被隔离。
+  3. 回调页通知原页面改为双通道：有 opener 时 `postMessage`，另经同源 `BroadcastChannel` 广播（对方站点自己的 COOP 仍可能切断 opener）；原页面两路都听，并始终每 2 秒轮询 `mine.auth.status`。
+  4. 弹窗看起来已关闭而流程仍在等待时，文案改为 "正在等待授权结果 / 在对方页面完成授权后，这里会自动更新；如果授权窗口被关掉了，可以重新打开继续授权"，不再断言 "没有完成"。
+- **后果**：插件在 demo 升级后即可连接。个人 MCP 授权在对方站点不设 COOP 时与原来一致；设了 COOP 时原页面靠 BroadcastChannel 与轮询得知结果。
+
 ## ADR-483 夜间压测在托管 runner 上用缩小档，结果记为本机基线（已接受，2026-12-19；修订第 15.12、17 章）
 
 - **背景**：夜间 CI 的 k6 作业跑在 GitHub 托管 runner（4 vCPU，zeokeel、PG、k6 同机）上，却按第 1.5 节的全量规模运行：造数 50 个应用、5000 用户、每应用 2 万条（27 分钟），read 2000 次/秒、write 300 次/秒、500 并发在线（40 分钟）。开发机本机基线（docs/perf/2026-12-local-baseline.md）在同等核数上只能达到 read 约 500、write 约 100 次/秒，目标速率下必然排队、丢弃迭代、阈值不达标，夜间结果长期为红而不能说明回退。另外 run.sh 没有把 XFF 传给 k6，数百个 VU 从 127.0.0.1 登录，全部被 /auth/* 的按 IP 限流拒绝。

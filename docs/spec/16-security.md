@@ -42,7 +42,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; st
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=()
-Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Opener-Policy: same-origin-allow-popups
 ```
 
 - `style-src 'self' 'unsafe-inline'`：antd 6 默认的 CSS-in-JS 在运行时插入 `<style>`（第 2.3.2 节）。不使用 nonce。
@@ -52,6 +52,7 @@ Cross-Origin-Opener-Policy: same-origin
 - `form-action` 包含文件域名：下载通过向文件域名提交 POST 表单完成（第 13.1.4 节）。
 - `img-src` 不包含文件域名：下载需要令牌，不能直接用 `<img src>` 引用。附件预览（P1）方案确定时同步调整 `img-src`（第 13.1.5 节）。
 - `Permissions-Policy` 按请求路径取值（ADR-098）：站点页面——移动端 `/m`、`/m/*`，应用站点 `/a/<key>…`，测试版站点 `/t/<key>…`，公开表单 `/p/<…>`——为 `camera=(self), microphone=(), geolocation=(self)`，供扫码、拍照与定位控件（第 12.6 节）使用；控制台其他页面、`/api/*` 与静态资源保持上面的全部禁用。麦克风始终禁用。
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups`（ADR-484）：本站页面打开的授权弹窗（个人 MCP 连接的登录授权等）跳到对方站点后仍保留 opener 关系；`same-origin` 会在弹窗跳走时切断关系，原页面把弹窗当作已关闭，回调页也无法通知原页面。其他站点打开本站页面时仍与之隔离。
 - `worker-src blob:`：Monaco Editor 的 worker。
 - 可安装应用（第 12.14 节）：manifest 没有单独的 `manifest-src`，由 `default-src 'self'` 覆盖；Service Worker（`/sw.js`、`/m/sw.js`，同源）由 `worker-src 'self'` 覆盖；入口页仍无内联脚本。CSP 因此不变。
 

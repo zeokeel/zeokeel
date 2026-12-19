@@ -9,6 +9,8 @@ import {
   emptyConnectDraft,
   initialAuth,
   isAuthMessage,
+  listenAuthMessages,
+  notifyAuthDone,
   reauthTarget,
   viewTarget,
   wizardPhase,
@@ -117,6 +119,15 @@ describe('授权窗口状态机', () => {
 })
 
 describe('回调页与原页面的消息', () => {
+  // 授权弹窗跳到对方站点后，window.opener / win.closed 不可靠（COOP，ADR-484）：回调页另经 BroadcastChannel 通知同源的原页面
+  it('没有 opener 时经 BroadcastChannel 通知原页面', async () => {
+    const got: string[] = []
+    const stop = listenAuthMessages((m) => got.push(m.status))
+    notifyAuthDone('done', null)
+    await new Promise((ok) => setTimeout(ok, 50))
+    stop()
+    expect(got).toEqual(['done'])
+  })
   it('只接受本站同源、类型正确的消息', () => {
     const m = authMessage('done')
     expect(m).toEqual({ type: AUTH_MESSAGE_TYPE, status: 'done' })

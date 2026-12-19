@@ -7,7 +7,7 @@ import {
   authPending,
   authReducer,
   initialAuth,
-  isAuthMessage,
+  listenAuthMessages,
   popupFeatures,
 } from './mcpAuth.ts'
 import type { PersonalMcpServer } from './myMcp.ts'
@@ -18,7 +18,7 @@ const WATCH_MS = 1000
 
 /**
  * 自定义连接的登录授权窗口（ADR-379）：打开对方授权页（被拦截时给出链接），
- * 每 2 秒查一次进度、收到回调页的消息时立即查；窗口被关掉而仍在等待时进入 "还没有完成授权"。
+ * 每 2 秒查一次进度、收到回调页的消息时立即查；窗口被关掉（或跳到对方站点后浏览器切断了 opener 关系，ADR-484）而仍在等待时进入 "正在等待授权结果"，继续轮询。
  */
 export function useMcpAuthWindow(onDone?: (c: PersonalMcpServer | undefined) => void) {
   const client = useApiClient()
@@ -78,15 +78,13 @@ export function useMcpAuthWindow(onDone?: (c: PersonalMcpServer | undefined) => 
         if (!stopped && st?.status === 'waiting') dispatch({ type: 'closed' })
       })
     }, WATCH_MS)
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && isAuthMessage(e.data)) void check()
-    }
-    window.addEventListener('message', onMessage)
+    // 回调页的通知：postMessage 与 BroadcastChannel（ADR-484）
+    const unlisten = listenAuthMessages(() => void check())
     return () => {
       stopped = true
       window.clearInterval(poll)
       window.clearInterval(watch)
-      window.removeEventListener('message', onMessage)
+      unlisten()
     }
   }, [client, flowId, phase])
 

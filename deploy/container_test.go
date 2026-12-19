@@ -57,8 +57,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if got := svc("db")["image"]; got != "postgres:19.0" {
 		t.Errorf("db 镜像应为官方 postgres:19.0，实际 %v", got)
 	}
-	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.2" {
-		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.2，实际 %v", got)
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.3" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.3，实际 %v", got)
 	}
 	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
 		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)

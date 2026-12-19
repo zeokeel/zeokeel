@@ -90,9 +90,9 @@ describe('登录授权进度（ADR-379）', () => {
     expect(html).toContain('浏览器拦截了授权窗口')
     expect(html).toContain('点这里打开授权页')
   })
-  it('窗口关了还没完成：停在 "还没有完成授权"，可重新打开', async () => {
+  it('窗口关了还没完成：停在 "正在等待授权结果"，可重新打开', async () => {
     const html = await panel({ ...base, phase: 'notDone' })
-    expect(html).toContain('还没有完成授权')
+    expect(html).toContain('正在等待授权结果')
     expect(html).toContain('data-action="my-mcp-auth-reopen"')
   })
   it('失败与超时：原因与 "重新开始"', async () => {

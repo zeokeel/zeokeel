@@ -1,6 +1,6 @@
 // 自定义连接的登录授权（第 23.5.6.1、23.5.7.3 节 D，ADR-377～380）：
 // 添加向导 → 需要登录授权 → 去授权（新窗口 → 回调页 → 自动关闭）→ 已授权看到工具 → 完成；
-// 弹窗被拦截给链接；授权窗口关了没完成停在 "还没有完成授权"；对方拒绝给原因；不支持自动登记时填 Client ID；
+// 弹窗被拦截给链接；授权窗口关了没完成停在 "正在等待授权结果"；对方拒绝给原因；不支持自动登记时填 Client ID；
 // 取消不留下连接；授权过期的卡片 "需要重新授权"，从助理链接直达并重新授权。员工界面不出现技术词。
 import type { Page } from '@playwright/test'
 import { installPersonalMcp, seedPersonalMcp } from '../../mock/personalMcp.ts'
@@ -90,7 +90,7 @@ test('弹窗被拦截：给出打开授权页的链接，在新标签页完成�
   await expect(auth).toHaveAttribute('data-phase', 'done', { timeout: 10_000 })
 })
 
-test('授权窗口关了还没完成：停在 "还没有完成授权"，可重新打开；取消不留下连接 @mock', async ({
+test('授权窗口关了还没完成：停在 "正在等待授权结果"，可重新打开；取消不留下连接 @mock', async ({
   page,
   backend,
   loginAs,
@@ -107,7 +107,7 @@ test('授权窗口关了还没完成：停在 "还没有完成授权"，可重�
   await expect(auth).toContainText('正在等待你在新窗口里完成授权')
   await popup.close()
   await expect(auth).toHaveAttribute('data-phase', 'notDone', { timeout: 10_000 })
-  await expect(auth).toContainText('还没有完成授权')
+  await expect(auth).toContainText('正在等待授权结果')
   await shot(page, 'oauth-05-not-done')
   const againP = page.waitForEvent('popup')
   await auth.locator('[data-action="my-mcp-auth-reopen"]').click()

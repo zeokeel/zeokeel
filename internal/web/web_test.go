@@ -112,7 +112,7 @@ func assertSecurityHeaders(t *testing.T, rec *httptest.ResponseRecorder, csp, ta
 		"X-Content-Type-Options":     "nosniff",
 		"Referrer-Policy":            "strict-origin-when-cross-origin",
 		"Permissions-Policy":         wantPermissions(target),
-		"Cross-Origin-Opener-Policy": "same-origin",
+		"Cross-Origin-Opener-Policy": "same-origin-allow-popups",
 	}
 	for k, v := range want {
 		if got := rec.Header().Get(k); got != v {

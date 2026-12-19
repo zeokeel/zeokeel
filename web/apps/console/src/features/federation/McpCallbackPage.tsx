@@ -5,7 +5,7 @@ import { Alert, Button, Card, Result, Space, Spin } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { idem } from '../../shared/useAction.ts'
-import { authMessage, callbackParams } from './mcpAuth.ts'
+import { callbackParams, notifyAuthDone } from './mcpAuth.ts'
 
 const MY_CONNECTIONS = '/me/mcp-connections'
 
@@ -25,14 +25,10 @@ export function McpCallbackPage() {
     started.current = true
     const p = callbackParams(location.search)
     const notify = (status: 'done' | 'failed') => {
-      try {
-        if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(authMessage(status), window.location.origin)
-          if (status === 'done') window.setTimeout(() => window.close(), 600)
-        }
-      } catch {
-        // 原页面已不在或跨源：留在本页显示结果
-      }
+      // opener 与 BroadcastChannel 双通道（ADR-484）：弹窗跳到对方站点后 opener 关系可能已被切断
+      const opener = window.opener as Window | null
+      notifyAuthDone(status, opener)
+      if (status === 'done') window.setTimeout(() => window.close(), 600)
     }
     if (!p) {
       setState({ phase: 'failed', error: t('myMcp.auth.expired') })

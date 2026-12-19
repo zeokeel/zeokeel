@@ -186,3 +186,45 @@ export function popupFeatures(): string {
   const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2))
   return `popup=yes,width=${w},height=${h},left=${left},top=${top}`
 }
+
+/**
+ * 回调页通知原页面（ADR-484）：有 opener 时 postMessage；另经同源 BroadcastChannel 广播——授权弹窗跳到对方站点后
+ * 浏览器可能切断 opener 关系（对方页面的 COOP 等），只靠 opener 时原页面收不到。
+ */
+export function notifyAuthDone(status: AuthMessage['status'], opener: Window | null): void {
+  const m = authMessage(status)
+  try {
+    if (opener && !opener.closed && typeof window !== 'undefined') opener.postMessage(m, window.location.origin)
+  } catch {
+    // 原页面已不在或跨源
+  }
+  try {
+    const ch = new BroadcastChannel(AUTH_MESSAGE_TYPE)
+    ch.postMessage(m)
+    ch.close()
+  } catch {
+    // 不支持 BroadcastChannel：原页面靠轮询
+  }
+}
+
+/** 原页面接收回调页的通知：本站同源的 postMessage 与 BroadcastChannel；返回取消订阅。 */
+export function listenAuthMessages(cb: (m: AuthMessage) => void): () => void {
+  const onMessage = (e: MessageEvent) => {
+    if (e.origin === window.location.origin && isAuthMessage(e.data)) cb(e.data)
+  }
+  const hasWindow = typeof window !== 'undefined'
+  if (hasWindow) window.addEventListener('message', onMessage)
+  let ch: BroadcastChannel | undefined
+  try {
+    ch = new BroadcastChannel(AUTH_MESSAGE_TYPE)
+    ch.onmessage = (e: MessageEvent) => {
+      if (isAuthMessage(e.data)) cb(e.data)
+    }
+  } catch {
+    ch = undefined
+  }
+  return () => {
+    if (hasWindow) window.removeEventListener('message', onMessage)
+    ch?.close()
+  }
+}

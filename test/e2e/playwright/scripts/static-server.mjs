@@ -45,7 +45,7 @@ export const securityHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
 }
 
 // ADR-098：站点页面（移动端 /m、应用站点 /a、/t、公开表单 /p）开放摄像头与定位，其余页面保持禁用（与 internal/web 一致）
