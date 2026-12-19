@@ -17,7 +17,7 @@ describe('platform.app.list 查询（所有页面共用同一缓存形状）', (
   it('其他文件不得自行定义 platform.app.list 的 queryKey（形状不一致会让首页报 n.filter is not a function）', () => {
     const files = [
       'features/workbench/HomeSections.tsx',
-      'features/workbench/MyAppsPage.tsx',
+      'features/platform-admin/AppsHub.tsx',
       'shell/useConsole.ts',
       'features/platform-admin/AppsPage.tsx',
       'features/saved-views/SavedViewsPage.tsx',

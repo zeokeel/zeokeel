@@ -20,7 +20,7 @@ export interface AppCardApp {
 
 export interface AppCardProps {
   app: AppCardApp
-  /** "打开" 的地址（应用站点）；省略时不显示。 */
+  /** "打开" 的地址（应用站点）；省略、创建中或已停用时不显示。 */
   openHref?: string
   /** "构建" 的地址（构建工作室，负责人 / 开发者）；省略时不显示（终端用户）。 */
   buildHref?: string
@@ -125,7 +125,7 @@ export function AppCard({ app, openHref, buildHref, settingsHref, stage, extra }
         <span style={{ display: 'flex', gap: tokens.space[1] }}>
           {buildHref && btn('build', buildHref)}
           {!buildHref && settingsHref && btn('settings', settingsHref)}
-          {openHref && s !== 'provisioning' && btn('open', openHref)}
+          {openHref && s !== 'provisioning' && s !== 'disabled' && btn('open', openHref)}
         </span>
       </div>
     </article>

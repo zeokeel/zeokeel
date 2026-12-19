@@ -61,8 +61,17 @@ export const routes: RouteObject[] = [
     path: 'admin/apps',
     handle: { requires: ADMIN_REQUIRES.apps, about: 'accessDenied.about.apps' },
     ...lazyPage(
-      () => import('./AppsPage.tsx'),
+      () => import('./AppsHub.tsx'),
       (m) => m.AppsPage,
+    ),
+  },
+  // /apps 与 /admin/apps 是同一个应用页（ADR-486），默认视图不同；/apps 人人可进，内容按权限裁剪
+  {
+    id: 'my-apps',
+    path: 'apps',
+    ...lazyPage(
+      () => import('./AppsHub.tsx'),
+      (m) => m.MyAppsPage,
     ),
   },
   {

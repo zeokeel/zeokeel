@@ -238,6 +238,12 @@ describe('AppCard', () => {
     expect(s).toContain('应用设置')
     expect(s).not.toContain('>构建<')
   })
+  it('已停用：不显示 "打开"（站点已不可访问），仍可构建', () => {
+    const s = html(<AppCard app={{ ...app, status: 'disabled' }} openHref="/a/crm/" buildHref="/studio/crm" />)
+    expect(s).toContain('已停用')
+    expect(s).not.toContain('href="/a/crm/"')
+    expect(s).toContain('href="/studio/crm"')
+  })
   it('首字图标', () => {
     expect(html(<AppCard app={app} />)).toContain('>客<')
   })

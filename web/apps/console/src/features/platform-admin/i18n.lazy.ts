@@ -248,6 +248,14 @@ export const messages = {
         },
       },
     },
+    appsHub: {
+      title: '应用',
+      hint: '平台上的全部应用：在这里打开、构建，或停用、导出、删除。',
+      createBlank: '按标识创建',
+      filterDisabled: '已停用',
+      viewCards: '卡片',
+      viewList: '列表',
+    },
     appsAdmin: {
       key: '应用标识',
       keyHint: '小写字母开头，小写字母与数字，2–24 个字符，创建后不可修改',
@@ -1302,6 +1310,14 @@ export const messages = {
             'Product names, customer short names and internal terms, one per line, matched as whole words in search. Search indexes are rebuilt in the background after saving; object, field and option names are added automatically',
         },
       },
+    },
+    appsHub: {
+      title: 'Apps',
+      hint: 'Every app on the platform: open or build it here, or disable, export and delete it.',
+      createBlank: 'Create by key',
+      filterDisabled: 'Disabled',
+      viewCards: 'Cards',
+      viewList: 'List',
     },
     appsAdmin: {
       key: 'App key',

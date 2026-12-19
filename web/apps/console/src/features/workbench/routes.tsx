@@ -3,19 +3,11 @@ import { lazyPage } from '../lazy.tsx'
 import type { NavItem } from '../types.ts'
 import { HomePage } from './HomePage.tsx'
 
-// 首页与我的应用（第 12.11.2 节）。第八轮取消工作台（ADR-440）：`/` 与旧地址 `/workbench` 只做跳转到 AI 首页，
+// 首页与待办（第 12.11.2 节；应用页 /apps 在 platform-admin，与 /admin/apps 同一页面，ADR-486）。第八轮取消工作台（ADR-440）：`/` 与旧地址 `/workbench` 只做跳转到 AI 首页，
 // 跳转组件很小、直接在入口；其余页面按需加载（第 12.2 节）。
 export const routes: RouteObject[] = [
   { id: 'workbench', index: true, Component: HomePage },
   { id: 'workbench-legacy', path: 'workbench', Component: HomePage },
-  {
-    id: 'my-apps',
-    path: 'apps',
-    ...lazyPage(
-      () => import('./MyAppsPage.tsx'),
-      (m) => m.MyAppsPage,
-    ),
-  },
   {
     id: 'todo-center',
     path: 'todo',

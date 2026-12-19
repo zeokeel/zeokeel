@@ -1,17 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { type AppCreateInput, type AppItem, type AppJobOutput, type AppStatus, hasAbility } from '@zeokeel/api-client'
+import type { AppCreateInput, AppItem, AppStatus } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { useApiClient, usePermissionSet } from '@zeokeel/renderer'
-import { type AppStageInput, appStage, ErrorState, RowActions, StatusTag, type StatusTone } from '@zeokeel/ui'
-import { Alert, Button, Card, Checkbox, Form, Input, Modal, Space, Table } from 'antd'
-import { useState } from 'react'
+import { type AppStageInput, appStage, RowActions, StatusTag, type StatusTone } from '@zeokeel/ui'
+import { Table } from 'antd'
 import { Link, useNavigate } from 'react-router'
-import { APPS_QUERY_KEY, useApps } from '../../shared/apps.ts'
 import { useDateTime } from '../../shared/datetime.ts'
-import { idem, useAction } from '../../shared/useAction.ts'
-import { AdminPage } from './AdminPage.tsx'
-import { AppImportDialog } from './AppImportDialog.tsx'
-import { OwnerCountCell, TakeoverDialog } from './AppOwnership.tsx'
+import { OwnerCountCell } from './AppOwnership.tsx'
+
+// 应用列表视图与应用操作的纯逻辑；页面本身见 AppsHub.tsx（/apps 与 /admin/apps 同一页面，ADR-486）。
 
 export type AppAction = 'enable' | 'disable' | 'export' | 'delete'
 
@@ -159,157 +154,5 @@ export function AppTable({
         },
       ]}
     />
-  )
-}
-
-/**
- * /admin/apps：应用管理（platform.app.list / create / enable / disable / export / import / delete，第 10.13 节；导入见 ADR-122）。
- * 写操作为 high / critical，由后端返回 428 后在确认对话框中确认；建库、导出、删除为后台任务，进度见 /me/jobs。
- */
-export function AppsPage() {
-  const { t } = useTranslation()
-  const client = useApiClient()
-  const qc = useQueryClient()
-  const { busy, run, message } = useAction()
-  const [creating, setCreating] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const [deleting, setDeleting] = useState<AppItem | null>(null)
-  const [takeover, setTakeover] = useState<AppItem | null>(null)
-  // "接管应用" 只对平台管理员（权限集 admin.app.takeover，ADR-235）
-  const canTakeover = hasAbility(usePermissionSet(), 'admin.app.takeover')
-  const [backup, setBackup] = useState(true)
-  const [form] = Form.useForm<AppCreateForm>()
-  const q = useApps()
-  const refresh = () => qc.invalidateQueries({ queryKey: APPS_QUERY_KEY })
-  const jobStarted = (jobId: string) =>
-    void message.success(
-      <span>
-        {t('appsAdmin.jobStarted')} <Link to="/me/jobs">{jobId.slice(0, 8)}</Link>
-      </span>,
-    )
-
-  const create = async () => {
-    const v = await form.validateFields()
-    await run(async () => {
-      const out = await client.call<AppJobOutput>('platform.app.create', { ...appCreateInput(v) }, idem())
-      jobStarted(out.jobId)
-      setCreating(false)
-      form.resetFields()
-      await refresh()
-    })
-  }
-
-  const act = (a: AppItem, action: AppAction) => {
-    if (action === 'delete') {
-      setBackup(true)
-      setDeleting(a)
-      return
-    }
-    void run(async () => {
-      const out = await client.call<{ jobId?: string }>(`platform.app.${action}`, { key: a.key }, idem())
-      if (out.jobId) jobStarted(out.jobId)
-      else void message.success(t('ops.saved'))
-      await refresh()
-    })
-  }
-
-  const remove = () =>
-    void run(async () => {
-      if (!deleting) return
-      const out = await client.call<AppJobOutput>(
-        'platform.app.delete',
-        { key: deleting.key, exportBackup: backup },
-        idem(),
-      )
-      jobStarted(out.jobId)
-      setDeleting(null)
-      await refresh()
-    })
-
-  return (
-    <AdminPage
-      title={t('admin.apps')}
-      actions={
-        <Space>
-          <Button data-action="import-app" onClick={() => setImporting(true)}>
-            {t('appBundle.import')}
-          </Button>
-          <Button type="primary" data-action="create-app" onClick={() => setCreating(true)}>
-            {t('adminNew.app')}
-          </Button>
-        </Space>
-      }
-    >
-      <Card>
-        {/* 出错且没有已加载的数据时只显示错误与重试，不显示空状态（ADR-130） */}
-        {q.error && q.data === undefined ? (
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-        ) : (
-          <AppTable
-            items={q.data ?? []}
-            loading={q.isPending}
-            busy={busy}
-            onAction={act}
-            {...(canTakeover ? { onTakeover: setTakeover } : {})}
-          />
-        )}
-        <Modal
-          okText={t('common.create')}
-          open={creating}
-          title={t('adminNew.app')}
-          onCancel={() => setCreating(false)}
-          onOk={() => void create()}
-          confirmLoading={busy}
-          destroyOnHidden
-        >
-          <Form form={form} layout="vertical">
-            <Form.Item
-              name="key"
-              label={t('appsAdmin.key')}
-              extra={t('appsAdmin.keyHint')}
-              rules={[
-                {
-                  validator: (_r, v?: string) =>
-                    validAppKey(v ?? '') ? Promise.resolve() : Promise.reject(new Error(t('appsAdmin.keyInvalid'))),
-                },
-              ]}
-            >
-              <Input />
-            </Form.Item>
-            <Form.Item name="name" label={t('ops.name')} rules={[{ required: true, max: 100 }]}>
-              <Input />
-            </Form.Item>
-            <Form.Item name="template" label={t('appsAdmin.template')} extra={t('appsAdmin.templateHint')}>
-              <Input />
-            </Form.Item>
-          </Form>
-        </Modal>
-        {takeover && <TakeoverDialog app={takeover} onClose={() => setTakeover(null)} />}
-        <AppImportDialog
-          open={importing}
-          onClose={() => setImporting(false)}
-          onStarted={(jobId) => {
-            jobStarted(jobId)
-            void refresh()
-          }}
-        />
-        <Modal
-          okText={t('appsAdmin.delete')}
-          open={deleting !== null}
-          title={t('appsAdmin.delete')}
-          onCancel={() => setDeleting(null)}
-          onOk={remove}
-          okButtonProps={{ danger: true }}
-          confirmLoading={busy}
-        >
-          <Space orientation="vertical">
-            <Alert type="error" showIcon title={t('appsAdmin.deleteConfirm', { name: deleting?.name ?? '' })} />
-            <Checkbox checked={backup} onChange={(e) => setBackup(e.target.checked)}>
-              {t('appsAdmin.exportBackup')}
-            </Checkbox>
-          </Space>
-        </Modal>
-      </Card>
-    </AdminPage>
   )
 }
