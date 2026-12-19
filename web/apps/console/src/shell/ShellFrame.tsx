@@ -72,13 +72,14 @@ export function SidebarDock({ adminHref, user }: { adminHref?: string | undefine
       {adminHref && (
         <Link
           to={adminHref}
-          className="zk-shell-dock-icon"
+          className="zk-shell-dock-icon zk-shell-dock-labeled"
           data-action="admin-entry"
           {...(inAdmin ? { 'aria-current': 'page' as const } : {})}
           aria-label={t('chrome.shell.admin')}
           title={t('chrome.shell.admin')}
         >
           <ControlOutlined />
+          <span className="zk-shell-dock-label">{t('chrome.shell.adminShort')}</span>
         </Link>
       )}
       {ctx.hasAssistant && <TaskCenter placement="topLeft" />}

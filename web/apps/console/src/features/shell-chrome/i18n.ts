@@ -10,6 +10,7 @@ export const messages = {
       shell: {
         nav: '侧栏',
         admin: '管理后台',
+        adminShort: '管理',
         backToAi: '返回 AI',
         drawer: '打开侧栏',
       },
@@ -84,6 +85,7 @@ export const messages = {
       shell: {
         nav: 'Sidebar',
         admin: 'Admin console',
+        adminShort: 'Admin',
         backToAi: 'Back to AI',
         drawer: 'Open sidebar',
       },

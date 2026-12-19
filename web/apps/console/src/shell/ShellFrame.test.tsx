@@ -66,6 +66,8 @@ describe('统一外壳（ADR-424：没有顶部 header）', () => {
       /data-action="admin-entry"[^>]*href="\/admin\/users"|href="\/admin\/users"[^>]*data-action="admin-entry"/,
     )
     expect(aside(html)).toContain('aria-label="管理后台"')
+    // 入口带文字 "管理"，不只是一个图标（ADR-487）
+    expect(aside(html)).toMatch(/data-action="admin-entry"[\s\S]*?<span class="zk-shell-dock-label">管理<\/span>/)
   })
 
   it('页面工具条：有内容时才显示，在内容区顶部（不是 header）', async () => {

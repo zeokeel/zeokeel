@@ -241,6 +241,16 @@
   color: var(--zk-color-text-secondary);
   font-size: var(--zk-font-size-md);
 }
+.zk-shell-dock-labeled {
+  /* 管理后台入口带文字（ADR-487）：只有图标时管理员不容易发现 */
+  width: auto;
+  gap: var(--zk-space-1);
+  padding-inline: var(--zk-space-2);
+}
+.zk-shell-dock-label {
+  font-size: var(--zk-font-size-sm);
+  white-space: nowrap;
+}
 .zk-shell-dock-icon:hover {
   background: var(--zk-color-fill-hover);
   color: var(--zk-color-text);
