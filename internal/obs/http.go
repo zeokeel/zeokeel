@@ -1,8 +1,11 @@
 package obs
 
 import (
+	"bufio"
 	"context"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -81,6 +84,19 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(b)
 	w.bytes += int64(n)
 	return n, err
+}
+
+// Hijack 供 WebSocket 升级（浏览器插件桥接等）：golang.org/x/net/websocket 直接对 ResponseWriter 做
+// http.Hijacker 类型断言，不经 http.ResponseController，包装层必须自己实现。接管后访问日志记为 101。
+func (w *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	c, rw, err := http.NewResponseController(w.ResponseWriter).Hijack()
+	if err != nil {
+		return nil, nil, fmt.Errorf("接管连接: %w", err)
+	}
+	if !w.wroteHeader {
+		w.status, w.wroteHeader = http.StatusSwitchingProtocols, true
+	}
+	return c, rw, nil
 }
 
 // Unwrap 让 http.ResponseController 访问底层 ResponseWriter（Flush 等）。
