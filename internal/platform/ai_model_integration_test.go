@@ -28,7 +28,10 @@ func newAIModelEnv(t *testing.T) *testEnv {
 	e.isolateSettings(t, aiModelTestSettings...)
 	clean := func() {
 		e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `DELETE FROM platform.ai_model`)
+			if _, err := tx.Exec(ctx, `DELETE FROM platform.ai_model`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `DELETE FROM platform.ai_channel`)
 			return err
 		})
 	}
@@ -116,13 +119,13 @@ func TestAIModelCRUDRoutesAndSetDefault(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM platform.audit WHERE capability_id = 'platform.ai_model.save' AND args::text LIKE '%sk-cheap%'`); n != 0 {
 		t.Fatal("审计不得包含密钥明文")
 	}
-	if n := e.count(t, `SELECT count(*) FROM platform.ai_model WHERE key = $1 AND api_key = 'v1:assistant:n:sk-cheap'`, key); n != 1 {
+	if n := e.count(t, `SELECT count(*) FROM platform.ai_model m JOIN platform.ai_channel c ON c.key = m.channel_key WHERE m.key = $1 AND c.api_key = 'v1:assistant:n:sk-cheap'`, key); n != 1 {
 		t.Fatal("密钥应以 assistant 用途加密保存")
 	}
 	// 修改：不给 apiKey 时保留原密钥
 	e.mustInvoke(t, e.admin, "platform.ai_model.save", map[string]any{"key": key, "title": "快速", "provider": "openai_compatible",
 		"baseUrl": "http://cheap.intra/v1", "model": "qwen-turbo-latest"})
-	if n := e.count(t, `SELECT count(*) FROM platform.ai_model WHERE key = $1 AND api_key = 'v1:assistant:n:sk-cheap' AND title = '快速' AND max_output_tokens IS NULL`, key); n != 1 {
+	if n := e.count(t, `SELECT count(*) FROM platform.ai_model m JOIN platform.ai_channel c ON c.key = m.channel_key WHERE m.key = $1 AND c.api_key = 'v1:assistant:n:sk-cheap' AND m.title = '快速' AND m.max_output_tokens IS NULL`, key); n != 1 {
 		t.Fatal("修改时应保留原密钥并更新其他字段")
 	}
 	// 默认模型不能经 save 修改
@@ -177,7 +180,7 @@ func TestAIModelCRUDRoutesAndSetDefault(t *testing.T) {
 	if model != "qwen-turbo-latest" || apiKey != "v1:assistant:n:sk-cheap" || mkey != key {
 		t.Fatalf("交换后默认模型设置: %s %s %s", model, apiKey, mkey)
 	}
-	if n := e.count(t, `SELECT count(*) FROM platform.ai_model WHERE key = 'default' AND model = $1 AND api_key = 'v1:assistant:n:sk-default'`, def); n != 1 {
+	if n := e.count(t, `SELECT count(*) FROM platform.ai_model m JOIN platform.ai_channel c ON c.key = m.channel_key WHERE m.key = 'default' AND m.model = $1 AND c.api_key = 'v1:assistant:n:sk-default'`, def); n != 1 {
 		t.Fatal("原默认模型应成为一行 ai_model（密文原样）")
 	}
 	if e.resolveAIModel(t, "routine", "") != nil {
@@ -254,8 +257,16 @@ func (e *testEnv) seedAIModelExamples(t *testing.T) {
 	e.seedDefaultModel(t, "qwen-max")
 	e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
 		for _, k := range []string{"m0a1b2c3d", "m0a1b2c3e"} {
-			if _, err := tx.Exec(ctx, `INSERT INTO platform.ai_model (key, title, provider, base_url, api_key, model, updated_at)
-VALUES ($1, '快速', 'openai_compatible', 'http://llm.intra/v1', 'v1:assistant:n:sk-x', 'qwen-turbo', now())
+			if _, err := tx.Exec(ctx, `INSERT INTO platform.ai_model (key, title, provider, base_url, api_key, model, updated_at, channel_key)
+VALUES ($1, '快速', 'openai_compatible', 'http://llm.intra/v1', '', 'qwen-turbo', now(), 'default')
+ON CONFLICT (key) DO NOTHING`, k); err != nil {
+				return err
+			}
+		}
+		// 渠道示例（ADR-491）：c0a1b2c3d 供 ai_model.save 挂模型，c0a1b2c3e 供 ai_channel.delete
+		for _, k := range []string{"c0a1b2c3d", "c0a1b2c3e"} {
+			if _, err := tx.Exec(ctx, `INSERT INTO platform.ai_channel (key, title, provider, base_url, api_key, updated_at)
+VALUES ($1, '阿里云', 'openai_compatible', 'https://dashscope.intra/v1', 'v1:assistant:n:sk-x', now())
 ON CONFLICT (key) DO NOTHING`, k); err != nil {
 				return err
 			}
@@ -264,7 +275,10 @@ ON CONFLICT (key) DO NOTHING`, k); err != nil {
 	})
 	t.Cleanup(func() {
 		e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `DELETE FROM platform.ai_model`)
+			if _, err := tx.Exec(ctx, `DELETE FROM platform.ai_model`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `DELETE FROM platform.ai_channel`)
 			return err
 		})
 	})
