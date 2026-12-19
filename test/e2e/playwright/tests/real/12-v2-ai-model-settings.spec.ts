@@ -57,7 +57,8 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
   await expect(root.locator('[data-zk="ai-disabled"]')).toHaveCount(0)
 
   // 默认渠道（ADR-491）：OpenAI 兼容接口、fakellm 地址；密钥已设置过（其他用例）时先 "替换"；首次配置时对话框里一并填模型名
-  const dialog = page.locator('.ant-modal')
+  // 两个对话框（渠道、确认）关闭动画期间同时在 DOM 中：按名称定位
+  const dialog = page.getByRole('dialog', { name: '编辑默认渠道' })
   await root.locator('[data-zk="ai-channel"][data-default="true"] [data-action="ai-channel-edit"]').click()
   await expect(dialog).toContainText('编辑默认渠道')
   await dialog.locator('[data-provider="openai_compatible"]').click()
@@ -77,9 +78,10 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
 
   // 默认模型：填模型名 → 测试连接（经出站客户端访问 fakellm，沿用刚保存的密钥）→ 有改动时保存并确认
   await root.locator('[data-zk="ai-model-row"][data-default="true"] [data-action="ai-model-edit"]').click()
+  const modelDialog = page.locator('.ant-modal').filter({ has: page.locator('[data-zk="ai-model-dialog"]') })
   await page.locator('#aim-model').fill(MODEL)
   await page.locator('[data-action="ai-model-dialog-test"]').click()
-  const result = dialog.locator('[data-zk="ai-test-result"]')
+  const result = modelDialog.locator('[data-zk="ai-test-result"]')
   await expect(result).toHaveAttribute('data-ok', 'true', { timeout: 30_000 })
   await expect(result).toContainText('连接成功')
   await expect(result).toContainText('pong')
@@ -89,7 +91,7 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
     .then(() => true)
     .catch(() => false)
   if (asked) await new ConfirmPanel(page, confirm).approve()
-  await expect(dialog).toBeHidden({ timeout: 15_000 })
+  await expect(modelDialog).toBeHidden({ timeout: 15_000 })
 
   // 保存后：已配置；默认渠道只显示 "密钥已设置"，页面中没有密钥明文
   await expect(root.locator('[data-zk="ai-channel"][data-default="true"]')).toContainText('密钥已设置')
