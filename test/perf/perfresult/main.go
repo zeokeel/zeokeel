@@ -94,10 +94,10 @@ func check(args []string) error {
 
 func openStore(ctx context.Context, dsn string) (*Store, error) {
 	if dsn == "" {
-		dsn = os.Getenv("ZEOKEEL_PERF_RESULTS_DSN")
+		dsn = os.Getenv("PERF_RESULTS_DSN")
 	}
 	if dsn == "" {
-		return nil, errors.New("需要 -dsn 或环境变量 ZEOKEEL_PERF_RESULTS_DSN")
+		return nil, errors.New("需要 -dsn 或环境变量 PERF_RESULTS_DSN")
 	}
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
@@ -109,7 +109,7 @@ func openStore(ctx context.Context, dsn string) (*Store, error) {
 
 func ingest(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("ingest", flag.ExitOnError)
-	dsn := fs.String("dsn", "", "结果库 DSN（默认 ZEOKEEL_PERF_RESULTS_DSN）")
+	dsn := fs.String("dsn", "", "结果库 DSN（默认 PERF_RESULTS_DSN）")
 	label := fs.String("label", "", "运行标签（例如 m4、nightly）")
 	revision := fs.String("revision", "", "被测版本（提交号）")
 	baseline := fs.String("baseline", "", "基线标签（默认上一次运行）")
@@ -137,7 +137,7 @@ func ingest(ctx context.Context, args []string) error {
 
 func compare(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("compare", flag.ExitOnError)
-	dsn := fs.String("dsn", "", "结果库 DSN（默认 ZEOKEEL_PERF_RESULTS_DSN）")
+	dsn := fs.String("dsn", "", "结果库 DSN（默认 PERF_RESULTS_DSN）")
 	run := fs.Int64("run", 0, "运行 ID")
 	baseline := fs.String("baseline", "", "基线标签（默认上一次运行）")
 	tol := fs.Float64("tolerance", 0.10, "相对容差")

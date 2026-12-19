@@ -6,7 +6,7 @@
 #       -mcp -ratelimit-read 100000 -ratelimit-write 100000 -out test/perf/results/manifest.json
 # 环境变量：
 #   MANIFEST（默认 test/perf/results/manifest.json）、RESULT_DIR（默认 test/perf/results/<时间>）、RUN_LABEL（默认 nightly）、
-#   ZEOKEEL_PERF_RESULTS_DSN（结果库；为空时只检查阈值不入库）、BASELINE（基线标签，默认上一次运行）、
+#   PERF_RESULTS_DSN（结果库；为空时只检查阈值不入库）、BASELINE（基线标签，默认上一次运行）、
 #   SCENARIOS（默认 "read write mcp concurrent snapshot"）、ADMIN_PASSWORD（snapshot 场景的发布部分）、XFF（见 k6/lib.js）。
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -34,7 +34,7 @@ for s in $SCENARIOS; do
 	fi
 done
 REV="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
-if [ -n "${ZEOKEEL_PERF_RESULTS_DSN:-}" ]; then
+if [ -n "${PERF_RESULTS_DSN:-}" ]; then
 	$GO run ./test/perf/perfresult ingest -label "$RUN_LABEL" -revision "$REV" ${BASELINE:+-baseline "$BASELINE"} "$RESULT_DIR"/*.json || status=1
 else
 	$GO run ./test/perf/perfresult check "$RESULT_DIR"/*.json || status=1

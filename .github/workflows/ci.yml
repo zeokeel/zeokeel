@@ -479,7 +479,8 @@ jobs:
       MANIFEST: test/perf/results/nightly/manifest.json
       RUN_LABEL: nightly
       # 结果库；未配置时 run.sh 只检查阈值不入库
-      ZEOKEEL_PERF_RESULTS_DSN: ${{ secrets.ZEOKEEL_PERF_RESULTS_DSN }}
+      # 不用 ZEOKEEL_ 前缀：该前缀的环境变量都会被当作 zeokeel 配置项（第 15.1 节），未知键会让 init 失败
+      PERF_RESULTS_DSN: ${{ secrets.ZEOKEEL_PERF_RESULTS_DSN }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
