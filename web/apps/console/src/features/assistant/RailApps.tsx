@@ -17,6 +17,9 @@ import { filterApps } from './aiRail.ts'
 import { useOrderedApps } from './railHooks.ts'
 import './aishell.css'
 
+/** 侧栏直接列出的常用应用个数（其余在 "应用（N）" 弹层与 /apps）。 */
+export const RAIL_QUICK_APPS = 3
+
 /**
  * 应用弹层（九宫格，第 21.3.3 节，ADR-424）：顶部搜索；每行 3 个应用（图标、名称、待办数），固定的在前、其余按最近使用；
  * 悬停 / 聚焦出现图钉（固定 / 取消固定）；底部 新建应用、模板库（有构建权限时）与 "全部应用"（我的应用页）。全部列出、内部滚动。
@@ -127,7 +130,9 @@ export function AppsPanel({ onNavigate }: { onNavigate?: (() => void) | undefine
  */
 export function RailApps({ onNavigate }: { onNavigate?: (() => void) | undefined }) {
   const { t } = useTranslation()
-  const { apps } = useOrderedApps()
+  const { apps, todoOf } = useOrderedApps()
+  // 常用应用直接列出（固定的在前、其余按最近使用，ADR-488）：以前全部收在弹层里，员工看不到自己有哪些应用
+  const quick = apps.slice(0, RAIL_QUICK_APPS)
   const [open, setOpen] = useState(false)
   const id = useId()
   const wide = useMediaQuery(`(min-width: ${px(tokens.breakpoint.narrow)})`)
@@ -163,6 +168,39 @@ export function RailApps({ onNavigate }: { onNavigate?: (() => void) | undefined
           <RightOutlined aria-hidden="true" className="zk-ai-rail-apps-chevron" />
         </button>
       </Popover>
+      {quick.length > 0 && (
+        <ul className="zk-ai-rail-quick" data-zk="ai-rail-quick">
+          {quick.map((a) => {
+            const count = todoOf(a.key)
+            return (
+              <li key={a.key}>
+                <Link
+                  to={`/a/${encodeURIComponent(a.key)}`}
+                  className="zk-ai-rail-quick-link"
+                  data-zk="ai-rail-quick-app"
+                  data-app={a.key}
+                  onClick={onNavigate}
+                  title={a.name}
+                >
+                  <AppIcon
+                    name={a.name}
+                    icon={a.branding?.icon}
+                    logo={a.branding?.logo}
+                    color={a.branding?.primaryColor}
+                    size={20}
+                  />
+                  <span className="zk-ai-ellipsis">{a.name}</span>
+                  {count > 0 && (
+                    <span className="zk-ai-rail-quick-count" title={t('aiShell.apps.todo', { count })}>
+                      {count > 99 ? '99+' : count}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }

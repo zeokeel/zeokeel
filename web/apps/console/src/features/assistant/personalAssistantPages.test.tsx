@@ -368,6 +368,10 @@ describe('AI 工作台外壳（ADR-220、287）', () => {
     // "应用（N）" 一行，点开九宫格弹层
     expect(rail).toMatch(/data-action="ai-rail-apps-open"[^>]*>.*应用（1）/s)
     expect(rail).toContain('aria-haspopup="dialog"')
+    // 常用应用（固定的在前，最多 3 个）直接列在 "应用（N）" 下面，不用点开弹层（ADR-488）
+    expect(rail).toMatch(
+      /data-zk="ai-rail-quick-app"[^>]*href="\/a\/crm"|href="\/a\/crm"[^>]*data-zk="ai-rail-quick-app"/,
+    )
     expect(rail).toContain('data-action="assistant-settings-open"')
     // 侧栏底部：头像与个人菜单、任务、通知（图标加角标）
     const dock = /data-zk="sidebar-dock"(.*)$/s.exec(rail)?.[1] ?? ''

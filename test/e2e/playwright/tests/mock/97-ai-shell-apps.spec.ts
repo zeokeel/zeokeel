@@ -69,6 +69,9 @@ test('员工 1440：顶栏只有任务、通知与用户菜单；侧栏两行小
   const apps = rail.locator('[data-action="ai-rail-apps-open"]')
   await expect(apps).toHaveText('应用（6）')
   await expect(rail.locator('[data-zk="ai-rail-app"]')).toHaveCount(0)
+  // 常用应用直接列在 "应用（N）" 下（最多 3 个，ADR-488）
+  await expect(rail.locator('[data-zk="ai-rail-quick-app"]')).toHaveCount(3)
+  await page.screenshot({ path: test.info().outputPath('rail-quick.png') })
   const tools = rail.locator('[data-zk="ai-rail-tools"]')
   await expect(tools.locator('[data-zk="ai-pending-pill"]')).toContainText('待办')
   await expect(tools.locator('[data-zk="ai-pending-pill"]')).toHaveAttribute('aria-label', /待我处理/)
