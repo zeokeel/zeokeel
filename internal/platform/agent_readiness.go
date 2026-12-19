@@ -26,9 +26,6 @@ const (
 	readyInfo = "info" // 信息项
 )
 
-// readinessUsageWindow 是「近期用过的模型」的回看窗口（缺价目检查）。
-const readinessUsageWindow = 30 * 24 * time.Hour
-
 type readinessItem struct {
 	Key      string         `json:"key"`
 	Status   string         `json:"status"`
@@ -113,19 +110,15 @@ func (s *Service) agentReadiness(ctx context.Context, c *contract.Call) (*contra
 			return err
 		}
 
-		// 3. 价目：当前模型 + 近 30 天用过的模型都要有当前生效价目
-		models, err := readinessModels(ctx, tx, model, now)
+		// 3. 价目：只检查在用的模型（默认模型 + 被用途指定的模型，ADR-280）；近期用过但已不在配置里的旧模型不算待办（ADR-485）
+		models, err := aiModelsInUseTx(ctx, tx, model)
 		if err != nil {
 			return err
 		}
-		// 被用途指定的其他模型也要有价目（多模型，ADR-280）
-		routed, err := aiModelsInUseTx(ctx, tx, "")
-		if err != nil {
-			return err
+		if models == nil {
+			models = []string{}
 		}
-		models = append(models, routed...)
 		slices.Sort(models)
-		models = slices.Compact(models)
 		missing, err := readinessMissingPrices(ctx, tx, models, now)
 		if err != nil {
 			return err
@@ -244,24 +237,6 @@ func readinessSettingBool(ctx context.Context, tx pgx.Tx, key string) (bool, err
 		return false, nil
 	}
 	return v, nil
-}
-
-// readinessModels 返回需要价目的模型：当前配置的模型与近 30 天出现在用量中的模型（去重、排序）。
-func readinessModels(ctx context.Context, tx pgx.Tx, current string, now time.Time) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT model_id FROM platform.usage_record WHERE at >= $1 AND at < $2`,
-		now.Add(-readinessUsageWindow), now.Add(time.Second))
-	if err != nil {
-		return nil, err
-	}
-	models, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, err
-	}
-	if current != "" {
-		models = append(models, current)
-	}
-	slices.Sort(models)
-	return slices.Compact(models), nil
 }
 
 // readinessMissingPrices 返回在 now 时刻没有生效价目的模型。

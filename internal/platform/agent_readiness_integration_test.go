@@ -117,6 +117,15 @@ VALUES (gen_random_uuid(), 'org', $1, $2, 100, 0, 0, now())`, org, period)
 		t.Fatalf("全部就绪 = %v", out)
 	}
 
+	// 近期用过但已不在配置里的旧模型：只在用量里出现，不算缺价目（ADR-485）
+	oldModel := uniq("ready_old")
+	e.exec(t, `INSERT INTO platform.usage_record (at, user_id, purpose, model_id, currency, price_snapshot)
+VALUES ($1, $2, 'personal', $3, 'CNY', '{}'::jsonb)`, now.Add(-24*time.Hour), e.admin.UserID, oldModel)
+	out = e.mustInvoke(t, e.admin, id, map[string]any{})
+	if f := wantReadiness(t, out, "price", "ok", false); slices.Contains(f["missingModels"].([]any), any(oldModel)) {
+		t.Fatalf("旧模型不应列为缺价目：%v", f)
+	}
+
 	// 个人助理总开关关闭：阻塞
 	e.svc.SetAssistantEnabled(false)
 	out = e.mustInvoke(t, e.admin, id, map[string]any{})
