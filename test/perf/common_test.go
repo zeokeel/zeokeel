@@ -197,3 +197,72 @@ func TestTestScriptsUseCommonLib(t *testing.T) {
 		}
 	}
 }
+
+// 夜间压测从同一台机器以数百个用户登录，/auth/* 按客户端 IP 限流（第 9.2.1 节）：ci.yml 开启 XFF，
+// run.sh 把它传给 k6（-e XFF）与 loadgen（-xff），压测配置信任本机代理。
+func TestNightlyPerfLoginsUseXFF(t *testing.T) {
+	ci := mustReadFile(t, "../../.github/workflows/ci.yml")
+	i := strings.Index(ci, "nightly-perf:")
+	if i < 0 {
+		t.Fatal("ci.yml 缺少 nightly-perf")
+	}
+	job := ci[i:]
+	if j := strings.Index(job[1:], "\n  # "); j > 0 {
+		job = job[:j]
+	}
+	if !strings.Contains(job, `XFF: "1"`) {
+		t.Error(`nightly-perf 应设置 XFF: "1"`)
+	}
+	run := mustReadFile(t, "run.sh")
+	for _, want := range []string{`-e XFF="${XFF:-}"`, `$xff`} {
+		if !strings.Contains(run, want) {
+			t.Errorf("run.sh 缺少 %q", want)
+		}
+	}
+	if cfg := mustReadFile(t, "zeokeel.yaml"); !strings.Contains(cfg, `trusted_proxies: ["127.0.0.1/32"]`) {
+		t.Error("test/perf/zeokeel.yaml 应信任 127.0.0.1")
+	}
+}
+
+// GitHub 托管 runner（4 vCPU，zeokeel、PG、压测驱动同机）达不到第 1.5 节的验收硬件：夜间压测用 PERF_PROFILE=ci
+// 缩小数据规模与速率，结果是 "本机基线"（第 15.12 节，ADR-483）；阈值不变。
+func TestNightlyPerfUsesCIProfile(t *testing.T) {
+	ci := mustReadFile(t, "../../.github/workflows/ci.yml")
+	i := strings.Index(ci, "nightly-perf:")
+	if i < 0 {
+		t.Fatal("ci.yml 缺少 nightly-perf")
+	}
+	job := ci[i:]
+	if j := strings.Index(job[1:], "\n  # "); j > 0 {
+		job = job[:j]
+	}
+	for _, want := range []string{`PERF_PROFILE: ci`, `-DZEOKEEL_PERF_APPS=`, `-DZEOKEEL_PERF_USERS=`, `-DZEOKEEL_PERF_ROWS=`} {
+		if !strings.Contains(job, want) {
+			t.Errorf("nightly-perf 缺少 %q", want)
+		}
+	}
+	run := mustReadFile(t, "run.sh")
+	for _, want := range []string{`PERF_PROFILE`, `-e READ_RPS=`, `-e WRITE_RPS=`, `-e MCP_RPS=`, `-e ONLINE=`, `-e DURATION=`, `-rate`, `-online`} {
+		if !strings.Contains(run, want) {
+			t.Errorf("run.sh 缺少 %q", want)
+		}
+	}
+	dist := mustReadFile(t, "../../cmake/Dist.cmake")
+	for _, want := range []string{`ZEOKEEL_PERF_APPS`, `-apps "${ZEOKEEL_PERF_APPS}"`, `-users "${ZEOKEEL_PERF_USERS}"`, `-rows "${ZEOKEEL_PERF_ROWS}"`} {
+		if !strings.Contains(dist, want) {
+			t.Errorf("cmake/Dist.cmake 缺少 %q", want)
+		}
+	}
+}
+
+// 场景顺序：snapshot 测冷启动（serve 刚启动）且与 mcp 都依赖 10 分钟有效的 MCP 令牌，排在最前；
+// 判定只读场景结果 JSON，不把同目录的 datagen 清单当结果（夜间 CI 的 MANIFEST 在 RESULT_DIR 下）。
+func TestPerfRunOrderAndResultFiles(t *testing.T) {
+	run := mustReadFile(t, "run.sh")
+	if !strings.Contains(run, `SCENARIOS="${SCENARIOS:-snapshot mcp read write concurrent}"`) {
+		t.Error("run.sh 默认场景顺序应为 snapshot mcp read write concurrent")
+	}
+	if strings.Contains(run, `"$RESULT_DIR"/*.json`) {
+		t.Error("run.sh 不应把 RESULT_DIR 下全部 JSON（含清单）交给 perfresult")
+	}
+}

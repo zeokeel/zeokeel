@@ -6,6 +6,10 @@ set(ZEOKEEL_PLAYWRIGHT_DIR "${CMAKE_SOURCE_DIR}/test/e2e/playwright" CACHE PATH 
 set(ZEOKEEL_FUZZTIME "10m" CACHE STRING "fuzz 时长")
 set(ZEOKEEL_PERF_SCRIPT "${CMAKE_SOURCE_DIR}/test/perf/run.sh" CACHE FILEPATH "性能测试脚本")
 set(ZEOKEEL_PERF_MANIFEST "$ENV{MANIFEST}" CACHE STRING "性能造数清单输出路径（夜间 perf 使用）")
+# 造数规模：默认第 1.5 节（50 个应用、5000 用户、每应用 20000 条）；夜间 CI 在托管 runner 上用缩小档（ADR-483）。
+set(ZEOKEEL_PERF_APPS "50" CACHE STRING "性能造数应用数")
+set(ZEOKEEL_PERF_USERS "5000" CACHE STRING "性能造数用户数")
+set(ZEOKEEL_PERF_ROWS "20000" CACHE STRING "性能造数每个应用的记录数")
 
 add_custom_target(notices
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${ZEOKEEL_DIST_DIR}"
@@ -62,7 +66,7 @@ add_custom_target(perf
 
 add_custom_target(perf-datagen
   COMMAND "${GO_EXECUTABLE}" run ./test/perf/datagen
-    -base http://127.0.0.1:8080 -origin http://localhost:8080 -apps 50 -users 5000 -rows 20000 -mcp
+    -base http://127.0.0.1:8080 -origin http://localhost:8080 -apps "${ZEOKEEL_PERF_APPS}" -users "${ZEOKEEL_PERF_USERS}" -rows "${ZEOKEEL_PERF_ROWS}" -mcp
     -ratelimit-read 100000 -ratelimit-write 100000 -out "${ZEOKEEL_PERF_MANIFEST}"
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   USES_TERMINAL

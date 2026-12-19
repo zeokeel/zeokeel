@@ -2,18 +2,22 @@
 // 带 row_version）。阈值：create / update P95 ≤ 150 ms、达到吞吐、失败率 < 0.1%。
 // 写入按用户限流 5 次/秒（第 8.12 节）：默认 150 个 VU 各约 2 次/秒。
 //   k6 run -e MANIFEST=manifest.json test/perf/k6/write.js
-import { TARGET, manifest, pickApp, login, userFor, call, newItem, summary } from './lib.js';
+import { TARGET, preLogin, sessionFor, pickApp, call, newItem, summary } from './lib.js';
 
 const rate = Number(__ENV.WRITE_RPS || TARGET.writeRPS);
 
+// 预分配的 VU 数：setup() 为它们预先登录（本机基线第 4.1 节：开头的登录风暴会挤掉迭代）
+const vus = Number(__ENV.VUS || 150);
+
 export const options = {
+  setupTimeout: __ENV.SETUP_TIMEOUT || '10m',
   scenarios: {
     write: {
       executor: 'constant-arrival-rate',
       rate,
       timeUnit: '1s',
       duration: __ENV.DURATION || '5m',
-      preAllocatedVUs: Number(__ENV.VUS || 150),
+      preAllocatedVUs: vus,
       maxVUs: Number(__ENV.MAX_VUS || 150),
     },
   },
@@ -27,13 +31,14 @@ export const options = {
   },
 };
 
-let sid = null;
 const mine = []; // 本 VU 新建的记录：{cap, id, row_version}
 
-export default function () {
-  if (sid === null) {
-    sid = login(userFor(__VU - 1), manifest.password);
-  }
+export function setup() {
+  return preLogin(vus);
+}
+
+export default function (data) {
+  const sid = sessionFor(data);
   if (mine.length > 0 && Math.random() < 0.5) {
     const r = mine[Math.floor(Math.random() * mine.length)];
     const res = call(sid, `${r.prefix}.update`, { id: r.id, row_version: r.row_version, status: 'doing', qty: Math.floor(Math.random() * 1000) }, 'update');

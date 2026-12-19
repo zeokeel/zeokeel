@@ -34,11 +34,13 @@ type fakeServer struct {
 	confirms int
 	calls    map[string]int
 	tokens   []string // 已签发令牌的 resource
-	failOnce map[string]bool
-	notYet   map[string]int // 能力 → 前若干次返回 404 not_found（模拟发布后注册表尚未加载新快照）
-	settings map[string]any
-	jwk      map[string]any
-	jtis     map[string]bool
+	// itemsAtToken 是每次签发令牌时全部应用的记录总数（令牌有效期 10 分钟，应在造数全部完成后签发）
+	itemsAtToken []int
+	failOnce     map[string]bool
+	notYet       map[string]int // 能力 → 前若干次返回 404 not_found（模拟发布后注册表尚未加载新快照）
+	settings     map[string]any
+	jwk          map[string]any
+	jtis         map[string]bool
 }
 
 type fakeApp struct {
@@ -318,6 +320,11 @@ func (f *fakeServer) token(w http.ResponseWriter, r *http.Request) {
 	f.jtis[claims["jti"].(string)] = true
 	res := r.Form.Get("resource")
 	f.tokens = append(f.tokens, res+" "+r.Form.Get("scope"))
+	total := 0
+	for _, a := range f.apps {
+		total += len(a.items)
+	}
+	f.itemsAtToken = append(f.itemsAtToken, total)
 	writeJSON(w, 200, map[string]any{"access_token": "tok:" + res, "token_type": "Bearer", "expires_in": 3600})
 }
 

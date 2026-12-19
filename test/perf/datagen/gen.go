@@ -221,17 +221,20 @@ func Generate(ctx context.Context, c *Client, cfg Config, seeder Seeder) (*Manif
 		if app.SampleIDs, err = sampleIDs(ctx, c, key, cfg.Samples); err != nil {
 			return err
 		}
-		if cfg.MCP {
-			scope := "app:" + key + ":write"
-			if app.MCPToken, err = c.TokenWithAssertion(ctx, svc.ID, akey, issuer, c.Origin+"/mcp/apps/"+key, scope); err != nil {
-				return fmt.Errorf("应用 %s 的 MCP 令牌：%w", key, err)
-			}
-		}
 		m.Apps[i] = app
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if cfg.MCP {
+		// MCP 令牌有效期 10 分钟：全部应用造完数后统一签发，避免先造完的应用的令牌在压测开始前过期
+		for i := range m.Apps {
+			key := m.Apps[i].Key
+			if m.Apps[i].MCPToken, err = c.TokenWithAssertion(ctx, svc.ID, akey, issuer, c.Origin+"/mcp/apps/"+key, "app:"+key+":write"); err != nil {
+				return nil, fmt.Errorf("应用 %s 的 MCP 令牌：%w", key, err)
+			}
+		}
 	}
 	return m, nil
 }

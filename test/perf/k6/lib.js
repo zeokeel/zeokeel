@@ -35,10 +35,11 @@ export function pickApp() {
 
 // login 以压测用户登录，返回会话 Cookie 值。__Host- Cookie 要求 Secure，http 压测环境下 k6 的 cookie jar 不会回传，
 // 因此手动保存。
-export function login(username, password) {
+// key 决定 XFF 地址（默认当前 VU；setup() 中 __VU 为 0，预登录按序号区分）。
+export function login(username, password, key = __VU) {
   const headers = { 'Content-Type': 'application/json', Origin: ORIGIN };
   if (__ENV.XFF === '1') {
-    headers['X-Forwarded-For'] = `10.${(__VU >> 16) & 255}.${(__VU >> 8) & 255}.${__VU & 255}`;
+    headers['X-Forwarded-For'] = `10.${(key >> 16) & 255}.${(key >> 8) & 255}.${key & 255}`;
   }
   const res = http.post(`${BASE}/auth/login`, JSON.stringify({ username, password }), {
     headers,
@@ -51,6 +52,21 @@ export function login(username, password) {
     fail(`用户 ${username} 登录失败：HTTP ${res.status} ${res.body}`);
   }
   return c[0].value;
+}
+
+// preLogin 在 setup() 中为 n 个 VU 预先登录（计时前，登录不计入场景请求），返回会话列表；
+// 第 v 个 VU 用 sids[(v - 1) % n]，与迭代中登录时的用户分配一致。
+export function preLogin(n) {
+  const sids = [];
+  for (let i = 0; i < n; i += 1) {
+    sids.push(login(userFor(i), manifest.password, i + 1));
+  }
+  return { sids };
+}
+
+// sessionFor 返回当前 VU 在 setup() 中预登录的会话。
+export function sessionFor(data) {
+  return data.sids[(__VU - 1) % data.sids.length];
 }
 
 // userFor 返回第 i 个压测用户名（在 5000 个注册用户中轮转）。

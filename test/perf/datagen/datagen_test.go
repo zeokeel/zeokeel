@@ -163,6 +163,32 @@ func TestGenerateEndToEnd(t *testing.T) {
 	}
 }
 
+// MCP 令牌有效期 10 分钟（第 9 章）：造数可能远超 10 分钟，令牌应在全部应用造完数之后统一签发，
+// 否则先造完的应用的令牌在压测开始前就已过期（snapshot 场景的冷启动 tools/list 返回 401）。
+func TestGenerateIssuesMCPTokensLast(t *testing.T) {
+	f := newFakeServer(t)
+	c := loggedIn(t, f)
+	cfg := Config{Apps: 3, Users: 1, RowsPerApp: 4, Workers: 1, KeyPrefix: "perf", UserPrefix: "pu", Password: "Perf-pass-2026",
+		Group: "perf-users", MCP: true, PollInterval: time.Millisecond, Samples: 2}
+	m, err := Generate(context.Background(), c, cfg, &HTTPSeeder{Client: c, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.itemsAtToken) != 3 {
+		t.Fatalf("令牌 %v", f.tokens)
+	}
+	for _, n := range f.itemsAtToken {
+		if n != 12 {
+			t.Fatalf("签发令牌时记录总数 %v，应在全部 12 条写完之后", f.itemsAtToken)
+		}
+	}
+	for _, a := range m.Apps {
+		if a.MCPToken == "" {
+			t.Fatalf("清单 = %+v", m.Apps)
+		}
+	}
+}
+
 // 发布完成后注册表异步加载新快照（EventDSLPublished），刚发布的应用能力可能短暂不存在，应等待而不是失败。
 func TestGenerateWaitsForPublishedCapabilities(t *testing.T) {
 	f := newFakeServer(t)

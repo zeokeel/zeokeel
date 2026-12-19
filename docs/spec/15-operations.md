@@ -481,7 +481,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 
 ## 15.12 性能测试运行手册（ADR-099）
 
-1. **环境：** 验收用第 1.5 节的硬件（zeokeel 单实例 8 vCPU / 16 GB，PG 同规格独立部署）；其他硬件上的结果标注为 "本机基线"，记录 CPU、内存、PG 参数、数据规模与压测机是否同机。PG 启用 `pg_stat_statements`（`shared_preload_libraries`）。`server.trusted_proxies` 包含压测机地址（500 并发登录需要带 `X-Forwarded-For` 绕开按 IP 的登录限流，第 9.2.1 节）。
+1. **环境：** 验收用第 1.5 节的硬件（zeokeel 单实例 8 vCPU / 16 GB，PG 同规格独立部署）；其他硬件上的结果标注为 "本机基线"，记录 CPU、内存、PG 参数、数据规模与压测机是否同机。夜间 CI 在 GitHub 托管 runner 上以缩小档运行（`PERF_PROFILE=ci`，造数 20 个应用、1000 用户、每应用 5000 条；read 300、write 60、mcp 150 次/秒，concurrent 150 在线；阈值不变），结果是本机基线（ADR-483）。PG 启用 `pg_stat_statements`（`shared_preload_libraries`）。`server.trusted_proxies` 包含压测机地址（500 并发登录需要带 `X-Forwarded-For` 绕开按 IP 的登录限流，第 9.2.1 节）。
 2. **造数：** `go run ./test/perf/datagen -apps 50 -users 5000 -rows 20000 -seed-dsn <超级用户 DSN> -mcp -ratelimit-read 100000 -ratelimit-write 100000 -out test/perf/results/manifest.json`（管理员密码经环境变量 `ZEOKEEL_PERF_ADMIN_PASSWORD`）。单表规模另用 `-apps 1 -key-prefix big -rows <行数>` 写入一个应用。
 3. **驱动：** 有 k6 时 `test/perf/run.sh`；没有 k6 时 `go run ./test/perf/loadgen -scenario read|write|concurrent|mcp|snapshot -manifest … [-rate -duration -vus -max-vus -online -ramp -xff -query-pages]`，阈值不达标时退出码 99。场景、阈值与 `test/perf/k6/*.js` 相同；`startup` 用 `test/perf/startup.sh`。
 4. **采集：** 每个场景记录 zeokeel 进程与 PG 容器的 CPU / 内存、`/metrics` 前后快照与 `pg_stat_statements` 前 20 条；应用进程的热点用 `go test -bench` 复现（服务端不开放 pprof 路由，第 10.12 节）。

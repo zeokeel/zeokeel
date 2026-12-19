@@ -478,6 +478,10 @@ jobs:
       RESULT_DIR: test/perf/results/nightly
       MANIFEST: test/perf/results/nightly/manifest.json
       RUN_LABEL: nightly
+      # 数百个压测用户从本机登录：/auth/* 按客户端 IP 限流，登录带每个 VU 不同的 X-Forwarded-For（test/perf/zeokeel.yaml 信任 127.0.0.1）
+      XFF: "1"
+      # 托管 runner 只有 4 vCPU 且 zeokeel、PG、k6 同机，达不到第 1.5 节验收硬件：缩小速率与造数规模，结果记为本机基线（ADR-483）
+      PERF_PROFILE: ci
       # 结果库；未配置时 run.sh 只检查阈值不入库
       # 不用 ZEOKEEL_ 前缀：该前缀的环境变量都会被当作 zeokeel 配置项（第 15.1 节），未知键会让 init 失败
       PERF_RESULTS_DSN: ${{ secrets.ZEOKEEL_PERF_RESULTS_DSN }}
@@ -502,11 +506,11 @@ jobs:
           k6-version: 2.4.0
       - name: 构建
         run: |
-          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_PERF_APPS=20 -DZEOKEEL_PERF_USERS=1000 -DZEOKEEL_PERF_ROWS=5000
           cmake --build build -j --target zeokeel
       - name: PostgreSQL 19、zeokeel_admin 与 zeokeel init（test/perf/init.sh，配置见 test/perf/zeokeel.yaml）
         run: sh test/perf/init.sh
-      - name: 造数据（datagen：50 个应用、5000 用户）
+      - name: 造数据（datagen，CI 档：20 个应用、1000 用户、每应用 5000 条）
         run: |
           set -euo pipefail
           . test/lib/common.sh

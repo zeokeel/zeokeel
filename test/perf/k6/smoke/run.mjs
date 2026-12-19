@@ -69,9 +69,21 @@ globalThis.__fake = (method, url, body, headers) => {
 
 const mod = await import(script);
 const opts = mod.options || {};
+// read / write 在 setup() 中为预分配的 VU 登录（计时前，避免开头的登录风暴挤掉迭代），迭代中不再登录。
+const preLogin = /\/(read|write)\.js$/.test(script);
+if (preLogin && typeof mod.setup !== 'function') {
+  console.error('read / write 脚本应在 setup() 中预先登录');
+  process.exit(1);
+}
+const data = typeof mod.setup === 'function' ? await mod.setup() : undefined;
+const loginsBefore = requests.filter((r) => r.tags.cap === 'login').length;
 for (let i = 0; i < iterations; i += 1) {
   globalThis.__VU = 1 + (i % 7);
-  await mod.default();
+  await mod.default(data);
+}
+if (preLogin && requests.filter((r) => r.tags.cap === 'login').length !== loginsBefore) {
+  console.error('read / write 迭代中不应再登录');
+  process.exit(1);
 }
 if (stats.failed.length > 0) {
   console.error('检查失败：', [...new Set(stats.failed)].join('、'));
