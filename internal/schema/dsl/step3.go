@@ -372,6 +372,10 @@ func (v *validator) checkField(d *Document, fp string, s *Schema) {
 		if s.XRollup.Aggregate != "count" && s.XRollup.Field == "" {
 			v.errorf(CodeFieldType, d, fp+"/x-zeokeel-rollup", "aggregate: %s 必须给出 field", s.XRollup.Aggregate)
 		}
+		// 异步汇总（P2）尚无实现：明确报错，不静默按 sync 执行（第 5.5.6 节，ADR-473）。
+		if s.XRollup.Mode == "async" {
+			v.errorf(CodeUnsupported, d, fp+"/x-zeokeel-rollup/mode", "汇总 mode: async 暂不支持，请删除 mode 或改为 sync（同步汇总）")
+		}
 	}
 	if s.XAutonumber != nil && lt != TypeAutonumber {
 		v.errorf(CodeFieldType, d, fp+"/x-zeokeel-autonumber", "x-zeokeel-autonumber 只适用于 x-zeokeel-type: autonumber")

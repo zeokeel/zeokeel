@@ -85,3 +85,14 @@ func TestSystemPromptBusinessLanguage(t *testing.T) {
 	assert.Contains(t, sys, "不要在回复中展示 SQL、DDL")
 	assert.Contains(t, sys, "plan.summary")
 }
+
+// 测试版同步失败时的修复流程（ADR-468）：读原因 → 修草稿 → 重试测试版同步；正式发布仍只由用户完成。
+func TestSystemPromptTestEnvRepairLoop(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3})
+	for _, s := range []string{"testenv_get", "migration_get", "dsl_load_status", "migration_drift_check", "testenv_sync", "propose_changes"} {
+		assert.Contains(t, sys, s)
+	}
+	assert.Contains(t, sys, "测试版同步失败时")
+	assert.Contains(t, sys, "crm.dsl.publish")
+	assert.NotContains(t, sys, "重置测试版：这些只能由用户")
+}

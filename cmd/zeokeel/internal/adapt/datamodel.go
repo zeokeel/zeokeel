@@ -360,6 +360,7 @@ func childFields(filter string) []string {
 
 var reSize = regexp.MustCompile(`^([1-9][0-9]*)(B|KB|MB|GB|KiB|MiB|GiB)$`)
 
+// bounded: 只读常量表，初始化后不再写入。
 var sizeUnits = map[string]int64{"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30}
 
 // parseSize 解析 x-zeokeel-file.maxSize（如 20MiB）为字节数；空串为 0（缺省）。

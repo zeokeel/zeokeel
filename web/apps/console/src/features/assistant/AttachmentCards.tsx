@@ -11,6 +11,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
+import { tokens } from '@zeokeel/ui'
 
 import { FileTypeIcon } from './FileTypeIcon.tsx'
 import './attachments.css'
@@ -19,7 +20,11 @@ import { formatBytes } from './workbench.ts'
 function Thumb({ name, url }: { name: string; url?: string | undefined }) {
   return (
     <span className="zk-att-thumb" aria-hidden="true">
-      {url ? <img src={url} alt="" loading="lazy" /> : <FileTypeIcon name={name} style={{ fontSize: 20 }} />}
+      {url ? (
+        <img src={url} alt="" loading="lazy" />
+      ) : (
+        <FileTypeIcon name={name} style={{ fontSize: tokens.font.size.lg }} />
+      )}
     </span>
   )
 }

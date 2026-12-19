@@ -14,7 +14,7 @@ import { AssistantPanel } from '@zeokeel/assistant'
 import { brandIds } from '@zeokeel/brand'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, ErrorState, hairline, px, Section, StepWizard, tokens } from '@zeokeel/ui'
+import { cssVar, ErrorState, hairline, LinkButton, px, Section, StepWizard, tokens } from '@zeokeel/ui'
 import { App, Button, Form, Input, Result, Skeleton, Space, Spin, Typography } from 'antd'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
@@ -30,6 +30,7 @@ import { DraftChanges } from './DraftChanges.tsx'
 import {
   type AskTarget,
   firstMessage,
+  generateStart,
   STEPS_SUBSTEPS,
   type StepsSubstep,
   templateDescription,
@@ -40,6 +41,7 @@ import { type AskAiHandler, DraftPreview } from './Preview.tsx'
 import { PublishPanel } from './PublishPanel.tsx'
 import { StepsBuilder } from './StepsBuilder.tsx'
 import { TestEnvPanel } from './TestEnvPanel.tsx'
+import './build.css'
 
 const enc = encodeURIComponent
 const STEP_KEYS = ['describe', 'generate', 'preview', 'try', 'publish'] as const
@@ -256,22 +258,43 @@ function GenerateStep({ app, info }: { app: string; info: AppItemV2 }) {
   const tplTitle = tplName ? (tplItem?.title ?? tplName) : undefined
   const tplAuto = tplItem ? templateAutoText(t, tplItem) : undefined
   const description = info.description?.trim() ?? ''
+  const historyLoaded = useStore(b.store, (s) => s.historyLoaded)
+  const conversations = useStore(b.store, (s) => s.conversations)
+  // 进入本步骤只决定一次：之后用户点 "新对话" 清空对话区时不再自动打开或发送
+  const started = useRef(false)
   useEffect(() => {
-    if (status !== 'ready' || !empty || !description || (tplName && templates.isPending)) return
+    if (started.current || (tplName && templates.isPending)) return
     const k = brandIds.storageKey(`wizard.${app}.sent`)
-    if (sessionStorage.getItem(k)) return
-    sessionStorage.setItem(k, '1')
-    void b.store.getState().send(firstMessage(description, tplTitle, tplAuto))
-  }, [status, empty, description, tplName, tplTitle, tplAuto, templates.isPending, app, b.store])
+    const next = generateStart({
+      status,
+      empty,
+      historyLoaded,
+      conversations,
+      description,
+      sent: !!sessionStorage.getItem(k),
+    })
+    if (next.kind === 'wait') return
+    started.current = true
+    if (next.kind === 'open') void b.store.getState().open(next.id).catch(b.onError)
+    else if (next.kind === 'send') {
+      sessionStorage.setItem(k, '1')
+      void b.store.getState().send(firstMessage(description, tplTitle, tplAuto))
+    }
+  }, [
+    status,
+    empty,
+    historyLoaded,
+    conversations,
+    description,
+    tplName,
+    tplTitle,
+    tplAuto,
+    templates.isPending,
+    app,
+    b,
+  ])
   return (
-    <div
-      style={{
-        display: 'grid',
-        gap: tokens.layout.cardGap,
-        gridTemplateColumns: `minmax(0, 3fr) minmax(${px(300)}, 2fr)`,
-        alignItems: 'start',
-      }}
-    >
+    <div className="zk-build-columns" style={{ gap: tokens.layout.cardGap }}>
       <div
         style={{
           display: 'flex',
@@ -457,6 +480,11 @@ function WizardForApp({ app, stepsMode }: { app: string; stepsMode: boolean }) {
                   void asker.store.getState().send(t('builder.test.aiSeedMessage'), { allowTestWrites: true })
                   asker.ask?.('')
                 },
+                // 让助手修复测试版问题（ADR-468）：失败原因作为消息发给搭建助手
+                onAiFix: (message: string) => {
+                  void asker.store.getState().send(message)
+                  asker.ask?.('')
+                },
               }
             : {})}
         >
@@ -494,9 +522,7 @@ function WizardForApp({ app, stepsMode }: { app: string; stepsMode: boolean }) {
         {...next}
         toolbar={
           <Space>
-            <Link to="/" tabIndex={-1}>
-              <Button>{t('builder.wizard.later')}</Button>
-            </Link>
+            <LinkButton to="/">{t('builder.wizard.later')}</LinkButton>
             {!info.data?.launchedAt && (
               <Button danger onClick={discard} data-action="discard">
                 {t('builder.wizard.discard')}
@@ -528,11 +554,7 @@ export function WizardPage() {
         current={0}
         heading={t('builder.wizard.heading.describe')}
         subheading={t(stepsMode ? 'builder.wizard.stepsHint' : 'builder.wizard.describeHint')}
-        toolbar={
-          <Link to="/" tabIndex={-1}>
-            <Button>{t('common.cancel')}</Button>
-          </Link>
-        }
+        toolbar={<LinkButton to="/">{t('common.cancel')}</LinkButton>}
       >
         <DescribeStep onCreated={(key, steps) => setParams(steps ? { app: key, mode: 'steps' } : { app: key })} />
       </StepWizard>

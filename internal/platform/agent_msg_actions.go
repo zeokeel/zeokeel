@@ -310,6 +310,7 @@ func (s *Service) personalChatReplaceTx(ctx context.Context, tx pgx.Tx, convID, 
 
 // ---------- 会话自动标题（ADR-333）----------
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 var autoTitleFlags sync.Map // *Service -> bool
 
 // SetAgentAutoTitle 开启首轮完成后的自动标题（cmd 接线时开启；测试默认关闭，避免额外的模型调用打乱脚本化模型）。
@@ -328,7 +329,7 @@ func (s *Service) agentMaybeAutoTitleAsync(ctx context.Context, taskID uuid.UUID
 	run.Go(context.WithoutCancel(ctx), "agent-auto-title", func(c context.Context) error {
 		s.agentAutoTitle(c, taskID)
 		return nil
-	}, nil)
+	}, run.LogError)
 }
 
 // agentAutoTitle 为任务所在的个人助理会话生成标题：只在任务已完成（或被停止且已有回复 / 步骤）且会话标题来源仍为 message 时进行；

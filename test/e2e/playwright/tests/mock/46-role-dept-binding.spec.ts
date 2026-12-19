@@ -66,13 +66,13 @@ test('按部门授予的角色：必须选部门，成员行显示负责的部�
   await dlg.getByLabel('员工', { exact: true }).fill('张销售')
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '张销售' }).click()
   // 没选部门不能提交
-  await expect(dlg.getByRole('button', { name: /确\s*定|OK/ })).toBeDisabled()
+  await expect(dlg.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })).toBeDisabled()
   await dlg.getByLabel('负责的部门').click()
   await page.locator('.ant-select-dropdown:visible').getByText('华南销售部').click()
   await dlg.locator('[data-zk="role-scope"] .ant-alert').click()
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0)
   await dlg.getByRole('checkbox', { name: '含下级部门' }).uncheck()
-  await dlg.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dlg.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('crm.role.bind').length).toBe(1)
   expect(backend.callsOf('crm.role.bind')[0]?.args).toMatchObject({
     role: 'dept_manager',
@@ -87,7 +87,7 @@ test('按部门授予的角色：必须选部门，成员行显示负责的部�
   const row = page.locator('.ant-list-item').filter({ hasText: '华南销售部' })
   await (await rowMenuItem(page, row, '移除')).click()
   await page
-    .getByRole('button', { name: /确\s*定|OK/ })
+    .getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
     .last()
     .click()
   await expect.poll(() => backend.callsOf('crm.role.unbind').at(-1)?.args.scopeDepartmentId).toBe('dep_south')

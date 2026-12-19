@@ -5,7 +5,8 @@ import { PermScenario } from '../../mock/perm.ts'
 import { rowMenuItem } from '../../pages/rowActions.ts'
 import { expect, mockTest as test } from '../../support/fixtures.ts'
 
-const okButton = (dlg: import('@playwright/test').Locator) => dlg.getByRole('button', { name: /确\s*定|OK/ })
+const okButton = (dlg: import('@playwright/test').Locator) =>
+  dlg.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
 
 test('没有默认业务角色时不选中任何角色；选业务角色添加成员不出现高权限警示 @mock', async ({
   page,

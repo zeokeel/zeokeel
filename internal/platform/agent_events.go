@@ -18,7 +18,7 @@ import (
 //     `event: task_event` 直到任务进入终态；每条事件 data 为 {taskId, seq, at, type, payload}；
 //     结束时以 result 事件返回 {taskId, state, lastSeq}；心跳（15s）由 HTTP 适配器负责。
 //
-// 权限：仅登录用户可调用，且只能读取本人任务（platform_admin 可读全部）；不存在/非本人统一 not_found。
+// 权限：仅登录用户可调用，且只能读取本人任务（含平台管理员，ADR-476）；不存在/非本人统一 not_found。
 // 唤醒：事件写入同事务发出 zeokeel_events/agent_task_event，共享 listen 连接按任务 ID 唤醒订阅者（agent_events_hub.go，ADR-201）；
 // 已接通知时兜底轮询 5 秒，未接通知（测试/未启动 listener）时按 agentEventsPollInterval 轮询。
 const (
@@ -71,7 +71,7 @@ func (s *Service) agentEventsSpecs() []contract.CapabilitySpec {
 		"按 seq 增量读取任务事件：非流式调用返回当前快照 {taskId, state, lastSeq, events}；"+
 			"请求头 Accept: text/event-stream 且 follow=true（默认）时以 SSE 输出 `event: task_event`，data 为 {taskId, seq, at, type, payload}，"+
 			"先补齐 since 之后的历史事件，再持续跟随直到任务进入终态（done/failed/cancelled），最后以 result 返回 {taskId, state, lastSeq}；"+
-			"心跳由 HTTP 适配器每 15 秒发送。仅本人任务可读（platform_admin 不限）；不存在或非本人返回 not_found。",
+			"心跳由 HTTP 适配器每 15 秒发送。仅本人任务可读（平台管理员也不能读他人的事件流）；不存在或非本人返回 not_found。",
 		in, out, s.agentTaskEvents,
 		ex("读取已完成任务的事件快照", `{"taskId":"`+agentTaskExampleDone+`"}`,
 			`{"taskId":"`+agentTaskExampleDone+`","state":"done","lastSeq":0,"events":[]}`))
@@ -96,15 +96,12 @@ func (s *Service) agentTaskEvents(ctx context.Context, c *contract.Call) (*contr
 		return nil, validationf("since", reasonInvalid, "since 不能为负")
 	}
 	me := c.Principal.UserID
-	admin, err := s.isPlatformAdmin(ctx, me)
-	if err != nil {
-		return nil, err
-	}
 	task, err := s.GetTask(ctx, in.TaskID)
 	if err != nil {
 		return nil, err
 	}
-	if !admin && task.UserID != me {
+	// 事件流含回合内容（模型输出、工具结果）：只有本人可读，平台管理员看元数据用 task.get / activity.query（21.17.1，ADR-476）
+	if task.UserID != me {
 		return nil, notFound("任务")
 	}
 	follow := in.Follow == nil || *in.Follow

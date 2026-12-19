@@ -31,13 +31,16 @@ func isAgentMetaTool(name string) bool {
 	switch name {
 	case AgentToolLoadSkill, AgentToolFinish, AgentToolAskUser, AgentToolBash, AgentToolSearchCaps, AgentToolDescribeCap, AgentToolInvokeCap,
 		AgentToolBrowserTabs, AgentToolBrowserOpen, AgentToolBrowserRun, AgentToolBrowserConnect,
+		AgentToolBrowserRead, AgentToolBrowserScreenshot, AgentToolBrowserWait, AgentToolBrowserClick, AgentToolBrowserType,
+		AgentToolBrowserSelect, AgentToolBrowserPress, AgentToolBrowserScroll, AgentToolBrowserBack, AgentToolBrowserClose,
 		AgentToolMemorySearch, AgentToolMemorySave, AgentToolMemoryForget,
 		AgentToolWebSearch, AgentToolWebFetch,
 		AgentToolReadFile, AgentToolListFiles, AgentToolSearchFiles, AgentToolEditFile, AgentToolWriteFile, AgentToolPresentFiles,
 		AgentToolPresentChart, AgentToolPresentForm,
 		AgentToolUpdatePlan, AgentToolSaveSkillNote,
 		AgentToolKBList, AgentToolKBSearch, AgentToolKBReadPage,
-		AgentToolConnectorRun, AgentToolConnectorGuide, AgentToolConnectorSend:
+		AgentToolConnectorRun, AgentToolConnectorGuide, AgentToolConnectorSend, AgentToolSpawnSubtasks,
+		AgentToolSpawnTask, AgentToolTaskStatus, AgentToolWaitUntil, AgentToolShellExec, AgentToolShellOutput, AgentToolShellKill:
 		return true
 	}
 	return false

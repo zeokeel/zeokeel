@@ -16,6 +16,7 @@ import {
   personalChat,
   resolveAgentTaskEffect,
   resumeAgentTask,
+  revokeAgentGrant,
   revokeCommandRule,
   streamTaskEvents,
   type TaskStreamEvent,
@@ -181,6 +182,19 @@ describe('个人助理能力调用（platform.assistant.personal.chat / platform
       ['platform.agent.task.events', { taskId: 't1', follow: false }, {}],
       ['platform.agent.task.answer', { taskId: 't1', answers: { q1: 'Q4', q2: ['A', 'B'] } }, { idempotencyKey: 'a1' }],
       ['platform.agent.task.cancel', { taskId: 't1' }, { idempotencyKey: 'x1' }],
+    ])
+  })
+})
+
+describe('revokeAgentGrant（ADR-476、481）', () => {
+  it('调用 platform.agent.grant.revoke，带幂等键', async () => {
+    const { client, calls } = fakeClient({
+      'platform.agent.grant.revoke': () => ({ taskId: 't1', revoked: true }),
+    })
+    const out = await revokeAgentGrant(client, 't1', { idempotencyKey: 'g1' })
+    expect(out.revoked).toBe(true)
+    expect(calls.map((c) => [c.cap, c.args, c.opts])).toEqual([
+      ['platform.agent.grant.revoke', { taskId: 't1' }, { idempotencyKey: 'g1' }],
     ])
   })
 })

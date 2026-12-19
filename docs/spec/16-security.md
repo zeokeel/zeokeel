@@ -73,6 +73,7 @@ Cross-Origin-Opener-Policy: same-origin
 
 - 每个能力的 handler 必须有授权测试：无权用户调用返回 forbidden；行级范围外的记录返回 not_found（不泄露存在性）。
 - 查询编译器和 CEL→SQL 翻译器有模糊测试（`go test -fuzz`），断言生成的 SQL 只引用快照中的标识符。
+- 慢速客户端不能占住服务端资源（ADR-474）：每个 `http.Server` 必须设 `ReadHeaderTimeout` 与 `IdleTimeout`，请求体读取与流式写出按第 15.9 节设超时；SSE 写出慢的客户端在 30 秒内被断开，不会让持有锁或在等待写出的生产方（搭建助手回合、Agent 事件流）永久挂住。`tools/archcheck` 的源码守卫检查 `http.Server` 字面量（第 17.6.2 节）。
 - 发布前由非作者完成安全评审清单（`docs/security-checklist.md`）。
 - 每个大版本发布前应当进行一次第三方渗透测试（P1 起）。
 
@@ -83,7 +84,7 @@ Cross-Origin-Opener-Policy: same-origin
 
 ## 16.6 出站请求
 
-平台代表用户或应用向外发起的所有 HTTP 请求，都必须经过同一个出站客户端（第 5 层设施包 `internal/outbound`，第 3.2 节；业务代码**禁止**直接使用 `http.DefaultClient` 或自建 `http.Client`）。适用于：Webhook 投递（第 11.7 节）、HTTP 连接器（第 5.14 节）、流程 `call: http`（第 5.7 节）、CIMD 元数据拉取（第 9.3.3 节）、上游 OIDC 发现与 JWKS、AI 助手的模型地址（第 14.2 节）、外部 MCP 服务与 OpenAPI 接口及其 OAuth 令牌端点（第 10.14 节）。
+平台代表用户或应用向外发起的所有 HTTP 请求，都必须经过同一个出站客户端（第 5 层设施包 `internal/outbound`，第 3.2 节；业务代码**禁止**直接使用 `http.DefaultClient` 或自建 `http.Client`；`tools/archcheck` 的源码守卫禁止 `http.DefaultClient` 与 `http.Get` / `Post` / `PostForm` / `Head`，自建 `http.Client` 必须设 `Timeout`，白名单为 `internal/outbound/`、`web_fetch`（`agent_web_fetch.go`）、MCP 客户端（`federation/mcpclient.go`）与 OIDC（Transport 委托 `outbound.Client`），第 17.6.2 节，ADR-474）。适用于：Webhook 投递（第 11.7 节）、HTTP 连接器（第 5.14 节）、流程 `call: http`（第 5.7 节）、CIMD 元数据拉取（第 9.3.3 节）、上游 OIDC 发现与 JWKS、AI 助手的模型地址（第 14.2 节）、外部 MCP 服务与 OpenAPI 接口及其 OAuth 令牌端点（第 10.14 节）。
 
 | 规则 | 规定 |
 |---|---|

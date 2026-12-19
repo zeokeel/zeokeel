@@ -72,10 +72,20 @@ func identList(cols []string) string {
 	return "(" + strings.Join(out, ", ") + ")"
 }
 
-// CreateTable 返回新建对象的语句（第 6.6.2 节 "新建对象" 的 expand 部分，外键除外）：
-// 建表（含主键）、系统默认索引与其他索引（空表，不用 CONCURRENTLY）、ENABLE / FORCE ROW LEVEL SECURITY、RLS 策略。
-// 外键由 AddForeignKey 在全部新表建好后添加。
+// CreateTable 返回新建对象的全部语句：CreateTableBase 加上 RLS 策略（外键除外）。
+// 迁移计划不用它：策略引用的表名与列名在 switch 改名之后才存在，策略由计划在 switch 中创建（第 6.6.2 节，ADR-466）。
 func (g *Gen) CreateTable(t *physical.Table) []string {
+	out := g.CreateTableBase(t)
+	for _, p := range t.Policies {
+		out = append(out, g.CreatePolicy(t, p))
+	}
+	return out
+}
+
+// CreateTableBase 返回新建对象在 expand 中的语句（第 6.6.2 节 "新建对象"）：
+// 建表（含主键）、系统默认索引与其他索引（空表，不用 CONCURRENTLY）、ENABLE / FORCE ROW LEVEL SECURITY；
+// 不含 RLS 策略与外键（外键由 AddForeignKey 在全部新表建好后添加）。
+func (g *Gen) CreateTableBase(t *physical.Table) []string {
 	var lines []string
 	for _, c := range t.Columns {
 		lines = append(lines, "  "+columnDef(c))
@@ -94,10 +104,12 @@ func (g *Gen) CreateTable(t *physical.Table) []string {
 	if t.RLS {
 		out = append(out, g.alter(t)+"ENABLE ROW LEVEL SECURITY", g.alter(t)+"FORCE ROW LEVEL SECURITY")
 	}
-	for _, p := range t.Policies {
-		out = append(out, g.CreatePolicy(t, p))
-	}
 	return out
+}
+
+// DropPolicy 返回 DROP POLICY IF EXISTS（改类型前删除引用该列的策略，ADR-466）。
+func (g *Gen) DropPolicy(table, name string) string {
+	return "DROP POLICY IF EXISTS " + Ident(name) + " ON " + g.tbl(table)
 }
 
 // CreatePolicy 返回 CREATE POLICY（第 8.10 节形状）。

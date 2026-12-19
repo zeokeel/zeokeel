@@ -204,6 +204,10 @@ FROM pg_attribute WHERE attrelid = 'platform.agent_task'::regclass AND attnum > 
 		"created_at timestamp with time zone not null", "updated_at timestamp with time zone not null", "expires_at timestamp with time zone",
 		// 迁移 0038（ADR-319）：执行出错计数与退避
 		"run_errors integer not null", "retry_after timestamp with time zone",
+		// 迁移 0065（ADR-473）：spawn_task 派出关系
+		"spawned_by_task_id uuid",
+		"grant_jti uuid", // 0067（ADR-476）
+		"spawn_key text", // 0069（ADR-481）：spawn_task 幂等键
 	}
 	if !slices.Equal(cols, wantCols) {
 		t.Fatalf("agent_task 列 = %v\nwant %v", cols, wantCols)
@@ -387,6 +391,30 @@ VALUES ($1, $2, $3, 'k', 'note', '{}'::jsonb, 1, $3, now())`, uuid.Must(uuid.New
 		if n := e.count(t, `SELECT count(*) FROM platform.`+tb+` WHERE task_id = $1`, cascadeID); n != 0 {
 			t.Errorf("删除任务后 %s 仍有 %d 行", tb, n)
 		}
+	}
+
+	// 11) 子任务把结论写进主任务黑板（created_by_task_id 指向子任务）：删除子任务不被外键挡住，引用置空（迁移 0068）
+	parentID, childID, entryID := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
+	if err := e.agentTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		for _, id := range []uuid.UUID{parentID, childID} {
+			if err := rawTask(ctx, tx, id, uuid.Must(uuid.NewV7()), "queued", "user_directive", `["console_input"]`, nil); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO platform.agent_blackboard (id, user_id, task_id, key, kind, value, version, created_by_task_id, created_at)
+VALUES ($1, $2, $3, 'subtask:x', 'subtask_result', '{}'::jsonb, 1, $4, now())`, entryID, user, parentID, childID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.agentTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM platform.agent_task WHERE id = $1`, childID)
+		return err
+	}); err != nil {
+		t.Fatalf("删除写过他人黑板的子任务应成功: %v", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM platform.agent_blackboard WHERE id = $1 AND created_by_task_id IS NULL`, entryID); n != 1 {
+		t.Errorf("黑板条目应保留且 created_by_task_id 置空，得到 %d 行", n)
 	}
 }
 

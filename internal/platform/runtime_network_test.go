@@ -177,6 +177,7 @@ func runtimeExecAuditArgs(t *testing.T, e *testEnv, execID uuid.UUID) map[string
 //   - 不可用/接线失败/显式 off：回退环回代理模式（不阻断命令），HTTP_PROXY 用全局 proxy_url 或为空，执行结果与审计
 //     均带"回退环回代理模式"告警（不得声称强制重定向）。
 func TestRuntimeNetworkExecProxyEnvAndFallback(t *testing.T) {
+	lockHostNetwork(t) // 宿主测试网段跨进程串行（ADR-463 拆分后）
 	ctx := context.Background()
 
 	// ---- 1) 可用：网关 HTTP_PROXY 优先、调用方优先、任务标签切换 ----
@@ -339,6 +340,7 @@ func TestRuntimeNetworkExecProxyEnvAndFallback(t *testing.T) {
 // TestRuntimeNetworkStopResetExpireAndReap 覆盖会话网络释放时机：stop/reset/expire 释放监听与端口；
 // ReapRuntimeNetworks 清理非 running 遗留/不存在运行时的网络，不误伤 running；引擎不支持时 no-op。
 func TestRuntimeNetworkStopResetExpireAndReap(t *testing.T) {
+	lockHostNetwork(t) // 宿主测试网段跨进程串行（ADR-463 拆分后）
 	e, eng := newRuntimeTestEnv(t, nil)
 	ctx := context.Background()
 	fne := newFakeNetworkEngine(eng, true, "")
@@ -450,6 +452,7 @@ func TestRuntimeNetworkStopResetExpireAndReap(t *testing.T) {
 // off 模式不可用且 Ensure 返回 unavailable。需要 root+CAP_NET_ADMIN+ip/nft（IP_FREEBIND 绑定网关地址）；
 // 无前置时 Skip（规划/命令/真实网络集成测试另覆盖，真实平台 E2E 见 runtime_network_real_test.go）。
 func TestSandboxEngineNetworkLifecycle(t *testing.T) {
+	lockHostNetwork(t) // 宿主测试网段跨进程串行（ADR-463 拆分后）
 	if testing.Short() {
 		t.Skip("short 模式跳过真实 SandboxEngine 网络监听生命周期测试")
 	}

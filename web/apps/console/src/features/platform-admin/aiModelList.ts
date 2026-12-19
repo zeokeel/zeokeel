@@ -9,7 +9,7 @@ import type {
   AssistantTestInput,
 } from '@zeokeel/api-client'
 import { AI_MODEL_PURPOSES, httpUrl, inferModelVision } from '@zeokeel/api-client'
-import { MAX_OUTPUT_TOKENS, MIN_OUTPUT_TOKENS } from './aiModel.ts'
+import { contextWindowValid, MAX_OUTPUT_TOKENS, MIN_OUTPUT_TOKENS } from './aiModel.ts'
 
 export const MAX_MODEL_TITLE = 40
 
@@ -20,6 +20,8 @@ export interface ModelForm {
   model: string
   /** 文本输入；空为默认 16000。 */
   maxOutputTokens: string
+  /** 上下文长度（ADR-465）；文本输入，空为默认 128000。 */
+  contextWindow: string
   /** 编辑已有模型时是否替换密钥；新增时始终需要密钥。 */
   replaceKey: boolean
   apiKey: string
@@ -31,8 +33,8 @@ export interface ModelForm {
   visionTouched: boolean
 }
 
-export type ModelField = 'title' | 'baseUrl' | 'model' | 'apiKey' | 'maxOutputTokens'
-export type ModelErrorReason = 'required' | 'url' | 'tooLong' | 'outputRange'
+export type ModelField = 'title' | 'baseUrl' | 'model' | 'apiKey' | 'maxOutputTokens' | 'contextWindow'
+export type ModelErrorReason = 'required' | 'url' | 'tooLong' | 'outputRange' | 'contextRange'
 export type ModelErrors = Partial<Record<ModelField, ModelErrorReason>>
 
 /** 名称为空时显示模型名。 */
@@ -52,6 +54,7 @@ export function emptyModelForm(): ModelForm {
     baseUrl: '',
     model: '',
     maxOutputTokens: '',
+    contextWindow: '',
     replaceKey: true,
     apiKey: '',
     existing: false,
@@ -67,6 +70,7 @@ export function modelFormFrom(m: AiModelView): ModelForm {
     baseUrl: m.baseUrl,
     model: m.model,
     maxOutputTokens: m.maxOutputTokens ? String(m.maxOutputTokens) : '',
+    contextWindow: m.contextWindow ? String(m.contextWindow) : '',
     replaceKey: !m.apiKeySet,
     apiKey: '',
     existing: m.apiKeySet,
@@ -92,6 +96,7 @@ export function modelFormErrors(f: ModelForm): ModelErrors {
   if (out !== '' && (!INT.test(out) || Number(out) < MIN_OUTPUT_TOKENS || Number(out) > MAX_OUTPUT_TOKENS)) {
     e.maxOutputTokens = 'outputRange'
   }
+  if (!contextWindowValid(f.contextWindow)) e.contextWindow = 'contextRange'
   return e
 }
 
@@ -104,6 +109,7 @@ export function modelSaveInput(f: ModelForm, key?: string): AiModelSaveInput {
     baseUrl: f.baseUrl.trim(),
     model: f.model.trim(),
     maxOutputTokens: out === '' ? null : Number(out),
+    contextWindow: f.contextWindow.trim() === '' ? null : Number(f.contextWindow.trim()),
   }
   if ((f.replaceKey || !f.existing) && f.apiKey.trim() !== '') input.apiKey = f.apiKey.trim()
   // 新建时总是带上开关值；编辑时只有管理员设置过才提交，否则保持自动判断

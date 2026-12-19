@@ -91,6 +91,9 @@ type Deps struct {
 	AssistantConfigured func(ctx context.Context) (bool, error)
 	// AssistantState 报告 platform.system.status 的 assistant 段（模块开关、是否已配置、今日 token 用量，assistantadmin.go）；可为空。
 	AssistantState func(ctx context.Context) (AssistantState, error)
+	// OpsChecks 返回 doctor 的运维检查（sandbox_rootfs / disk_space / queue_health，ADR-474），用于系统状态页的
+	// health.ops 段（ADR-481）；可为空（只列失败任务）。由 cmd/zeokeel 注入（检查依赖配置文件）。
+	OpsChecks func(ctx context.Context) []store.Check
 	// AssistantTest 以给定参数（为空的字段取已保存的设置）向模型发一个极小的请求（platform.assistant.test）；为空时该能力不可用。
 	AssistantTest func(ctx context.Context, p AssistantProbe) (AssistantProbeResult, error)
 	Roles         AppRoles

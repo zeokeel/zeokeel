@@ -78,6 +78,7 @@ func (r Requirement) String() string {
 }
 
 // requirements 是第 8.11 节平台能力表中不是 "仅 platform_admin" 的条目（精确 ID）。
+// bounded: 只读常量表，初始化后不再写入。
 var requirements = map[string]Requirement{
 	"platform.user.me":          RequireLoggedIn,
 	"platform.runtime.mine":     RequireLoggedIn, // 本人运行环境与工作区用量（ADR-188）；handler 只读本人
@@ -259,6 +260,8 @@ var requirements = map[string]Requirement{
 	"platform.assistant.auto_rule.create":  RequireLoggedIn,
 	"platform.assistant.auto_rule.list":    RequireLoggedIn,
 	"platform.assistant.auto_rule.revoke":  RequireLoggedIn,
+	"platform.agent.grant.revoke":          RequireLoggedIn,
+	"platform.agent.activity.query":        RequireLoggedIn, // handler：本人；平台管理员 / 审计员看全部（ADR-476）
 	"platform.assistant.auto_rule.hits":    RequireLoggedIn,
 	// 微信 ClawBot（ADR-306）：仅界面、仅本人绑定；admin.get / admin.set 未登记 = 仅 platform_admin
 	"platform.assistant.wechat.get":    RequireLoggedIn,
@@ -287,6 +290,10 @@ var requirements = map[string]Requirement{
 	"platform.assistant.file.versions":     RequireLoggedIn,
 	"platform.assistant.file.restore":      RequireLoggedIn,
 	"platform.assistant.file.export":       RequireLoggedIn,
+	"platform.assistant.file.mkdir":        RequireLoggedIn, // 工作区整理（ADR-477）
+	"platform.assistant.file.rename":       RequireLoggedIn,
+	"platform.assistant.file.move":         RequireLoggedIn,
+	"platform.assistant.file.upload.begin": RequireLoggedIn, // 分片上传（ADR-477）
 	// 浏览器插件桥（第 20.6.5 节）：会话启停、活动、只读策略与确认中心对登录用户开放（本人范围由 handler 收窄）；policy.set 仅 platform_admin。
 	"platform.browser.session.start":       RequireLoggedIn,
 	"platform.browser.session.stop":        RequireLoggedIn,
@@ -302,6 +309,7 @@ var requirements = map[string]Requirement{
 }
 
 // prefixRequirements 是按前缀登记的条目（`platform.auth.webauthn.*`、`platform.catalog.*`）。
+// bounded: 只读常量表，初始化后不再写入。
 var prefixRequirements = map[string]Requirement{
 	"platform.auth.webauthn.": RequireLoggedIn,
 	"platform.catalog.":       RequireLoggedIn,

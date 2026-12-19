@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zeokeel/zeokeel/internal/contract"
+	"github.com/zeokeel/zeokeel/internal/schema"
 	"github.com/zeokeel/zeokeel/internal/store"
 )
 
@@ -28,6 +29,34 @@ type Info struct {
 	Usage              Usage           `json:"usage"`
 	Records            map[string]int  `json:"records"`
 	InterceptedEffects int             `json:"interceptedEffects"`
+	// LoadError 是本实例最近一次注册测试版能力的问题简述（整体失败或有能力被丢弃，ADR-468）；没有问题时省略。
+	LoadError *string `json:"loadError,omitempty"`
+	// CapabilityErrors 是因定义无效被丢弃、未注册的测试版能力及原因。
+	CapabilityErrors []schema.CapabilityLoadIssue `json:"capabilityErrors,omitempty"`
+}
+
+// applyLoadStatus 把测试版能力注册结果并入 info（ADR-468）：被丢弃的能力列入 capabilityErrors；整体注册失败时
+// ready / syncing 改为 failed（测试版能力不可用，不能显示为正常）、inSync = false，lastError 为原因。
+func applyLoadStatus(info *Info, st schema.CapabilityLoadStatus, ok bool) {
+	if !ok || !st.HasProblems() {
+		return
+	}
+	if st.Summary != "" {
+		msg := st.Summary
+		info.LoadError = &msg
+	}
+	if len(st.Dropped) > 0 {
+		info.CapabilityErrors = st.Dropped
+	}
+	if !st.OK {
+		if info.Status == StatusReady || info.Status == StatusSyncing {
+			info.Status = StatusFailed
+		}
+		info.InSync = false
+		if info.LastError == nil && info.LoadError != nil {
+			info.LastError = info.LoadError
+		}
+	}
 }
 
 // Usage 是测试环境的试用情况（发布前检查的 "是否试用过"，第 6.20.7 节）。
@@ -39,7 +68,18 @@ type Usage struct {
 const exactCountLimit = 10000
 
 // Get 返回测试环境状态（<app>.testenv.get）。测试环境不存在时 status = none、inSync = false。
+// 测试环境存在时并入本实例最近一次注册测试版能力的结果（applyLoadStatus）。
 func (m *Manager) Get(ctx context.Context, key string) (*Info, error) {
+	info, err := m.get(ctx, key)
+	if err != nil || info == nil || info.Status == StatusNone || m.d.LoadStatus == nil {
+		return info, err
+	}
+	st, ok := m.d.LoadStatus.CapabilityLoadStatus(key, contract.EnvTest)
+	applyLoadStatus(info, st, ok)
+	return info, nil
+}
+
+func (m *Manager) get(ctx context.Context, key string) (*Info, error) {
 	a, err := m.app(ctx, key)
 	if err != nil {
 		return nil, err

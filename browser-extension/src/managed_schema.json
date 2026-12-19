@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "platformUrl": {
+      "title": "平台地址",
+      "description": "企业部署的平台地址（https://，与 server.public_url 一致）。配置后插件弹窗提供「打开平台连接页面」，并且只接受该平台发出的连接码（ADR-475）。",
+      "type": "string"
+    }
+  }
+}

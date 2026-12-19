@@ -8,8 +8,18 @@ import type {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, queryEmpty, RowActions, StatusTag, type StatusTone } from '@zeokeel/ui'
-import { Alert, Button, Card, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Typography } from 'antd'
+import {
+  ConfirmButton,
+  EmptyState,
+  errorText,
+  queryEmpty,
+  RowActions,
+  StatusTag,
+  type StatusTone,
+  Toolbar,
+  tokens,
+} from '@zeokeel/ui'
+import { Alert, Button, Card, Drawer, Form, Input, Modal, Select, Space, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { DefDiff } from './DefDiff.tsx'
@@ -129,6 +139,7 @@ function ServerDialog({ server, onClose }: { server: FederationServer | 'new'; o
   }
   return (
     <Modal
+      okText={t(isNew ? 'common.create' : 'common.save')}
       open
       title={t(isNew ? 'federation.register' : 'federation.edit')}
       onCancel={() => onClose(false)}
@@ -264,34 +275,43 @@ function ServerDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     >
       {q.error && <Alert type="error" showIcon title={errorText(t, q.error)} />}
       {q.data?.server.syncError && (
-        <Alert type="warning" showIcon title={q.data.server.syncError} style={{ marginBottom: 12 }} />
+        <Alert type="warning" showIcon title={q.data.server.syncError} style={{ marginBottom: tokens.space[3] }} />
       )}
-      <Space style={{ marginBottom: 12 }}>
-        <Button
-          loading={busy}
-          onClick={() =>
-            void run(async () => {
-              const r = await client.call<FederationSyncOutput>('platform.federation.sync', { id }, idem())
-              void message.success(t('federation.synced', { ...r }))
-              await refresh()
-            })
-          }
-        >
-          {t('federation.sync')}
-        </Button>
-        <Popconfirm
-          title={t('federation.approveConfirm')}
-          disabled={selected.length === 0}
-          onConfirm={() => tools('approve', selected)}
-        >
-          <Button type="primary" disabled={busy || selected.length === 0}>
-            {t('federation.approveSelected')}
-          </Button>
-        </Popconfirm>
-        <Button danger disabled={busy || selected.length === 0} onClick={() => tools('disable', selected)}>
-          {t('federation.disableSelected')}
-        </Button>
-      </Space>
+      {/* 批量操作栏：停用（危险，二次确认）在主操作之前，主操作 "批准所选" 在最右（ADR-472） */}
+      <Toolbar
+        actions={
+          <>
+            <Button
+              loading={busy}
+              onClick={() =>
+                void run(async () => {
+                  const r = await client.call<FederationSyncOutput>('platform.federation.sync', { id }, idem())
+                  void message.success(t('federation.synced', { ...r }))
+                  await refresh()
+                })
+              }
+            >
+              {t('federation.sync')}
+            </Button>
+            <ConfirmButton
+              danger
+              disabled={busy || selected.length === 0}
+              confirm={{ title: t('federation.disableSelectedConfirm', { count: selected.length }) }}
+              onConfirm={() => tools('disable', selected)}
+            >
+              {t('federation.disableSelected')}
+            </ConfirmButton>
+            <ConfirmButton
+              type="primary"
+              disabled={busy || selected.length === 0}
+              confirm={{ title: t('federation.approveConfirm') }}
+              onConfirm={() => tools('approve', selected)}
+            >
+              {t('federation.approveSelected')}
+            </ConfirmButton>
+          </>
+        }
+      />
       <ToolsTable tools={q.data?.tools ?? []} selected={selected} onSelect={setSelected} onReview={setReview} />
       <Modal
         open={review !== null}
@@ -303,15 +323,15 @@ function ServerDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <Button key="d" danger disabled={busy} onClick={() => tools('disable', [review.name])}>
               {t('federation.reject')}
             </Button>,
-            <Popconfirm
+            <ConfirmButton
               key="a"
-              title={t('federation.approveConfirm')}
+              type="primary"
+              disabled={busy || !!review.unsupportedReason || !!review.removed}
+              confirm={{ title: t('federation.approveConfirm') }}
               onConfirm={() => tools('approve', [review.name])}
             >
-              <Button type="primary" disabled={busy || !!review.unsupportedReason || !!review.removed}>
-                {t('federation.approve')}
-              </Button>
-            </Popconfirm>,
+              {t('federation.approve')}
+            </ConfirmButton>,
           ]
         }
       >

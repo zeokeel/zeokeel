@@ -64,3 +64,18 @@ export function parseThreadWeb(raw: unknown): ThreadWebInfo | undefined {
   if (raw.binary === true) out.binary = true
   return out
 }
+
+/** 回复引用的来源（assistant_message.citations，ADR-481）：只取 http(s)、按网址去重；没有时为 undefined。 */
+export function parseThreadCitations(raw: unknown): ThreadWebSource[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out: ThreadWebSource[] = []
+  const seen = new Set<string>()
+  for (const it of raw) {
+    if (!isRec(it)) continue
+    const url = safeWebUrl(it.url)
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    out.push({ title: s(it.title) ?? url, url })
+  }
+  return out.length > 0 ? out : undefined
+}

@@ -5,6 +5,7 @@ import {
   type WebSearchConfigInput,
   type WebSearchCustom,
   type WebSearchProvider,
+  webSearchIsModel,
   webSearchNeedsKey,
   webSearchProviderNeedsEndpoint,
 } from '@zeokeel/api-client'
@@ -19,6 +20,8 @@ export interface WebToolsForm {
   language: string
   region: string
   timeoutSec: number
+  /** 模型自带搜索：单次回复内最多搜索次数（ADR-477）。 */
+  maxUses: number
   custom: Required<WebSearchCustom>
   /** 新填写的 API Key（留空表示保持不变）。 */
   apiKey: string
@@ -35,6 +38,7 @@ export type WebToolsField =
   | 'custom'
   | 'count'
   | 'timeoutSec'
+  | 'maxUses'
   | 'fetchTimeoutSec'
   | 'fetchMaxMB'
 export type WebToolsErrors = Partial<Record<WebToolsField, 'required' | 'url' | 'range'>>
@@ -62,6 +66,7 @@ export function formFromWebSettings(v: AssistantWebSettings): WebToolsForm {
     language: s.language ?? '',
     region: s.region ?? '',
     timeoutSec: s.timeoutSec || 10,
+    maxUses: s.maxUses || 5,
     custom: { ...emptyCustom, ...(c ?? {}), method: c?.method === 'POST' ? 'POST' : 'GET' },
     apiKey: '',
     clearApiKey: false,
@@ -76,7 +81,9 @@ const inRange = (n: number, lo: number, hi: number) => Number.isFinite(n) && n >
 /** 校验：搜索关闭时只校验网页读取部分。 */
 export function webToolsErrors(f: WebToolsForm, apiKeySet: boolean): WebToolsErrors {
   const e: WebToolsErrors = {}
-  if (f.searchEnabled) {
+  if (f.searchEnabled && webSearchIsModel(f.provider)) {
+    if (!inRange(f.maxUses, 1, 20)) e.maxUses = 'range'
+  } else if (f.searchEnabled) {
     if (!f.provider) e.provider = 'required'
     if (f.endpoint.trim() && !isHttpUrl(f.endpoint.trim())) e.endpoint = 'url'
     else if (!f.endpoint.trim() && webSearchProviderNeedsEndpoint(f.provider)) e.endpoint = 'required'
@@ -97,6 +104,7 @@ export function webToolsErrors(f: WebToolsForm, apiKeySet: boolean): WebToolsErr
 
 /** 测试搜索用的草稿配置（未保存的修改也生效）。 */
 export function searchDraft(f: WebToolsForm): WebSearchConfigInput {
+  if (webSearchIsModel(f.provider)) return { enabled: f.searchEnabled, provider: f.provider, maxUses: f.maxUses }
   const out: WebSearchConfigInput = {
     enabled: f.searchEnabled,
     provider: f.provider,
@@ -130,7 +138,7 @@ export function savePayload(f: WebToolsForm): {
   apiKey?: string
   clearApiKey?: boolean
 } {
-  const key = f.apiKey.trim()
+  const key = webSearchIsModel(f.provider) ? '' : f.apiKey.trim()
   return {
     search: searchDraft(f),
     fetch: { enabled: f.fetchEnabled, timeoutSec: f.fetchTimeoutSec, maxBytes: Math.round(f.fetchMaxMB * MB) },

@@ -317,7 +317,7 @@ export function RoutineEditor({
                 <Select
                   value={form.monthDay}
                   onChange={(v) => set({ monthDay: v })}
-                  style={{ width: 120 }}
+                  style={{ width: tokens.control.width.sm }}
                   options={MONTH_DAYS.map((d) => ({
                     value: d,
                     label: t('assistantRoutines.editor.monthDayValue', { day: d }),
@@ -334,7 +334,7 @@ export function RoutineEditor({
                 <Select
                   value={form.everyMinutes}
                   onChange={(v) => set({ everyMinutes: v })}
-                  style={{ width: 160 }}
+                  style={{ width: tokens.control.width.sm }}
                   options={intervalOptions(minInterval).map((m) => ({
                     value: m,
                     label: t(`assistantRoutines.editor.${intervalUnit(m).key}`, { count: intervalUnit(m).count }),
@@ -351,7 +351,7 @@ export function RoutineEditor({
                   type="time"
                   value={form.time}
                   onChange={(e) => set({ time: e.target.value })}
-                  style={{ width: 140 }}
+                  style={{ width: tokens.control.width.sm }}
                   data-field="routine-time"
                 />
               </Form.Item>
@@ -362,7 +362,7 @@ export function RoutineEditor({
           <Select
             value={tz || undefined}
             onChange={(v) => setTz(v)}
-            style={{ width: 220 }}
+            style={{ width: tokens.control.width.md }}
             options={tzOptions.map((z) => ({ value: z, label: z }))}
             data-field="routine-timezone"
           />
@@ -505,9 +505,9 @@ export function RoutineTable({ items, busyId, onRunNow, onEdit, onToggle, onDele
             <div
               data-zk="routine-row"
               data-routine={r.name}
-              style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
+              style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1], minWidth: 0 }}
             >
-              <span style={{ fontWeight: 500 }}>{r.name}</span>
+              <span style={{ fontWeight: tokens.font.weight.medium }}>{r.name}</span>
               <Typography.Text type="secondary" ellipsis={{ tooltip: r.instruction }} style={{ maxWidth: 360 }}>
                 {r.instruction}
               </Typography.Text>
@@ -556,7 +556,7 @@ export function RoutineTable({ items, busyId, onRunNow, onEdit, onToggle, onDele
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'flex-start',
-                  gap: 2,
+                  gap: tokens.space[1],
                   padding: 0,
                   border: 'none',
                   background: 'none',
@@ -650,7 +650,7 @@ function RoutinePresets({ onPick }: { onPick: (p: RoutinePreset) => void }) {
     >
       {ROUTINE_PRESETS.map((p) => (
         <Card key={p.key} size="small" data-preset={p.key}>
-          <div style={{ fontWeight: 500 }}>{t(`assistantRoutines.presets.${p.key}.name`)}</div>
+          <div style={{ fontWeight: tokens.font.weight.medium }}>{t(`assistantRoutines.presets.${p.key}.name`)}</div>
           <Typography.Paragraph
             type="secondary"
             ellipsis={{ rows: 2 }}

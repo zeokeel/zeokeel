@@ -97,7 +97,7 @@ function ConditionRows({
           <div key={i} data-zk="routine-condition" style={{ display: 'flex', gap: tokens.space[1], flexWrap: 'wrap' }}>
             <Select
               aria-label={t('assistantRoutines.trigger.conditions')}
-              style={{ width: 140 }}
+              style={{ width: tokens.control.width.sm }}
               value={r.field || undefined}
               options={usable.map((x) => ({ value: x.name, label: x.title }))}
               onChange={(field) => {
@@ -116,7 +116,7 @@ function ConditionRows({
             {r.op !== 'is_null' &&
               (f && f.options.length > 0 ? (
                 <Select
-                  style={{ width: 160 }}
+                  style={{ width: tokens.control.width.sm }}
                   mode={multiple ? 'multiple' : undefined}
                   value={r.value as string | string[] | undefined}
                   placeholder={t('assistantRoutines.trigger.conditionValue')}
@@ -126,7 +126,7 @@ function ConditionRows({
                 />
               ) : f && ['integer', 'decimal', 'money', 'percent'].includes(String(f.type)) ? (
                 <InputNumber
-                  style={{ width: 160 }}
+                  style={{ width: tokens.control.width.sm }}
                   value={typeof r.value === 'number' ? r.value : r.value === undefined ? undefined : Number(r.value)}
                   placeholder={t('assistantRoutines.trigger.conditionValue')}
                   onChange={(v) => update(i, { value: v ?? undefined })}
@@ -134,7 +134,7 @@ function ConditionRows({
                 />
               ) : (
                 <Input
-                  style={{ width: 160 }}
+                  style={{ width: tokens.control.width.sm }}
                   type={f?.type === 'date' ? 'date' : 'text'}
                   value={typeof r.value === 'string' ? r.value : ''}
                   placeholder={t('assistantRoutines.trigger.conditionValue')}
@@ -299,7 +299,7 @@ export function RoutineTriggerFields({
           </Form.Item>
           <Form.Item label={t('assistantRoutines.trigger.daysBefore')}>
             <Select
-              style={{ width: 110 }}
+              style={{ width: tokens.control.width.sm }}
               value={form.daysBefore}
               options={DAYS_BEFORE.map((d) => ({
                 value: d,
@@ -317,7 +317,7 @@ export function RoutineTriggerFields({
               type="time"
               value={time}
               onChange={(e) => onTime(e.target.value)}
-              style={{ width: 120 }}
+              style={{ width: tokens.control.width.sm }}
               data-field="routine-time"
             />
           </Form.Item>
@@ -357,7 +357,7 @@ export function RoutineTriggerFields({
       {needData && (
         <Form.Item label={t('assistantRoutines.trigger.perRecordDaily')}>
           <Select
-            style={{ width: 110 }}
+            style={{ width: tokens.control.width.sm }}
             value={form.perRecordDaily}
             options={PER_RECORD_DAILY.map((n) => ({
               value: n,

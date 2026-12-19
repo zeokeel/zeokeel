@@ -135,3 +135,24 @@ func TestCreateExampleNumberTypedDecimal(t *testing.T) {
 		t.Errorf("字符串类型的金额示例仍应为十进制字符串：%s", c.Input)
 	}
 }
+
+// 对象没有可写的文本、枚举字段（只有金额、日期、引用）时，批量修改示例的 values 仍至少含一个字段并通过 inputSchema
+// （demo 环境 material_price 的 values={} 导致整个应用能力注册失败）。
+func TestBulkValuesExampleWithoutTextField(t *testing.T) {
+	props := `"price":{"type":"number","title":"单价"},"valid_from":{"type":"string","format":"date","title":"生效日期"},` +
+		`"material":{"type":"string","format":"uuid","title":"物料"}`
+	o := &model.Object{
+		ID: "obj_01JF8Z6X3T8ZK4MNT9Q2W7P200", Name: "material_price", Title: "物料价格",
+		Fields: []*model.Field{
+			{ID: "fld_01JF8Z6X3T8ZK4MNT9Q2W7P201", Name: "material", Title: "物料", Type: model.TypeRef},
+			{ID: "fld_01JF8Z6X3T8ZK4MNT9Q2W7P202", Name: "price", Title: "单价", Type: model.TypeMoney},
+			{ID: "fld_01JF8Z6X3T8ZK4MNT9Q2W7P203", Name: "valid_from", Title: "生效日期", Type: model.TypeDate},
+		},
+		UpdateInput: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"id":{"type":"string","format":"uuid"},"row_version":{"type":"integer","minimum":1},` + props + `},"required":["id","row_version"]}`),
+	}
+	v := bulkValuesExample(o)
+	if v == `{}` {
+		t.Fatalf("values 示例不应为空：%s", v)
+	}
+	mustValidate(t, bulkInputSchema(o, contract.VerbBulkUpdate), `{"ids":["`+exampleID+`"],"values":`+v+`}`)
+}

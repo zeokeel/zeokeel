@@ -16,6 +16,7 @@
 | `payload` | 处理器输入 |
 | `priority`、`run_at` | 越大越先；最早执行时间 |
 | `attempts`、`max_attempts` | 已尝试次数；上限（默认 10） |
+| `releases` | 优雅退出时归还的累计次数（11.1.2，ADR-474）；续推进时清零 |
 | `status` | `queued` \| `running` \| `succeeded` \| `failed` \| `cancelled` |
 | `locked_by`、`locked_until` | 持有租约的实例 ID、租约到期时间 |
 | `unique_key` | 去重键；唯一索引 `ux_job_unique` 只约束 `status IN ('queued','running')` 的行 |
@@ -41,6 +42,8 @@ RETURNING *;
 - 唤醒：新任务入队时 `NOTIFY zeokeel_jobs, '<queue>'`；另每 1 秒轮询一次。
 - 租约：所有处理中的任务自取得租约起每 20 秒续约（`UPDATE … SET locked_until = now() + interval '60 seconds' WHERE id = $id AND locked_by = $instance AND status = 'running'`）；续约影响 0 行时，处理器必须立即停止（租约已丢失或任务已取消）。实例崩溃时，租约过期的任务由清理器改回 `queued`（`attempts` 已达上限时改为 `failed`）。
 - 重试：指数退避 `min(2^attempts 秒, 1 小时)` + 0–20% 随机抖动；`webhook` 队列的上限为 6 小时。达到 `max_attempts` 后为 `failed`，用户任务通知 `created_by`，系统任务通知平台管理员。通知用业务语言（ADR-102）：标题 "后台任务执行失败：<任务业务名>"，正文写所属应用的名称（不写标识，测试版注明 "（测试版）"，ADR-141）与任务编号前 8 位；错误原文只进日志与任务记录（"审计与任务" 中查看），提交人只看到业务错误（`contract.Error` 且非 `internal`）的原因。测试版任务的失败通知按正式版应用发送，不按测试环境通知拦截。
+- 归还（ADR-474）：worker 优雅退出时把未完成的任务改回 `queued`，前 3 次（`queue.MaxFreeReleases`）本次尝试不计数；之后的归还计入 `attempts`，已达 `max_attempts` 时改为 `failed`（`last_error` = "多次在实例退出时仍未完成，已停止重试"）并按失败通知，防止每次都跑到实例退出的任务无限循环。续推进（11.4.2）是真实进展，`releases` 清零。
+- 错误分类：处理器只对确定不会因重试而成功的错误（参数无法解析、业务本身已判定失败并写回业务状态）返回 `queue.Permanent`；数据库连接、事务冲突等暂时错误必须交给队列重试，不得一律包成永久失败（ADR-474）。
 - 并发：每个队列每实例的并发数由配置文件 `worker.concurrency.<queue>` 设置（默认：default 8、outbox 8、webhook 4、workflow 8、backfill 1、import 2、maintenance 1）。
 - 清理：`succeeded`、`cancelled` 保留 7 天，`failed` 保留 30 天。
 - 每个处理器必须**幂等**（任务可能重复执行）。
@@ -345,7 +348,7 @@ CREATE INDEX ix_approval_task_delegated ON app_<key>_sys.approval_task (delegate
 - `Workflow.spec.schedule.cron`：cron 表达式（`adhocore/gronx` 解析），按应用时区（`Application.spec.timezone`）。保存时必须校验恰好 5 个字段（gronx 本身接受 6 / 7 段，含秒和年），否则 DSL 校验失败。
 - 计算下次触发时间：以 `time.Now().In(<应用时区>)` 为参考时间调用 `gronx.NextTickAfter`（gronx 的计算使用参考时间所带的时区；不得使用服务器本地时区）。
 - 平台内置定时任务（下表）的时间按部署配置 `server.timezone`（默认 `Asia/Shanghai`）解释，不使用服务器本地时区。
-- 调度器（worker）每分钟执行一次，在一个事务中：`pg_try_advisory_xact_lock(hashtextextended('zeokeel:scheduler', 0))` 取得锁（取不到说明其他实例正在调度，跳过本次）→ 对每个定时流程和平台内置任务读取上次触发时间 → 计算到期的触发 → 入队（`unique_key = <调度键>:<计划时间>`；定时流程的触发任务以 `trigger_key = cron:<Workflow 稳定 ID>:<计划时间>` 创建实例，11.4.2）→ 更新上次触发时间 → 提交。
+- 调度器（worker）每分钟执行一次，在一个事务中：`pg_try_advisory_xact_lock(hashtextextended('zeokeel:scheduler', 0))` 取得锁（取不到说明其他实例正在调度，跳过本次）→ 对每个定时流程和平台内置任务读取上次触发时间 → 计算到期的触发 → 入队（`unique_key = <调度键>:<计划时间>`；定时流程的触发任务以 `trigger_key = cron:<Workflow 稳定 ID>:<计划时间>` 创建实例，11.4.2）→ 更新上次触发时间 → 提交。每个定时项在自己的保存点（SAVEPOINT）中执行：单项出错时回滚到保存点、记 error 日志（带调度键）并跳过，其他项照常触发（ADR-474）。
 - 上次触发时间存在 `platform.schedule_state`：
 
 ```sql
@@ -374,6 +377,7 @@ CREATE TABLE platform.schedule_state (
 | 签名密钥轮换检查 | 每天 |
 | 外部服务定时同步（`federation_sync`，P2，第 10.14.9 节） | 每小时第 17 分钟 |
 | 服务时限扫描（`sla_tick`：到期置为超时、到预警时刻发预警，第 11.12 节） | 每分钟 |
+| 业务行与任务对账（`job_row_reconcile`：知识库整理 `platform.kb_compile`、离职交接 `platform.handover` 仍为 `queued` / `running` 但关联任务已 `failed` / `cancelled` / 结束或不存在的行改为 `failed` 并写原因，之后可以重新排队，ADR-474） | 每 10 分钟 |
 | 计费维护（`billing_maintenance`：回收超时预扣、开启当前 UTC 账期并结转 `carry_over`，第 20.5 节） | 每 10 分钟 |
 | 个人助理定时任务（`agent_routine_tick`：取到期定时任务，按员工身份直接创建来源为 `routine` 的助理任务并推进下次运行时间；停机错过的只补最近一次；定时任务行 `FOR UPDATE SKIP LOCKED` + 运行记录 `(routine_id, scheduled_at)` 唯一，多实例只触发一次，第 21.13 节，ADR-252；另处理 "收到新待办" 触发与 "日期快到时" 检查，ADR-284） | 每分钟（各定时任务按自己的时间规则与时区） |
 

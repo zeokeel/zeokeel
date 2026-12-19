@@ -44,6 +44,10 @@ func wantsSSE(r *http.Request) bool {
 // 避免长时间没有事件（例如工具调用较慢）时被代理或负载均衡断开。
 const DefaultSSEHeartbeat = 15 * time.Second
 
+// DefaultSSEWriteTimeout 是流式响应单次写出（事件或心跳）的写超时：慢客户端不读数据时，写出在该时间后失败并关闭流，
+// 生产方的 Emit 返回错误，不会无限期挂住（ADR-474）。
+const DefaultSSEWriteTimeout = 30 * time.Second
+
 // sseSink 实现 contract.StreamSink：第一个事件时写出响应头（200）并开始心跳，之后逐个事件写出并 flush。并发安全。
 type sseSink struct {
 	mu        sync.Mutex
@@ -51,16 +55,19 @@ type sseSink struct {
 	w         http.ResponseWriter
 	rc        *http.ResponseController
 	heartbeat time.Duration
-	log       *slog.Logger
-	stop      context.CancelFunc
-	started   bool
-	closed    bool
+	// writeTimeout 是单次写出的写超时，默认 DefaultSSEWriteTimeout（测试可改小）。
+	writeTimeout time.Duration
+	log          *slog.Logger
+	stop         context.CancelFunc
+	started      bool
+	closed       bool
 }
 
 var errStreamClosed = errors.New("流式响应已结束")
 
 func newSSESink(ctx context.Context, w http.ResponseWriter, heartbeat time.Duration, log *slog.Logger) *sseSink {
-	return &sseSink{ctx: ctx, w: w, rc: http.NewResponseController(w), heartbeat: heartbeat, log: log}
+	return &sseSink{ctx: ctx, w: w, rc: http.NewResponseController(w), heartbeat: heartbeat,
+		writeTimeout: DefaultSSEWriteTimeout, log: log}
 }
 
 // beat 定期写心跳，直到流结束或请求取消。
@@ -78,13 +85,17 @@ func (s *sseSink) beat(ctx context.Context) error {
 			s.mu.Unlock()
 			return nil
 		}
+		s.extendDeadlineLocked()
 		_, err := io.WriteString(s.w, ": ping\n\n")
 		if err == nil {
 			err = s.rc.Flush()
 		}
+		if err != nil {
+			s.abortLocked() // 客户端已断开或写超时：关闭流，之后的 Emit 返回错误
+		}
 		s.mu.Unlock()
 		if err != nil {
-			return nil // 客户端已断开
+			return nil
 		}
 	}
 }
@@ -97,7 +108,9 @@ func (s *sseSink) Start(_ context.Context) error {
 		return errStreamClosed
 	}
 	s.startLocked()
+	s.extendDeadlineLocked()
 	if err := s.rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		s.abortLocked()
 		return fmt.Errorf("启动流式响应: %w", err)
 	}
 	return nil
@@ -113,7 +126,6 @@ func (s *sseSink) startLocked() {
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no")
-	_ = s.rc.SetWriteDeadline(time.Time{}) // 流式响应不受服务器写超时限制
 	s.w.WriteHeader(http.StatusOK)
 	var hb context.Context
 	hb, s.stop = context.WithCancel(s.ctx)
@@ -152,18 +164,43 @@ func (s *sseSink) write(id, event string, data []byte) error {
 		return errStreamClosed
 	}
 	s.startLocked()
-	if id != "" {
-		if _, err := fmt.Fprintf(s.w, "id: %s\n", id); err != nil {
-			return fmt.Errorf("写出流式事件: %w", err)
-		}
-	}
-	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", event, buf.Bytes()); err != nil {
-		return fmt.Errorf("写出流式事件: %w", err)
-	}
-	if err := s.rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	s.extendDeadlineLocked()
+	if err := s.writeEventLocked(id, event, buf.Bytes()); err != nil {
+		s.abortLocked()
 		return fmt.Errorf("写出流式事件: %w", err)
 	}
 	return nil
+}
+
+func (s *sseSink) writeEventLocked(id, event string, data []byte) error {
+	if id != "" {
+		if _, err := fmt.Fprintf(s.w, "id: %s\n", id); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", event, data); err != nil {
+		return err
+	}
+	if err := s.rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
+}
+
+// extendDeadlineLocked 在每次写出前把连接写截止时间设为 now + writeTimeout（ADR-474）：慢客户端不读数据时写出按时失败，
+// 而不是无限期阻塞持锁的写出与生产方。请求结束后 net/http 会清除写截止时间，不影响连接复用。调用方须持有 s.mu。
+func (s *sseSink) extendDeadlineLocked() {
+	if s.writeTimeout > 0 {
+		_ = s.rc.SetWriteDeadline(time.Now().Add(s.writeTimeout))
+	}
+}
+
+// abortLocked 在写出失败（断开或写超时）后关闭流：停止心跳，之后的 Emit 返回 errStreamClosed。调用方须持有 s.mu。
+func (s *sseSink) abortLocked() {
+	s.closed = true
+	if s.stop != nil {
+		s.stop()
+	}
 }
 
 // finish 结束流：已开始时写出结束事件并返回 true；尚未开始时返回 false（调用方按普通 JSON 响应）。

@@ -14,13 +14,14 @@ import {
   personalChat,
   refTrigger,
   streamTaskEvents,
+  textAfterSend,
   titlePollInterval,
   truncateFromTask,
   withRef,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag, useDateTimeFormat, ZkErrorBoundary } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens, useDateTimeFormat, ZkErrorBoundary } from '@zeokeel/ui'
 import { Button, Input, List, NoticeBar, Selector, TextArea, Toast } from 'antd-mobile'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -430,7 +431,7 @@ function MobileQuestionForm({ entry, onAnswered }: { entry: ChatEntry; onAnswere
         const d = draft[q.id] ?? { selected: [], other: '' }
         const set = (next: Partial<typeof d>) => setDraft((p) => ({ ...p, [q.id]: { ...d, ...next } }))
         return (
-          <div key={q.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div key={q.id} style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[2] }}>
             <span>{q.text}</span>
             {q.kind === 'command_approval' && q.command && <pre className="m-assistant-command">{q.command}</pre>}
             {q.options && q.options.length > 0 && (
@@ -483,7 +484,7 @@ function TaskFiles({ taskId }: { taskId: string }) {
             data-zk="m-assistant-file"
             extra={
               canRead || f.appFile ? (
-                <span style={{ display: 'inline-flex', gap: 6 }}>
+                <span style={{ display: 'inline-flex', gap: tokens.space[2] }}>
                   {canRead && f.source === 'workspace' && (
                     <Button size="mini" data-action="m-file-save-to" onClick={() => setSaveTo(f)}>
                       {t('assistantFiles.saveTo')}
@@ -829,7 +830,7 @@ export function MobileChatPage() {
               onClick={() =>
                 void th.submit(text, undefined, refs, att.forSend()).then((ok) => {
                   if (!ok) return
-                  setText('')
+                  setText((cur) => textAfterSend(cur, text))
                   setRefs([])
                   att.clear()
                 })

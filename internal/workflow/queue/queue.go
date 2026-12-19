@@ -304,9 +304,21 @@ func (d *DB) Continue(ctx context.Context, id, instance uuid.UUID, runAt time.Ti
 	return d.exec(ctx, sq.Q("continue"), id, instance, runAt, nextSeq, uniqueKey)
 }
 
-// Release 归还持有的任务（优雅退出），本次尝试不计数。
-func (d *DB) Release(ctx context.Context, id, instance uuid.UUID) (bool, error) {
-	return d.exec(ctx, sq.Q("release"), id, instance)
+// MaxFreeReleases 是归还不计入尝试次数的上限（ADR-474）：超过后归还也计数，达到 max_attempts 时改为 failed。
+const MaxFreeReleases = 3
+
+// Release 归还持有的任务（优雅退出）：前 MaxFreeReleases 次本次尝试不计数；之后计数，达到上限时为 failed（final = true）。
+func (d *DB) Release(ctx context.Context, id, instance uuid.UUID) (ok, final bool, err error) {
+	err = d.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var st string
+		e := tx.QueryRow(ctx, sq.Q("release"), id, instance, MaxFreeReleases).Scan(&st)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return nil
+		}
+		ok, final = e == nil, st == StatusFailed
+		return e
+	})
+	return ok, final, err
 }
 
 // Cancel 取消 queued 或 running 的任务（第 11.1.3 节）；false 表示任务已结束。
@@ -378,4 +390,40 @@ func truncate(s string, n int) string {
 		n--
 	}
 	return s[:n]
+}
+
+// Health 是队列健康统计（doctor，ADR-474）。
+type Health struct {
+	Failed24h        int            // 近 24 小时最终失败的任务数
+	FailedByKind     map[string]int // 同上，按 kind
+	OldestQueuedWait time.Duration  // 最老的到期排队任务已等待的时长
+}
+
+// HealthStats 读取队列健康统计（以 zeokeel_platform_rw 执行）。
+func HealthStats(ctx context.Context, q store.DBTX) (Health, error) {
+	h := Health{FailedByKind: map[string]int{}}
+	rows, err := q.Query(ctx, sq.Q("health_failed"))
+	if err != nil {
+		return h, fmt.Errorf("统计失败任务: %w", err)
+	}
+	for rows.Next() {
+		var kind string
+		var n int
+		if err := rows.Scan(&kind, &n); err != nil {
+			rows.Close()
+			return h, fmt.Errorf("统计失败任务: %w", err)
+		}
+		h.FailedByKind[kind] = n
+		h.Failed24h += n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return h, fmt.Errorf("统计失败任务: %w", err)
+	}
+	var secs float64
+	if err := q.QueryRow(ctx, sq.Q("health_oldest_queued")).Scan(&secs); err != nil {
+		return h, fmt.Errorf("统计排队等待: %w", err)
+	}
+	h.OldestQueuedWait = time.Duration(secs * float64(time.Second))
+	return h, nil
 }

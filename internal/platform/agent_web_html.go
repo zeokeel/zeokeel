@@ -23,12 +23,14 @@ func htmlToMarkdown(src []byte, base *url.URL) (string, string) {
 	return strings.Join(strings.Fields(w.title), " "), w.result()
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var mdSkip = map[atom.Atom]bool{
 	atom.Script: true, atom.Style: true, atom.Noscript: true, atom.Nav: true, atom.Header: true, atom.Footer: true,
 	atom.Aside: true, atom.Form: true, atom.Svg: true, atom.Iframe: true, atom.Template: true, atom.Button: true,
 	atom.Select: true, atom.Textarea: true, atom.Input: true, atom.Canvas: true, atom.Object: true, atom.Embed: true,
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var mdBlock = map[atom.Atom]bool{
 	atom.P: true, atom.Div: true, atom.Section: true, atom.Article: true, atom.Main: true, atom.Blockquote: true,
 	atom.Ul: true, atom.Ol: true, atom.Dl: true, atom.Dt: true, atom.Dd: true, atom.Figure: true, atom.Figcaption: true,

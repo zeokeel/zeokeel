@@ -44,8 +44,11 @@ func TestConfirmationConversionRoundTrip(t *testing.T) {
 
 func TestCallLogConversion(t *testing.T) {
 	e := registry.CallLogEntry{ID: uuid.New(), At: time.Now(), UserID: uuid.New(), ClientID: "c", Channel: contract.ChannelUI,
-		AppKey: "crm", CapabilityID: "crm.a.query", Outcome: "error", ErrorCode: contract.CodeForbidden, DurationMs: 3, IP: "1.2.3.4", TraceID: "t"}
+		AppKey: "crm", CapabilityID: "crm.a.query", Outcome: "error", ErrorCode: contract.CodeForbidden, DurationMs: 3, IP: "1.2.3.4", TraceID: "t",
+		ErrorMessage: "无权调用", ErrorReason: "r"}
 	p := toPlatformCallLog(e)
+	assert.Equal(t, "无权调用", p.ErrorMessage)
+	assert.Equal(t, "r", p.ErrorReason)
 	assert.Equal(t, "forbidden", p.ErrorCode)
 	assert.Equal(t, e.CapabilityID, p.CapabilityID)
 	assert.Equal(t, e.IP, p.IP)

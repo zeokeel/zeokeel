@@ -242,10 +242,10 @@ func (r *Registry) invoke(ctx context.Context, p *contract.Principal, id string,
 	res, err := r.pipeline(ctx, snap, p, id, raw, mode, info)
 	var ce *contract.Error
 	if err != nil {
-		ce = r.publicError(err, id, info)
+		ce = r.publicError(err, id, p, info)
 		res = nil
 	}
-	r.logCall(p, snap, id, ce, start, info)
+	r.logCall(p, snap, id, err, ce, start, info)
 	if ce != nil {
 		return nil, ce
 	}
@@ -262,7 +262,7 @@ func (r *Registry) pipeline(ctx context.Context, snap *Snapshot, p *contract.Pri
 	c, ok := snap.CapabilityIn(p.Env, id) // v2：应用能力按 Principal.Env 选择环境（第 3.9 节）
 	if !ok || !exposed(c, p.Channel) {
 		e := contract.Errorf(contract.CodeNotFound, "能力 %s 不存在", id)
-		e.Details = map[string]any{"reason": ReasonCapabilityNotFound}
+		e.Details = r.notFoundDetails(p, id) // 应用有加载问题时附 appLoadError（ADR-468）
 		return nil, e
 	}
 	// ①′ ChannelAgent 的 allowedCaps 二次收窄（第 10.1.1、20.4.2 节）：不在任务卡集合内的能力
@@ -584,30 +584,75 @@ func (r *Registry) execute(ctx context.Context, c *Capability, call *contract.Ca
 	return res, err
 }
 
-// publicError 统一错误映射（规格第 10.5.1 节）：非 contract.Error 一律为 internal，不暴露内部细节，带 traceId。
-func (r *Registry) publicError(err error, id string, info RequestInfo) *contract.Error {
+// publicError 统一错误映射（规格第 10.5.1 节）：非 contract.Error 一律为 internal，不暴露内部细节。
+// 所有错误都带 traceId（ADR-467）；internal 记 Error 日志，capability_not_found 记 Warn 日志（界面调用的能力不存在是平台缺陷）。
+func (r *Registry) publicError(err error, id string, p *contract.Principal, info RequestInfo) *contract.Error {
+	traceID := info.TraceID
+	if traceID == "" {
+		traceID = info.RequestID
+	}
 	var ce *contract.Error
 	if !errors.As(err, &ce) && (errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)) {
 		e := contract.Wrap(contract.CodeUnavailable, err, "请求超时或已取消")
 		e.Retryable = true
+		e.TraceID = traceID
 		return e
 	}
 	ce = contract.AsError(err)
-	if ce.Code != contract.CodeInternal {
-		return ce
-	}
 	cp := *ce // 不修改调用方的错误对象
 	if cp.TraceID == "" {
-		cp.TraceID = info.TraceID
-		if cp.TraceID == "" {
-			cp.TraceID = info.RequestID
-		}
+		cp.TraceID = traceID
 	}
-	r.deps.Logger.Error("能力调用内部错误", "capability", id, "request_id", info.RequestID, "trace_id", cp.TraceID, "error", err)
+	switch {
+	case cp.Code == contract.CodeInternal:
+		r.deps.Logger.Error("能力调用内部错误", "capability", id, "request_id", info.RequestID, "trace_id", cp.TraceID, "error", err)
+	case errorReason(&cp) == ReasonCapabilityNotFound:
+		env, channel := contract.EnvProd, contract.Channel("")
+		if p != nil {
+			env, channel = p.Env, p.Channel
+		}
+		r.deps.Logger.Warn("调用的能力不存在", "capability", id, "env", env.String(), "app", appOfCapability(id),
+			"channel", string(channel), "reason", ReasonCapabilityNotFound, "request_id", info.RequestID, "trace_id", cp.TraceID)
+	}
 	return &cp
 }
 
-func (r *Registry) logCall(p *contract.Principal, snap *Snapshot, id string, ce *contract.Error, start time.Time, info RequestInfo) {
+// errorReason 返回错误 details.reason（字符串）；没有时为空。
+func errorReason(ce *contract.Error) string {
+	if ce == nil {
+		return ""
+	}
+	s, _ := ce.Details["reason"].(string)
+	return s
+}
+
+// appOfCapability 返回能力 ID 的应用段（"<app>.<entity>.<verb>" 的第一段）；平台能力（platform.*）为空。
+func appOfCapability(id string) string {
+	app, _, _ := strings.Cut(id, ".")
+	if app == string(contract.ScopePlatform) {
+		return ""
+	}
+	return app
+}
+
+// maxCallLogMessage 是 call_log.error_message 的最大字符数（ADR-467）。
+const maxCallLogMessage = 2000
+
+// callLogMessage 返回写入调用日志的错误消息：internal 为内部原因摘要（脱敏），其他为对外 message；截断到 2000 字符。
+func callLogMessage(err error, ce *contract.Error) string {
+	msg := ce.Message
+	if ce.Code == contract.CodeInternal && err != nil {
+		msg = err.Error()
+		var inner *contract.Error
+		if errors.As(err, &inner) && inner.Unwrap() != nil {
+			msg += ": " + inner.Unwrap().Error()
+		}
+		msg = redactSecrets(msg)
+	}
+	return truncateRunes(msg, maxCallLogMessage)
+}
+
+func (r *Registry) logCall(p *contract.Principal, snap *Snapshot, id string, err error, ce *contract.Error, start time.Time, info RequestInfo) {
 	if r.deps.CallLog == nil {
 		return
 	}
@@ -630,6 +675,7 @@ func (r *Registry) logCall(p *contract.Principal, snap *Snapshot, id string, ce 
 	}
 	if ce != nil {
 		e.Outcome, e.ErrorCode = "error", ce.Code
+		e.ErrorMessage, e.ErrorReason = callLogMessage(err, ce), truncateRunes(errorReason(ce), 200)
 	}
 	r.deps.CallLog.LogCall(e)
 }

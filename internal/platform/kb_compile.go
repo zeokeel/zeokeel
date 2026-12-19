@@ -22,6 +22,10 @@ import (
 // JobKindKBCompile 是整理任务的处理器名（queue = default）。
 const JobKindKBCompile = "platform.kb_compile"
 
+// ErrKBCompileFailed 表示整理本身失败（整理已标记为 failed）：任务不再重试。其他错误（如认领事务失败）是暂时错误，
+// 由队列重试；重试用尽后由维护任务对账把整理行改为失败（ADR-474）。
+var ErrKBCompileFailed = errors.New("知识库整理失败")
+
 const (
 	kbCompileMaxCalls     = 80     // 单次整理最多模型调用次数
 	kbCompileMaxTokens    = 8000   // 单次调用输出上限
@@ -263,13 +267,14 @@ func (s *Service) kbCompileList(ctx context.Context, c *contract.Call) (*contrac
 // ---- 后台任务 ----
 
 // HandleKBCompileJob 执行一次整理（cmd 登记为 platform.kb_compile 的处理器）。返回 retryAfter > 0 表示同一库已有
-// 进行中的整理，稍后再试（不计失败次数）；返回错误时整理已标记为失败（调用方按永久失败处理）。
+// 进行中的整理，稍后再试（不计失败次数）；返回包含 ErrKBCompileFailed 的错误时整理已标记为失败（调用方按永久失败处理），
+// 其他错误为暂时错误。
 func (s *Service) HandleKBCompileJob(ctx context.Context, payload json.RawMessage) (json.RawMessage, time.Duration, error) {
 	var p struct {
 		CompileID uuid.UUID `json:"compileId"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil || p.CompileID == uuid.Nil {
-		return nil, 0, fmt.Errorf("platform.kb_compile 参数无效: %v", err)
+		return nil, 0, fmt.Errorf("%w: platform.kb_compile 参数无效: %v", ErrKBCompileFailed, err)
 	}
 	var kbID uuid.UUID
 	var mode string
@@ -325,7 +330,7 @@ func (s *Service) HandleKBCompileJob(ctx context.Context, payload json.RawMessag
 			_, err := tx.Exec(ctx, kbQ("kb_compile_finish"), p.CompileID, "failed", "", msg, s.d.Now())
 			return err
 		})
-		return nil, 0, fmt.Errorf("知识库整理失败: %w", runErr)
+		return nil, 0, fmt.Errorf("%w: %w", ErrKBCompileFailed, runErr)
 	}
 	res, _ := json.Marshal(map[string]any{"status": "done", "summary": summary})
 	return res, 0, nil

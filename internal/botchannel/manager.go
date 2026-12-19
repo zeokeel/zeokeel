@@ -325,6 +325,7 @@ func (r *runner) loop(ctx context.Context) {
 	}
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var kindTitle = map[string]string{KindWeCom: "企业微信", KindFeishu: "飞书", KindDingTalk: "钉钉"}
 
 // friendlyError 把断开原因写成管理员看得懂的话（ADR-398）。

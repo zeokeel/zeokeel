@@ -40,6 +40,7 @@ import (
 // （NetworkAvailable=false，此时默认 Exec 回退环回模式+告警，由平台 fake/真实 bridge 测试覆盖）；容器策略拒绝 veth/nft 时
 // 执行失败会明确报错（不静默）。真实网络集成需要本机具备 CAP_NET_ADMIN 且允许在容器 netns 增删 veth/nft 表。
 func TestRuntimeRealSandboxNetworkRedirect(t *testing.T) {
+	lockHostNetwork(t) // 宿主测试网段跨进程串行（ADR-463 拆分后）
 	if testing.Short() {
 		t.Skip("short 模式跳过真实默认 Exec 网络接入 E2E")
 	}

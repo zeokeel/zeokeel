@@ -50,6 +50,7 @@ type LogicalTypeInfo struct {
 }
 
 // LogicalTypes 是 "数据写到哪里" 的唯一依据（第 5.5.4 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var LogicalTypes = map[LogicalType]LogicalTypeInfo{
 	TypeText:       {JSONType: "string", PGType: "text", CELType: "string", Widget: "input"},
 	TypeLongtext:   {JSONType: "string", PGType: "text", CELType: "string", Widget: "textarea"},

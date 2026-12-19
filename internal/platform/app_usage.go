@@ -61,12 +61,14 @@ const (
 var usageAllSections = []string{usageActivity, usageRoles, usageApprovals, usageData, usageAssistant, usageErrors}
 
 // usageUserErrors 是 "使用问题"（权限、输入、冲突等）的错误码，其余算 "系统问题"。
+// bounded: 只读常量表，初始化后不再写入。
 var usageUserErrors = map[string]bool{
 	"validation_failed": true, "invalid_input": true, "forbidden": true, "not_found": true, "conflict": true,
 	"confirmation_required": true, "unauthenticated": true, "rate_limited": true, "precondition_failed": true, "quota_exceeded": true,
 	"expired": true, "denied": true,
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var builtinRoleTitles = map[string][2]string{
 	store.RoleAdminID:     {"应用负责人", "owner"},
 	store.RoleDeveloperID: {"应用开发者", "developer"},

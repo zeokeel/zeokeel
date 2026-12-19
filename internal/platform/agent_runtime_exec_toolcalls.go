@@ -34,8 +34,16 @@ func normalizeAgentModelResponse(resp *AgentModelResponse, turnSeq int) (blocks 
 			if b.Text == "" {
 				continue
 			}
-			blocks = append(blocks, AgentContentBlock{Type: AgentBlockText, Text: b.Text})
+			tb := AgentContentBlock{Type: AgentBlockText, Text: b.Text}
+			if len(b.Citations) > 0 && json.Valid(b.Citations) {
+				tb.Citations = b.Citations
+			}
+			blocks = append(blocks, tb)
 			sb.WriteString(b.Text)
+		case AgentBlockServerTool: // 模型自带搜索的服务端工具块：原样保留回传，不执行（ADR-477）
+			if len(b.Raw) > 0 && json.Valid(b.Raw) {
+				blocks = append(blocks, AgentContentBlock{Type: AgentBlockServerTool, Raw: b.Raw})
+			}
 		case AgentBlockToolUse:
 			call := agentToolCall{ID: b.ID, Name: strings.TrimSpace(b.Name), Input: b.Input, InvalidInput: b.InvalidInput, InputError: b.InputError}
 			if call.ID == "" {
@@ -179,6 +187,9 @@ func agentEstimatePromptTokens(system string, messages []AgentMessage, toolDefs 
 // agentBashAllowedForTask 报告该任务是否允许使用 bash 元工具（审计：仅用户直接指令任务；autonomous/外部来源任务默认禁用，
 // 避免 Skill prompt/页面上下文/粘贴内容注入后无确认执行任意 shell；沙箱本身是第二道防线）。
 func agentBashAllowedForTask(task *Task, opts AgentRuntimeOptions) bool {
+	if isAgentSubtask(task) { // 子任务只读，不执行命令（ADR-469）
+		return false
+	}
 	return agentBashModeFor(task, opts.Shell != nil, false) != agentBashDenied
 }
 

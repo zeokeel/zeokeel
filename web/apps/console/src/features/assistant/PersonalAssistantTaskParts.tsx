@@ -10,8 +10,8 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, EmptyState, ErrorState, errorText, px, StatusTag, tokens } from '@zeokeel/ui'
-import { Alert, App, Button, Drawer, Popconfirm, Skeleton, Table, Typography } from 'antd'
+import { ConfirmButton, cssVar, EmptyState, ErrorState, errorText, px, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, App, Button, Drawer, Skeleton, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatBytes } from '../../shared/bytes.ts'
@@ -39,6 +39,7 @@ import {
   taskStateTone,
 } from './personalAssistant.ts'
 import { TaskStepTimeline, taskStepCount } from './TaskStepTimeline.tsx'
+import { TaskRelationsCard, TaskSubtasks } from './TaskSubtasks.tsx'
 import { FileCard, PendingEffects, useFileActions, useTaskFiles } from './ThreadView.tsx'
 
 export function TaskStateTag({ state }: { state: string | undefined }) {
@@ -616,18 +617,20 @@ export function TaskDetailView({
                 </span>
                 <PendingEffects taskId={detail.id} effects={detail.pendingEffects ?? []} onResolved={onResumed} />
                 <div data-zk="task-resume" hidden={(detail.pendingEffects ?? []).length > 0}>
-                  <Popconfirm
-                    title={t('personalAssistant.detail.resumeConfirmTitle')}
-                    description={t('personalAssistant.detail.resumeConfirmDesc')}
-                    okText={t('personalAssistant.detail.resume')}
-                    cancelText={t('personalAssistant.detail.resumeConfirmCancel')}
-                    onConfirm={() => void resume()}
+                  <ConfirmButton
+                    type="primary"
+                    data-action="task-resume"
+                    loading={resuming}
                     disabled={resuming}
+                    confirm={{
+                      title: t('personalAssistant.detail.resumeConfirmTitle'),
+                      description: t('personalAssistant.detail.resumeConfirmDesc'),
+                      okText: t('personalAssistant.detail.resume'),
+                    }}
+                    onConfirm={() => void resume()}
                   >
-                    <Button type="primary" data-action="task-resume" loading={resuming} disabled={resuming}>
-                      {t('personalAssistant.detail.resume')}
-                    </Button>
-                  </Popconfirm>
+                    {t('personalAssistant.detail.resume')}
+                  </ConfirmButton>
                 </div>
                 {resumeError && <ResumeErrorAlert error={resumeError} />}
               </div>
@@ -662,6 +665,10 @@ export function TaskDetailView({
           taskState={detail.state}
         />
       </div>
+
+      <TaskSubtasks subtasks={detail.subtasks} />
+
+      <TaskRelationsCard detail={detail} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[2] }}>
         <div
@@ -726,18 +733,20 @@ export function TaskQuickDrawer({ taskId, onClose }: { taskId: string; onClose: 
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: tokens.space[2] }}>
           <Button onClick={onClose}>{t('personalAssistant.tasks.close')}</Button>
           {nonTerminal && (
-            <Popconfirm
-              title={t('personalAssistant.tasks.cancelConfirm')}
-              description={t('personalAssistant.tasks.cancelConfirmDesc')}
-              okButtonProps={{ danger: true }}
-              okText={t('personalAssistant.tasks.cancel')}
-              onConfirm={cancel}
+            <ConfirmButton
+              danger
+              data-action="task-cancel"
+              loading={busy}
               disabled={busy}
+              confirm={{
+                title: t('personalAssistant.tasks.cancelConfirm'),
+                description: t('personalAssistant.tasks.cancelConfirmDesc'),
+                okText: t('personalAssistant.tasks.cancel'),
+              }}
+              onConfirm={cancel}
             >
-              <Button danger data-action="task-cancel" loading={busy} disabled={busy}>
-                {t('personalAssistant.tasks.cancel')}
-              </Button>
-            </Popconfirm>
+              {t('personalAssistant.tasks.cancel')}
+            </ConfirmButton>
           )}
           <Link to={`/assistant/tasks/${encodeURIComponent(taskId)}`}>
             {/* 阻塞任务时「继续任务」是唯一主按钮；否则「查看完整详情」为主按钮（一屏一主按钮） */}

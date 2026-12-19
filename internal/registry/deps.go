@@ -175,6 +175,8 @@ type CallLogEntry struct {
 	CapabilityID string
 	Outcome      string // ok | error
 	ErrorCode    contract.Code
+	ErrorMessage string // 错误消息（ADR-467）：internal 为脱敏后的内部原因摘要，其他为对外 message；≤ 2000 字符
+	ErrorReason  string // 错误的 details.reason（如 capability_not_found），没有时为空
 	DurationMs   int
 	IP           string
 	TraceID      string

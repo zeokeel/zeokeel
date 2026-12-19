@@ -29,15 +29,15 @@ test('员工查看登录设备 → 下线一台 → 退出其他所有设备 @mo
   await shot(page, 'login-devices-01-list')
 
   await card.locator('[data-action="session-revoke"]').first().click()
-  await page.locator('.ant-popover').getByRole('button', { name: /确\s*定|OK/ }).click()
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(page.getByText('已下线')).toBeVisible()
   await expect(card).not.toContainText('企业微信 · iOS')
   expect(ops.sessions.filter((s) => s.userId === me)).toHaveLength(2)
 
   await card.locator('[data-action="session-revoke-others"]').click()
-  await expect(page.locator('.ant-popover')).toContainText('当前设备不受影响')
+  await expect(page.locator('.ant-modal-confirm')).toContainText('当前设备不受影响')
   await shot(page, 'login-devices-02-revoke-others')
-  await page.locator('.ant-popover').getByRole('button', { name: /确\s*定|OK/ }).click()
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(page.getByText('已让 1 台设备退出登录')).toBeVisible()
   await expect(card.locator('[data-action="session-revoke-others"]')).toHaveCount(0)
   expect(ops.sessions.filter((s) => s.userId === me).map((s) => s.current)).toEqual([true])
@@ -61,7 +61,9 @@ test('管理员在用户管理查看某员工的登录设备并下线 @mock', as
   const sales = backend.users.get('sales1')
   if (!sales) throw new Error('缺少模拟员工')
   backend.on('platform.user.list', () => ({
-    items: [{ id: sales.id, username: 'sales1', displayName: '销售一', status: 'active', isService: false, departments: [] }],
+    items: [
+      { id: sales.id, username: 'sales1', displayName: '销售一', status: 'active', isService: false, departments: [] },
+    ],
   }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('admin')
@@ -74,10 +76,10 @@ test('管理员在用户管理查看某员工的登录设备并下线 @mock', as
   await expect(drawer.locator('[data-action="session-revoke"]')).toHaveCount(3)
   await shot(page, 'login-devices-04-admin')
   await drawer.locator('[data-action="session-revoke"]').first().click()
-  await page.locator('.ant-popover').getByRole('button', { name: /确\s*定|OK/ }).click()
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(drawer.locator('[data-action="session-revoke"]')).toHaveCount(2)
   await drawer.locator('[data-action="session-revoke-all"]').click()
-  await page.locator('.ant-popover').getByRole('button', { name: /确\s*定|OK/ }).click()
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(drawer).toContainText('没有登录中的设备')
   expect(ops.sessions.filter((s) => s.userId === sales.id)).toHaveLength(0)
 })
@@ -96,7 +98,25 @@ test('工作室概览显示使用情况：活跃、卡住的审批、数据增�
   await page.goto('/studio/crm')
   const usage = page.locator('[data-zk="app-usage"]')
   await expect(usage).toBeVisible()
-  for (const text of ['近 7 天活跃', '18', '卡住的审批', '报价单 Q-2026-118 审批', '等待 王经理 处理', '已超时', '数据增长', '客户', '1286', '助理调用（30 天）', '失败率 3.2%', '最近错误', '提交报价单', '填写问题', '系统问题', '各角色人数', '销售经理']) {
+  for (const text of [
+    '近 7 天活跃',
+    '18',
+    '卡住的审批',
+    '报价单 Q-2026-118 审批',
+    '等待 王经理 处理',
+    '已超时',
+    '数据增长',
+    '客户',
+    '1286',
+    '助理调用（30 天）',
+    '失败率 3.2%',
+    '最近错误',
+    '提交报价单',
+    '填写问题',
+    '系统问题',
+    '各角色人数',
+    '销售经理',
+  ]) {
     await expect(usage, text).toContainText(text)
   }
   await usage.scrollIntoViewIfNeeded()

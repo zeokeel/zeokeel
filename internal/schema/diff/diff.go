@@ -97,10 +97,16 @@ type Input struct {
 }
 
 // Diff 返回从 Cur 到 Target 的变更操作，顺序确定：
-// 按目标表名处理新建与已有表；新表的外键在全部建表操作之后；然后是删除的表；最后是中间表。
+// 按目标表名处理新建与已有表；新表的外键、以及已有表上引用新表的外键在全部建表操作之后；然后是删除的表；最后是中间表。
 func Diff(in Input) []Op {
 	var ops, fkOps []Op
 	tables := policyOrdered(sortedTables(in.Target.Tables), in.Cur)
+	newTables := map[string]bool{} // 本次新建的表名：引用它们的外键必须等建表之后再加
+	for _, tt := range tables {
+		if in.Cur.Tables[tt.ObjectID] == nil {
+			newTables[tt.Name] = true
+		}
+	}
 	for _, tt := range tables {
 		ct := in.Cur.Tables[tt.ObjectID]
 		if ct == nil {
@@ -111,7 +117,13 @@ func Diff(in Input) []Op {
 			}
 			continue
 		}
-		ops = append(ops, diffTable(in, ct, tt)...)
+		for _, o := range diffTable(in, ct, tt) {
+			if o.Kind == AddForeignKey && o.FK != nil && newTables[o.FK.RefTable] {
+				fkOps = append(fkOps, o)
+				continue
+			}
+			ops = append(ops, o)
+		}
 	}
 	ops = append(ops, fkOps...)
 	for _, ct := range sortedTables(in.Cur.Tables) {
@@ -269,14 +281,14 @@ func diffTable(in Input, ct, tt *physical.Table) []Op {
 		}
 	}
 	for _, of := range ct.ForeignKeys {
-		if nf := tt.ForeignKey(of.ID); nf == nil || !reflect.DeepEqual(of, nf) {
+		if nf := tt.ForeignKey(of.ID); nf == nil || !sameFK(in, of, nf) {
 			o := mk(DropForeignKey)
 			o.FK, o.Column = of, of.Columns[0]
 			ops = append(ops, o)
 		}
 	}
 	for _, nf := range tt.ForeignKeys {
-		if of := ct.ForeignKey(nf.ID); of == nil || !reflect.DeepEqual(of, nf) {
+		if of := ct.ForeignKey(nf.ID); of == nil || !sameFK(in, of, nf) {
 			o := mk(AddForeignKey)
 			o.FK, o.Column, o.NewColumn = nf, nf.Columns[0], newCols[nf.Columns[0]]
 			ops = append(ops, o)
@@ -301,6 +313,34 @@ func diffTable(in Input, ct, tt *physical.Table) []Op {
 		}
 	}
 	return ops
+}
+
+// sameFK 判断外键是否不变：引用表按对象稳定 ID 比较，被引用的表改名不算变化
+// （PG 中外键按 OID 引用，改名后自动跟随，ADR-466）。
+func sameFK(in Input, of, nf *physical.ForeignKey) bool {
+	if reflect.DeepEqual(of, nf) {
+		return true
+	}
+	if of.RefSchema != nf.RefSchema || of.RefTable == nf.RefTable {
+		return false
+	}
+	a, b := *of, *nf
+	a.RefTable, b.RefTable = "", ""
+	if !reflect.DeepEqual(a, b) {
+		return false
+	}
+	co, to := tableByName(in.Cur, of.RefTable), tableByName(in.Target, nf.RefTable)
+	return co != nil && to != nil && co.ObjectID == to.ObjectID
+}
+
+// tableByName 返回模型中名为 name 的业务表。
+func tableByName(m *physical.Model, name string) *physical.Table {
+	for _, t := range m.Tables {
+		if t.Name == name {
+			return t
+		}
+	}
+	return nil
 }
 
 func sameIndex(a, b *physical.Index) bool {

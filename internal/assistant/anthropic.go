@@ -19,6 +19,9 @@ type anthropicProvider struct {
 	d Doer
 }
 
+// WebSearchToolType 是 Anthropic 服务端联网搜索工具的类型（基础版：不需要代码执行容器，ADR-477）。
+const WebSearchToolType = "web_search_20250305"
+
 type anthropicTool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
@@ -36,7 +39,11 @@ func anthropicBlocks(bs []Block) []any {
 	for _, b := range bs {
 		switch b.Type {
 		case BlockText:
-			out = append(out, map[string]any{"type": "text", "text": b.Text})
+			m := map[string]any{"type": "text", "text": b.Text}
+			if len(b.Citations) > 0 && json.Valid(b.Citations) { // 引用随文本块回传（ADR-481）
+				m["citations"] = b.Citations
+			}
+			out = append(out, m)
 		case BlockToolUse:
 			out = append(out, map[string]any{"type": "tool_use", "id": b.ID, "name": b.Name, "input": emptyObject(string(b.Input))})
 		case BlockToolResult:
@@ -78,10 +85,17 @@ func (p *anthropicProvider) Stream(ctx context.Context, req *Request, onText fun
 		}
 	}
 	body["messages"] = msgs
-	if len(req.Tools) > 0 {
-		tools := make([]anthropicTool, len(req.Tools))
-		for i, t := range req.Tools {
-			tools[i] = anthropicTool{Name: t.Name, Description: t.Description, InputSchema: emptyObject(string(t.InputSchema))}
+	if len(req.Tools) > 0 || req.WebSearch != nil {
+		tools := make([]any, 0, len(req.Tools)+1)
+		for _, t := range req.Tools {
+			tools = append(tools, anthropicTool{Name: t.Name, Description: t.Description, InputSchema: emptyObject(string(t.InputSchema))})
+		}
+		if req.WebSearch != nil { // 模型自带搜索（ADR-477）：服务端工具，结果在同一回复中以 web_search_tool_result 块返回
+			ws := map[string]any{"type": WebSearchToolType, "name": "web_search"}
+			if req.WebSearch.MaxUses > 0 {
+				ws["max_uses"] = req.WebSearch.MaxUses
+			}
+			tools = append(tools, ws)
 		}
 		body["tools"] = tools
 	}
@@ -103,9 +117,10 @@ type anthropicBlock struct {
 	id       string
 	name     string
 	input    strings.Builder
-	thinking strings.Builder // thinking 块的增量（结束时写入 opaque["thinking"]）
-	initial  json.RawMessage // tool_use 的初始 input（无增量时使用）
-	opaque   map[string]any  // 其他类型（thinking、redacted_thinking）
+	thinking strings.Builder   // thinking 块的增量（结束时写入 opaque["thinking"]）
+	initial  json.RawMessage   // tool_use 的初始 input（无增量时使用）
+	opaque   map[string]any    // 其他类型（thinking、redacted_thinking）
+	cites    []json.RawMessage // text 块的引用（citations_delta 与块起始的 citations，ADR-481）
 }
 
 // parseAnthropicWith 解析 Anthropic 流；onThinking 收到 thinking_delta（可为 nil，ADR-325）。
@@ -119,18 +134,22 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 			Message json.RawMessage `json:"message"`
 			Block   json.RawMessage `json:"content_block"`
 			Delta   struct {
-				Type        string     `json:"type"`
-				Text        string     `json:"text"`
-				PartialJSON string     `json:"partial_json"`
-				Thinking    string     `json:"thinking"`
-				Signature   string     `json:"signature"`
-				StopReason  StopReason `json:"stop_reason"`
+				Type        string          `json:"type"`
+				Text        string          `json:"text"`
+				PartialJSON string          `json:"partial_json"`
+				Thinking    string          `json:"thinking"`
+				Signature   string          `json:"signature"`
+				Citation    json.RawMessage `json:"citation"`
+				StopReason  StopReason      `json:"stop_reason"`
 			} `json:"delta"`
 			Usage *struct {
 				InputTokens              int64 `json:"input_tokens"`
 				OutputTokens             int64 `json:"output_tokens"`
 				CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 				CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+				ServerToolUse            *struct {
+					WebSearchRequests int64 `json:"web_search_requests"`
+				} `json:"server_tool_use"`
 			} `json:"usage"`
 			Error struct {
 				Message string `json:"message"`
@@ -160,17 +179,21 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 				CacheReadTokens: m.Usage.CacheReadInputTokens, CacheWriteTokens: m.Usage.CacheCreationInputTokens}
 		case "content_block_start":
 			var cb struct {
-				Type  string          `json:"type"`
-				Text  string          `json:"text"`
-				ID    string          `json:"id"`
-				Name  string          `json:"name"`
-				Input json.RawMessage `json:"input"`
+				Type      string            `json:"type"`
+				Text      string            `json:"text"`
+				ID        string            `json:"id"`
+				Name      string            `json:"name"`
+				Input     json.RawMessage   `json:"input"`
+				Citations []json.RawMessage `json:"citations"`
 			}
 			if err := json.Unmarshal(ev.Block, &cb); err != nil {
 				return streamError("无法解析内容块")
 			}
 			b := &anthropicBlock{typ: cb.Type, id: cb.ID, name: cb.Name, initial: cb.Input}
 			b.text.WriteString(cb.Text)
+			if cb.Type == "text" {
+				b.cites = append(b.cites, cb.Citations...)
+			}
 			if cb.Type != "text" && cb.Type != "tool_use" {
 				_ = json.Unmarshal(ev.Block, &b.opaque)
 			}
@@ -200,6 +223,10 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 				if b.opaque != nil {
 					b.opaque["signature"] = ev.Delta.Signature
 				}
+			case "citations_delta": // 逐句引用（ADR-481）
+				if b.typ == "text" && len(ev.Delta.Citation) > 0 && json.Valid(ev.Delta.Citation) {
+					b.cites = append(b.cites, ev.Delta.Citation)
+				}
 			}
 		case "message_delta":
 			if ev.Delta.StopReason != "" {
@@ -216,6 +243,9 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 				}
 				if ev.Usage.CacheCreationInputTokens > 0 {
 					resp.Usage.CacheWriteTokens = ev.Usage.CacheCreationInputTokens
+				}
+				if ev.Usage.ServerToolUse != nil {
+					resp.Usage.WebSearchRequests = ev.Usage.ServerToolUse.WebSearchRequests
 				}
 			}
 		case "message_stop":
@@ -234,7 +264,11 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 		}
 		switch b.typ {
 		case "text":
-			resp.Content = append(resp.Content, TextBlock(b.text.String()))
+			tb := TextBlock(b.text.String())
+			if len(b.cites) > 0 {
+				tb.Citations, _ = json.Marshal(b.cites)
+			}
+			resp.Content = append(resp.Content, tb)
 		case "tool_use":
 			in := b.input.String()
 			if in == "" && len(b.initial) > 0 {
@@ -243,6 +277,13 @@ func parseAnthropicWith(r io.Reader, onText, onThinking func(string)) (*Response
 			input, bad, msg := toolInput(in)
 			resp.Content = append(resp.Content, Block{Type: BlockToolUse, ID: b.id, Name: b.name, Input: input, InvalidInput: bad, InputError: msg})
 		default:
+			// server_tool_use（模型自带搜索）的参数经 input_json_delta 增量给出：合并进原样回传的块（ADR-477）。
+			if b.typ == "server_tool_use" && b.opaque != nil && b.input.Len() > 0 {
+				input, bad, _ := toolInput(b.input.String())
+				if bad == "" {
+					b.opaque["input"] = input
+				}
+			}
 			if b.thinking.Len() > 0 && b.opaque != nil {
 				s, _ := b.opaque["thinking"].(string)
 				b.opaque["thinking"] = s + b.thinking.String()

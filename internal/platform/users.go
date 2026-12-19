@@ -389,6 +389,7 @@ type deptAssign struct {
 }
 
 // reservedUsernames 是平台保留用户名（第 00 章 "保留名"）。
+// bounded: 只读常量表，初始化后不再写入。
 var reservedUsernames = map[string]bool{"system": true}
 
 // checkPassword 按密码策略（第 9.2.1 节：最少 10 位；不得与用户名相同）校验。

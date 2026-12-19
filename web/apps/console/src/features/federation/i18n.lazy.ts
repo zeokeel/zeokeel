@@ -52,6 +52,7 @@ export const messages = {
       approve: '批准',
       approveSelected: '批准所选',
       disableSelected: '停用所选',
+      disableSelectedConfirm: '停用所选的 {{count}} 个工具？停用后 AI 与应用立即不能再调用它们。',
       approveConfirm: '批准后外部描述与 Schema 将作为能力定义对所有用户与 Agent 生效，请确认已审阅。',
       reject: '拒绝（停用）',
       review: '审阅',
@@ -391,6 +392,7 @@ export const messages = {
       approve: 'Approve',
       approveSelected: 'Approve selected',
       disableSelected: 'Disable selected',
+      disableSelectedConfirm: 'Disable the {{count}} selected tools? AI and apps can no longer call them.',
       approveConfirm:
         'Once approved, the external description and schema become the capability definition for all users and agents. Make sure you reviewed them.',
       reject: 'Reject (disable)',

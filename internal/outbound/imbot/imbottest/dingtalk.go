@@ -62,6 +62,10 @@ type DingTalk struct {
 	seq       int
 	tickets   map[string]bool
 	silent    bool
+
+	cardFail  bool
+	cards     map[string]*DingTalkCard
+	cardOrder []string
 }
 
 // SetSilent 为真时服务端停止读取（也就不再回 WebSocket pong，模拟半死连接）。
@@ -81,6 +85,9 @@ func NewDingTalk(clientID, secret string) *DingTalk {
 	ws := websocket.Server{Handshake: m.handshake, Handler: m.serve}
 	// 用一个分发函数而不是 ServeMux 注册路由：这是测试用的 mock，不属于平台路由（routecheck 只认 ServeMux 注册）。
 	m.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if m.cardRoute(w, r) {
+			return
+		}
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/v1.0/gateway/connections/open":
 			m.open(w, r)

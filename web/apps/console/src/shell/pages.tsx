@@ -7,6 +7,7 @@ import {
   cssVar,
   EmptyState,
   ErrorState,
+  LinkButton,
   PageHeader,
   Section,
   StatusTag,
@@ -36,9 +37,9 @@ export function ConsoleNotFound() {
         title={t('shell.notFoundTitle')}
         description={t('shell.notFoundHint')}
         action={
-          <Link to="/" tabIndex={-1}>
-            <Button type="primary">{t('shell.backHome')}</Button>
-          </Link>
+          <LinkButton to="/" type="primary">
+            {t('shell.backHome')}
+          </LinkButton>
         }
       />
     </div>

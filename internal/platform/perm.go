@@ -173,12 +173,14 @@ type idName struct {
 }
 
 // builtinRoleBriefs 是内置角色的固定摘要（RoleAdmin 未注入时的回退，第 8.3.1 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var builtinRoleBriefs = map[string]appRoleBrief{
 	store.RoleAdminID:     {ID: store.RoleAdminID, Name: "admin", Title: "应用负责人", Level: "owner"},
 	store.RoleDeveloperID: {ID: store.RoleDeveloperID, Name: "developer", Title: "应用开发者", Level: "developer"},
 	store.RoleBizAdminID:  {ID: store.RoleBizAdminID, Name: "biz_admin", Title: "业务管理员", Level: "biz_admin"},
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var builtinRoleOrder = map[string]int{store.RoleAdminID: 0, store.RoleDeveloperID: 1, store.RoleBizAdminID: 2}
 
 // sortRoleBriefs：内置角色在前（负责人、开发者、业务管理员），其余保持原顺序。

@@ -195,6 +195,7 @@ func opAllowed(op string, t model.LogicalType) bool {
 	return false
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var sqlOps = map[string]string{"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 
 func (c *compiler) predicate(alias string, f *model.Field, op string, v any) (string, error) {

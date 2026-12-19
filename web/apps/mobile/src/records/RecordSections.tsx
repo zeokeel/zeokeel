@@ -22,7 +22,7 @@ import {
   useFormatOptions as useFormat,
   useUserNames,
 } from '@zeokeel/renderer'
-import { errorText, formatFileSize } from '@zeokeel/ui'
+import { errorText, formatFileSize, tokens } from '@zeokeel/ui'
 import { Button, Dialog, ImageViewer, List, Popup, SearchBar, TextArea, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { idem } from '../client.ts'
@@ -191,7 +191,7 @@ export function CommentsSection({
       <List.Item
         key={c.id}
         data-comment={c.id}
-        style={reply ? { paddingLeft: 24 } : undefined}
+        style={reply ? { paddingLeft: tokens.space[6] } : undefined}
         description={
           <div>
             {c.deleted ? (

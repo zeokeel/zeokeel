@@ -115,6 +115,32 @@ type BrowserDevices interface {
 	EvaluateBrowser(ctx context.Context, in BrowserEvaluate) (BrowserEvaluateResult, error)
 }
 
+// BrowserPageAction 是一次结构化页面动作（第 21.10.2 节，ADR-471）：read / screenshot / wait / click / type / select /
+// press / scroll / back / close。写操作（click / type / select / press）由调用方先确认站点授权（ADR-293）。
+type BrowserPageAction struct {
+	SessionID      string
+	UserID         uuid.UUID
+	TaskID         string
+	TabID          int
+	ExpectedOrigin string
+	Action         string
+	Args           json.RawMessage
+	Purpose        string
+}
+
+// BrowserPageActionResult 是页面动作的结果（Data 为插件返回的 data 对象）。
+type BrowserPageActionResult struct {
+	Data       json.RawMessage
+	URL        string
+	Title      string
+	DurationMS int
+}
+
+// BrowserPageActor 是 BrowserDevices 的可选扩展：支持结构化页面动作（cmd/zeokeel 的 browserRuntime 实现）。
+type BrowserPageActor interface {
+	PageActionBrowser(ctx context.Context, in BrowserPageAction) (BrowserPageActionResult, error)
+}
+
 func (s *Service) browserDevices() BrowserDevices {
 	if s.d.Browser == nil {
 		return nil

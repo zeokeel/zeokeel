@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/net/websocket"
 
+	"github.com/zeokeel/zeokeel/internal/brand"
 	"github.com/zeokeel/zeokeel/internal/run"
 )
 
@@ -25,6 +26,10 @@ type authOKMessage struct {
 	Type         string   `json:"type"`
 	Protocol     int      `json:"protocol"`
 	BlockedHosts []string `json:"blockedHosts"`
+	// AssistantName 是助理名（标签组标题、页内横幅，取自品牌，ADR-475）。
+	AssistantName string `json:"assistantName"`
+	// Features 是平台支持的可选帧（如 user_stop），旧插件忽略。
+	Features []string `json:"features"`
 }
 
 type authErrorMessage struct {
@@ -236,7 +241,7 @@ func (b *Bridge) serveConn(ws *websocket.Conn) {
 		replaced.shutdown(true)
 	}
 	c.authDone = true
-	if err := c.sendJSON(authOKMessage{Type: "auth_ok", Protocol: ProtocolVersion, BlockedHosts: blocked}); err != nil {
+	if err := c.sendJSON(authOKMessage{Type: "auth_ok", Protocol: ProtocolVersion, BlockedHosts: blocked, AssistantName: brand.AssistantName, Features: bridgeFeatures}); err != nil {
 		return
 	}
 	b.kickPresence()
@@ -446,8 +451,10 @@ func (b *Bridge) handleMessage(c *connState, raw []byte) bool {
 		return b.handleExtensionError(c, raw)
 	case "confirm_request":
 		return b.handleConfirmRequest(c, raw)
-	case "tabsResult", "tabOpened":
+	case "tabsResult", "tabOpened", "pageActionResult":
 		return b.handleSimpleReply(c, raw, env.Type)
+	case "user_stop":
+		return b.handleUserStop(c, raw)
 	case "close":
 		// 扩展主动关闭：按普通断开清理（清空授权与在途请求，保留会话至 TTL，可重新认证）。
 		c.shutdown(false)

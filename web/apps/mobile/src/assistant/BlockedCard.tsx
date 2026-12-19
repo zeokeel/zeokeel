@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { cancelAgentTask, getAgentTask, resolveAgentTaskEffect, resumeAgentTask } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText } from '@zeokeel/ui'
+import { errorText, tokens } from '@zeokeel/ui'
 import { Button, Dialog, Toast } from 'antd-mobile'
 import { idem } from '../client.ts'
 
@@ -60,7 +60,7 @@ export function BlockedCard({
         <strong>{t('mobile.assistant.budgetTitle')}</strong>
         <span>{message}</span>
         {active && (
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: tokens.space[2] }}>
             <Button
               color="primary"
               size="small"
@@ -89,7 +89,7 @@ export function BlockedCard({
               {e.command ?? t('mobile.assistant.effectOperation')}
             </pre>
           ))}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space[2] }}>
             <Button
               color="primary"
               size="small"
@@ -122,7 +122,7 @@ export function BlockedCard({
         </>
       )}
       {active && effects.length === 0 && (
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: tokens.space[2] }}>
           <Button
             color="primary"
             size="small"

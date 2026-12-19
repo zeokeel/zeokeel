@@ -77,12 +77,11 @@ func (s *Service) resumeTaskTx(ctx context.Context, tx pgx.Tx, task *Task, actor
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "agent:user:"+task.UserID.String()); err != nil {
 			return nil, fmt.Errorf("锁定用户运行计数: %w", err)
 		}
-		var others int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task
-WHERE user_id = $1 AND id <> $2 AND state IN ('running','waiting_user','waiting_approval','waiting_external')`, task.UserID, task.ID).Scan(&others); err != nil {
-			return nil, fmt.Errorf("统计用户活跃任务: %w", err)
+		free, err := userSlotFreeTx(ctx, tx, task.UserID, task.ID, isAgentTurn(task), MaxActiveTasksPerUser)
+		if err != nil {
+			return nil, err
 		}
-		if others >= MaxActiveTasksPerUser {
+		if !free {
 			return nil, contract.Errorf(contract.CodeConflict, "同时运行的任务已达 %d 个，请先完成或取消其他任务", MaxActiveTasksPerUser)
 		}
 	}

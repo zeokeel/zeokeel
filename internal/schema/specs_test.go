@@ -42,7 +42,7 @@ func TestAppSpecsContract(t *testing.T) {
 	specs := svc.AppSpecs(key)
 	want := []string{"dsl.get", "dsl.schema", "dsl.versions", "dsl.draft.save", "dsl.draft.revert", "dsl.draft.get", "dsl.draft.validate", "dsl.draft.plan",
 		"dsl.publish", "dsl.rollback", "migration.list", "migration.get", "migration.resume", "migration.abort", "migration.drift_check",
-		"migration.drift_accept", "migration.drift_repair", "dsl.alias.expire", "trash.list", "trash.restore", "trash.purge"}
+		"migration.drift_accept", "migration.drift_repair", "dsl.alias.expire", "trash.list", "trash.restore", "trash.purge", "dsl.load_status"}
 	if len(specs) != len(want) {
 		t.Fatalf("能力数 = %d", len(specs))
 	}

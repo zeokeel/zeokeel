@@ -100,7 +100,11 @@ export default function SiteAssistantPanel({ app, open, onClose }: SiteAssistant
           </Typography.Text>
         </div>
         {empty && (
-          <section aria-labelledby="ask-data-examples" data-zk="ask-data-examples" style={{ marginBottom: 12 }}>
+          <section
+            aria-labelledby="ask-data-examples"
+            data-zk="ask-data-examples"
+            style={{ marginBottom: tokens.space[3] }}
+          >
             <div
               id="ask-data-examples"
               style={{

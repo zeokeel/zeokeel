@@ -139,6 +139,8 @@ type browserRelayCall struct {
 	TaskID    string                    `json:"taskId,omitempty"`
 	DeviceID  uuid.UUID                 `json:"deviceId,omitempty"`
 	Evaluate  *platform.BrowserEvaluate `json:"evaluate,omitempty"`
+	// PageAction 是结构化页面动作（ADR-471）。
+	PageAction *platform.BrowserPageAction `json:"pageAction,omitempty"`
 }
 
 type browserRelayReply struct {
@@ -215,6 +217,11 @@ func (r *browserRuntime) execLocal(ctx context.Context, c browserRelayCall) (jso
 			return nil, errors.New("缺少脚本")
 		}
 		v, err = r.localEvaluate(ctx, *c.Evaluate)
+	case "page_action":
+		if c.PageAction == nil {
+			return nil, errors.New("缺少页面动作")
+		}
+		v, err = r.localPageAction(ctx, *c.PageAction)
 	case "stop_user":
 		v, err = r.localStopUser(ctx, c.UserID)
 	case "disconnect_device":

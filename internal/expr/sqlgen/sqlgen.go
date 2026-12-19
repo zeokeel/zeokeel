@@ -165,6 +165,7 @@ const (
 	tUUIDArr
 )
 
+// bounded: 只读常量表，初始化后不再写入。
 var castName = map[sqlType]string{
 	tText: "text", tUUID: "uuid", tTime: "time", tInt: "bigint", tNum: "numeric", tBool: "boolean",
 	tTimestamptz: "timestamptz", tDate: "date", tTextArr: "text[]", tUUIDArr: "uuid[]",
@@ -423,11 +424,13 @@ func (tr *translator) userDepts(u *UserValues) node {
 	return node{sql: fmt.Sprintf("$%d::uuid[]", tr.o.ArgOffset+len(tr.args)), t: tUUIDArr}
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var cmpOps = map[string]string{
 	operators.Equals: "=", operators.NotEquals: "<>", operators.Less: "<", operators.LessEquals: "<=",
 	operators.Greater: ">", operators.GreaterEquals: ">=",
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var arithOps = map[string]string{
 	operators.Add: "+", operators.Subtract: "-", operators.Multiply: "*", operators.Divide: "/",
 }

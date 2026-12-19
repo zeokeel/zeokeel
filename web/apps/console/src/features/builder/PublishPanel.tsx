@@ -174,7 +174,7 @@ export function PublishPanel({ app, onPublished, onLaunched }: PublishPanelProps
             showIcon
             title={t('builder.publish.effectsHint')}
             description={
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <ul style={{ margin: 0, paddingLeft: tokens.space[4] }}>
                 {summary.map((s) => (
                   <li key={`${s.kind}/${s.target}`}>
                     {t(`builder.effect.${s.kind}`, { defaultValue: s.kind })} · {s.target}（{s.count}）

@@ -31,8 +31,12 @@ type Catalog interface {
 	ListFor(ctx context.Context, p *contract.Principal, app string) ([]CapabilityInfo, error)
 }
 
-// 助手工具集中的应用领域能力（第 14.3.1 节；去掉 "<app>." 前缀）→ 期望的类别。v2 起全部为 query：
-// 助手不能调用 dsl.draft.save 或任何其他 mutation（allowTestWrites 下测试环境的 <obj>.create 除外）。
+// 助手工具集中的应用领域能力（第 14.3.1 节；去掉 "<app>." 前缀）→ 期望的类别。v2 起除一个窄例外外全部为 query：
+// 助手不能调用 dsl.draft.save、dsl.publish 或任何其他 mutation（allowTestWrites 下测试环境的 <obj>.create 除外）——
+// 草稿只由用户接受提议时写入，正式发布与迁移操作只由用户在界面上完成。
+// 窄例外（ADR-468）：testenv.sync（job，只把当前草稿同步到测试版，数据可丢弃、不影响正式版，以 unique_key 去重）
+// 让助手在用户接受修复后重试测试版同步；同领域的 reset / clear / seed 仍不在工具集中。
+// bounded: 只读常量表，初始化后不再写入。
 var fixedTools = map[string]contract.Kind{
 	"dsl.get":            contract.KindQuery,
 	"dsl.schema":         contract.KindQuery,
@@ -44,6 +48,10 @@ var fixedTools = map[string]contract.Kind{
 	"migration.list":     contract.KindQuery,
 	"ui.manifest":        contract.KindQuery,
 	"testenv.get":        contract.KindQuery,
+	"testenv.sync":       contract.KindJob, // 窄例外：重试测试版同步（见上）
+	// 读取失败原因（ADR-468）：能力加载状态（被丢弃的能力及原因）与结构漂移检测
+	"dsl.load_status":       contract.KindQuery,
+	"migration.drift_check": contract.KindQuery,
 }
 
 // 内部工具（第 14.3.1 节）：由助手适配层执行，不是能力。
@@ -53,6 +61,7 @@ const (
 )
 
 // 对象名禁止使用的领域名（第 10.2 节保留名）：<领域>.query 不是对象查询。
+// bounded: 只读常量表，初始化后不再写入。
 var reservedDomains = map[string]bool{
 	"file": true, "approval": true, "job": true, "catalog": true, "confirmation": true, "dsl": true,
 	"migration": true, "role": true, "trash": true, "ui": true, "search": true, "assistant": true,
@@ -98,8 +107,9 @@ type ToolsetOptions struct {
 	Data bool
 }
 
-// InToolset 判断能力是否属于助手工具集（第 14.3.1 节）：工具集之外的能力（dsl.draft.save、dsl.publish、migration 与
-// testenv 的 mutation 及其他任何 mutation）一律不在其中；allowTestWrites 时只多出测试环境的 <obj>.create。
+// InToolset 判断能力是否属于助手工具集（第 14.3.1 节）：工具集之外的能力（dsl.draft.save、dsl.publish、migration 的
+// mutation、testenv 的 reset / clear / seed 及其他任何 mutation）一律不在其中；例外只有 testenv.sync（重试测试版同步，ADR-468）；
+// allowTestWrites 时另多出测试环境的 <obj>.create。
 func InToolset(app, id string, kind contract.Kind, o ToolsetOptions) bool {
 	rest, ok := strings.CutPrefix(id, app+".")
 	if !ok || app == "" {

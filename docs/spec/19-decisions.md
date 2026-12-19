@@ -3936,3 +3936,228 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **决策：** 新增 `test/gosplit/gosplit.sh`：`go test -list` 列出顶层用例，按序号轮转取第 K 份，用 `-run '^(…)$'` 运行；`-list` 与正式运行使用同样参数，共用编译缓存。CMake 缓存变量 `ZEOKEEL_TEST_SPLIT`（`<包路径后缀>=<份数>`）列出要拆的包，每份作为独立单元先于普通包参与分片轮转；`test-fast` 仍按整包运行。每份是独立进程、各自启动 PG 容器，隔离方式与按包分片相同。
 - **后果：** 本地完整测试的长尾从单包耗时降到单份耗时；CI 8 个分片的总工作量不变，只多了少量 PG 容器启动与 `-list` 时间。拆分按用例名轮转，不按耗时均衡；用例之间若有依赖执行顺序的隐含耦合，拆分后会暴露出来，应修用例而不是取消拆分。
 
+## ADR-464 demo 环境发现的三个迁移与能力缺陷（已接受，2026-12-18；修正第 6.6.1 节）
+
+- **背景：** demo 环境 crm 应用测试版同步失败、正式版发布失败、测试版页面报"平台内部错误"。日志显示三个独立缺陷：
+  1. 同一次草稿新建对象 `supplier_onboarding`，并给已有对象 `supplier` 加引用字段：迁移计划第 28 步 `add_foreign_key supplier.onboarding → supplier_onboarding` 排在第 30 步建表之前，执行报 `relation "app_crm_test.supplier_onboarding" does not exist`。差异计算按表逐个输出操作，只对新表之间的外键做了延后。
+  2. 列名为 SQL 保留字（`order_line.order`）时，结构读取用 `pg_get_indexdef` 取索引列，得到带引号的 `"order"`，与模型中的 `order` 比较不等，每次发布都被当成结构漂移拒绝。
+  3. 对象 `material_price` 没有可写的文本、枚举字段，自动生成的 `bulk_update` 示例为 `values: {}`，不满足 inputSchema 的 `minProperties: 1`，整个应用的能力注册失败（正式版保留旧能力；测试版没有旧能力，界面调用一律 `capability_not_found`，显示为平台内部错误）。
+- **决策：**
+  1. 已有表新增的外键若指向本次新建的表，与新表外键一起延后到全部 `create_table` 之后（第 6.6.1 节第 5 步）。
+  2. 读取索引时普通列取 `pg_attribute.attname`，只有表达式列用 `pg_get_indexdef`。
+  3. 批量修改示例没有文本、枚举字段时退到其他可写字段（先非引用类，再引用类），按 `fieldExample` 取值。
+- **后果：** 无需数据迁移。部署修复后，测试版同步重试或重置即可，正式版发布不再误报漂移；测试版能力在下一次同步后注册成功。
+
+## ADR-465 上下文长度按模型设置；超长时先压缩再重试（已接受，2026-12-18，用户决策；修订 ADR-309、ADR-310 的窗口来源与设置入口）
+
+- **背景：** 上下文窗口只有一个全局设置 `assistant.context_window`，放在 "单个任务的上限（高级）" 卡片里，多模型时无法按模型区分；窗口小于 128000 的模型在长对话后直接报 "输入超过上下文长度"，任务失败。应用搭建助手只按消息条数截断历史，长消息同样会超长。
+- **决策：**
+  1. 每个模型单独设置 "上下文长度"：非默认模型存 `platform.ai_model.context_window`（迁移 0063，可空，8000–2000000），默认模型仍是 `assistant.context_window`；设为默认时随模型移动。界面从 "单个任务的上限" 卡片移到 AI 模型页的模型表单。
+  2. 个人助理按本次用途所选模型的值决定何时清理与压缩（可选接口 `AgentContextModel`）。模型返回上下文超长（`contract.Error.Details.contextOverflow = true`，由 assistant 包按 400/413 与错误说明识别）时：本回合记 failed，清理旧工具结果并把较早消息摘要压缩（保留部分不超过当前估算的一半），写检查点后继续，事件 `context_compacted` 带 `trigger: "overflow"`；已无法压缩时任务失败，提示调小 "上下文长度" 或拆小任务，不反复重试。
+  3. 应用搭建助手按上下文长度的 70% 减去系统提示、本轮消息与工具定义的估算，从最早的消息开始截断历史；模型仍报超长时把历史减半重试一次。
+- **后果：** 新增一列与一个错误详情键（`contract.DetailContextOverflow`，向后兼容）；已有部署行为不变（未设置时仍按 128000）。
+
+## ADR-466 迁移计划排序：改名、新建明细、引用新对象与改类型（已接受，2026-12-18；修正第 6.6、6.8 节）
+
+- **背景：** 代码审查发现迁移计划在几种组合下生成的步骤在 PG 上执行失败（均已用真实 PG 复现）：
+  1. 已有对象改名（`order` → `sales_order`），同时新建组成明细 `b_line`：明细的 RLS 策略引用父表，`create_table` 在 expand 中用目标表名 `CREATE POLICY`，而改名在 switch 中，报 `relation … does not exist`。
+  2. 已有明细（如 `a_line`）的策略随父表改名而变化：switch 内按目标表名顺序输出，`ALTER POLICY a_line` 排在父表改名之前，同样报 relation does not exist。
+  3. 已有引用字段改为指向本次新建的对象：预检的悬空检查 `LEFT JOIN` 一张还不存在的表，预检报错。
+  4. 改类型的列被 RLS 行策略引用：PG 报 `cannot alter type of a column used in a policy definition`。
+  5. 表改名后引用它的外键因 `RefTable` 不同被判为变化，删除并重建（多余的 `NOT VALID` + `VALIDATE`，大表上白白扫描一遍）。
+- **决策：**
+  1. 差异计算按对象稳定 ID 比较外键的引用表；被引用的表改名不算外键变化（PG 外键按 OID 引用，改名自动跟随）。
+  2. 新建表的 RLS 策略提到本次在 switch 中改名或改类型的表时，从建表步骤中移出，在 switch 中创建（步骤 `create_policy`）；其余新建表的策略仍随建表创建（计划形状对常见情形不变）。
+  3. switch 事务内：删除 BI 视图 → 删除引用了改类型列的策略（`drop_policy`，当前表名）→ 各操作的步骤（改名、删除、改类型、默认值、汇总函数等）→ 策略步骤（`alter_policy`、延后的 `create_policy`、被删策略按目标定义重建，目标表名）→ 回收站恢复登记 → BI 视图开启与重建 → 发布。全部在同一事务中，运行时看不到中间状态。
+  4. 受改类型影响的策略按文本判断：所在表上提到该列的策略，及其他已有表上同时提到该表与该列的策略（目标定义或当前定义），宁多勿少；多删多建只是同一事务里的额外 DDL。
+  5. 已有引用字段改为指向本次新建的对象：预检不连接新表，改为查该字段的非空值（新表建好时为空，非空值必然悬空），有则阻止并给出中文原因（字段、目标对象、处理办法）；没有则照常 `NOT VALID` 添加外键并在 online 中 `VALIDATE`。
+  6. 顺带确认：回收站恢复（`trash.restore`）的目标 DSL 是当前发布版本加上被恢复的定义，同一计划中不会同时出现改名，expand 最前移回表与外键重建的顺序无需调整；删除引用字段时外键只由 `trash_column` 在 `removed_constraints` 中登记一次，`drop_foreign_key` 步骤（`DROP CONSTRAINT IF EXISTS`）不登记，不重复。
+- **后果：** 新增步骤种类 `create_policy`、`drop_policy`（执行器按普通事务型步骤执行）。只有新建表的策略提到本次改名或改类型的表、或计划中有策略变更步骤时，步骤顺序才与以前不同；现有计划快照（testdata）没有变化。策略的文本判断依赖策略生成器使用带引号的标识符（`"<schema>"."<表>"`、`"<列>"`），与第 8.10 节的形状一致。
+
+## ADR-467 请求编号全链路统一，4xx 也带编号并记录原因（已接受，2026-12-18；修正第 10.5、12.10.6 节、ADR-041）
+
+- **背景：** demo 服务器上 "发布报错：平台内部错误，已记录，编号 01a2895a-…" 在日志里搜不到。代码审查确认：① 同一请求有两个 ID——`obs.HTTPMiddleware` 生成 24 位 hex 放进上下文（访问日志 "http 请求" 用它），只写响应头不回写请求；`httpapi` 读不到又生成 UUIDv7 并覆盖响应头，用户看到的编号（`traceId`）只出现在调用日志，访问日志与业务日志里是另一个 ID；② 只有 `internal` 带 `traceId`、写日志，`not_found` + `capability_not_found`（界面同样显示为平台缺陷）既不带编号对应的 `traceId`，也没有任何日志；③ `platform.call_log` 只有 `error_code`，无法知道失败原因；④ 列出能力失败的日志手动再传一个 `request_id`，与上下文字段重复。ADR-041 "调用日志以同一请求 ID 记录，可按编号查询" 实际没有做到。
+- **决策：**
+  1. 请求 ID 只由最外层 `obs.HTTPMiddleware` 确定：合法的入站 `X-Request-Id`（1–128 个可见 ASCII 字符，`obs.ValidRequestID`）沿用，否则生成 UUIDv7（`obs.NewRequestID`）；写响应头并放入上下文日志字段。`httpapi` 先取上下文中的 ID（`obs.RequestIDFrom`），未经中间件时才按同一规则自行确定并补进上下文；registry 的 `RequestInfo.RequestID`、`call_log.trace_id`、访问日志与业务日志的 `request_id` 都是这一个编号。
+  2. 所有错误响应（`/api/*` 与外部入口的 JSON、SSE `event: error`、registry 返回的错误、MCP 错误文本中的 JSON）都带 `traceId`，默认等于请求 ID。registry 对 `capability_not_found` 记 WARN "调用的能力不存在"（`capability`、`env`、`app`（能力 ID 第一段，平台能力为空）、`channel`、`reason`、`request_id`）；其余 4xx 不写日志（避免正常的校验失败刷屏），失败原因记入调用日志。
+  3. 迁移 0064：`platform.call_log` 增加 `error_message text`（≤ 2000 字符）与 `error_reason text`。`error_message` 对 `internal` 为内部原因摘要（`err.Error()` 加 `contract.Error` 的 cause），写入前去掉 URL 口令、Bearer/Basic 凭据与 password/token/secret/api_key/credential 一类键值，再按字符截断；其他错误为对外 `message`。`error_reason` 为 `details.reason`。
+  4. 前端：`describeError` 对 `capability_not_found` 把 `details.appLoadError`（字符串，应用定义加载失败的原因）返回为 `cause`；`ErrorState` 有编号时提供 "复制编号"，有 `cause` 时放在默认收起的 "技术详情" 里（`@zeokeel/ui` 拿不到 "是否平台管理员"，折叠显示）。
+- **后果：** 影响章节 4（`call_log` DDL）、10.5.1、10.8、10.9（请求 ID）、12.10.6、15（访问日志）。`contract` 不变，无新依赖；入站 `X-Request-Id` 的接受规则不变，生成的 ID 由 24 位 hex 改为 UUIDv7。4xx 响应体多了 `traceId` 字段（向后兼容的新增）。`registry.CallLogEntry` / `platform.CallLogEntry` 新增 `ErrorMessage`、`ErrorReason`。回归用例：`internal/obs` 的 `TestHTTPMiddleware_RequestIDIsUUIDv7AndShared`、`TestValidRequestID`；`internal/httpapi` 的 `TestRequestIDSharedWithAccessLog`、`TestAllErrorsCarryTraceID`、`TestCapabilitiesInternalLogsRequestIDOnce`、`TestExternalErrorsCarryTraceID`；`internal/registry` 的 `TestPublicErrorAllCodesCarryTraceID`、`TestCapabilityNotFoundLogged`、`TestCallLogErrorMessage`；`internal/platform` 的 `TestWriteCallLogsErrorMessageAndReason`；`cmd/zeokeel` 的 `TestCallLogConversion`；`@zeokeel/api-client` 的 `errorView.test.ts`（appLoadError）；`@zeokeel/ui` 的 `components.render.test.tsx`（复制编号、技术详情）。
+
+## ADR-468 能力示例按 Schema 生成、无效能力单独丢弃并可查询、搭建助手可读原因并重试测试版（已接受，2026-12-18，用户决策；修正第 10.3、10.4、10.5.1、6.20.9、14.3.1 节）
+
+- **背景：** demo 上对象 `material_price` 没有可写的文本或枚举字段，自动生成的 `bulk_update` 示例为 `values: {}`，不满足 inputSchema 的 `minProperties: 1`；注册表按应用整体组装，一个能力无效就使整个 crm 应用的能力注册失败（`cmd/zeokeel` 只记日志）。正式版保留旧快照还能用，测试版没有旧快照，全部能力 `capability_not_found`，界面只显示 "平台内部错误"，用户与 AI 都看不到原因。代码审查还发现同类缺陷：`multienum` 示例给字符串、`json` 字段给字符串、文本 `minLength` / `maxLength`、整数 `multipleOf`、数组 `minItems` / `uniqueItems`、流转 `input` 的数组与对象参数都会生成不合格的示例；对象全部字段只读或只有状态机字段时 `values` 必为 `{}`。
+- **决策：**
+  1. **示例按属性 Schema 生成并自检**（第 10.4.3 节）：逻辑类型固定值不满足属性 Schema 时改按 Schema 生成（`internal/data/examples.go` 的 `schemaValue`），生成后用属性 Schema 校验（`propValid`），不合格换下一个候选或下一个字段。`bulk_update` 没有任何可用字段时不生成该能力（规格原未规定；选择 "不注册" 而非构造特殊示例，因为这种对象本来就没有可批量修改的字段）。
+  2. **无效能力单独丢弃**（第 10.3 节）：`cmd/zeokeel` 在 `PutApp` 前调用 `registry.SplitValid` 逐个 `registry.Build`、去重，无效的只丢弃该能力（连同其 `mcp.names` 与别名），其余照常注册；工具名冲突等集合级错误仍整体失败、保留原能力。与 Action 的处理（`wfactions.go`）一致。
+  3. **加载问题可查询**：每次注册结果（快照号、注册数、被丢弃能力及中文原因、整体失败原因）按应用 + 环境保存在本实例内存（`registry.LoadStatusBook`；结果由快照确定，各实例相同，不写表、无迁移），经接口注入：`<app>.dsl.load_status`（新能力，query，正式版、应用管理员；归入已保留的 `dsl` 领域，避免新增领域名使已有对象名冲突）；`<app>.testenv.get` 新增 `loadError`、`capabilityErrors`，整体失败时 `ready` / `syncing` 显示为 `failed`；registry 第 ① 步 `not_found` 的 `details.appLoadError`（`Deps.Apps` 可选实现 `registry.AppLoadErrors`，不改 `contract`）。原因只含能力 ID 与 Schema 校验信息，不含参数值与密钥。
+  4. **搭建助手读原因、修草稿、重试测试版**（第 14.3.1 节，用户决策 "读原因 + 改草稿 + 重试测试版"）：工具集加入 `migration.drift_check`、`dsl.load_status` 与窄例外 `testenv.sync`（job）。此前排除全部 mutation 是为了让写入只来自用户接受提议；`testenv.sync` 不写草稿、不动正式版，效果等同保存草稿后的自动同步，因此作为唯一例外开放；`testenv.reset` / `clear` / `seed`、`dsl.publish` 与迁移操作仍不开放。系统提示词写明修复流程。
+  5. 构建工作室 · 测试版显示加载问题的具体原因，并提供 "让助手修复"：把原因作为预填消息发给本应用的搭建助手。
+- **后果：** 新增能力 `<app>.dsl.load_status`；`testenv.get` 输出新增两个可选字段；`bulk_update` 在无可批量修改字段的对象上不再生成（此前该能力本就无法注册）。已有合法示例的取值不变（固定值合格时仍优先使用）。加载记录在实例重启后由启动时的注册重新得到。
+
+## ADR-469 多智能体：主助理派出只读子任务并行调查（已接受，2026-12-19，用户决策；修订 ADR-155、ADR-202 的 E4 状态）
+
+- **背景：** 用户要求支持多智能体协作：一次能派出多个子智能体并行处理。ADR-155 已有设计（主助理派活、子 Agent 不互相对话、黑板代替消息），但 ADR-202 把它降为后续批次，代码里只有 `parent_task_id` 与黑板存储 API。完整版本要求主助理不能直写、子 Agent 可写并做三层冲突仲裁，改动大且会改变现有单 Agent 的行为。
+- **决策：**
+  1. 新增元工具 `spawn_subtasks`（1–5 个子任务），只给非子任务下发。主助理保留现有全部能力与确认流程，不强制 "主助理不能直写"。
+  2. **子任务只读**：查询类能力（主任务 `allowed_caps` 的子集）与只读元工具；工具定义过滤 + 分发前再次拦截。写操作仍由主任务完成，冲突仲裁因此不需要。
+  3. 子任务不继承主历史、彼此不对话、各用独立 `session_id` 并行；不占员工并行名额，不发通知、不写会话和工作日志、默认不出现在任务列表。
+  4. 主任务派出后进入 `waiting_external`；子任务结束时把结论写入主任务黑板，全部结束后汇总为【子任务结果】消息追加到主任务检查点并恢复 running。主任务进入终态时取消未结束的子任务。
+  5. `platform.agent.task.get` 增加 `subtasks`；任务详情页显示子任务卡片。
+- **后果：** 不新增表与迁移（复用 `parent_task_id`、`agent_blackboard`、`waiting_external`）。子任务按普通任务计费，各自受单任务上限约束。并发仍受 worker 并发上限（默认 4）限制。可写子任务、`spawn_task` / `task_status` / `wait_until` 仍为后续。
+
+## ADR-470 检查遗留项：改名后同名新建直接阻止、加载问题界面显示标题且不给外部通道（已接受，2026-12-19；修正第 6.6.1、6.20.9、10.5.1 节）
+
+- **背景：** ADR-466/468 落地后遗留三处：同一次发布中把 `order` 改名为 `sales_order`、又新建名为 `order` 的对象（或改名字段后新增同名字段）时，新建在 expand 执行、改名在 switch 执行，执行时名字冲突；测试版面板直接显示能力 ID，违反第 12.10.6 节；`appLoadError` 对开放 API 与 MCP 外部客户端也可见。
+- **决策：**
+  1. 计划生成时发现 "改名后用旧名字新建表 / 加列" 即阻止，中文原因说明冲突的名字并提示分两次发布。改名不能提前到 expand（旧运行时仍用旧名字）。
+  2. 被丢弃能力的记录带能力标题 `title`；测试版面板只显示标题，能力 ID 保留在数据里给搭建助手修复用。
+  3. `appLoadError` 只在 `ui`、`assistant`、`agent` 通道附带。
+- **后果：** 改名与同名新建要分两次发布；外部客户端看到的 `not_found` 与之前一致。
+
+## ADR-471 浏览器结构化动作落地：调试器会话复用、写操作沿用站点授权与逐次确认、等待与引用失效（已接受，2026-12-19；修订第 21.8.1、21.10、21.10.2 节与 ADR-179、ADR-193 中 "结构化动作推迟"）
+
+- **背景：** 第 21.10.2 节的结构化动作（读取、截图、等待、点击、输入、选择、按键、滚动、后退、关闭）只落地了 `tab.list` / `tab.open`，助理操作网页只能写任意 JS（`browser_run_script`），点击与输入不可靠、模型也看不到页面。规格有几处缺口：协议 v2（21.10.7）与专用标签组（21.10.5）仍推迟，结构化动作怎么走协议没写；点击引发的提交与审批卡如何合并（Q12）没定；"等待" 只能等引用，等不了点击后才出现的元素；`browser_close` 可能关闭员工自己的标签页；截图怎么交给模型没写。
+- **决策：**
+  1. **协议：** 沿用协议 v1 的请求/应答帧，新增 `{"type":"pageAction","requestId","tabId","expectedOrigin","action","args","digest?"}` → `{"type":"pageActionResult","requestId","ok":true,"action","tabId","url","title","data","durationMs"}`，失败走 `error` 帧（`code` + 中文 `message`）。v2 信封仍为后续。旧版插件回 `invalid_request`（"不支持的指令类型"），平台翻成 `extension_outdated` 并提示员工重新安装插件。
+  2. **工具（元工具，不是能力）：** `browser_read {tabId, mode: text|outline, maxChars≤100000}`、`browser_screenshot {tabId, fullPage?}`、`browser_wait {tabId, for: load|text|ref, text?, ref?, timeoutMs≤30000}`、`browser_click {tabId, ref, purpose}`、`browser_type {tabId, ref, text≤2000, purpose}`、`browser_select {tabId, ref, value, purpose}`、`browser_press {tabId, key, ref?, purpose}`（白名单：Enter、Tab、Escape、Backspace、Delete、Space、方向键、PageUp/PageDown、Home/End）、`browser_scroll {tabId, direction?: down|up, ref?}`、`browser_back {tabId}`、`browser_close {tabId}`。桥支持页面动作时与 `browser_tabs` / `browser_open` / `browser_run_script` 一起下发；`browser_run_script` 保留（不降级为高级工具，ADR-163）。工具名 `browser_evaluate` 不新增，第 21.8.1 节的 "浏览器高级" 即现有的 `browser_run_script`。
+  3. **实现（插件，`chrome.debugger` / CDP 1.3）：** 读取、引用解析、聚焦、选择在 `Page.createIsolatedWorld` 创建的隔离环境中执行（页面脚本看不到引用表，也改不了页面库用到的内置函数）；`outline` 列出可见的可交互元素（含开放 Shadow DOM）与标题，每次 `outline` 重新编号 `e1…`（≤ 500 个），页面导航后隔离环境与引用一起失效，返回 `ref_not_found` 提示重新读取。点击：滚动到元素中心、用 `elementFromPoint` 检查是否被遮挡，再用 `Input.dispatchMouseEvent`（移动、按下、松开）点击；输入：聚焦并选中原内容，`Input.dispatchKeyEvent` 逐字符输入（换行按回车）；选择：原生 `<select>` 设值并派发 `input` / `change`，自定义下拉提示先点击；滚动：视口中心发 `mouseWheel`（滚动指针下的面板）；截图：`Page.captureScreenshot` JPEG，带 `clip` 时输出 = CSS 尺寸 × scale，长边 ≤ 1600、整页高度 ≤ 16000 CSS 像素、> 1.5 MB 依次降质量（80/60/40/25）仍超限则 `result_too_large`，15 秒无结果（后台标签页不绘制）给出 "请员工切换到该标签页" 的说明；后退用 `chrome.tabs.goBack` 并等加载完成。
+  4. **调试器会话：** 同一标签页的读取、截图、点击、脚本复用一个会话（并发附加复用同一次附加）；只读动作结束后空闲 60 秒解除调试（提示条消失），处于保护期的标签页不解除；员工点提示条上的 "取消"（`onDetach` 原因 `canceled_by_user`）时进行中的动作立即以 `debugger_detached` 失败，并说明 "员工点了「正在调试此浏览器」提示条上的「取消」…请征得同意后再重试"，下一次动作重新附加；附加报 "already attached" 时先解除本插件残留的会话再试一次，仍失败说明 "已被开发者工具或其他调试扩展占用"。同一标签页同时只执行一个动作（平台 `tabBusy` 与插件两边都校验）。
+  5. **确认（合并 Q12 的简化）：** 写操作（click / type / select / press，类别 `browser_act`）首次在某站点使用前与 `browser_run_script` 共用站点授权（任务 × 站点，对话等待，ADR-293）；授权后动作直接执行。第二道闸：平台为写操作计算动作摘要 `digest`（`page.<动作> <参数>`，输入的文字只记字数，不把口令写进审计）并登记标签页保护记录，插件开启 Fetch 拦截，动作引发的提交 / 修改请求按保护期规则（像员工亲手点击：允许导航到其他网站，非 GET 与跨源读取逐次确认）引用本次 `requestId` 与摘要发 `confirm_request`，平台走保护期确认路径（确认卡显示 purpose）；插件等这些确认有结论（≤ 25 秒）再返回，结果 `data.confirmations` 告诉助理哪些请求被允许或拒绝。动作之后标签页进入保护期直到导航（ADR-192）。一次性放行令牌（把审批卡与网络确认合成一张）仍为后续。
+  6. **只读与边界：** read / screenshot / wait / scroll 不需要站点授权（第 21.8.1 节 "读"），只写活动时间线；click / type / select / press / back / close 写平台审计（`page_<动作>`）。`browser_close` 只能关闭助理用 `browser_open` 打开的标签页（插件端记录，Service Worker 重启后从 `storage.session` 恢复），员工自己的标签页返回 `site_forbidden`。平台自身主机、站点黑名单、硬禁止协议与第 21.10.6 节相同，动作前插件按 `expectedOrigin` 校验标签页地址。
+  7. **等待的缺口：** `for: text` 用来等点击后才出现的内容（例如 "保存成功"），`for: ref` 只用于已读取到的元素变为可见，`for: load` 等 `document.readyState = complete`；每 250 ms 检查一次，导航中的短暂不可用继续等待。
+  8. **结果交给模型：** 结果 ≤ 20000 字；`read` 超出时截断（text 截文字，outline 按比例减少元素并给出 `shownElements`），完整内容写入任务归档区 `.zeokeel/runs/<任务 ID>/browser-<调用 ID>.txt`（与 `web_fetch` 相同，ADR-313/360）。截图写入 `.zeokeel/runs/<任务 ID>/browser-<调用 ID>.jpg`，工具结果只带路径与宽高（不含 base64）；本次模型支持看图时结果块带 `ImageRef`，在紧随的那次请求中作为图片发送（与 `read_file` 读图相同，ADR-311），否则结果说明 "当前模型不能看图"。结果属外部内容（`browser_page`）。
+  9. **子任务（ADR-469）：** 只读子任务可用 `browser_tabs`、`browser_read`、`browser_screenshot`、`browser_wait`；打开、点击、输入、选择、按键、滚动、后退、关闭与脚本不给子任务。
+  10. **多实例（ADR-294）：** 页面动作经中继 `page_action` 由承接连接的实例执行，等待上限 90 秒。
+- **后果：** 插件版本升到 0.3.0（新增 `src/page-actions.js`，不新增权限）；旧版插件只能用脚本，平台给出升级提示。专用标签组与页内横幅（21.10.5）、协议 v2（21.10.7）、一次性放行令牌（Q12）仍为后续。端到端测试用 Playwright 驱动的真实 Chromium 运行插件核心（`browser-extension/tests/cdp-e2e.test.cjs`，CDP 会话替代 `chrome.debugger`），Chrome / Edge 真机加载扩展的验收仍待人工。
+
+## ADR-473 个人助理调度与工具补全：对话独立名额、spawn_task / task_status / wait_until、后台命令 shell_exec、汇总 async 明确不支持（已接受，2026-12-19；修订第 5.5.6、20.3.4、20.3.6、20.3.8、21.8.1 节，补充 ADR-469）
+
+- **背景：** 规格第 20.3.6 节要求 "用户对话永远优先，后台任务不能挡住人"，但实现只按 `priority` 排序，每用户 3 个名额不分对话与后台任务：员工有 3 个定时任务在跑时，新对话既不能创建（`personal.chat` 返回 conflict）也不能被领取。第 21.8.1 节的 `spawn_task` / `task_status` / `wait_until` 与 `shell_exec` / `shell_output` / `shell_kill` 标为后续，只写了 "定时唤醒 ≤ 7 天"，参数与语义没有定义；而第 20.3.4 节规定 `waiting_external` 最长 24 小时，与 7 天冲突。`web_fetch` 的二进制提示让模型 "用 shell_exec 执行 curl"，实际工具只有 `bash`。汇总字段 `mode: async` 在 schema 枚举中被接受，但没有任何代码读取，静默按同步执行。
+- **决策：**
+  1. **对话独立名额：** `priority ≥ 100`（`AgentTurnPriority`）的主任务是用户对话（控制台、移动端、微信发起）。名额判定统一为 `userSlotFreeTx`：其他活跃主任务（`running` / `waiting_*`，子任务与定时唤醒等待不计）少于 3 即可；名额满时对话任务另有 1 个独立名额（其他活跃对话任务为 0 即可）。后台任务（定时任务 50、`spawn_task` 50）只用 3 个共享名额。`ClaimTasks`、`ResumeTask`、`personal.chat` 与微信入站同一口径。因此每人最多 4 个活跃任务（3 个后台 + 1 个对话）；3 个对话任务同时在跑时第 4 个对话仍 conflict（行为不变）。
+  2. **`spawn_task {title?, goal}`：** 派出一个独立后台任务：同一对话、新会话 ID、`priority = 50`、`allowed_caps` 与派出方相同、`source` 追加 `scheduled`（origin 必为 autonomous，写操作一律弹确认卡，"总是允许" 规则不命中），不继承对话历史。它不是子任务（`parent_task_id` 为空）：照常排队、计入员工名额、结果写回对话并通知员工，不随派出方结束而取消。新列 `agent_task.spawned_by_task_id` 记录派出方（迁移 0065）。限制：派出的后台任务不再下发 `spawn_task`（只派一层）；每个任务同时最多 3 个未结束的后台任务。`platform.agent.task.get` 增加 `spawnedBy`、`spawnedTasks[{id, title, state}]`。
+  3. **`task_status {taskId}`：** 只能查本任务派出的后台任务与本任务的子任务（同一员工），其他一律 `not_found`；返回 `{taskId, title, state, updatedAt, summary?（终态或阻塞）, waiting?{type, until}}`。
+  4. **`wait_until {at? | delaySeconds?, reason?}`：** `at`（带时区的 RFC 3339）与 `delaySeconds` 二选一，1 分钟到 7 天；超出返回 `validation_failed`（作为工具错误回灌模型，任务不进入等待）。复用 `waiting_external`，`waiting_for = {type: external, id: "timer", expiresAt: 唤醒时间}`；仅这种等待的上限是 7 天，其他 `waiting_external` 仍为 24 小时。到点时 `ExpireWaitingTasks` 不转 blocked，而是追加【定时唤醒】消息到检查点并 `waiting_external → running`（`wait_resolved`，无租约），由调度器按名额领取。规格第 20.3.4 节没有 `waiting_* → queued` 迁移，"回到队列" 以 "running 且无租约（待领取）" 表示，与子任务交回、审批回灌相同，不新增状态或迁移。定时等待不占员工的并行名额（等待期间不执行任何东西）。
+  5. **后台命令（E3 最小可用）：** `shell_exec {command, timeoutMs?(默认 30 分钟，最长 2 小时), wait?(默认 true), description?}` 与 `bash` 共用来源门控、命令审批（ADR-242/364）与写前记录（ADR-199），只在执行处改为在平台进程的后台协程（`internal/run`）里调用同一个 `AgentShell.Exec`，不占 worker。`wait=true` 时本回合结束后任务进入 `waiting_external`（`waiting_for.id = "shell:<execId>"`，TTL = 超时 + 2 分钟）；命令结束时把【命令结束】结果追加到检查点并回到 running；进入等待前命令已结束的，进入等待后立即复核唤醒。`wait=false` 时任务继续，模型用 `shell_output {execId, offset?, length?}` 查看（stdout 按字符分段读取，≤ 16000 字/次；结束后完整输出见 `fullOutput`，ADR-297），用 `shell_kill {execId}` 终止。每任务同时最多 3 个运行中的后台命令。等待超过 TTL：任务转 `blocked(timeout)` 并终止命令；任务取消时终止该任务的全部后台命令。新表 `agent_shell_job`（迁移 0065）记录命令、状态（`running → done | killed | lost`）与结束时的输出摘要。
+  6. **后台命令的已知边界：** 现有沙箱执行接口（`ExecRuntime`）只在命令结束时返回结果，**运行中的增量输出不可读**（`shell_output` 返回 `running` 与已运行秒数）；命令只在启动它的实例内运行，实例重启后命令丢失，超过截止时间后 `shell_output` 判定为 `lost`，等待中的任务按 TTL 转 blocked；在其他实例上 `shell_kill` 只能记为终止，进程到超时自行结束。增量输出与跨实例终止需要沙箱接口支持流式读取与按执行 ID 终止，列为后续。
+  7. **提示与工具集一致：** `web_fetch` 的二进制提示改为 "用 bash 执行 curl 下载到工作区"；单测 `TestAgentHintToolNamesExist` 扫描 `agent_*.go` / `kb_agent.go` 的字符串，"用 / 调用 / 改用 … <工具名>" 形式引用的名字必须是已登记的元工具。
+  8. **汇总 `mode: async`：** 校验第 3 步报 `unsupported`（"汇总 mode: async 暂不支持，请删除 mode 或改为 sync"），schema 枚举保留该值以便给出明确报错；实现异步汇总仍为 P2。
+  9. 子任务（ADR-469）不能使用以上六个工具（不在子任务只读白名单，后台命令随 `bash` 一起不对子任务下发）。
+- **后果：** 迁移 0065（`agent_task.spawned_by_task_id`、`agent_shell_job`）。对话任务在后台任务占满时也能在一个调度周期内被领取（`TestAgentSchedulerTurnReservedSlot`）。前端任务卡显示派出关系与后台命令状态未在本批实现（后端已提供 `spawnedBy` / `spawnedTasks` 与工具事件）。
+
+## ADR-472 控制台视觉与组件统一：ConfirmButton、Toolbar、LinkButton 与按钮规范（已接受，2026-12-19；补充第 12.10.4 节 "按钮与操作区"，修订第 12.10.4 节 "确认与危险操作"）
+
+- **背景：** 用户走查反馈 "视觉设计不统一、组件没有复用、按钮散乱"。逐页检查控制台与移动端：24 处手写 `Popconfirm` 包 `Button`，其中 22 处危险操作的确认按钮是蓝色 "确定"（第 12.10.4 节要求对话框 + 红色按钮）；页头操作区混用文字链接与按钮；15 处 `<Link tabIndex={-1}><Button/></Link>` 嵌套；14 个带 `onOk` 的对话框没有 `okText`，同类表单一处 "保存" 一处 "确定"；批量操作的主按钮不在最右、危险的 "停用所选" 没有确认；列表筛选栏各页用 `Space` + 12 / 16 的下边距拼；页面 style 里有 100 多处刻度内的数字字面量。规格对按钮位置、类型、文案与图标没有成文规则。
+- **决策：**
+  1. `@zeokeel/ui` 新增 `ConfirmButton`（`danger` → `Modal.confirm` + 红色确认按钮，否则 `Popconfirm`；确认文字缺省与操作同名，规则函数 `confirmPlan`）、`Toolbar`（筛选在左、操作在右、换行、下边距为卡片间距 16）、`LinkButton`（带 `href` 的按钮样式链接，单页导航）；`nav.tsx` 导出 `useZkHref`。
+  2. 第 12.10.4 节补 "按钮与操作区"：操作区右对齐，次要 → 危险 → 主操作，主操作最右；每个操作区至多一个主色按钮；危险用 `danger` 不叠 `primary`；页头与工具栏不放文字链接；对话框确认按钮写明动作（`common.save` / 新增的 `common.create`、`common.done`），不出现笼统的 "确定"；按钮图标只用 Outlined，页头 "新建<对象>" 不带图标；刻度内的间距、字号、字重、圆角用 `tokens`。
+  3. 守卫：`apps/console/src/buttonGuards.test.ts`（不手写 `Popconfirm` 包按钮、页头 actions 无文字链接、无链接套按钮、有 `onOk` 的对话框有 `okText`）与 `tokenGuards.test.ts`（控制台与移动端无刻度内数字字面量）。搭建助手、个人助理、建模与登录页目录及当时由他人修改的 AI 模型页文件列为 PENDING，迁移后删除。
+  4. 只改展示与交互，不改业务逻辑与接口。刻度外的取值（gap 6、2 等）与筛选控件宽度暂不统一，记入走查清单遗留项。
+- **后果：** 危险操作的确认由气泡改为对话框，端到端用例相应改为点击 `.ant-modal-confirm` 中的红色按钮；按钮样式的跳转由 `role=button` 变为 `role=link`；新建类对话框的确认按钮由 "确定" 变为 "创建"、编辑类为 "保存"。
+
+## ADR-474 运行时健壮性：任务错误分类与业务行对账、归还上限、流式写超时、HTTP 服务超时、有界缓存与源码守卫（已接受，2026-12-19；修订第 4.5.7、11.1.2、11.6、15.2.1、15.9、16.4、16.6 节，新增第 17.6.2 节）
+
+- **背景：** 健壮性排查发现：
+  1. 知识库整理任务处理器把所有非取消错误包成 `queue.Permanent`。认领事务出错时任务 failed，但 `platform.kb_compile` 行仍是 queued，此后的导入一直合并到这个孤儿行；进程崩溃两次（`max_attempts = 2`）后行停在 running，要等 2 小时陈旧阈值。离职交接（`platform.handover`）同样是 "业务状态行 + 任务"，任务最终失败后行停在 queued / running，同一人无法再发起交接。
+  2. SSE 把写超时设为无限，且持锁同步写出：不读数据的客户端会让搭建助手回合永久挂住；机器人网页嵌入的 SSE 相同。
+  3. `http.Server` 只设了 `ReadHeaderTimeout`，没有空闲超时与请求体读超时。
+  4. `agentFileSummaryCache`、`runtimeEgressUserCache` 是只增不删的包级 `sync.Map`，前者连读取失败的结果也缓存。
+  5. 调度器整轮一个事务，任一项出数据库错误都会中止事务，所有定时都不触发。
+  6. `zeokeel doctor` 不检查沙箱基础镜像、磁盘剩余空间与队列健康。
+  7. 优雅退出归还任务时 `attempts - 1`，每次都跑到实例退出的任务永不 failed。
+- **决策：**
+  1. **错误分类：** `platform.ErrKBCompileFailed` 标记整理本身失败（已写回 failed）与参数无效，处理器只对它返回 `queue.Permanent`，其他错误交给队列重试（`cmd/zeokeel/wire_kb.go` 的 `kbJobOutcome`）。其他处理器逐个检查：只对参数解码失败、确定性校验失败返回 `Permanent`，保持不变；附件文本提取的 pending 状态在读取时重新入队（按文件去重），不会成为孤儿。
+  2. **业务行对账：** 系统任务 `job_row_reconcile`（每 10 分钟）把 `kb_compile` / `handover` 中 queued / running、但关联任务不是 queued / running（含已被清理）的行改为 failed，整理行写原因 "后台任务已失败 / 取消 / 结束 / 丢失，整理没有完成，请重新整理"；之后的导入新建整理并重新排队，迟到的任务执行不再认领。业务行与任务在同一事务写入，没有误判窗口。SQL 在 `internal/platform/job_reconcile.sql`。
+  3. **归还上限：** 迁移 0066 增加 `platform.job.releases`；前 3 次归还不计数，之后计数并在达到 `max_attempts` 时改为 failed、触发失败通知；续推进清零。
+  4. **流式写超时：** SSE 每次写出前写截止时间 30 秒，失败即关闭流，Emit 返回错误；附件本地直出空闲写超时 60 秒。Emit 调用方都不持有数据库事务。
+  5. **HTTP 服务：** `ReadHeaderTimeout` 10 秒、`IdleTimeout` 120 秒，请求体读超时按路由（普通 30 秒空闲 / 2 分钟总时长；上传 60 秒空闲、不限总时长），不设整体读写超时。
+  6. **有界缓存：** 两个缓存改为有上限的 LRU（1024 / 4096 项），出网用户映射在任务出网停止时删除，文件概况只缓存成功结果。
+  7. **调度保存点：** 每个定时项一个保存点，单项失败跳过并记日志（带调度键）。
+  8. **doctor：** 新增 `sandbox_rootfs`、`disk_space`（低于 10% 或 5 GiB 警告）、`queue_health`（近 24 小时失败、最老到期排队等待 > 10 分钟、对账不一致数）。这些状况不放进 `/readyz`：全部实例共用同一存储与队列，摘除实例只会扩大故障。系统状态页暂不显示（需要新增健康卡与前端改动，后续）。
+  9. **源码守卫：** `tools/archcheck` 增加四条 AST 规则（第 17.6.2 节）：禁止全局 HTTP 客户端与无超时的自建客户端、`http.Server` 必须设两项超时、包级 map / `sync.Map` 必须带 `// bounded:` 注释、`run.Go` 的 `onErr` 不得为 nil（新增 `run.LogError`）。上线时修正现存违规：20 处 `run.Go(..., nil)` 改为 `run.LogError`，131 处包级 map 补 `bounded:` 注释。
+- **后果：** 卡住的知识库整理与离职交接最多 10 分钟后显示失败并可重新发起；慢客户端不再挂住服务端协程；新增代码违反基线时 `archcheck` 失败。工作区文件下载（`agent_files_download.go` 等）的写超时、系统状态页的队列健康卡仍为后续。
+
+## ADR-477 文件与渠道：工作区整理、大文件分片上传、微信媒体入工作区、飞书 / 钉钉流式卡片、模型自带联网搜索（已接受，2026-12-19；修订第 21.8.6、21.11、21.11.1、21.11.5、21.12.5、21.18.1 节与第 23 章 §6.3）
+
+- **背景：** 第 21.11 节规划的新建文件夹、重命名、移动与单文件 1 GiB 上传一直标为后续；微信 ClawBot 收到图片和文件只回 "暂时只能发文字"；第 23 章的飞书流式卡片、钉钉 AI 卡片标为 "后补"；21.8.6 节的模型自带搜索列入后续批次。本轮一起补齐。
+- **决定：**
+  1. **工作区整理**：新增 `platform.assistant.file.mkdir / rename / move`（仅界面、仅本人、low、幂等、审计只记路径）。不覆盖：目标同名返回 `conflict`，文件用硬链接 + 删除原名保证原子不覆盖，文件夹先检查后改名（并发下最多替换一个空目录，接受）。文件系统操作放在事务回调里只执行一次，同一事务把 `agent_file_version` 与 `agent_file_origin` 的路径改为新路径（文件夹按前缀），事务失败时撤回文件系统操作。不改 `agent_task.artifacts` 中的旧路径，已签发的下载 / 预览令牌失效。不需要迁移。
+  2. **分片上传协议**：规格没有指定协议，取 tus 1.0 的核心部分（HEAD 查偏移、PATCH 追加、`Upload-Offset`、`application/offset+octet-stream`），不实现 tus 的创建 / 终止 / 扩展。会话不建表：上传令牌为无状态 HMAC（种类 `wsup`，24 小时），偏移即临时文件大小，所以不需要迁移 0068。提交复用 `platform.assistant.file.upload`（`uploadId` 代替 `contentBase64`），审计与幂等沿用 ADR-302。单文件上限为设置 `agent.workspace.upload_max`（MB，默认 1024，1–10240）；配额为本人生效的 `workspaceMB`（ADR-462），在开始时按 "已用 + 本次" 校验，统计失败时不拦截。分片端点挂在 `/agent/files/uploads/<令牌>`（沿用下载处理器，不改路由装配）。同一上传用 flock 串行。临时文件 `up-*` 24 小时无写入才清理。前端只在 "我的文件" 页对超过 2 MB 的文件使用；对话输入框附件仍为 2 MB；刷新页面后不续传。
+  3. **微信媒体**：图片、文件、视频下载解密后保存到 `uploads/`（按任务要求，而不是 21.12 节表格里企业 IM 规划的 `inbox/im/`），作为本条消息的附件（与 ADR-431 同一存法）。下载在建任务的事务之前进行，先查去重表避免重复下载，事务发现重复或失败时删除本次保存的文件。媒体下载接口作为可选接口 `WechatMediaAPI`（`*ilink.Client` 实现），未实现时按 "没有收到" 处理。CDN 地址与引用字段按官方插件实现，**未联调**。
+  4. **飞书 / 钉钉流式**：飞书默认启用 CardKit 流式卡片，不加开关；创建卡片失败时降级为一次性回复并冷却 10 分钟，避免每条消息都先失败一次。钉钉 AI 卡片依赖管理员在卡片平台建的模板，用渠道配置 `aiCardTemplateId` 作开关，模板变量固定为 `content`，不更新 `flowStatus`。开流失败一次性发完整回答；结束流失败把未定格内容另发一条（可能重复，接受）。接口路径、字段、权限名与钉钉 `IM_ROBOT` 的 openSpaceId **未核实**，mock 按文档实现，需要联调确认。
+  5. **模型自带搜索**：作为搜索服务的一个选项（`agent.web_search.provider = model`，`maxUses` 1–20，默认 5），不另设开关；与客户端 `web_search` 互斥，避免同名冲突与重复搜索。只用 Anthropic 基础版 `web_search_20250305`；OpenAI 兼容模型不回退到客户端搜索。服务端块用新块类型 `server_tool` 原样存检查点并回传（思考块仍不进检查点）。`pause_turn` 按继续下一回合处理，连续最多 5 次。按成功的结果块计一行 `usage_record`（`model_id = web_search:model`，费用 0，沿用 ADR-274 与迁移 0027），不读 usage 里的计数；审计与事件沿用客户端格式，以 `provider: model` / `native: true` 区分。逐句引用（citations）暂不保留。
+- **后果：** 员工可以在 "我的文件" 整理文件夹并上传最大 1 GB 的文件，断网后自动续传；微信里发的图片和文件直接交给助理；飞书、钉钉（配置模板后）回答逐字显示；管理员可选用模型自带搜索。未做：跨页面刷新的续传、对话输入框大附件、移动端文件整理、引用来源显示，以及第 4 项、第 3 项的真实环境联调。
+
+## ADR-476 授权与隐私：GrantToken 接线、外部工具出境明示、管理员只见元数据与离职清理（已接受，2026-12-19；修订第 4.5.10、10.13、20.4.3、20.4.5、21.8.2、21.17 节，落实 ADR-156，取消 ADR-185、ADR-202 中的相应推迟）
+
+- **背景：** 规格规划了三项授权与隐私功能，但一直没有实现。①GrantToken（20.4.5，ADR-156）只建了 `agent_grant_token` 表，没有签发和校验，员工指令任务里的低风险写一律直接执行，员工无法收回授权。②外部服务工具的数据出境明示（20.4.3 "每个工具标 `egress`"）没有实现，确认卡不显示数据会发往哪里。③21.17 规定管理员只见元数据，但 `platform.agent.task.get/list/events` 对 `platform_admin` 返回全部内容（含回合）；`agent_activity` 没有建表；离职员工的助理数据从不删除。规格没写清的地方：令牌有效期、`message_id` 取什么、令牌失效后是拒绝还是转确认、与 "总是允许" 和子任务的关系、egress 从哪来、是否因 egress 强制确认、管理员元数据包含哪些字段、离职清理删哪些表。
+- **决策：**
+  1. **GrantToken 签发：** 在 `CreateTaskTx` 中，凡由来源推导出 `origin = user_directive` 的任务，在同一事务内签发令牌。`caps` 取任务卡 `allowedCaps`，由服务端计算：不限定时为 `*`，限定时为 `scope.caps` 与可调能力的交集。`message_id` 记任务 ID，因为 `assistant_message` 以 `(conversation_id, seq)` 为键、没有 UUID，而任务就是这一轮指令的服务端记录。有效期固定 24 小时，覆盖一次指令下的长任务（含等待回答与外部结果）。任务记 `agent_task.grant_jti`（迁移 0067，令牌删除时置空）。`autonomous` 任务、子任务、`spawn_task` 派出的任务来源都含 `scheduled` 或外部来源，不签发令牌。
+  2. **GrantToken 校验：** 每次写操作调用前检查令牌。助理直接调用（`agent_runtime_exec_dispatch.go`）与沙箱内 `zeokeel-call`（`cmd/zeokeel/runtime_bridge.go`）使用同一条规则。令牌未撤销、未过期且覆盖该能力时，按 20.4.5 表的 `user_directive` 列判定，不变。令牌已撤销、已过期或不覆盖时，不拒绝，改为确认：`contract.Principal` 新增向后兼容字段 `AgentGrantExcluded`，registry 把这次写操作按 `autonomous` 列判定，于是弹确认卡；同时写任务事件 `grant_excluded {capabilityId, reason}`。读操作不受影响。读取令牌失败时按不覆盖处理（`reason = unavailable`）。范围外的能力本来就不在 `allowedCaps` 内，仍由第 ①′ 步按不存在拒绝。删除、高风险与 `Confirm=human` 不变。没有令牌的任务（升级前创建）行为不变。
+  3. **撤销与审计：** 新增 `platform.agent.grant.revoke {taskId}`，仅界面、仅本人，low / none，幂等（已撤销时 `revoked: false`），写 `grant_revoked` 事件与平台审计。签发记录就是令牌行本身，校验结果记在任务事件中，能力调用照常进 `audit` / `call_log`。
+  4. **与既有规则的关系：** "总是允许" 规则（ADR-264～266）只作用于 `autonomous` 任务，令牌只作用于 `user_directive` 任务，两者互不影响。令牌失效后弹出的确认卡沿用 `pending_confirmation` 流程。确认通过后执行时跳过闸门，不再次检查令牌。员工在任务卡上补充指令扩大范围时重签令牌（21.7.3 的 `mandate_changed`）仍为后续。
+  5. **外部工具出境明示：** 外部服务工具（`platform.ext.*`）每次调用都把参数发往外部服务，所以一律视为 `egress: true`，不存储标记，也不允许标成 false，标成 false 只会误导确认的人。目标主机按调用地址推导：MCP 取端点 URL，OpenAPI 取登记的 baseUrl，没有时取文档基地址；解析失败时显示外部服务名称。实现方式是由工具能力的 `DryRun` 生成确认预览，第一段为 "会发送数据到 <主机>（外部服务 <名称>）"；确认页、428 对话框、助理内嵌确认卡、微信确认都使用同一份 preview，前端不用改（`internal/federation/egress.go`）。**不因 egress 额外强制确认**，理由有三条：管理员逐个批准外部工具时已经对出境知情；写操作在 `write_confirm` 阶段、删除与高风险、助理 `autonomous` 任务里本来就要确认；外部工具全部是 egress，强制确认会让 `write` 阶段失去意义。读操作不弹卡，结果仍按 `external_tool` 标为外部内容（ADR-200）。员工自己接入的个人 MCP 连接（`mcp__*`）不在此列，按 21.8.1 维持不弹卡。
+  6. **管理员只见元数据：** `platform.agent.task.list` / `get` 读他人任务时只返回元数据：`id`、`conversationId`、`state`、`origin`、`createdAt`、`updatedAt`、`waitKind`、错误原因键（`error.message` 去掉）、回合摘要 `turns`、出网 `egress`。`goal` 置空，`result`、`artifacts`、`waitingFor`、`pendingEffects`、子任务与派出任务不返回，并标 `contentHidden: true`。`platform.agent.task.events` 只有本人可读，管理员也返回 `not_found`。取消、继续、处理中断、回答提问这些控制操作仍允许管理员执行，因为它们不返回内容。前端没有管理员查看他人任务的页面，不用改。
+  7. **`agent_activity`：** 按 21.5 的 DDL 建表（迁移 0067）。按月 `RANGE (at)` 分区，有 default 分区与序列。bootstrap 与每日分区维护预建未来 3 个月；过期分区由分区维护按 `agent.activity_retention_days`（默认 180 天）删除。本次只记 `task.start`（来源、自主度、优先级、是否子任务）与 `task.end`（状态、耗时、回合数、模型调用、token、写操作次数、失败原因键），均在任务事务内写入，不记目标与结果原文。查询能力 `platform.agent.activity.query`：本人只能查自己的，`platform_admin` 与 `auditor` 可查任何人；`org_admin` 的范围查询与其他 kind 为后续。
+  8. **离职清理：** 系统任务 `agent_offboard_purge` 每 10 分钟执行一次，以 `users.status = 'disabled'` 与 `left_at` 为准（`platform.user.disable` 与组织同步离职都写 `left_at`，与离职交接同一口径）。①停止该员工全部未结束的助理任务，与本人取消相同的收尾。②离职满 `agent.offboard_retention_days`（默认 30 天）后，在一个事务内删除个人助理对话（级联消息、任务、回合、检查点、事件）、记忆、人设、定时任务、"总是允许" 规则与授权令牌，写平台审计 `platform.agent.offboard.purge`（只记各类数量）。`agent_activity` 与能力审计保留。删除前锁定用户行，复核仍为停用。
+- **后果：** 员工可以收回某个任务的免确认授权；长任务超过 24 小时后，写操作改为确认。确认外部工具调用时能看到数据发往哪个主机。平台管理员排查只能看到元数据，看不到对话和任务内容。离职员工的助理内容 30 天后自动删除。新增迁移 `0067_agent_grant_activity`（`agent_task.grant_jti`、`agent_activity`）与能力 `platform.agent.grant.revoke`、`platform.agent.activity.query`；`contract.Principal` 新增 `AgentGrantExcluded`，零值不改变行为。**遗留：** 令牌撤销按钮暂无前端入口（能力已就绪）；扩大范围时重签令牌；`agent_activity` 的其他 kind（tool、sandbox_exec、browser 等）与 `org_admin` 范围查询；离职时吊销浏览器设备、助理电脑休眠、删除工作区磁盘文件；`platform.federation.get` 的工具列表暂不显示目标主机。
+
+## ADR-475 浏览器插件：助理专用标签组、页内横幅与叫停；组策略分发与托管配置（已接受，2026-12-19，用户决策；修订第 21.10、21.10.1、21.10.5、21.18.1 节与 Q11，补充 ADR-471）
+
+- **背景：** 第 21.10.5 节（专用标签组、横幅、停止）与第 21.10.1 节的组策略分发自 ADR-179 起推迟，ADR-471 落地结构化动作后员工只能用调试提示条上的 "取消" 或断开连接来叫停。规格有几处缺口：要求 "`tabId` 不属于该组的动作一律拒绝"，与 ADR-471 允许读取员工已打开的标签页（`browser_tabs`）冲突；"把相关任务置 `paused`（21.7.7）"，但第 20.3.4 节的任务状态机没有 `paused`；横幅用什么机制注入、怎样不被页面伪造或遮挡没写；`user_stop` 属于未实现的协议 v2；签名私钥怎么管理（Q11）、扩展 ID 怎么来、平台地址如何预置没写；配置 `agent.browser.extension_ids` 与 ADR-191 "不校验扩展 Origin" 矛盾。
+- **决策：**
+  1. **标签组：** 只有 `browser_open`（协议 `openTab`）打开的标签页放进助理标签组（`chrome.tabGroups`，每个窗口一个，标题 "<助理名> 正在工作"，助理名取自品牌并由 `auth_ok.assistantName` 下发，颜色 `blue`）；员工的标签页不移动。不按组拒绝动作：员工自己打开的标签页仍可读、可在站点授权后操作（ADR-471 的两道闸不变）；`browser_close` 只能关闭仍在组内的助理标签页。组被关闭后下次打开新建；没有 `tabGroups` 的浏览器照常打开。"独立窗口" 模式不做。manifest 新增 `tabGroups` 权限，不加 `scripting`。插件 0.4.0。
+  2. **页内横幅：** 经 CDP 在 ADR-471 的隔离环境中注入，宿主元素挂在 `<html>` 下（读取页面文字与元素列表不包含它），closed Shadow DOM，`popover="manual"` 顶层显示 + `z-index` 最大值 + `!important` 内联样式；`MutationObserver` 在页面移除宿主或改样式时立即恢复，每秒重新置顶一次压过页面之后打开的顶层元素。横条本身不接收鼠标，只有 "停止" 按钮可点，且只处理 `isTrusted` 的点击。点击动作在解析元素坐标时临时隐藏横幅（避免挡住页面顶部的元素），点击后恢复；截图时隐藏。动作期间显示，结束 1.5 秒后移除（连续动作不闪烁）。"停止" 经 `Runtime.addBinding`（按 `executionContextId` 只装进该隔离环境，不需要 `Runtime.enable`）回到插件，插件只接受来自本隔离环境的调用。
+  3. **叫停：** 来源为横幅 "停止"、弹窗 "停止助理"（已连接时始终显示）、员工关闭助理标签组（助理用 `browser_close` 关掉最后一个标签页导致组消失的 2 秒内不算）、员工把标签页拖出组（`tab_taken_over`：员工接管该标签页，只中止该页，助理不能再关闭它）。插件先在本地中止：进行中的页面动作与脚本以 `user_stopped` 失败，挂起的提交请求拒绝，横幅移除；平台在 `auth_ok.features` 含 `user_stop` 时再发协议 v1 新帧 `{"type":"user_stop","reason":"banner|popup|group_closed|tab_taken_over","tabId?"}`（旧平台不认识未知帧会断开连接，因此按特性声明发送）。工具栏徽标在有动作执行时显示 "工作"。
+  4. **平台侧语义（取代 "任务置 paused"）：** 平台把该连接会话上正在使用浏览器的任务（在途请求所属任务与最近一次使用浏览器的任务）记为已叫停（会话内存，≤ 200 个，随连接会话结束清空）；这些任务之后的 `openTab`、脚本与页面动作直接返回 `user_stopped`，不再下发。助理收到 "员工已停止操作，不要重试、不要改用其他浏览器工具，说明进度并结束本次回答"；员工继续时发新消息即是新任务。活动时间线记录 `user_stop`。不新增任务状态与迁移。
+  5. **组策略分发（Q11）：** 签名私钥由部署方提供，不进仓库：平台配置 `browser.extension_key_file`（PEM，RSA ≥ 2048 位，`secret` 脱敏；环境变量 `<前缀>BROWSER__EXTENSION_KEY_FILE`）。平台首次请求时在内存中把内嵌插件打成 CRX3（Go 标准库实现：`Cr24` + 版本 3 + 手写 protobuf `CrxFileHeader{sha256_with_rsa, signed_header_data{crx_id}}` + zip，签名 RSASSA-PKCS1-v1_5/SHA-256；与 Chromium `--pack-extension` 产物逐字段核对；本机 Chromium 按 `ExtensionInstallForcelist` 请求自托管 `update.xml`、下载 crx 并安装到配置目录，解包后加载的扩展 ID 与派生值一致、`chrome.storage.managed` 读到策略下发的 `platformUrl`），扩展 ID 由公钥派生，包内 manifest 写入 `key`（解压加载与 crx 的 ID 一致）与 `update_url`。新路由（第 10.12 节）：`/browser/ext/update.xml`、`/browser/ext/<品牌>-browser-<版本>.crx`、`/browser/ext/deploy.json`，公开静态内容；未配置或私钥不可用时前两者 404、`deploy.json` 给出原因，平台启动不因此失败（配置了但读不出私钥时记错误日志）。构建侧 `go run ./tools/extcrx [-key] [-update-url] [-out]`、`-genkey` 生成私钥（0600，不覆盖已有文件），CMake 目标 `extension-crx`（`-DZEOKEEL_EXTENSION_KEY` 或同一环境变量），没有私钥时跳过并说明、退出码 0。`agent.browser.extension_ids` 与扩展 Origin 校验不做（ADR-191）。
+  6. **托管存储：** manifest `storage.managed_schema`（`src/managed_schema.json`）声明 `platformUrl`（https 平台地址）。设置后插件弹窗显示 "企业已为这台浏览器预置平台 <主机>" 与 "打开平台连接页面"，手动输入连接码时不用填平台地址，且只接受该平台的连接码（页面传来的与手动输入的都校验）；非 https 或读取失败按未托管处理；`chrome.storage.onChanged`（`managed`）后立即生效。配对仍需员工在插件里确认（ADR-191）。
+  7. **管理端：** `platform.browser.policy.get` 输出增加 `deploy {available, reason?, version, extensionId?, updateUrl?, crxUrl?, platformUrl}`（公开信息，私钥只由 `cmd/zeokeel` 读取并注入派生结果）。`/admin/browser` 新增 "企业统一部署（组策略）" 卡片：扩展 ID 与更新地址可复制、签名包下载，下载 Chrome / Edge 注册表（`ExtensionInstallForcelist` + `3rdparty\extensions\<ID>\policy\platformUrl`）、Linux 策略文件、`ExtensionSettings`（`force_installed` + `force_pinned`）与托管配置 JSON；未配置私钥时说明配置步骤。
+- **后果：** 插件 0.4.0（新增 `tabGroups` 权限，员工升级时浏览器会提示新权限）。测试：`browser-extension/tests/tab-group.test.cjs`（标签组、拖出、关闭组、横幅显示/移除、伪造调用忽略、弹窗停止、旧平台不发 `user_stop`、托管配置）、`cdp-e2e.test.cjs` 新增真实 Chromium 横幅用例（closed Shadow DOM、页面移除后恢复、压过页面浮层、伪造点击无效、真实点击 "停止" 中止动作并通知平台）；Go：`internal/browser/user_stop_test.go`、`browser-extension/crx_test.go`、`tools/extcrx`、`cmd/zeokeel/browser_ext_dist_test.go`、`internal/config/browser_test.go`、`internal/platform/browser_deploy_test.go`；前端 `browserDeploy.test.ts`、`browserDeployCard.test.tsx`。真机 Chrome / Edge（Windows 域策略、Edge 的 `tabGroups`、macOS MDM）验收仍待人工。协议 v2（21.10.7）与一次性放行令牌（Q12）仍为后续。
+
+## ADR-479 黑板条目创建者外键删除时置空（已接受，2026-12-19；修订第 4 章迁移表，补充 ADR-469、ADR-476）
+
+- **背景**：`agent_blackboard.created_by_task_id`（0015）引用 `agent_task` 但不级联。多智能体（ADR-469）让子任务把结论写进主任务黑板后，删除子任务（离职清理 ADR-476、测试清表）会被外键挡住，离职清理只能先手工置空。
+- **决定**：迁移 `0068_blackboard_creator_set_null` 把该外键改为 `ON DELETE SET NULL`。条目属于 `task_id` 所指的任务，仍随其级联删除；创建者只是来源标注，创建者任务删除后置空即可。
+- **后果**：删除任何任务都不再因黑板来源引用失败；回归见 `TestAgentTaskMigration0015` 第 11 步。
+
+## ADR-478 液态玻璃按 Apple 原则重做：导航层玻璃、内容层实底、透镜折射（已接受，2026-12-19，用户反馈"液态玻璃实现的也不对味"；重写第 12.10.7 节，修订第 12.11.1 节登录场景）
+
+- **背景**：ADR-435 / 442 的玻璃本质是"毛玻璃"：28px 重度模糊 + saturate 1.5，卡片、区块、`.ant-card`、输入框、默认按钮都是玻璃，按钮放在玻璃卡片上成了玻璃叠玻璃；没有边缘折射、指针光与按压弹性，进场靠淡入（祖先淡入还让玻璃暂时看不到背后的内容）。登录页同样是 32px 磨砂 + 噪声位移。对照 Apple WWDC25《Meet Liquid Glass》与 HIG Materials（透镜弯折光线而非散射；只用于浮在内容之上的导航与控件；内容层不用玻璃；不叠玻璃；着色只给主操作；凝结出现；Regular / Clear 不混用；滚动边缘渐隐；减少透明度 / 增强对比 / 减少动效），以及鸿蒙 6 沉浸光感（材质分档按算力自适应、光效强弱区分焦点、环境光晕呼吸）与荣耀 MagicOS（弹性响应、流光）。
+- **决定**：
+  1. 材质分层：导航 / 控件层（侧栏、页面工具条、对话输入框、AI 页分段控件、下拉 / 选择框 / 气泡 / 日期面板、对话框、抽屉、通知、`GlassSurface`）为 Regular 玻璃，按 control / nav / overlay 三档"越大越厚"；内容层（卡片、区块、表格、列表、输入框、默认按钮、首页卡片、对话正文、内容板）为实底 + 细线 / 极轻阴影，无背景滤镜；主按钮为主色着色玻璃（`tintAlpha` 保证文字 ≥ 4.5:1，下限 88%）；Clear 只在背景图模式用于导航层并叠页面色暗化。
+  2. 透镜为主、模糊为辅：模糊降到 4–10px（原 28px），saturate 1.2–1.25（原 1.4–1.5）；Chromium 上按元素尺寸与圆角生成边缘位移图（`feImage` + `feDisplacementMap`，`ResizeObserver` 更新、按尺寸缓存），其他浏览器为轻模糊。
+  3. 构造：玻璃面在宿主 `::before`（z-index -1）、沿边高光环在 `::after`，外投影在宿主上；底色 / 模糊 / 高光随注册属性 `--zk-glass-k` 变化，弹层进出场改为凝结 / 消散（替换 antd 的淡入动画，外层 opacity 固定 1）。
+  4. 交互：跟随指针的径向光与转向指针的边缘高光（光沿边缘流动）、按压缩放 + spring 回弹（光从触点扩散）、忙碌时边缘流光；窗口失焦时边缘光变暗（焦点光感），元素聚焦加亮并带主题色光晕；滚动后阴影加深，工具条与对话滚动区边缘用遮罩渐隐。
+  5. 性能分档 `data-zk-glass-tier = immersive | adaptive | off`（参照鸿蒙 IMMERSIVE / ADAPTIVE / NONE）：按核数、内存、透镜支持与首屏帧率探测降级；adaptive 无透镜与环境光呼吸。
+  6. 新增 `@zeokeel/ui` 的 `GlassSurface` 组件与 `glassRuntime`（`installGlassRuntime` 由 `ZkThemeProvider` 与移动端主题安装）；登录 / 确认 / 授权页卡片改用 `GlassSurface`（轻模糊、强透镜、文字区薄 vibrancy 填充、色块透过中部可见、背景光斑呼吸）。
+  7. 可访问性：`prefers-contrast: more` 为实底 + 正文色描边；`prefers-reduced-motion` 去掉弹性、流光与呼吸；减少透明度与不支持时仍为实底（沿用 ADR-435 的 off）。
+- **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
+- **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
+
+## ADR-481 功能线缺口补齐：任务卡派出关系与撤销授权、系统状态运维检查、输入框分片上传与续传、回复引用、下载写超时、spawn_task 幂等、新会话首事件提前（已接受，2026-12-19；修订第 4 章迁移表、14.5 节事件表、15.2.1 / 15.8 节、20.3.8、20.4.4.1、20.4.5、21.8.1、21.8.6、21.11.1、21.11.5 与移动端文件节；补齐 ADR-473、474、476、477 中列为后续的条目）
+
+- **背景：** ADR-473、474、476、477 落地后端后留下一批缺口：任务卡不显示 `spawnedBy` / `spawnedTasks`、后台命令与定时等待；GrantToken 撤销没有前端入口；系统状态页不显示 doctor 新增的三项检查与最终失败任务；对话输入框附件仍限 2 MB、分片上传刷新后不能续传、管理端不能改 `agent.workspace.upload_max`、移动端不能整理文件、移动 / 重命名不改任务产物里的旧路径；模型自带搜索的逐句引用被丢弃；工作区文件下载没有空闲写超时；工具技能部分加载失败也被缓存；`spawn_task` 在派出事务提交后、工具结果落库前崩溃时，恢复重跑本回合会再派一次；搭建助手新会话在首个事件前点停止时客户端拿不到会话 ID（走查用例靠 1.5 秒等待规避）。
+- **决策：**
+  1. **任务卡：** `platform.agent.task.get` 本人读取时增加 `grant {active, expiresAt, revokedAt?}`（有令牌才给）与 `shellJobs [{execId, command(≤200 字), description?, wait, status, startedAt, deadlineAt, endedAt?}]`（最近 20 个）；管理员元数据视图不含。控制台任务详情显示派出方链接、派出的后台任务与状态、后台命令运行状态、定时等待的到点时间（`waitingFor.id = timer` 的 `expiresAt`）与 "正在等待后台命令结束"；员工指令任务未结束且令牌有效时给 "撤销授权"（`@zeokeel/ui` 的 `ConfirmButton`，调用 `platform.agent.grant.revoke`）。
+  2. **系统状态 "运维检查" 卡：** `platform.system.status` 的 `health.ops = {checks, failedJobs}`；检查实现与 `zeokeel doctor` 共用，由 `cmd/zeokeel` 经 `platform.Deps.OpsChecks` 注入（依赖方向不变），失败任务 SQL 在 `internal/platform/metrics.sql`。仍不进 `/readyz`。
+  3. **文件：** 对话输入框（桌面、移动端）超过 2 MB 的附件走分片上传，上限由 `upload.begin` 按 `agent.workspace.upload_max` 校验；分片上传在 localStorage（`zk.assistantUploads`）记文件指纹 → 上传令牌，24 小时内重新选择同一文件时 HEAD 查偏移续传；管理端 "运行环境 → 资源限额" 卡可改 `agent.workspace.upload_max`；移动端 "我的文件" 加新建文件夹、文件重命名与移动。移动 / 重命名在同一事务里把本人 `agent_task.artifacts` 中的 `workspace_path` / `workspacePath` 按整路径或文件夹前缀改为新路径，产物名称等于原文件名时跟随（SQL `organize_artifacts_move`）。取代 ADR-477 第 1 条 "不改 `agent_task.artifacts` 中的旧路径" 与第 2 条 "对话输入框附件仍为 2 MB；刷新页面后不续传"。
+  4. **回复引用：** `assistant.Block` / `platform.AgentContentBlock` 增加 `Citations`（Anthropic 响应格式原样）；解析 `citations_delta` 与块起始的 `citations`，随检查点保存并回传；`assistant_message` 事件附带 `citations [{url, title}]`（去重、只取 http(s)、≤ 10 条），控制台在回复下方显示 "来源（N）"，与联网步骤共用来源列表组件。取代 ADR-477 第 5 条 "逐句引用暂不保留"。移动端与渠道回复暂不显示。
+  5. **健壮性：** 新增 `httpx.WriteIdle(w, idle)`（每次写出前续期写截止时间，与 `CopyWithWriteIdle` 同一规则），工作区文件下载、预览与打包下载用 60 秒空闲写超时。工具技能缓存只缓存全部成功的结果（`cachedToolSkillPackages`）。`spawn_task` 幂等键 = 派出位置（本回合检查点上下文的消息数）+ 标题与目标的 SHA-256 摘要，存 `agent_task.spawn_key`（迁移 0069，`(spawned_by_task_id, spawn_key)` 唯一）；同一派出方已有同键任务时返回该任务。不用工具调用 ID：恢复重跑时模型重新生成，ID 会变。
+  6. **新会话停止：** 搭建 / 数据助手在列出能力、构建提示之前发出 `conversation` 事件；`@zeokeel/assistant` 的 store 在首个事件到达前点停止时，等到该事件再中止（最多 3 秒）。走查用例去掉点停止前的 1.5 秒等待。
+- **后果：** 迁移 `0069_agent_spawn_key`。测试：`TestChatEmitsConversationBeforeBuildTurn`、`TestWriteIdleServeContentSlowClient`、`TestWriteIdleNormalAndUnwrap`、`TestWorkspaceDownloadWriteIdle`、`TestToolSkillCacheSkipsPartialFailure`、`TestAgentSpawnTaskIdempotent`、`TestAssistantFileOrganizeUpdatesArtifacts`、`TestAgentTaskGetGrantAndShellJobs`、`TestAnthropicBlocksSendCitations`、`TestAgentReplyCitations`、`TestSystemStatusOpsChecks` 与相应 vitest；`23-builder-walkthrough.spec.ts` 连续 3 次通过。**仍为后续：** 输入框附件卡片的分片进度、移动端重命名 / 移动文件夹、移动端与渠道回复的引用来源、只靠会话消息恢复的历史回复的引用、扩大范围时重签令牌。spawn 幂等只覆盖模型在同一位置给出同一标题与目标的情况，改写了目标的重复派出仍会发生。
+
+## ADR-480 控制台 UI 收尾：控件宽度档位、分区小标题、单一列表布局与焦点兜底（已接受，2026-12-19；修订第 12.10.1、12.10.3、12.10.4、12.10.6 节，补充 ADR-472）
+
+- **背景**：ADR-472 走查后的遗留项：筛选控件宽度各页 120–280 不一（约 60 处）、刻度外间距 38 处；页面内小标题用 `Typography.Title` level 4/5（字号 16–20 不一）；管理列表把工具栏与表格包在卡片里而应用站点列表不包、通知页页签在卡片内而待办页在卡片外；站点列表首列已可点击打开，操作列还有 "打开"；手机 390 宽站点列表工具栏换行零散；`modal.confirm` 不写 `okText` 时确认按钮是笼统的 "确定"；登录后经前端路由进入页面时个人偏好的暗色要刷新才生效（`ThemedRoot` 在路由之外，只在首次渲染判断是否登录页）；确认后触发按钮随列表刷新消失时焦点落到 `<body>`，下一次 Tab 跳到 "跳到主要内容"；`StepWizard` 窄屏时附加操作浮在纵向步骤条中间。
+- **决策**：
+  1. `tokens.control.width = { sm: 140, md: 200, lg: 240 }`（按现有分布的三个聚集区定档：短选项下拉 / 普通下拉与数字输入 / 搜索框与人员部门选择），页面控件宽度只用这三档；间距取刻度外的值时贴近最近一档。守卫 `tokenGuards.test.ts` 增加控件宽度与刻度外间距两项。
+  2. 新增 `SectionTitle`（`@zeokeel/ui`）：卡片、对话框、抽屉、详情内的分区小标题，16/600，与 `Section` / 卡片标题同级；页面里不再用 `Typography.Title`（守卫 `pageHeaderGuards.test.ts`）。
+  3. 列表只有一种布局：`PageHeader` 在卡片外，`Toolbar`、`Tabs`、批量操作条与表格 / 列表在页头下方的同一张卡片里（多数管理列表已是此布局，29 比 3）；应用站点列表（`@zeokeel/renderer`）、待办、机器人、流程运行记录随之调整；用户组、审计、权限矩阵的筛选改用 `Toolbar`。
+  4. 站点列表行内操作去掉 "打开"（首列标题即打开），只有能编辑时有 "编辑"；窄屏（< 768）工具栏的 "高级筛选"、"列设置" 只显示图标（按钮名不变，方形 36），与视图选择同一行。
+  5. `modal.confirm` 必须给 `okText`（与操作同名），守卫 `buttonGuards.test.ts`；个人助理、搭建助手、建模、登录页的 `Popconfirm` / 链接套按钮 / 刻度内字面量迁完，守卫的 PENDING 只剩他人在改的 `PersonalAssistantTaskParts.tsx`、`Composer.tsx`、`PersonalAssistantFilesPage.tsx`。
+  6. `ThemedRoot` 增加 `path` 来源，控制台传入 `routerPath(router)`（订阅数据路由的路径变化），离开登录页即读取个人偏好。
+  7. `installFocusFallback`（`@zeokeel/ui`，控制台启动时安装）：记住最后聚焦的页面元素及其祖先；DOM 变化后若焦点在 `<body>` 且该元素已被移除，把焦点放到它原来所在、仍在页面上的最近祖先（临时 `tabindex=-1`、不滚动、无焦点环）。触发元素仍在时由对话框自己还原，不干预。
+  8. `StepWizard` 布局改由样式类 `.zk-wizard-*` 负责：< 1024 时步骤条与附加操作上下排列（操作在上方右对齐、可换行），面板内边距 24（< 768 时 16），页脚按钮可换行。
+- **后果**：控件宽度有 20–40px 的调整（120 → 140、160 → 140、180 → 200、280 → 240）；刻度外间距 2–4px 变化；危险操作（取消运行、删除记忆、解除微信绑定、停止阻塞任务等）由气泡确认改为对话框 + 红色确认按钮，相关 Playwright 用例（75、92、99）同步；"去连接浏览器" 等由按钮改为按钮样式链接（81）。AI 首页侧栏右侧的浅色矩形在 ADR-478 重做后已不再出现（整高对话页的页面工具条无玻璃层），由 `150-shell-finish.spec.ts` 回归。

@@ -113,6 +113,7 @@ export function SecretsPage() {
           ]}
         />
         <Modal
+          okText={t('common.save')}
           open={editing !== null}
           title={editing === 'new' ? t('secrets.set') : t('secrets.replace')}
           onCancel={() => {

@@ -54,6 +54,7 @@ function RenameDialog({
   }
   return (
     <Modal
+      okText={t('common.save')}
       open={view !== undefined}
       title={t('savedViews.rename')}
       confirmLoading={busy}
@@ -140,6 +141,7 @@ export function SavedViewTable({ rows, onRename, onSetDefault, onDelete, validat
                   onClick={() =>
                     modal.confirm({
                       title: t('savedViews.deleteConfirm', { name: r.view.name }),
+                      okText: t('savedViews.delete'),
                       okButtonProps: { danger: true },
                       onOk: () => done(() => onDelete(r.view), t('savedViews.deleted')),
                     })

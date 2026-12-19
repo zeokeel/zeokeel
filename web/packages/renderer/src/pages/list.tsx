@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { EmptyState, PageHeader, queryEmpty } from '@zeokeel/ui'
-import { Alert, Button, Space } from 'antd'
+import { Alert, Button, Card, Space } from 'antd'
 import { type ReactNode, useMemo, useState } from 'react'
 import { ActionButtons, useActionRunner } from '../ActionButtons.tsx'
 import { objectActions } from '../actions.ts'
@@ -257,6 +257,7 @@ function TableContainer({
       description={t('runtime.table.emptyHint')}
     />
   )
+  const rowActions = listRowActions(t, canEdit, onEdit)
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
       <ViewHeader
@@ -303,106 +304,114 @@ function TableContainer({
       )}
       {/* 加载更多失败时（已有数据）在表格上方提示；首次加载失败由表格空位显示错误态与重试（ADR-130） */}
       {list.error instanceof Error && rows.length > 0 && <ErrorBox error={list.error} />}
-      {/* 选中行工具栏（第 12.3.6 节）：批量操作与自定义动作共用 */}
-      <BulkToolbar
-        count={selected.length}
-        onClear={() => setSelected([])}
-        actions={[
-          ...bulk.actions,
-          ...(ops.assign ? [{ key: 'assign', label: t('recordOps.assign'), onClick: () => setAssigning(true) }] : []),
-        ]}
-      >
-        {actions.length > 0 && (
-          <ActionButtons
-            actions={actions}
-            selected={selected.length}
-            running={runner.running}
-            onRun={(a) => runner.start(a, selected)}
-          />
-        )}
-        {printable && (
-          <PrintButton app={app} m={m} object={object} ids={selected} size="small" {...(caps ? { caps } : {})} />
-        )}
-      </BulkToolbar>
-      {runner.element}
-      {bulk.element}
-      {assigning && (
-        <AssignDialog
-          app={app}
-          object={object}
-          records={rows.filter((r) => typeof r.id === 'string' && selected.includes(r.id))}
-          labelOf={(id) => {
-            const r = rows.find((x) => x.id === id)
-            const v = titleField ? r?.[titleField] : undefined
-            return typeof v === 'string' && v !== '' ? v : id
-          }}
-          onCancel={() => setAssigning(false)}
-          onDone={() => {
-            setAssigning(false)
-            setSelected([])
-            void list.refetch()
-          }}
-        />
-      )}
-      {importing && (
-        <ImportDialog
-          app={app}
-          object={object}
-          objectTitle={objectTitle}
-          fields={all}
-          onClose={() => setImporting(false)}
-          onImported={() => void list.refetch()}
-        />
-      )}
-      <TableView
-        schema={schema}
-        {...(actions.length > 0 || bulk.actions.length > 0 || printable || ops.assign
-          ? { selection: { keys: selected, onChange: setSelected } }
-          : {})}
-        columns={columns}
-        widths={widths}
-        rows={rows}
-        sort={sort}
-        onSortChange={setSort}
-        hidden={hidden}
-        onHiddenChange={setHidden}
-        toolbarStart={
-          <SavedViewsControl
+      {/* 列表布局（第 12.10.4 节，ADR-480）：页头在卡片外，工具栏、批量操作与表格在同一张卡片里，与管理列表一致 */}
+      <Card data-zk="list-card">
+        {/* 选中行工具栏（第 12.3.6 节）：批量操作与自定义动作共用 */}
+        <BulkToolbar
+          count={selected.length}
+          onClear={() => setSelected([])}
+          actions={[
+            ...bulk.actions,
+            ...(ops.assign ? [{ key: 'assign', label: t('recordOps.assign'), onClick: () => setAssigning(true) }] : []),
+          ]}
+        >
+          {actions.length > 0 && (
+            <ActionButtons
+              actions={actions}
+              selected={selected.length}
+              running={runner.running}
+              onRun={(a) => runner.start(a, selected)}
+            />
+          )}
+          {printable && (
+            <PrintButton app={app} m={m} object={object} ids={selected} size="small" {...(caps ? { caps } : {})} />
+          )}
+        </BulkToolbar>
+        {runner.element}
+        {bulk.element}
+        {assigning && (
+          <AssignDialog
             app={app}
             object={object}
-            {...(viewName ? { baseView: viewName } : {})}
-            schema={schema}
-            current={current}
-            onApply={applySaved}
+            records={rows.filter((r) => typeof r.id === 'string' && selected.includes(r.id))}
+            labelOf={(id) => {
+              const r = rows.find((x) => x.id === id)
+              const v = titleField ? r?.[titleField] : undefined
+              return typeof v === 'string' && v !== '' ? v : id
+            }}
+            onCancel={() => setAssigning(false)}
+            onDone={() => {
+              setAssigning(false)
+              setSelected([])
+              void list.refetch()
+            }}
           />
-        }
-        quickFilters={table?.quickFilters ?? []}
-        quick={quick}
-        onQuickChange={setQuick}
-        advanced={advanced}
-        onAdvancedChange={setAdvanced}
-        filterFields={all}
-        loading={list.isPending || list.isFetchingNextPage}
-        hasMore={list.hasNextPage}
-        onLoadMore={() => void list.fetchNextPage()}
-        {...(m.objects[object]?.stateMachine ? { stateMachine: m.objects[object].stateMachine } : {})}
-        {...(total !== undefined ? { total } : {})}
-        empty={queryEmpty(list, empty, 'default')}
-        {...(hrefFor ? { rowHref: (r: Row) => (typeof r.id === 'string' ? hrefFor(r.id) : undefined) } : {})}
-        {...(onOpen
-          ? {
-              rowActions: (r: Row) => [
-                { key: 'open', label: t('view.open'), onClick: () => onOpen(r) },
-                ...(canEdit && onEdit && typeof r.id === 'string'
-                  ? [{ key: 'edit', label: t('view.edit'), onClick: () => onEdit(r.id as string) }]
-                  : []),
-              ],
-            }
-          : {})}
-        {...(onOpen ? { onOpen } : {})}
-      />
+        )}
+        {importing && (
+          <ImportDialog
+            app={app}
+            object={object}
+            objectTitle={objectTitle}
+            fields={all}
+            onClose={() => setImporting(false)}
+            onImported={() => void list.refetch()}
+          />
+        )}
+        <TableView
+          schema={schema}
+          {...(actions.length > 0 || bulk.actions.length > 0 || printable || ops.assign
+            ? { selection: { keys: selected, onChange: setSelected } }
+            : {})}
+          columns={columns}
+          widths={widths}
+          rows={rows}
+          sort={sort}
+          onSortChange={setSort}
+          hidden={hidden}
+          onHiddenChange={setHidden}
+          toolbarStart={
+            <SavedViewsControl
+              app={app}
+              object={object}
+              {...(viewName ? { baseView: viewName } : {})}
+              schema={schema}
+              current={current}
+              onApply={applySaved}
+            />
+          }
+          quickFilters={table?.quickFilters ?? []}
+          quick={quick}
+          onQuickChange={setQuick}
+          advanced={advanced}
+          onAdvancedChange={setAdvanced}
+          filterFields={all}
+          loading={list.isPending || list.isFetchingNextPage}
+          hasMore={list.hasNextPage}
+          onLoadMore={() => void list.fetchNextPage()}
+          {...(m.objects[object]?.stateMachine ? { stateMachine: m.objects[object].stateMachine } : {})}
+          {...(total !== undefined ? { total } : {})}
+          empty={queryEmpty(list, empty, 'default')}
+          {...(hrefFor ? { rowHref: (r: Row) => (typeof r.id === 'string' ? hrefFor(r.id) : undefined) } : {})}
+          {...(onOpen && rowActions ? { rowActions } : {})}
+          {...(onOpen ? { onOpen } : {})}
+        />
+      </Card>
     </Space>
   )
+}
+
+/**
+ * 站点列表的行内操作（第 12.10.4 节 DataTable，ADR-480）：首列为记录标题、可点击打开，行内不再重复 "打开"；
+ * 只有能编辑时才有操作列（"编辑"）。
+ */
+export function listRowActions(
+  t: (key: string) => string,
+  canEdit: boolean | undefined,
+  onEdit: ((id: string) => void) | undefined,
+): ((row: Row) => Array<{ key: string; label: string; onClick: () => void }>) | undefined {
+  if (!canEdit || !onEdit) return undefined
+  return (r) =>
+    typeof r.id === 'string' ? [{ key: 'edit', label: t('view.edit'), onClick: () => onEdit(r.id as string) }] : []
 }
 
 /** /apps/:app/objects/:object：对象默认列表（无 View 时自动生成，第 5.11 节）。 */

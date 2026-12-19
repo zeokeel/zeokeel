@@ -398,6 +398,7 @@ function AddMemberModal({
   const title = role ? t('appRoles.bindTo', { role: role.title || role.name }) : t('appRoles.bind')
   return (
     <Modal
+      okText={t('common.save')}
       open
       title={title}
       onCancel={onClose}

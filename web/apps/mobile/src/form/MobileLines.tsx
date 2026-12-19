@@ -19,6 +19,7 @@ import {
   type ObjectSchema,
   useFormatOptions as useFormat,
 } from '@zeokeel/renderer'
+import { tokens } from '@zeokeel/ui'
 import type { ErrorObject } from 'ajv'
 import { Button, Dialog, Popup } from 'antd-mobile'
 import { type CSSProperties, useMemo, useState } from 'react'
@@ -46,9 +47,9 @@ const card: CSSProperties = {
   width: '100%',
   textAlign: 'start',
   padding: '10px 12px',
-  marginBottom: 8,
+  marginBottom: tokens.space[2],
   border: '1px solid var(--adm-color-border, #eee)',
-  borderRadius: 8,
+  borderRadius: tokens.radius.card,
   background: 'var(--adm-color-background, #fff)',
   font: 'inherit',
   color: 'inherit',
@@ -117,7 +118,7 @@ export function MobileLines(p: MobileLinesProps) {
             disabled={p.readOnly && shown.length === 0}
             onClick={() => setEditing(i)}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: tokens.space[2] }}>
               <strong>
                 {t('lines.rowNo', { n: i + 1 })}
                 {title ? ` · ${title}` : ''}

@@ -87,7 +87,7 @@ func (s *Server) handleCapabilities(w http.ResponseWriter, r *http.Request, p *c
 func (s *Server) internal(ctx context.Context, err error, reqID string) *contract.Error {
 	ce := contract.AsError(err)
 	if ce.Code == contract.CodeInternal {
-		s.opts.Logger.ErrorContext(ctx, "列出能力失败", "request_id", reqID, "error", err)
+		s.opts.Logger.ErrorContext(ctx, "列出能力失败", "error", err) // request_id 由上下文日志字段带出
 		cp := *ce
 		cp.TraceID = reqID
 		return &cp

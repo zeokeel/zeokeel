@@ -33,6 +33,18 @@ export const healthZhCN = {
       runtimeFailed: '最近有会话运行环境启动失败，请在服务器上执行 zeokeel runtime doctor 按提示处置。',
     },
     action: { assistant: '查看助理就绪情况', billing: '前往模型与计费', runtime: '查看运行环境', ai: '前往模型与计费' },
+    ops: {
+      title: '运维检查',
+      overall: { success: '正常', warning: '需要关注', error: '有错误', neutral: '提示' },
+      checkStatus: { ok: '正常', info: '提示', warning: '警告', error: '错误' },
+      failedTitle: '近 24 小时最终失败的任务',
+      failedEmpty: '近 24 小时没有最终失败的任务',
+      kind: '任务类型',
+      queue: '队列',
+      finishedAt: '失败时间',
+      lastError: '最后一次错误',
+      jobsLink: '查看后台任务',
+    },
   },
 }
 
@@ -76,6 +88,18 @@ export const healthEnUS: typeof healthZhCN = {
       billing: 'Go to models & billing',
       runtime: 'View runtimes',
       ai: 'Go to models & billing',
+    },
+    ops: {
+      title: 'Operations checks',
+      overall: { success: 'OK', warning: 'Needs attention', error: 'Errors', neutral: 'Info' },
+      checkStatus: { ok: 'OK', info: 'Info', warning: 'Warning', error: 'Error' },
+      failedTitle: 'Jobs that finally failed (24h)',
+      failedEmpty: 'No jobs finally failed in the last 24 hours',
+      kind: 'Job type',
+      queue: 'Queue',
+      finishedAt: 'Failed at',
+      lastError: 'Last error',
+      jobsLink: 'View background jobs',
     },
   },
 }

@@ -145,12 +145,16 @@ export function McpConnectionCard({
         <div style={{ display: 'flex', gap: tokens.space[3], alignItems: 'flex-start', flexWrap: 'wrap' }}>
           {stdio ? (
             <CodeOutlined
-              style={{ fontSize: tokens.font.size.md, color: cssVar('color.textSecondary'), marginTop: 3 }}
+              style={{
+                fontSize: tokens.font.size.md,
+                color: cssVar('color.textSecondary'),
+                marginTop: tokens.space[1],
+              }}
               aria-hidden="true"
             />
           ) : (
             <ApiOutlined
-              style={{ fontSize: 18, color: cssVar('color.textSecondary'), marginTop: 3 }}
+              style={{ fontSize: 18, color: cssVar('color.textSecondary'), marginTop: tokens.space[1] }}
               aria-hidden="true"
             />
           )}
@@ -198,7 +202,11 @@ export function McpConnectionCard({
               <div
                 data-zk="my-mcp-run"
                 data-running={stdio.running ? 'true' : 'false'}
-                style={{ color: cssVar('color.textTertiary'), fontSize: tokens.font.size.xs, marginTop: 2 }}
+                style={{
+                  color: cssVar('color.textTertiary'),
+                  fontSize: tokens.font.size.xs,
+                  marginTop: tokens.space[1],
+                }}
               >
                 {t(run.key, { at: run.at ? (stdio.running ? df.dateTime(run.at) : df.relative(run.at)) : '' })}
                 {run.exit ? ` · ${run.exit}` : ''}

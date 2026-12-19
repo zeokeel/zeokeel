@@ -2,14 +2,14 @@
 
 ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网站上读取网页、帮员工操作（第 20.6.5 节，ADR-191～194）。
 
-> **状态（2026-12-15）**：长期配对、保护期拦截、listTabs/openTab 与 Agent 浏览器工具已实现并有单测（`node --test tests/*.test.cjs`、`go test ./internal/browser/`）；**Chrome/Edge 真机端到端尚未验收**。
+> **状态（2026-12-19）**：长期配对、保护期拦截、listTabs/openTab、结构化页面动作（pageAction，ADR-471）与 Agent 浏览器工具已实现并有单测（`node --test browser-extension/tests/*.test.cjs`、`go test ./internal/browser/`）；`tests/cdp-e2e.test.cjs` 用 Playwright 驱动的真实 Chromium 跑插件核心（CDP 会话替代 `chrome.debugger`，未安装 Playwright 时跳过）；**Chrome/Edge 真机加载扩展的端到端尚未验收**。
 
 ## 员工旅程
 
 1. **安装**：平台「我的浏览器」页面（/me/browser）提供安装包下载（平台二进制内嵌，`GET /browser/extension.zip`）与 Chrome / Edge「开发者模式 → 加载已解压的扩展程序」步骤。
 2. **连接**：页面点「连接这台浏览器」生成 10 分钟有效的一次性连接码，并写入地址栏 `#zk-pair=<码>&zk-bridge=<wss 地址>`；插件识别后徽标显示「连接」，员工点开插件确认「将这台浏览器连接到 <平台>？」。识别不到时在插件里「手动输入连接码」（平台地址 + 连接码）。桥地址必须与页面同主机，其他网站伪造的连接码会被忽略。
 3. **长期凭据**：配对成功后平台下发设备凭据（`zbd_…`，保存在 `chrome.storage.local`，平台只存 SHA-256），之后浏览器启动自动连接；员工或管理员在平台移除后凭据失效，插件提示重新连接。
-4. **使用**：个人助理调用 `browser_tabs / browser_open / browser_run_script`；每个网站首次执行、每次提交/修改数据都在对话和「我的浏览器」页面请员工确认。
+4. **使用**：个人助理调用 `browser_tabs / browser_open`、结构化工具 `browser_read / screenshot / wait / click / type / select / press / scroll / back / close`（ADR-471）与 `browser_run_script`；每个网站首次点击/输入/执行脚本、每次提交/修改数据都在对话和「我的浏览器」页面请员工确认。
 
 ## 安全边界
 
@@ -22,14 +22,36 @@ ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网�
 | 单标签并发 / 超时 | 同一标签页同时只执行一个脚本；单次 ≤30 秒；脚本 ≤2MB；结果 ≤1MB |
 
 保护期内 Chrome 顶部持续显示「正在调试此浏览器」，弹窗显示「N 个页面处于保护中 · 刷新页面即可解除」。
+
+## 结构化页面动作（ADR-471）
+
+平台下发 `{"type":"pageAction","requestId","tabId","expectedOrigin","action","args","digest?"}`，插件回 `{"type":"pageActionResult","requestId","ok":true,"action","tabId","url","title","data","durationMs"}` 或 `error` 帧。`action`：`read`（`mode: text|outline`）、`screenshot`、`wait`（`for: load|text|ref`）、`click`、`type`、`select`、`press`、`scroll`、`back`、`close`。
+
+- **调试器会话**：同一标签页复用；只读动作空闲 60 秒后解除；员工点提示条「取消」→ 进行中的动作 `debugger_detached`，下一次动作重新附加；被开发者工具占用 → `attach_failed`。
+- **隔离环境**：页面库在 `Page.createIsolatedWorld` 中执行，元素引用 `e1…` 存在隔离环境里，页面脚本看不到；导航后失效（`ref_not_found`）。
+- **写操作**（click/type/select/press）必须带平台计算的 `digest`；插件开启 Fetch 拦截，引发的请求按保护期规则确认，确认有结论后返回 `data.confirmations`。
+- `close` 只能关闭 `openTab` 打开的标签页。
 已知残留风险：脚本 `window.open` 打开的新窗口、Worker、跨进程 iframe、WebSocket 不在拦截范围（规格 20.6.5 已列明）。
+
+## 助理标签组、页内横幅与叫停（ADR-475，0.4.0）
+
+- `openTab` 打开的标签页放进本窗口的助理标签组（标题「<助理名> 正在工作」，助理名由 `auth_ok.assistantName` 下发，颜色 `blue`）；员工的标签页不移动。员工把标签页拖出组 = 接管：该页动作中止，`close` 不再允许。
+- 动作期间在隔离环境中注入横幅（closed Shadow DOM、`popover` 顶层、最高 `z-index`，被移除后恢复，每秒重新置顶）；「停止」经 `Runtime.addBinding`（只装进隔离环境）回到插件，只认 `isTrusted` 点击。点击时临时隐藏、截图时隐藏，动作结束 1.5 秒后移除。
+- 叫停（横幅「停止」、弹窗「停止助理」、关闭助理标签组）：本地以 `user_stopped` 中止进行中的动作与脚本；平台在 `auth_ok.features` 含 `user_stop` 时再发 `{"type":"user_stop","reason":"banner|popup|group_closed|tab_taken_over","tabId?"}`，平台随后拒绝该任务的浏览器动作。
+- 有动作执行时工具栏徽标显示「工作」。
+
+## 企业统一部署（ADR-475）
+
+- 托管配置：`src/managed_schema.json` 声明 `platformUrl`（https）。经策略 `3rdparty.extensions.<扩展 ID>.platformUrl` 下发后，弹窗提供「打开平台连接页面」，并且只接受该平台的连接码。
+- 签名包：`go run ./tools/extcrx -genkey <私钥文件>` 生成私钥（不要入库）；`go run ./tools/extcrx -key <私钥> -update-url https://<平台>/browser/ext/update.xml` 或 `cmake --build build --target extension-crx`（`-DZEOKEEL_EXTENSION_KEY=<私钥>` 或环境变量）输出 `dist/<品牌>-browser-<版本>.crx` 与 `update.xml`；没有私钥时跳过。平台配置 `browser.extension_key_file` 后直接提供 `/browser/ext/update.xml` 与 crx，管理端 `/admin/browser` 可下载组策略片段。
 
 ## 代码结构与测试
 
 - `src/protocol.js`：纯函数（URL 判定、连接码解析、首帧构造、保护期请求判定 `decideRequest`）。
-- `src/bridge-core.js`：核心逻辑（连接/配对/执行/拦截/保护期），依赖经 `create(deps)` 注入，可在 Node 中用假 chrome 测试。
+- `src/bridge-core.js`：核心逻辑（连接/配对/执行/拦截/保护期/调试器会话/页面动作），依赖经 `create(deps)` 注入，可在 Node 中用假 chrome 测试。
+- `src/page-actions.js`：页面动作的纯函数部分（在隔离环境中执行的页面库、按键白名单、截图尺寸、参数校验）。
 - `src/service-worker.js`：装配；`src/popup.*`：弹窗（文案与平台页面一致）。
-- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页）；`go test ./browser-extension/`（内嵌安装包）。
+- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页、标签组与横幅、托管配置）；`go test ./browser-extension/`（内嵌安装包、CRX3 签名包与 update.xml）。
 
 ## 打包与发布
 
@@ -53,7 +75,7 @@ bash scripts/package.sh
 
 配对成功平台先回 `{"type":"paired","deviceId":"...","deviceToken":"zbd_...","userName":"张三"}`，再回 `auth_ok`。
 
-平台返回 `{"type":"auth_ok","protocol":1,"blockedHosts":["bank.example.com"]}`（协议必须为 1，`blockedHosts` 必须是字符串数组；缺省或非法即拒绝并停止自动重连）。认证后平台可发送：
+平台返回 `{"type":"auth_ok","protocol":1,"blockedHosts":["bank.example.com"],"assistantName":"…","features":["user_stop"]}`（`assistantName`、`features` 为 0.4.0 起的可选字段）（协议必须为 1，`blockedHosts` 必须是字符串数组；缺省或非法即拒绝并停止自动重连）。认证后平台可发送：
 
 - `ping` → 扩展回 `pong`。
 - `activeTab`：`{"type":"activeTab","requestId":"t-1"}` → `{"type":"activeTabResult","requestId":"t-1","ok":true,"tab":{"tabId":12,"url":"...","title":"..."}}`。

@@ -206,14 +206,18 @@ export function isApiErrorCode(e: unknown, ...codes: string[]): boolean {
 /** 能力不存在的 details.reason（registry 第 ① 步，ADR-041）。 */
 export const REASON_CAPABILITY_NOT_FOUND = 'capability_not_found'
 
+/** 能力不存在时 details 中的应用加载失败原因（字符串，ADR-467）：应用定义加载失败导致其能力未注册。 */
+export const DETAIL_APP_LOAD_ERROR = 'appLoadError'
+
 /**
  * 错误的显示方式（第 12.10.6 节、ADR-041）：
  * - defect：平台缺陷（internal、能力不存在、不可重试的 unavailable），界面统一显示 "平台内部错误，已记录，编号 ref"，
  *   不显示原始消息（可能含能力 ID 等内部细节），不提供重试；
+ *   能力不存在且 details.appLoadError 有值时带 cause（应用加载失败原因），界面放在折叠的技术详情里（ADR-467）；
  * - 否则显示 message（及 hint），retryable 为 true 时才提供 "重试"。
  */
 export type ErrorView =
-  | { defect: true; retryable: false; ref?: string }
+  | { defect: true; retryable: false; ref?: string; cause?: string }
   | { defect: false; retryable: boolean; message?: string; hint?: string }
 
 /** describeError 把任意错误归类为 ErrorView；所有错误显示（ErrorState、操作失败提示）都经过它。 */
@@ -224,8 +228,13 @@ export function describeError(e: unknown): ErrorView {
       (e.code === 'not_found' && e.details?.reason === REASON_CAPABILITY_NOT_FOUND) ||
       (e.code === 'unavailable' && !e.retryable)
     if (defect) {
+      const v: ErrorView = { defect: true, retryable: false }
       const ref = e.traceId ?? e.requestId
-      return ref ? { defect: true, retryable: false, ref } : { defect: true, retryable: false }
+      if (ref) v.ref = ref
+      const cause =
+        e.details?.reason === REASON_CAPABILITY_NOT_FOUND ? asString(e.details[DETAIL_APP_LOAD_ERROR]) : undefined
+      if (cause) v.cause = cause
+      return v
     }
     const v: ErrorView = { defect: false, retryable: e.retryable, message: e.message }
     if (e.hint) v.hint = e.hint

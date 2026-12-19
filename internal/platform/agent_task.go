@@ -243,9 +243,11 @@ type BlackboardAppendInput struct {
 type TaskListFilter struct {
 	UserID         *uuid.UUID
 	ConversationID *uuid.UUID
-	State          TaskState
-	Limit          int
-	Cursor         string
+	// ParentTaskID 给出时只列该任务的子任务；省略时只列主任务（子任务不单独出现在任务列表，ADR-469）。
+	ParentTaskID *uuid.UUID
+	State        TaskState
+	Limit        int
+	Cursor       string
 }
 
 // TaskListResult 是任务列表结果（created_at DESC, id DESC 分页）。
@@ -569,7 +571,23 @@ func (s *Service) CreateTaskTx(ctx context.Context, tx pgx.Tx, in CreateTaskInpu
 		in.SessionID, in.UserRuntimeID, in.SnapshotNo, in.Priority, now, in.ExpiresAt); err != nil {
 		return nil, fmt.Errorf("写入任务: %w", err)
 	}
-	return s.loadTaskTx(ctx, tx, id, false)
+	if origin == TaskOriginUserDirective { // 员工指令任务签发 GrantToken；子任务沿用主任务的令牌（第 20.4.5 节，ADR-476）
+		if in.ParentTaskID != nil {
+			if _, err := tx.Exec(ctx, agentGrantQ("grant_inherit"), id, *in.ParentTaskID); err != nil {
+				return nil, fmt.Errorf("沿用主任务的授权令牌: %w", err)
+			}
+		} else if _, err := s.issueAgentGrantTx(ctx, tx, id, in.UserID, in.AllowedCaps, now); err != nil {
+			return nil, err
+		}
+	}
+	created, err := s.loadTaskTx(ctx, tx, id, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := recordTaskStartTx(ctx, tx, created); err != nil { // 助理行为记录（21.17.2，ADR-476）
+		return nil, err
+	}
+	return created, nil
 }
 
 // CreateTask 在独立平台事务中创建任务（第 20.3.2 节：state 初始为 queued，不写事件）。
@@ -632,7 +650,8 @@ func (s *Service) ListTasks(ctx context.Context, f TaskListFilter) (*TaskListRes
 		rows, err := tx.Query(ctx, `SELECT `+taskCols+` FROM platform.agent_task
 WHERE ($1::uuid IS NULL OR user_id = $1) AND ($2::uuid IS NULL OR conversation_id = $2) AND ($3 = '' OR state = $3)
   AND ($4::timestamptz IS NULL OR (created_at, id) < ($4, $5::uuid))
-ORDER BY created_at DESC, id DESC LIMIT $6`, f.UserID, f.ConversationID, stateArg, curAt, curID, limit+1)
+  AND (($7::uuid IS NULL AND parent_task_id IS NULL) OR parent_task_id = $7)
+ORDER BY created_at DESC, id DESC LIMIT $6`, f.UserID, f.ConversationID, stateArg, curAt, curID, limit+1, f.ParentTaskID)
 		if err != nil {
 			return err
 		}
@@ -713,13 +732,14 @@ FROM platform.sandbox_egress WHERE task_id = $1 GROUP BY host ORDER BY host ASC`
 }
 
 // ActiveTaskCountByUser 统计用户处于活跃执行状态（running / waiting_*）的任务数，与每用户 3 并行上限同口径；
-// blocked 任务不占并行执行槽位，也不阻塞同会话的新任务（ADR-201）。
+// blocked 任务与定时唤醒等待（wait_until，ADR-473）不占并行执行槽位，也不阻塞同会话的新任务（ADR-201）。
 // 供个人助理判定「已有 3 个运行中任务」的并行上限（第 20.3.4 节）。
 func (s *Service) ActiveTaskCountByUser(ctx context.Context, userID uuid.UUID) (int, error) {
 	var n int
 	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task
-WHERE user_id = $1 AND state IN ('running', 'waiting_user', 'waiting_approval', 'waiting_external')`, userID).Scan(&n)
+WHERE user_id = $1 AND parent_task_id IS NULL AND state IN ('running', 'waiting_user', 'waiting_approval', 'waiting_external')
+  AND NOT (state = 'waiting_external' AND waiting_for->>'id' = 'timer')`, userID).Scan(&n)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("统计活跃任务: %w", err)

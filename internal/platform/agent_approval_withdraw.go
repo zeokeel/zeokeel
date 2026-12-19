@@ -33,7 +33,8 @@ const (
 
 var (
 	agentApprovalWithdrawMu sync.RWMutex
-	agentApprovalWithdraws  = map[*Service]AgentApprovalWithdrawer{}
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service），SetAgentApprovalWithdrawer(nil) 删除。
+	agentApprovalWithdraws = map[*Service]AgentApprovalWithdrawer{}
 )
 
 // SetAgentApprovalWithdrawer 注入审批撤回器（cmd 接线；nil 表示不撤回，只回灌）。

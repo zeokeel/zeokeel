@@ -107,7 +107,7 @@ func TestFeishu_Reply(t *testing.T) {
 	m.PushText(imbottest.FeishuText{MessageID: "om_1", ChatID: "oc_p", ChatType: "p2p", SenderOpenID: "ou_u1", Text: "q"})
 	_, reps := c.wait(t, 1)
 	_, streams := reps[0].(imbot.Streamer)
-	assert.False(t, streams, "飞书第一版不流式")
+	assert.True(t, streams, "飞书支持流式卡片（ADR-477）；Send 仍是一次性回复")
 	assert.Equal(t, imbot.FeishuMaxBytes, reps[0].MaxBytes())
 	require.NoError(t, reps[0].Send(context.Background(), "**加粗** 和 <b>标签</b> & 符号\n- 列表"))
 	rs := m.Replies()

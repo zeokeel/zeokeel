@@ -36,6 +36,9 @@ const (
 	AgentBlockToolResult = "tool_result"
 	// AgentBlockImage 是用户消息里的图片（员工附件，ADR-432）：只存 ImageRef，调用模型前按需加载到 Images。
 	AgentBlockImage = "image"
+	// AgentBlockServerTool 是提供方执行的服务端工具块（模型自带联网搜索的 server_tool_use / web_search_tool_result，ADR-477）：
+	// Raw 为提供方原始块，原样存入检查点并在后续请求中回传；不是要平台执行的工具调用。
+	AgentBlockServerTool = "server_tool"
 )
 
 // AgentContentBlock 是 Agent 消息中的一个内容块。
@@ -57,6 +60,10 @@ type AgentContentBlock struct {
 	// 只发给支持看图的模型，不落库（检查点与回合记录只存 ImageRef）。
 	ImageRef string       `json:"imageRef,omitempty"`
 	Images   []AgentImage `json:"-"`
+	// Raw：server_tool 块的提供方原始内容（ADR-477）。
+	Raw json.RawMessage `json:"raw,omitempty"`
+	// Citations：text 块的引用（Anthropic 响应格式原样，模型自带搜索，ADR-481）；随检查点保存并回传。
+	Citations json.RawMessage `json:"citations,omitempty"`
 }
 
 // AgentMessage 是一条模型对话消息。
@@ -99,6 +106,18 @@ type AgentModelRequest struct {
 	Messages  []AgentMessage `json:"messages"`
 	Tools     []AgentToolDef `json:"tools,omitempty"`
 	MaxTokens int            `json:"maxTokens,omitempty"`
+	// WebSearch 非空时请求带模型自带的联网搜索（ADR-477）；只在模型实现 AgentWebSearchModel 且支持时设置。
+	WebSearch *AgentModelWebSearch `json:"webSearch,omitempty"`
+}
+
+// AgentModelWebSearch 是模型自带联网搜索的参数：MaxUses 为单次模型调用内最多搜索次数。
+type AgentModelWebSearch struct {
+	MaxUses int `json:"maxUses"`
+}
+
+// AgentWebSearchModel 是可选接口：本次用途选用的模型是否支持模型自带联网搜索（ADR-477；cmd 适配器按协议判断，目前只有 Anthropic）。
+type AgentWebSearchModel interface {
+	SupportsModelWebSearch(ctx context.Context, purpose string) bool
 }
 
 // AgentModelResponse 是一次模型调用的完整回复。
@@ -245,6 +264,7 @@ type agentRuntimeState struct {
 	opts AgentRuntimeOptions
 }
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 var agentRuntimeStates sync.Map // *Service -> *agentRuntimeState
 
 func (s *Service) agentRuntimeState() *agentRuntimeState {

@@ -30,6 +30,9 @@ type Settings struct {
 	// MaxOutputTokens 是单次模型调用的输出上限（assistant.max_output_tokens，第 14.2 节）：nil 时取服务默认（16000），
 	// 超出 1024–131072 时截断到范围内。
 	MaxOutputTokens *int
+	// ContextWindow 是当前模型的上下文长度（token，ADR-465）：默认模型为 assistant.context_window，其他模型为 ai_model.context_window；
+	// nil 时取 DefaultContextWindow。
+	ContextWindow *int
 	// Vision 表示当前模型支持读图（模型配置的 "支持读图" 开关或按协议与型号推断，由 cmd 解析，ADR-430）。
 	Vision bool
 }

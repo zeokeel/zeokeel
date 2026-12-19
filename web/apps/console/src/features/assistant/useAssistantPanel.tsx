@@ -1,14 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { type AssistantPart, createAssistantApi } from '@zeokeel/api-client'
 import { type AssistantActions, type AssistantState, toolCapability } from '@zeokeel/assistant'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe } from '@zeokeel/renderer'
 import { errorText } from '@zeokeel/ui'
 import { App } from 'antd'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { StoreApi } from 'zustand/vanilla'
 import { confirmStore } from '../../client.ts'
 import { PlanView } from '../app-admin/migration/MigrationViews.tsx'
-import { useDraft, useSaveDraft } from '../builder/api.ts'
+import { refreshTestEnvAfterTurns, useDraft, useSaveDraft } from '../builder/api.ts'
 import { useCapabilities } from '../useNav.ts'
 import { assistantStoreFor } from './logic.ts'
 
@@ -37,6 +38,9 @@ export function useAssistantPanel(app: string): AssistantPanelBinding {
   const { message } = App.useApp()
   const api = useMemo(() => createAssistantApi({ client }), [client])
   const store = assistantStoreFor(api, app, me.data?.id)
+  const qc = useQueryClient()
+  // 助手重试测试版同步或在测试版写数据后（ADR-468、第 14.9 节），测试版状态随之刷新
+  useEffect(() => refreshTestEnvAfterTurns(store, qc, app), [store, qc, app])
 
   const actions: AssistantActions = {
     onConfirmTool: (part: ToolPart) => {

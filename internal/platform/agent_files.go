@@ -515,12 +515,13 @@ func (s *Service) assistantFileSpecs() []contract.CapabilitySpec {
 
 	upload := mutationSpec("platform.assistant.file.upload", "上传文件到助理工作区",
 		"把一个文件（解码后最大 2 MB）上传到个人助理工作区，默认放在 uploads 目录；同名文件不会被覆盖，自动改名为「名称 (1).扩展名」。"+
-			"助理电脑未启用时不可用。",
+			"大文件先用 platform.assistant.file.upload.begin 分片上传，传完后以 uploadId（代替 contentBase64）提交。助理电脑未启用时不可用。",
 		contract.RiskLow, false,
 		prop("name", `{"type":"string","minLength":1,"maxLength":200,"description":"文件名（不含目录）"}`)+","+
 			prop("contentBase64", `{"type":"string","minLength":0,"maxLength":2800000,"contentEncoding":"base64","description":"文件内容（Base64）"}`)+","+
-			prop("dir", `{"type":"string","minLength":1,"maxLength":512,"default":"uploads","description":"工作区内的目标目录"}`),
-		itemOut, []string{"name", "contentBase64"}, s.assistantFileUpload,
+			prop("dir", `{"type":"string","minLength":1,"maxLength":512,"default":"uploads","description":"工作区内的目标目录"}`)+","+
+			prop("uploadId", `{"type":"string","minLength":1,"maxLength":4096,"description":"分片上传的 uploadId（传完后提交，ADR-477）"}`),
+		itemOut, []string{"name"}, s.assistantFileUpload,
 		ex("上传报价单", `{"name":"报价单.xlsx","contentBase64":"UEsDBA=="}`, ""))
 	uiOnly(&upload)
 	upload.Scopes = []string{"platform:write"}
@@ -560,7 +561,9 @@ func (s *Service) assistantFileSpecs() []contract.CapabilitySpec {
 	attach.Expose = contract.Exposure{UI: true, MCP: true} // MCP 只为进入助理工具目录（同定时任务）；Authorize 拒绝外部通道
 	attach.Authorize = assistantAttachAgentOrUI
 	attach.Scopes = []string{"platform:write"}
-	return append([]contract.CapabilitySpec{list, get, upload, del, download, attach}, s.assistantFileR6Specs()...)
+	specs := append([]contract.CapabilitySpec{list, get, upload, del, download, attach}, s.assistantFileR6Specs()...)
+	specs = append(specs, s.assistantFileChunkedSpecs()...) // 分片上传（agent_files_chunked.go，ADR-477）
+	return append(specs, s.assistantFileOrganizeSpecs()...) // 新建文件夹 / 重命名 / 移动（agent_files_organize.go，ADR-477）
 }
 
 // assistantTaskArtifact 是 agent_task.artifacts 的一项（第 20 章：{kind, name, bytes, sha256, app_key?, file_id?, workspace_path?}）。
@@ -885,9 +888,10 @@ func (s *Service) assistantFileGet(ctx context.Context, c *contract.Call) (*cont
 
 func (s *Service) assistantFileUpload(ctx context.Context, c *contract.Call) (*contract.Result, error) {
 	var in struct {
-		Name          string `json:"name"`
-		ContentBase64 string `json:"contentBase64"`
-		Dir           string `json:"dir"`
+		Name          string  `json:"name"`
+		ContentBase64 *string `json:"contentBase64"`
+		Dir           string  `json:"dir"`
+		UploadID      string  `json:"uploadId"`
 	}
 	if err := decodeArgs(c, &in); err != nil {
 		return nil, err
@@ -902,6 +906,21 @@ func (s *Service) assistantFileUpload(ctx context.Context, c *contract.Call) (*c
 	if err := validateUploadName(in.Name); err != nil {
 		return nil, err
 	}
+	if in.UploadID != "" { // 分片上传的提交（agent_files_chunked.go，ADR-477）
+		if in.ContentBase64 != nil {
+			return nil, validation("uploadId", reasonInvalid, "uploadId 与 contentBase64 只能给一个")
+		}
+		return s.commitChunkedUpload(ctx, c, dir, in.Name, in.UploadID)
+	}
+	if in.ContentBase64 == nil {
+		return nil, validation("contentBase64", reasonRequired, "缺少文件内容")
+	}
+	return s.uploadInline(ctx, c, dir, in.Name, in.Dir, *in.ContentBase64)
+}
+
+// uploadInline 是 Base64 内容的一次性上传（≤ 2 MB）。
+func (s *Service) uploadInline(ctx context.Context, c *contract.Call, dir, name, subdir, contentBase64 string) (*contract.Result, error) {
+	in := struct{ Name, ContentBase64, Dir string }{name, contentBase64, subdir}
 	if base64.StdEncoding.DecodedLen(len(in.ContentBase64)) > workspaceUploadMaxBytes+3 {
 		return nil, validation("contentBase64", reasonInvalid, "文件超过 2 MB，请压缩或拆分后再上传")
 	}

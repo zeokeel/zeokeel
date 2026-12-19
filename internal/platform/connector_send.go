@@ -248,9 +248,11 @@ type connectorSendBody struct {
 }
 
 var (
-	connectorTextFileFlags   = []string{"--body-file", "--content-file", "--text-file", "--markdown-file"}
+	connectorTextFileFlags = []string{"--body-file", "--content-file", "--text-file", "--markdown-file"}
+	// bounded: 只读常量表，初始化后不再写入。
 	connectorAttachFileFlags = map[string]string{"--file": "附件：", "--attach": "附件：", "--attachment": "附件：", "--image": "图片：", "--video": "视频：", "--audio": "语音："}
-	connectorLabeledFlags    = map[string]string{"--subject": "主题：", "--summary": "主题：", "--title": "主题：", "--start": "开始：", "--end": "结束："}
+	// bounded: 只读常量表，初始化后不再写入。
+	connectorLabeledFlags = map[string]string{"--subject": "主题：", "--summary": "主题：", "--title": "主题：", "--start": "开始：", "--end": "结束："}
 )
 
 // connectorSendContent 取出一项的内容：主题、正文、附件分行；正文文件读出来展示，附件只列文件名；文件都记指纹。

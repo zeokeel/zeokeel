@@ -1,4 +1,6 @@
 // 对话步骤里的联网工具（ADR-271～273）："搜索：xxx（N 条结果）" / "读取网页：标题"，可展开查看来源链接（新窗口打开）。
+
+import type { assistantThread } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { cssVar, tokens } from '@zeokeel/ui'
 import type { ChatEntry } from './personalAssistant.ts'
@@ -17,6 +19,41 @@ export function WebToolTitle({ entry, fallback }: { entry: ChatEntry; fallback: 
 }
 
 const linkStyle = { color: cssVar('color.primary'), wordBreak: 'break-all' as const }
+
+/** 来源链接列表（标题链接、新窗口打开，有发布时间时显示日期）：联网步骤与回复引用共用。 */
+function WebSourceList({ sources }: { sources: readonly assistantThread.ThreadWebSource[] }) {
+  return (
+    <ol style={{ margin: `${tokens.space[1]}px 0 0`, paddingInlineStart: tokens.space[5] }}>
+      {sources.map((s) => (
+        <li key={s.url} style={{ marginBottom: tokens.space[1] }}>
+          <a href={s.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+            {s.title}
+          </a>
+          {s.publishedAt && (
+            <span style={{ color: cssVar('color.textTertiary'), marginInlineStart: tokens.space[2] }}>
+              {s.publishedAt.slice(0, 10)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** 回复下方的引用来源（模型自带搜索的 citations，ADR-481）：可展开，没有引用时不显示。 */
+export function ReplyCitations({ entry }: { entry: ChatEntry }) {
+  const { t } = useTranslation()
+  const sources = entry.citations ?? []
+  if (sources.length === 0) return null
+  return (
+    <details data-zk="chat-citations" style={{ width: '100%', fontSize: tokens.font.size.xs }}>
+      <summary style={{ cursor: 'pointer', color: cssVar('color.textTertiary') }}>
+        {t('assistantWeb.citations', { count: sources.length })}
+      </summary>
+      <WebSourceList sources={sources} />
+    </details>
+  )
+}
 
 /** 可展开的来源：搜索列出标题链接与发布时间；读取网页给出地址与状态码。 */
 export function WebToolDetail({ entry }: { entry: ChatEntry }) {
@@ -37,20 +74,7 @@ export function WebToolDetail({ entry }: { entry: ChatEntry }) {
         <summary style={{ cursor: 'pointer', color: cssVar('color.textTertiary') }}>
           {t('assistantWeb.sources', { count: sources.length })}
         </summary>
-        <ol style={{ margin: `${tokens.space[1]}px 0 0`, paddingInlineStart: tokens.space[5] }}>
-          {sources.map((s) => (
-            <li key={s.url} style={{ marginBottom: tokens.space[1] }}>
-              <a href={s.url} target="_blank" rel="noopener noreferrer" style={linkStyle}>
-                {s.title}
-              </a>
-              {s.publishedAt && (
-                <span style={{ color: cssVar('color.textTertiary'), marginInlineStart: tokens.space[2] }}>
-                  {s.publishedAt.slice(0, 10)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
+        <WebSourceList sources={sources} />
       </details>
     )
   }

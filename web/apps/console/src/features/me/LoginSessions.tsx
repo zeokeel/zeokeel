@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { LoginSession, LoginSessionListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, StatusTag, TimeText } from '@zeokeel/ui'
-import { Button, Card, List, Popconfirm, Space, Typography } from 'antd'
+import { ConfirmButton, EmptyState, StatusTag, TimeText, tokens } from '@zeokeel/ui'
+import { Card, List, Space, Typography } from 'antd'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { ME_SESSIONS_KEY, otherSessionCount, sessionDevice, userSessionsKey } from './loginSessions.ts'
 
@@ -58,27 +58,23 @@ export function LoginSessionsView({
                 s.current
                   ? []
                   : [
-                      <Popconfirm
+                      <ConfirmButton
                         key="r"
-                        title={t('loginSessions.revokeConfirm', { device: sessionDevice(s) })}
-                        okButtonProps={{ danger: true }}
+                        type="link"
+                        danger
+                        disabled={busy}
+                        data-action="session-revoke"
+                        style={{ paddingInline: 0 }}
+                        confirm={{ title: t('loginSessions.revokeConfirm', { device: sessionDevice(s) }) }}
                         onConfirm={() => onRevoke(s)}
                       >
-                        <Button
-                          type="link"
-                          danger
-                          disabled={busy}
-                          data-action="session-revoke"
-                          style={{ paddingInline: 0 }}
-                        >
-                          {t('loginSessions.revoke')}
-                        </Button>
-                      </Popconfirm>,
+                        {t('loginSessions.revoke')}
+                      </ConfirmButton>,
                     ]
               }
             >
               <List.Item.Meta
-                avatar={<Icon aria-hidden="true" style={{ fontSize: 20 }} />}
+                avatar={<Icon aria-hidden="true" style={{ fontSize: tokens.font.size.lg }} />}
                 title={
                   <Space size={8} wrap>
                     <span>{sessionDevice(s)}</span>
@@ -102,24 +98,21 @@ export function LoginSessionsView({
         }}
       />
       {showAll && (
-        <Popconfirm
-          title={
-            mode === 'me'
-              ? t('loginSessions.revokeOthersConfirm', { count: others })
-              : t('loginSessions.revokeAllConfirm')
-          }
-          okButtonProps={{ danger: true }}
+        <ConfirmButton
+          danger
+          loading={busy}
+          data-action={mode === 'me' ? 'session-revoke-others' : 'session-revoke-all'}
+          style={{ marginTop: tokens.space[3] }}
+          confirm={{
+            title:
+              mode === 'me'
+                ? t('loginSessions.revokeOthersConfirm', { count: others })
+                : t('loginSessions.revokeAllConfirm'),
+          }}
           onConfirm={onRevokeAll}
         >
-          <Button
-            danger
-            loading={busy}
-            data-action={mode === 'me' ? 'session-revoke-others' : 'session-revoke-all'}
-            style={{ marginTop: 12 }}
-          >
-            {mode === 'me' ? t('loginSessions.revokeOthers') : t('loginSessions.revokeAll')}
-          </Button>
-        </Popconfirm>
+          {mode === 'me' ? t('loginSessions.revokeOthers') : t('loginSessions.revokeAll')}
+        </ConfirmButton>
       )}
     </div>
   )

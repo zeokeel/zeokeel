@@ -53,6 +53,9 @@ type Feishu struct {
 	PingInterval time.Duration
 	// Grace 是存活判定的宽限，默认 5 秒。
 	Grace time.Duration
+
+	// cardOffUntil 是暂停尝试流式卡片的截止时间（UnixNano；0 为不暂停），见 feishu_card.go。
+	cardOffUntil atomic.Int64
 }
 
 func (b *Feishu) base() string {

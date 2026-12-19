@@ -1,5 +1,12 @@
 // 系统状态页的三张健康卡（platform.system.status 的 health 段，第 15.8 节，ADR-248）：纯逻辑，便于单测。
-import type { SystemHealth, SystemHealthStatus } from '@zeokeel/api-client'
+import type {
+  SystemCheck,
+  SystemCheckStatus,
+  SystemFailedJob,
+  SystemHealth,
+  SystemHealthStatus,
+  SystemOps,
+} from '@zeokeel/api-client'
 import type { StatusTone } from '@zeokeel/ui'
 
 export type HealthCardKey = 'assistant' | 'billing' | 'runtime'
@@ -78,4 +85,30 @@ export function healthCards(h: SystemHealth | undefined): HealthCard[] {
     link: '/admin/runtime',
   }
   return [assistant, billing, runtime]
+}
+
+// ---- 运维检查卡（health.ops，ADR-481）：doctor 的运维检查与近 24 小时最终失败的任务 ----
+
+const CHECK_TONE: Record<SystemCheckStatus, StatusTone> = {
+  ok: 'success',
+  info: 'neutral',
+  warning: 'warning',
+  error: 'error',
+}
+
+export interface OpsView {
+  /** 整体色调：有错误为 error，有警告或失败任务为 warning，否则 success。 */
+  tone: StatusTone
+  checks: (SystemCheck & { tone: StatusTone })[]
+  failedJobs: SystemFailedJob[]
+}
+
+export function opsView(ops: SystemOps | undefined): OpsView | undefined {
+  if (!ops) return undefined
+  const checks = (ops.checks ?? []).map((c) => ({ ...c, tone: CHECK_TONE[c.status] ?? 'neutral' }))
+  const failedJobs = ops.failedJobs ?? []
+  let tone: StatusTone = 'success'
+  if (checks.some((c) => c.status === 'error')) tone = 'error'
+  else if (checks.some((c) => c.status === 'warning') || failedJobs.length > 0) tone = 'warning'
+  return { tone, checks, failedJobs }
 }

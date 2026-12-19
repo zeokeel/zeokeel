@@ -54,6 +54,7 @@ const (
 )
 
 // documentFeatures 是单据引擎的功能键（ADR-060～066），在第 18 章 M5 及完整规格中支持。
+// bounded: 只读常量表，初始化后不再写入。
 var documentFeatures = map[string]string{
 	FeatureComposition:     "M5",
 	FeatureCrossObjectExpr: "M5",
@@ -64,6 +65,7 @@ var documentFeatures = map[string]string{
 }
 
 // orgFeatures 是按部门授予的角色与 departmentField 数据范围（ADR-071、077），在第 18 章 M5 及完整规格中支持。
+// bounded: 只读常量表，初始化后不再写入。
 var orgFeatures = map[string]string{
 	FeatureRoleScopedByDept:                    "M5",
 	FeatureRoleScopePrefix + "departmentField": "M5",
@@ -101,6 +103,7 @@ var FeaturesAll = &Features{
 
 // m4Features 是第 18 章 M4 才支持的功能（P1：Webhook、BI、全文检索、跨应用引用、仪表盘、审批超时、
 // 流程中的 call: http / run: script / run: workflow / fork）。
+// bounded: 只读常量表，初始化后不再写入。
 var m4Features = map[string]string{
 	FeatureAppWebhooks:                  "M4",
 	FeatureAppBI:                        "M4",
@@ -116,6 +119,7 @@ var m4Features = map[string]string{
 }
 
 // m3Features 是第 18 章 M3 才支持的功能（汇总、敏感字段、应用级动作权限、看板与日历视图）。
+// bounded: 只读常量表，初始化后不再写入。
 var m3Features = map[string]string{
 	FeatureRollup:                      "M3",
 	FeatureSensitive:                   "M3",
@@ -126,6 +130,7 @@ var m3Features = map[string]string{
 
 // m5Features 是第 18 章 M5 才支持的、影响 DSL 的功能：敏感字段加密与盲索引（第 5.5.10 节）、
 // 已有数据库接入（外部对象，第 10.9.6 节）、流程 call: mcp（第 10.14 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var m5Features = map[string]string{
 	FeatureEncrypted:   "M5",
 	FeatureExternal:    "M5",

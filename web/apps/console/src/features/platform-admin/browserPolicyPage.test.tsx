@@ -242,4 +242,22 @@ describe('/admin/browser：浏览器插件（总开关、连接概况、站点�
     expect(html).not.toContain('data-zk="browser-no-access"')
     expect(html).not.toContain('data-action="save-blocklist"')
   })
+
+  it('企业统一部署卡片：按 policy.get 的 deploy 展示扩展 ID 与策略片段下载（ADR-475）', async () => {
+    const html = await renderPage({
+      policy: policy({
+        deploy: {
+          available: true,
+          extensionId: 'abcdefghijklmnopabcdefghijklmnop',
+          version: '0.4.0',
+          updateUrl: 'https://paas.example.com/browser/ext/update.xml',
+          crxUrl: 'https://paas.example.com/browser/ext/zeokeel-browser-0.4.0.crx',
+          platformUrl: 'https://paas.example.com',
+        },
+      }),
+    })
+    expect(html).toContain('data-zk="browser-deploy"')
+    expect(html).toContain('abcdefghijklmnopabcdefghijklmnop')
+    expect(html).toContain('data-action="download-chromeReg"')
+  })
 })

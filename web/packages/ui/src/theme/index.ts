@@ -33,7 +33,19 @@ export { BUILTIN_BOUNDS, backgroundImageUrl, builtinBounds } from './backgroundB
 export { componentCss } from './componentCss.ts'
 export { contrastRatio, liftToContrast, mixHex, parseHex, relativeLuminance } from './contrast.ts'
 export { cssVar, cssVariables, cssVarsText, type TokenPath } from './cssVars.ts'
-export { GLASS, type GlassLevels, type GlassSurface, glassCss } from './glass.ts'
+export {
+  FILTERED_LAYERS,
+  GLASS,
+  GLASS_HOST_SELECTOR,
+  GLASS_HOSTS,
+  GLASS_SIZES,
+  type GlassLayer,
+  type GlassLevels,
+  type GlassSize,
+  glassCss,
+  type LensParams,
+  tintAlpha,
+} from './glass.ts'
 export {
   type BackdropStats,
   backdropBounds,
@@ -47,6 +59,17 @@ export {
   saturateHex,
   surfaceTexts,
 } from './glassLevels.ts'
+export {
+  type GlassTier,
+  glassTier,
+  installGlassRuntime,
+  LensCache,
+  lensKey,
+  lensMapPixels,
+  lensSupported,
+  pointerVars,
+  slowFrames,
+} from './glassRuntime.ts'
 export { globalCss } from './globalCss.ts'
 export { hairline, px, ring, tint } from './helpers.ts'
 export { mobileComponentText, mobileThemeText, mobileThemeVars } from './mobileTheme.ts'

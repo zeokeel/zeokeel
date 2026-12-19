@@ -2,10 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { PlatformRoleListOutput, PlatformRoleMember } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { shortId, useApiClient } from '@zeokeel/renderer'
-import { EmptyState, ErrorState, RowActions, StatusTag } from '@zeokeel/ui'
+import { EmptyState, ErrorState, LinkButton, RowActions, StatusTag, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, List, Modal, Skeleton, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { DepartmentSelect, SubjectPicker, type SubjectType, useOrgTree } from '../../shared/pickers.tsx'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { AdminPage } from './AdminPage.tsx'
@@ -105,7 +104,7 @@ export function PlatformRolesPage() {
                   <Tag>{t(`subject.${m.subjectType}`)}</Tag>
                   {m.displayName || shortId(m.subjectId)}
                   {m.scopeDepartmentId && (
-                    <StatusTag tone="accent" style={{ marginInlineStart: 8 }}>
+                    <StatusTag tone="accent" style={{ marginInlineStart: tokens.space[2] }}>
                       {t('orgAdmin.scopeTag', { name: m.scopeDepartmentName || shortId(m.scopeDepartmentId) })}
                     </StatusTag>
                   )}
@@ -115,6 +114,7 @@ export function PlatformRolesPage() {
           </Card>
         ))}
         <Modal
+          okText={t('common.save')}
           open={binding !== null}
           title={t('platformRoles.bindTo', { role: q.data.roles.find((r) => r.role === binding)?.title ?? '' })}
           onCancel={() => setBinding(null)}
@@ -189,9 +189,9 @@ export function RoleGrantForm({
               showIcon
               title={t('orgAdmin.noDepartments')}
               action={
-                <Link to="/admin/departments">
-                  <Button size="small">{t('orgAdmin.goDepartments')}</Button>
-                </Link>
+                <LinkButton to="/admin/departments" size="small">
+                  {t('orgAdmin.goDepartments')}
+                </LinkButton>
               }
             />
           ) : (

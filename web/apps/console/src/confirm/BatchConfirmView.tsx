@@ -139,7 +139,12 @@ export function BatchConfirmView({
           {showNames && (
             <ol
               data-zk="batch-name-list"
-              style={{ margin: `${tokens.space[1]}px 0 0`, paddingLeft: 20, maxHeight: 200, overflowY: 'auto' }}
+              style={{
+                margin: `${tokens.space[1]}px 0 0`,
+                paddingLeft: tokens.space[5],
+                maxHeight: 200,
+                overflowY: 'auto',
+              }}
             >
               {b.items.map((it) => (
                 <li key={it.index}>{it.target}</li>
@@ -241,7 +246,7 @@ export function BatchConfirmView({
             </Button>
           </div>
           {left > 0 && (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs }}>
               {t('batchConfirm.expiresIn', { time: formatRemaining(left), action })}
             </Typography.Text>
           )}
@@ -313,7 +318,10 @@ export function BatchConfirmView({
           </Typography.Text>
           {failed.length > 0 && (
             <>
-              <ul data-zk="batch-failed-list" style={{ margin: `${tokens.space[1]}px 0`, paddingLeft: 20 }}>
+              <ul
+                data-zk="batch-failed-list"
+                style={{ margin: `${tokens.space[1]}px 0`, paddingLeft: tokens.space[5] }}
+              >
                 {failed.map((it) => (
                   <li key={it.index}>
                     <Typography.Text>{it.target}</Typography.Text>
@@ -352,7 +360,7 @@ export function BatchConfirmView({
         </Typography.Text>
       )}
       {b.note && (
-        <Typography.Text type="secondary" style={{ fontSize: 12 }} data-zk="batch-note">
+        <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs }} data-zk="batch-note">
           {b.note}
         </Typography.Text>
       )}

@@ -10,8 +10,8 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { SchemaForm } from '@zeokeel/jsonforms-antd'
-import { APPROVAL_STATUS_TONE, StatusTag } from '@zeokeel/ui'
-import { Alert, Button, Descriptions, Input, Modal, Popconfirm, Radio, Space, Table, Typography } from 'antd'
+import { APPROVAL_STATUS_TONE, ConfirmButton, SectionTitle, StatusTag } from '@zeokeel/ui'
+import { Alert, Button, Descriptions, Input, Modal, Radio, Space, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { ApprovalFlowView } from './ApprovalFlow.tsx'
 import { AddSignerDialog, ReassignDialog, TransferDialog } from './ApprovalOpsDialogs.tsx'
@@ -315,9 +315,7 @@ export function ApprovalDetailView({
       )}
       {summary.tables.map((tb) => (
         <div key={tb.key} data-approval-lines={tb.key}>
-          <Typography.Title level={5}>
-            {t('lines.approvalLines', { title: tb.title, count: tb.rows.length })}
-          </Typography.Title>
+          <SectionTitle>{t('lines.approvalLines', { title: tb.title, count: tb.rows.length })}</SectionTitle>
           <Table<{ key: string; cells: Record<string, string> }>
             size="small"
             rowKey="key"
@@ -342,7 +340,7 @@ export function ApprovalDetailView({
           {...(busy !== undefined ? { busy } : {})}
         />
       )}
-      <Typography.Title level={5}>{t('approvalFlow.chain')}</Typography.Title>
+      <SectionTitle>{t('approvalFlow.chain')}</SectionTitle>
       <ApprovalFlowView
         flow={flow}
         nameOf={nameOf}
@@ -361,7 +359,7 @@ export function ApprovalDetailView({
       )}
       {fieldSchema && (
         <div data-zk="approver-fields">
-          <Typography.Title level={5}>{t('approvalFlow.fields.title')}</Typography.Title>
+          <SectionTitle>{t('approvalFlow.fields.title')}</SectionTitle>
           <Typography.Paragraph type="secondary">{t('approvalFlow.fields.hint')}</Typography.Paragraph>
           <SchemaForm
             schema={fieldSchema}
@@ -472,11 +470,14 @@ export function ApprovalDetailView({
         />
       )}
       {canWithdraw && (
-        <Popconfirm title={t('approval.withdrawConfirm')} onConfirm={onWithdraw}>
-          <Button data-action="withdraw" loading={busy}>
-            {t('approval.withdraw')}
-          </Button>
-        </Popconfirm>
+        <ConfirmButton
+          data-action="withdraw"
+          loading={busy}
+          confirm={{ title: t('approval.withdrawConfirm') }}
+          onConfirm={onWithdraw}
+        >
+          {t('approval.withdraw')}
+        </ConfirmButton>
       )}
     </Space>
   )

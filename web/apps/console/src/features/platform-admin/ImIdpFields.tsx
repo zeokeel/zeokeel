@@ -1,4 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Alert, Checkbox, Col, Divider, Form, Input, Radio, Row, Select, Switch, Typography } from 'antd'
 import { type ImKind, imCallbackUrl, imTrustedHost } from './imIdp.ts'
 
@@ -43,7 +44,7 @@ export function ImIdpFields({ kind, id, hasSecret }: { kind: ImKind; id?: string
         </Form.Item>
       ) : (
         <>
-          <Alert type="info" showIcon style={{ marginBottom: 16 }} title={t('imIdp.appRefNew')} />
+          <Alert type="info" showIcon style={{ marginBottom: tokens.space[4] }} title={t('imIdp.appRefNew')} />
           <Form.Item
             name={[P, 'clientId']}
             label={t(`imIdp.clientId.${kind}`)}
@@ -126,7 +127,7 @@ export function ImIdpFields({ kind, id, hasSecret }: { kind: ImKind; id?: string
       <Alert
         type="info"
         showIcon
-        style={{ marginBottom: 16 }}
+        style={{ marginBottom: tokens.space[4] }}
         title={t('imIdp.trustedHostHint', { name, host: imTrustedHost(origin) })}
       />
       <Form.Item
@@ -147,14 +148,14 @@ export function ImIdpFields({ kind, id, hasSecret }: { kind: ImKind; id?: string
       </Form.Item>
 
       <Divider titlePlacement="start">{t('imIdp.accounts')}</Divider>
-      <Form.Item name={[P, 'linkEmail']} valuePropName="checked" style={{ marginBottom: 4 }}>
+      <Form.Item name={[P, 'linkEmail']} valuePropName="checked" style={{ marginBottom: tokens.space[1] }}>
         <Checkbox>{t('imIdp.linkEmail')}</Checkbox>
       </Form.Item>
       <Form.Item
         name={[P, 'emailVerified']}
         valuePropName="checked"
         extra={t('imIdp.emailVerifiedHint')}
-        style={{ marginBottom: 4 }}
+        style={{ marginBottom: tokens.space[1] }}
       >
         <Checkbox>{t('imIdp.emailVerified', { name })}</Checkbox>
       </Form.Item>
@@ -209,7 +210,7 @@ export function ImIdpFields({ kind, id, hasSecret }: { kind: ImKind; id?: string
               </Form.Item>
               <Form.Item name={[P, 'handoverTo']} label={t('oidcSync.handoverTo')}>
                 <Radio.Group
-                  style={{ display: 'grid', gap: 4 }}
+                  style={{ display: 'grid', gap: tokens.space[1] }}
                   options={(['none', 'manager'] as const).map((v) => ({
                     value: v,
                     label: t(`oidcSync.handoverToName.${v}`),

@@ -9,7 +9,8 @@ var (
 	pinyin     = []string{"wang", "li", "zhang", "liu", "chen", "yang", "zhao", "huang", "zhou", "wu", "xu", "sun", "hu", "zhu", "gao", "lin", "he", "guo", "ma", "luo"}
 
 	// cities 与 cityDistricts 一一对应：地址中的区县取所在城市的真实区县。
-	cities        = []string{"北京", "上海", "广州", "深圳", "杭州", "南京", "苏州", "成都", "武汉", "西安", "天津", "重庆", "长沙", "青岛", "宁波", "厦门", "合肥", "郑州"}
+	cities = []string{"北京", "上海", "广州", "深圳", "杭州", "南京", "苏州", "成都", "武汉", "西安", "天津", "重庆", "长沙", "青岛", "宁波", "厦门", "合肥", "郑州"}
+	// bounded: 只读常量表，初始化后不再写入。
 	cityDistricts = map[string][]string{
 		"北京": {"朝阳区", "海淀区", "东城区", "西城区", "丰台区", "通州区"},
 		"上海": {"浦东新区", "徐汇区", "静安区", "闵行区", "长宁区", "杨浦区"},
@@ -66,6 +67,7 @@ type subPool struct {
 // domainOrder 是领域识别的优先顺序（得分相同时取靠前者）。
 var domainOrder = []string{"asset", "inventory", "purchase", "contract", "expense", "crm", "itsm", "project", "recruit", "visitor", "inspection", "oa"}
 
+// bounded: 只读常量表，初始化后不再写入。
 var domains = map[string]*domain{
 	"asset": {
 		en:         []string{"asset", "assets", "stocktake", "depreciation", "assignment"},

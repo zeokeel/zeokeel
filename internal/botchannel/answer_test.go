@@ -49,11 +49,17 @@ type fakeStreamer struct {
 	fakeReplier
 	smu     sync.Mutex
 	streams []*fakeStream
+	// openErr / finishErr 模拟开流失败（飞书没开通卡片权限、钉钉模板不存在）与结束失败。
+	openErr   error
+	finishErr error
 }
 
 func (r *fakeStreamer) OpenStream(context.Context) (imbot.Stream, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
+	if r.openErr != nil {
+		return nil, r.openErr
+	}
 	s := &fakeStream{max: r.max}
 	r.streams = append(r.streams, s)
 	return &fakeStreamHandle{r: r, s: s}, nil
@@ -85,6 +91,9 @@ func (h *fakeStreamHandle) Finish(_ context.Context, full string) error {
 	}
 	if len(full) > h.s.max {
 		return errors.New("超过上限")
+	}
+	if h.r.finishErr != nil {
+		return h.r.finishErr
 	}
 	h.s.final, h.s.finished = full, true
 	return nil
@@ -357,6 +366,45 @@ func TestSession_StreamingInterrupted(t *testing.T) {
 	ss = r.snapshot()
 	require.Len(t, ss, 1)
 	assert.Equal(t, failText, ss[0].final, "什么都没说出来就失败时结束为固定提示")
+}
+
+func TestSession_StreamingOpenFailsFallsBackToOnce(t *testing.T) {
+	ans := &answererFunc{fn: func(_ context.Context, _ BotQuestion, sink BotReplySink) error {
+		sink.Delta("年假")
+		sink.Done("年假每年 5 天", []Citation{{KBName: "人事", Title: "年假"}})
+		return nil
+	}}
+	s := newTestSession(t, KindFeishu, ans, Options{StreamInterval: time.Nanosecond})
+	r := &fakeStreamer{fakeReplier: fakeReplier{max: 20000}, openErr: errors.New("飞书拒绝创建流式卡片（99991672 Access denied）")}
+	s.onMessage(imbot.Message{ID: "m1", ChatID: "u", Text: "q", Kind: "text"}, r)
+	s.wg.Wait()
+	assert.Empty(t, r.snapshot())
+	msgs := r.messages()
+	require.Len(t, msgs, 1, "开流失败时降级为一次性消息")
+	assert.True(t, strings.HasPrefix(msgs[0], "年假每年 5 天"))
+	assert.Contains(t, msgs[0], "参考")
+
+	// 回答失败且开流失败：一次性回复失败提示。
+	fail := &answererFunc{fn: func(context.Context, BotQuestion, BotReplySink) error { return errors.New("x") }}
+	s = newTestSession(t, KindFeishu, fail, Options{StreamInterval: time.Nanosecond})
+	r = &fakeStreamer{fakeReplier: fakeReplier{max: 20000}, openErr: imbot.ErrStreamUnavailable}
+	s.onMessage(imbot.Message{ID: "m2", ChatID: "u", Text: "q", Kind: "text"}, r)
+	s.wg.Wait()
+	assert.Equal(t, []string{failText}, r.messages())
+}
+
+func TestSession_StreamingFinishFailsFallsBackToOnce(t *testing.T) {
+	ans := &answererFunc{fn: func(_ context.Context, _ BotQuestion, sink BotReplySink) error {
+		sink.Delta("年假")
+		sink.Done("年假每年 5 天", nil)
+		return nil
+	}}
+	s := newTestSession(t, KindDingTalk, ans, Options{StreamInterval: time.Nanosecond})
+	r := &fakeStreamer{fakeReplier: fakeReplier{max: 6000}, finishErr: errors.New("钉钉拒绝结束 AI 卡片（HTTP 500）")}
+	s.onMessage(imbot.Message{ID: "m1", ChatID: "u", Text: "q", Kind: "text"}, r)
+	s.wg.Wait()
+	require.Len(t, r.snapshot(), 1)
+	assert.Equal(t, []string{"年假每年 5 天"}, r.messages(), "结束卡片失败时把完整回答另发一条消息")
 }
 
 func TestFormatCitations(t *testing.T) {

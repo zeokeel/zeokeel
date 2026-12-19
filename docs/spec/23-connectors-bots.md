@@ -1,6 +1,6 @@
 # 23 连接器与企业机器人（第七轮）
 
-> **状态：设计已于 2026-12-16 由用户批准（"都按照你推荐的来"），第七轮分期实现中。** 第 10 节待定事项全部按"建议"定案。各工作包实现时在本章对应小节补充细节，并在第 19 章登记 ADR-377～412。
+> **状态：设计已于 2026-12-16 由用户批准（"都按照你推荐的来"），第七轮 §8 的 6 期均已实现；飞书流式卡片与钉钉 AI 卡片已于 2026-12-19 实现（§6.3.1，ADR-477）。** 第 10 节待定事项全部按"建议"定案。各工作包实现时在本章对应小节补充细节，并在第 19 章登记 ADR-377～412。
 > 调研来源（每条附链接）：`r7-research-connectors.md`、`r7-research-capabilities.md`。标 **未核实** 的条目，开发到对应分期时先实测或对照原文核实。
 
 ---
@@ -891,8 +891,8 @@ type BotCitation struct { KBID uuid.UUID; KBName, Path, Title, Link string } // 
 | 渠道 | 实现要点 |
 |---|---|
 | 企业微信智能机器人 | 自己实现 WebSocket 协议；原生流式；先做（最简单） |
-| 飞书长连接 | 自己实现；第一版用普通消息一次性回复，流式卡片后补 |
-| 钉钉 Stream | 自己实现；第一版用 Markdown 消息一次性回复，AI 卡片后补 |
+| 飞书长连接 | 自己实现；回复用流式卡片（CardKit，已实现，ADR-477）；创建卡片失败时降级为普通卡片消息一次性回复 |
+| 钉钉 Stream | 自己实现；配置了 AI 卡片模板时用 AI 卡片流式回复（已实现，ADR-477）；没配置或投放失败时用 Markdown 一次性回复 |
 | 网页嵌入 | 平台自己的页面 + SSE；提供嵌入链接和 `<iframe>` 代码；每个机器人一个访问密钥 |
 | 微信服务号 | 公网回调；5 秒内先回"正在查询"，再用客服消息发答案；Markdown 转纯文本 |
 
@@ -941,8 +941,11 @@ type CredentialSource interface { Credentials(ctx, Channel) (Credentials, error)
 - 分条：按渠道上限（字节）切分，优先在空行、换行处断开，不切断 UTF-8 字符；代码块被切开时在前一条末尾补 ```、后一条开头补回。上限：企业微信 20480 字节（官方）；飞书卡片 30 KB，按 20000 字节分（留出 JSON 转义余量）；钉钉 **未核实**，按 6000 字节保守分条。
 - 引用：回答后附"参考："编号列表，有链接时写成 Markdown 链接。
 - 企业微信流式：收到问题立即开流显示"正在查找资料…"，之后最多每秒刷新一次全量内容，结束时 `finish=true`；内容超过 20480 字节时结束当前流、同一 `req_id` 下开新流续写（**未核实**：同一回调下多个 stream 是否都显示，联调时确认）。出错或超时时结束流并附"（回答中断，请重新提问）"。
-- 飞书一次性回复：`POST /open-apis/im/v1/messages/{message_id}/reply`，`msg_type=interactive`，卡片 JSON 2.0 的一个 `markdown` 组件。
-- 钉钉一次性回复：`POST sessionWebhook`，`msgtype=markdown`，标题取回答首行（最多 20 字）。`sessionWebhook` 过期（`sessionWebhookExpiredTime`）时放弃并记错误。
+- **飞书流式卡片（ADR-477，已实现）**：`POST /open-apis/cardkit/v1/cards` 创建卡片实体（`type=card_json`，卡片 JSON 2.0，`config.streaming_mode=true`，一个 `element_id="answer"` 的 `markdown` 组件，初始 "正在查找资料…"）→ 用 `msg_type=interactive`、`content={"type":"card","data":{"card_id"}}` 回复原消息 → 最多每秒 `PUT /open-apis/cardkit/v1/cards/{card_id}/elements/answer/content` 更新全量文本（`{uuid, content, sequence}`，sequence 严格递增，内容没变不发）→ 结束时写最终文本并 `PATCH …/settings` 关闭 `streaming_mode`（摘要为回答首行）。超过 20000 字节时结束当前卡片、开新卡片续写。创建卡片失败（多为未开通 `cardkit:card:write`，错误码 99991672）时本条改为一次性回复，该连接 10 分钟内不再尝试。
+- **钉钉 AI 卡片（ADR-477，已实现）**：渠道配置 `aiCardTemplateId`（可选）非空时启用。`POST /v1.0/card/instances/createAndDeliver`（请求头 `x-acs-dingtalk-access-token`，`callbackType=STREAM`，模板变量 `content`；单聊投放到 `dtv1.card//IM_ROBOT.<senderStaffId>`，群聊 `dtv1.card//IM_GROUP.<conversationId>`；robotCode 依次取消息、配置 `robotCode`、Client ID）→ `PUT /v1.0/card/streaming` 全量更新（`{outTrackId, guid, key:"content", content, isFull:true, isFinalize}`），结束时 `isFinalize=true`。单聊没有 senderStaffId 或投放失败时降级为 sessionWebhook 的 Markdown。不更新 `flowStatus`（各模板变量不同）。
+- **降级通则（ADR-477）**：开流失败时一次性分条发完整回答；结束流失败时把还没定格的内容另发一条一次性消息（可能与卡片上已显示的部分重复）。
+- 飞书一次性回复（降级时）：`POST /open-apis/im/v1/messages/{message_id}/reply`，`msg_type=interactive`，卡片 JSON 2.0 的一个 `markdown` 组件。
+- 钉钉一次性回复（未配置 AI 卡片或降级时）：`POST sessionWebhook`，`msgtype=markdown`，标题取回答首行（最多 20 字）。`sessionWebhook` 过期（`sessionWebhookExpiredTime`）时放弃并记错误。
 - 回答失败时回复"抱歉，暂时没能回答，请稍后再试"。
 
 **协议核实**（对照官方 SDK 源码，2026-12-16；mock 服务器按此实现）：
@@ -958,6 +961,8 @@ type CredentialSource interface { Credentials(ctx, Channel) (Credentials, error)
 | 回复 | `{"cmd":"aibot_respond_msg","headers":{"req_id":回调的 req_id},"body":{"msgtype":"stream","stream":{"id","finish","content"}}}`，同一 id 全量覆盖 | REST：`POST /open-apis/im/v1/messages/{message_id}/reply`（`tenant_access_token`） | REST：`POST sessionWebhook` `{"msgtype":"markdown","markdown":{"title","text"}}`（HTTP 200 即成功） |
 | 被踢 / 断开 | `cmd=aibot_event_callback` 且 `body.event.eventtype=disconnected_event`：别处建立了新连接，本连接即将关闭 | — | `SYSTEM` / `disconnect`：应答后关闭并重连 |
 
+流式回复（ADR-477）：飞书 CardKit 与钉钉 AI 卡片的接口路径、字段与权限名称按官方文档实现，**未核实**（没有对照官方 SDK 源码或联调），mock 服务器（`imbottest`）按上文实现；钉钉 `IM_ROBOT` 的 openSpaceId 用 staffId 也待联调确认。
+
 仍**未核实**（需要真实测试应用）：钉钉 sessionWebhook 回复的长度上限与 Markdown 范围；企业微信同一回调多个 stream 的显示效果、群消息正文是否带"@机器人名"前缀（实现按带前缀处理，去掉开头的 @ 提及）；飞书卡片 30 KB 是否按转义后的请求体计算。
 
 **管理端**：机器人向导的"渠道"一步与详情页"配置"页签引用独立组件 `BotChannelConnection`（props：`botId`、`channelId`、`kind`；状态标签 已连接 / 连接中 / 出错 / 等待后台服务 / 未启用 + 出错原因 + "测试连接"；连接中 3 秒、出错 15 秒、已连接 30 秒刷新；读不到状态时显示原因而不是"未启用"）和 `BotChannelGuide`（props：`kind`、可选 `steps` 替换默认步骤；在对方后台要做的事、需要的权限点），位于 `web/apps/console/src/features/bot-channel/`（`index.ts` 导出）。
@@ -965,8 +970,8 @@ type CredentialSource interface { Credentials(ctx, Channel) (Credentials, error)
 | 渠道 | 在对方后台要做的事 | 需要的权限点 / 凭据 |
 |---|---|---|
 | 企业微信 | 管理后台 → 应用管理 → 智能机器人 → 创建机器人；"API 模式"选"长连接"；复制 BotID 与 Secret 填到"企业应用"；把机器人加到群或让员工单聊 | BotID、Secret；无其他权限点。想拿到明文 userid 需由超级管理员创建 |
-| 飞书 | 开发者后台 → 企业自建应用 → 添加"机器人"能力；事件与回调 → 订阅方式选"使用长连接接收事件"，添加 `im.message.receive_v1`；开通权限后**发布版本**；把机器人拉进群 | `im:message.p2p_msg:readonly`、`im:message.group_at_msg:readonly`、`im:message:send_as_bot`；App ID、App Secret |
-| 钉钉 | 开发者后台 → 企业内部应用 → 添加"机器人"能力；消息接收模式选"Stream 模式"；发布；把机器人加到群 | Client ID（AppKey）、Client Secret（AppSecret）；用 sessionWebhook 回复不需要额外权限点（未核实） |
+| 飞书 | 开发者后台 → 企业自建应用 → 添加"机器人"能力；事件与回调 → 订阅方式选"使用长连接接收事件"，添加 `im.message.receive_v1`；开通权限后**发布版本**；把机器人拉进群 | `im:message.p2p_msg:readonly`、`im:message.group_at_msg:readonly`、`im:message:send_as_bot`；流式卡片另需 `cardkit:card:write`（可选，没开通时一次性回复，ADR-477）；App ID、App Secret |
+| 钉钉 | 开发者后台 → 企业内部应用 → 添加"机器人"能力；消息接收模式选"Stream 模式"；发布；把机器人加到群 | Client ID（AppKey）、Client Secret（AppSecret）；用 sessionWebhook 回复不需要额外权限点（未核实）；要逐字显示时在卡片平台建 AI 卡片模板（变量 `content`），把模板 ID 填到渠道配置 "AI 卡片模板 ID"（`aiCardTemplateId`），并开通卡片相关权限（权限名未核实，ADR-477） |
 
 #### 6.3.2 网页嵌入与微信服务号的实现（r7embed，ADR-409～412，迁移 0057）
 

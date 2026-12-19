@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
 )
 
 // 员工消息里提到的工作区文件概况（第 21.8.7 节，ADR-314）：随消息上传的附件（ADR-431）与消息中出现的 uploads/… 等路径，
@@ -12,8 +11,12 @@ import (
 
 const agentMentionMaxFiles = 5
 
-// agentFileSummaryCache 缓存文件概况（键含修改时间与大小，文件变了自然失效）。
-var agentFileSummaryCache sync.Map // string -> string
+// agentFileSummaryCacheMax 是文件概况缓存的项数上限。
+const agentFileSummaryCacheMax = 1024
+
+// agentFileSummaryCache 缓存文件概况（键含修改时间与大小，文件变了自然失效）；只缓存读取成功的结果。
+// bounded: LRU，最多 agentFileSummaryCacheMax 项。
+var agentFileSummaryCache = newLRUCache[string, string](agentFileSummaryCacheMax)
 
 func (s *Service) agentMentionedFilesPrompt(ctx context.Context, task *Task) string {
 	if task == nil {
@@ -72,8 +75,8 @@ func (s *Service) agentMentionedFilesPrompt(ctx context.Context, task *Task) str
 // agentFileSummary 返回 "YAML，53.1 KB，1480 行" 形式的概况。
 func (s *Service) agentFileSummary(ctx context.Context, dir string, f workspaceFile) string {
 	key := fmt.Sprintf("%s\x00%s\x00%d\x00%d", dir, f.Path, f.ModifiedAt.UnixNano(), f.Bytes)
-	if v, ok := agentFileSummaryCache.Load(key); ok {
-		return v.(string)
+	if v, ok := agentFileSummaryCache.Get(key); ok {
+		return v
 	}
 	parts := []string{agentFileTypeName(f.Name), agentFormatSize(f.Bytes)}
 	out, err := agentReadFile(ctx, dir, agentReadFileIn{Path: f.Path, Limit: 1, MaxChars: agentReadMinMaxChars})
@@ -107,6 +110,8 @@ func (s *Service) agentFileSummary(ctx context.Context, dir string, f workspaceF
 		}
 	}
 	v := strings.Join(parts, "，")
-	agentFileSummaryCache.Store(key, v)
+	if err == nil {
+		agentFileSummaryCache.Put(key, v) // 读取失败（文件正在写入、暂时不可读等）不缓存，下次重新读取
+	}
 	return v
 }

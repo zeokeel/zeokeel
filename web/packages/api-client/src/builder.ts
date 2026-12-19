@@ -177,6 +177,18 @@ export interface TestEnvInfo {
   /** 对象名 → 估计行数。 */
   records: Record<string, number>
   interceptedEffects: number
+  /** 本实例最近一次注册测试版能力的问题简述（整体失败或有能力被丢弃，ADR-468）。 */
+  loadError?: string
+  /** 因定义无效被丢弃、未注册的测试版能力及原因。 */
+  capabilityErrors?: CapabilityLoadIssue[]
+}
+
+/** 一个因定义无效被丢弃、未注册的能力（testenv.get 的 capabilityErrors、dsl.load_status 的 dropped，ADR-468）。 */
+export interface CapabilityLoadIssue {
+  capability: string
+  /** 能力标题；界面显示它而不是能力 ID（第 12.10.6 节）。 */
+  title?: string
+  reason: string
 }
 
 /** <app>.testenv.sync / reset / clear / seed 的输出。 */

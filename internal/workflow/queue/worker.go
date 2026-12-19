@@ -261,8 +261,10 @@ func (w *Worker) process(ctx context.Context, j *Job) {
 		return // 租约已丢失或任务已取消：丢弃结果
 	case ctx.Err() != nil && err != nil:
 		// worker 退出：归还任务
-		if _, e := w.db.Release(bg, j.ID, inst); e != nil {
+		if ok, final, e := w.db.Release(bg, j.ID, inst); e != nil {
 			w.cfg.Logger.Error("归还任务失败", "job", j.ID, "err", e)
+		} else if ok && final {
+			w.finalFailure(bg, h, j, fmt.Errorf("多次在实例退出时仍未完成: %w", err))
 		}
 		return
 	}

@@ -38,6 +38,7 @@ const (
 const imErrFailed = "im_failed"
 
 // imUAHint 是各家 IM 客户端 User-Agent 中的标识（前端据此判断是否在客户端内打开）。
+// bounded: 只读常量表，初始化后不再写入。
 var imUAHint = map[string]string{
 	platform.IdPKindWeCom:    "wxwork",
 	platform.IdPKindDingTalk: "dingtalk",

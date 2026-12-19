@@ -3,9 +3,9 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import type { NotificationListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { PageHeader, QueryState } from '@zeokeel/ui'
+import { LinkButton, PageHeader, QueryState, tokens } from '@zeokeel/ui'
 import { Badge, Button, Card, Space, Switch, Tabs } from 'antd'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { useApps } from '../../shared/apps.ts'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { NOTIFICATION_KEY, useNotificationCount } from './keys.ts'
@@ -81,9 +81,9 @@ export function NotificationPage() {
             <Button onClick={markAll} disabled={unread === 0} loading={busy} data-action="mark-all-read">
               {t('notifyCenter.markAllRead')}
             </Button>
-            <Link to="/me/notification-settings">
-              <SettingOutlined aria-hidden="true" /> {t('notifyCenter.settings')}
-            </Link>
+            <LinkButton to="/me/notification-settings" icon={<SettingOutlined aria-hidden="true" />}>
+              {t('notifyCenter.settings')}
+            </LinkButton>
           </Space>
         }
       />
@@ -98,7 +98,7 @@ export function NotificationPage() {
               label: (
                 <span data-kind={k}>
                   {k === 'all' ? t('notifyCenter.all') : t(`notification.kind.${k}`)}
-                  {n > 0 && <Badge count={n} size="small" style={{ marginInlineStart: 6 }} />}
+                  {n > 0 && <Badge count={n} size="small" style={{ marginInlineStart: tokens.space[2] }} />}
                 </span>
               ),
             }
@@ -109,7 +109,7 @@ export function NotificationPage() {
           <NotificationList items={items} unreadOnly={unreadOnly} onMarkRead={markOne} appName={appName} />
         </QueryState>
         {q.hasNextPage && (
-          <div style={{ textAlign: 'center', marginTop: 16 }}>
+          <div style={{ textAlign: 'center', marginTop: tokens.space[4] }}>
             <Button onClick={() => void q.fetchNextPage()} loading={q.isFetchingNextPage}>
               {t('common.loadMore')}
             </Button>

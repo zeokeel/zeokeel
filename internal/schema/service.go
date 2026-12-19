@@ -86,6 +86,9 @@ type Deps struct {
 	StartTestEnv func(ctx context.Context, key string, createdBy uuid.UUID) error
 	// TestEnvSyncDelay 是草稿保存后测试环境同步的去抖延迟（第 6.20.2 节）；0 时为 2 秒。
 	TestEnvSyncDelay time.Duration
+	// LoadStatus 提供应用各环境最近一次能力注册的结果（<app>.dsl.load_status、testenv.get，ADR-468）：
+	// 由 cmd/zeokeel 以注册表的加载记录注入；nil 时 load_status 返回空结果。
+	LoadStatus LoadStatusSource
 }
 
 // Service 实现 DSL 生命周期（第 5.16 节）、迁移（第 6 章）、应用创建（第 6.19.1 节）与快照加载（第 3.8 节）。

@@ -48,6 +48,9 @@ type Block struct {
 	IsError      bool            `json:"isError,omitempty"`
 	Provider     string          `json:"provider,omitempty"` // opaque
 	Raw          json.RawMessage `json:"raw,omitempty"`      // opaque
+	// Citations 是文本块的引用（Anthropic 响应格式原样，例如模型自带搜索的 web_search_result_location，ADR-481）；
+	// 回传给 Anthropic 时随文本块发送，其他协议忽略。
+	Citations json.RawMessage `json:"citations,omitempty"`
 	// Note 标记平台追加给模型的说明（例如输出截断后的续写要求，第 14.3.2 节）：不是用户输入，
 	// 不作为界面上的用户消息，也不作为历史的起点。
 	Note bool `json:"note,omitempty"`
@@ -77,6 +80,13 @@ type Request struct {
 	Messages  []Message
 	Tools     []ToolDef
 	MaxTokens int
+	// WebSearch 非空时请求带模型自带的联网搜索（服务端工具，ADR-477）；只有 Anthropic 协议支持，其他协议忽略。
+	WebSearch *WebSearchTool
+}
+
+// WebSearchTool 是模型自带联网搜索的参数：MaxUses 为单次请求内最多搜索次数（≤ 0 时不限制）。
+type WebSearchTool struct {
+	MaxUses int
 }
 
 // StopReason 是模型停止的原因。
@@ -88,6 +98,8 @@ const (
 	StopToolUse   StopReason = "tool_use"
 	StopMaxTokens StopReason = "max_tokens"
 	StopRefusal   StopReason = "refusal"
+	// StopPauseTurn：服务端工具（模型自带搜索）循环达到上限暂停，把本次回复原样追加为 assistant 消息再请求即可继续（ADR-477）。
+	StopPauseTurn StopReason = "pause_turn"
 )
 
 // Usage 是 token 用量。
@@ -98,6 +110,8 @@ type Usage struct {
 	// CacheReadTokens 是命中提示缓存的输入 token；CacheWriteTokens 是写入提示缓存的输入 token（ADR-281）。
 	CacheReadTokens  int64 `json:"cacheReadTokens,omitempty"`
 	CacheWriteTokens int64 `json:"cacheWriteTokens,omitempty"`
+	// WebSearchRequests 是本次调用中模型自带联网搜索的次数（usage.server_tool_use.web_search_requests，ADR-477），不计入 token。
+	WebSearchRequests int64 `json:"webSearchRequests,omitempty"`
 }
 
 // Total 返回本次调用处理的全部 token（输入 + 输出 + 缓存读写）。
@@ -171,6 +185,9 @@ func postStream(ctx context.Context, d Doer, url string, body any, header http.H
 		defer resp.Body.Close()
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
 		if e := maxTokensRejected(resp.StatusCode, raw, body); e != nil {
+			return nil, e
+		}
+		if e := contextOverflowRejected(resp.StatusCode, raw); e != nil {
 			return nil, e
 		}
 		return nil, httpError(resp.StatusCode, raw)

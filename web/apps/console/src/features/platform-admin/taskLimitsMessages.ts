@@ -13,9 +13,6 @@ export const taskLimitsZhCN = {
     loopRepeatHint: '助理用完全相同的方式反复做同一件事时暂停。默认 20 次。',
     errorRepeat: '同一个问题连续出现多少次后暂停',
     errorRepeatHint: '例如一直没有权限、一直找不到文件。默认 5 次。',
-    contextWindow: '模型能记住的对话长度（token）',
-    contextWindowHint:
-      '按所用模型填写（常见 64000 或 128000）。对话接近这个长度时，助理会自动省略较早的查询结果并整理摘要，长任务不会因此中断。',
     save: '保存',
     saved: '已保存',
     invalid: '请填写范围内的数值',
@@ -36,9 +33,6 @@ export const taskLimitsEnUS = {
     loopRepeatHint: 'Pauses when the assistant repeats exactly the same action. Default 20.',
     errorRepeat: 'Consecutive occurrences of the same problem before pausing',
     errorRepeatHint: 'For example no permission, or a file that cannot be found. Default 5.',
-    contextWindow: 'Conversation length the model can remember (tokens)',
-    contextWindowHint:
-      'Set it for your model (commonly 64000 or 128000). Near this length the assistant omits older results and writes a summary, so long tasks are not interrupted.',
     save: 'Save',
     saved: 'Saved',
     invalid: 'Enter a value within range',

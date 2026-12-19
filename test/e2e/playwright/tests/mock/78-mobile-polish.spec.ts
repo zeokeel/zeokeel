@@ -170,7 +170,11 @@ test('移动端暗色：偏好 theme=dark 时整站切换暗色；在 "我的 �
   await page.locator('.adm-action-sheet-button-item').filter({ hasText: '深色' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-zk-scheme', 'dark')
   expect(backend.callsOf('platform.ui.preferences.set').at(-1)?.args).toEqual({ key: 'theme', value: 'dark' })
-  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  // 液态玻璃开启时 body 透明、页面底色在 <html> 上（第 12.10.7 节，ADR-478）：取实际铺底的那一层
+  const bg = await page.evaluate(() => {
+    const body = getComputedStyle(document.body).backgroundColor
+    return body === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : body
+  })
   expect(bg).toBe('rgb(15, 17, 21)')
   await shot(page, 'm-me-dark')
 

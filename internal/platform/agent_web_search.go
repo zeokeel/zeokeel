@@ -30,9 +30,18 @@ const (
 )
 
 // webSearchProviders 是支持的服务（顺序即界面顺序）。
-var webSearchProviders = []string{"searxng", "bing", "brave", "tavily", "bocha", "custom"}
+var webSearchProviders = []string{"searxng", "bing", "brave", "tavily", "bocha", "custom", webSearchProviderModel}
+
+// webSearchProviderModel 是 "模型自带搜索"（ADR-477）：由模型服务商在模型调用内执行（Anthropic 服务端工具 web_search），
+// 不需要地址与 API Key，不下发客户端 web_search 工具；当前模型不支持（OpenAI 兼容协议）时本回合没有联网搜索。
+const (
+	webSearchProviderModel  = "model"
+	webSearchDefaultMaxUses = 5
+	webSearchMaxMaxUses     = 20
+)
 
 // webSearchDefaultEndpoints 是各服务的官方地址（SearXNG 与自定义接口必须填写）。
+// bounded: 只读常量表，初始化后不再写入。
 var webSearchDefaultEndpoints = map[string]string{
 	"bing":   "https://api.bing.microsoft.com/v7.0/search",
 	"brave":  "https://api.search.brave.com/res/v1/web/search",
@@ -41,6 +50,7 @@ var webSearchDefaultEndpoints = map[string]string{
 }
 
 // webSearchNeedsKey：这些服务必须有 API Key 才可用。
+// bounded: 只读常量表，初始化后不再写入。
 var webSearchNeedsKey = map[string]bool{"bing": true, "brave": true, "tavily": true, "bocha": true}
 
 // WebSearchConfig 是设置 agent.web_search 的值（不含密钥）。
@@ -53,6 +63,15 @@ type WebSearchConfig struct {
 	Region     string           `json:"region,omitempty"`
 	TimeoutSec int              `json:"timeoutSec,omitempty"`
 	Custom     *WebSearchCustom `json:"custom,omitempty"`
+	// MaxUses 是模型自带搜索单次模型调用内最多搜索次数（仅 provider = model，默认 5，1–20，ADR-477）。
+	MaxUses int `json:"maxUses,omitempty"`
+}
+
+func (c WebSearchConfig) maxUses() int {
+	if c.MaxUses <= 0 {
+		return webSearchDefaultMaxUses
+	}
+	return min(c.MaxUses, webSearchMaxMaxUses)
 }
 
 // WebSearchCustom 是自定义 HTTP 接口：URL / 请求头 / 请求体模板 + 结果字段的点分路径映射。
@@ -132,6 +151,9 @@ func (c WebSearchConfig) validate() error {
 	}
 	if c.TimeoutSec < 0 || c.TimeoutSec > webSearchMaxTimeout {
 		return validation("search.timeoutSec", reasonInvalid, "超时应在 1–60 秒之间")
+	}
+	if c.MaxUses < 0 || c.MaxUses > webSearchMaxMaxUses {
+		return validation("search.maxUses", reasonInvalid, "每次回复最多搜索次数应在 1–20 之间")
 	}
 	if len(c.Language) > 20 || len(c.Region) > 20 {
 		return validation("search.language", reasonInvalid, "语言 / 地区代码过长")

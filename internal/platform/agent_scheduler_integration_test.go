@@ -16,8 +16,11 @@ import (
 // clearAgentTasks 清空共享测试部署中的任务（storetest 共用部署；调度器全局扫描，测试需隔离）。
 func clearAgentTasks(t *testing.T, e *testEnv) {
 	t.Helper()
+	// 黑板 created_by_task_id 不级联（子任务结论写在主任务黑板上），先删黑板。
+	e.exec(t, `DELETE FROM platform.agent_blackboard`)
 	e.exec(t, `DELETE FROM platform.agent_task`)
 	t.Cleanup(func() {
+		e.exec(t, `DELETE FROM platform.agent_blackboard`)
 		e.exec(t, `DELETE FROM platform.agent_task`)
 	})
 }

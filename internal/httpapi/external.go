@@ -109,8 +109,7 @@ func NewExternal(o ExternalOptions) (*External, error) {
 		return o.Backend.PublicUpload(ctx, r.PathValue("app"), r.PathValue("form"), in, ip)
 	}, true))
 	h.mux.HandleFunc("GET /api/public/status/{token}", func(w http.ResponseWriter, r *http.Request) {
-		reqID := requestID(r)
-		w.Header().Set("X-Request-Id", reqID)
+		r, reqID := withRequestID(w, r)
 		if !extToken.MatchString(r.PathValue("token")) {
 			h.writeError(w, contract.Errorf(contract.CodeNotFound, "链接无效或已过期"), reqID)
 			return
@@ -129,8 +128,8 @@ func NewExternal(o ExternalOptions) (*External, error) {
 func (h *External) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if _, pattern := h.mux.Handler(r); pattern == "" {
 		// ServeMux 自身的 404 改为统一错误结构；405（同一路径存在其他方法）原样返回。
-		w.Header().Set("X-Request-Id", requestID(r))
-		h.mux.ServeHTTP(&statusProbe{ResponseWriter: w}, r)
+		r, reqID := withRequestID(w, r)
+		h.mux.ServeHTTP(&statusProbe{ResponseWriter: w, reqID: reqID}, r)
 		return
 	}
 	h.mux.ServeHTTP(w, r)
@@ -140,12 +139,13 @@ func (h *External) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type statusProbe struct {
 	http.ResponseWriter
 	status int
+	reqID  string
 }
 
 func (p *statusProbe) WriteHeader(code int) {
 	p.status = code
 	if code == http.StatusNotFound {
-		b, _ := json.Marshal(contract.Errorf(contract.CodeNotFound, "未找到"))
+		b, _ := json.Marshal(withTrace(contract.Errorf(contract.CodeNotFound, "未找到"), p.reqID))
 		p.ResponseWriter.Header().Set("Content-Type", "application/json; charset=utf-8")
 		p.ResponseWriter.Header().Set("Cache-Control", "no-store")
 		p.ResponseWriter.WriteHeader(code)
@@ -165,8 +165,7 @@ func (p *statusProbe) Write(b []byte) (int, error) {
 
 func (h *External) inbound(env contract.Env) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		reqID := requestID(r)
-		w.Header().Set("X-Request-Id", reqID)
+		r, reqID := withRequestID(w, r)
 		app, name := r.PathValue("app"), r.PathValue("name")
 		if !extName.MatchString(app) || !extName.MatchString(name) {
 			h.writeError(w, contract.Errorf(contract.CodeNotFound, "入站接口不存在"), reqID)
@@ -212,8 +211,7 @@ type publicFn func(ctx context.Context, r *http.Request, in json.RawMessage, ip 
 
 func (h *External) public(fn publicFn, withBody bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		reqID := requestID(r)
-		w.Header().Set("X-Request-Id", reqID)
+		r, reqID := withRequestID(w, r)
 		if !extName.MatchString(r.PathValue("app")) || !extName.MatchString(r.PathValue("form")) {
 			h.writeError(w, contract.Errorf(contract.CodeNotFound, "表单不存在"), reqID)
 			return
@@ -290,12 +288,7 @@ func (h *External) writeError(w http.ResponseWriter, ce *contract.Error, reqID s
 	if ce.Code == contract.CodeRateLimited && ce.RetryAfterMs > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt((ce.RetryAfterMs+999)/1000, 10))
 	}
-	if ce.Code == contract.CodeInternal && ce.TraceID == "" {
-		cp := *ce
-		cp.TraceID = reqID
-		ce = &cp
-	}
-	writeExtJSON(w, ce.Code.HTTPStatus(), ce)
+	writeExtJSON(w, ce.Code.HTTPStatus(), withTrace(ce, reqID)) // 所有错误都带 traceId（ADR-467）
 }
 
 func writeExtJSON(w http.ResponseWriter, status int, v any) {

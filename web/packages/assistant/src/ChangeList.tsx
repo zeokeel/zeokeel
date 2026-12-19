@@ -18,6 +18,7 @@ import {
   StatusTag,
   toggleChange,
   tokens,
+  useColorScheme,
 } from '@zeokeel/ui'
 import { Button, Checkbox, Modal, Skeleton } from 'antd'
 import { lazy, type ReactNode, Suspense, useState } from 'react'
@@ -66,6 +67,7 @@ export function ChangeList<T extends ChangeItem>({
   const { t } = useTranslation()
   const [notice, setNotice] = useState<string>()
   const [diff, setDiff] = useState<T>()
+  const scheme = useColorScheme()
   const selectable = selected !== undefined
   const byId = new Map(items.map((i) => [i.id, i]))
   const label = (i: ChangeItem) => i.title || i.name
@@ -176,30 +178,34 @@ export function ChangeList<T extends ChangeItem>({
                   />
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space[2], minWidth: 0 }}>
-                    <span
-                      className="zk-change-title"
-                      style={{
-                        fontWeight: f.weight.medium,
-                        color: cssVar('color.text'),
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        textDecoration: i.change === 'removed' ? 'line-through' : undefined,
-                      }}
-                    >
-                      {label(i)}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: f.size.xs,
-                        color: cssVar('color.textTertiary'),
-                        fontFamily: f.familyMono,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {i.kind}/{i.name}
-                    </span>
+                  <div
+                    className="zk-change-title"
+                    title={label(i)}
+                    style={{
+                      fontWeight: f.weight.medium,
+                      color: cssVar('color.text'),
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      textDecoration: i.change === 'removed' ? 'line-through' : undefined,
+                    }}
+                  >
+                    {label(i)}
+                  </div>
+                  {/* 资源标识单独一行：窄列（草稿变更）中与标题同行时会挤掉标题、溢出压在标签上 */}
+                  <div
+                    data-zk="change-ref"
+                    title={`${i.kind}/${i.name}`}
+                    style={{
+                      fontSize: f.size.xs,
+                      color: cssVar('color.textTertiary'),
+                      fontFamily: f.familyMono,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {i.kind}/{i.name}
                   </div>
                   {reqs.length > 0 && (
                     <div style={{ fontSize: f.size.xs, color: cssVar('color.textTertiary') }}>
@@ -244,7 +250,7 @@ export function ChangeList<T extends ChangeItem>({
               <span>{t('zk.change.after')}</span>
             </div>
             <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} />}>
-              <DslDiffEditor before={diff.before ?? ''} after={diff.after ?? ''} height="60vh" />
+              <DslDiffEditor before={diff.before ?? ''} after={diff.after ?? ''} height="60vh" theme={scheme} />
             </Suspense>
           </>
         )}

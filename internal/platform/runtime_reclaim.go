@@ -181,6 +181,7 @@ func runtimeExecInflight(id uuid.UUID) bool {
 }
 
 // runtimeMCPCalls：运行时 → 进程里在途的调用数（受 runtimeExecMu 保护；同一运行时里所有命令型连接合计）。
+// bounded: 按进行中的 MCP 调用计数，计数归零时删除。
 var runtimeMCPCalls = map[uuid.UUID]int{}
 
 // beginRuntimeMCPCall 登记一个在途调用（期间不空闲回收）；返回的函数结束登记（只能调用一次）。
@@ -315,7 +316,8 @@ func (s *Service) markConversationRuntimesTx(ctx context.Context, tx pgx.Tx, con
 //
 
 var (
-	runtimeReclaimMu      sync.Mutex
+	runtimeReclaimMu sync.Mutex
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 	runtimeReclaimSignals = map[*Service]chan struct{}{}
 )
 

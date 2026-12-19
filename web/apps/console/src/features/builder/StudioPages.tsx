@@ -6,8 +6,19 @@ import type { MigrationListOutput } from '@zeokeel/api-client'
 import { AssistantPanel } from '@zeokeel/assistant'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, ErrorState, hairline, PageHeader, px, Section, StatusTag, TimeText, tokens } from '@zeokeel/ui'
-import { Button, Descriptions, Skeleton, Space, Typography } from 'antd'
+import {
+  cssVar,
+  ErrorState,
+  hairline,
+  LinkButton,
+  PageHeader,
+  px,
+  Section,
+  StatusTag,
+  TimeText,
+  tokens,
+} from '@zeokeel/ui'
+import { Descriptions, Skeleton, Space, Typography } from 'antd'
 import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useStore } from 'zustand'
@@ -24,6 +35,7 @@ import { InviteMembers, useEnvMembers } from './Members.tsx'
 import { PublishPanel } from './PublishPanel.tsx'
 import { TestEnvPanel, testEnvSummaryKey } from './TestEnvPanel.tsx'
 import { UpgradeImportButton } from './UpgradeImport.tsx'
+import './build.css'
 
 const enc = encodeURIComponent
 
@@ -263,12 +275,12 @@ export function BuildPage() {
         title={t('builder.build.title')}
         description={t('builder.build.hint')}
         actions={
-          <Link to={`/studio/${enc(app)}/model`} tabIndex={-1}>
-            <Button icon={<ApartmentOutlined />}>{t('builder.build.visual')}</Button>
-          </Link>
+          <LinkButton to={`/studio/${enc(app)}/model`} icon={<ApartmentOutlined />}>
+            {t('builder.build.visual')}
+          </LinkButton>
         }
       />
-      <div className="zk-build-columns" style={buildColumns}>
+      <div className="zk-build-columns" style={{ gap: tokens.layout.cardGap }}>
         <div style={{ ...panelBox, height: `calc(100vh - ${px(240)})`, minHeight: 480 }}>
           <AssistantPanel
             store={b.store}
@@ -287,13 +299,6 @@ export function BuildPage() {
     </div>
   )
 }
-
-const buildColumns = {
-  display: 'grid',
-  gap: tokens.layout.cardGap,
-  gridTemplateColumns: `minmax(0, 3fr) minmax(${px(320)}, 2fr)`,
-  alignItems: 'start',
-} as const
 
 const panelBox = {
   display: 'flex',
@@ -320,15 +325,31 @@ export function useAiSeed(app: string): (() => void) | undefined {
   }
 }
 
+/** "让助手修复"（ADR-468）：把测试版的失败原因作为消息发给应用搭建助手，并转到 AI 构建页。 */
+export function useAiFix(app: string): ((message: string) => void) | undefined {
+  const navigate = useNavigate()
+  const b = useAssistantPanel(app)
+  const status = useStore(b.store, (s) => s.status)
+  useEffect(() => {
+    if (b.store.getState().status === 'idle') void b.store.getState().init()
+  }, [b.store])
+  if (status !== 'ready') return undefined
+  return (message: string) => {
+    void b.store.getState().send(message)
+    navigate(`/studio/${enc(app)}/build`)
+  }
+}
+
 /** /studio/:app/test：测试版。 */
 export function TestPage() {
   const { t } = useTranslation()
   const { app = '' } = useParams()
   const aiSeed = useAiSeed(app)
+  const aiFix = useAiFix(app)
   return (
     <div data-page="studio-test">
       <PageHeader title={t('builder.test.title')} description={t('builder.test.hint')} />
-      <TestEnvPanel app={app} full {...(aiSeed ? { onAiSeed: aiSeed } : {})}>
+      <TestEnvPanel app={app} full {...(aiSeed ? { onAiSeed: aiSeed } : {})} {...(aiFix ? { onAiFix: aiFix } : {})}>
         <Section title={t('builder.test.membersTitle')}>
           <Typography.Paragraph type="secondary">{t('builder.test.membersHint')}</Typography.Paragraph>
           <InviteMembers app={app} env="test" />

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isApiErrorCode, type SearchOutput, type SearchResult, snippetParts } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useManifest, useSiteBase } from '@zeokeel/renderer'
-import { EmptyState, errorText } from '@zeokeel/ui'
+import { EmptyState, errorText, tokens } from '@zeokeel/ui'
 import { Alert, Card, Input, List, Select, Space, Tag, Typography } from 'antd'
 import { Link, useParams, useSearchParams } from 'react-router'
 
@@ -95,7 +95,7 @@ export function SearchPage() {
   }
   return (
     <Card title={t('search.title')}>
-      <Space.Compact style={{ width: '100%', marginBottom: 16 }}>
+      <Space.Compact style={{ width: '100%', marginBottom: tokens.space[4] }}>
         <Select
           mode="multiple"
           aria-label={t('search.objects')}

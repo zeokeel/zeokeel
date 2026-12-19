@@ -1,4 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Col, Divider, Form, Input, Radio, Row, Select, Switch } from 'antd'
 
 const P = 'oidcSync'
@@ -52,7 +53,7 @@ export function OidcSyncFields() {
               </Form.Item>
               <Form.Item name={[P, 'handoverTo']} label={t('oidcSync.handoverTo')}>
                 <Radio.Group
-                  style={{ display: 'grid', gap: 4 }}
+                  style={{ display: 'grid', gap: tokens.space[1] }}
                   options={(['none', 'manager'] as const).map((v) => ({
                     value: v,
                     label: t(`oidcSync.handoverToName.${v}`),

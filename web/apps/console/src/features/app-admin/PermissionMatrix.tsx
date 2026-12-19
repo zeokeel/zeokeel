@@ -4,7 +4,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText } from '@zeokeel/ui'
+import { EmptyState, errorText, Toolbar, tokens } from '@zeokeel/ui'
 import {
   Alert,
   Button,
@@ -60,12 +60,13 @@ export function PermissionMatrixView({
   return (
     <div data-zk="permission-matrix" data-role={current.name}>
       {matrix.roles.length > 1 && (
-        <Segmented
-          style={{ marginBottom: 12 }}
-          value={current.name}
-          onChange={(v) => onRole?.(String(v))}
-          options={matrix.roles.map((r) => ({ value: r.name, label: r.title }))}
-        />
+        <Toolbar>
+          <Segmented
+            value={current.name}
+            onChange={(v) => onRole?.(String(v))}
+            options={matrix.roles.map((r) => ({ value: r.name, label: r.title }))}
+          />
+        </Toolbar>
       )}
       <Table<MatrixObject>
         rowKey="name"
@@ -82,7 +83,7 @@ export function PermissionMatrixView({
                 {o.title}
                 {matrix.cell(current.name, o.name).extra && (
                   <Tooltip title={t('appRoles.matrix.extraHint')}>
-                    <Tag style={{ marginInlineStart: 8 }}>{t('appRoles.matrix.extra')}</Tag>
+                    <Tag style={{ marginInlineStart: tokens.space[2] }}>{t('appRoles.matrix.extra')}</Tag>
                   </Tooltip>
                 )}
               </span>
@@ -117,7 +118,7 @@ export function PermissionMatrixView({
               const sel = (
                 <Select
                   size="small"
-                  style={{ width: 150 }}
+                  style={{ width: tokens.control.width.sm }}
                   value={c.scope}
                   disabled={busy || fixed}
                   aria-label={`${o.title} ${t('appRoles.matrix.scope')}`}
@@ -184,16 +185,17 @@ export function RolePermissions({ app }: { app: string }) {
   return (
     <Card
       title={t('appRoles.matrix.title')}
-      style={{ marginBottom: 16 }}
+      style={{ marginBottom: tokens.space[4] }}
       extra={
         <Button icon={<PlusOutlined />} disabled={!loaded.data} onClick={() => setCreating(true)}>
           {t('appRoles.matrix.newRole')}
         </Button>
       }
     >
-      <Alert type="info" showIcon title={t('appRoles.matrix.hint')} style={{ marginBottom: 12 }} />
+      <Alert type="info" showIcon title={t('appRoles.matrix.hint')} style={{ marginBottom: tokens.space[3] }} />
       {body}
       <Modal
+        okText={t('common.create')}
         open={creating}
         title={t('appRoles.matrix.newRole')}
         onCancel={() => setCreating(false)}

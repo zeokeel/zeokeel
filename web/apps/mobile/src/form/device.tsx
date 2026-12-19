@@ -13,7 +13,7 @@ import {
   type WatermarkItem,
 } from '@zeokeel/jsonforms-antd'
 import type { FieldMeta } from '@zeokeel/renderer'
-import { mergeOptions, type Option, type RecordTarget, usePickerSource } from '@zeokeel/ui'
+import { mergeOptions, type Option, type RecordTarget, tokens, usePickerSource } from '@zeokeel/ui'
 import { Button, Input, Popup, Toast } from 'antd-mobile'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { isNetworkError } from '../drafts/queue.ts'
@@ -79,7 +79,7 @@ function Scanner({ open, onClose, onCode }: { open: boolean; onClose: () => void
     }
   }, [open, onCode])
   return (
-    <Popup visible={open} onMaskClick={onClose} bodyStyle={{ padding: 12 }} destroyOnClose>
+    <Popup visible={open} onMaskClick={onClose} bodyStyle={{ padding: tokens.space[3] }} destroyOnClose>
       <div className="m-scanner" data-role="scanner">
         <div className="m-hint">{noCamera ? t('device.cameraDenied') : t('device.scanning')}</div>
         {!noCamera && <video ref={video} className="m-scanner-video" muted playsInline />}

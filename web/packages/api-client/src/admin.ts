@@ -359,6 +359,33 @@ export interface SystemHealth {
     diskMode?: 'image' | 'measure'
     diskReason?: string
   }
+  /** 运维检查（ADR-481）：doctor 的 sandbox_rootfs / disk_space / queue_health 与近 24 小时最终失败的任务；旧后端没有。 */
+  ops?: SystemOps
+}
+
+/** doctor 检查状态（第 15.2.1 节）。 */
+export type SystemCheckStatus = 'ok' | 'info' | 'warning' | 'error'
+
+export interface SystemCheck {
+  id: string
+  name: string
+  status: SystemCheckStatus
+  message?: string
+  details?: string[]
+}
+
+export interface SystemFailedJob {
+  id: string
+  queue: string
+  kind: string
+  finishedAt?: string
+  /** 最后一次错误（截断到 300 字）。 */
+  lastError?: string
+}
+
+export interface SystemOps {
+  checks: SystemCheck[]
+  failedJobs: SystemFailedJob[]
 }
 
 // ---------- 平台角色（platform.role.*，后端 platform/roles.go） ----------

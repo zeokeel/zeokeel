@@ -285,6 +285,22 @@ describe('HistoryList', () => {
     expect(html).toMatch(/data-current="true"[^>]*>[\s\S]*加字段/)
   })
 
+  it('会话项可用键盘打开（role=button、可聚焦），当前项用主题色浅底（深色模式可读）', async () => {
+    const html = await renderHtml(
+      <HistoryList
+        items={[{ id: 'c1', title: '加字段', updatedAt: 'z' }]}
+        current="c1"
+        onOpen={() => {}}
+        onDelete={() => {}}
+      />,
+    )
+    const item = html.match(/<li[^>]*data-current="true"[^>]*>/)?.[0] ?? ''
+    expect(item).toContain('role="button"')
+    expect(item).toContain('tabindex="0"')
+    expect(item).toContain('var(--zk-color-primary-bg-subtle')
+    expect(item).not.toContain('rgba(22, 119, 255')
+  })
+
   it('没有会话时提示', async () => {
     expect(await renderHtml(<HistoryList items={[]} onOpen={() => {}} onDelete={() => {}} />)).toContain('还没有会话')
   })

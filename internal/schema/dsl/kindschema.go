@@ -74,6 +74,7 @@ func GenerateSchemaFiles(group string) (map[string][]byte, error) {
 }
 
 // compiledKinds 缓存按组名编译的 kind Schema。
+// bounded: 按 DSL 组名一项（服务端固定为部署组名；只有离线 CLI 校验按文档组名，进程短命）。
 var compiledKinds sync.Map // group → map[Kind]*jsv.Schema
 
 func kindValidators(group string) (map[Kind]*jsv.Schema, error) {

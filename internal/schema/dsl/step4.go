@@ -12,6 +12,7 @@ import (
 // MaxCoreTools 是每个端点 core 层工具数的建议上限（第 10.9.1 节）。
 const MaxCoreTools = 30
 
+// bounded: 只读常量表，初始化后不再写入。
 var holdReasonText = map[naming.HoldReason]string{
 	naming.HoldTrash:               "在回收站中",
 	naming.HoldAlias:               "是改名前的旧名，仍在别名保留期内",

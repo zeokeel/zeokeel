@@ -44,16 +44,21 @@ func Zip() ([]byte, error) {
 	return zipData, zipErr
 }
 
-func buildZip() ([]byte, error) {
+func buildZip() ([]byte, error) { return buildZipWith(nil) }
+
+// buildZipWith 打包内嵌文件；override 中的路径用给定内容替换（签名包写入公钥与更新地址的 manifest）。
+func buildZipWith(override map[string][]byte) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	err := fs.WalkDir(files, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		b, err := files.ReadFile(path)
-		if err != nil {
-			return err
+		b, ok := override[path]
+		if !ok {
+			if b, err = files.ReadFile(path); err != nil {
+				return err
+			}
 		}
 		w, err := zw.Create(path)
 		if err != nil {

@@ -1,17 +1,15 @@
 import { useTranslation } from '@zeokeel/i18n'
-import { Card } from 'antd'
 import { useParams } from 'react-router'
 import { ConfirmPanel } from '../../confirm/ConfirmPanel.tsx'
+import { AuthPage } from './AuthPage.tsx'
 
-/** /confirm/:id（第 12.4 节）。 */
+/** /confirm/:id（第 12.4 节）：与登录页同一套玻璃场景，跟随明暗。 */
 export function ConfirmPage() {
   const { id = '' } = useParams()
   const { t } = useTranslation()
   return (
-    <div style={{ maxWidth: 720, margin: '48px auto', padding: '0 16px' }}>
-      <Card title={t('confirm.title')}>
-        <ConfirmPanel id={id} />
-      </Card>
-    </div>
+    <AuthPage titleId="zk-confirm-title" title={t('confirm.title')} width={720}>
+      <ConfirmPanel id={id} />
+    </AuthPage>
   )
 }

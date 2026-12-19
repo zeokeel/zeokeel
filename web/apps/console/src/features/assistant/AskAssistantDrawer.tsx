@@ -93,7 +93,7 @@ function ContextBar({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 2,
+              gap: tokens.space[1],
               padding: `0 ${px(tokens.space[1])}`,
               borderRadius: tokens.radius.control,
               background: cssVar('color.bgLayout'),

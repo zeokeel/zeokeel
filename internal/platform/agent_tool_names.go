@@ -79,6 +79,7 @@ type agentToolNameMap struct {
 }
 
 // agentToolNameAliases 是少数能力的固定工具名（不按点转下划线规则，ADR-301）：员工与模型都更容易理解。
+// bounded: 只读常量表，初始化后不再写入。
 var agentToolNameAliases = map[string]string{
 	assistantFileAttachID: AgentToolSaveFileToRecord,
 }
@@ -217,6 +218,7 @@ func buildAgentToolDefs(toolset AgentToolset, infos []AgentToolInfo, core []stri
 	)
 	if shellEnabled {
 		defs = append(defs, AgentToolDef{Name: AgentToolBash, Title: "执行命令", Description: agentBashToolDescription, InputSchema: json.RawMessage(agentBashSchema)})
+		defs = append(defs, agentShellJobToolDefs()...) // 后台命令 shell_exec / shell_output / shell_kill（E3，ADR-473）
 	}
 	ix.Defs = defs
 	return ix

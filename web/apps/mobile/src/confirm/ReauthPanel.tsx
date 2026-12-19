@@ -1,5 +1,6 @@
 import type { ReauthChoices } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Button, Divider, Form, Input } from 'antd-mobile'
 
 export interface ReauthPanelProps {
@@ -22,7 +23,7 @@ export function ReauthPanel({ choices, onSubmit, onCancel }: ReauthPanelProps) {
           key={i.id}
           href={i.href}
           className={`adm-button adm-button-block adm-button-shape-default ${choices.password ? 'adm-button-default' : 'adm-button-primary'}`}
-          style={{ marginBottom: 12, textAlign: 'center' }}
+          style={{ marginBottom: tokens.space[3], textAlign: 'center' }}
         >
           <span>{t('confirm.reauthWith', { name: i.name })}</span>
         </a>

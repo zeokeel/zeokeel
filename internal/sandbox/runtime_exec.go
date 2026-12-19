@@ -274,7 +274,7 @@ func (m *Manager) Exec(ctx context.Context, req ExecRequest) (res *ExecResult, e
 	run.Go(context.Background(), "sandbox-wait", func(_ context.Context) error {
 		waitCh <- cmd.Wait()
 		return nil
-	}, nil)
+	}, run.LogError)
 
 	// 状态读取 goroutine：读到 EOF 为止（init exec 成功时 status fd 带 CLOEXEC 自动关闭；失败时 init 写完 ERR 后退出）。
 	type statusResult struct {
@@ -291,7 +291,7 @@ func (m *Manager) Exec(ctx context.Context, req ExecRequest) (res *ExecResult, e
 		}
 		statusCh <- statusResult{lines: lines, err: sc.Err()}
 		return nil
-	}, nil)
+	}, run.LogError)
 
 	// 7) cgroup：先迁入 init 进程，再放行（cgroup 委派提前）；然后父进程卸载暂存挂载（clone 已完成，子进程 mntns 已有副本）。
 	if clean.cg != nil {

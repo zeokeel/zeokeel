@@ -18,7 +18,7 @@ func browserToolNames(defs []AgentToolDef) []string {
 	return out
 }
 
-// Agent 浏览器工具（ADR-193）：在线下发 browser_tabs/open/run_script；离线只下发 browser_connect；关闭时不下发。
+// Agent 浏览器工具（ADR-193、ADR-471）：在线下发 browser_tabs/open、结构化工具与 run_script；离线只下发 browser_connect；关闭时不下发。
 func TestAgentBrowserToolDefs(t *testing.T) {
 	e, fake := newBrowserDeviceEnv(t)
 	ctx := context.Background()
@@ -34,7 +34,8 @@ func TestAgentBrowserToolDefs(t *testing.T) {
 	}
 	fake.conns = []BrowserConnection{{SessionID: "s1", UserID: u, DeviceID: uuid.New(), DeviceName: "Chrome · Windows", Browser: "chrome", ConnectedAt: time.Now()}}
 	defs, prompt = e.svc.agentBrowserTools(ctx, task)
-	if got := strings.Join(browserToolNames(defs), ","); got != "browser_tabs,browser_open,browser_run_script" {
+	// 桥支持页面动作（fake 实现 BrowserPageActor）：结构化工具排在 browser_run_script 之前（ADR-471）。
+	if got := strings.Join(browserToolNames(defs), ","); got != "browser_tabs,browser_open,browser_read,browser_screenshot,browser_wait,browser_click,browser_type,browser_select,browser_press,browser_scroll,browser_back,browser_close,browser_run_script" {
 		t.Fatalf("在线工具 = %s", got)
 	}
 	if !strings.Contains(prompt, "browser_run_script") || !strings.Contains(prompt, "本平台内的应用与数据一律用能力工具") {

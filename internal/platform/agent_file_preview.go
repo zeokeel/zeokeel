@@ -226,6 +226,7 @@ func previewCountLines(s string) int {
 	return n
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var previewLanguages = map[string]string{
 	".go": "go", ".py": "python", ".js": "javascript", ".mjs": "javascript", ".ts": "typescript", ".tsx": "tsx", ".jsx": "jsx",
 	".java": "java", ".c": "c", ".h": "c", ".cpp": "cpp", ".cs": "csharp", ".rs": "rust", ".rb": "ruby", ".php": "php",

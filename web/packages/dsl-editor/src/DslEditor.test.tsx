@@ -9,4 +9,9 @@ describe('DslEditor', () => {
     )
     expect(html).toContain('data-reveal-line="7"')
   })
+
+  it('theme：深色模式容器标记为 dark（Monaco 用 vs-dark）', () => {
+    const html = renderToString(<DslEditor value="" onChange={() => {}} kindSchemas={{}} path="x.yaml" theme="dark" />)
+    expect(html).toContain('data-theme="dark"')
+  })
 })

@@ -244,6 +244,7 @@ export function LoginMethodsSection({
           ]}
         />
         <Modal
+          okText={t(editing === 'new' ? 'common.create' : 'common.save')}
           open={editing !== null}
           title={editing === 'new' ? t('loginMethods.create') : t('ops.edit')}
           onCancel={close}

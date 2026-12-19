@@ -25,6 +25,7 @@ type agentEventHub struct {
 	fallback time.Duration
 }
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 var agentEventHubs sync.Map // *Service -> *agentEventHub
 
 func (s *Service) agentEventHub() *agentEventHub {

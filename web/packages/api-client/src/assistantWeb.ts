@@ -5,7 +5,8 @@ import type { ApiClient } from './client.ts'
 type Caller = Pick<ApiClient, 'call'>
 type MutOpts = { idempotencyKey?: string; signal?: AbortSignal }
 
-export type WebSearchProvider = 'searxng' | 'bing' | 'brave' | 'tavily' | 'bocha' | 'custom'
+/** model：模型自带搜索（ADR-477），由模型服务商在模型调用内执行，目前只有 Anthropic 协议的模型支持。 */
+export type WebSearchProvider = 'searxng' | 'bing' | 'brave' | 'tavily' | 'bocha' | 'custom' | 'model'
 
 export const WEB_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   'searxng',
@@ -14,6 +15,7 @@ export const WEB_SEARCH_PROVIDERS: readonly WebSearchProvider[] = [
   'tavily',
   'bocha',
   'custom',
+  'model',
 ]
 
 export interface WebSearchCustom {
@@ -37,6 +39,8 @@ export interface WebSearchConfigInput {
   region?: string
   timeoutSec?: number
   custom?: WebSearchCustom | null
+  /** 模型自带搜索：单次回复内最多搜索次数（1–20，默认 5）。 */
+  maxUses?: number
 }
 
 export interface WebSearchConfigView extends WebSearchConfigInput {
@@ -71,6 +75,11 @@ export interface WebSearchResultItem {
 /** 需要 API Key 才能使用的服务。 */
 export function webSearchNeedsKey(p: WebSearchProvider | ''): boolean {
   return p === 'bing' || p === 'brave' || p === 'tavily' || p === 'bocha'
+}
+
+/** 模型自带搜索（ADR-477）：不需要地址、Key，也不能在设置页单独测试。 */
+export function webSearchIsModel(p: WebSearchProvider | ''): boolean {
+  return p === 'model'
 }
 
 /** 必须填写服务地址的服务（其余可留空使用官方地址）。 */

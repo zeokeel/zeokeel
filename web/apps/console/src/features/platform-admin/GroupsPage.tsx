@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GroupItem, GroupMember } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, queryEmpty, RowActions } from '@zeokeel/ui'
+import { EmptyState, errorText, queryEmpty, RowActions, Toolbar, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, Col, Form, Input, List, Modal, Row, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { DepartmentSelect, UserSearchSelect } from '../../shared/pickers.tsx'
@@ -159,12 +159,9 @@ export function GroupsPage() {
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
           <Card>
-            <Input.Search
-              aria-label={t('ops.search')}
-              allowClear
-              style={{ marginBottom: 12 }}
-              onSearch={(v) => setQuery(v.trim())}
-            />
+            <Toolbar>
+              <Input.Search aria-label={t('ops.search')} allowClear onSearch={(v) => setQuery(v.trim())} />
+            </Toolbar>
             <Table<GroupItem>
               rowKey="id"
               size="small"
@@ -230,7 +227,7 @@ export function GroupsPage() {
             extra={
               selected && (
                 <Space.Compact>
-                  <div style={{ width: 200 }}>
+                  <div style={{ width: tokens.control.width.md }}>
                     <UserSearchSelect
                       value={adding ?? null}
                       onChange={setAdding}
@@ -258,6 +255,7 @@ export function GroupsPage() {
           </Card>
         </Col>
         <Modal
+          okText={t(editing === 'new' ? 'common.create' : 'common.save')}
           open={editing !== null}
           title={editing === 'new' ? t('adminEmpty.createGroup') : t('ops.edit')}
           onCancel={() => setEditing(null)}

@@ -13,6 +13,7 @@ const (
 )
 
 // actionWords 是动作在说明中的中文；未列出的动作（流转、对象级动作）统称 "办理"。
+// bounded: 只读常量表，初始化后不再写入。
 var actionWords = map[string]string{
 	ActionRead: "查看", ActionCreate: "新建", ActionUpdate: "修改", ActionDelete: "删除", ActionRestore: "恢复",
 	ActionAssign: "转交", ActionExport: "导出", ActionHistory: "查看历史", ActionShare: "共享",
@@ -22,6 +23,7 @@ var actionWords = map[string]string{
 var actionOrder = []string{ActionRead, ActionCreate, ActionUpdate, ActionDelete, ActionRestore, ActionAssign, ActionExport, ActionHistory, ActionShare}
 
 // scopeWords 是数据范围在说明中的修饰语。
+// bounded: 只读常量表，初始化后不再写入。
 var scopeWords = map[string]string{
 	ScopeAll: "全部", ScopeOwner: "本人负责的", ScopeSubordinates: "下属负责的", ScopeDepartment: "本部门的",
 	ScopeCreatedByMe: "本人创建的", ScopeField: "与本人相关的", ScopeDepartmentField: "所属部门的", ScopeCompany: "本公司的",

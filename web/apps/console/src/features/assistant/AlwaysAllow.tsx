@@ -47,7 +47,7 @@ export function AlwaysAllowForm({
   return (
     <div
       data-zk="assistant-always-allow-form"
-      style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 360 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[3], maxWidth: 360 }}
     >
       <Typography.Text strong>{t('autoRule.formTitle')}</Typography.Text>
       <div>
@@ -57,7 +57,7 @@ export function AlwaysAllowForm({
         <Radio.Group
           value={scope}
           onChange={(e) => onScope(e.target.value as AutoRuleScope)}
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[2], marginTop: tokens.space[1] }}
         >
           {options.scopes.map((o) => (
             <Radio key={o.scope} value={o.scope} data-scope={o.scope}>

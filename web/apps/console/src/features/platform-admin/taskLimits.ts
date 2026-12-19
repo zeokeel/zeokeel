@@ -9,7 +9,6 @@ export const TASK_LIMIT_KEYS = {
   maxMinutes: 'agent.task.max_active_minutes',
   loopRepeat: 'agent.task.loop_repeat_limit',
   errorRepeat: 'agent.task.error_repeat_limit',
-  contextWindow: 'assistant.context_window',
 } as const
 
 export type TaskLimitField = keyof typeof TASK_LIMIT_KEYS
@@ -22,7 +21,6 @@ export const TASK_LIMIT_DEFAULTS: Record<TaskLimitField, number> = {
   maxMinutes: 120,
   loopRepeat: 20,
   errorRepeat: 5,
-  contextWindow: 128000,
 }
 
 export const TASK_LIMIT_RANGES: Record<TaskLimitField, { min: number; max: number }> = {
@@ -30,7 +28,6 @@ export const TASK_LIMIT_RANGES: Record<TaskLimitField, { min: number; max: numbe
   maxMinutes: { min: 5, max: 1440 },
   loopRepeat: { min: 3, max: 200 },
   errorRepeat: { min: 2, max: 50 },
-  contextWindow: { min: 8000, max: 2_000_000 },
 }
 
 export type TaskLimitsForm = Record<TaskLimitField, number>

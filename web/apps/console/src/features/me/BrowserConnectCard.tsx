@@ -3,8 +3,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, ErrorState, StatusTag, tokens } from '@zeokeel/ui'
-import { Alert, Button, Card, Popconfirm, Skeleton, Space, Tabs, Typography } from 'antd'
+import { ConfirmButton, cssVar, ErrorState, SectionTitle, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, Card, Skeleton, Space, Tabs, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem, useAction } from '../../shared/useAction.ts'
@@ -190,18 +190,19 @@ export function DeviceRow({
               : t('meBrowserConnect.neverSeen')}
         </Typography.Text>
       </div>
-      <Popconfirm
-        title={t('meBrowserConnect.revokeTitle')}
-        description={t('meBrowserConnect.revokeDesc')}
-        okText={t('meBrowserConnect.revokeOk')}
-        cancelText={t('common.cancel')}
-        okButtonProps={{ danger: true }}
+      <ConfirmButton
+        size="small"
+        loading={revoking}
+        data-action="browser-device-revoke"
+        confirm={{
+          title: t('meBrowserConnect.revokeTitle'),
+          description: t('meBrowserConnect.revokeDesc'),
+          okText: t('meBrowserConnect.revokeOk'),
+        }}
         onConfirm={onRevoke}
       >
-        <Button size="small" loading={revoking} data-action="browser-device-revoke">
-          {t('meBrowserConnect.revoke')}
-        </Button>
-      </Popconfirm>
+        {t('meBrowserConnect.revoke')}
+      </ConfirmButton>
     </div>
   )
 }
@@ -283,13 +284,9 @@ export function BrowserConnectView({
         </Space>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[3] }}>
-          <Typography.Title level={5} style={{ margin: 0 }}>
-            {t('meBrowserConnect.step1')}
-          </Typography.Title>
+          <SectionTitle inline>{t('meBrowserConnect.step1')}</SectionTitle>
           <InstallGuide downloadUrl={downloadUrl} version={data.extension.version} />
-          <Typography.Title level={5} style={{ margin: 0 }}>
-            {t('meBrowserConnect.step2')}
-          </Typography.Title>
+          <SectionTitle inline>{t('meBrowserConnect.step2')}</SectionTitle>
           <div>{connectButton}</div>
         </div>
       )}

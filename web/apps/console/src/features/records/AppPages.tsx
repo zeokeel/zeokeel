@@ -11,10 +11,10 @@ import {
   useSiteBase,
   ViewPage,
 } from '@zeokeel/renderer'
-import { EmptyState, errorText } from '@zeokeel/ui'
-import { Alert, Button, Card, Skeleton } from 'antd'
+import { EmptyState, errorText, LinkButton } from '@zeokeel/ui'
+import { Alert, Card, Skeleton } from 'antd'
 import { useEffect } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { appAccessOf } from '../../shared/workbenchLogic.ts'
 import { prefillFromSearch, relatedCreatePath } from './logic.ts'
 import { recordExtensions } from './RecordExtensions.tsx'
@@ -59,9 +59,9 @@ export function NoPagesState({ app, admin }: { app: string; admin: boolean }) {
       title={t('states.site.noPagesAdminTitle')}
       description={t('states.site.noPagesAdminDesc')}
       action={
-        <Link to={`/studio/${enc(app)}/pages`}>
-          <Button type="primary">{t('states.site.designPages')}</Button>
-        </Link>
+        <LinkButton to={`/studio/${enc(app)}/pages`} type="primary">
+          {t('states.site.designPages')}
+        </LinkButton>
       }
     />
   )

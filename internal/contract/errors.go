@@ -77,6 +77,9 @@ type Error struct {
 	cause        error
 }
 
+// DetailContextOverflow 是 Error.Details 中的标记键：值为 true 表示模型服务因输入超过上下文长度而拒绝（ADR-465）。
+const DetailContextOverflow = "contextOverflow"
+
 func (e *Error) Error() string { return fmt.Sprintf("%s: %s", e.Code, e.Message) }
 func (e *Error) Unwrap() error { return e.cause }
 

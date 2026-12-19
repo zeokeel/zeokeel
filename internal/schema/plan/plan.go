@@ -93,8 +93,12 @@ const (
 	StepRename            = "rename"
 	StepAlterType         = "alter_type"
 	StepAlterPolicy       = "alter_policy"
-	StepTrashColumn       = "trash_column"
-	StepDropColumn        = "drop_column" // 加密字段的盲索引列随字段删除直接删除（第 5.5.10 节）
+	// StepCreatePolicy 在 switch 中、全部改名与改类型之后创建 RLS 策略（新建表的策略、被改类型步骤删除后重建的策略，ADR-466）。
+	StepCreatePolicy = "create_policy"
+	// StepDropPolicy 在 switch 最前删除引用了改类型列的 RLS 策略（PG 不允许改策略引用的列的类型，ADR-466）。
+	StepDropPolicy  = "drop_policy"
+	StepTrashColumn = "trash_column"
+	StepDropColumn  = "drop_column" // 加密字段的盲索引列随字段删除直接删除（第 5.5.10 节）
 	// StepBackfillBlindIndex 在发布后由密文重算加密字段的盲索引（从回收站恢复字段时，第 5.5.10、6.12 节）：
 	// Statements = [取一批 (id, 密文), 按 id 写盲索引]，FieldID 为字段稳定 ID。
 	StepBackfillBlindIndex = "backfill_bidx"
@@ -281,6 +285,34 @@ type builder struct {
 	// triggers：当前表名 → 过渡触发器（同一表的多个操作合并为一个）。
 	triggers map[string]*trigger
 	trigOrd  []string
+	// created：本次新建的表（目标表名）。引用它们的预检不能连接尚不存在的表（ADR-466）。
+	created map[string]bool
+	// curTables：对象 ID → 当前模型中的表（取自操作的 CurTable），用于判断策略引用。
+	curTables map[string]*physical.Table
+	// policies：在 switch 中、全部改名与改类型之后执行的策略步骤（按操作顺序，ADR-466）。
+	policies []policyStep
+	// dropped：改类型前在 switch 最前删除的策略（键为 目标表名/策略名），之后按目标定义重建。
+	dropped    map[string]droppedPolicy
+	droppedOrd []string
+	// switchRefs：在 switch 中改名或改类型的表（目标名，已引用）。新建表的策略提到它们时延后到 switch 创建。
+	switchRefs []string
+}
+
+// policyStep 是一个延后到 switch 末尾的策略步骤。
+type policyStep struct {
+	op    int
+	kind  string // StepAlterPolicy（策略变更）或 StepCreatePolicy（新建表的策略）
+	t     *physical.Table
+	p     *physical.Policy
+	alter bool // true 时 ALTER POLICY，否则 CREATE POLICY
+}
+
+// droppedPolicy 是因改类型而删除、需要重建的策略。
+type droppedPolicy struct {
+	op  int
+	cur string // 删除时（改名之前）的表名
+	t   *physical.Table
+	p   *physical.Policy
 }
 
 type trigger struct {
@@ -310,8 +342,8 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 		opts.MigrationID = naming.NewID(naming.PrefixMigration)
 	}
 	b := &builder{opts: opts, g: g, byPhase: map[Phase][]Step{}, backups: map[string]string{}, renamed: map[string]string{}, notValid: map[string][]string{},
-		triggers: map[string]*trigger{},
-		p:        &Plan{App: opts.Key, MigrationID: opts.MigrationID, Risk: RiskLow, Ops: ops, Notes: []string{}, Blocked: []string{}, Target: target}}
+		triggers: map[string]*trigger{}, created: map[string]bool{}, curTables: map[string]*physical.Table{}, dropped: map[string]droppedPolicy{},
+		p: &Plan{App: opts.Key, MigrationID: opts.MigrationID, Risk: RiskLow, Ops: ops, Notes: []string{}, Blocked: []string{}, Target: target}}
 	if b.p.Ops == nil {
 		b.p.Ops = []diff.Op{}
 	}
@@ -319,7 +351,17 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 		if op.Kind == diff.RenameTable {
 			b.renamed[op.NewName] = op.OldName
 		}
+		if op.Kind == diff.CreateTable || op.Kind == diff.CreateM2M {
+			b.created[op.Table] = true
+		}
+		if op.CurTable != nil {
+			b.curTables[op.ObjectID] = op.CurTable
+		}
+		if op.Kind == diff.RenameTable || op.Kind == diff.RenameColumn || op.Kind == diff.AlterType {
+			b.switchRefs = append(b.switchRefs, b.qual(op.Table))
+		}
 	}
+	b.blockNameReuse(ops)
 	for i, op := range ops {
 		r, err := b.op(i, op)
 		if err != nil {
@@ -328,6 +370,7 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 		b.p.Risks = append(b.p.Risks, r)
 		b.p.Risk = MaxRisk(b.p.Risk, r)
 	}
+	b.policySteps()
 	if err := b.backup(); err != nil {
 		return nil, err
 	}
@@ -351,6 +394,33 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 	}
 	b.finish()
 	return b.p, nil
+}
+
+// blockNameReuse 阻止同一次发布中 "改名后用旧名字新建"（ADR-470）：新建表 / 加列在 expand 执行，改名在 switch 执行，
+// 新建时旧名字仍被占用。为兼容旧运行时，改名不能提前到 expand，因此要求分两次发布。
+func (b *builder) blockNameReuse(ops []diff.Op) {
+	oldTables := map[string]string{}  // 旧表名 → 新表名
+	oldCols := map[[2]string]string{} // {目标表名, 旧列名} → 新列名
+	for _, op := range ops {
+		switch op.Kind {
+		case diff.RenameTable:
+			oldTables[op.OldName] = op.NewName
+		case diff.RenameColumn:
+			oldCols[[2]string{op.Table, op.OldName}] = op.NewName
+		}
+	}
+	for _, op := range ops {
+		switch op.Kind {
+		case diff.CreateTable, diff.CreateM2M:
+			if to, ok := oldTables[op.Table]; ok {
+				b.block("对象 %s 本次改名为 %s，同时又新建了名为 %s 的对象：同一次发布中旧名字仍被占用。请分两次发布：先发布改名，再新建同名对象", op.Table, to, op.Table)
+			}
+		case diff.AddColumn, diff.AddColumnNotNull:
+			if to, ok := oldCols[[2]string{op.Table, op.Column}]; ok {
+				b.block("字段 %s.%s 本次改名为 %s，同时又新增了同名字段 %s：同一次发布中旧名字仍被占用。请分两次发布：先发布改名，再新增同名字段", op.Table, op.Column, to, op.Column)
+			}
+		}
+	}
 }
 
 // biNoRowLevel 是开启 BI 时计划说明必须写明的风险（第 6.18 节）。
@@ -418,7 +488,15 @@ func (b *builder) op(i int, op diff.Op) (Risk, error) {
 	g := b.g
 	switch op.Kind {
 	case diff.CreateTable, diff.CreateM2M:
-		stmts := g.CreateTable(op.Target)
+		stmts := g.CreateTableBase(op.Target)
+		for _, p := range op.Target.Policies {
+			if b.refsSwitch(p) {
+				// 策略引用本次改名（组成明细引用父表）或改类型的表：延后到 switch 的改名与改类型之后创建（ADR-466）。
+				b.policies = append(b.policies, policyStep{op: i, kind: StepCreatePolicy, t: op.Target, p: p})
+				continue
+			}
+			stmts = append(stmts, g.CreatePolicy(op.Target, p))
+		}
 		if op.Kind == diff.CreateM2M {
 			for _, fk := range op.Target.ForeignKeys {
 				stmts = append(stmts, g.AddForeignKey(op.Target, b.curFK(fk)))
@@ -443,7 +521,16 @@ func (b *builder) op(i int, op diff.Op) (Risk, error) {
 		cur := b.cur(op)
 		fk := b.curFK(op.FK)
 		fk.Columns = b.curCols(op, op.FK.Columns)
-		if !op.NewColumn {
+		switch {
+		case op.NewColumn:
+		case b.created[op.FK.RefTable] && op.FK.RefSchema == b.schema():
+			// 引用本次新建的对象：预检时表还不存在、建好后也是空表，已有非空值必然悬空（ADR-466）。
+			c := ddl.Ident(fk.Columns[0])
+			b.add(i, PhasePreflight, Step{Kind: StepCheckDangling, Table: cur.Name, DoneCheck: DoneCheck{Type: CheckQuery},
+				Statements: []string{fmt.Sprintf("SELECT t.%s FROM %s t WHERE t.%s IS NOT NULL LIMIT 20", c, b.qual(cur.Name), c)},
+				Message: fmt.Sprintf("字段 %s.%s 改为引用本次新建的对象 %s：已有记录在该字段中有值，而 %s 中还没有任何记录，这些值都会成为悬空引用；"+
+					"请先清空这些值，或先单独发布新对象并录入被引用的记录", op.Table, op.Column, op.FK.RefTable, op.FK.RefTable)})
+		default:
 			b.add(i, PhasePreflight, Step{Kind: StepCheckDangling, Table: cur.Name, Statements: []string{b.danglingQuery(cur, fk)},
 				DoneCheck: DoneCheck{Type: CheckQuery}, Message: "存在悬空引用"})
 		}
@@ -627,11 +714,8 @@ func (b *builder) op(i int, op diff.Op) (Risk, error) {
 		return RiskMedium, nil
 
 	case diff.AlterPolicy:
-		stmt := g.AlterPolicy(op.TargetT, op.Policy)
-		if !hasPolicy(op.CurTable, op.Policy.Name) {
-			stmt = g.CreatePolicy(op.TargetT, op.Policy) // 漂移修复：策略缺失
-		}
-		b.add(i, PhaseSwitch, Step{Kind: StepAlterPolicy, Table: op.Table, Statements: []string{stmt}})
+		// 延后到 switch 末尾：策略可能引用本次改名的表（父表）；策略缺失时（漂移修复）创建。
+		b.policies = append(b.policies, policyStep{op: i, kind: StepAlterPolicy, t: op.TargetT, p: op.Policy, alter: hasPolicy(op.CurTable, op.Policy.Name)})
 		return RiskHigh, nil
 
 	case diff.RemoveEnumOptions:
@@ -818,6 +902,7 @@ func (b *builder) alterType(i int, op diff.Op) Risk {
 		// 按表大小估算：30 秒 + 每 50 MB 1 秒，上限 10 分钟（第 6.8.1 节）。
 		timeout = min(30+int(st.Bytes/(50<<20)), 600)
 	}
+	b.dropPoliciesUsing(i, op)
 	t := tableAs(op.TargetT, op.Table)
 	var stmts []string
 	if op.OldCol.Default != nil {
@@ -831,6 +916,90 @@ func (b *builder) alterType(i int, op diff.Op) Risk {
 	b.backups[b.cur(op).Name] = op.ObjectID
 	b.note("类型变更会重写表，与 REPACK 一样不是 MVCC 安全的：重写提交前开始的长事务（如 BI 工具的可重复读事务）在提交后读取该表会看到空表")
 	return risk
+}
+
+// refsSwitch 报告策略是否提到在 switch 中改名或改类型的表。
+func (b *builder) refsSwitch(p *physical.Policy) bool {
+	return slices.ContainsFunc(b.switchRefs, func(n string) bool { return strings.Contains(p.Using, n) || strings.Contains(p.WithCheck, n) })
+}
+
+// dropPoliciesUsing 登记引用了改类型列的策略（PG 不允许改策略引用的列的类型）：
+// 所在表上提到该列的策略，以及其他已有表上同时提到该表与该列的策略（按目标定义与当前定义的文本判断，宁多勿少）。
+// 它们在 switch 最前删除、在全部改名与改类型之后按目标定义重建，同一事务内完成（ADR-466）。
+func (b *builder) dropPoliciesUsing(i int, op diff.Op) {
+	if b.p.Target == nil {
+		return
+	}
+	tables := make([]*physical.Table, 0, len(b.p.Target.Tables))
+	for _, t := range b.p.Target.Tables {
+		tables = append(tables, t)
+	}
+	sort.Slice(tables, func(x, y int) bool { return tables[x].Name < tables[y].Name })
+	names := []string{b.qual(op.Table), b.qual(b.cur(op).Name)}
+	cols := []string{ddl.Ident(op.Column), ddl.Ident(op.OldCol.Name)}
+	hasCol := func(text string) bool {
+		return slices.ContainsFunc(cols, func(c string) bool { return strings.Contains(text, c) })
+	}
+	for _, t := range tables {
+		if b.created[t.Name] {
+			continue // 新建表上提到改类型表的策略已延后到 switch 末尾创建（refsSwitch）
+		}
+		ct := b.curTables[t.ObjectID]
+		mentions := func(text string) bool {
+			if t.ObjectID == op.ObjectID { // 本表的策略中列名不带表名
+				return hasCol(text)
+			}
+			return hasCol(text) && slices.ContainsFunc(names, func(n string) bool { return strings.Contains(text, n) })
+		}
+		for _, p := range t.Policies {
+			hit := mentions(p.Using) || mentions(p.WithCheck)
+			if ct != nil {
+				for _, cp := range ct.Policies {
+					if cp.Name == p.Name && (mentions(cp.Using) || mentions(cp.WithCheck)) {
+						hit = true
+					}
+				}
+			}
+			key := t.Name + "/" + p.Name
+			if _, seen := b.dropped[key]; !hit || seen {
+				continue
+			}
+			cur := t.Name
+			if old, ok := b.renamed[t.Name]; ok {
+				cur = old
+			}
+			b.dropped[key] = droppedPolicy{op: i, cur: cur, t: t, p: p}
+			b.droppedOrd = append(b.droppedOrd, key)
+		}
+	}
+}
+
+// policySteps 生成策略步骤（ADR-466）：因改类型删除的策略在 switch 最前删除（改名之前，用当前表名）；
+// 策略变更、新建表的策略与被删除策略的重建排在 switch 的全部操作步骤之后（改名、改类型、删除之后，汇总函数之后），
+// 使用目标表名。它们与改名、改类型在同一个 switch 事务中。
+func (b *builder) policySteps() {
+	var drops []Step
+	for _, key := range b.droppedOrd {
+		d := b.dropped[key]
+		drops = append(drops, Step{Kind: StepDropPolicy, Table: d.cur, Op: d.op, Phase: PhaseSwitch, Supported: true,
+			Statements: []string{b.g.DropPolicy(d.cur, d.p.Name)}, DoneCheck: DoneCheck{Type: CheckTxn}})
+	}
+	b.byPhase[PhaseSwitch] = append(drops, b.byPhase[PhaseSwitch]...)
+	done := map[string]bool{}
+	for _, ps := range b.policies {
+		key := ps.t.Name + "/" + ps.p.Name
+		stmt := b.g.CreatePolicy(ps.t, ps.p)
+		if ps.alter && b.dropped[key].p == nil {
+			stmt = b.g.AlterPolicy(ps.t, ps.p)
+		}
+		done[key] = true
+		b.add(ps.op, PhaseSwitch, Step{Kind: ps.kind, Table: ps.t.Name, Statements: []string{stmt}})
+	}
+	for _, key := range b.droppedOrd {
+		if d := b.dropped[key]; !done[key] {
+			b.add(d.op, PhaseSwitch, Step{Kind: StepCreatePolicy, Table: d.t.Name, Statements: []string{b.g.CreatePolicy(d.t, d.p)}})
+		}
+	}
 }
 
 // lossyUsing 按用户的选择返回有损类型变更的 USING：中止（默认）时预检转换失败的行数；置空 / 使用默认值时在 USING 中处理。

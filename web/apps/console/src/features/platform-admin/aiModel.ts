@@ -20,6 +20,17 @@ export const DEFAULT_OUTPUT_TOKENS = 16000
 export const MIN_OUTPUT_TOKENS = 1024
 export const MAX_OUTPUT_TOKENS = 131072
 
+/** 上下文长度（token，ADR-465）：默认 128000，范围 8000–2000000（与后端一致）。 */
+export const DEFAULT_CONTEXT_WINDOW = 128000
+export const MIN_CONTEXT_WINDOW = 8000
+export const MAX_CONTEXT_WINDOW = 2_000_000
+
+/** 上下文长度的文本输入是否合法（空为默认）。 */
+export function contextWindowValid(v: string): boolean {
+  const t = v.trim()
+  return t === '' || (/^\d+$/.test(t) && Number(t) >= MIN_CONTEXT_WINDOW && Number(t) <= MAX_CONTEXT_WINDOW)
+}
+
 /** 要加入 zeokeel.yaml 的配置片段（模块开关只在配置文件中，第 15.1.2 节）。 */
 export const ENABLE_SNIPPET = 'assistant:\n  enabled: true'
 
@@ -38,6 +49,7 @@ const KEY = {
   maxFixRounds: 'assistant.max_fix_rounds',
   maxOutputTokens: 'assistant.max_output_tokens',
   supportsVision: 'assistant.supports_vision',
+  contextWindow: 'assistant.context_window',
 } as const
 
 /** 由 "AI 模型" 页管理、通用系统设置页不再列出的键。 */
@@ -53,6 +65,7 @@ export interface SavedAi {
   maxTokensPerDay?: number
   maxFixRounds?: number
   maxOutputTokens?: number
+  contextWindow?: number
   /** 支持读图（ADR-430）；未设置时按协议与模型名推断。 */
   supportsVision?: boolean
   hasApiKey: boolean
@@ -67,6 +80,8 @@ export interface AiForm {
   maxFixRounds: string
   /** 文本输入；空为默认 16000。 */
   maxOutputTokens: string
+  /** 上下文长度（ADR-465）；文本输入，空为默认 128000。 */
+  contextWindow: string
   /** 为 true 时输入新密钥（未设置过密钥时始终为 true）。 */
   replaceKey: boolean
   apiKey: string
@@ -76,8 +91,15 @@ export interface AiForm {
   visionTouched: boolean
 }
 
-export type AiField = 'baseUrl' | 'model' | 'apiKey' | 'maxTokensPerDay' | 'maxFixRounds' | 'maxOutputTokens'
-export type AiErrorReason = 'required' | 'url' | 'tooLong' | 'integer' | 'range' | 'outputRange'
+export type AiField =
+  | 'baseUrl'
+  | 'model'
+  | 'apiKey'
+  | 'maxTokensPerDay'
+  | 'maxFixRounds'
+  | 'maxOutputTokens'
+  | 'contextWindow'
+export type AiErrorReason = 'required' | 'url' | 'tooLong' | 'integer' | 'range' | 'outputRange' | 'contextRange'
 export type AiErrors = Partial<Record<AiField, AiErrorReason>>
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
@@ -97,6 +119,8 @@ export function savedFromSettings(settings: Record<string, unknown>): SavedAi {
   if (tokens !== undefined) s.maxTokensPerDay = tokens
   if (fix !== undefined) s.maxFixRounds = fix
   if (out !== undefined) s.maxOutputTokens = out
+  const ctx = num(settings[KEY.contextWindow])
+  if (ctx !== undefined) s.contextWindow = ctx
   const vision = settings[KEY.supportsVision]
   if (typeof vision === 'boolean') s.supportsVision = vision
   return s
@@ -115,6 +139,7 @@ export function formFromSaved(s: SavedAi): AiForm {
     maxTokensPerDay: s.maxTokensPerDay ? String(s.maxTokensPerDay) : '',
     maxFixRounds: String(s.maxFixRounds ?? DEFAULT_FIX_ROUNDS),
     maxOutputTokens: String(s.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS),
+    contextWindow: String(s.contextWindow ?? DEFAULT_CONTEXT_WINDOW),
     replaceKey: !s.hasApiKey,
     apiKey: '',
     vision: s.supportsVision ?? inferModelVision(provider, s.model ?? ''),
@@ -151,6 +176,7 @@ export function aiErrors(f: AiForm, hasApiKey: boolean): AiErrors {
   if (out !== '' && (!INT.test(out) || Number(out) < MIN_OUTPUT_TOKENS || Number(out) > MAX_OUTPUT_TOKENS)) {
     e.maxOutputTokens = 'outputRange'
   }
+  if (!contextWindowValid(f.contextWindow)) e.contextWindow = 'contextRange'
   return e
 }
 
@@ -170,6 +196,8 @@ export function batchPayload(f: AiForm, s: SavedAi): SettingsBatchUpdateInput | 
   put(KEY.maxFixRounds, fix, s.maxFixRounds ?? DEFAULT_FIX_ROUNDS)
   const output = f.maxOutputTokens.trim() === '' ? DEFAULT_OUTPUT_TOKENS : Number(f.maxOutputTokens.trim())
   put(KEY.maxOutputTokens, output, s.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS)
+  const ctx = f.contextWindow.trim() === '' ? DEFAULT_CONTEXT_WINDOW : Number(f.contextWindow.trim())
+  put(KEY.contextWindow, ctx, s.contextWindow ?? DEFAULT_CONTEXT_WINDOW)
   if (f.visionTouched) put(KEY.supportsVision, f.vision, s.supportsVision)
   const out: SettingsBatchUpdateInput = {}
   if (Object.keys(values).length > 0) out.values = values

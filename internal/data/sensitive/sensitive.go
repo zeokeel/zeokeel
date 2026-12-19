@@ -39,6 +39,7 @@ type MAC interface {
 func DataKeyID(appKey string) string { return "dek_app_" + appKey }
 
 // encryptable 是允许 x-zeokeel-encrypted 的逻辑类型（第 5.5.10 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var encryptable = map[string]bool{"text": true, "longtext": true, "email": true, "phone": true, "url": true}
 
 // TypeAllowed 报告逻辑类型 t（x-zeokeel-type）是否允许加密。
@@ -157,6 +158,7 @@ func (c *Codec) Open(v any) (any, error) {
 	return string(pt), nil
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var allowedOps = map[string]bool{"eq": true, "ne": true, "in": true, "nin": true, "is_null": true}
 
 // FilterOpAllowed 报告加密字段是否支持过滤操作符 op（第 5.5.10 节）。

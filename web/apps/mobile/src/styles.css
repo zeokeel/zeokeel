@@ -593,6 +593,8 @@ body {
 }
 .m-convert-qty {
   flex: none;
+  /* 数量输入只需几位数，宽度固定在行内（ADR-480：控件宽度不写在页面 style 里） */
+  width: 96px;
   padding: 4px 8px;
   border: 1px solid var(--adm-color-border, #ddd);
   border-radius: 6px;
@@ -1473,17 +1475,24 @@ html[data-zk-bg="image"] .m-tabs-layout,
 html[data-zk-bg="image"] .m-page {
   background: transparent;
 }
+/* 液态玻璃（ADR-478）：顶栏与底部标签栏是导航层玻璃（轻模糊 + 顶部细高光），弹层是浮层玻璃；内容区卡片仍为实底 */
 html[data-zk-glass="on"] .m-navbar,
 html[data-zk-glass="on"] .m-tabbar {
   background: color-mix(in srgb, var(--adm-color-background) var(--zk-glass-menu), transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
-  backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--zk-glass-blur-nav)) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(var(--zk-glass-blur-nav)) saturate(var(--zk-glass-saturate));
+}
+html[data-zk-glass="on"] .m-tabbar {
+  box-shadow:
+    inset 0 1px 0 var(--zk-glass-rim-hi),
+    0 -8px 24px -16px rgba(0, 0, 0, calc(0.18 + 0.12 * var(--zk-glass-depth)));
 }
 html[data-zk-glass="on"] .adm-popup-body,
 html[data-zk-glass="on"] .adm-center-popup-body {
   background: color-mix(in srgb, var(--adm-color-background) var(--zk-glass-panel), transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
-  backdrop-filter: blur(12px) saturate(var(--zk-glass-saturate));
+  -webkit-backdrop-filter: blur(var(--zk-glass-blur-overlay)) saturate(var(--zk-glass-saturate));
+  backdrop-filter: blur(var(--zk-glass-blur-overlay)) saturate(var(--zk-glass-saturate));
+  box-shadow: inset 0 1px 0 var(--zk-glass-rim-hi);
 }
 
 /* 手机上的点击目标 ≥ 44×44（WCAG 2.5.5；第八轮审计：全部已读、记一件事、删除 / 编辑、新对话、去授权、处理过程等只有 23–27px 高） */

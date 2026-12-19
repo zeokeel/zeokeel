@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { OrgSearchOutput, OrgTreeOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
+import { tokens } from '@zeokeel/ui'
 import { Select, Space, TreeSelect } from 'antd'
 import { useState } from 'react'
 import { departmentTreeOptions } from '../features/platform-admin/tree.ts'
@@ -164,7 +165,7 @@ export function SubjectPicker({
       {types.length > 1 && (
         <Select
           aria-label={t('subject.type')}
-          style={{ width: 120 }}
+          style={{ width: tokens.control.width.sm }}
           value={value.subjectType}
           options={types.map((s) => ({ value: s, label: t(`subject.${s}`) }))}
           onChange={(s) => onChange({ subjectType: s })}

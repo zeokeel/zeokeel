@@ -371,6 +371,7 @@ func (s *Service) fireRoutineDateRecordsTx(ctx context.Context, tx pgx.Tx, r *ro
 	return created, nil
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var routineTodoSourceNames = map[string]string{"approval": "审批待办", "cc": "抄送待阅", "external": "待办"}
 
 // routineTodoTick 处理 "收到新待办" 触发（agent_routine_tick 每分钟）：每条定时任务一个事务，

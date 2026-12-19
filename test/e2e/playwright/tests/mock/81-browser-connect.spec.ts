@@ -90,7 +90,8 @@ test('对话：助理需要浏览器但插件不在线 → 提示原因与「去
   await expect(page.getByText('已完成', { exact: false })).toHaveCount(0)
   await expect(page.getByText('连接浏览器后我会继续')).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/4-chat-offline.png`, fullPage: true })
-  await prompt.getByRole('button', { name: '去连接浏览器' }).click()
+  // 按钮样式的站内链接（LinkButton，ADR-480）
+  await prompt.getByRole('link', { name: '去连接浏览器' }).click()
   await expect(page).toHaveURL(/\/me\/browser$/)
   await expect(page.locator('[data-zk="browser-connection"]')).toBeVisible()
 })

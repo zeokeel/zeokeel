@@ -111,7 +111,7 @@ type OpenTabRequest struct {
 }
 
 type simpleRequest struct {
-	kind  string // listTabs | openTab
+	kind  string // listTabs | openTab | pageAction
 	reply chan simpleReply
 }
 
@@ -556,6 +556,11 @@ func (b *Bridge) simpleCall(ctx context.Context, userID uuid.UUID, sessionID, ki
 	if err != nil {
 		return nil, nil, &Error{Code: CodeInternal, Message: "生成 requestId 失败", Err: err}
 	}
+	return b.simpleCallID(ctx, userID, sessionID, kind, reqID, frame, simpleRequestTimeout)
+}
+
+// simpleCallID 以指定 requestId 与超时下发简单请求并等待对应的结果帧。
+func (b *Bridge) simpleCallID(ctx context.Context, userID uuid.UUID, sessionID, kind, reqID string, frame map[string]any, timeout time.Duration) (json.RawMessage, *session, error) {
 	sr := &simpleRequest{kind: kind, reply: make(chan simpleReply, 1)}
 	b.mu.Lock()
 	s, c, aerr := b.ownedConnLocked(userID, sessionID)
@@ -581,7 +586,7 @@ func (b *Bridge) simpleCall(ctx context.Context, userID uuid.UUID, sessionID, ki
 		c.shutdown(false)
 		return nil, s, &Error{Code: CodeSessionClosed, Message: "向浏览器插件发送指令失败", Err: err}
 	}
-	timer := time.NewTimer(simpleRequestTimeout)
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case r := <-sr.reply:
@@ -646,6 +651,11 @@ func (b *Bridge) OpenTab(ctx context.Context, in OpenTabRequest) (TabInfo, error
 	var blocked []string
 	if aerr == nil {
 		blocked = append(blocked, s.blockedHosts...)
+		if serr := s.stoppedErrLocked(in.TaskID); serr != nil {
+			aerr = serr
+		} else {
+			s.noteTaskLocked(in.TaskID)
+		}
 	}
 	b.mu.Unlock()
 	if aerr != nil {
@@ -695,7 +705,7 @@ func (b *Bridge) OpenTab(ctx context.Context, in OpenTabRequest) (TabInfo, error
 	return tab, nil
 }
 
-// handleSimpleReply 把 tabsResult / tabOpened 帧交给等待者；未知 requestId 视为协议违规。
+// handleSimpleReply 把 tabsResult / tabOpened / pageActionResult 帧交给等待者；未知 requestId 视为协议违规。
 func (b *Bridge) handleSimpleReply(c *connState, raw []byte, kind string) bool {
 	var msg struct {
 		RequestID string `json:"requestId"`
@@ -711,7 +721,7 @@ func (b *Bridge) handleSimpleReply(c *connState, raw []byte, kind string) bool {
 		return false
 	}
 	sr := s.simple[msg.RequestID]
-	want := map[string]string{"tabsResult": "listTabs", "tabOpened": "openTab"}[kind]
+	want := map[string]string{"tabsResult": "listTabs", "tabOpened": "openTab", "pageActionResult": "pageAction"}[kind]
 	if sr == nil || sr.kind != want {
 		b.mu.Unlock()
 		return b.protocolViolation(c, kind+" 对应的 requestId 不存在")

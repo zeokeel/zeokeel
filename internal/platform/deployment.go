@@ -23,6 +23,7 @@ const (
 const maxEnvLabelRunes = 20
 
 // envColors 是环境标识可用的预设色名（与界面标签颜色一致）。
+// bounded: 只读常量表，初始化后不再写入。
 var envColors = map[string]bool{"red": true, "orange": true, "gold": true, "green": true, "cyan": true, "blue": true, "purple": true, "gray": true}
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

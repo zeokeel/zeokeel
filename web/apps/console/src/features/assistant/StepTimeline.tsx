@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons'
 import { type AppItemV2, assistantThread } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { cssVar, useNow } from '@zeokeel/ui'
+import { cssVar, tokens, useNow } from '@zeokeel/ui'
 import { type ReactNode, useState } from 'react'
 import { useApps } from '../../shared/apps.ts'
 import { stepTargets } from './aiwork.ts'
@@ -136,7 +136,7 @@ export function CommandOutput({ entry }: { entry: ChatEntry }) {
   const total = out.length + err.length
   const hidden = total > shown.length + errShown.length
   return (
-    <div data-zk="step-command" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div data-zk="step-command" style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
       <pre className="zk-step-term">
         {entry.command && <div className="zk-step-term-cmd">{`$ ${entry.command}`}</div>}
         {shown.map((l, i) => (
@@ -258,7 +258,7 @@ export function StepRow({
         <div className="zk-step-head">{head}</div>
       )}
       {(target && entry.toolStatus === 'ok') || entry.connectUrl ? (
-        <div className="zk-step-detail" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <div className="zk-step-detail" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3] }}>
           {target && entry.toolStatus === 'ok' && (
             <TargetLink target={target} {...(onNavigate ? { onNavigate } : {})} />
           )}
@@ -416,7 +416,7 @@ export function StepGroup({
       data-zk="chat-steps"
       data-status={sum.status}
       data-count={sum.total}
-      style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}
     >
       <button
         type="button"
@@ -437,14 +437,17 @@ export function StepGroup({
         </div>
       )}
       {!open && connects.length > 0 && (
-        <div data-zk="chat-steps-connect" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <div data-zk="chat-steps-connect" style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space[3] }}>
           {connects.map((u) => (
             <ConnectLink key={u} url={u} onNavigate={onNavigate} />
           ))}
         </div>
       )}
       {!open && targets.length > 0 && (
-        <div data-zk="chat-steps-targets" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12 }}>
+        <div
+          data-zk="chat-steps-targets"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: tokens.space[3], fontSize: tokens.font.size.xs }}
+        >
           {targets.map((tg) => (
             <TargetLink
               key={`${tg.app}/${tg.object}/${tg.recordId ?? ''}`}
@@ -476,7 +479,7 @@ export function PlanCard({ plan, active }: { plan: ThreadPlan | undefined; activ
         onClick={() => setOpen(!expanded)}
       >
         <StepIcon state={p.complete ? 'done' : active ? 'in_progress' : 'pending'} />
-        <strong style={{ fontWeight: 600 }}>{t('assistantSteps.plan.title')}</strong>
+        <strong style={{ fontWeight: tokens.font.weight.semibold }}>{t('assistantSteps.plan.title')}</strong>
         <span className="zk-plan-progress">{t('assistantSteps.plan.progress', { done: p.done, total: p.total })}</span>
         {!expanded && active && p.current && <span className="zk-step-sub">· {p.current}</span>}
         <RightOutlined aria-hidden="true" />

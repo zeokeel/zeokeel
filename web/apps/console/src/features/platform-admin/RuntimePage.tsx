@@ -2,8 +2,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { hasAbility } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { shortId, useApiClient, usePermissions, useUserNames } from '@zeokeel/renderer'
-import { cssVar, EmptyState, ErrorState, px, RowActions, StatusTag, tokens } from '@zeokeel/ui'
-import { Alert, Button, Card, Drawer, Popconfirm, Select, Skeleton, Space, Table, Tabs, Typography } from 'antd'
+import { ConfirmButton, cssVar, EmptyState, ErrorState, px, RowActions, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, Card, Drawer, Select, Skeleton, Space, Table, Tabs, Typography } from 'antd'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { UserSearchSelect } from '../../shared/pickers.tsx'
@@ -647,13 +647,13 @@ export function RuntimePage() {
                         data-zk="runtime-state-filter"
                         value={stateFilter}
                         onChange={(v) => setStateFilter(v)}
-                        style={{ width: 160 }}
+                        style={{ width: tokens.control.width.sm }}
                         options={[
                           { value: '', label: t('runtime.list.allStates') },
                           ...RUNTIME_FILTER_STATES.map((s) => ({ value: s, label: t(`runtime.state.${s}`) })),
                         ]}
                       />
-                      <div style={{ width: 240 }}>
+                      <div style={{ width: tokens.control.width.lg }}>
                         <UserSearchSelect
                           value={userFilter ?? null}
                           onChange={(v) => setUserFilter(v)}
@@ -885,23 +885,20 @@ export function RuntimePage() {
                     >
                       {t('runtimeView.gcPreview')}
                     </Button>
-                    <Popconfirm
-                      title={t('runtime.gc.runConfirm')}
-                      description={t('runtime.gc.runConfirmDesc')}
-                      okButtonProps={{ danger: true }}
-                      okText={t('runtimeView.gcRun')}
-                      onConfirm={() => gc(false)}
+                    <ConfirmButton
+                      danger
+                      data-action="runtime-gc-run"
+                      loading={gcMode === 'run'}
                       disabled={busy || gcMode !== null}
+                      confirm={{
+                        title: t('runtime.gc.runConfirm'),
+                        description: t('runtime.gc.runConfirmDesc'),
+                        okText: t('runtimeView.gcRun'),
+                      }}
+                      onConfirm={() => gc(false)}
                     >
-                      <Button
-                        danger
-                        data-action="runtime-gc-run"
-                        loading={gcMode === 'run'}
-                        disabled={busy || gcMode !== null}
-                      >
-                        {t('runtimeView.gcRun')}
-                      </Button>
-                    </Popconfirm>
+                      {t('runtimeView.gcRun')}
+                    </ConfirmButton>
                   </Space>
                   {gcResult && <GcOutcome dryRun={gcResult.dryRun} result={gcResult.result} />}
                 </Card>

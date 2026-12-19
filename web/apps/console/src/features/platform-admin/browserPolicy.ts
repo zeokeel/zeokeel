@@ -2,6 +2,7 @@
 // 校验规则与后端 NormalizeBrowserSiteBlocklist 对齐：主机名或 *. 后缀、仅小写字母/数字/连字符/点、
 // 归一化大小写与尾点、去重保序、最多 1000 条；留空是合法的空名单（硬禁止项始终生效）。
 import { type ApiClient, ApiError } from '@zeokeel/api-client'
+import type { BrowserDeployInfo } from './browserDeploy.ts'
 
 type Caller = Pick<ApiClient, 'call'>
 
@@ -13,6 +14,8 @@ export interface BrowserPolicy {
   /** 当前名单是否等于默认的银行、支付、政府类站点名单。 */
   isDefault: boolean
   defaultSiteBlocklist: string[]
+  /** 企业统一部署（组策略）信息（ADR-475）；旧平台没有该字段。 */
+  deploy?: BrowserDeployInfo
 }
 
 /** platform.browser.policy.set 的输入：siteBlocklist 与 restoreDefault 互斥。 */

@@ -495,12 +495,12 @@ func (p *EgressProxy) handleConnect(ctx context.Context, taskID string, w http.R
 		_, _ = io.Copy(target, c2t)
 		done <- struct{}{}
 		return nil
-	}, nil)
+	}, run.LogError)
 	run.Go(ctx, "egress-t2c", func(ctx context.Context) error {
 		_, _ = io.Copy(client, t2c)
 		done <- struct{}{}
 		return nil
-	}, nil)
+	}, run.LogError)
 	// 任一方向结束（含半关闭）立即关闭两端，打断另一方向，避免空耗连接/goroutine；计数用 atomic 避免并发读改写竞争。
 	<-done
 	_ = client.Close()
@@ -553,7 +553,7 @@ func (p *EgressProxy) serveTaskTransparent(ctx context.Context, taskID string, l
 			defer func() { _ = tc.Close() }()
 			p.handleTransparentConn(ctx, taskID, tc, resolve)
 			return nil
-		}, nil)
+		}, run.LogError)
 	}
 }
 
@@ -588,12 +588,12 @@ func (p *EgressProxy) handleTransparentConn(ctx context.Context, taskID string, 
 		_, _ = io.Copy(target, &countReader{Reader: client, count: &out})
 		done <- struct{}{}
 		return nil
-	}, nil)
+	}, run.LogError)
 	run.Go(ctx, "egress-transparent-t2c", func(ctx context.Context) error {
 		_, _ = io.Copy(client, &countReader{Reader: target, count: &in})
 		done <- struct{}{}
 		return nil
-	}, nil)
+	}, run.LogError)
 	<-done
 	_ = client.Close()
 	_ = target.Close()

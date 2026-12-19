@@ -3,6 +3,7 @@ package mcpserver
 import "strings"
 
 // scope 等级：同一前缀（platform 或 app:<key>）下 admin ⊇ write ⊇ read（规格第 8.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var scopeRank = map[string]int{"read": 1, "write": 2, "admin": 3}
 
 // splitScope 把 "app:crm:write" 拆为前缀 "app:crm" 与等级 2；不是分级 scope 时 rank 为 0。

@@ -22,4 +22,10 @@ describe('/admin/audit 筛选区窄屏布局（375 宽）', () => {
     expect(page).toContain('className="zk-audit-filters"')
     expect(page).toContain("style={{ width: '100%', maxWidth: '100%' }}")
   })
+
+  it('筛选表单放在列表工具栏（Toolbar）里，不再自带下边距（第 12.10.4 节，ADR-480）', () => {
+    expect(page).toMatch(/<Toolbar>\s*<Form\b/)
+    expect(page).not.toMatch(/className="zk-audit-filters"[\s\S]{0,200}marginBottom/)
+    expect(css).toMatch(/\[data-zk="toolbar-filters"\]:has\(> \.zk-audit-filters\) \{[^}]*flex: 1 1 100%/)
+  })
 })

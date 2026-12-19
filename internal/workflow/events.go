@@ -31,6 +31,7 @@ type CloudEvent struct {
 	Extensions map[string]any `json:"-"`
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var knownAttrs = map[string]bool{"specversion": true, "id": true, "source": true, "type": true, "subject": true, "time": true,
 	"datacontenttype": true, "data": true, "zeokeeldepth": true}
 

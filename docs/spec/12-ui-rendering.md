@@ -373,7 +373,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app_<key>_sys.saved_view TO zeokeel_app_
 - `branding.primaryColor`：站点以它替换 `colorPrimary`（antd 由此派生 1–10 色阶）；与白色对比度 < 3:1 时主色按钮文字改为 `colorText`，并在构建工作室外观页提示。
 - 状态的语义色调（ADR-125）：平台界面（非 DSL 枚举）的状态标签一律用 `StatusTag` 的 `tone`：`success` 成功 / 已完成 / 已上线 / 已连接（green）、`processing` 进行中 / 一般标记（blue）、`warning` 警告 / 待处理 / 未保存（orange）、`error` 失败 / 驳回 / 已撤销 / 高风险（red）、`neutral` 中性 / 已停用 / 已取消（default）、`accent` 强调（委托、部门范围、关联，purple）；共用映射如风险等级 `RISK_TONE`、审批状态 `APPROVAL_STATUS_TONE` 在 `@zeokeel/ui` 中定义，桌面端与移动端一致。禁止 antd / antd-mobile 带 `color` 的 `Tag`（静态检查 `designGuards.test.ts`；部署环境标识用平台设置的环境色，例外）。
 - 克制配色（ADR-352）：颜色 token `fillActive`（浅 `#E8EBF0` / 暗 `#2C313D`）用于导航与列表的选中态（中性灰底 + 正文色，不用主色浅底）；`StatusTag` 的 `tone` 为 success / processing / neutral 时为安静样式（中性底 + 语义色圆点，`data-variant="quiet"`），warning / error / accent 仍为彩色底；DSL 枚举配色不变。数量徽标底色与白字对比 < 4.5:1 时用深红 `#C8322F`。
-- 暗色主题（ADR-129）：`tokens.ts` 另有 `darkTokens`（只替换颜色与状态色），文字 / 背景组合同样 ≥ 4.5:1（主色提亮为 `#7B96F7`，主色按钮上用深色文字）；antd 使用 `darkAlgorithm`，`--zk-*` 与 `--zk-status-*` 变量换为暗色值并声明 `color-scheme`。个人偏好 `theme`：`light`（缺省）/ `dark` / `system`（跟随 `prefers-color-scheme`），作用于控制台、桌面应用站点与移动端（站点 branding 主色在暗色下与卡片底色对比度不足 4.5:1 时向白色提亮；移动端见 12.6，ADR-147）；登录页仍为浅色。
+- 暗色主题（ADR-129）：`tokens.ts` 另有 `darkTokens`（只替换颜色与状态色），文字 / 背景组合同样 ≥ 4.5:1（主色提亮为 `#7B96F7`，主色按钮上用深色文字）；antd 使用 `darkAlgorithm`，`--zk-*` 与 `--zk-status-*` 变量换为暗色值并声明 `color-scheme`。个人偏好 `theme`：`light`（缺省）/ `dark` / `system`（跟随 `prefers-color-scheme`；登录页不读个人偏好，登录后经前端路由进入页面时立即读取并生效，不需刷新：`ThemedRoot` 在路由之外，经 `routerPath(router)` 订阅路径变化，ADR-480），作用于控制台、桌面应用站点与移动端（站点 branding 主色在暗色下与卡片底色对比度不足 4.5:1 时向白色提亮；移动端见 12.6，ADR-147）；登录页仍为浅色。
 
 ### 12.10.2 字体
 
@@ -390,6 +390,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app_<key>_sys.saved_view TO zeokeel_app_
 | 卡片内边距 / 卡片间距 | 20 / 16 |
 | 表单 | 标签在上；字段纵向间距 16；分组间距 32；单列最大宽度 720，双列在 ≥ 1200 时启用 |
 | 控件高度 | 默认 36，紧凑 32（`density: compact`），大 40（向导主操作） |
+| 控件宽度（筛选 / 输入，ADR-480） | `tokens.control.width`：sm 140（状态、级别、类型等短选项下拉）、md 200（普通下拉、数字与时长输入、应用 / 能力选择）、lg 240（搜索框、人员 / 部门选择）；窄屏由 `maxWidth: '100%'` 或工具栏换行兜底。页面不写其他像素宽度（守卫 `apps/console/src/tokenGuards.test.ts`）；间距属性取刻度外的值时贴近最近一档 |
 | 侧边栏 | 没有顶栏（ADR-424）；侧边栏宽 260，品牌区高 56，右侧 1px `colorSplit`；< 900 时为抽屉 |
 | 内容最大宽度 | 列表与看板不限；详情、表单、设置页 1200；工作台 1280 居中 |
 | 圆角 | 4（标签）、6（控件）、8（卡片、表格容器）、12（对话框、抽屉、向导面板） |
@@ -408,12 +409,26 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app_<key>_sys.saved_view TO zeokeel_app_
 | `EnvBadge` / `EnvBanner` | 测试版徽标与站点顶部 4px 色带 + 提示条（12.12.3） |
 | `AppTile` / `AppCard` | 应用图标块（Logo 或 `icon` + 主色底；没有设置主色时按应用名稳定生成底色，ADR-289）、名称、描述一行、状态（构建中 / 测试版有未发布变更 / 已上线）、"打开" 与 "构建" 两个入口 |
 | `TemplateCard` | 截图位（16:10，无截图时显示该分类插图）、标题、一句话摘要、范围计数（对象 / 角色 / 审批 / 报表）、分类标签 |
-| `StepWizard` | 横向步骤条（≥ 1024）/ 纵向（窄屏）；每步一个主操作 "下一步"，"上一步" 为次要按钮；步骤状态可回看 |
+| `StepWizard` | 横向步骤条（≥ 1024）/ 纵向（窄屏）；每步一个主操作 "下一步"，"上一步" 为次要按钮；步骤状态可回看。窄屏（< 1024）步骤条与附加操作（"稍后继续"、"放弃此应用"）上下排列，附加操作在上方右对齐、可换行，面板内边距 24（< 768 时 16），页脚按钮可换行；布局由样式类 `.zk-wizard-*` 负责（ADR-480） |
 | `ChangeList` | AI 提议与草稿变更清单：按 数据模型 / 权限 / 流程 / 界面 / 设置 分组，每项含资源类型图标、显示名、变更类型（新增 / 修改 / 删除）、复选框、"查看差异"（Monaco DiffEditor）；依赖项自动勾选并提示（第 14.3.3 节） |
 | `QuestionCard` | AI 追问：问题 + 选项（单选 / 多选芯片）+ "其他（自填）"；提交后折叠为摘要 |
 | `KpiCard`、`ChartCard` | 仪表盘部件外框；标题 14/500，数值 24/600 |
-| `DataTable` 约定 | 表头 500；行高 44（紧凑 36）；首列为记录标题且可点击；操作列在最右，最多 2 个可见按钮，其余收入 "更多"；数字右对齐。管理列表的行内操作统一用 `RowActions`：默认外露 1 个（最多 2 个）高频操作，以文字链接显示；其余收进 "⋯"（"更多操作"）菜单；删除、停用、撤销等危险操作不在行内外露，放在菜单末尾（红字、与普通项之间有分隔线），执行前二次确认；当前不可用的操作不在行内显示灰块，在菜单中置灰并在名称下方说明原因（ADR-135）。窄屏（< 768）表格单元格不折行、表格横向滚动（ADR-139） |
-| 确认与危险操作 | 删除、清空、重置、丢弃使用 `Modal.confirm` + `colorError` 按钮，文案写明后果（"将删除测试版中的全部 1,284 条记录，正式版不受影响"） |
+| `DataTable` 约定 | 表头 500；行高 44（紧凑 36）；首列为记录标题且可点击（行内操作不再重复 "打开"，应用站点列表只有能编辑时才有操作列 "编辑"，ADR-480）；操作列在最右，最多 2 个可见按钮，其余收入 "更多"；数字右对齐。管理列表的行内操作统一用 `RowActions`：默认外露 1 个（最多 2 个）高频操作，以文字链接显示；其余收进 "⋯"（"更多操作"）菜单；删除、停用、撤销等危险操作不在行内外露，放在菜单末尾（红字、与普通项之间有分隔线），执行前二次确认；当前不可用的操作不在行内显示灰块，在菜单中置灰并在名称下方说明原因（ADR-135）。窄屏（< 768）表格单元格不折行、表格横向滚动（ADR-139） |
+| 确认与危险操作 | 删除、清空、重置、丢弃使用 `Modal.confirm` + `colorError` 按钮，文案写明后果（"将删除测试版中的全部 1,284 条记录，正式版不受影响"）。页面里需要二次确认的按钮一律用 `ConfirmButton`（ADR-472）：`danger` 时为对话框 + 红色确认按钮，否则为气泡确认（`Popconfirm`）；确认按钮文字缺省与操作同名（"删除"、"下线"），不用笼统的 "确定"；`confirm.description` 写后果。表格行内的确认仍由 `RowActions` 的 `confirm` 负责 |
+| `Toolbar` | 列表上方的筛选与操作栏（ADR-472）：搜索框、筛选下拉、视图切换在左（`children`），针对整张列表的操作（导出、批量操作）在右（`actions`，主操作在最后）；窄屏各自换行；与下方表格的间距为卡片间距 16。管理列表不再各自用 `Space` + `marginBottom` 拼 |
+| `SectionTitle` | 卡片、对话框、抽屉、详情内的分区小标题（ADR-480）：16/600、正文色，与 `Section` 标题、卡片标题同级，下边距 8（`inline` 与标签、按钮同行时无外边距）；页面里不再用 `Typography.Title` 作小标题（守卫 `apps/console/src/pageHeaderGuards.test.ts`）。整块带边框的分区仍用 `Section` |
+| `LinkButton` | 按钮样式的站内链接（ADR-472）：渲染为一个带 `href` 的 `<a class="ant-btn">`，单击单页导航、可在新标签页打开。替代 `<Link tabIndex={-1}><Button/></Link>`（链接里套按钮，键盘与读屏重复）；页头操作区里的跳转（"通知设置"、"返回版本列表"）也用它，不用文字链接 |
+
+**按钮与操作区（ADR-472）**：规格此前只规定了页头与行内操作，以下按 antd 与常见后台惯例补齐，桌面端与移动端一致。
+
+- **位置与顺序**：页头（`PageHeader.actions`）、列表工具栏（`Toolbar.actions`）、卡片头（`extra`）、对话框与抽屉底部的操作一律右对齐；从左到右为 次要操作 → 危险操作 → 主操作，主操作在最右；对话框的 "取消" 在确认按钮左边（antd 默认）。表单页的提交按钮在表单末尾左对齐（标签在上的单列表单，与字段左边对齐），"取消" 在其右侧。
+- **类型**：每个操作区至多一个主色按钮（`type="primary"`），一屏至多一个（12.10.1）；危险操作用 `danger`（默认样式，红字红框），不与 `primary` 叠加，除非是确认对话框本身的确认按钮；文字链接（`type="link"`、`<Link>`）只用于句中、表格行内（`RowActions`）与区块内的 "查看全部"，页头与工具栏不放文字链接，跳转用 `LinkButton`。
+- **二次确认**：见上表 "确认与危险操作"；页面里一律用 `ConfirmButton`，不手写 `Popconfirm` 包 `Button`（守卫 `apps/console/src/buttonGuards.test.ts`）。
+- **文案**：按钮以动词开头；同类操作同名——表单与设置的提交为 "保存"（`common.save`），新建类对话框的确认为 "创建"（`common.create`），只显示结果的对话框（如密钥只显示一次）为 "完成"（`common.done`），取消为 "取消"（`common.cancel`）；带 `onOk` 的对话框必须给 `okText`，不出现笼统的 "确定"。
+- **图标**：按钮图标只用 `@ant-design/icons` 的 Outlined 线性图标；Filled 实心图标只用于结果与状态的大图标（成功、失败、警告）。页头的 "新建<对象>" 不带图标，区块内的 "添加<子项>" 可带 `PlusOutlined`。
+- **列表布局（ADR-480）**：列表页只有一种布局——`PageHeader` 在卡片外；筛选工具栏（`Toolbar`）、分类页签（`Tabs`）、批量操作条与表格 / 列表放在页头下方的**同一张卡片**里（管理列表、应用站点列表、通知、待办、审批中心一致）。窄屏（< 768）站点列表工具栏的 "高级筛选"、"列设置" 只显示图标（按钮名不变），与视图选择留在同一行。
+- **确认对话框文字**：`modal.confirm` / `Modal.confirm` 都给 `okText`（与操作同名），守卫同 `buttonGuards.test.ts`（ADR-480）。
+- **间距 token**：页面样式里间距、字号、字重、圆角取刻度内的值时用 `tokens`（`tokens.space[n]`、`tokens.font.size.*`、`tokens.font.weight.*`、`tokens.radius.*`），不写数字字面量（守卫 `apps/console/src/tokenGuards.test.ts`，覆盖控制台与移动端）。
 
 ### 12.10.5 文案
 
@@ -427,7 +442,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app_<key>_sys.saved_view TO zeokeel_app_
 - 列表类能力的输出一律是对象（`{items, …}`，第 10.13 节），前端从 `@zeokeel/schema-types` 生成的类型取值，禁止假设能力直接返回数组（v1 试用中工作台的 `n.filter is not a function` 即此类错误）；每个页面的数据加载放在 react-query 中并有错误边界（错误时显示 `EmptyState` 的错误变体 `ErrorState`；可重试的错误才有 "重试"，见下条）。
 - **查询缓存键**（ADR-219）：同一个 `QueryClient`（console 应用含其使用的 `@zeokeel/renderer` 等包；移动端独立）里，**同一 `queryKey` 只对应一种缓存形状**——各处 `queryFn` 的原始返回必须一致（数组与 `{items}`、整包与单个字段、`useInfiniteQuery` 的 `{pages}` 与普通查询都不得混用），展示差异用 `select`；`setQueryData` 写入的也必须是同一形状。约定：① 被多处使用的查询，把键与 `queryFn` 收敛到一个共享工厂（返回 `queryOptions(...)` 或封装成 hook，如 `shared/apps.ts` 的 `appsQuery` / `useApps`、`builder/api.ts` 的 `testEnvEffectsQuery`），键常量与工厂同处定义，调用方只覆盖 `enabled`、`select` 等；② 同一前缀下用字面量作判别符时，不得与在同一位置放参数的键同长（如 `['capabilities', 'titles']` 与 `['capabilities', app]`：应用键恰为 `titles` 即撞），判别符另起一位或改用不同长度；③ 守护测试 `apps/console/src/queryKeys.test.ts` 扫描两个应用的全部查询定义与 `setQueryData`，键规范成签名（字面量与常量保留、参数记作 `*`），多处共用的签名必须已核对登记，同签名不得混用 infinite 与普通查询，判别符相撞须有理由登记。v2 试用中侧栏的 `o.some is not a function`（`['platform.app.list']` 一处缓存数组、另两处缓存 `{items}`）即此类错误。
 - **错误显示统一归类**（ADR-041）：所有错误显示（`ErrorState`、移动端 `ErrorView`、操作失败提示 `useAction` / `Toast`）都经过 `@zeokeel/api-client` 的 `describeError`（文案由 `@zeokeel/ui` 的 `errorText` / `ErrorState` 输出），不各自取 `error.message`：
-  - **平台缺陷**——`internal`；`not_found` 且 `details.reason = capability_not_found`（界面调用的能力 ID 由代码给出，不存在即缺陷，第 10.5.1 节）；`retryable = false` 的 `unavailable`——统一显示 "平台内部错误，已记录，编号 `<ref>`"（`error.defect`），`ref` 取 `traceId`，没有时取响应头 `X-Request-Id`（每个 `/api/*` 响应都带，调用日志按它记录）；不显示原始消息（可能含能力 ID 等内部细节）。操作失败不提供 "重试"；**加载失败**（`ErrorState`）若是瞬时故障（网络不可达、5xx、429，`isTransientError`）提供 "重试"（ADR-130）。
+  - **平台缺陷**——`internal`；`not_found` 且 `details.reason = capability_not_found`（界面调用的能力 ID 由代码给出，不存在即缺陷，第 10.5.1 节）；`retryable = false` 的 `unavailable`——统一显示 "平台内部错误，已记录，编号 `<ref>`"（`error.defect`），`ref` 取 `traceId`，没有时取响应头 `X-Request-Id`（每个 `/api/*` 响应都带，与访问日志、调用日志是同一个编号，ADR-467）；不显示原始消息（可能含能力 ID 等内部细节）。`ErrorState` 有编号时在文案后提供 "复制编号"（`error.copyRef`）；`capability_not_found` 的 `details.appLoadError`（应用定义加载失败的原因，字符串）由 `describeError` 返回为 `cause`，`ErrorState` 放在默认收起的 "技术详情"（`error.technicalDetails`）里——`@zeokeel/ui` 不知道当前用户是否平台管理员，原因不含密钥，折叠显示供管理员排查（ADR-467）。操作失败不提供 "重试"；**加载失败**（`ErrorState`）若是瞬时故障（网络不可达、5xx、429，`isTransientError`）提供 "重试"（ADR-130）。
   - 其他错误显示后端 `message`（及 `hint`）；只有 `retryable = true`（含网络不可达）时才提供 "重试"。非 `ApiError` 的前端异常显示其消息并保留 "重试"。
   - 查询自动重试（ADR-130）：所有 `QueryClient` 的 `retry` 为 `@zeokeel/api-client` 的 `shouldRetryQuery`——只对网络错误与 5xx 重试，最多 2 次；4xx 立即显示错误态。
   - 能力 ID 不直接展示给用户：需要指称能力时用 `/api/capabilities` 的 `title`（确认页用后端给出的 `capabilityTitle`）。
@@ -438,30 +453,49 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON app_<key>_sys.saved_view TO zeokeel_app_
   - 每个页面恰好一个 `main` 地标（外壳的内容区，`id="main"`），页面第一个可聚焦元素是 "跳到主要内容"；嵌入外壳的组件不得再渲染 `main`（antd `Layout.Content` 即 `<main>`）。
   - 键盘焦点环用 `colorFocusRing`，与背景 ≥ 3:1。
   - 点击目标至少 32×32（句中的行内链接除外）；粗指针（触屏）上芯片、文字链接、图标按钮至少 44×44。
-  - 模态对话框：`role="dialog"`、`aria-modal`、`aria-labelledby` 指向标题；打开时焦点在对话框内，Tab / Shift+Tab 不离开对话框，Esc 关闭，关闭后焦点回到触发元素。
+  - 模态对话框：`role="dialog"`、`aria-modal`、`aria-labelledby` 指向标题；打开时焦点在对话框内，Tab / Shift+Tab 不离开对话框，Esc 关闭，关闭后焦点回到触发元素；触发元素已被移除（确认后按钮消失、列表刷新）时，焦点回到它原来所在、仍在页面上的最近祖先区块（`@zeokeel/ui` 的 `installFocusFallback`，控制台启动时安装），不落到 `<body>`（否则下一次 Tab 跳到 "跳到主要内容"）（ADR-480）。
   - 登录页：用户名自动聚焦，键盘顺序 用户名 → 密码（及 "显示密码"）→ 登录。
 
-### 12.10.7 液态玻璃、背景与透明度（第八轮 r8glass + 第九轮 r9glass，ADR-435～439、442）
+### 12.10.7 液态玻璃、背景与透明度（第八轮 r8glass + 第九轮 r9glass + ADR-478 重做，ADR-435～439、442、478）
 
-- **材质**（`packages/ui/src/theme/glass.ts`）：**默认主题就是液态玻璃**——外壳（侧栏、有背景图或纯色时的内容层、页面工具条）、浮层（下拉 / 选择框 / 气泡 / 日期面板 / 对话框 / 抽屉 / 通知 / 全局提示）、卡片 / 区块（`.zk-card`、`.zk-section`、`.ant-card`）、输入类控件、分段控件与按钮都是玻璃；表格与对话正文保持清晰（接近实底的内容层 + 内容层不透明度）。层级靠不透明度、模糊与镜面高光区分，不用彩色；边缘为 1px 内描边 + 顶部高光 + 内侧底部反光 + 外侧细线，阴影柔和而深；浮层与外壳大板圆角 12 / 22（宽 ≥ 900 的浮动板），按钮为胶囊形（主按钮镜面渐变 + 内高光）。底色一律 `color-mix(in srgb, var(--zk-color-…) var(--zk-glass-<层>), transparent)`，层为 `shell / sheet / menu / panel / open`；卡片、输入框另用 `--zk-glass-card`（84%）、`--zk-glass-input`（78%），嵌套卡片不叠加玻璃。
-- **不透明度**：每层 = max(设计下限, 文字所需)。设计下限浅色 shell 56 / sheet 64 / menu 92 / panel 94、深色 50 / 56 / 80 / 90（%）；文字所需 = 正文、次要、辅助说明、链接在 "玻璃底色叠在背景最深 / 最浅颜色上" 的合成色上 ≥ 4.5:1 的最小值（`glassLevels`）。有背景图时背景层组件按当前背景把结果写到 `<html>` 的 style 上。模糊 28px（< 768 与手机 14px；小玻璃卡与窄屏 14px），saturate 1.5（深色 1.4）。
-- **环境光（默认纯色背景）**：纯色不再等于实色。`<html data-zk-glass="on">` 且没有背景图时，页面背后铺 `--zk-glass-ambient`：四个低饱和柔光光斑（蓝 / 紫 / 青 / 暖）叠在微渐变底色上，光斑 28–30% 叠在底色上、28s 缓慢漂移（全局减少动效规则会停掉）；颜色界限 `AMBIENT_BOUNDS`，自动测试证明各层设计下限在环境光上仍让文字 ≥ 4.5:1。玻璃透出这些光才有液态的层次感。
-- **降级**：`<html data-zk-glass="on|off">`——本人 "减少透明度"、系统 `prefers-reduced-transparency`、不支持 `backdrop-filter`、低性能设备（≤ 2 核、≤ 2 GB 内存或省流量）时为 off，各层固定 100% 实底、关闭环境光与高光；CSS 另有 `@supports not` 与媒体查询兜底。
-- **外壳**：玻璃外壳样式随主题注入（`glassCss`，首屏），默认生效：`<html data-zk-bg="image">` 时背景层固定在最底层（`features/appearance/ShellBackdrop.tsx`，随外壳按需加载；纯色时不加载背景层，环境光由 CSS 铺）；宽 ≥ 900 时侧栏与内容层为四周留 10px 的浮动圆角玻璃板（圆角 22），< 900 时内容层铺满、侧栏为抽屉。
-- **两类页面**：AI 首页与对话页（`data-full="true"`）不铺内容层，外壳透明、只叠很淡的页面色 `--zk-glass-open`（只让直接压在背景上的正文、次要文字、链接 ≥ 4.5:1，无模糊；深色内置背景为 0），输入框、待办数字块、下一步卡、模式切换与对话正文（`.zk-ai-thread`）是浮在背景上的玻璃卡片；管理后台与业务应用的列表、表单、详情的内容层是 sheet 玻璃板（深色用页面色），卡片 / 区块是 `--zk-glass-card` 玻璃卡。侧栏与敞开区域内辅助说明色改用次要文字色（`surfaceTexts`）。
-- **背景**：纯色（默认）/ 6 张内置矢量背景（柔光、远山、水波、晨雾、几何、纸感，浅深两版，`public/backgrounds/<id>-<light|dark>.svg`，独立文件按需加载，每张 ≤ 10 KB，低饱和）/ 自定义图片（服务端校验与缩放，见第 10.13 节 `platform.ui.background.*`、第 4.5.1 节 `ui_appearance`）。每张内置背景声明颜色界限，自动测试检查文件里的颜色都在界限内且四层玻璃上文字 ≥ 4.5:1。自定义图片按服务端亮度统计计算（模糊 < 8px 按纯黑与纯白），"淡化" 0–80%、"模糊" 0–40px；图片明暗变化大时侧栏与内容层自动更不透明。
+参考来源：Apple WWDC25《Meet Liquid Glass》与 Human Interface Guidelines · Materials；华为 HarmonyOS 6 "沉浸光感"（HDS `systemMaterialEffect`：NONE / ADAPTIVE / IMMERSIVE）；荣耀 MagicOS 的流光与弹性动效。原则：**透镜为主、模糊为辅；玻璃只用于浮在内容之上的导航与控件层；内容层实底；不叠玻璃；静止时安静，交互时才"活起来"**。
+
+- **分层**（`packages/ui/src/theme/glass.ts`，宿主选择器 `GLASS_HOSTS` 是样式与运行时的单一来源）：
+  - **导航 / 控件层 = Regular 玻璃**：侧栏、页面工具条（非 AI 页面）、对话输入框（`.zk-ai-composer`）、AI 页的模式切换（分段控件）、下拉 / 选择框 / 气泡 / 日期面板、对话框、抽屉、通知与全局提示、`GlassSurface`。按尺寸分三档 control < nav < overlay：尺寸越大材质越"厚"（模糊、透镜位移与阴影依次加强）。
+  - **内容层 = 实底**：卡片 / 区块（`.zk-card`、`.zk-section`、`.ant-card`）、表格、列表、表单输入框、默认按钮、AI 首页的待办与下一步卡、对话正文（`.zk-ai-thread`）为 `bgContainer` 实底 + 1px 细线与极轻阴影（`--zk-glass-sheet-shadow`），没有背景滤镜；管理后台等页面的内容板（`.zk-shell-col`）为 sheet 层（浅色 96%、深色 94%，无滤镜）。
+  - **禁止玻璃叠玻璃**：玻璃上的元素（菜单项、输入框、按钮）只用填充、透明度与次要文字色做成材质的一部分，不再有自己的背景滤镜；嵌套的卡片同样实底。
+  - **着色只给主操作**：主按钮（`type="primary"`，危险按钮除外）为主色玻璃：`color-mix(主色 var(--zk-glass-tint), transparent)` + 顶部 6% 镜面 + 内高光 + 指针光；`--zk-glass-tint` = 让按钮文字在主色叠在纯白 / 纯黑 / 页面色 / 卡片色（再叠镜面）上都 ≥ 4.5:1 的最小值，下限 88%（`tintAlpha`）。其他按钮不着色。
+  - **Regular 与 Clear 不混用**：默认全站 Regular。Clear 只在背景图模式（`data-zk-bg="image"`）下用于导航层：去掉顶部镜面，叠一层页面色暗化（`--zk-glass-clear-dim`，16% → 6%），不透明度仍按背景计算。
+- **材质构造**：宿主 `isolation:isolate`、背景透明；玻璃面画在宿主的 `::before`（`z-index:-1`）：`backdrop-filter: var(--zk-glass-lens,) blur(…) saturate(…)` + 底色 `--zk-glass-fill` + 指针光 + 顶部镜面 + 1px 内高光；`::after` 是 1px 的边缘高光环（`conic-gradient(from var(--zk-glass-angle), …)` + 遮罩只留边：左上最亮、侧边弱、底部弱反光）。**外投影只在宿主上**（Chromium 会把带 `backdrop-filter` 元素的外阴影裁出硬边）。底色一律 `color-mix(in srgb, var(--zk-color-…) calc(var(--zk-glass-<层>) * var(--zk-glass-k)), transparent)`，层为 `shell / sheet / menu / panel / open`。
+- **参数**（深浅分开调参）：模糊 control / nav / overlay = 浅色 4 / 7 / 9 px、深色 5 / 8 / 10 px；saturate 1.25（深色 1.2，附近彩色内容的溢光）；透镜（位移强度 / 位移带宽度）10/8、18/14、26/20 px，登录卡片 44/26；边缘高光环浅色白 98% / 40% / 70%，深色白 34% / 7% / 16%；指针光浅色白 55%、深色 4%。不透明度设计下限浅色 shell 56 / sheet 96 / menu 92 / panel 94、深色 50 / 94 / 80 / 90（%），每层实际值 = max(设计下限, 文字所需)：正文、次要、辅助说明、链接在 "玻璃底色叠在背景最深 / 最浅颜色上" 的合成色上 ≥ 4.5:1（`glassLevels`；shell / menu / panel 按 saturate 后的背景计算，sheet / open 没有滤镜按原背景计算）。有背景图时背景层组件按当前背景把结果写到 `<html>` 的 style 上。
+- **边缘透镜**（`packages/ui/src/theme/glassRuntime.ts`）：按宿主的边框盒尺寸与圆角生成圆角矩形边缘位移图（`lensMapPixels`：中部不位移，越靠近边缘位移越大、朝内取样，圆角处沿对角方向；半分辨率 canvas → data URL），放进隐藏 `<svg>` 的 `<filter>`（`feImage` + `feDisplacementMap`，userSpaceOnUse），写到宿主的 `--zk-glass-lens: url(#zk-lens-<w>x<h>r<r>b<b>s<s>)`。`ResizeObserver` 跟随尺寸，同尺寸同参数共用一个滤镜（引用计数 + 最近最少使用淘汰，容量 32），面积 > 1.6M px² 的宿主不做透镜；新出现的宿主由 `MutationObserver` 发现（只在 immersive 档位运行）。只有 Chromium（`userAgentData.brands` 含 Chromium 且 `CSS.supports('backdrop-filter','url(#…)')`）开启，其余浏览器为轻模糊。
+- **交互**：
+  - 指针光：`pointermove`（鼠标 / 笔）在最近的宿主或主按钮上写 `--zk-glass-px / py`（rAF 节流），`--zk-glass-lit` 置 1，`::before` 的径向光跟随指针；边缘高光环的 `--zk-glass-angle` 转向指针方向（注册为 `<angle>`，0.7s spring 过渡），即"光沿边缘流动"。离开时光退去、高光回到左上。
+  - 按压弹性：`pointerdown` 给按钮（链接按钮除外）与 `GlassSurface pressable` 加 `data-zk-press`：0.12s 缩到 0.965、`--zk-glass-press` 让光从触点扩散到整个元素；松手后按 `--zk-glass-spring`（`cubic-bezier(0.34,1.56,0.64,1)`，带过冲）回弹；按下至少保持 120ms。触摸时光从触点亮起、松手后退去。
+  - 流光（荣耀）：`GlassSurface` 的 `aria-busy="true"` 时边缘高光环匀速绕一圈（1.8s）；主按钮 loading 时扫过一道流光。
+  - 静止时保持安静：没有常驻动画（环境光呼吸除外，且只在 immersive）。
+- **出现与消失 = 凝结 / 消散**，不靠整体淡入淡出：注册属性 `--zk-glass-k`（0–1）同时调节模糊、饱和、底色强度与高光环；antd 弹层外层（`.ant-dropdown`、`.ant-select-dropdown`、`.ant-picker-dropdown`、`.ant-popover`、`.ant-modal` 等）的进场动画替换为 `zk-glass-condense`（k 0→1，0.34s）+ `zk-glass-pop`（0.94→1，spring），离场为 `zk-glass-dissolve`（0.18s），外层 `opacity` 固定为 1（祖先 opacity < 1 会成为 backdrop root，玻璃在淡入期间看不到背后的内容）；只有宿主的子元素（文字内容）做 0.3s 渐显。`GlassSurface condense` 挂载时同样凝结。
+- **自适应阴影与滚动边缘**：阴影透明度随 `--zk-glass-depth` 加深；页面滚动后 `<html data-zk-scrolled="true">`（内容在工具条下方）。非 AI 页面的页面工具条下沿用 18px 遮罩渐隐（scroll edge effect），对话页的消息滚动区上下 20px 用遮罩溶解，不硬切。
+- **焦点光感**（鸿蒙）：窗口失焦或页面隐藏时 `<html data-zk-window="blur">`，所有玻璃边缘光降到 0.45 倍（玻璃"退后"）；宿主内有焦点时边缘光 1.2 倍；对话输入框与 `GlassSurface focusGlow` 聚焦时另加主题色光晕。
+- **环境光（默认纯色背景）**：`<html data-zk-glass="on">` 且没有背景图时，`<html>` 铺微渐变底色，`body::before`（fixed、z-index -1）铺四个低饱和光斑（蓝 / 紫 / 青 / 暖，28–30%）；immersive 档位光斑以 16s 周期在 0.72–1 倍间缓慢呼吸（只动 opacity / transform，合成层完成），颜色界限 `AMBIENT_BOUNDS` 不变，自动测试证明各层设计下限在环境光上仍让文字 ≥ 4.5:1。
+- **性能分档**（`<html data-zk-glass-tier>`，`glassTier`）：`off` = 玻璃关闭（见降级）；`adaptive` = ≤ 4 个逻辑核、≤ 4 GB 内存（`navigator.deviceMemory`）、不能渲染透镜，或首屏 2.5s 后 40 帧探测平均帧间隔 > 22ms（本次会话记在 `sessionStorage['zeokeel.glass.slow']`）：轻模糊 + 高光 + 指针光，无透镜、无环境光呼吸；其余为 `immersive`（全部效果）。运行时由 `ZkThemeProvider` 与移动端 `MobileTheme` 安装（幂等），服务端渲染与测试环境下不做任何事。
+- **降级与可访问性**：`<html data-zk-glass="on|off">`——本人 "减少透明度"、系统 `prefers-reduced-transparency`、不支持 `backdrop-filter`、低性能设备（≤ 2 核、≤ 2 GB 内存或省流量）时为 off：玻璃规则全部不生效，外壳回到 chrome.css 的实色布局；CSS 另有 `@supports not` 与媒体查询兜底（各层 100%、模糊 0、主按钮实色）。`prefers-contrast: more`：各层实底，边缘高光环换成 60% 正文色描边，去掉镜面与指针光。`prefers-reduced-motion`：去掉按压缩放、流光与呼吸（全局规则另把动画与过渡缩到 0.01ms），指针光不再转动高光。
+- **`GlassSurface`**（`@zeokeel/ui`）：`<GlassSurface as size lens pressable condense focusGlow>`，渲染 `.zk-glass[data-glass-size]`，透镜参数可用 `lens={{scale,bezel}}` 覆盖，底色可用内联 `--zk-glass-fill` 覆盖。只用于导航 / 控件层；不要给它或它的祖先做 opacity 动画。
+- **外壳**：玻璃外壳样式随主题注入（`glassCss`，首屏）：`<html data-zk-bg="image">` 时背景层固定在最底层（`features/appearance/ShellBackdrop.tsx`，随外壳按需加载；纯色时不加载背景层）；宽 ≥ 900 时侧栏（玻璃，大面积元素：底色固定为侧栏色、不随背景明暗翻转，saturate 带出背后彩色内容的溢光）与内容板为四周留 10px 的浮动圆角板（圆角 22），< 900 时内容层铺满、侧栏为抽屉（抽屉是 overlay 玻璃）。
+- **两类页面**：AI 首页与对话页（`data-full="true"`）不铺内容板，外壳透明、只叠很淡的页面色 `--zk-glass-open`（只让直接压在背景上的正文、次要文字、链接 ≥ 4.5:1，无模糊；纯色背景为 0）；输入框是玻璃，待办数字块、下一步卡与对话正文是实底内容卡。管理后台与业务应用的列表、表单、详情在 sheet 内容板上，卡片 / 区块实底。侧栏与敞开区域内辅助说明色改用次要文字色（`surfaceTexts`）。
+- **背景**：纯色（默认）/ 6 张内置矢量背景（柔光、远山、水波、晨雾、几何、纸感，浅深两版，`public/backgrounds/<id>-<light|dark>.svg`，独立文件按需加载，每张 ≤ 10 KB，低饱和）/ 自定义图片（服务端校验与缩放，见第 10.13 节 `platform.ui.background.*`、第 4.5.1 节 `ui_appearance`）。每张内置背景声明颜色界限，自动测试检查文件里的颜色都在界限内且各层上文字 ≥ 4.5:1、侧栏 ≤ 72%、敞开区域 ≤ 45%。自定义图片按服务端亮度统计计算（模糊 < 8px 按纯黑与纯白），"淡化" 0–80%、"模糊" 0–40px；图片明暗变化大时侧栏与内容层自动更不透明。
 - **偏好**：`appearance = {background, blur, dim, reduceTransparency, customVersion}`（个人偏好，跨设备同步）；明暗仍为 `theme`。管理员可设全站默认背景（`platform.ui.appearance.default.set`，随 `preferences.get` 的 `defaults.appearance` 返回），本人没选过背景时使用。偏好到达前用 `localStorage['zeokeel.appearance']` 缓存的明暗与外观渲染，避免首屏闪烁；自定义图片缓存在 `zeokeel.appearance.image`。
 - **入口**：个人设置 "外观"（`/me/appearance`：主题、背景卡片（带玻璃缩略图：纯色也铺环境光并显示玻璃面板）、我的图片（上传、换一张、移除、模糊、淡化）、减少透明度、实时预览；平台管理员另有 "全站默认背景"）；个人菜单 "外观" 子菜单的浅色 / 深色 / 跟随系统下方有 "背景与透明度…"；`/me/preferences` 不再重复主题下拉，给一句说明与 "前往外观设置" 链接。
-- **移动端**：同一偏好；纯色时页面背后也是环境光；有背景图时背景之上整屏叠页面底色（按文字对比度计算的遮罩）；顶栏、标签栏、弹层为玻璃；"我的 · 通用" 有 "背景" 与 "减少透明度"，"我的图片" 在电脑上上传。
-- **首屏与预算**：玻璃材质与外壳样式合计约 11 KB（gzip 约 2–3 KB），位于随主题注入的 `glassCss`；有背景图时的背景层与外观页样式仍在按需加载的 `appearance.css`。AI 首页脚本总量上限不变（3,434,184 字节，实测余量约 670 KB）。
-- **共存**：应用站点的 `branding.primaryColor` 不受影响；`bgContainer` / `bgLayout` 未改，PWA 的 theme-color 不变（第 12.14 节）。
+- **移动端**：同一偏好与运行时（分档、触点光、按压弹性）；纯色时页面背后也是环境光；有背景图时背景之上整屏叠页面底色（按文字对比度计算的遮罩）；顶栏、底部标签栏为导航层玻璃（`--zk-glass-blur-nav`，标签栏顶部 1px 高光、阴影随滚动加深），弹层为浮层玻璃（`--zk-glass-blur-overlay`）；"我的 · 通用" 有 "背景" 与 "减少透明度"，"我的图片" 在电脑上上传。
+- **首屏与预算**：玻璃材质与外壳样式位于随主题注入的 `glassCss`（约 21 KB，gzip 约 3.4 KB；`glass.test.ts` 检查原始体积 < 24 KB），运行时（glassRuntime）随 `@zeokeel/ui` 进入口，受首屏体积用例约束；有背景图时的背景层与外观页样式仍在按需加载的 `appearance.css`。AI 首页脚本总量上限不变（3,434,184 字节）。
+- **共存**：应用站点的 `branding.primaryColor` 不受影响（主按钮着色用当前主色）；`bgContainer` / `bgLayout` 未改，PWA 的 theme-color 不变（第 12.14 节）。
 
 ## 12.11 控制台信息架构（v2）
 
 ### 12.11.1 外壳
 
 - 产品显示名与标语（ADR-047、ADR-447、ADR-449）：品牌名、标语、图标与品牌提示的唯一来源是仓库根目录 `brands/<brand>/`（`brand.json` 的 `i18n` 文案；见 `brands/README.md`）；`@zeokeel/i18n` 的 `brandCopy` 把它们映射到 `app.title/tagline/subTagline`、登录页品牌区、`shell.product`、公开表单 `poweredBy` 与浏览器扩展提示。控制台的品牌名为 **ZeoKeel**（i18n `shell.product`；移动端 `app.title`），浏览器标签名为 "<页面> · ZeoKeel"，`index.html` 的初始标题同为 ZeoKeel（控制台与移动端）。主标语 "按你的流程长出来的系统"（`app.tagline`），副标语 "懂业务就够了。说清你想要什么，剩下的交给内置 AI。"（`app.subTagline`）。应用站点（`/a`、`/t`、`/m/a`）只用应用自己的 `branding`，不出现产品名与标语（12.12.4）。
-- 登录页（`/login`）：左侧品牌区依次为产品名、主标语（大标题）、副标语与三条要点（贴合现有流程、测试版先试后发、私有化部署），只用平台文案，不暴露应用信息（12.12.1）；右侧登录表单。窄屏只显示表单区。移动端登录页标题为产品名，下方一行主标语。
+- 登录页（`/login`）：左侧品牌区依次为产品名、主标语（大标题）、副标语与三条要点（贴合现有流程、测试版先试后发、私有化部署），只用平台文案，不暴露应用信息（12.12.1）；右侧登录表单。窄屏只显示表单区。移动端登录页标题为产品名，下方一行主标语。**液态玻璃登录场景**（`features/auth/auth.css`、`AuthScene.tsx`、`GlassCard.tsx`，确认页 / 授权页共用 `AuthPage`）：整页微渐变底 + 缓慢漂移的环境光斑，卡片背后锚定两块品牌色块供玻璃透出；卡片是 `GlassSurface`（12.10.7，ADR-478）：轻模糊（8px，深色 9px）、强边缘透镜（位移 44px / 位移带 26px，Chromium）、沿边高光环、指针光，外沿底色 16%（深色 30%）、文字区再叠一层很薄的 vibrancy 填充使合成不透明度为 60%（深色 67%），卡片背后的色块透过中部清晰可见、只轻微发柔；背景光斑缓慢呼吸；主按钮为着色玻璃；颜色全部由 token 混合；动效为凝结进场、依次进场、聚焦光晕、按钮按压弹性、提交中边缘流光与进度条、失败抖动、成功时玻璃消散并上浮后约 360ms 跳转。`prefers-reduced-motion` 关闭全部位移与漂移并立即跳转；不支持 `backdrop-filter` 或 `data-zk-glass="off"` 时为实底。玻璃上的正文、次要文字、链接与错误提示对比度 ≥ 4.5:1（`authScene.test.ts` 校验）。登录页本身仍固定浅色（ADR-129/147/438），确认页与授权页跟随明暗。
 - 外壳结构（ADR-424，第八轮取代 ADR-351 的 "侧栏 + 顶栏" 与两套外壳）：**全站只有一套外壳、一套左侧栏，没有顶部 header**。AI 对话、我的应用、模板库、新建向导、构建工作室、管理后台、个人设置与业务应用（`/a/*`、`/t/*`）都在这一外壳内（`shell/ShellFrame.tsx`；布局路由 `features/assistant/AiShell.tsx` 按需加载，业务应用由 `features/site/SiteShell.tsx` 套同一 `ShellFrame`）。**整高侧栏**（宽 260，`tokens.layout.siderWidth`，吸顶、底色随内容拉伸）自上而下：品牌区（平台 Logo 与站点名称、部署环境标识、"收起侧栏"，高 56）→ **全局搜索**（品牌下方，按 "/" 聚焦）：应用名、模板名由前端过滤 `platform.app.list` / `platform.template.list`；输入 ≥ 2 个字时（防抖 300 毫秒）另调用 `platform.search` 检索记录，结果按应用分组（分组标题为应用名，每项为记录标题、对象名与命中片段，命中词高亮），选中进入记录详情；有应用未返回结果时末尾提示 "部分应用未返回结果"（第 13.2.4 节，ADR-094）；能用个人助理时另按标题搜本人对话（1 个字起，单独一组 "对话"，最多 5 条，排在应用之后；侧栏不再另有 "搜索对话"），末尾 "问助理：<输入>" → **中部**（随位置切换，见下）→ **底部**：头像与姓名（点开个人菜单）、有管理项时 "管理后台" 图标（进入第一个可见管理分组的第一项，在管理后台时高亮）、任务中心（能用个人助理时，第 21.3.10 节，ADR-353）、通知铃，后两者为图标加角标。个人菜单（ADR-351）：账户信息 · 设置（`/me`）· 技能与连接、用量（有权限时）· 外观（浅色 / 深色 / 跟随系统，改动即保存）· 安装到桌面（PWA，12.14）· 退出；`UserMenu` 的 `extraItems` / `onExtra` / `beforeLogout` 是外壳与功能追加菜单项的扩展点（业务应用追加本应用个人设置、切换应用、进入构建工作室 / 应用设置）。侧栏中部：**AI**（默认，第 21.3.3 节：新对话与搜索对话、两行功能图标、"应用（N）" 九宫格、对话列表、助理身份与设置）；**管理后台**（`/admin/*`：顶部 "← 返回 AI"，下面是管理分组导航）；**个人设置**（`/me/*`）与**构建工作室**（`/studio/:app`）同样顶部 "← 返回 AI"；**业务应用**（"← 返回 AI"、应用图标与名称、问数据 / 检索 / 待办图标、应用 Navigation，12.12.2）。不能用个人助理的用户在 AI 位置看到 "我的应用、待办、模板库" 主导航。对话页的内容区顶部有一条**页面工具条**（不是顶栏：只放 "本对话"，ADR-425；连接器图标在输入框下侧工具行，ADR-444）；侧栏收起或窄屏时，这条工具条左侧是 "展开侧栏"（带待处理角标）与 Logo，其他页面只在这时出现。导航选中态为中性灰底（`fillActive`）+ 正文色，行高 34（ADR-352）。宽度 < 900 时侧栏改为左侧抽屉，抽屉里同样有搜索、中部导航与底部（头像、管理后台、任务、通知）；触屏窄屏访问有手机版的平台页面时跳到 `/m`（12.12.5，ADR-354）。
 - 部署环境标识（ADR-097）：平台设置了 `deployment.env_label` 时，左侧栏品牌区 Logo 右侧（侧栏收起或窄屏时在页面工具条 Logo 右侧）显示该标识，业务应用同一位置（ADR-424）（标签，颜色取 `deployment.env_color`，默认橙色；悬停提示 "当前环境：<标识>"），数据来自 `platform.deployment.info`，每次会话读取一次；未设置时不显示。它标识的是**部署**（开发 / 测试 / 正式），与应用的 "测试版" 徽标无关。
 - 通知（ADR-093）：铃铛徽标为 `platform.notification.count` 的未读数，弹层列出最近 5 条与 "全部已读"，底部进入通知中心（`/me/notifications`）。通知中心按类别分页签（全部、审批、提及、自动化、系统、时限、助理在等你、助理任务，页签带未读数），每条通知**整行可点**（第八轮 r8notify，ADR-428）：有去处的整行是一个链接（标题、正文、时间都在里面，悬停整行高亮、键盘可聚焦），点开直达并自动标为已读，在顶栏弹层里点开同时关闭弹层；没有去处的未读通知整行点一下即标为已读（不跳转）；未读项另有 "标为已读" 按钮（只标记不打开）。移动端 `/m/notifications` 同样整行点开、自动已读：手机上有的页面直达（对话、确认、待我处理、应用记录 / 审批、工作区文件；只带任务、没有会话的助理链接打开助理首页，移动端没有任务详情页），只有电脑上有的页面（用量、令牌、管理端、定时任务）轻提示 "这条通知需要在电脑上打开处理，已标为已读"。去处规则（ADR-245）：应用链接 → 应用站点；平台页面链接 `{page}` → 对应页面（`assistant` → `/assistant/c/<会话>?task=<任务>`、`confirm` → `/confirm/<id>`、`todo`、`me_usage`、`me_tokens`、`admin_billing`（`?tab=`）、`admin_handover`、`admin_clients`（服务账号密钥到期）、`assistant_files`、`assistant_routines`（定时任务被管理员暂停，ADR-255）），与后端 IM 链接共用 `test/fixtures/notification_links.json`；没有链接的旧通知按类别推断（`agent_task` / `agent_waiting` → 助理，`approval` / `sla` → `/todo`，计费、令牌到期、工作区清理、离职交接等系统通知按标题），仍无法推断时不显示为链接。可只看未读、按当前类别 "全部已读"（`platform.notification.mark_all_read`）、加载更多；右上角 "通知设置" 进入 `/me/notification-settings`：类别 × 渠道（站内总是开启、邮件、IM 工作通知）的开关矩阵，改动即保存（`platform.notification.preferences.set`），未设置过的类别标注 "默认"。

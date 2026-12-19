@@ -33,6 +33,8 @@ describe('手机端 "我的文件"（/m/assistant/files，ADR-301）', () => {
     expect(html).toContain('合同.pdf')
     expect(html).toContain('30.0 MB')
     expect(html).not.toContain('m-files-degraded')
+    // 助理电脑可用时有 "新建文件夹"（ADR-481）
+    expect(html).toContain('data-action="m-files-mkdir"')
   })
   it('助理电脑未开启：提示降级；空列表显示引导', async () => {
     const qc = new QueryClient()

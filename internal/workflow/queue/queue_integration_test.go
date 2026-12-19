@@ -366,12 +366,64 @@ func TestReleaseReturnsJob(t *testing.T) {
 	id := mustEnqueue(t, db, NewJob{Queue: q, Kind: "k"})
 	inst := uuid.New()
 	db.Claim(ctx, q, inst, 1)
-	if ok, err := db.Release(ctx, id, inst); err != nil || !ok {
-		t.Fatal(ok, err)
+	if ok, final, err := db.Release(ctx, id, inst); err != nil || !ok || final {
+		t.Fatal(ok, final, err)
 	}
 	got, _ := db.Get(ctx, id)
 	if got.Status != StatusQueued || got.Attempts != 0 || got.LockedBy != nil {
 		t.Fatalf("job = %+v", got)
+	}
+}
+
+// 归还不计数的次数有上限（ADR-474）：每次优雅退出都没跑完的任务（例如一直挂住到实例重启）在 MaxFreeReleases 次之后
+// 归还也计入尝试次数，达到 max_attempts 时改为 failed，不会无限循环。
+func TestReleaseFreeReturnsAreLimited(t *testing.T) {
+	db := newDB(t)
+	ctx := context.Background()
+	q := testQueue()
+	id := mustEnqueue(t, db, NewJob{Queue: q, Kind: "k", MaxAttempts: 2})
+	inst := uuid.New()
+	for i := 1; i <= MaxFreeReleases+2; i++ {
+		if js, err := db.Claim(ctx, q, inst, 1); err != nil || len(js) != 1 {
+			t.Fatalf("第 %d 次领取: %v %v", i, js, err)
+		}
+		ok, final, err := db.Release(ctx, id, inst)
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		got, _ := db.Get(ctx, id)
+		switch {
+		case i <= MaxFreeReleases && (final || got.Status != StatusQueued || got.Attempts != 0):
+			t.Fatalf("第 %d 次归还应不计数: final=%v %+v", i, final, got)
+		case i == MaxFreeReleases+1 && (final || got.Status != StatusQueued || got.Attempts != 1):
+			t.Fatalf("超过上限后归还应计数: final=%v %+v", final, got)
+		case i == MaxFreeReleases+2:
+			if !final || got.Status != StatusFailed || got.FinishedAt == nil || got.LastError == "" {
+				t.Fatalf("达到 max_attempts 应失败: final=%v %+v", final, got)
+			}
+			return
+		}
+	}
+}
+
+// 续推进是真实进展：重置归还计数。
+func TestContinueResetsReleases(t *testing.T) {
+	db := newDB(t)
+	ctx := context.Background()
+	q := testQueue()
+	id := mustEnqueue(t, db, NewJob{Queue: q, Kind: "k", MaxAttempts: 1})
+	inst := uuid.New()
+	for i := 0; i < MaxFreeReleases; i++ {
+		db.Claim(ctx, q, inst, 1)
+		db.Release(ctx, id, inst)
+	}
+	db.Claim(ctx, q, inst, 1)
+	if ok, err := db.Continue(ctx, id, inst, time.Now(), 1, ""); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	db.Claim(ctx, q, inst, 1)
+	if _, final, err := db.Release(ctx, id, inst); err != nil || final {
+		t.Fatalf("续推进后归还应重新不计数: %v %v", final, err)
 	}
 }
 
@@ -424,5 +476,31 @@ func TestPurgeFinished(t *testing.T) {
 		if exists := err == nil; exists != want {
 			t.Fatalf("%s exists=%v want %v (%v)", id, exists, want, err)
 		}
+	}
+}
+
+// 队列健康统计（doctor，ADR-474）：近 24 小时失败数（按 kind）与最老的到期排队任务的等待时长。
+func TestHealthStats(t *testing.T) {
+	db := newDB(t)
+	q := testQueue()
+	kind := "health_" + q
+	failed := mustEnqueue(t, db, NewJob{Queue: q, Kind: kind})
+	mustEnqueue(t, db, NewJob{Queue: q, Kind: kind, RunAt: time.Now().Add(-time.Hour)})
+	mustEnqueue(t, db, NewJob{Queue: q, Kind: kind, RunAt: time.Now().Add(time.Hour)}) // 未到期不算等待
+	platformTx(t, db, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE platform.job SET status = 'failed', finished_at = now() WHERE id = $1`, failed)
+		return err
+	})
+	var h Health
+	platformTx(t, db, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		h, err = HealthStats(ctx, tx)
+		return err
+	})
+	if h.FailedByKind[kind] != 1 || h.Failed24h < 1 {
+		t.Fatalf("失败统计: %+v", h)
+	}
+	if h.OldestQueuedWait < 59*time.Minute {
+		t.Fatalf("最老排队等待: %v", h.OldestQueuedWait)
 	}
 }

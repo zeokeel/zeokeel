@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GroupListOutput, MutationWarning, ShareItem } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { shortId, useApiClient, useDepartmentNames, useUserNames } from '@zeokeel/renderer'
-import { errorText, StatusTag } from '@zeokeel/ui'
-import { Alert, Button, DatePicker, List, Modal, Popconfirm, Select, Space, Tag, Typography } from 'antd'
+import { ConfirmButton, errorText, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, DatePicker, List, Modal, Select, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { SubjectPicker, type SubjectType } from '../../shared/pickers.tsx'
 import { idem, useAction } from '../../shared/useAction.ts'
@@ -31,11 +31,16 @@ export function ShareList({
         <List.Item
           key={`${s.subject_type}/${s.subject_id}`}
           actions={[
-            <Popconfirm key="u" title={t('share.unshareConfirm')} onConfirm={() => onUnshare(s)}>
-              <Button size="small" danger disabled={busy}>
-                {t('ops.remove')}
-              </Button>
-            </Popconfirm>,
+            <ConfirmButton
+              key="u"
+              size="small"
+              danger
+              disabled={busy}
+              confirm={{ title: t('share.unshareConfirm') }}
+              onConfirm={() => onUnshare(s)}
+            >
+              {t('ops.remove')}
+            </ConfirmButton>,
           ]}
         >
           <Space>
@@ -117,7 +122,7 @@ export function ShareDialog({
             aria-label={t('share.level')}
             value={level}
             onChange={setLevel}
-            style={{ width: 120 }}
+            style={{ width: tokens.control.width.sm }}
             options={(['read', 'edit'] as const).map((l) => ({ value: l, label: t(`share.levels.${l}`) }))}
           />
           <DatePicker

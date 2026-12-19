@@ -47,6 +47,7 @@ var capabilityDescribeSchema = `{"type":"object","properties":{` +
 	`"prefix":{"type":"string","minLength":1,"description":"按能力 ID 前缀列出（紧凑形式）"}}}`
 
 // 构建类领域：不是业务调用的目标，不进入索引（仍可经 capability_describe 查看）。
+// bounded: 只读常量表，初始化后不再写入。
 var builderDomains = map[string]bool{
 	"dsl": true, "migration": true, "testenv": true, "assistant": true, "catalog": true, "role": true, "trash": true,
 	"bi": true, "secret": true, "view": true, "sql": true,

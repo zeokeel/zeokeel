@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type SearchOutput, snippetParts } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useManifest, useSiteEnv } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens } from '@zeokeel/ui'
 import { List, SearchBar } from 'antd-mobile'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Loading, Page } from '../layout/Page.tsx'
@@ -71,7 +71,7 @@ export function SearchPage() {
                 </span>
               }
             >
-              <StatusTag tone="neutral" style={{ marginRight: 6 }}>
+              <StatusTag tone="neutral" style={{ marginRight: tokens.space[2] }}>
                 {objs[r.object]?.title ?? r.object}
               </StatusTag>
               {r.title || r.id}

@@ -357,13 +357,14 @@ func (s *Service) browserSpecs() []contract.CapabilitySpec {
 			`"hardForbidden":{"type":"array","items":{"type":"string"}},`+
 			`"isDefault":{"type":"boolean"},`+
 			`"defaultSiteBlocklist":{"type":"array","items":{"type":"string"}},`+
-			`"enabled":{"type":"boolean"}`,
+			`"enabled":{"type":"boolean"},`+browserDeployOutSchema,
 		"siteBlocklist", "hardForbidden", "isDefault", "defaultSiteBlocklist", "enabled")
 
 	policyGet := querySpec("platform.browser.policy.get", "查询浏览器站点黑名单",
 		"读取浏览器插件站点黑名单（设置键 browser.site_blocklist）：未设置时返回默认的银行、支付、政府类主机名。"+
 			"hardForbidden 是代码级硬禁止协议（chrome://、扩展页、DevTools、file:// 等），只读展示、不可配置或放宽；"+
-			"siteBlocklist 中条目为主机名或 *. 后缀，按后缀匹配覆盖子域。登录用户只读（/me/browser 展示）；修改仅 platform_admin。",
+			"siteBlocklist 中条目为主机名或 *. 后缀，按后缀匹配覆盖子域。deploy 是企业统一部署（组策略）需要的扩展 ID 与更新地址（公开信息）。"+
+			"登录用户只读（/me/browser 展示）；修改仅 platform_admin。",
 		"", policyOut, s.browserPolicyGet,
 		ex("读取当前站点黑名单", `{}`, ""))
 
@@ -408,7 +409,7 @@ func (s *Service) browserSpecs() []contract.CapabilitySpec {
 
 	itemSchema := `{"type":"object","properties":{` +
 		`"at":` + dateTime + `,` +
-		`"action":{"type":"string","enum":["evaluate","confirm","grant","guard_request","open_tab","list_tabs"]},` +
+		`"action":{"type":"string","enum":["evaluate","confirm","grant","guard_request","open_tab","list_tabs","user_stop"]},` +
 		`"url":{"type":"string"},` +
 		`"result":{},` +
 		`"taskId":{"type":"string"},` +
@@ -492,6 +493,7 @@ func (s *Service) browserPolicyGet(ctx context.Context, c *contract.Call) (*cont
 	}
 	view := s.browserPatchView(list, isDefault)
 	view["enabled"] = enabled
+	view["deploy"] = browserDeployView()
 	return result(view), nil
 }
 

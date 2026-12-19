@@ -274,6 +274,14 @@ func TestPartitionMaintenance(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// 助理行为记录（ADR-476）：删掉第 3 个月的预建分区，由维护任务补建
+	m3a := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC)
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DROP TABLE IF EXISTS platform.agent_activity_`+m3a.Format("200601"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := te.e.RunSystemTask(ctx, "partition_maintenance"); err != nil {
 		t.Fatal(err)
 	}
@@ -294,5 +302,41 @@ func TestPartitionMaintenance(t *testing.T) {
 	m3 := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC)
 	if !exists("platform.audit_" + m3.Format("200601")) {
 		t.Fatal("应预建未来 3 个月审计分区")
+	}
+	if !exists("platform.agent_activity_" + m3.Format("200601")) {
+		t.Fatal("应预建未来 3 个月助理行为记录分区（ADR-476）")
+	}
+}
+
+// 单项调度失败（这里用含 NUL 字节的键让数据库报错并中止当前语句）只跳过该项：其他项照常入队，整轮不回滚。
+func TestSchedulerSkipsFailingItem(t *testing.T) {
+	te := newTestEnv(t)
+	te.e.AddSystemTask(SystemTask{Name: "bad\x00task", Cron: "*/10 * * * *", Run: func(context.Context) error { return nil }})
+	te.e.AddSystemTask(SystemTask{Name: "probe2", Cron: "*/10 * * * *", Run: func(context.Context) error { return nil }})
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 10, 1, 5, 0, 0, time.UTC)
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM platform.schedule_state; DELETE FROM platform.job WHERE kind = 'system.task'`)
+		return err
+	})
+	if _, err := te.e.ScheduleOnce(ctx, t0); err != nil {
+		t.Fatalf("单项失败不应让整轮失败: %v", err)
+	}
+	if _, ok := te.scheduleState(t, "sys:probe2"); !ok {
+		t.Fatal("其他项的调度状态应已写入")
+	}
+	fired, err := te.e.ScheduleOnce(ctx, t0.Add(6*time.Minute))
+	if err != nil {
+		t.Fatalf("单项失败不应让整轮失败: %v", err)
+	}
+	if fired == 0 {
+		t.Fatal("其他项应照常触发")
+	}
+	var n int
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM platform.job WHERE kind = 'system.task' AND unique_key = 'sys:probe2:2026-12-10T01:10:00Z'`).Scan(&n)
+	})
+	if n != 1 {
+		t.Fatalf("probe2 应入队一次: %d", n)
 	}
 }

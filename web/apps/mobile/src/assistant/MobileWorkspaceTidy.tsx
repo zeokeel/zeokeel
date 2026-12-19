@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type AssistantFileItem, deleteAssistantFile, listAssistantFiles } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { StatusTag } from '@zeokeel/ui'
+import { StatusTag, tokens } from '@zeokeel/ui'
 import { Button, Dialog, List, NoticeBar, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -26,7 +26,7 @@ function hintDismissed(): boolean {
 export function MobileProcessTag() {
   const { t } = useTranslation()
   return (
-    <StatusTag data-zk="m-file-role-process" tone="neutral" style={{ marginInlineStart: 6 }}>
+    <StatusTag data-zk="m-file-role-process" tone="neutral" style={{ marginInlineStart: tokens.space[2] }}>
       {t('workspaceTidy.processTag')}
     </StatusTag>
   )
@@ -76,10 +76,16 @@ export function MobileProcessBar({
     <div
       data-zk="m-files-process-bar"
       className="m-pad"
-      style={{ display: 'flex', flexDirection: 'column', gap: 8, color: 'var(--adm-color-weak)', fontSize: 13 }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: tokens.space[2],
+        color: 'var(--adm-color-weak)',
+        fontSize: 13,
+      }}
     >
       <span>{showAll ? t('workspaceTidy.showingAll') : t('workspaceTidy.hiddenBar', { count: hidden })}</span>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: tokens.space[2], flexWrap: 'wrap' }}>
         <Button
           size="small"
           data-action={showAll ? 'm-files-hide-process' : 'm-files-show-all'}

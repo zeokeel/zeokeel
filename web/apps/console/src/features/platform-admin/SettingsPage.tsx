@@ -129,7 +129,7 @@ function SettingInput({
       return (
         <InputNumber
           id={id}
-          style={{ width: 200 }}
+          style={{ width: tokens.control.width.md }}
           min={type === 'passwordPolicy' ? 10 : type === 'integer' ? 1 : 0}
           precision={type === 'number' ? undefined : 0}
           value={typeof value === 'number' ? value : null}
@@ -175,7 +175,7 @@ function SettingInput({
       return (
         <Input
           id={id}
-          style={type === 'duration' ? { width: 200 } : undefined}
+          style={type === 'duration' ? { width: tokens.control.width.md } : undefined}
           value={typeof value === 'string' ? value : ''}
           onChange={(e) => onChange(e.target.value)}
         />

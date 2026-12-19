@@ -18,7 +18,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, Markdown, StatusTag, useDateTimeFormat, ZkNavigationProvider } from '@zeokeel/ui'
+import { EmptyState, Markdown, StatusTag, tokens, useDateTimeFormat, ZkNavigationProvider } from '@zeokeel/ui'
 import { Button, List, Popup, SearchBar, SpinLoading } from 'antd-mobile'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -39,7 +39,7 @@ export function MobileKbListPage() {
       <div data-zk="m-kb-list">
         <div className="m-pad" style={{ color: 'var(--adm-color-weak)' }}>
           {t('mobileMe.kbIntro')}
-          {anyAdmin && <div style={{ marginTop: 4 }}>{t('mobileMe.kbAdminNote')}</div>}
+          {anyAdmin && <div style={{ marginTop: tokens.space[1] }}>{t('mobileMe.kbAdminNote')}</div>}
         </div>
         {q.error && !q.data ? (
           <ErrorView error={q.error} onRetry={() => void q.refetch()} />
@@ -61,9 +61,11 @@ export function MobileKbListPage() {
                 arrowIcon
                 onClick={() => navigate(`/assistant/knowledge/${enc(k.id)}`)}
                 description={
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
                     {k.description && <span style={{ overflowWrap: 'anywhere' }}>{k.description}</span>}
-                    <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span
+                      style={{ display: 'inline-flex', gap: tokens.space[2], alignItems: 'center', flexWrap: 'wrap' }}
+                    >
                       <span>{t('mobileMe.kbPages', { count: k.pages })}</span>
                       {k.role === 'admin' && <StatusTag tone="accent">{t('mobileMe.kbManage')}</StatusTag>}
                     </span>
@@ -127,10 +129,17 @@ export function MobileKbPage() {
     const s = q.data?.lastCompile?.status ?? q.data?.kb.compileStatus
     body =
       s === 'queued' || s === 'running' ? (
-        <div className="m-pad" data-zk="m-kb-compiling" role="status" style={{ textAlign: 'center', paddingTop: 48 }}>
+        <div
+          className="m-pad"
+          data-zk="m-kb-compiling"
+          role="status"
+          style={{ textAlign: 'center', paddingTop: tokens.space[12] }}
+        >
           <SpinLoading style={{ margin: '0 auto 12px' }} />
-          <div style={{ fontWeight: 500 }}>{t('mobileMe.kbCompiling')}</div>
-          <div style={{ color: 'var(--adm-color-weak)', marginTop: 4 }}>{t('mobileMe.kbCompilingHint')}</div>
+          <div style={{ fontWeight: tokens.font.weight.medium }}>{t('mobileMe.kbCompiling')}</div>
+          <div style={{ color: 'var(--adm-color-weak)', marginTop: tokens.space[1] }}>
+            {t('mobileMe.kbCompilingHint')}
+          </div>
         </div>
       ) : (
         <EmptyState
@@ -143,7 +152,7 @@ export function MobileKbPage() {
   } else
     body = (
       <>
-        <div className="m-pad" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="m-pad" style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center' }}>
           <div style={{ flex: 1, minWidth: 0 }} data-zk="m-kb-search">
             <SearchBar placeholder={t('mobileMe.kbSearch')} value={query} onChange={setQuery} />
           </div>
@@ -165,7 +174,10 @@ export function MobileKbPage() {
                   data-zk="m-kb-toc-item"
                   disabled={!node.page}
                   onClick={node.page ? () => open(node.key) : undefined}
-                  style={{ paddingLeft: 12 + depth * 16, fontWeight: node.key === current ? 600 : undefined }}
+                  style={{
+                    paddingLeft: tokens.space[3] + depth * 16,
+                    fontWeight: node.key === current ? 600 : undefined,
+                  }}
                 >
                   {node.title}
                 </List.Item>
@@ -233,20 +245,28 @@ function KbArticle({ kbId, path, onOpen }: { kbId: string; path: string; onOpen:
   const who = p.editedBy === 'human' && p.editorName ? p.editorName : t('mobileMe.kbAi')
   return (
     <article className="m-pad" data-zk="m-kb-article" data-path={p.path} style={{ overflowWrap: 'anywhere' }}>
-      <h2 style={{ margin: '4px 0', fontSize: 20, lineHeight: 1.4 }}>{p.title}</h2>
-      <div style={{ color: 'var(--adm-color-weak)', fontSize: 12, marginBottom: 8 }}>
+      <h2 style={{ margin: '4px 0', fontSize: tokens.font.size.lg, lineHeight: 1.4 }}>{p.title}</h2>
+      <div style={{ color: 'var(--adm-color-weak)', fontSize: tokens.font.size.xs, marginBottom: tokens.space[2] }}>
         {t('mobileMe.kbUpdated', { who, time: f.dateTime(p.updatedAt) })}
       </div>
       {p.summary && <p style={{ color: 'var(--adm-color-text-secondary)', marginTop: 0 }}>{p.summary}</p>}
       <ZkNavigationProvider navigate={(to) => void navigate(to)} basename={BASENAME}>
         <Markdown text={kbWikiLinks(tidyKbContent(p.content, p.title), kbId)} />
       </ZkNavigationProvider>
-      <section style={{ marginTop: 24, paddingTop: 12, borderTop: '1px solid var(--adm-color-border)' }}>
+      <section
+        style={{
+          marginTop: tokens.space[6],
+          paddingTop: tokens.space[3],
+          borderTop: '1px solid var(--adm-color-border)',
+        }}
+      >
         <h3 style={{ fontSize: 15, margin: '0 0 8px' }}>{t('mobileMe.kbSources')}</h3>
         {p.sources.length === 0 ? (
-          <div style={{ color: 'var(--adm-color-weak)', fontSize: 12 }}>{t('mobileMe.kbNoSources')}</div>
+          <div style={{ color: 'var(--adm-color-weak)', fontSize: tokens.font.size.xs }}>
+            {t('mobileMe.kbNoSources')}
+          </div>
         ) : (
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
+          <ul style={{ margin: 0, paddingLeft: tokens.space[5] }}>
             {p.sources.map((s) => (
               <li key={s.id}>{s.title}</li>
             ))}

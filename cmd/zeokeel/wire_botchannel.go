@@ -120,9 +120,11 @@ func (w *wiring) botChannels() *botchannel.Manager {
 	w.botChOnce.Do(func() {
 		env := w.env
 		ob := env.outbound
+		api := imapi.New(ob)
 		d := botchannel.Deps{Channels: botChannelPlatform{w.platform}, Creds: botChannelPlatform{w.platform},
 			Answerer: botChannelPlatform{w.platform}, Status: botChannelPlatform{w.platform},
-			Factory: botchannel.NewFactory(botchannel.FactoryConfig{WS: ob, HTTP: ob, Tokens: imapi.New(ob).Feishu, Version: readBuildInfo().Version})}
+			Factory: botchannel.NewFactory(botchannel.FactoryConfig{WS: ob, HTTP: ob, Tokens: api.Feishu, DingTokens: api.DingTalk,
+				Version: readBuildInfo().Version})}
 		if w.pools != nil {
 			d.Leases = botchannel.NewPGStore(w.pools.Runtime)
 		}

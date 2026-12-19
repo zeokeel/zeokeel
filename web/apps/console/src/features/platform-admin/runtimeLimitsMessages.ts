@@ -31,6 +31,9 @@ export const runtimeLimitsZhCN = {
     clearConfirm: '三项都恢复为全员默认值？',
     cores: '{{n}} 核',
     gb: '{{n}} GB',
+    uploadMax: '单个文件上传上限',
+    uploadMaxDesc:
+      '员工在「我的文件」和对话输入框里上传的单个文件最大多少（超过 2 MB 的文件分片上传，断网或刷新后可续传）。默认 1024 MB。',
   },
 }
 
@@ -66,5 +69,8 @@ export const runtimeLimitsEnUS = {
     clearConfirm: 'Restore all three items to the defaults for everyone?',
     cores: '{{n}} cores',
     gb: '{{n}} GB',
+    uploadMax: 'Maximum upload size per file',
+    uploadMaxDesc:
+      'Largest single file employees can upload in My files or the chat box (files over 2 MB upload in chunks and resume after a dropped connection or page reload). Default 1024 MB.',
   },
 }

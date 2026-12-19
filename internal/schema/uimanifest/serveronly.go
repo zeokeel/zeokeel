@@ -8,6 +8,7 @@ import (
 )
 
 // serverOnlyVars 是只在服务端可用的 CEL 变量（第 5.15.1 节，ADR-062）：界面拿不到关联记录、父记录与明细列表。
+// bounded: 只读常量表，初始化后不再写入。
 var serverOnlyVars = map[string]bool{"ref": true, "parent": true, "children": true}
 
 // ServerOnlyExpr 报告 CEL 表达式是否引用 ref / parent / children（作为变量，而不是字段名或字符串内容），

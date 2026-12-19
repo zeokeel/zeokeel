@@ -40,6 +40,7 @@ const KEYS = [
   'assistant.max_tokens_per_day',
   'assistant.max_fix_rounds',
   'assistant.max_output_tokens',
+  'assistant.context_window',
   'assistant.supports_vision',
 ]
 
@@ -401,6 +402,21 @@ export function AiModelView({
                   value={form.maxOutputTokens}
                   suffix="tokens"
                   onChange={(e) => set({ maxOutputTokens: e.target.value })}
+                />
+              </Form.Item>
+              <Form.Item
+                htmlFor="ai-contextWindow"
+                label={t('aiModel.contextWindow')}
+                {...item('contextWindow', t('aiModel.contextWindowHint'))}
+              >
+                <Input
+                  id="ai-contextWindow"
+                  data-field="contextWindow"
+                  className="zk-tabular"
+                  inputMode="numeric"
+                  value={form.contextWindow}
+                  suffix="tokens"
+                  onChange={(e) => set({ contextWindow: e.target.value })}
                 />
               </Form.Item>
             </div>

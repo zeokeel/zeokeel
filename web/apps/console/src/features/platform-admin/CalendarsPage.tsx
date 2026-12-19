@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CalendarDay, CalendarGetOutput, CalendarInfo, CalendarListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, errorText, hairline, px, ring, tint, tokens } from '@zeokeel/ui'
+import { ConfirmButton, cssVar, errorText, hairline, px, ring, tint, tokens } from '@zeokeel/ui'
 import {
   Alert,
   Button,
@@ -14,7 +14,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Popconfirm,
   Radio,
   Select,
   Space,
@@ -347,9 +346,13 @@ export function CalendarsPage() {
                   </>
                 )}
                 {!cal.builtin && (
-                  <Popconfirm title={t('workCalendar.deleteConfirm')} onConfirm={() => void remove(cal.name)}>
-                    <Button danger>{t('workCalendar.delete')}</Button>
-                  </Popconfirm>
+                  <ConfirmButton
+                    danger
+                    confirm={{ title: t('workCalendar.deleteConfirm') }}
+                    onConfirm={() => void remove(cal.name)}
+                  >
+                    {t('workCalendar.delete')}
+                  </ConfirmButton>
                 )}
               </Space>
             )
@@ -463,7 +466,7 @@ export function CalendarsPage() {
           rows={10}
           value={csv}
           onChange={(e) => setCsv(e.target.value)}
-          placeholder={'日期,类型,时段,说明\n2027-01-01,放假,,元旦\n2027-02-07,上班,,春节调休'}
+          placeholder={t('workCalendar.importSample')}
         />
         <Checkbox
           checked={replaceYear}

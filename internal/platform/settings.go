@@ -22,6 +22,7 @@ const (
 )
 
 // readOnlySettings：初始化或运维命令写入、能力不可修改的键（第 15.1.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var readOnlySettings = map[string]bool{
 	store.SettingDeploymentID: true,
 	store.SettingAPIGroup:     true,
@@ -57,6 +58,7 @@ var readOnlySettings = map[string]bool{
 }
 
 // secretSettings：值加密保存、读取与审计中替换为 "***" 的键 → 加密用途（第 4.4 节、第 14.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var secretSettings = map[string]string{
 	"assistant.api_key":      "assistant",
 	SettingAgentWebSearchKey: agentWebSecretPurpose, // 只读：经 platform.assistant.web.set 写入
@@ -181,6 +183,12 @@ func validateSetting(key string, raw json.RawMessage) error {
 		return nil
 	}
 	if handled, msg := validateRoutineSetting(key, v); handled { // agent_routine.go（ADR-255）
+		if msg != "" {
+			return bad(msg)
+		}
+		return nil
+	}
+	if handled, msg := validateWorkspaceUploadSetting(key, v); handled { // agent_files_chunked.go（ADR-477）
 		if msg != "" {
 			return bad(msg)
 		}

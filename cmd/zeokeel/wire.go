@@ -99,6 +99,10 @@ type wiring struct {
 	regMu sync.RWMutex
 	reg   *registry.Registry
 
+	// loads 是本实例的能力加载记录（ADR-468，wire_loadstatus.go）。
+	loads     *registry.LoadStatusBook
+	loadsOnce sync.Once
+
 	listener *store.Listener
 	worker   *queue.Worker
 
@@ -230,6 +234,9 @@ func (w *wiring) registerInstance(ctx context.Context, env *serveEnv) error {
 		AssistantConfigured: func(ctx context.Context) (bool, error) { // platform.assistant.status（wire_assistantstatus.go）
 			return assistantConfigured(ctx, w.ext.asst != nil, assistantSettings{w})
 		},
+		OpsChecks: func(ctx context.Context) []store.Check { // system.status 的 health.ops 段：doctor 的运维检查（doctor_robust.go，ADR-481）
+			return robustnessChecks(ctx, cfg, w.pools.Runtime)
+		},
 		AssistantState: func(ctx context.Context) (platform.AssistantState, error) { // system.status 的 assistant 段（wire_assistantadmin.go）
 			loc, err := time.LoadLocation(cfg.Server.Timezone)
 			if err != nil {
@@ -323,9 +330,10 @@ func (w *wiring) loadSnapshots(ctx context.Context, env *serveEnv) error {
 		Expr: adapt.NewExprChecker(w.engine), Policies: &adapt.PolicyCompiler{Engine: w.engine}, Timezone: cfg.Server.Timezone,
 		Features: dslFeatures, DataKeys: appDataKeys{w}, BlindIndexer: blindIndexer{w}, // wire_ext_setup.go
 		Capabilities: dslCatalog{w.registry}, Apps: dslApps{w.registry}, // wire_schema.go
-		Calendars:         w.calendars,              // 工作日历是否存在（wire_calendar.go）
-		AfterSystemTables: w.provisionSemanticTable, // 语义检索向量表（wire_search.go）
-		StartTestEnv:      w.startTestEnv,           // 测试环境创建（wire_testenv.go）
+		Calendars:         w.calendars,                    // 工作日历是否存在（wire_calendar.go）
+		AfterSystemTables: w.provisionSemanticTable,       // 语义检索向量表（wire_search.go）
+		StartTestEnv:      w.startTestEnv,                 // 测试环境创建（wire_testenv.go）
+		LoadStatus:        loadStatusSource{w.loadBook()}, // 能力加载记录（wire_loadstatus.go，ADR-468）
 	})
 	compilers := append(w.schema.Compilers(),
 		adapt.AuthzCompiler{Engine: w.engine},

@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens } from '@zeokeel/ui'
 import { List, Switch, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { idem } from '../client.ts'
@@ -86,9 +86,11 @@ export function MobileMcpPage() {
                 key={s.id}
                 data-zk="m-mcp-row"
                 description={
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
                     <span style={{ overflowWrap: 'anywhere' }}>{host(s.url)}</span>
-                    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span
+                      style={{ display: 'inline-flex', gap: tokens.space[2], flexWrap: 'wrap', alignItems: 'center' }}
+                    >
                       <StatusTag tone={s.enabled ? 'success' : 'neutral'}>
                         {t(s.enabled ? 'mobileMe.mcpOn' : 'mobileMe.mcpOff')}
                       </StatusTag>

@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { DriftCheckOutput, MigrationStarted } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText, StatusTag } from '@zeokeel/ui'
-import { Alert, Button, Card, Popconfirm, Space, Table, Typography } from 'antd'
+import { ConfirmButton, errorText, StatusTag } from '@zeokeel/ui'
+import { Alert, Button, Card, Space, Table, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { driftActions } from './adminLogic.ts'
@@ -65,9 +65,9 @@ export function DriftPage() {
           <Button loading={q.isFetching} onClick={() => void q.refetch()}>
             {t('drift.check')}
           </Button>
-          <Popconfirm
-            title={t('drift.acceptConfirm')}
-            disabled={!acts.accept}
+          <ConfirmButton
+            disabled={!acts.accept || busy}
+            confirm={{ title: t('drift.acceptConfirm') }}
             onConfirm={() =>
               void run(async () => {
                 await client.call(`${app}.migration.drift_accept`, {}, idem())
@@ -76,11 +76,12 @@ export function DriftPage() {
               })
             }
           >
-            <Button disabled={!acts.accept || busy}>{t('drift.accept')}</Button>
-          </Popconfirm>
-          <Popconfirm
-            title={t('drift.repairConfirm')}
-            disabled={!acts.repair}
+            {t('drift.accept')}
+          </ConfirmButton>
+          <ConfirmButton
+            danger
+            disabled={!acts.repair || busy}
+            confirm={{ title: t('drift.repairConfirm') }}
             onConfirm={() =>
               void run(async () => {
                 const r = await client.call<MigrationStarted>(`${app}.migration.drift_repair`, {}, idem())
@@ -89,10 +90,8 @@ export function DriftPage() {
               })
             }
           >
-            <Button danger disabled={!acts.repair || busy}>
-              {t('drift.repair')}
-            </Button>
-          </Popconfirm>
+            {t('drift.repair')}
+          </ConfirmButton>
         </Space>
       }
     >

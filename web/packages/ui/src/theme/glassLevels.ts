@@ -1,5 +1,5 @@
 import { contrastRatio, parseHex } from './contrast.ts'
-import { GLASS, type GlassLevels, type GlassSurface } from './glass.ts'
+import { FILTERED_LAYERS, GLASS, type GlassLayer, type GlassLevels } from './glass.ts'
 import type { Tokens } from './tokens.ts'
 
 /*
@@ -44,13 +44,13 @@ export function glassTexts(t: Tokens): string[] {
 }
 
 /** 某层上出现的文字色：侧栏与敞开区域辅助说明改用次要文字色，只有正文、次要、链接。 */
-export function surfaceTexts(t: Tokens, surface: GlassSurface): string[] {
+export function surfaceTexts(t: Tokens, surface: GlassLayer): string[] {
   const c = t.color
   return surface === 'shell' || surface === 'open' ? [c.text, c.textSecondary, c.primary] : glassTexts(t)
 }
 
 /** 各层的底色（暗色的内容层在对话页为卡片色、其他页面为页面色，两者都要满足）。 */
-export function glassTints(t: Tokens): Record<GlassSurface, string[]> {
+export function glassTints(t: Tokens): Record<GlassLayer, string[]> {
   const c = t.color
   return {
     shell: [c.bgSider],
@@ -62,7 +62,7 @@ export function glassTints(t: Tokens): Record<GlassSurface, string[]> {
 }
 
 /**
- * 浮层下方可能出现的界面颜色（经 24px 模糊后取平均的估计）：下拉压在主色按钮或一段正文上；
+ * 浮层下方可能出现的界面颜色（经模糊后取平均的估计；轻模糊下仍按正文与主色按钮的面积平均估计）：下拉压在主色按钮或一段正文上；
  * 对话框 / 抽屉压在 45% 黑色遮罩上。
  */
 export function UNDER_OVERLAY(t: Tokens): string[] {
@@ -94,12 +94,12 @@ export function glassLevels(t: Tokens, bounds: readonly [string, string] | null,
   if (!bounds) return { ...style.floor }
   const tints = glassTints(t)
   const blurred = bounds.map((b) => saturateHex(b, style.saturate))
-  const level = (s: GlassSurface) =>
+  const level = (s: GlassLayer) =>
     Math.max(
       style.floor[s],
-      // 敞开区域没有滤镜，直接叠在背景上
+      // 内容层与敞开区域没有背景滤镜，直接叠在背景上
       ...tints[s].flatMap((tint) =>
-        (s === 'open' ? bounds : blurred).map((u) => requiredAlpha(tint, u, surfaceTexts(t, s), min)),
+        (FILTERED_LAYERS.includes(s) ? blurred : bounds).map((u) => requiredAlpha(tint, u, surfaceTexts(t, s), min)),
       ),
     )
   return {

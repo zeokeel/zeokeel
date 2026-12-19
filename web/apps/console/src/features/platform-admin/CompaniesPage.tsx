@@ -2,10 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CompanyInfo, CompanyListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag } from '@zeokeel/ui'
+import { EmptyState, errorText, LinkButton, StatusTag } from '@zeokeel/ui'
 import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Switch, Table } from 'antd'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { ORG_TREE_KEY, useOrgTree } from '../../shared/pickers.tsx'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { AdminPage } from './AdminPage.tsx'
@@ -72,11 +71,9 @@ export function CompaniesPage() {
                 title={t('company.empty')}
                 description={t('company.emptyHint')}
                 action={
-                  <Link to="/admin/departments">
-                    <Button type="primary" data-action="empty-go-departments">
-                      {t('company.goDepartments')}
-                    </Button>
-                  </Link>
+                  <LinkButton to="/admin/departments" type="primary" data-action="empty-go-departments">
+                    {t('company.goDepartments')}
+                  </LinkButton>
                 }
               />
             ),

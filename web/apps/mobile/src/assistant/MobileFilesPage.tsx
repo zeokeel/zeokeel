@@ -18,7 +18,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { loadManifest, previewUrl, useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, formatFileSize, useDateTimeFormat } from '@zeokeel/ui'
+import { EmptyState, errorText, formatFileSize, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { ActionSheet, Button, Dialog, List, NoticeBar, Popup, SearchBar, Toast } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -26,6 +26,7 @@ import { idem } from '../client.ts'
 import { ErrorView, Loading, Page } from '../layout/Page.tsx'
 import { filePreviewHref } from './MobileFilePreview.tsx'
 import { MobileProcessBar, MobileProcessTag, MobileTidyHint } from './MobileWorkspaceTidy.tsx'
+import { MobileOrganizeSheet, type OrganizeOp } from './mobileFileOrganize.tsx'
 
 const FILES_KEY = ['platform.assistant.file.list', 'mobile'] as const
 
@@ -248,7 +249,7 @@ export function MobileSaveToRecord({ file, onClose }: { file: AssistantFileItem 
       destroyOnClose
     >
       <div className="m-page" data-zk="m-save-to-record">
-        <div className="m-pad" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="m-pad" style={{ display: 'flex', alignItems: 'center', gap: tokens.space[2] }}>
           <Button size="small" fill="none" data-action="m-save-to-record-back" onClick={back}>
             {t('common.back')}
           </Button>
@@ -284,6 +285,9 @@ export function MobileFilesPage() {
   const hiddenCount = q.data?.hiddenCount ?? 0
   const [current, setCurrent] = useState<AssistantFileItem>()
   const [saveTo, setSaveTo] = useState<AssistantFileItem>()
+  // 新建文件夹 / 重命名 / 移动（ADR-481）；本次新建的空文件夹也可作为移动目标
+  const [organize, setOrganize] = useState<OrganizeOp>()
+  const [createdFolders, setCreatedFolders] = useState<string[]>([])
   const navigate = useNavigate()
   const available = q.data?.workspace.available === true
   const items = q.data?.items ?? []
@@ -318,6 +322,16 @@ export function MobileFilesPage() {
         ...(isWorkspace(current)
           ? [
               { key: 'save', text: t('assistantFiles.saveTo'), onClick: () => setSaveTo(current) },
+              {
+                key: 'rename',
+                text: t('assistantFiles.rename'),
+                onClick: () => setOrganize({ mode: 'rename', target: { path: current.path, name: current.name } }),
+              },
+              {
+                key: 'move',
+                text: t('assistantFiles.move'),
+                onClick: () => setOrganize({ mode: 'move', target: { path: current.path, name: current.name } }),
+              },
               { key: 'delete', text: t('assistantFiles.delete'), danger: true, onClick: () => void remove(current) },
             ]
           : []),
@@ -329,6 +343,13 @@ export function MobileFilesPage() {
       <div data-zk="m-files">
         {q.data && !available && (
           <NoticeBar content={t('assistantFiles.mobileDegraded')} color="info" wrap data-zk="m-files-degraded" />
+        )}
+        {available && (
+          <div className="m-pad" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button size="small" data-action="m-files-mkdir" onClick={() => setOrganize({ mode: 'mkdir' })}>
+              {t('assistantFiles.mkdir')}
+            </Button>
+          </div>
         )}
         {available && <MobileTidyHint count={q.data?.legacyHiddenCount ?? 0} onReview={() => setShowAll(true)} />}
         {available && (
@@ -375,6 +396,17 @@ export function MobileFilesPage() {
         closeOnAction
       />
       <MobileSaveToRecord file={saveTo} onClose={() => setSaveTo(undefined)} />
+      <MobileOrganizeSheet
+        op={organize}
+        paths={items.filter((f) => f.source === 'workspace').map((f) => f.path)}
+        created={createdFolders}
+        onClose={() => setOrganize(undefined)}
+        onDone={(dir) => {
+          if (dir) setCreatedFolders((cur) => (cur.includes(dir) ? cur : [...cur, dir]))
+          setOrganize(undefined)
+          void qc.invalidateQueries({ queryKey: FILES_KEY })
+        }}
+      />
     </Page>
   )
 }

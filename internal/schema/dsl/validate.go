@@ -357,6 +357,7 @@ func (v *validator) step2() {
 }
 
 // deprecated 是已废弃的键：路径 → 提示（第 5.16 节第 2 步）。
+// bounded: 只读常量表，初始化后不再写入。
 var deprecated = map[Kind]map[string]string{
 	KindApplication: {"/spec/mcp/enabled": "Application.spec.mcp.enabled 已废弃，请改用 mcp.stage（stage: off 即关闭应用的 MCP 端点）"},
 	KindObject:      {"/spec/mcp/hidden": "Object.spec.mcp.hidden 已废弃：不生成能力请用 capabilities.disabled；只在界面可用请用 mcp.tier: hidden"},

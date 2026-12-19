@@ -1,9 +1,9 @@
 import { useTranslation } from '@zeokeel/i18n'
 import { usePermissionSet } from '@zeokeel/renderer'
-import { EmptyState } from '@zeokeel/ui'
-import { Button, Skeleton, Typography } from 'antd'
+import { EmptyState, LinkButton } from '@zeokeel/ui'
+import { Skeleton, Typography } from 'antd'
 import type { ComponentType, ReactNode } from 'react'
-import { Link, type RouteObject, useParams } from 'react-router'
+import { type RouteObject, useParams } from 'react-router'
 import { requiresState } from '../features/nav.ts'
 import type { FeatureRouteHandle, NavRequires } from '../features/types.ts'
 import { useCapabilities } from '../features/useNav.ts'
@@ -34,11 +34,9 @@ export function AccessDenied({ about, app }: { about?: string | undefined; app: 
           </>
         }
         action={
-          <Link to="/" tabIndex={-1}>
-            <Button type="primary" data-action="access-denied-home">
-              {t('accessDenied.backHome')}
-            </Button>
-          </Link>
+          <LinkButton to="/" type="primary" data-action="access-denied-home">
+            {t('accessDenied.backHome')}
+          </LinkButton>
         }
       />
     </div>

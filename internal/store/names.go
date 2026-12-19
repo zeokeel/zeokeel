@@ -40,6 +40,7 @@ var ErrInvalidAppKey = errors.New("应用 key 不合法")
 
 // ReservedAppKeys 是保留的应用 key（第 00 章 "保留名"）。
 // 应用 key 与 API 组名校验的唯一实现在本包；cmd/zeokeel 与 internal/schema/naming 均转调此处。
+// bounded: 只读常量表，初始化后不再写入。
 var ReservedAppKeys = map[string]bool{
 	"platform": true, brand.ID: true, "public": true, "pg": true, "sys": true,
 	"app": true, "admin": true, "sql": true, "bi": true,

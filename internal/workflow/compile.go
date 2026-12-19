@@ -241,6 +241,7 @@ func filtersOf(s *model.EventConsumptionStrategy) ([]EventFilter, error) {
 }
 
 // reservedTaskVars 是 task 变量的保留名：for / catch 变量不得使用（第 11.4.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var reservedTaskVars = map[string]bool{"name": true, "reference": true, "input": true, "output": true}
 
 func checkTaskVar(ptr, key, name string) error {

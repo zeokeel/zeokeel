@@ -3,8 +3,8 @@ import type { CommentItem, CommentListOutput, OrgSearchOutput } from '@zeokeel/a
 import { commentSegments, mentionsIn, type Thread, threadComments } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useUserNames } from '@zeokeel/renderer'
-import { EmptyState, ErrorState } from '@zeokeel/ui'
-import { Button, List, Mentions, Popconfirm, Space, Typography } from 'antd'
+import { ConfirmButton, EmptyState, ErrorState, tokens } from '@zeokeel/ui'
+import { Button, List, Mentions, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 
@@ -46,7 +46,7 @@ export function CommentThreads({ threads, name, canDelete, onReply, onDelete }: 
   const item = (c: CommentItem, reply: boolean) => (
     <List.Item
       key={c.id}
-      style={reply ? { paddingLeft: 32 } : undefined}
+      style={reply ? { paddingLeft: tokens.space[8] } : undefined}
       actions={[
         ...(!reply && !c.deleted && onReply
           ? [
@@ -57,11 +57,16 @@ export function CommentThreads({ threads, name, canDelete, onReply, onDelete }: 
           : []),
         ...(!c.deleted && canDelete(c) && onDelete
           ? [
-              <Popconfirm key="d" title={t('comments.deleteConfirm')} onConfirm={() => onDelete(c)}>
-                <Button type="link" size="small" danger>
-                  {t('ops.delete')}
-                </Button>
-              </Popconfirm>,
+              <ConfirmButton
+                key="d"
+                type="link"
+                size="small"
+                danger
+                confirm={{ title: t('comments.deleteConfirm') }}
+                onConfirm={() => onDelete(c)}
+              >
+                {t('ops.delete')}
+              </ConfirmButton>,
             ]
           : []),
       ]}

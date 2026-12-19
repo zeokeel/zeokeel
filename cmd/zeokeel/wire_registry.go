@@ -50,7 +50,7 @@ func (w *wiring) buildRegistry(ctx context.Context, env *serveEnv) error {
 		}
 	})
 	reg, err := registry.New(registry.Deps{
-		Apps: registryAppStates{src: w.states, testStage: w.testEnvMCPStage}, Decider: w.decider, Confirmations: confirmStore{w.platform},
+		Apps: registryAppStates{src: w.states, testStage: w.testEnvMCPStage, loads: w.loadBook()}, Decider: w.decider, Confirmations: confirmStore{w.platform},
 		Limiter: w.limiter, ServiceAccounts: w.platform, CallLog: w.callLog, Logger: env.log,
 		Risk:      w.schema,                 // dsl.publish / migration.resume / abort 的实际风险取迁移计划（第 6.15 节）
 		Approvals: w.wf,                     // Confirm = approval 的能力创建审批实例（第 10.6.4 节）
@@ -174,11 +174,16 @@ func (w *wiring) putApp(ref string, s *snapshot.Snapshot) {
 		ac.Specs = append(ac.Specs, w.platformAppSpecs(app)...) // wire_platform.go（secret.* 只在正式版）
 	}
 	ac.ToolNames = filterToolNames(ac.ToolNames, ac.Specs)
-	if err := reg.PutApp(ac); err != nil {
-		w.log().Error("注册应用能力失败，保留原能力", "app", ref, "snapshot", s.No, "err", err)
+	// 逐个校验：无效的能力只丢弃该能力并记入加载记录，不拖垮整个应用（ADR-468，wire_loadstatus.go）
+	st := registerAppCapabilities(ac, reg.PutApp, w.loadBook(), time.Now())
+	for _, d := range st.Dropped {
+		w.log().Error("能力定义无效，已丢弃", "app", ref, "snapshot", s.No, "capability", d.Capability, "reason", d.Reason)
+	}
+	if !st.OK {
+		w.log().Error("注册应用能力失败，保留原能力", "app", ref, "snapshot", s.No, "err", st.Error)
 		return
 	}
-	w.log().Info("应用能力已更新", "app", ref, "snapshot", s.No, "capabilities", len(ac.Specs))
+	w.log().Info("应用能力已更新", "app", ref, "snapshot", s.No, "capabilities", st.Capabilities, "dropped", len(st.Dropped))
 }
 
 // aliasMap 返回别名保留期内的字段映射（create / update 的顶层参数，第 10.4.3 节）。

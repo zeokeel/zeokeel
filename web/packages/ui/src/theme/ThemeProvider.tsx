@@ -1,10 +1,11 @@
 import { App as AntApp, ConfigProvider, type ConfigProviderProps } from 'antd'
-import { type CSSProperties, createContext, type ReactNode, useContext, useMemo } from 'react'
+import { type CSSProperties, createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { DefaultEmpty } from '../components/DefaultEmpty.tsx'
 import { antdTheme, type BrandingTheme, type ThemeOptions } from './antdTheme.ts'
 import { componentCss } from './componentCss.ts'
 import { cssVarsText } from './cssVars.ts'
 import { glassCss } from './glass.ts'
+import { installGlassRuntime } from './glassRuntime.ts'
 import { globalCss } from './globalCss.ts'
 import { type ColorScheme, themeTokens } from './tokens.ts'
 
@@ -50,6 +51,10 @@ export function ZkThemeProvider({
   const theme = useMemo(() => antdTheme(t, branding, { density }), [t, branding, density])
   const vars = useMemo(() => cssVarsText(t, branding), [t, branding])
   const base = useMemo(() => globalCss(t) + componentCss(t) + glassCss(t), [t])
+  // 液态玻璃运行时（性能分档、边缘透镜、指针光、按压、焦点光感；幂等，ADR-478）
+  useEffect(() => {
+    installGlassRuntime()
+  }, [])
   return (
     <SchemeContext.Provider value={scheme}>
       <ConfigProvider theme={theme} button={BUTTON} renderEmpty={renderEmpty} {...(locale ? { locale } : {})}>

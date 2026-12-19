@@ -1,8 +1,8 @@
 import { ApiError } from '@zeokeel/api-client'
 import { ChangeList } from '@zeokeel/assistant'
 import { useTranslation } from '@zeokeel/i18n'
-import { ErrorState } from '@zeokeel/ui'
-import { Button, Popconfirm, Skeleton } from 'antd'
+import { ConfirmButton, ErrorState } from '@zeokeel/ui'
+import { Skeleton } from 'antd'
 import { useMemo } from 'react'
 import { useAction } from '../../shared/useAction.ts'
 import { useDraft, usePublished, useSaveDraft } from './api.ts'
@@ -52,16 +52,16 @@ export function DraftChanges({ app, readOnly }: DraftChangesProps) {
         readOnly
           ? undefined
           : (i) => (
-              <Popconfirm
-                title={t('builder.changes.revertConfirm', { title: i.title || i.name })}
-                okText={t('builder.changes.revert')}
-                cancelText={t('common.cancel')}
+              <ConfirmButton
+                size="small"
+                type="link"
+                disabled={busy}
+                data-action="revert"
+                confirm={{ title: t('builder.changes.revertConfirm', { title: i.title || i.name }) }}
                 onConfirm={() => void undo(i.id)}
               >
-                <Button size="small" type="link" disabled={busy} data-action="revert">
-                  {t('builder.changes.revert')}
-                </Button>
-              </Popconfirm>
+                {t('builder.changes.revert')}
+              </ConfirmButton>
             )
       }
     />

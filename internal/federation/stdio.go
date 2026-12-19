@@ -442,7 +442,7 @@ func (s *Service) watchStdio(r personalRow, proc StdioProcess, cs *mcp.ClientSes
 		})
 		_ = title
 		return nil
-	}, nil)
+	}, run.LogError)
 }
 
 // stdioDB 以连接主人身份执行一次后台写（best effort，失败只记日志）。
@@ -756,7 +756,7 @@ func (s *Service) kickStdioInstall(owner, id uuid.UUID) {
 		defer cancel()
 		s.runStdioInstall(ctx, owner, id)
 		return nil
-	}, nil)
+	}, run.LogError)
 }
 
 func (s *Service) runStdioInstall(ctx context.Context, owner, id uuid.UUID) {
@@ -1265,5 +1265,5 @@ func (s *Service) cleanupStdio(owner uuid.UUID, r personalRow) {
 			s.d.Logger.Warn("清理命令型连接的安装目录失败", "server", r.ID, "dir", dir, "err", err)
 		}
 		return nil
-	}, nil)
+	}, run.LogError)
 }

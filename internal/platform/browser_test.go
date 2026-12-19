@@ -388,6 +388,10 @@ type fakeBrowserBridge struct {
 	evalReqs     []BrowserEvaluate
 	evalErr      error
 	openReqs     []string
+
+	// 结构化页面动作（BrowserPageActor，ADR-471）；pageFn 为空时返回空 data。
+	pageReqs []BrowserPageAction
+	pageFn   func(BrowserPageAction) (BrowserPageActionResult, error)
 }
 
 type fakeBrowserDecideCall struct {

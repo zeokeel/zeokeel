@@ -205,6 +205,33 @@ func (r *browserRuntime) localEvaluate(ctx context.Context, in platform.BrowserE
 	return platform.BrowserEvaluateResult{Value: res.Value, URL: res.URL, Title: res.Title, DurationMS: res.DurationMS}, nil
 }
 
+// PageActionBrowser 执行结构化页面动作（ADR-471）；连接在其他实例上时经中继执行。
+func (r *browserRuntime) PageActionBrowser(ctx context.Context, in platform.BrowserPageAction) (platform.BrowserPageActionResult, error) {
+	if inst := r.routeRemote(ctx, in.UserID, in.SessionID); inst != "" {
+		var out platform.BrowserPageActionResult
+		// 动作上限（写操作含逐次确认 60 秒、截图 70 秒）+ 余量。
+		err := r.relay(ctx, inst, browserRelayCall{Kind: "page_action", SessionID: in.SessionID, UserID: in.UserID, PageAction: &in},
+			time.Now().Add(90*time.Second), &out)
+		return out, err
+	}
+	return r.localPageAction(ctx, in)
+}
+
+func (r *browserRuntime) localPageAction(ctx context.Context, in platform.BrowserPageAction) (platform.BrowserPageActionResult, error) {
+	b := r.bridge.Load()
+	if b == nil {
+		return platform.BrowserPageActionResult{}, errBrowserBridgeNotReady
+	}
+	res, err := b.PageAction(ctx, browser.PageActionRequest{
+		UserID: in.UserID, SessionID: in.SessionID, TaskID: in.TaskID, TabID: in.TabID, ExpectedOrigin: in.ExpectedOrigin,
+		Action: in.Action, Args: in.Args, Purpose: in.Purpose,
+	})
+	if err != nil {
+		return platform.BrowserPageActionResult{}, browserActionErr(err)
+	}
+	return platform.BrowserPageActionResult{Data: res.Data, URL: res.URL, Title: res.Title, DurationMS: res.DurationMS}, nil
+}
+
 // browserExtensionHandler 提供平台内嵌的插件安装包（公开下载：安装包不含任何凭据，ADR-194）。
 func browserExtensionHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

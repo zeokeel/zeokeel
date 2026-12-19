@@ -20,6 +20,7 @@ type FeishuReply struct {
 	MsgType   string
 	Content   string // content 字段原文（卡片 JSON）
 	Markdown  string // 从卡片中取出的 markdown 组件内容
+	CardID    string // 引用卡片实体发送时的 card_id（content 为 {"type":"card","data":{"card_id"}}）
 }
 
 // FeishuAck 是客户端对数据帧的应答。
@@ -54,6 +55,11 @@ type Feishu struct {
 	replyCode int
 	endpoints int
 	seq       uint64
+
+	cardkit     bool
+	cardUpdCode int
+	cards       map[string]*FeishuCard
+	cardOrder   []string
 }
 
 // NewFeishu 启动 mock 服务器。
@@ -63,6 +69,9 @@ func NewFeishu(appID, secret string) *Feishu {
 	// 用一个分发函数而不是 ServeMux 注册路由：这是测试用的 mock，不属于平台路由（routecheck 只认 ServeMux 注册）。
 	m.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
+		if m.cardkitRoute(w, r) {
+			return
+		}
 		switch {
 		case r.Method == http.MethodPost && p == "/callback/ws/endpoint":
 			m.endpoint(w, r)
@@ -167,6 +176,15 @@ func (m *Feishu) reply(w http.ResponseWriter, r *http.Request) {
 				Content string `json:"content"`
 			} `json:"elements"`
 		} `json:"body"`
+	}
+	var ref struct {
+		Type string `json:"type"`
+		Data struct {
+			CardID string `json:"card_id"`
+		} `json:"data"`
+	}
+	if json.Unmarshal([]byte(in.Content), &ref) == nil && ref.Type == "card" {
+		rep.CardID = ref.Data.CardID
 	}
 	if json.Unmarshal([]byte(in.Content), &card) == nil {
 		for _, e := range card.Body.Elements {

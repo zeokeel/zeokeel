@@ -1,7 +1,8 @@
 import type { BiCredentialsOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { Button, Card, Popconfirm, Typography } from 'antd'
+import { ConfirmButton, tokens } from '@zeokeel/ui'
+import { Card, Typography } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { SecretOnce } from '../../shared/SecretOnce.tsx'
@@ -17,20 +18,20 @@ export function BiPage() {
   return (
     <Card title={t('bi.title')}>
       <Typography.Paragraph>{t('bi.intro')}</Typography.Paragraph>
-      <Popconfirm
-        title={t('bi.resetConfirm')}
+      <ConfirmButton
+        danger
+        loading={busy}
+        confirm={{ title: t('bi.resetConfirm') }}
         onConfirm={() =>
           void run(async () => {
             setCred(await client.call<BiCredentialsOutput>(`${app}.bi.credentials.reset`, {}, idem()))
           })
         }
       >
-        <Button danger loading={busy}>
-          {t('bi.reset')}
-        </Button>
-      </Popconfirm>
+        {t('bi.reset')}
+      </ConfirmButton>
       {cred && (
-        <div style={{ marginTop: 16 }}>
+        <div style={{ marginTop: tokens.space[4] }}>
           <SecretOnce
             items={[
               { label: t('bi.schema'), value: cred.schema },

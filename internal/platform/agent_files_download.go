@@ -23,6 +23,7 @@ import (
 
 	"github.com/zeokeel/zeokeel/internal/contract"
 	"github.com/zeokeel/zeokeel/internal/crypto"
+	"github.com/zeokeel/zeokeel/internal/httpx"
 	"github.com/zeokeel/zeokeel/internal/store"
 )
 
@@ -77,7 +78,8 @@ type AssistantFilesOptions struct {
 }
 
 var (
-	assistantFilesMu       sync.RWMutex
+	assistantFilesMu sync.RWMutex
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 	assistantFilesRegistry = map[*Service]AssistantFilesOptions{}
 )
 
@@ -370,8 +372,18 @@ func workspaceNotFound(w http.ResponseWriter) {
 	writeWorkspaceHTTPErr(w, http.StatusNotFound, errFileNotFound())
 }
 
+// workspaceDownloadWriteIdle 是工作区下载、预览与打包的空闲写超时（与附件下载相同，ADR-474、ADR-481）：
+// 客户端超过该时间没有读走数据时断开，不挂住处理协程。测试可改小。
+var workspaceDownloadWriteIdle = 60 * time.Second
+
+// httpWriteIdle 给响应加上空闲写超时（每次写出前续期写截止时间）。
+func httpWriteIdle(w http.ResponseWriter) http.ResponseWriter {
+	return httpx.WriteIdle(w, workspaceDownloadWriteIdle)
+}
+
 // serveWorkspaceFile 流式响应工作区普通文件（Range / If-Range / HEAD 由 http.ServeContent 处理）。
 func serveWorkspaceFile(w http.ResponseWriter, r *http.Request, dir, rel string) {
+	w = httpWriteIdle(w)
 	rel, err := cleanWorkspaceViewPath(rel) // 也可下载归档区的完整输出（ADR-360）
 	if err != nil {
 		workspaceNotFound(w)
@@ -409,6 +421,8 @@ func (s *Service) AgentFilesHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /agent/files/{token}", s.handleAgentFile)
 	mux.HandleFunc("HEAD /agent/files/{token}", s.handleAgentFile)
+	mux.HandleFunc("HEAD /agent/files/uploads/{token}", s.handleAgentUpload) // 分片上传（agent_files_chunked.go，ADR-477）
+	mux.HandleFunc("PATCH /agent/files/uploads/{token}", s.handleAgentUpload)
 	return mux
 }
 
@@ -448,7 +462,7 @@ func (s *Service) handleAgentFile(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	if err := writeWorkspaceZip(r.Context(), w, dir, entries); err != nil && !errors.Is(err, context.Canceled) {
+	if err := writeWorkspaceZip(r.Context(), httpWriteIdle(w), dir, entries); err != nil && !errors.Is(err, context.Canceled) {
 		slog.WarnContext(r.Context(), "打包下载中断", "user", c.User, "err", err)
 	}
 }

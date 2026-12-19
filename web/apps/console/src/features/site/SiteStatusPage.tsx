@@ -1,8 +1,7 @@
 import type { AppItem, AppItemV2 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { AppIcon, cssVar, EmptyState, hairline, tokens } from '@zeokeel/ui'
+import { AppIcon, cssVar, EmptyState, hairline, LinkButton, tokens } from '@zeokeel/ui'
 import { Button, Grid, Skeleton } from 'antd'
-import { Link } from 'react-router'
 import type { SiteStatus } from './logic.ts'
 
 interface StatusText {
@@ -52,9 +51,9 @@ export function SiteStatusPage({ status, app, onRetry }: SiteStatusPageProps) {
   const text = TEXT[status]
   if (!text) return <SiteLoadingShell />
   const myApps = (
-    <Link to="/">
-      <Button type={status === 'test_missing' ? 'default' : 'primary'}>{t('site.status.myApps')}</Button>
-    </Link>
+    <LinkButton to="/" type={status === 'test_missing' ? 'default' : 'primary'}>
+      {t('site.status.myApps')}
+    </LinkButton>
   )
   return (
     <main
@@ -69,9 +68,9 @@ export function SiteStatusPage({ status, app, onRetry }: SiteStatusPageProps) {
         description={t(text.desc)}
         action={
           status === 'test_missing' ? (
-            <Link to={`/studio/${encodeURIComponent(app)}/test`}>
-              <Button type="primary">{t('states.site.createTest')}</Button>
-            </Link>
+            <LinkButton to={`/studio/${encodeURIComponent(app)}/test`} type="primary">
+              {t('states.site.createTest')}
+            </LinkButton>
           ) : (
             myApps
           )

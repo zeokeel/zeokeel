@@ -189,6 +189,14 @@ export function attachmentsForSend(s: readonly ComposerAttachment[]): MessageAtt
     .map((x) => ({ path: x.path as string, name: x.name, size: x.size, kind: x.kind }))
 }
 
+/**
+ * 发送成功后输入框的内容：仍是发出的文字时清空；发送等待期间员工已经输入了下一句时保留，
+ * 不能把新输入的文字吞掉。
+ */
+export function textAfterSend(current: string, sent: string): string {
+  return current === sent ? '' : current
+}
+
 /** 能否发送：有文字或已上传的附件；有附件仍在上传时不能发送。 */
 export function canSendWith(text: string, s: readonly ComposerAttachment[]): boolean {
   if (s.some((x) => x.status === 'uploading')) return false

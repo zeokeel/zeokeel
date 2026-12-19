@@ -70,6 +70,7 @@ const (
 )
 
 // contentTypes 是不依赖系统 mime.types 的类型（Go 内置表没有 .webmanifest，第 12.14 节、ADR-433）。
+// bounded: 只读常量表，初始化后不再写入。
 var contentTypes = map[string]string{".webmanifest": "application/manifest+json"}
 
 // backendPrefixes 是后端路由前缀（第 10.12 节）：这些路径不回退到 index.html。

@@ -19,6 +19,8 @@ export interface AiModelView {
   baseUrl: string
   model: string
   maxOutputTokens?: number | null
+  /** 上下文长度（token，ADR-465）；null = 未设置（按 128000）。 */
+  contextWindow?: number | null
   apiKeySet: boolean
   isDefault: boolean
   configured?: boolean
@@ -48,6 +50,8 @@ export interface AiModelSaveInput {
   baseUrl: string
   model: string
   maxOutputTokens?: number | null
+  /** 上下文长度（token，ADR-465）；null = 未设置（按 128000）。 */
+  contextWindow?: number | null
   /** 新增必填；修改时省略保留原密钥。 */
   apiKey?: string
   /** 支持读图（ADR-430）：null = 恢复推断；省略 = 修改时不变、新增时推断。 */

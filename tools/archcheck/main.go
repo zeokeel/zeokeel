@@ -1,4 +1,4 @@
-// Command archcheck 检查 internal/ 包的依赖方向（规格第 3.3 节）。
+// Command archcheck 检查 internal/ 包的依赖方向（规格第 3.3 节）与源码守卫（guards.go，ADR-474）。
 // 用法：go run ./tools/archcheck（在仓库根目录）。
 package main
 
@@ -108,11 +108,17 @@ func main() {
 		}
 		pkgs = append(pkgs, p)
 	}
-	if v := Check(mod, pkgs); len(v) > 0 {
+	v := Check(mod, pkgs)
+	g, files, err := scanGuards(".")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "源码守卫:", err)
+		os.Exit(2)
+	}
+	if v = append(v, g...); len(v) > 0 {
 		for _, s := range v {
 			fmt.Println(s)
 		}
 		os.Exit(1)
 	}
-	fmt.Printf("archcheck: %d 个包，依赖方向正确\n", len(pkgs))
+	fmt.Printf("archcheck: %d 个包，依赖方向正确；%d 个文件通过源码守卫\n", len(pkgs), files)
 }

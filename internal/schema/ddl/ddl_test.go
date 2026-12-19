@@ -124,3 +124,20 @@ func TestUniqueIndexNullsNotDistinct(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// CreateTableBase 不含 RLS 策略（迁移计划在 switch 改名之后创建策略，ADR-466）；CreateTable = CreateTableBase + 策略。
+func TestCreateTableBaseAndDropPolicy(t *testing.T) {
+	g := gen(t)
+	opp := model(t).Tables[st.OppID]
+	base := g.CreateTableBase(opp)
+	if s := strings.Join(base, "\n"); strings.Contains(s, "CREATE POLICY") || !strings.Contains(s, "FORCE ROW LEVEL SECURITY") {
+		t.Fatalf("CreateTableBase:\n%s", s)
+	}
+	full := g.CreateTable(opp)
+	if len(full) != len(base)+len(opp.Policies) || full[len(full)-1] != g.CreatePolicy(opp, opp.Policies[len(opp.Policies)-1]) {
+		t.Fatalf("CreateTable:\n%s", strings.Join(full, "\n"))
+	}
+	if got := g.DropPolicy("opportunity", "rls_x"); got != `DROP POLICY IF EXISTS "rls_x" ON "app_crm"."opportunity"` {
+		t.Fatal(got)
+	}
+}

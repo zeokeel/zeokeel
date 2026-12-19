@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -42,4 +42,37 @@ describe('行内空状态不重复页头主按钮（ADR-140）', () => {
       expect(m?.[0]).not.toContain('type="primary"')
     })
   }
+})
+
+describe('页面内的分区小标题用 SectionTitle（第 12.10.4 节，ADR-480）', () => {
+  it('不用 Typography.Title 作卡片、对话框、详情内的小标题（字号 16–20 不一）', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((d) => {
+        const p = join(dir, d.name)
+        if (d.isDirectory()) return files(p)
+        return /\.tsx$/.test(d.name) && !/\.test\.tsx$/.test(d.name) ? [p] : []
+      })
+    const hits = files('.').filter((f) => /<Typography\.Title\b/.test(read(f)))
+    expect(hits).toEqual([])
+  })
+})
+
+describe('列表布局只有一种（第 12.10.4 节 "列表布局"，ADR-480）', () => {
+  it('待办页的分类页签与列表在同一个卡片里（与通知页、审批中心一致），不在卡片外', () => {
+    const src = read('features/workbench/TodoCenterPage.tsx')
+    const box = src.indexOf('data-zk="todo-center"')
+    expect(box).toBeGreaterThan(0)
+    expect(src.indexOf('<Tabs')).toBeGreaterThan(box)
+  })
+
+  it('管理列表的筛选与表格放在页头下方的卡片里（机器人、流程运行记录与其他管理列表一致）', () => {
+    const bots = read('features/bots/BotsPage.tsx')
+    expect(bots.indexOf('<Card')).toBeGreaterThan(0)
+    expect(bots.indexOf('<Table')).toBeGreaterThan(bots.indexOf('<Card'))
+    const runs = read('features/builder/FlowRunsPage.tsx')
+    const card = runs.indexOf('<Card data-zk="flow-runs-card"')
+    expect(card).toBeGreaterThan(0)
+    expect(runs.indexOf('<Toolbar', card)).toBeGreaterThan(card)
+    expect(runs.indexOf('<FlowRunsTableView', card)).toBeGreaterThan(card)
+  })
 })

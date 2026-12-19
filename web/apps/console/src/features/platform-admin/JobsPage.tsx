@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import type { JobItem, JobListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe } from '@zeokeel/renderer'
-import { queryEmpty, RowActions, StatusTag, type StatusTone } from '@zeokeel/ui'
+import { queryEmpty, RowActions, StatusTag, type StatusTone, tokens } from '@zeokeel/ui'
 import { Button, Card, Descriptions, Drawer, Progress, Space, Switch, Table, Tooltip } from 'antd'
 import { type ReactNode, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
@@ -234,7 +234,11 @@ export function JobsPage({ mine = false }: { mine?: boolean }) {
           ]}
         />
         {q.hasNextPage && (
-          <Button style={{ marginTop: 12 }} loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+          <Button
+            style={{ marginTop: tokens.space[3] }}
+            loading={q.isFetchingNextPage}
+            onClick={() => void q.fetchNextPage()}
+          >
             {t('common.loadMore')}
           </Button>
         )}

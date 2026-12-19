@@ -110,12 +110,13 @@ test('选择内置背景：外壳变为玻璃侧栏 + 内容层，背景是独�
   // 刷新后仍是远山（服务端偏好 + 缓存）
   await page.goto('/assistant')
   await expect(page.locator('[data-zk="backdrop"]')).toHaveAttribute('data-bg', 'builtin:ridge')
-  // 下拉菜单是玻璃（半透明 + 模糊）
+  // 下拉菜单是玻璃（半透明 + 模糊）：玻璃面画在 ::before 上（ADR-478，外投影留在宿主上）
   await page.locator('[data-action="user-menu"]').click()
   const menu = page.locator('.ant-dropdown-menu').first()
   await expect(menu).toBeVisible()
-  const filter = await menu.evaluate((el) => getComputedStyle(el).backdropFilter)
-  expect(filter).toContain('blur')
+  await expect
+    .poll(() => menu.evaluate((el) => getComputedStyle(el, '::before').backdropFilter))
+    .toContain('blur')
 })
 
 test('自定义背景：上传 → 选中 "我的图片"，出现模糊与淡化；移除后回到纯色 @mock', async ({

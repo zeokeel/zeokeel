@@ -258,7 +258,7 @@ func (s *Service) appendAgentDailyLog(ctx context.Context, taskID uuid.UUID, sum
 		var goal, kind string
 		var srcRaw []byte
 		err := tx.QueryRow(ctx, `SELECT t.user_id, t.goal, t.source, c.kind FROM platform.agent_task t
-JOIN platform.assistant_conversation c ON c.id = t.conversation_id WHERE t.id = $1`, taskID).Scan(&userID, &goal, &srcRaw, &kind)
+JOIN platform.assistant_conversation c ON c.id = t.conversation_id WHERE t.id = $1 AND t.parent_task_id IS NULL`, taskID).Scan(&userID, &goal, &srcRaw, &kind) // 子任务不写工作日志（ADR-469）
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

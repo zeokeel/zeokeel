@@ -66,7 +66,8 @@ test('员工扫码绑定微信 → 提醒开关 → 解除绑定 @mock', async (
   await shot(page, '05-need-message')
 
   await section.locator('[data-action="assistant-wechat-unbind"]').click()
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click()
+  // 危险操作：对话框 + 红色确认按钮（ADR-480）
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(page.getByText('已解除微信绑定')).toBeVisible()
   await expect(section.locator('[data-action="assistant-wechat-bind"]')).toBeVisible()
   expect(wechat.bindings.has(me)).toBe(false)

@@ -15,7 +15,7 @@ import {
   useListCard,
   useRecordCard,
 } from '@zeokeel/renderer'
-import { cssVar, errorText, px, type StatusColor, StatusTag, tokens } from '@zeokeel/ui'
+import { cssVar, errorText, LinkButton, px, type StatusColor, StatusTag, tokens } from '@zeokeel/ui'
 import { Alert, Button, Skeleton } from 'antd'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
@@ -158,9 +158,9 @@ export function RecordChatCard({ card, onNavigate }: { card: ThreadCard; onNavig
       )}
       {status !== 'missing' && (
         <div>
-          <Link to={href} onClick={onNavigate} data-action="chat-card-open">
-            <Button size="small">{t('chatCards.open')}</Button>
-          </Link>
+          <LinkButton to={href} onClick={onNavigate} data-action="chat-card-open" size="small">
+            {t('chatCards.open')}
+          </LinkButton>
         </div>
       )}
     </Shell>

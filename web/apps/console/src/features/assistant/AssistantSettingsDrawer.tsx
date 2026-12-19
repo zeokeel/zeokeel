@@ -130,7 +130,7 @@ function SettingsForm({ profile, onClose }: { profile: AgentProfile; onClose: ()
         title={title}
         onClick={() => setDraft((d) => ({ ...d, avatar: value }))}
         style={{
-          padding: 2,
+          padding: tokens.space[1],
           borderRadius: '50%',
           border: hairline(selected ? cssVar('color.primary') : 'transparent'),
           background: 'none',

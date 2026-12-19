@@ -42,6 +42,11 @@ type bridgeTaskSource interface {
 	LoadBridgeTask(ctx context.Context, taskID uuid.UUID) (*platform.BridgeTaskInfo, error)
 }
 
+// bridgeGrantSource 是可选扩展：读取任务的 GrantToken（*platform.Service 实现 LoadAgentGrant，ADR-476）。
+type bridgeGrantSource interface {
+	LoadAgentGrant(ctx context.Context, taskID uuid.UUID) (*platform.AgentGrant, error)
+}
+
 // runtimeBridgeAdapter 实现 platform.RuntimeBridge + platform.RuntimeBridgeLister，并作为 sandbox.Bridge 的 Handler。
 type runtimeBridgeAdapter struct {
 	bridge  *sandbox.Bridge
@@ -204,6 +209,12 @@ func (a *runtimeBridgeAdapter) handle(ctx context.Context, taskIDStr, capability
 		AllowedCaps: append([]string(nil), info.AllowedCaps...),
 		AgentOrigin: origin,
 		Env:         contract.EnvProd,
+	}
+	// 二次校验③：员工指令任务的 GrantToken（ADR-476）。已撤销 / 过期 / 不覆盖时写操作改为确认（registry 只对写操作生效）；
+	// 读取失败落在安全侧。
+	if gs, ok := a.tasks.(bridgeGrantSource); ok && origin == contract.AgentOriginUserDirective {
+		g, gerr := gs.LoadAgentGrant(ctx, taskID)
+		p.AgentGrantExcluded = gerr != nil || !g.Covers(capability, time.Now())
 	}
 	res, err := a.invoker.Invoke(ctx, p, capability, input)
 	if err != nil {

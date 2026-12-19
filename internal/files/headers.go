@@ -8,6 +8,7 @@ import (
 )
 
 // previewMIME 是允许 inline 预览的类型（第 13.1.5 节）：PNG、JPEG、GIF、WebP（不含 SVG）与 PDF。
+// bounded: 只读常量表，初始化后不再写入。
 var previewMIME = map[string]bool{
 	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "application/pdf": true,
 }

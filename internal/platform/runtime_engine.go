@@ -253,7 +253,8 @@ func runtimeUnavailable(msg, hint string) *contract.Error {
 // 引擎注册表：按 *Service 索引（Service 无运行时字段；不修改 service.go / Deps）。
 var (
 	runtimeRegistryMu sync.RWMutex
-	runtimeRegistry   = map[*Service]RuntimeEngine{}
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service），设置为 nil 时删除。
+	runtimeRegistry = map[*Service]RuntimeEngine{}
 )
 
 // SetRuntimeEngine 为平台服务注入运行时引擎；传 nil 表示取消注入（runtime.* 能力将返回 unavailable）。

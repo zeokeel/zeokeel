@@ -199,6 +199,7 @@ export function OAuthClientsPage() {
           ]}
         />
         <Modal
+          okText={t('common.create')}
           open={creating}
           title={t('oauthClient.createService')}
           onCancel={() => setCreating(false)}
@@ -247,6 +248,7 @@ export function OAuthClientsPage() {
         </Modal>
         {/* 关闭后销毁内容：密钥只显示一次，不能留在隐藏的 DOM 中 */}
         <Modal
+          okText={t('common.done')}
           open={created !== null}
           destroyOnHidden
           title={t('oauthClient.createService')}

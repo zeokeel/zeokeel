@@ -578,7 +578,7 @@ unit_price:
 | `aggregate` | 是 | `count` / `sum` / `min` / `max` / `avg` |
 | `field` | `count` 以外必须 | 子对象中被汇总的字段 |
 | `filter` | 否 | 子记录过滤条件，CEL 可翻译子集（第 8.6 节），变量为 `child`（子记录） |
-| `mode` | 否 | `sync`（默认，MVP 唯一支持）/ `async`（P2） |
+| `mode` | 否 | `sync`（默认，唯一支持）/ `async`（P2，**暂不支持**：结构上保留枚举值，校验第 3 步报 `unsupported`「汇总 mode: async 暂不支持」，不静默按 sync 执行；ADR-473） |
 
 - 在系统上下文中用 SQL 计算（不受当前用户行级权限影响），软删除的子记录不计入。
 - `count`、`sum` 的汇总字段在新建记录时为 0（无子记录时也为 0）；`min`、`max`、`avg` 无子记录时为 NULL（在 CEL 中不出现）。

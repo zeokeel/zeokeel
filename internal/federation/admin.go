@@ -32,6 +32,7 @@ const authSchema = `{"type":"object","properties":{"type":{"type":"string","enum
 	`"required":["type"],"additionalProperties":false}`
 
 // secretInputs 是一次性密钥输入（第 10.1.1 节）：待确认记录中加密保存，审计中为 "***"。
+// bounded: 只读常量表，初始化后不再写入。
 var secretInputs = map[string][]string{
 	"platform.federation.register":    {"clientSecret", "apiKey"},
 	"platform.federation.update":      {"clientSecret", "apiKey"},

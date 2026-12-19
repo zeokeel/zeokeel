@@ -55,4 +55,18 @@ describe('PermissionMatrixView', () => {
     )
     expect(html).toContain('还没有角色')
   })
+
+  it('多个角色时角色切换放在列表工具栏（Toolbar）左侧（第 12.10.4 节，ADR-480）', async () => {
+    const two = `${SRC}---
+apiVersion: zeokeel.com/v1
+kind: Role
+metadata:
+  name: manager
+  title: 经理
+`
+    const html = await renderHtml(
+      <PermissionMatrixView matrix={permissionMatrix(two)} selected="sales" onToggle={() => {}} onScope={() => {}} />,
+    )
+    expect(html).toMatch(/data-zk="toolbar"[\s\S]*data-zk="toolbar-filters"[\s\S]*ant-segmented/)
+  })
 })

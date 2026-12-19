@@ -25,7 +25,8 @@ import (
 //   - 进入该绑定专属的 "微信" 会话；任务 source = im_message（autonomous：写操作按规则请员工确认）；
 //   - 有推送到微信的待确认项时，先按确认处理（同意 / 拒绝 / 新指示，agent_wechat_confirm.go，ADR-389）；
 //   - 该会话有等待回答的追问（非命令审批）时，消息作为回答；
-//   - 图片 / 文件 / 视频、同时任务已满、助理不可用时回一条说明，不建任务。
+//   - 图片 / 文件 / 视频下载解密后保存到工作区 uploads/，作为本条消息的附件交给助理（agent_wechat_media.go，ADR-477）；
+//     无法下载的媒体、同时任务已满、助理不可用时回一条说明。
 
 const wechatReplyMaxRunes = 1800
 
@@ -108,6 +109,8 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 	var out wechatInboundResult
 	var answerTask *uuid.UUID
 	var confirmPlan *wechatPlan
+	media := s.wechatSaveMedia(ctx, b, key, m) // 事务前下载并保存（ADR-477）
+	duplicate := false
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		now := s.d.Now()
 		tag, err := tx.Exec(ctx, wechatQ("inbound_insert"), b.ID, key, now)
@@ -115,7 +118,7 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 			return fmt.Errorf("记录微信消息: %w", err)
 		}
 		if tag.RowsAffected() == 0 {
-			out.Skipped = true // 重复消息
+			out.Skipped, duplicate = true, true // 重复消息
 			return nil
 		}
 		if _, err := tx.Exec(ctx, wechatQ("binding_context"), b.ID, m.ContextToken, now); err != nil {
@@ -147,21 +150,33 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 		if err != nil {
 			return err
 		}
-		if text == "" {
-			if m.HasMedia() {
-				return reply(s.withLink("暂时只能在微信里发文字。图片和文件请在平台对话里上传", "打开对话", wechatConvPath(conv, nil)))
+		if note := media.failureNote(); note != "" {
+			if err := reply(s.withLink(note, "打开对话", wechatConvPath(conv, nil))); err != nil {
+				return err
 			}
+			if text == "" && len(media.items()) == 0 {
+				return nil
+			}
+			reply = func(text string) error { // 同一条入站消息的第二条回复用不同的去重键
+				return s.wechatEnqueueTx(ctx, tx, b, "in2:"+b.ID.String()+":"+key, "system", text, nil)
+			}
+		}
+		if text == "" && len(media.items()) == 0 {
 			out.Skipped = true
 			return nil
 		}
 		// 有待确认：先按确认处理（优先于等待回答的追问，ADR-389）
-		if plan, err := s.wechatConfirmPlanTx(ctx, tx, b, text, now); err != nil {
-			return err
-		} else if plan != nil {
-			confirmPlan = plan
-			return s.wechatAudit(ctx, tx, b.UserID, "platform.assistant.wechat.message", map[string]any{
-				"conversationId": conv, "chars": len([]rune(text)), "kind": "confirm",
-			})
+		if text != "" { // 只有附件时不按确认词处理
+			plan, err := s.wechatConfirmPlanTx(ctx, tx, b, text, now)
+			if err != nil {
+				return err
+			}
+			if plan != nil {
+				confirmPlan = plan
+				return s.wechatAudit(ctx, tx, b.UserID, "platform.assistant.wechat.message", map[string]any{
+					"conversationId": conv, "chars": len([]rune(text)), "kind": "confirm",
+				})
+			}
 		}
 		// 等待回答的追问：本条作为回答（命令审批除外）
 		var qid uuid.UUID
@@ -173,7 +188,7 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 		case !errors.Is(err, pgx.ErrNoRows):
 			return fmt.Errorf("读取等待回答的追问: %w", err)
 		}
-		taskID, busy, err := s.startWechatTurnTx(ctx, tx, b, conv, text, now)
+		taskID, busy, err := s.startWechatTurnTx(ctx, tx, b, conv, text, media.items(), now)
 		if err != nil {
 			return err
 		}
@@ -185,10 +200,15 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 		if _, err := tx.Exec(ctx, wechatQ("inbound_set_task"), b.ID, key, taskID); err != nil {
 			return fmt.Errorf("记录微信消息任务: %w", err)
 		}
-		return s.wechatAudit(ctx, tx, b.UserID, "platform.assistant.wechat.message", map[string]any{
-			"conversationId": conv, "taskId": taskID, "chars": len([]rune(text)), "kind": "message",
-		})
+		auditArgs := map[string]any{"conversationId": conv, "taskId": taskID, "chars": len([]rune(text)), "kind": "message"}
+		if len(media.items()) > 0 {
+			auditArgs["files"] = len(media.items())
+		}
+		return s.wechatAudit(ctx, tx, b.UserID, "platform.assistant.wechat.message", auditArgs)
 	})
+	if duplicate || err != nil {
+		media.discard(ctx) // 重复消息或事务失败：删掉本次保存的文件
+	}
 	if err == nil && confirmPlan != nil {
 		working, perr := s.applyWechatPlan(ctx, b, key, confirmPlan)
 		if perr != nil {
@@ -201,7 +221,7 @@ func (s *Service) handleWechatMessage(ctx context.Context, b *wechatBinding, m i
 		return out, err
 	}
 	// 回答追问（独立事务，复用 AnswerAgentUserQuestion：写检查点并恢复任务）
-	answer, _ := json.Marshal(map[string]string{"reply": text})
+	answer, _ := json.Marshal(map[string]string{"reply": wechatAnswerText(text, media.items())})
 	uid := b.UserID
 	if _, aerr := s.AnswerAgentUserQuestion(ctx, *answerTask, answer, &uid); aerr != nil {
 		if s.d.Logger != nil {
@@ -245,17 +265,17 @@ func (s *Service) wechatConversationTx(ctx context.Context, tx pgx.Tx, b *wechat
 
 // startWechatTurnTx 在 "微信" 会话里开始一轮：写会话消息、创建任务（与 personalChat 相同的配额与会话规则）。
 // 同时运行的任务已达上限时返回 busy。
-func (s *Service) startWechatTurnTx(ctx context.Context, tx pgx.Tx, b *wechatBinding, conv uuid.UUID, text string, now time.Time) (uuid.UUID, bool, error) {
+func (s *Service) startWechatTurnTx(ctx context.Context, tx pgx.Tx, b *wechatBinding, conv uuid.UUID, text string, attachments []agentAttachment, now time.Time) (uuid.UUID, bool, error) {
 	me := b.UserID
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "agent:user:"+me.String()); err != nil {
 		return uuid.Nil, false, fmt.Errorf("锁定用户任务计数: %w", err)
 	}
-	var active int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task
-WHERE user_id = $1 AND state IN ('running', 'waiting_user', 'waiting_approval', 'waiting_external')`, me).Scan(&active); err != nil {
-		return uuid.Nil, false, fmt.Errorf("统计活跃任务: %w", err)
+	// 用户对话（priority 100）有独立名额：后台任务占满时仍可发起（ADR-473）。
+	free, err := userSlotFreeTx(ctx, tx, me, uuid.Nil, true, MaxActiveTasksPerUser)
+	if err != nil {
+		return uuid.Nil, false, err
 	}
-	if active >= MaxActiveTasksPerUser {
+	if !free {
 		return uuid.Nil, true, nil
 	}
 	var locked uuid.UUID
@@ -269,7 +289,7 @@ WHERE user_id = $1 AND state IN ('running', 'waiting_user', 'waiting_approval', 
 	task, err := s.CreateTaskTx(ctx, tx, CreateTaskInput{
 		ConversationID: conv,
 		UserID:         me,
-		Goal:           text,
+		Goal:           agentAttachmentsGoal(text, attachments),
 		Source:         []string{SourceIMMessage},
 		AllowedCaps:    []string{contract.AgentAllCaps},
 		Budget:         json.RawMessage(`{}`), // 与个人助理一致：默认不设数量上限，只按余额/预算控制（ADR-307）
@@ -284,7 +304,16 @@ WHERE user_id = $1 AND state IN ('running', 'waiting_user', 'waiting_approval', 
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(seq), 0) + 1 FROM platform.assistant_message WHERE conversation_id = $1`, conv).Scan(&seq); err != nil {
 		return uuid.Nil, false, fmt.Errorf("分配消息序号: %w", err)
 	}
-	content, _ := json.Marshal([]map[string]any{{"type": "text", "text": text}})
+	blocks := []map[string]any{{"type": "text", "text": text}}
+	if len(attachments) > 0 { // 微信图片 / 文件（ADR-477）：与 personal.chat 的附件同一存法（ADR-431）
+		attJSON, _ := json.Marshal(attachments)
+		if _, err := tx.Exec(ctx, `UPDATE platform.agent_task SET used = COALESCE(used, '{}'::jsonb) || jsonb_build_object('attachments', $2::jsonb) WHERE id = $1`,
+			task.ID, string(attJSON)); err != nil {
+			return uuid.Nil, false, fmt.Errorf("保存任务附件: %w", err)
+		}
+		blocks = append(blocks, map[string]any{"type": "attachments", "items": attachments})
+	}
+	content, _ := json.Marshal(blocks)
 	resultJSON, _ := json.Marshal(map[string]any{"taskId": task.ID, "stream": true, "channel": "wechat"})
 	if _, err := tx.Exec(ctx, `INSERT INTO platform.assistant_message (conversation_id, seq, role, content, result, created_at)
 VALUES ($1, $2, 'user', $3::jsonb, $4::jsonb, $5)`, conv, seq, string(content), string(resultJSON), now); err != nil {

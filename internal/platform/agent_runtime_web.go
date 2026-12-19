@@ -78,7 +78,7 @@ func (s *Service) agentWebTools(ctx context.Context, task *Task) ([]AgentToolDef
 	}
 	var defs []AgentToolDef
 	var prompt strings.Builder
-	if webSearchReady(w.Search, w.KeyCipher != "") {
+	if webSearchReady(w.Search, w.KeyCipher != "") && w.Search.Provider != webSearchProviderModel { // 模型自带搜索不下发客户端工具（ADR-477）
 		defs = append(defs, AgentToolDef{Name: AgentToolWebSearch, Title: "联网搜索",
 			Description: "在互联网（或企业配置的搜索服务）上搜索，返回标题、链接、摘要与发布时间。需要最新信息、外部公开资料时使用；本平台内的应用数据请用能力工具。",
 			InputSchema: json.RawMessage(agentWebSearchSchema)})
@@ -138,7 +138,7 @@ func (s *Service) runAgentWebSearch(ctx context.Context, task *Task, call agentT
 	}
 	q := strings.TrimSpace(in.Query)
 	extra := map[string]any{"web": map[string]any{"kind": "search", "query": q}}
-	if !webSearchReady(w.Search, w.KeyCipher != "") {
+	if !webSearchReady(w.Search, w.KeyCipher != "") || w.Search.Provider == webSearchProviderModel {
 		return agentWebErr("unavailable", "管理员尚未配置联网搜索，无法搜索", extra)
 	}
 	key, err := s.agentWebAPIKey(w.KeyCipher)
@@ -216,7 +216,7 @@ func (s *Service) runAgentWebFetch(ctx context.Context, task *Task, call agentTo
 		info["binary"] = true
 		info["size"] = page.Size
 		out, _ := json.Marshal(map[string]any{"binary": true, "url": page.URL, "status": page.Status, "contentType": page.ContentType, "size": page.Size,
-			"hint": "这是二进制内容（如 PDF、图片、压缩包），不能直接阅读。需要时用 shell_exec 执行 curl 下载到工作区再处理。"})
+			"hint": "这是二进制内容（如 PDF、图片、压缩包），不能直接阅读。需要时用 bash 执行 curl 下载到工作区再处理。"})
 		return agentWebOutcome{Raw: out, Extra: extra}
 	}
 	chunk, next, total := webPageSlice(page.Text, in.Offset, length)

@@ -20,7 +20,7 @@ func Serve(ctx context.Context, addr, name string, h http.Handler, out io.Writer
 	if err != nil {
 		return fmt.Errorf("监听 %s: %w", addr, err)
 	}
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	if _, err := fmt.Fprintf(out, "%s=http://%s\n", name, l.Addr().String()); err != nil {
 		l.Close()
 		return fmt.Errorf("公布地址: %w", err)

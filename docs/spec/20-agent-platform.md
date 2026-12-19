@@ -503,7 +503,7 @@ queued → running → waiting_user | waiting_approval | waiting_external → bl
 | 任意非终态 | `cancelled` | 用户点停止 | 杀沙箱进程 |
 | `blocked` | `running` | 用户点「继续」 | 从最近检查点恢复 |
 
-**等待 TTL（ADR-244 修订）**：`waiting_user`（追问、命令审批）8 小时；`waiting_approval` 上限 24 小时，其中等本人确认的 `pending_confirmation`（`channel = agent`）有效期 8 小时（registry `AgentConfirmationTTL`；其他通道的确认仍为 10 分钟），确认过期即转 `blocked`（`ExpireWaitingTasks`），等流程审批（他人审批）仍为 24 小时；`waiting_external` 30 分钟（工具可在 `waiting_for.ttl` 声明覆盖，上限 24 小时）。到期由 `expiresAt` 扫描转 `blocked`（`error.reason = "timeout"`），不自动重试。
+**等待 TTL（ADR-244 修订）**：`waiting_user`（追问、命令审批）8 小时；`waiting_approval` 上限 24 小时，其中等本人确认的 `pending_confirmation`（`channel = agent`）有效期 8 小时（registry `AgentConfirmationTTL`；其他通道的确认仍为 10 分钟），确认过期即转 `blocked`（`ExpireWaitingTasks`），等流程审批（他人审批）仍为 24 小时；`waiting_external` 30 分钟（工具可在 `waiting_for.ttl` 声明覆盖，上限 24 小时；`wait_until` 定时唤醒 `waiting_for.id = "timer"` 上限 7 天，到点不转 blocked，而是追加【定时唤醒】并回到 running 待领取，ADR-473；等后台命令 `waiting_for.id = "shell:<execId>"`，TTL = 命令超时 + 2 分钟）。到期由 `expiresAt` 扫描转 `blocked`（`error.reason = "timeout"`），不自动重试。
 
 **等待类型（ADR-295，第五轮 R5-6）**：`waiting_for.type` 取值 `user`（追问、命令审批）、`confirmation`（**本人确认**：`pending_confirmation`，员工自己在对话里点"确认/取消"）、`approval`（**审批流**：`Confirm=approval` 的能力发起的审批实例，由他人审批）、`external`。`confirmation` 与 `approval` 都对应状态 `waiting_approval`（状态集合与数据库约束不变），区别只在等谁处理：`confirmation` 的 TTL 为 8 小时（与确认有效期一致），`approval` 为 24 小时。界面、待我处理、通知一律按 `type` 区分，不再根据"最近一个待处理步骤"推断。迁移 0032 把升级前以 `approval` 记录的本人确认（`waiting_for.id` 等于该任务某个 `tool_result.confirmationId` 或现存 `pending_confirmation.id`）改写为 `confirmation`（任务行与 `state_change` 事件负载都改），旧数据无需前端兜底。
 
@@ -712,10 +712,11 @@ func (s *Scheduler) tick(ctx context.Context) error {
 - `HeartbeatTask`：仅已领取且租约未过期的 running 任务可续租（默认租约 3 分钟；心跳间隔建议 20 秒）；过期/未领取/非 running 返回 `conflict`。
 - `MarkStalledTasks`：running、有租约且**租约未过期**（`lease_until > now`）、心跳早于 `now-2m` → `blocked(stalled)`；租约已过期留给 `RecoverOrphanTasks`（保持 `incomplete_effect` 语义），`lease NULL` 留给 `ClaimTasks`；每个任务在独立事务行锁下复核 state/lease/heartbeat 后再迁移（避免扫描后心跳刷新/恢复/重新领取的竞态）。
 - **调度可靠性（第六轮 r6sched，ADR-319；迁移 0038）**：① 单个任务行损坏（JSON 列解析失败）时 `ClaimTasks` / 维护扫描把它隔离为 `failed(internal_error)`，不让整批领取或扫描失败；`MarkStalledTasks` / `ExpireWaitingTasks` / `RecoverOrphanTasks` 逐条独立，单条出错记日志继续。② `RunTask` 返回错误（模型调用之前的确定性错误等）时按租约 CAS 记 `run_errors` 并设 `retry_after`（10 秒、30 秒、1、2、5 分钟），期间不再领取；连续 5 次转 `failed(internal_error)`，提示 "任务连续多次执行出错，已停止；请重新发起，若反复出现请联系管理员"；正常返回清零。③ 维护扫描在后台单飞执行，不阻塞领取；心跳单次 10 秒超时。④ worker 订阅任务事件唤醒并每 500ms 复核：任务被取消 / 离开 running 时立即中止在途回合；取消事务**提交后**才停止在途命令（`afterTaskCancelled`），取消失败不会先把命令杀掉。
+- **任务工具与后台命令（ADR-473；迁移 0065）**：`agent_task.spawned_by_task_id`（`spawn_task` 派出方，`ON DELETE SET NULL`）；`agent_task.spawn_key`（`spawn_task` 幂等键，`(spawned_by_task_id, spawn_key)` 唯一，迁移 0069，ADR-481）；`agent_shell_job`（`shell_exec` 后台命令：`id, task_id, user_id, command, description, wait, status(running/done/killed/lost), started_at, deadline_at, ended_at, result`）。`ExpireWaitingTasks` 对定时唤醒（`waiting_for.id = timer`）到点追加【定时唤醒】并 `waiting_external → running`（无租约），对等后台命令的任务照常转 `blocked(timeout)` 并在提交后终止命令。
 - 并发与上限：`ClaimTasks` 先加载本批候选，按 `user_id` 排序后**统一**获取事务级 advisory lock（只保护领取计数，不用于跨 worker 会话串行；排序取锁避免多用户交叉批次反向加锁死锁）；同会话并发领取的唯一冲突用 `SAVEPOINT` 隔离（冲突候选回滚保存点后跳过，不打断整批事务）；`ResumeTask` 进入 `running` 时同样校验每用户 3 并行上限（`blocked → queued` 重头不算运行槽位）。**入口约束**：每用户上限只在 `ClaimTasks` 与 `ResumeTask` 执行；worker 必须经这两个入口领取/续跑，直接 `TransitionTask` 的 `queued/blocked → running` 不校验上限（领域 API 保留给测试/受控恢复）。活跃任务口径统一为 `running / waiting_*`（`blocked` 不占并行槽位；`ActiveTaskCountByUser` 与 `platform.assistant.personal.chat` 的 3 并行判定同口径）；同会话只受 `ux_task_session_executing`（执行中串行）约束，`running+无租约` 的领取同样用 `SAVEPOINT` 隔离唯一冲突（ADR-201）。
 - `ExpireWaitingTasks`：`waiting_*` 到期 → `blocked(timeout)`。
 - `RecoverOrphanTasks`：批量 `OrphanTaskIDs` → `RecoverOrphanTask`；并发 conflict/not_found 跳过。
-暂无 `agent.turn` 与 `agent.task` 的独立队列/类型字段，高优先级（用户对话，`priority=100`）目前通过 `priority` 排序实现「先取 turn」；每用户 1 并发 turn 与每用户 3 并行任务的上限在领取时按活跃任务数限制（未单独区分 turn 配额）。**已知边界**：当用户已有 3 个活跃后台任务时，新到的 `priority=100` 对话任务也会因每用户上限排队（后台任务可能暂时挡住人）；后续批次如需严格保证需为 turn 保留独立槽位或拆分队列。调度器 worker 循环、模型调用与沙箱执行尚未接入 `cmd/zeokeel`。
+暂无 `agent.turn` 与 `agent.task` 的独立队列/类型字段，用户对话（`priority ≥ 100`，`AgentTurnPriority`）通过 `priority` 排序「先取 turn」。**对话独立名额（已实现，ADR-473）**：名额判定统一为 `userSlotFreeTx`——其他活跃主任务（`running` / `waiting_*`；子任务与 `wait_until` 定时等待不计）少于 3 即可；名额满时对话任务另有 1 个独立名额（其他活跃对话任务为 0 即可），后台任务（定时任务、`spawn_task`，`priority = 50`）不能占用。`ClaimTasks`、`ResumeTask`、`personal.chat`、微信入站同一口径；后台任务占满 3 个名额时新对话仍在一个调度周期内被领取（`TestAgentSchedulerTurnReservedSlot`、`TestPersonalChatNotBlockedByBackgroundTasks`）。调度器 worker 循环、模型调用与沙箱执行已接入 `cmd/zeokeel`（`agent_runtime_worker.go`）。
 
 ### 20.3.7 单步推进
 
@@ -758,7 +759,7 @@ func (s *Scheduler) advance(ctx context.Context, t *Task) {
 | 墙钟 | 120 分钟，等待员工后重新计时 | `agent.task.max_active_minutes`（5–1440）；显式 `deadlineAt` ≤ `max(2h, 设置)` | 优雅收尾 |
 | 循环保护 | 同一工具相同参数连续 20 次；同一错误连续 5 次 | `agent.task.loop_repeat_limit`（3–200）、`agent.task.error_repeat_limit`（2–50） | 优雅收尾 |
 | 查不到就收敛（ADR-365、ADR-371） | 连续 4 轮没有新信息：本次请求末尾提示模型直接说明没找到；连续 8 轮：优雅收尾（`budget_stop.kind = no_progress`）。"没有新信息" = 这一轮的结果全是出错、空结果（列表为空、命令失败且无输出、"没有找到" 之类短文字）、与之前同一调用的结果相同，或是目录 / 检索类工具没有与问题相关的命中；紧挨着的完全相同调用留给循环保护。**检索空转**另计：一轮只调用了目录类（`search_capabilities` / `describe_capability` / `mcp_tool_describe`，永远不算命中）或检索类工具（`kb_search` / `kb_list` / `memory_search` / `list_files` / `search_files` / `platform.search` / `platform.*.list\|search`，结果里出现员工问题的关键词才算命中）且没有相关命中，连续 3 轮提示、6 轮收尾；调用了其他工具的一轮清零。不按调用次数 | 不可设置 | 优雅收尾 |
-| 上下文 | 窗口 128000 token，超过 70% 先清理旧工具结果、再摘要压缩 | `assistant.context_window`（8000–2000000） | 不停止任务 |
+| 上下文 | 窗口取本次所用模型的上下文长度（默认 128000 token），超过 70% 先清理旧工具结果、再摘要压缩；模型返回 "输入超过上下文长度" 时立即压缩一次再继续，已无法压缩时任务失败并提示调小 | 每个模型的 "上下文长度"（默认模型 `assistant.context_window`，其他模型 `ai_model.context_window`，8000–2000000，ADR-465） | 不停止任务 |
 | 每日 token | `assistant.max_tokens_per_day`（不变） | 管理员 | `failed(budget_exhausted)`，业务化说明 |
 
 - **预算将尽**：显式调用次数只剩本次、显式 token / 单任务花费余量 < 15%、墙钟余量 < 10% 时，本次请求末尾追加运行时提示，要求模型停止调用工具并总结。
@@ -772,7 +773,7 @@ func (s *Scheduler) advance(ctx context.Context, t *Task) {
 | 类型 | 例子 | 执行 | 耗时 |
 |---|---|---|---|
 | **同步** | `crm.customer.query` | 直接调 registry | < 1s |
-| **沙箱异步** | `bash{python a.py}` | 投递沙箱，**轮询**（2 秒） | 秒到分钟 |
+| **沙箱异步** | `shell_exec{python a.py}` | 平台后台协程调用沙箱执行；任务转 `waiting_external`，命令结束即唤醒（已实现，ADR-473；模型侧用 `shell_output` 查询） | 秒到 2 小时 |
 | **外部等待** | 等审批、等浏览器 | 转 `waiting_*`，释放 worker | 分钟到小时 |
 
 **沙箱用轮询不用回调**：回调要处理网络重试、乱序、重复，复杂度高；2 秒延迟对 Agent 场景可接受。
@@ -853,6 +854,13 @@ func (s *Scheduler) Recover(ctx context.Context) error {
 **冲突三层**：计划期串行化（同对象 mutation 不并行）→ 执行期 `row_version` 乐观锁 → 重叠冲突升级给用户。
 
 > **第二轮状态（2026-12-15，ADR-202）：E4 多 Agent 派活 + 黑板降级为「后续批次」。** 黑板存储 API（`AppendBlackboard/ReadBlackboard/ListBlackboard`）保留但没有生产调用方；派活工具、子任务创建（`parent_task_id`）与「主助理不能直写」的强制都未实现。个人助理当前是单 Agent：同会话的任务彼此并行（ADR-201），不存在子 Agent。验收项「黑板上限、主助理不能直写」不得声称已完成。
+
+> **实现（2026-12-19，ADR-469，修订上表与 ADR-155）：只读子任务。**
+> - 主助理（任何非子任务）有元工具 `spawn_subtasks {tasks:[{title?, goal}]}`（1–5 个）。主助理仍可按原有确认流程直写业务数据（不强制 "主助理不能直写"）；**子任务只读**：`allowed_caps` 只保留主任务允许能力中的查询类能力，元工具只有 `finish`、`load_skill`、`update_plan`、能力目录三件套、`memory_search`、`web_search`、`web_fetch`、`read_file`/`list_files`/`search_files`、`kb_*`；不能执行命令、写文件、询问员工、发连接器消息、使用浏览器或再派子任务（即使模型调用也只得到错误结果）。因此 "同对象 mutation 不并行" 自然成立，不需要执行期仲裁。
+> - 子任务 `parent_task_id` = 主任务，同会话、独立 `session_id`（彼此并行），goal 首行为 `【子任务】<标题>`，不继承主历史。子任务不占员工的并行名额（`MaxActiveTasksPerUser` 只计 `parent_task_id IS NULL` 的任务），不发站内通知 / 微信、不写会话消息与工作日志，不出现在任务列表（`ListTasks` 默认只列主任务，可按 `ParentTaskID` 列出）。
+> - 主任务派出后同回合其余调用跳过，进入 `waiting_external`（`waiting_for.id = "subtasks"`，12 小时）。子任务进入 done / failed / cancelled / blocked 时，同事务把 `{taskId, title, status, summary}` 写入主任务黑板（key `subtask:<子任务 ID>`，kind `subtask_result`）；全部结束时把【子任务结果】汇总消息追加到主任务最新检查点并 `waiting_external → running`（`wait_resolved`），等待 worker 领取。主任务进入终态时同事务取消未结束的子任务；还有未结束的子任务时不能再派。
+> - `platform.agent.task.get` 输出 `subtasks[{id, title, state, summary?}]`，任务详情页显示子任务卡片。
+
 
 ### 20.3.11 沙箱与能力的桥
 
@@ -988,7 +996,7 @@ CREATE UNIQUE INDEX ux_mcp_grant_subject_app ON platform.mcp_grant (subject_type
 | 工具变更 | 新工具**默认不批准**，进待审批；已批准工具被删除时告警 |
 | 凭据归属 | 每用户独立；可配共享服务账号给无人值守 |
 | 失败处理 | 明确告知，最多重试 2 次 |
-| 数据出境 | 每个工具标 `egress: true/false`，`true` 时明示「会发送数据到 X」 |
+| 数据出境 | 外部服务工具一律 `egress: true`（调用即把参数发往外部服务），目标主机按调用地址推导（MCP 取端点 URL，OpenAPI 取登记的 baseUrl，否则取文档基地址）；需要确认时确认卡摘要显示「会发送数据到 <主机>（外部服务 <名称>）」，不因 egress 额外强制确认（ADR-476，已实现） |
 
 ### 20.4.4 Skill 体系
 
@@ -1113,7 +1121,7 @@ rootfs 里预装的工具若有官方技能（当前只有 OfficeCLI），技能
   - 每条命令直接写回文件（包装脚本关闭了常驻进程），不需要 `open`/`save`/`close`；
   - 官方原文里的 `officecli load_skill <名称>` 改用 `load_skill("officecli/<名称>")` 加载，引用文件用 `load_skill("officecli/<名称>/<相对路径>")` 读取；`morph-ppt*` 没有提供。
 - **OfficeCLI 选用的官方技能**（官方目录 → 平台名称）：`officecli` → `general`、`officecli-docx` → `word`、`officecli-xlsx` → `excel`、`officecli-pptx` → `pptx`，其余五个去掉 `officecli-` 前缀：`word-form`、`data-dashboard`、`financial-model`、`pitch-deck`、`academic-paper`。平台名称与 OfficeCLI 自带 `officecli load_skill <名称>` 的名称一致，官方原文里的写法换成 `load_skill("officecli/<名称>")` 就能用。`morph-ppt`、`morph-ppt-3d` 不选：它们依赖 `.sh`/`.py` 辅助脚本与 `.pptx` 样例，超出工具技能只允许引用 `.md` 文件的规则。
-- **读取与注入。** 平台进程从当前 `runtime.base_image` 的只读挂载点（`<rootfs_dir>/<sha256>/usr/share/zeokeel/skills/`）读取，校验规则与连接器技能相同（名称格式、单文件 ≤256 KB、引用只允许 `.md`），不进 `platform.skill`。标识为 `<工具>/<名称>`，如 `officecli/word`。注入条件：本次任务可以使用助理电脑（沙箱可用，且员工有执行命令的权限）、员工没有在"我的技能"里关掉。系统提示里有单独的【工具技能】小节，格式同 ADR-336。`load_skill` 按同样条件校验，返回"附加说明 + 官方原文"；不记 `used.skills`、不占技能名额、不降级任务来源（平台随镜像提供，与连接器技能同等可信）。沙箱不可用时整节不注入。工具技能与连接器技能同名时，`load_skill` 优先按工具技能处理（工具名与连接器名分属不同目录，发布方保证不重名）。步骤标题为"使用技能：<中文名>"。
+- **读取与注入。** 平台进程从当前 `runtime.base_image` 的只读挂载点（`<rootfs_dir>/<sha256>/usr/share/zeokeel/skills/`）读取，校验规则与连接器技能相同（名称格式、单文件 ≤256 KB、引用只允许 `.md`），不进 `platform.skill`；按基础镜像目录缓存，部分包加载失败时返回其余包但不缓存，下次重新读取（ADR-481）。标识为 `<工具>/<名称>`，如 `officecli/word`。注入条件：本次任务可以使用助理电脑（沙箱可用，且员工有执行命令的权限）、员工没有在"我的技能"里关掉。系统提示里有单独的【工具技能】小节，格式同 ADR-336。`load_skill` 按同样条件校验，返回"附加说明 + 官方原文"；不记 `used.skills`、不占技能名额、不降级任务来源（平台随镜像提供，与连接器技能同等可信）。沙箱不可用时整节不注入。工具技能与连接器技能同名时，`load_skill` 优先按工具技能处理（工具名与连接器名分属不同目录，发布方保证不重名）。步骤标题为"使用技能：<中文名>"。
 - **界面与能力。** 员工"我的技能"按工具分组显示"随助理电脑提供的技能"，每项有开关（只影响本人，存个人偏好 `assistant.toolSkills.disabled`）；管理员技能页只读列出全部工具技能。能力 `platform.toolskill.list` / `get` / `set`（第 10 章）。
 
 ### 20.4.5 授权模型：GrantToken
@@ -1197,7 +1205,7 @@ CREATE TABLE platform.agent_grant_token (
   - **本地只读命令不问（ADR-364）**：看文件（`ls`、`cat`、`head`、`grep`、`rg`、`find` 不带 `-exec/-delete` 等）、查版本（`pandoc --version`）、查已装的包（`pip list/show`）、检查 Python 包能否导入（`python3 -c "import docx, openpyxl"`，只含 import 与打印模块属性）直接执行，定时任务触发的任务同样适用。识别是保守白名单：只接受简单命令经 `&&`、`||`、`;`、`|` 串联；任何写文件的重定向（`2>&1`、`>/dev/null` 除外）、命令替换、后台执行、前置变量赋值、工作区里的同名脚本（`./ls`）、`git`（仓库配置可让 `git status` 执行任意程序）都不算只读，仍按上面询问。
 - 删除 / 高风险 / `Confirm=human` 永远本人确认，AI 不能代批（不变）。
 
-**GrantToken 的实施状态（第二轮）**：`platform.agent_grant_token` 只有表，未接线；当前由「`allowedCaps`（`*` 或 `scope.caps` 子集）+ `origin`/外部内容标记 + 上表确认规则」承担本节语义。签发/校验 GrantToken 列为后续批次。
+**GrantToken 的实施状态（ADR-476，已实现）**：员工指令任务（`origin = user_directive`）在创建任务的同一事务内签发令牌：`caps` = 任务卡 `allowedCaps`（服务端计算：不限定时为 `*`，限定时为 `scope.caps` 与可调能力的交集），`message_id` 记任务 ID（会话消息没有 UUID），有效期 24 小时，任务记 `agent_task.grant_jti`（迁移 0067）。每次写操作调用前校验（助理直接调用与沙箱内 `zeokeel-call` 同一规则）：令牌未撤销、未过期且覆盖该能力时按上表 `user_directive` 列判定；否则 `Principal.AgentGrantExcluded = true`，registry 把该次写操作按 `autonomous` 列判定（弹确认卡），并写任务事件 `grant_excluded {capabilityId, reason: revoked / expired / out_of_scope / unavailable}`；读操作不受影响，读取令牌失败落在安全侧。范围外的能力本来就不在 `allowedCaps` 内，由 20.4.2 第 ①′ 步按不存在拒绝。员工可用 `platform.agent.grant.revoke {taskId}`（仅界面、仅本人）撤销某任务的令牌，写 `grant_revoked` 事件与审计。`autonomous` 任务与 `spawn_task` 派出的任务（来源含 `scheduled`）不签发令牌；子任务（ADR-469，继承主任务来源）不另签，沿用主任务的令牌，主任务撤销或过期后子任务同样失效；"总是允许" 规则只作用于 `autonomous` 任务，与令牌互不影响；升级前创建、没有令牌的任务行为不变。任务卡（控制台任务详情）对有令牌的任务显示授权状态，员工指令任务未结束且令牌有效时给 "撤销授权"（`ConfirmButton` 二次确认后调用 `platform.agent.grant.revoke`）；`platform.agent.task.get` 本人读取时返回 `grant {active, expiresAt, revokedAt?}`（没有令牌时省略）与 `shellJobs`（后台命令，最近 20 个），管理员元数据视图不含（ADR-481）。员工在任务卡上补充指令扩大范围（21.7.3 的重签）仍为后续。
 
 ---
 
@@ -1891,10 +1899,10 @@ Release（唯一附件）
 | P3 工具集 | 已完成 | 工具名映射、`allowedCaps=["*"]`、目录工具（ADR-195） |
 | P4 自主度 | 已完成 | 外部内容标记（ADR-200；按出网判定，ADR-241）、命令审批与会话级"本次对话内都允许"（ADR-242） |
 | 产物 / 删除会话 / 重置环境 | 已完成 | ADR-202 |
-| E3 外部等待 | **后续批次** | 运行时不进入 `waiting_external`，bash 仍为 worker 内同步执行（最长 600s） |
-| E4 多 Agent + 黑板 | **后续批次** | 只有黑板存储 API，无派活/子任务 |
-| GrantToken | **后续批次** | 只有表 |
-| F1 `egress: true` 明示 | **后续批次** | — |
+| E3 外部等待 | 已完成最小可用（ADR-469、ADR-473） | `shell_exec` 后台执行不占 worker、等命令时进入 `waiting_external`，TTL 到期转 `blocked` 并终止命令；`wait_until` 定时唤醒；`bash` 仍为同步（最长 600s）。运行中的增量输出与跨实例终止待沙箱接口支持（ADR-473 第 6 条） |
+| E4 多 Agent + 黑板 | 已完成（只读子任务，ADR-469） | `spawn_subtasks`；子任务结论写黑板并交回主任务 |
+| GrantToken | 已完成（ADR-476） | 员工指令任务签发、写操作前校验、撤销与过期改为确认卡；扩大范围时重签为后续 |
+| F1 `egress: true` 明示 | 已完成（ADR-476） | 确认卡显示目标主机；不额外强制确认 |
 
 **合计约 62 周**（A1 3 + B1 11 + C1 2 + D1 12~18 + D2 3 + D3 2 + D4 3 + E1 3 + E2 5 + E3 2 + E4 4 + F1 3 = 53~59，另留约 10% 缓冲）。
 

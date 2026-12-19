@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, cancelAgentTask, getAgentTask, getAgentTaskEvents } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, ErrorState, PageHeader, tokens } from '@zeokeel/ui'
-import { Button, Card, Popconfirm, Skeleton, Space } from 'antd'
-import { Link, useParams } from 'react-router'
+import { ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, tokens } from '@zeokeel/ui'
+import { Card, Skeleton, Space } from 'antd'
+import { useParams } from 'react-router'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { TaskDetailView } from './PersonalAssistantTaskParts.tsx'
 import { isTerminalTaskState, TASK_LIST_KEY, taskDetailKey, taskEventsKey } from './personalAssistant.ts'
@@ -60,22 +60,23 @@ export function PersonalAssistantTaskPage() {
       title={t('personalAssistant.detail.heading')}
       actions={
         <Space wrap size={tokens.space[2]}>
-          <Link to="/assistant/tasks">
-            <Button data-action="task-back">{t('personalAssistant.detail.back')}</Button>
-          </Link>
+          <LinkButton to="/assistant/tasks" data-action="task-back">
+            {t('personalAssistant.detail.back')}
+          </LinkButton>
           {nonTerminal && (
-            <Popconfirm
-              title={t('personalAssistant.tasks.cancelConfirm')}
-              description={t('personalAssistant.tasks.cancelConfirmDesc')}
-              okButtonProps={{ danger: true }}
-              okText={t('personalAssistant.tasks.cancel')}
-              onConfirm={cancel}
+            <ConfirmButton
+              danger
+              data-action="task-cancel"
+              loading={busy}
               disabled={busy}
+              confirm={{
+                title: t('personalAssistant.tasks.cancelConfirm'),
+                description: t('personalAssistant.tasks.cancelConfirmDesc'),
+              }}
+              onConfirm={cancel}
             >
-              <Button danger data-action="task-cancel" loading={busy} disabled={busy}>
-                {t('personalAssistant.tasks.cancel')}
-              </Button>
-            </Popconfirm>
+              {t('personalAssistant.tasks.cancel')}
+            </ConfirmButton>
           )}
         </Space>
       }
@@ -93,11 +94,9 @@ export function PersonalAssistantTaskPage() {
               title={t('personalAssistant.detail.notFoundTitle')}
               description={t('personalAssistant.detail.notFoundHint')}
               action={
-                <Link to="/assistant/tasks" style={{ color: 'inherit' }}>
-                  <Button type="link" data-action="task-back-to-list">
-                    {t('personalAssistant.detail.back')}
-                  </Button>
-                </Link>
+                <LinkButton to="/assistant/tasks" type="link" data-action="task-back-to-list">
+                  {t('personalAssistant.detail.back')}
+                </LinkButton>
               }
             />
           ) : (

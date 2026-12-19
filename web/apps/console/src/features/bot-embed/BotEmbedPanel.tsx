@@ -10,8 +10,8 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { CopyButton, cssVar, tokens } from '@zeokeel/ui'
-import { Alert, Button, Input, Modal, Popconfirm, Segmented, Skeleton, Typography } from 'antd'
+import { ConfirmButton, CopyButton, cssVar, tokens } from '@zeokeel/ui'
+import { Alert, Button, Input, Modal, Segmented, Skeleton, Typography } from 'antd'
 import { useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 
@@ -123,24 +123,21 @@ export function BotEmbedPanelView({ botName, info, origin, resetting, onReset, o
         {t('botEmbed.visitorNote')}
       </Typography.Paragraph>
       <div>
-        <Popconfirm
-          title={t('botEmbed.resetTitle')}
-          description={<div style={{ maxWidth: 280 }}>{t('botEmbed.resetConfirm')}</div>}
-          okText={t('botEmbed.resetOk')}
-          cancelText={t('botEmbed.cancel')}
-          okButtonProps={{ danger: true }}
+        <ConfirmButton
+          size="small"
+          danger
+          icon={<ReloadOutlined aria-hidden="true" />}
+          loading={resetting}
+          data-action="bot-embed-reset"
+          confirm={{
+            title: t('botEmbed.resetTitle'),
+            description: t('botEmbed.resetConfirm'),
+            okText: t('botEmbed.resetOk'),
+          }}
           onConfirm={onReset}
         >
-          <Button
-            size="small"
-            danger
-            icon={<ReloadOutlined aria-hidden="true" />}
-            loading={resetting}
-            data-action="bot-embed-reset"
-          >
-            {t('botEmbed.reset')}
-          </Button>
-        </Popconfirm>
+          {t('botEmbed.reset')}
+        </ConfirmButton>
       </div>
     </div>
   )

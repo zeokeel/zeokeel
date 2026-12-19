@@ -1,0 +1,12 @@
+/* 向导 ② 与 AI 构建页：左侧对话、右侧草稿变更；窄屏改为单列（对话在上）。随页面按需加载。 */
+.zk-build-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  align-items: start;
+}
+
+@media (max-width: 899px) {
+  .zk-build-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

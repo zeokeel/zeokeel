@@ -7,6 +7,7 @@ import {
   isImageFile,
   jpgName,
   prepareUpload,
+  textAfterSend,
   thumbnailDataUrl,
 } from './attachments.ts'
 
@@ -79,5 +80,14 @@ describe('本地缩略图（站点 CSP 只允许 data: 图片，ADR-431）', () 
     expect(thumbnailDataUrl('a.jpg', '', 'AAAA')).toBe('data:image/jpeg;base64,AAAA')
     expect(thumbnailDataUrl('a.svg', 'image/svg+xml', 'AAAA')).toBeUndefined()
     expect(thumbnailDataUrl('a.csv', 'text/csv', 'AAAA')).toBeUndefined()
+  })
+})
+
+describe('发送后清空输入框（不吞掉发送期间新输入的文字）', () => {
+  it('输入框仍是发出的文字时清空', () => {
+    expect(textAfterSend('看看商机', '看看商机')).toBe('')
+  })
+  it('发送期间员工已经输入了下一句：保留', () => {
+    expect(textAfterSend('写一份长报告', '看看商机')).toBe('写一份长报告')
   })
 })

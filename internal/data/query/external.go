@@ -13,6 +13,7 @@ import (
 // （共用普通对象的 SQL 形状：deleted_at 条件恒真），业务列按字段逻辑类型转换；没有共享，没有其他系统列。
 
 // expectedType 是字段逻辑类型的列类型（pg_type.typname）；来源列类型相同时不转换（保留索引可用性）。
+// bounded: 只读常量表，初始化后不再写入。
 var expectedType = map[string]string{"bigint": "int8", "numeric": "numeric", "boolean": "bool", "date": "date",
 	"timestamptz": "timestamptz", "time": "time", "uuid": "uuid", "text": "text", "jsonb": "jsonb", "text[]": "_text", "uuid[]": "_uuid"}
 

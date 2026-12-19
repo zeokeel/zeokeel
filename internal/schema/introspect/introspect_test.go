@@ -187,3 +187,46 @@ func findIndex(ixs []*physical.Index, name string) *physical.Index {
 	}
 	return nil
 }
+
+// 列名是 SQL 保留字（如 order）时，读回的索引列名不带引号，与模型一致；不应报告为漂移（demo 环境 order_line 误报）。
+func TestReadIndexReservedColumnUnquoted(t *testing.T) {
+	if testing.Short() {
+		t.Skip("集成测试")
+	}
+	env := storetest.New(t)
+	key := env.NewApp(t)
+	names, _ := store.AppNamesFor(key)
+	ctx := context.Background()
+	err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
+		for _, s := range []string{
+			`CREATE TABLE ` + names.Schema + `.order_line (id uuid PRIMARY KEY, "order" uuid, item_name text)`,
+			`CREATE INDEX ix_a ON ` + names.Schema + `.order_line ("order")`,
+			`CREATE INDEX ix_b ON ` + names.Schema + `.order_line ("order", item_name DESC)`,
+			`CREATE INDEX ix_c ON ` + names.Schema + `.order_line (lower(item_name))`,
+		} {
+			if _, err := tx.Exec(ctx, s); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actual *physical.Model
+	err = store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.MigratorRole}, func(ctx context.Context, tx pgx.Tx) error {
+		actual, err = introspect.Read(ctx, tx, key)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ol := actual.TableByName("order_line")
+	want := map[string]string{"ix_a": "order", "ix_b": "order,item_name DESC", "ix_c": "lower(item_name)"}
+	for n, w := range want {
+		ix := findIndex(ol.Indexes, n)
+		if ix == nil || strings.Join(ix.Columns, ",") != w {
+			t.Errorf("索引 %s 列 = %+v，期望 %s", n, ix, w)
+		}
+	}
+}

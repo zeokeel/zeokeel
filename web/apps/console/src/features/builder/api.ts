@@ -10,6 +10,7 @@ import {
   type DraftValidateV2Output,
   type DslVersion,
   isApiErrorCode,
+  type JobItem,
   type TestEnvEffectsOutput,
   type TestEnvInfo,
 } from '@zeokeel/api-client'
@@ -220,6 +221,64 @@ export function useSaveDraft(app: string) {
       return r
     },
   }
+}
+
+const JOB_DONE = new Set(['succeeded', 'failed', 'dead', 'cancelled'])
+
+/**
+ * waitJob：轮询 platform.job.get 直到任务结束（测试版的同步、示例数据、重置、清空都是异步任务）。
+ * 超过 max 次仍未结束时返回最后一次读到的状态，由调用方照常刷新。
+ */
+export async function waitJob(
+  client: ApiClient,
+  id: string,
+  opts: { interval?: number; max?: number } = {},
+): Promise<JobItem> {
+  const interval = opts.interval ?? 1500
+  const max = opts.max ?? 120
+  let job: JobItem | undefined
+  for (let i = 0; i < max; i++) {
+    job = await client.call<JobItem>('platform.job.get', { id })
+    if (JOB_DONE.has(job.status)) return job
+    if (interval > 0) await new Promise((r) => setTimeout(r, interval))
+  }
+  return job as JobItem
+}
+
+/**
+ * runTestEnvJob：提交测试版任务（<app>.testenv.sync / seed / reset / clear），立即刷新一次测试版状态（显示 "同步中" 等），
+ * 等任务结束后再刷新（示例数据计数、同步结果）。任务失败时抛出带原因的错误。
+ */
+export async function runTestEnvJob(
+  client: ApiClient,
+  qc: QueryClient,
+  app: string,
+  cap: 'sync' | 'seed' | 'reset' | 'clear',
+  input: Record<string, unknown>,
+  opts: { interval?: number; max?: number; onSubmitted?: () => void } = {},
+): Promise<void> {
+  const j = await client.call<{ jobId?: string; status?: string }>(`${app}.testenv.${cap}`, input, idem())
+  opts.onSubmitted?.()
+  await qc.invalidateQueries({ queryKey: builderKeys.testenv(app) })
+  if (!j.jobId) return
+  const done = await waitJob(client, j.jobId, opts)
+  await qc.invalidateQueries({ queryKey: builderKeys.testenv(app) })
+  if (done.status !== 'succeeded' && JOB_DONE.has(done.status))
+    throw new Error(done.lastError || `任务未成功（${done.status}）`)
+}
+
+/**
+ * refreshTestEnvAfterTurns：助手每轮结束后刷新测试版状态。助手可以重试测试版同步（<app>.testenv.sync，ADR-468），
+ * 也可以在测试版写示例数据（allowTestWrites，第 14.9 节）；不刷新时面板一直停在旧状态与旧的数据计数。返回取消订阅。
+ */
+export function refreshTestEnvAfterTurns(
+  store: { subscribe: (fn: (s: { running: boolean }, prev: { running: boolean }) => void) => () => void },
+  qc: QueryClient,
+  app: string,
+): () => void {
+  return store.subscribe((s, prev) => {
+    if (prev.running && !s.running) void qc.invalidateQueries({ queryKey: builderKeys.testenv(app) })
+  })
 }
 
 /** 记住向导停在的步骤（个人偏好 wizard.<key>.step，第 14.6 节）。 */

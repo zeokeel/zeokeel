@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { type AgentTaskItem, ApiError, cancelAgentTask, listAgentTasks } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, ErrorState, PageHeader, RowActions, StatusTag, tokens } from '@zeokeel/ui'
+import { EmptyState, ErrorState, LinkButton, PageHeader, RowActions, StatusTag, tokens } from '@zeokeel/ui'
 import { Button, Card, Segmented, Skeleton, Table, Tooltip } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -95,9 +95,9 @@ export function PersonalAssistantTasksPage() {
             title={t('personalAssistant.tasks.emptyTitle')}
             description={t('personalAssistant.tasks.emptyHint')}
             action={
-              <Link to="/assistant" data-action="tasks-empty-go" tabIndex={-1}>
-                <Button type="primary">{t('assistantWorkbench.newChat')}</Button>
-              </Link>
+              <LinkButton to="/assistant" data-action="tasks-empty-go" type="primary">
+                {t('assistantWorkbench.newChat')}
+              </LinkButton>
             }
           />
         ) : items.length === 0 ? (

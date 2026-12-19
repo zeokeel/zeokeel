@@ -395,3 +395,26 @@ export function firstMessage(description: string, templateTitle?: string, autoTe
 export function testEnvLoaded(status: string | undefined): boolean {
   return status === 'ready' || status === 'syncing' || status === 'blocked'
 }
+
+/** 向导 ② 进入时的动作（第 14.6 节）：等会话历史加载完，有会话就打开最近的一个，否则发出首轮消息（每个标签页一次）。 */
+export type GenerateStart = { kind: 'wait' } | { kind: 'open'; id: string } | { kind: 'send' } | { kind: 'none' }
+
+export function generateStart(s: {
+  status: string
+  /** 对话区为空（没有消息、没有当前会话）。 */
+  empty: boolean
+  historyLoaded: boolean
+  /** 会话历史（按更新时间降序）。 */
+  conversations: readonly { id: string }[]
+  description: string
+  /** 本标签页已经发过首轮消息（sessionStorage）。 */
+  sent: boolean
+}): GenerateStart {
+  if (!s.empty) return { kind: 'none' }
+  if (s.status !== 'ready' || !s.historyLoaded) return { kind: 'wait' }
+  const latest = s.conversations[0]
+  // 关闭页面、换标签页或重新登录后回到向导：首轮消息早已发出，打开最近的会话（含提议），不重复发送需求
+  if (latest) return { kind: 'open', id: latest.id }
+  if (!s.description || s.sent) return { kind: 'none' }
+  return { kind: 'send' }
+}

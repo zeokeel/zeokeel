@@ -26,7 +26,8 @@ func (w *wiring) startTestEnv(ctx context.Context, key string, createdBy uuid.UU
 func (w *wiring) testEnvManager() *testenv.Manager {
 	w.testEnvOnce.Do(func() {
 		w.testEnv = testenv.New(testenv.Deps{Runtime: w.pools.Runtime, Migrator: w.pools.Migrator, LockConn: w.pools.ConnectTestEnvLock, Schema: w.schema,
-			AfterSystemTables: w.provisionSemanticTable, Seed: w.seedTestEnv, Files: testFilesDeleter{open: w.testEnvFileStore}}) // Seed：reset {seed: true}（wire_seed.go）
+			AfterSystemTables: w.provisionSemanticTable, Seed: w.seedTestEnv, Files: testFilesDeleter{open: w.testEnvFileStore},
+			LoadStatus: loadStatusSource{w.loadBook()}}) // Seed：reset {seed: true}（wire_seed.go）；LoadStatus：testenv.get 的加载问题（ADR-468）
 	})
 	return w.testEnv
 }

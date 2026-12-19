@@ -300,7 +300,8 @@ VALUES ($1, 'crm', $2, '应用会话', 0, now(), now(), 'app')`, appConv, user)
 		pu := principal(u)
 		conv := e.seedAgentConversation(t, u)
 		mk := func(state TaskState) *Task {
-			tk := e.createAgentTask(t, u, conv)
+			// 对话任务（priority 100）自身占满名额：后台任务另见 TestPersonalChatNotBlockedByBackgroundTasks（ADR-473）。
+			tk := e.createAgentTask(t, u, conv, func(in *CreateTaskInput) { in.Priority = AgentTurnPriority })
 			lease := e.svc.d.Now().Add(10 * time.Minute)
 			if _, err := e.svc.TransitionTask(context.Background(), TransitionTaskInput{TaskID: tk.ID, To: TaskRunning, Trigger: TriggerClaim, LeaseUntil: &lease}); err != nil {
 				t.Fatal(err)

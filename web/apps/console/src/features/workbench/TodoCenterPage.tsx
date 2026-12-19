@@ -67,27 +67,31 @@ export function TodoCenterPage() {
             <PendingGroups data={pending.data} />
           </section>
         )}
-      <Tabs
-        activeKey={status}
-        onChange={(k) => set('status', k, 'open')}
-        items={(['open', 'done'] as const).map((k) => ({
-          key: k,
-          label: k === 'open' && count.data ? `${t('todo.tabs.open')} ${count.data.open}` : t(`todo.tabs.${k}`),
-        }))}
-        tabBarExtraContent={
-          <Segmented
-            size="small"
-            aria-label={t('todo.source.all')}
-            value={source}
-            onChange={(v) => set('source', String(v), 'all')}
-            options={SOURCES.map((s) => {
-              const c = status === 'open' ? n(s) : undefined
-              return { value: s, label: c ? `${t(`todo.source.${s}`)} ${c}` : t(`todo.source.${s}`) }
-            })}
-          />
-        }
-      />
       <section className="zk-section" data-zk="todo-center" aria-label={t('todo.title')}>
+        {/* 分类页签与列表在同一个卡片里（第 12.10.4 节 列表布局，ADR-480） */}
+        <div style={{ paddingInline: tokens.layout.cardPadding }}>
+          <Tabs
+            activeKey={status}
+            tabBarStyle={{ marginBottom: 0 }}
+            onChange={(k) => set('status', k, 'open')}
+            items={(['open', 'done'] as const).map((k) => ({
+              key: k,
+              label: k === 'open' && count.data ? `${t('todo.tabs.open')} ${count.data.open}` : t(`todo.tabs.${k}`),
+            }))}
+            tabBarExtraContent={
+              <Segmented
+                size="small"
+                aria-label={t('todo.source.all')}
+                value={source}
+                onChange={(v) => set('source', String(v), 'all')}
+                options={SOURCES.map((s) => {
+                  const c = status === 'open' ? n(s) : undefined
+                  return { value: s, label: c ? `${t(`todo.source.${s}`)} ${c}` : t(`todo.source.${s}`) }
+                })}
+              />
+            }
+          />
+        </div>
         {q.error ? (
           <div className="zk-section-body">
             <ErrorState error={q.error} onRetry={() => void q.refetch()} size="compact" />

@@ -2,12 +2,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, hasAbility } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, usePermissions } from '@zeokeel/renderer'
-import { cssVar, EmptyState, ErrorState, px, StatusTag, tokens } from '@zeokeel/ui'
-import { Alert, Button, Card, Input, Popconfirm, Skeleton, Space, Tag, Typography } from 'antd'
+import { ConfirmButton, cssVar, EmptyState, ErrorState, px, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, Card, Input, Skeleton, Space, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { AdminPage } from './AdminPage.tsx'
 import { BrowserAdminOverview } from './BrowserAdminOverview.tsx'
+import { BrowserDeployCard } from './BrowserDeployCard.tsx'
 import {
   type BrowserPolicy,
   type BrowserPolicySetInput,
@@ -222,21 +223,18 @@ export function BrowserPolicyPage() {
                   >
                     {t('browserPolicy.save')}
                   </Button>
-                  <Popconfirm
-                    title={t('browserPolicy.restoreConfirm')}
-                    okText={t('browserPolicy.restoreConfirmOk')}
-                    cancelText={t('common.cancel')}
-                    okButtonProps={{ danger: true }}
-                    onConfirm={restore}
+                  <ConfirmButton
+                    data-action="restore-default"
                     disabled={busy}
+                    confirm={{ title: t('browserPolicy.restoreConfirm'), okText: t('browserPolicy.restoreConfirmOk') }}
+                    onConfirm={restore}
                   >
-                    <Button data-action="restore-default" disabled={busy}>
-                      {t('browserPolicy.restore')}
-                    </Button>
-                  </Popconfirm>
+                    {t('browserPolicy.restore')}
+                  </ConfirmButton>
                 </Space>
               </Space>
             </Card>
+            <BrowserDeployCard deploy={policy.deploy} />
             <Card data-zk="browser-hard-forbidden" title={t('browserPolicy.hardTitle')}>
               <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
                 {t('browserPolicy.hardHint')}

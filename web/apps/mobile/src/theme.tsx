@@ -12,6 +12,7 @@ import {
   effectiveAppearance,
   glassCss,
   imageScope,
+  installGlassRuntime,
   mobileComponentText,
   mobileThemeText,
   pageScrim,
@@ -97,6 +98,10 @@ export function MobileTheme({ enabled, children }: { enabled: boolean; children:
   useEffect(() => {
     document.documentElement.dataset.zkGlass = detectGlass(reduce) && !systemReduce ? 'on' : 'off'
   }, [reduce, systemReduce])
+  // 液态玻璃运行时：性能分档、触点光与按压弹性（幂等，ADR-478）
+  useEffect(() => {
+    installGlassRuntime()
+  }, [])
   useEffect(() => {
     if (!enabled || !loaded) return
     writeAppearanceCache({

@@ -85,7 +85,8 @@ test('设置助理名字与守则 → 记住一件事 → 新对话能答出 →
   await expect(rows).toHaveCount(2)
   await shot(page, '04-memory-page')
   await rows.filter({ hasText: '周报' }).locator('[data-action="assistant-memory-delete"]').click()
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click()
+  // 危险操作：对话框 + 红色确认按钮（ADR-480）
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect(rows).toHaveCount(1)
 
   // 6) 全部清除（收在 "⋯" 菜单里，二次确认，ADR-345）

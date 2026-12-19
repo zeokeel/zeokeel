@@ -271,6 +271,7 @@ func (e *Engine) NotifyJobFailure(ctx context.Context, j *queue.Job, err error) 
 }
 
 // jobKindLabels 是任务类型的业务名（与管理台 "审计与任务" 的 jobs.kindName 一致）。
+// bounded: 只读常量表，初始化后不再写入。
 var jobKindLabels = map[string]string{
 	"system.task": "系统定时维护", "app.provision": "创建应用", "app.delete": "删除应用", "app.export": "导出应用",
 	"app.import": "导入应用", "app.import_data": "导入应用数据", "app.search_reindex": "重建检索索引", "migration.run": "发布结构变更",

@@ -62,6 +62,8 @@ type AIModelConfig struct {
 	IsDefault       bool
 	// Vision 是 "支持读图" 开关（ADR-430）：nil = 按协议与型号推断。
 	Vision *bool
+	// ContextWindow 是上下文长度（token，ADR-465）：nil = 未设置（平台按 128000）。
+	ContextWindow *int
 }
 
 // SupportsVision 返回生效的 "支持读图"：显式开关优先，否则按协议与型号推断。
@@ -105,7 +107,7 @@ func InferAIModelVision(provider, model string) bool {
 
 func scanAIModel(row pgx.Row) (*AIModelConfig, error) {
 	var m AIModelConfig
-	if err := row.Scan(&m.Key, &m.Title, &m.Provider, &m.BaseURL, &m.KeyCipher, &m.Model, &m.MaxOutputTokens, &m.Vision); err != nil {
+	if err := row.Scan(&m.Key, &m.Title, &m.Provider, &m.BaseURL, &m.KeyCipher, &m.Model, &m.MaxOutputTokens, &m.Vision, &m.ContextWindow); err != nil {
 		return nil, err
 	}
 	return &m, nil
@@ -186,6 +188,17 @@ func defaultAIModelTx(ctx context.Context, tx pgx.Tx) (*AIModelConfig, error) {
 		var v bool
 		if json.Unmarshal(raw, &v) == nil {
 			m.Vision = &v
+		}
+	}
+	raw, err = store.GetSetting(ctx, tx, SettingAssistantContextWindow)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		var n int
+		if json.Unmarshal(raw, &n) == nil {
+			m.ContextWindow = &n
 		}
 	}
 	return m, nil
@@ -349,6 +362,7 @@ const aiModelViewSchema = `{"type":"object","properties":{"key":{"type":"string"
 	`"provider":{"type":"string"},"baseUrl":{"type":"string"},"model":{"type":"string"},"maxOutputTokens":{"type":["integer","null"]},` +
 	`"apiKeySet":{"type":"boolean"},"isDefault":{"type":"boolean"},"configured":{"type":"boolean"},"priced":{"type":"boolean"},` +
 	`"vision":{"type":"boolean","description":"是否支持读图（生效值，ADR-430）"},"visionAuto":{"type":"boolean","description":"是否为按协议与型号推断的值"},` +
+	`"contextWindow":{"type":["integer","null"],"description":"上下文长度（token；null = 未设置，按 128000，ADR-465）"},` +
 	`"usedFor":{"type":"array","items":{"type":"string"}}},"required":["key","provider","model","isDefault"]}`
 
 func (s *Service) aiModelSpecs() []contract.CapabilitySpec {
@@ -368,6 +382,7 @@ func (s *Service) aiModelSpecs() []contract.CapabilitySpec {
 		prop("baseUrl", `{"type":"string","maxLength":500}`) + "," + prop("model", `{"type":"string","maxLength":200}`) + "," +
 		prop("maxOutputTokens", `{"type":["integer","null"],"minimum":1024,"maximum":131072}`) + "," +
 		prop("apiKey", `{"type":"string","minLength":1,"maxLength":4096}`) + "," +
+		prop("contextWindow", `{"type":["integer","null"],"minimum":8000,"maximum":2000000,"description":"上下文长度（token，ADR-465）：null 或省略 = 未设置（按 128000）"}`) + "," +
 		prop("vision", `{"type":["boolean","null"],"description":"支持读图（ADR-430）：省略 = 新增时按协议与型号推断、修改时不变；null = 恢复推断"}`)
 	save := mutationSpec("platform.ai_model.save", "保存 AI 模型",
 		"新增（不给 key）或修改（给 key）一个非默认模型；新增时 apiKey 必填，修改时省略 apiKey 保留原密钥。密钥加密保存、永不回显。默认模型请用 platform.settings.update 修改 assistant.*。",
@@ -452,7 +467,8 @@ func aiModelListTx(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]an
 		v := map[string]any{"key": m.Key, "title": m.Title, "provider": m.Provider, "baseUrl": m.BaseURL, "model": m.Model,
 			"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
 			"configured": m.Provider != "" && m.BaseURL != "" && m.KeyCipher != "" && (m.Model != "" || m.Provider == "anthropic"),
-			"priced":     priced && m.Model != "", "usedFor": used, "vision": m.SupportsVision(), "visionAuto": m.Vision == nil}
+			"priced":     priced && m.Model != "", "usedFor": used, "vision": m.SupportsVision(), "visionAuto": m.Vision == nil,
+			"contextWindow": m.ContextWindow}
 		models = append(models, v)
 	}
 	return map[string]any{"models": models, "routes": cleanRoutes, "lightAuto": lightAuto, "purposes": AIModelPurposes}, nil
@@ -474,7 +490,7 @@ func (s *Service) aiModelList(ctx context.Context, c *contract.Call) (*contract.
 func aiModelView(m *AIModelConfig) map[string]any {
 	return map[string]any{"key": m.Key, "title": m.Title, "provider": m.Provider, "baseUrl": m.BaseURL, "model": m.Model,
 		"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
-		"vision": m.SupportsVision(), "visionAuto": m.Vision == nil}
+		"vision": m.SupportsVision(), "visionAuto": m.Vision == nil, "contextWindow": m.ContextWindow}
 }
 
 func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -486,6 +502,7 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 		Model           string `json:"model"`
 		MaxOutputTokens *int   `json:"maxOutputTokens"`
 		APIKey          string `json:"apiKey"`
+		ContextWindow   *int   `json:"contextWindow"`
 		// Vision：省略（len = 0）= 新增推断 / 修改不变；null = 恢复推断；布尔 = 显式开关（ADR-430）。
 		Vision json.RawMessage `json:"vision"`
 	}
@@ -511,6 +528,11 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 			return nil, validation("maxOutputTokens", reasonInvalid, msg)
 		}
 	}
+	if in.ContextWindow != nil {
+		if _, msg := validateAssistantSetting(SettingAssistantContextWindow, float64(*in.ContextWindow)); msg != "" {
+			return nil, validation("contextWindow", reasonInvalid, msg)
+		}
+	}
 	if in.Key == "" && in.APIKey == "" {
 		return nil, validation("apiKey", reasonRequired, "新增模型需要填写 API Key")
 	}
@@ -526,7 +548,7 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 		cipher = enc
 	}
 	auditArgs := map[string]any{"key": in.Key, "title": in.Title, "provider": in.Provider, "baseUrl": in.BaseURL, "model": in.Model,
-		"maxOutputTokens": in.MaxOutputTokens}
+		"maxOutputTokens": in.MaxOutputTokens, "contextWindow": in.ContextWindow}
 	if visionGiven {
 		auditArgs["vision"] = vision
 	}
@@ -558,7 +580,7 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 			}
 			id := strings.ReplaceAll(s.d.NewID().String(), "-", "")
 			key = "m" + id[len(id)-8:]
-			if _, err := tx.Exec(ctx, aiModelQ("insert"), key, in.Title, in.Provider, in.BaseURL, cipher, in.Model, in.MaxOutputTokens, by, now, vision); err != nil {
+			if _, err := tx.Exec(ctx, aiModelQ("insert"), key, in.Title, in.Provider, in.BaseURL, cipher, in.Model, in.MaxOutputTokens, by, now, vision, in.ContextWindow); err != nil {
 				return nil, fmt.Errorf("新增模型: %w", err)
 			}
 		default:
@@ -570,7 +592,7 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 				return nil, contract.Errorf(contract.CodeNotFound, "模型 %s 不存在或已删除", key)
 			}
 			if _, err := tx.Exec(ctx, aiModelQ("update"), key, in.Title, in.Provider, in.BaseURL, cipher, in.Model, in.MaxOutputTokens, by, now,
-				visionGiven, vision); err != nil {
+				visionGiven, vision, in.ContextWindow); err != nil {
 				return nil, fmt.Errorf("修改模型: %w", err)
 			}
 		}
@@ -664,7 +686,7 @@ func (s *Service) aiModelSetDefault(ctx context.Context, c *contract.Call) (*con
 		// 当前默认模型完整时写成一行（密文原样搬移，不解密）；不完整（从未配置）时直接被替换。
 		if cur.Provider != "" && cur.BaseURL != "" && cur.KeyCipher != "" && cur.Model != "" {
 			if _, err := tx.Exec(ctx, aiModelQ("insert"), cur.Key, cur.Title, cur.Provider, cur.BaseURL, cur.KeyCipher, cur.Model,
-				cur.MaxOutputTokens, by, now, cur.Vision); err != nil {
+				cur.MaxOutputTokens, by, now, cur.Vision, cur.ContextWindow); err != nil {
 				return nil, fmt.Errorf("保存原默认模型: %w", err)
 			}
 		}
@@ -686,6 +708,14 @@ func (s *Service) aiModelSetDefault(ctx context.Context, c *contract.Call) (*con
 			}
 		} else if _, err := tx.Exec(ctx, aiModelQ("delete_setting"), SettingAssistantVision); err != nil {
 			return nil, fmt.Errorf("清除默认模型设置 %s: %w", SettingAssistantVision, err)
+		}
+		// 上下文长度随模型移动（ADR-465）：未设置（NULL）对应删除设置。
+		if next.ContextWindow != nil {
+			if err := store.PutSetting(ctx, tx, SettingAssistantContextWindow, *next.ContextWindow, by.String(), now); err != nil {
+				return nil, fmt.Errorf("写入默认模型设置 %s: %w", SettingAssistantContextWindow, err)
+			}
+		} else if _, err := tx.Exec(ctx, aiModelQ("delete_setting"), SettingAssistantContextWindow); err != nil {
+			return nil, fmt.Errorf("清除默认模型设置 %s: %w", SettingAssistantContextWindow, err)
 		}
 		res := map[string]any{"key": next.Key}
 		return &outcome{Value: res, Summary: map[string]any{"key": next.Key, "model": next.Model, "previous": cur.Model}}, nil

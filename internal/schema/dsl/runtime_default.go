@@ -4,6 +4,7 @@ import "strings"
 
 // runtimeDefaults 是运行时默认值及其允许的逻辑类型（第 6.3 节：不生成 DB DEFAULT，由写入管道第 7 步填充；
 // 特殊值见第 7.2 节：$me 当前用户、$my_department 主部门、$today 应用时区的今天、$now 当前时间）。
+// bounded: 只读常量表，初始化后不再写入。
 var runtimeDefaults = map[string]LogicalType{
 	"$me":            TypeUser,
 	"$my_department": TypeDepartment,

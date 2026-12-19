@@ -151,7 +151,16 @@ const layout = {
   assistantPanelWidth: 520,
 } as const
 
-const control = { height: 36, heightSM: 32, heightLG: 40 } as const
+const control = {
+  height: 36,
+  heightSM: 32,
+  heightLG: 40,
+  /**
+   * 筛选与输入控件的宽度三档（第 12.10.3 节、ADR-480）：sm 短选项下拉（状态、级别、类型）；
+   * md 普通下拉、数字与时长输入；lg 搜索框、人员 / 部门选择。页面不再各写 120～280 的数字。
+   */
+  width: { sm: 140, md: 200, lg: 240 },
+} as const
 
 const radius = { tag: 4, control: 6, card: 8, panel: 12 } as const
 

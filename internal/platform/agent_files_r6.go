@@ -220,6 +220,7 @@ func (s *Service) assistantFilePreview(ctx context.Context, c *contract.Call) (*
 
 // serveWorkspaceInline 以 inline 返回 PDF 或位图（预览侧栏）；其他类型按下载处理。
 func serveWorkspaceInline(w http.ResponseWriter, r *http.Request, dir string, c *workspaceTokenClaims) {
+	w = httpWriteIdle(w)
 	rel, err := cleanWorkspacePath(c.Path)
 	if err != nil {
 		workspaceNotFound(w)

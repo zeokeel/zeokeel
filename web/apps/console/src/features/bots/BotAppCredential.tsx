@@ -4,10 +4,9 @@
 import type { BotEnterpriseApp } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, StatusTag, tokens } from '@zeokeel/ui'
+import { cssVar, LinkButton, StatusTag, tokens } from '@zeokeel/ui'
 import { Alert, Button, Form, Input, Space, Typography } from 'antd'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { botCredentialArgs } from './botLogic.ts'
 
@@ -26,9 +25,9 @@ export function BotLoginCredentialNote({ app, missing }: { app: string; missing:
         data-zk="bot-channel-cred-missing"
         title={t(`${P}.loginMissing`, { app })}
         action={
-          <Link to={LOGIN_METHODS_PATH} data-action="bot-channel-go-login">
-            <Button size="small">{t(`${P}.goLogin`)}</Button>
-          </Link>
+          <LinkButton to={LOGIN_METHODS_PATH} data-action="bot-channel-go-login" size="small">
+            {t(`${P}.goLogin`)}
+          </LinkButton>
         }
       />
     )

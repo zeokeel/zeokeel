@@ -35,12 +35,20 @@ type workspaceTokenClaims struct {
 	Name  string    `json:"n,omitempty"` // 打包文件名
 	// Version 是预览侧栏内联查看的历史版本 ID（k = wsview，ADR-347）
 	Version string `json:"v,omitempty"`
-	Exp     int64  `json:"exp"`
+	// Dir、Size 是分片上传令牌（k = wsup，ADR-477）的目标目录与声明的总字节数；Path 为临时文件
+	Dir  string `json:"d,omitempty"`
+	Size int64  `json:"b,omitempty"`
+	Exp  int64  `json:"exp"`
 }
 
 // issueWorkspaceToken 签发令牌，返回令牌与过期时间。
 func issueWorkspaceToken(s *crypto.Signer, c workspaceTokenClaims, now time.Time) (string, time.Time) {
-	exp := now.Add(workspaceDownloadTTL).Truncate(time.Second)
+	return issueWorkspaceTokenTTL(s, c, now, workspaceDownloadTTL)
+}
+
+// issueWorkspaceTokenTTL 按给定有效期签发令牌。
+func issueWorkspaceTokenTTL(s *crypto.Signer, c workspaceTokenClaims, now time.Time, ttl time.Duration) (string, time.Time) {
+	exp := now.Add(ttl).Truncate(time.Second)
 	c.Exp = exp.Unix()
 	body, _ := json.Marshal(c)
 	b := base64.RawURLEncoding.EncodeToString(body)
@@ -50,6 +58,18 @@ func issueWorkspaceToken(s *crypto.Signer, c workspaceTokenClaims, now time.Time
 
 // verifyWorkspaceToken 校验签名、种类与有效期。
 func verifyWorkspaceToken(s *crypto.Signer, tok string, now time.Time) (*workspaceTokenClaims, error) {
+	c, err := decodeWorkspaceToken(s, tok, now)
+	if err != nil {
+		return nil, err
+	}
+	if c.Kind != workspaceTokenFile && c.Kind != workspaceTokenZip && c.Kind != workspaceTokenView {
+		return nil, errBadWorkspaceToken
+	}
+	return c, nil
+}
+
+// decodeWorkspaceToken 校验签名与有效期（不限种类，由调用方检查 Kind）。
+func decodeWorkspaceToken(s *crypto.Signer, tok string, now time.Time) (*workspaceTokenClaims, error) {
 	b, sigText, ok := strings.Cut(tok, ".")
 	if !ok || b == "" || sigText == "" {
 		return nil, errBadWorkspaceToken
@@ -66,7 +86,7 @@ func verifyWorkspaceToken(s *crypto.Signer, tok string, now time.Time) (*workspa
 	if err := json.Unmarshal(body, &c); err != nil {
 		return nil, errBadWorkspaceToken
 	}
-	if (c.Kind != workspaceTokenFile && c.Kind != workspaceTokenZip && c.Kind != workspaceTokenView) || c.User == uuid.Nil || now.Unix() > c.Exp {
+	if c.User == uuid.Nil || now.Unix() > c.Exp {
 		return nil, errBadWorkspaceToken
 	}
 	return &c, nil

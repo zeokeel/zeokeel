@@ -3,8 +3,10 @@ package registry
 import (
 	"context"
 	"log/slog"
+	"regexp"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 // CallLogSink 批量写入 platform.call_log（由 store 实现）。
@@ -100,4 +102,33 @@ func (a *AsyncCallLog) Run(ctx context.Context) error {
 			flush(ctx)
 		}
 	}
+}
+
+// 调用日志 error_message 的脱敏规则（ADR-467）：内部原因可能带连接串、口令或令牌，写库前替换为 ***。
+var (
+	reURLUserinfo = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]+):[^\s@]+@`)
+	reAuthScheme  = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]+`)
+	reSecretKV    = regexp.MustCompile(`(?i)([a-z0-9_-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?key|private[_-]?key|credential)[a-z0-9_-]*)("?\s*[:=]\s*"?)[^\s"',;&]+`)
+)
+
+// redactSecrets 去掉文本中常见形式的密钥：URL 中的口令、Bearer/Basic 凭据、password=… / token: … 一类键值。
+func redactSecrets(s string) string {
+	s = reURLUserinfo.ReplaceAllString(s, "$1:***@")
+	s = reAuthScheme.ReplaceAllString(s, "$1 ***")
+	return reSecretKV.ReplaceAllString(s, "$1$2***")
+}
+
+// truncateRunes 把 s 截断到至多 n 个字符（按 Unicode 字符计，不切断 UTF-8 编码）。
+func truncateRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	i := 0
+	for j := range s {
+		if i == n {
+			return s[:j]
+		}
+		i++
+	}
+	return s
 }

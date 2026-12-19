@@ -94,7 +94,7 @@ func (l *liveMeminfo) start(interval time.Duration) func() {
 				_ = l.refresh()
 			}
 		}
-	}, nil)
+	}, run.LogError)
 	return func() {
 		cancel()
 		<-done

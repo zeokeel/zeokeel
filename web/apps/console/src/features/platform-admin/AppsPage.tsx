@@ -254,6 +254,7 @@ export function AppsPage() {
           />
         )}
         <Modal
+          okText={t('common.create')}
           open={creating}
           title={t('adminNew.app')}
           onCancel={() => setCreating(false)}
@@ -293,6 +294,7 @@ export function AppsPage() {
           }}
         />
         <Modal
+          okText={t('appsAdmin.delete')}
           open={deleting !== null}
           title={t('appsAdmin.delete')}
           onCancel={() => setDeleting(null)}

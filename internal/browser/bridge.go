@@ -124,6 +124,9 @@ type session struct {
 	guards map[int]*tabGuard
 	// simple 是在途的简单请求（listTabs / openTab）：requestId → 等待者。
 	simple map[string]*simpleRequest
+	// lastTaskID 是最近一次使用浏览器的任务；stopped 是员工叫停的任务（ADR-475，user_stop.go）。
+	lastTaskID string
+	stopped    map[string]time.Time
 }
 
 // tabGuard 是标签页保护期内用于校验残留请求的动作快照。

@@ -19,7 +19,7 @@ import {
   isApiErrorCode,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { type Answers, Markdown, QuestionCard } from '@zeokeel/ui'
+import { type Answers, Markdown, QuestionCard, tokens } from '@zeokeel/ui'
 import { Alert, Button, Spin, Tag, Typography } from 'antd'
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { useStore } from 'zustand'
@@ -53,6 +53,9 @@ export interface ThreadState {
   latestProposalId?: string
   latestQuestionId?: string
   send: (text: string, opts?: Parameters<AssistantState['send']>[1]) => void
+  /** 最后一轮出错且未保存时："重试"（去掉出错的那一轮，以相同输入重发）。 */
+  retryId?: string
+  retry?: () => void
 }
 
 const ThreadContext = createContext<ThreadState>({ send: () => {} })
@@ -186,15 +189,29 @@ function UserMessage() {
 function AssistantMessage() {
   const { t } = useTranslation()
   const status = useAuiState((s) => s.message.status)
+  const id = useAuiState((s) => s.message.id)
+  const { retryId, retry } = useContext(ThreadContext)
   return (
     <MessagePrimitive.Root data-role="assistant" style={{ margin: '8px 0' }}>
       <MessagePrimitive.Parts components={assistantParts} />
       {status?.type === 'running' && <Spin size="small" description={t('assistant.thinking')} />}
+      {status?.type === 'incomplete' && status.reason === 'cancelled' && (
+        <Typography.Text type="secondary" data-zk="assistant-stopped" style={{ fontSize: tokens.font.size.xs }}>
+          {t('assistant.stopped')}
+        </Typography.Text>
+      )}
       {status?.type === 'incomplete' && status.reason === 'error' && (
         <Alert
           type="error"
           showIcon
           title={typeof status.error === 'string' ? status.error : t('common.unknownError')}
+          action={
+            retry && retryId === id ? (
+              <Button size="small" onClick={retry} data-action="retry">
+                {t('common.retry')}
+              </Button>
+            ) : undefined
+          }
         />
       )}
     </MessagePrimitive.Root>
@@ -254,10 +271,13 @@ export function AssistantThread({ store, actions = {}, welcome, placeholder, emp
   const latest = latestOf(messages)
   const fixRound = messages.at(-1)?.fixRound
   const progress = messages.at(-1)?.progress
+  const last = messages.at(-1)
+  const canRetry = useStore(store, (s) => s.canRetry)
   const thread: ThreadState = {
     latestProposalId: latest.proposal?.id,
     latestQuestionId: latest.question?.messageId,
     send: (text, opts) => void send(text, opts),
+    ...(canRetry && last && !running ? { retryId: last.id, retry: () => void store.getState().retry() } : {}),
   }
   const runtime = useExternalStoreRuntime({
     messages,

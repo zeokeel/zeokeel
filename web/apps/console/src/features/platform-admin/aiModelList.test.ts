@@ -78,6 +78,7 @@ describe('模型列表逻辑', () => {
       baseUrl: 'https://llm.example.com/v1',
       model: 'qwen-turbo',
       maxOutputTokens: null,
+      contextWindow: null,
     })
     expect(modelSaveInput({ ...f, replaceKey: true, apiKey: 'sk-new' }, cheap.key).apiKey).toBe('sk-new')
   })

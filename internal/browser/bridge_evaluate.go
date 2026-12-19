@@ -150,6 +150,15 @@ func (b *Bridge) Evaluate(ctx context.Context, in EvaluateRequest) (*EvaluateRes
 	} else {
 		taskID = sessionTaskID
 	}
+	b.mu.Lock()
+	serr := s.stoppedErrLocked(taskID)
+	if serr == nil {
+		s.noteTaskLocked(taskID)
+	}
+	b.mu.Unlock()
+	if serr != nil {
+		return nil, serr
+	}
 	sha := ScriptSHA256(in.Script)
 	reqCtx, reqCancel := context.WithCancel(ctx)
 	defer reqCancel()
@@ -568,7 +577,7 @@ func waitGroupTimeout(wg *sync.WaitGroup, timeout time.Duration) {
 		wg.Wait()
 		close(done)
 		return nil
-	}, nil)
+	}, run.LogError)
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {

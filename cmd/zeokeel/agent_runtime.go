@@ -151,6 +151,9 @@ func (m *agentModelAdapter) Stream(ctx context.Context, req platform.AgentModelR
 	for _, t := range req.Tools {
 		ar.Tools = append(ar.Tools, assistant.ToolDef{Name: platform.AgentModelToolName(t.Name), Description: t.Description, InputSchema: t.InputSchema})
 	}
+	if req.WebSearch != nil && s.Provider == assistant.ProviderAnthropic { // 模型自带搜索（ADR-477）：只有 Anthropic 协议支持
+		ar.WebSearch = &assistant.WebSearchTool{MaxUses: req.WebSearch.MaxUses}
+	}
 	// 思考 / 推理内容（ADR-325）：平台侧回调桥接到模型适配层
 	resp, err := provider.Stream(assistant.WithThinkingSink(ctx, platform.AgentThinkingSinkFrom(ctx)), ar, onText)
 	if err != nil {
@@ -163,7 +166,7 @@ func (m *agentModelAdapter) Stream(ctx context.Context, req platform.AgentModelR
 	for _, b := range resp.Content {
 		switch b.Type {
 		case assistant.BlockText:
-			out.Content = append(out.Content, platform.AgentContentBlock{Type: platform.AgentBlockText, Text: b.Text})
+			out.Content = append(out.Content, platform.AgentContentBlock{Type: platform.AgentBlockText, Text: b.Text, Citations: b.Citations})
 		case assistant.BlockToolUse:
 			input := b.Input
 			if len(input) == 0 {
@@ -173,9 +176,42 @@ func (m *agentModelAdapter) Stream(ctx context.Context, req platform.AgentModelR
 				Type: platform.AgentBlockToolUse, ID: b.ID, Name: b.Name, Input: input,
 				InvalidInput: b.InvalidInput, InputError: b.InputError,
 			})
+		case assistant.BlockOpaque:
+			if isAgentServerToolBlock(b) { // 模型自带搜索的服务端工具块原样进入检查点（ADR-477）；思考块仍不进入
+				out.Content = append(out.Content, platform.AgentContentBlock{Type: platform.AgentBlockServerTool, Raw: b.Raw})
+			}
 		}
 	}
 	return out, nil
+}
+
+// isAgentServerToolBlock：Anthropic 的服务端工具块（server_tool_use、web_search_tool_result 等 *_tool_result）。
+func isAgentServerToolBlock(b assistant.Block) bool {
+	if b.Provider != assistant.ProviderAnthropic {
+		return false
+	}
+	var h struct {
+		Type string `json:"type"`
+	}
+	if json.Unmarshal(b.Raw, &h) != nil {
+		return false
+	}
+	return h.Type == "server_tool_use" || (strings.HasSuffix(h.Type, "_tool_result") && h.Type != "tool_result")
+}
+
+var _ platform.AgentWebSearchModel = (*agentModelAdapter)(nil)
+
+// SupportsModelWebSearch 实现 platform.AgentWebSearchModel：本次用途选用的模型是 Anthropic 协议时支持模型自带搜索（ADR-477）。
+func (m *agentModelAdapter) SupportsModelWebSearch(ctx context.Context, purpose string) bool {
+	if m == nil || m.settings == nil {
+		return false
+	}
+	raw, err := m.settings.AssistantSettings(assistant.WithModelPurpose(ctx, purpose))
+	if err != nil {
+		return false
+	}
+	s, err := raw.Resolve()
+	return err == nil && s.Provider == assistant.ProviderAnthropic
 }
 
 var _ platform.AgentImageModel = (*agentModelAdapter)(nil)
@@ -192,6 +228,24 @@ func (m *agentModelAdapter) SupportsImages(ctx context.Context, purpose string) 
 	}
 	s, err := raw.Resolve()
 	return err == nil && s.Vision
+}
+
+var _ platform.AgentContextModel = (*agentModelAdapter)(nil)
+
+// ContextWindow 实现 platform.AgentContextModel：本次用途选用的模型的上下文长度（ADR-465）；未配置或读取设置失败返回 0（平台沿用全局值）。
+func (m *agentModelAdapter) ContextWindow(ctx context.Context, purpose string) int {
+	if m == nil || m.settings == nil {
+		return 0
+	}
+	raw, err := m.settings.AssistantSettings(assistant.WithModelPurpose(ctx, purpose))
+	if err != nil {
+		return 0
+	}
+	s, err := raw.Resolve()
+	if err != nil {
+		return 0
+	}
+	return s.ContextTokens()
 }
 
 // toAssistantMessage 把平台 Agent 消息转换为 assistant.Message：
@@ -222,7 +276,7 @@ func toAssistantMessage(m platform.AgentMessage) assistant.Message {
 				prefixDone = true
 			}
 			if text != "" || !prefixDone {
-				out.Content = append(out.Content, assistant.Block{Type: assistant.BlockText, Text: text})
+				out.Content = append(out.Content, assistant.Block{Type: assistant.BlockText, Text: text, Citations: b.Citations})
 			}
 		case platform.AgentBlockToolUse:
 			input := b.Input
@@ -238,6 +292,10 @@ func toAssistantMessage(m platform.AgentMessage) assistant.Message {
 					ib.Images = append(ib.Images, assistant.Image{MediaType: img.MediaType, Data: img.Data})
 				}
 				out.Content = append(out.Content, ib)
+			}
+		case platform.AgentBlockServerTool: // 模型自带搜索的服务端工具块原样回传（ADR-477）；其他协议忽略 opaque 块
+			if len(b.Raw) > 0 {
+				out.Content = append(out.Content, assistant.Block{Type: assistant.BlockOpaque, Provider: assistant.ProviderAnthropic, Raw: b.Raw})
 			}
 		case platform.AgentBlockToolResult:
 			tr := assistant.Block{Type: assistant.BlockToolResult, ToolUseID: b.ToolUseID, Content: b.Content, IsError: b.IsError}

@@ -63,7 +63,7 @@ function MethodRow({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space[3] }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{title}</div>
+          <div style={{ fontWeight: tokens.font.weight.semibold }}>{title}</div>
           <div style={{ color: cssVar('color.textSecondary'), fontSize: tokens.font.size.xs }}>{detail}</div>
         </div>
         <Space size={tokens.space[2]}>

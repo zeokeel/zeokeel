@@ -2,10 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type AppRoleItem, actAsStore } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { type SiteAppInfo, useApiClient } from '@zeokeel/renderer'
-import { EnvBanner, tokens } from '@zeokeel/ui'
-import { Button, Select, Typography } from 'antd'
+import { EnvBanner, LinkButton, tokens } from '@zeokeel/ui'
+import { Select, Typography } from 'antd'
 import { useSyncExternalStore } from 'react'
-import { Link } from 'react-router'
 
 /** 当前应用的角色视角（actAsStore，按应用保存）。 */
 export function useActAs(app: string): string | undefined {
@@ -64,14 +63,12 @@ function AdminActions({ app }: { app: string }) {
         style={{ minWidth: tokens.space[16] * 2 + tokens.space[8] }}
         popupMatchSelectWidth={false}
       />
-      <Link to={`${studio}/test`}>
-        <Button size="small">{t('site.seed')}</Button>
-      </Link>
-      <Link to={studio}>
-        <Button size="small" type="link">
-          {t('site.backToStudio')}
-        </Button>
-      </Link>
+      <LinkButton to={`${studio}/test`} size="small">
+        {t('site.seed')}
+      </LinkButton>
+      <LinkButton to={studio} size="small" type="link">
+        {t('site.backToStudio')}
+      </LinkButton>
     </>
   )
 }

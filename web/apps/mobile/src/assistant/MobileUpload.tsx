@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  ASSISTANT_UPLOAD_MAX_BYTES,
+  ATTACHMENT_PREPARE_MAX_BYTES,
   addAttachment,
   attachmentHints,
+  attachmentNeedsChunked,
   attachmentsForSend,
   type ComposerAttachment,
   canSendWith,
@@ -10,13 +11,14 @@ import {
   getAssistantStatus,
   isImageFile,
   listAssistantFiles,
+  localUploadResumeStore,
   MESSAGE_ATTACHMENTS_MAX,
   type MessageAttachment,
   prepareUpload,
   previewAssistantFile,
   thumbnailDataUrl,
   UploadPrepareError,
-  uploadAssistantFile,
+  uploadComposerAttachment,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
@@ -70,18 +72,22 @@ export function useMobileAttachments() {
   const uploadOne = async (raw: File) => {
     let file: File
     try {
-      file = (await prepareUpload(raw, { maxBytes: ASSISTANT_UPLOAD_MAX_BYTES })).file
+      // 大文件分片上传，单文件上限由服务端 agent.workspace.upload_max 校验（ADR-481）
+      file = (await prepareUpload(raw, { maxBytes: ATTACHMENT_PREPARE_MAX_BYTES })).file
     } catch (e) {
       const big = e instanceof UploadPrepareError && e.reason === 'tooLargeAfterCompress'
       Toast.show({ icon: 'fail', content: t(big ? 'mobileAsk.tooBig' : 'mobileAsk.tooLarge') })
       return
     }
     const image = isImageFile(file.name, file.type)
-    let b64: string
-    try {
-      b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
-    } catch {
-      return
+    // 小文件读出 base64（一次性上传与缩略图）；大文件不整读进内存
+    let b64: string | undefined
+    if (!attachmentNeedsChunked(file.size)) {
+      try {
+        b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
+      } catch {
+        return
+      }
     }
     seq += 1
     const item: ComposerAttachment = {
@@ -90,7 +96,7 @@ export function useMobileAttachments() {
       size: file.size,
       kind: image ? 'image' : 'file',
       status: 'uploading',
-      previewUrl: thumbnailDataUrl(file.name, file.type, b64),
+      previewUrl: b64 === undefined ? undefined : thumbnailDataUrl(file.name, file.type, b64),
     }
     const added = addAttachment(ref.current, item)
     if (added.full) {
@@ -100,7 +106,11 @@ export function useMobileAttachments() {
     ref.current = added.list
     dispatch({ type: 'add', item })
     try {
-      const out = await uploadAssistantFile(client, { name: file.name, contentBase64: b64 }, idem())
+      const out = await uploadComposerAttachment(client, file, {
+        ...idem(),
+        contentBase64: b64,
+        resume: localUploadResumeStore(),
+      })
       dispatch({ type: 'uploaded', id: item.id, path: out.path, name: out.path.split('/').pop() || file.name })
     } catch (e) {
       dispatch({ type: 'failed', id: item.id })

@@ -230,6 +230,7 @@ func (w *wiring) dispatchEvent(ctx context.Context, ev store.Event) {
 			if r := w.registry(); r != nil {
 				r.RemoveApp(ev.App)
 			}
+			w.forgetLoads(ev.App) // 能力加载记录（ADR-468，wire_loadstatus.go）
 			if w.wfDefs != nil {
 				w.wfDefs.Forget(ev.App)
 			}
@@ -390,8 +391,9 @@ func (w *wiring) mountRoutes(ctx context.Context, env *serveEnv) error {
 	w.authSvc.Register(mux)
 	w.oauth.Register(mux)
 	mux.Handle("/api/", api)
-	mux.Handle("/mcp/", mcp)
-	mux.Handle("/mcp", mcp) // 聚合端点（P2）
+	mcpH := withRegistryRequestInfo(mcp) // 与访问日志同一请求 ID（ADR-467）
+	mux.Handle("/mcp/", mcpH)
+	mux.Handle("/mcp", mcpH) // 聚合端点（P2）
 	mux.Handle("/files/", w.files.Handler())
 	w.setupAssistantFiles(env.cfg.Runtime.Files.ZipMaxMB)
 	// 工作区文件下载（ADR-299、300）
@@ -402,6 +404,12 @@ func (w *wiring) mountRoutes(ctx context.Context, env *serveEnv) error {
 		mux.Handle("/browser/bridge", w.browser.Handler()) // 浏览器插件 WSS BrowserBridge（第 20.6.5 节）
 	}
 	mux.Handle("/browser/extension.zip", browserExtensionHandler()) // 平台内嵌浏览器插件安装包（ADR-194）
+	extDist := newBrowserExtDist(env.cfg.Browser.ExtensionKeyFile, env.cfg.Server.PublicURL)
+	if extDist.key == nil && env.cfg.Browser.ExtensionKeyFile != "" {
+		env.log.Error("浏览器插件签名包不可用", "reason", extDist.reason)
+	}
+	platform.BrowserExtensionDeploy = extDist.deployInfo()
+	mux.Handle("/browser/ext/", extDist) // 企业统一部署：update.xml 与签名 crx（ADR-475）
 	if bw := w.botWebHandler(ctx, env); bw != nil {
 		mux.Handle("/bot/", bw) // 企业机器人网页嵌入与微信服务号回调（wire_botweb.go，ADR-409～411）
 	}

@@ -36,6 +36,14 @@ type Config struct {
 	Runtime RuntimeConfig `koanf:"runtime"`
 	// Connectors 是连接器包目录（第 23.5.1.1 节，ADR-382）。
 	Connectors Connectors `koanf:"connectors"`
+	// Browser 是浏览器插件企业统一部署配置（第 21.10.1 节，ADR-475）。
+	Browser Browser `koanf:"browser"`
+}
+
+// Browser 是 browser.* 配置。ExtensionKeyFile 是插件签名私钥（PEM，RSA ≥ 2048 位，不进仓库）：
+// 配置后平台用它把内嵌插件打成 CRX3 签名包，经 /browser/ext/update.xml 供组策略强制安装；为空时不提供签名包。
+type Browser struct {
+	ExtensionKeyFile string `koanf:"extension_key_file" secret:"true"`
 }
 
 // Server 是 server.* 配置。

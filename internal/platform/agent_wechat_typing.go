@@ -65,6 +65,7 @@ type wechatTypingHub struct {
 	gen     uint64
 }
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 var wechatTypingHubs sync.Map // *Service -> *wechatTypingHub
 
 func (s *Service) wechatTyping() *wechatTypingHub {

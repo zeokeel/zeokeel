@@ -35,6 +35,7 @@ var disableableVerbs = boolSet("create", "update", "assign", "delete", "restore"
 var roleBaseActions = boolSet("read", "create", "update", "delete", "restore", "assign", "export", "history", "share", "*")
 
 // defaultRisk 是 delete、bulk 能力的默认风险等级（第 10.1.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var defaultRiskOf = map[string]Risk{"delete": RiskMedium, "bulk": RiskHigh}
 
 // step5：引用与其他语义规则。

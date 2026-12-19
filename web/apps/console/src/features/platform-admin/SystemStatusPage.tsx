@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import type { SystemInstance, SystemQueueStat, SystemStatusOutput } from '@zeokeel/api-client'
+import type {
+  SystemFailedJob,
+  SystemInstance,
+  SystemOps,
+  SystemQueueStat,
+  SystemStatusOutput,
+} from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { EmptyState, errorText, StatusTag, type StatusTone } from '@zeokeel/ui'
@@ -8,7 +14,7 @@ import { Link } from 'react-router'
 import { useDateTime } from '../../shared/datetime.ts'
 import { AdminPage } from './AdminPage.tsx'
 import { overallStatus } from './adminLogic.ts'
-import { type HealthCard, healthCards } from './healthLogic.ts'
+import { type HealthCard, healthCards, opsView } from './healthLogic.ts'
 
 const TONE: Record<string, StatusTone> = { ok: 'success', degraded: 'warning', down: 'error' }
 
@@ -67,6 +73,74 @@ export function SystemHealthCards({ cards }: { cards: HealthCard[] }) {
   )
 }
 
+/** 运维检查卡（ADR-481）：doctor 的沙箱基础镜像 / 磁盘剩余空间 / 队列健康，与近 24 小时最终失败任务的错误。 */
+export function SystemOpsCard({ ops }: { ops: SystemOps | undefined }) {
+  const { t } = useTranslation()
+  const dt = useDateTime()
+  const v = opsView(ops)
+  if (!v) return null
+  return (
+    <Card
+      size="small"
+      data-testid="system-ops"
+      title={t('systemHealth.ops.title')}
+      extra={<StatusTag tone={v.tone}>{t(`systemHealth.ops.overall.${v.tone}`)}</StatusTag>}
+    >
+      <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+        {v.checks.length > 0 && (
+          <Descriptions
+            size="small"
+            column={1}
+            items={v.checks.map((c) => ({
+              key: c.id,
+              label: c.name,
+              children: (
+                <Space orientation="vertical" size={2}>
+                  <Space size="small" wrap>
+                    <StatusTag tone={c.tone}>
+                      {t(`systemHealth.ops.checkStatus.${c.status}`, { defaultValue: c.status })}
+                    </StatusTag>
+                    {c.message && <Typography.Text type="secondary">{c.message}</Typography.Text>}
+                  </Space>
+                  {c.details?.map((d) => (
+                    <Typography.Text key={d} type="secondary">
+                      {d}
+                    </Typography.Text>
+                  ))}
+                </Space>
+              ),
+            }))}
+          />
+        )}
+        <Table<SystemFailedJob>
+          rowKey="id"
+          size="small"
+          pagination={false}
+          title={() => t('systemHealth.ops.failedTitle')}
+          dataSource={v.failedJobs}
+          locale={{ emptyText: <EmptyState size="compact" title={t('systemHealth.ops.failedEmpty')} /> }}
+          scroll={{ x: true }}
+          columns={[
+            { title: t('systemHealth.ops.kind'), dataIndex: 'kind' },
+            { title: t('systemHealth.ops.queue'), dataIndex: 'queue' },
+            { title: t('systemHealth.ops.finishedAt'), dataIndex: 'finishedAt', render: (x?: string) => dt(x) },
+            {
+              title: t('systemHealth.ops.lastError'),
+              dataIndex: 'lastError',
+              render: (x?: string) => (
+                <Typography.Text type="secondary" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                  {x ?? '—'}
+                </Typography.Text>
+              ),
+            },
+          ]}
+        />
+        {v.failedJobs.length > 0 && <Link to="/admin/jobs">{t('systemHealth.ops.jobsLink')}</Link>}
+      </Space>
+    </Card>
+  )
+}
+
 export function SystemStatusView({ s }: { s: SystemStatusOutput }) {
   const { t } = useTranslation()
   const dt = useDateTime()
@@ -112,6 +186,7 @@ export function SystemStatusView({ s }: { s: SystemStatusOutput }) {
         ]}
       />
       <SystemHealthCards cards={healthCards(s.health)} />
+      <SystemOpsCard ops={s.health?.ops} />
       <Table<SystemInstance>
         rowKey="id"
         size="small"

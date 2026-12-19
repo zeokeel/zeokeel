@@ -81,7 +81,10 @@ type skillNote struct {
 	Verified string `json:"verified,omitempty"`
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var skillGates = map[string]string{"auto": "自动", "checkpoint": "留存检查点", "confirm": "需人工确认"}
+
+// bounded: 只读常量表，初始化后不再写入。
 var skillOutputKinds = map[string]string{"file": "文件", "record": "记录", "message": "消息"}
 
 // validateSkillStructure 校验并规范化 YAML 中的可选结构化字段（空门控视为 auto）。

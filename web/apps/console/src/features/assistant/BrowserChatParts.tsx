@@ -3,10 +3,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, tokens } from '@zeokeel/ui'
-import { Button, Typography } from 'antd'
+import { cssVar, LinkButton, tokens } from '@zeokeel/ui'
+import { Typography } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { PendingCard } from '../me/BrowserPage.tsx'
 import {
@@ -45,11 +44,15 @@ export function BrowserConnectPrompt({ entry, onNavigate }: { entry: ChatEntry; 
           : t('assistantBrowser.connectDesc')}
       </Typography.Text>
       <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center', flexWrap: 'wrap' }}>
-        <Link to={BROWSER_PAGE_PATH} onClick={onNavigate} data-action="assistant-browser-connect">
-          <Button type="primary" size="small">
-            {t('assistantBrowser.connectAction')}
-          </Button>
-        </Link>
+        <LinkButton
+          to={BROWSER_PAGE_PATH}
+          onClick={onNavigate}
+          data-action="assistant-browser-connect"
+          type="primary"
+          size="small"
+        >
+          {t('assistantBrowser.connectAction')}
+        </LinkButton>
         <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs }}>
           {t('assistantBrowser.connectAfter')}
         </Typography.Text>

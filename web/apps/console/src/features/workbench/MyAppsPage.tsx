@@ -1,11 +1,9 @@
-import { PlusOutlined } from '@ant-design/icons'
 import type { AppItemV2 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { usePermissionSet } from '@zeokeel/renderer'
-import { AppCard, type AppStage, appStage, EmptyState, ErrorState, PageHeader, tokens } from '@zeokeel/ui'
+import { AppCard, type AppStage, appStage, EmptyState, ErrorState, LinkButton, PageHeader, tokens } from '@zeokeel/ui'
 import { Button, Input, Segmented, Skeleton } from 'antd'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useApps } from '../../shared/apps.ts'
 import { useRecent } from '../../shared/recent.ts'
 import { byRecentActivity, cardLinks, searchConsole } from '../../shared/workbenchLogic.ts'
@@ -48,11 +46,9 @@ export function MyAppsPage() {
         description={t('workbench.allAppsHint')}
         actions={
           ctx.canCreate ? (
-            <Link to="/new" tabIndex={-1}>
-              <Button type="primary" icon={<PlusOutlined />}>
-                {t('shell.newApp')}
-              </Button>
-            </Link>
+            <LinkButton to="/new" type="primary">
+              {t('shell.newApp')}
+            </LinkButton>
           ) : undefined
         }
       />
@@ -84,7 +80,7 @@ export function MyAppsPage() {
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('workbench.appsSearch')}
             aria-label={t('workbench.appsSearch')}
-            style={{ width: 280 }}
+            style={{ width: tokens.control.width.lg }}
           />
         </div>
       )}
@@ -104,17 +100,15 @@ export function MyAppsPage() {
               description={t('workbench.emptyBuilderHint')}
               action={
                 ctx.canCreate ? (
-                  <Link to="/new" tabIndex={-1}>
-                    <Button type="primary" size="large">
-                      {t('shell.newApp')}
-                    </Button>
-                  </Link>
+                  <LinkButton to="/new" type="primary" size="large">
+                    {t('shell.newApp')}
+                  </LinkButton>
                 ) : undefined
               }
               secondary={
-                <Link to="/templates" tabIndex={-1}>
-                  <Button size="large">{t('workbench.browseTemplates')}</Button>
-                </Link>
+                <LinkButton to="/templates" size="large">
+                  {t('workbench.browseTemplates')}
+                </LinkButton>
               }
             />
           ) : (

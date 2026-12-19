@@ -19,6 +19,7 @@ import (
 // DSL 目录格式（第 5.3.3 节）：zeokeel dsl export 写出、zeokeel dsl validate 读入。
 
 // kindDirs 是各 kind 在导出目录中的子目录；Application、Navigation 为单个文件。
+// bounded: 只读常量表，初始化后不再写入。
 var kindDirs = map[dsl.Kind]string{
 	dsl.KindObject: "objects", dsl.KindRole: "roles", dsl.KindWorkflow: "workflows", dsl.KindApproval: "approvals",
 	dsl.KindAction: "actions", dsl.KindScript: "scripts", dsl.KindForm: "forms", dsl.KindView: "views",

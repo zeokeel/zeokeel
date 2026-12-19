@@ -88,5 +88,6 @@ test('管理员：AI 模型页 "单个任务的上限（高级）" 默认值与�
   await card.locator('[data-action="task-limits-save"]').click()
   await expect.poll(() => saved['agent.task.loop_repeat_limit']).toBe(30)
   expect(saved['agent.task.max_cost']).toBe(5)
-  expect(saved['assistant.context_window']).toBe(128000)
+  // 上下文长度已移到 AI 模型页的模型表单（ADR-465），本卡片不再保存它
+  expect(saved).not.toHaveProperty('assistant.context_window')
 })

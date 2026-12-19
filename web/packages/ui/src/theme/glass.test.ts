@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, relativeLuminance } from './contrast.ts'
-import { AMBIENT_BOUNDS, GLASS, glassCss } from './glass.ts'
+import { AMBIENT_BOUNDS, FILTERED_LAYERS, GLASS, GLASS_SIZES, glassCss, tintAlpha } from './glass.ts'
 import {
   backdropBounds,
   compositeHex,
@@ -63,10 +63,13 @@ describe('各层不透明度（ADR-435）', () => {
         }
       }
     })
-    it(`${t.scheme}：内容层（表格、表单、对话正文）接近实底，弹层与抽屉不低于下拉`, () => {
+    it(`${t.scheme}：内容层（卡片、表格、表单、对话正文）近实底；弹层与抽屉不低于下拉；侧栏是最通透的导航层`, () => {
+      expect(floor.sheet).toBeGreaterThanOrEqual(92)
       expect(floor.panel).toBeGreaterThanOrEqual(floor.menu)
       expect(floor.menu).toBeGreaterThanOrEqual(80)
-      expect(floor.shell).toBeGreaterThanOrEqual(50)
+      expect(floor.shell).toBeLessThan(floor.menu)
+      expect(FILTERED_LAYERS).not.toContain('sheet')
+      expect(FILTERED_LAYERS).not.toContain('open')
     })
     it(`${t.scheme}：纯色背景的环境光上，设计下限仍让各层文字 ≥ 4.5:1（液态玻璃默认主题，ADR-442）`, () => {
       const amb = AMBIENT_BOUNDS[t.scheme]
@@ -74,7 +77,7 @@ describe('各层不透明度（ADR-435）', () => {
       const blurred = amb.map((b) => saturateHex(b, GLASS[t.scheme].saturate))
       for (const surface of ['shell', 'sheet', 'menu', 'panel', 'open'] as const) {
         for (const tint of glassTints(t)[surface]) {
-          for (const u of surface === 'open' ? amb : blurred) {
+          for (const u of FILTERED_LAYERS.includes(surface) ? blurred : amb) {
             const c = compositeHex(tint, u, floor[surface])
             for (const text of surfaceTexts(t, surface)) {
               expect(contrastRatio(text, c), `${surface} ${text} on ${c}`).toBeGreaterThanOrEqual(4.5)
@@ -94,8 +97,8 @@ describe('各层不透明度（ADR-435）', () => {
           expect(lv[surface]).toBeGreaterThanOrEqual(floor[surface])
           for (const tint of glassTints(t)[surface]) {
             for (const edge of bounds) {
-              // 敞开区域没有模糊与饱和度滤镜，直接叠在背景上
-              const under = surface === 'open' ? edge : saturateHex(edge, GLASS[t.scheme].saturate)
+              // 内容层与敞开区域没有模糊与饱和度滤镜，直接叠在背景上
+              const under = FILTERED_LAYERS.includes(surface) ? saturateHex(edge, GLASS[t.scheme].saturate) : edge
               const c = compositeHex(tint, under, lv[surface])
               for (const text of surfaceTexts(t, surface)) expect(contrastRatio(text, c)).toBeGreaterThanOrEqual(4.5)
             }
@@ -111,7 +114,7 @@ describe('敞开区域与侧栏（ADR-435 第 5 条）', () => {
     it(`${t.scheme}：敞开区域（AI 首页、对话页）底色为页面色、设计下限 0；侧栏下限低于内容层以外的浮层`, () => {
       expect(GLASS[t.scheme].floor.open).toBe(0)
       expect(glassTints(t).open).toEqual([t.color.bgLayout])
-      expect(GLASS[t.scheme].floor.shell).toBeLessThanOrEqual(60)
+      expect(GLASS[t.scheme].floor.shell).toBeLessThanOrEqual(56)
       expect(glassVars(glassLevels(t, null))['--zk-glass-open']).toBe('0%')
     })
     it(`${t.scheme}：侧栏与敞开区域只出现正文、次要文字与链接（辅助说明改用次要文字色）；其余层四种文字`, () => {
@@ -142,46 +145,165 @@ describe('自定义背景的亮度范围（ADR-436）', () => {
   })
 })
 
+/** 取出某条规则（选择器后紧跟的声明块）；选择器按原样匹配。 */
+function rule(css: string, selectorPart: string): string[] {
+  const out: string[] = []
+  const re = /([^{}]+)\{([^{}]*)\}/g
+  for (let m = re.exec(css); m; m = re.exec(css)) {
+    if ((m[1] as string).includes(selectorPart)) out.push(m[2] as string)
+  }
+  return out
+}
+
+describe('材质参数（ADR-478：透镜为主、模糊为辅，尺寸越大越厚）', () => {
+  for (const t of [tokens, darkTokens]) {
+    const g = GLASS[t.scheme]
+    it(`${t.scheme}：模糊轻（4–10px），中间基本通透；控件 < 导航 < 浮层`, () => {
+      for (const size of GLASS_SIZES) {
+        expect(g.blur[size]).toBeGreaterThanOrEqual(4)
+        expect(g.blur[size]).toBeLessThanOrEqual(10)
+      }
+      expect(g.blur.control).toBeLessThan(g.blur.nav)
+      expect(g.blur.nav).toBeLessThanOrEqual(g.blur.overlay)
+      expect(g.saturate).toBeLessThanOrEqual(1.3)
+    })
+    it(`${t.scheme}：透镜（边缘位移）随尺寸加强，位移带宽度有上限`, () => {
+      expect(g.lens.control.scale).toBeLessThan(g.lens.nav.scale)
+      expect(g.lens.nav.scale).toBeLessThan(g.lens.overlay.scale)
+      for (const size of GLASS_SIZES) {
+        expect(g.lens[size].bezel).toBeGreaterThanOrEqual(6)
+        expect(g.lens[size].bezel).toBeLessThanOrEqual(28)
+      }
+    })
+    it(`${t.scheme}：着色只给主操作；主色玻璃的不透明度让按钮文字在最亮 / 最暗背景上 ≥ 4.5:1`, () => {
+      const a = tintAlpha(t)
+      expect(a).toBeLessThan(100)
+      for (const under of ['#FFFFFF', '#000000', t.color.bgLayout, t.color.bgContainer]) {
+        const c = compositeHex(t.color.primary, under, a)
+        expect(contrastRatio(t.color.textOnPrimary, c), `${under} → ${c}`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+  }
+  it('深浅色分开调参', () => {
+    expect(GLASS.dark.edge).not.toBe(GLASS.light.edge)
+    expect(GLASS.dark.shadow.overlay).not.toBe(GLASS.light.shadow.overlay)
+  })
+})
+
 describe('glassCss', () => {
   const css = glassCss(tokens)
-  it('只在开启玻璃时给浮层加模糊；不支持 backdrop-filter、系统要求减少透明度、本人选择减少透明度时为实底', () => {
+  const dark = glassCss(darkTokens)
+  it('只在开启玻璃时生效；不支持 backdrop-filter、系统要求减少透明度、本人选择减少透明度时为实底', () => {
     expect(css).toContain('html[data-zk-glass="on"]')
-    expect(css).toContain('backdrop-filter')
     expect(css).toMatch(/@supports not \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/)
     expect(css).toContain('prefers-reduced-transparency:reduce')
     expect(css).toMatch(/html\[data-zk-glass="off"\]\{[^}]*--zk-glass-shell:100% !important/)
-  })
-  it('窄屏模糊半径更小', () => {
-    expect(css).toContain(`--zk-glass-blur:${GLASS.light.blurNarrow}px`)
-    expect(GLASS.light.blurNarrow).toBeLessThan(GLASS.light.blur)
-  })
-  it('默认即液态玻璃（ADR-442）：外壳、首页玻璃卡、卡片/区块、浮层与输入框都在首屏样式里，且不依赖背景图', () => {
-    expect(css).toMatch(/\.zk-shell-sider\{[^}]*--zk-glass-shell/)
-    expect(css).toMatch(/\.zk-shell\[data-full="true"\] \.zk-shell-col\{[^}]*--zk-glass-open/)
-    expect(css).toContain('.zk-home-tile')
-    expect(css).toContain('.zk-ai-composer')
-    expect(css).toContain(':is(.zk-card,.zk-section,.ant-card)')
-    expect(css).toContain('.ant-btn-primary:not(:disabled)')
-    expect(css).toMatch(/@media \(min-width:900px\)/)
-  })
-  it('纯色背景的环境光只在不使用背景图时铺在页面背后，并可漂移（尊重减少动效由全局样式关闭）', () => {
-    expect(css).toMatch(/html\[data-zk-glass="on"\]:not\(\[data-zk-bg="image"\]\)/)
-    expect(css).toContain('--zk-glass-ambient')
-    expect(css).toContain('@keyframes zk-ambient-drift')
-  })
-  it('对话页的玻璃正文卡与底部输入框之间留出间距（第九轮复走查：两张玻璃卡黏在一起）', () => {
-    expect(css).toMatch(/\.zk-shell\[data-full="true"\] \.zk-ai-thread\{[^}]*margin-bottom:var\(--zk-space-3\)/)
-  })
-  it('减少透明度 / 不支持 backdrop-filter 时：各层 100% 实底、关掉环境光与高光', () => {
-    expect(css).toMatch(/--zk-glass-card:100% !important/)
     expect(css).toMatch(/--zk-glass-ambient:none !important/)
-    expect(css).toMatch(/--zk-glass-sheen:none !important/)
+  })
+  it('导航 / 控件层是玻璃：侧栏、对话输入框、下拉、选择框、气泡、日期面板、对话框、抽屉、GlassSurface', () => {
+    for (const sel of [
+      '.zk-shell-sider',
+      '.zk-ai-composer',
+      '.ant-dropdown-menu',
+      '.ant-select-dropdown',
+      '.ant-popover-container',
+      '.ant-picker-panel-container',
+      '.ant-modal-container',
+      '.ant-drawer-section',
+      '.zk-glass',
+    ]) {
+      expect(rule(css, `${sel}::before`).join(';'), sel).toMatch(/backdrop-filter:/)
+    }
+  })
+  it('内容层不是玻璃：卡片、区块、表格、输入框、默认按钮、首页卡片没有背景模糊', () => {
+    for (const sel of [
+      '.zk-card',
+      '.zk-section',
+      '.ant-card',
+      '.ant-input',
+      '.ant-btn-default',
+      '.zk-home-tile',
+      '.zk-ai-thread',
+    ]) {
+      for (const body of rule(css, sel)) expect(body, sel).not.toMatch(/backdrop-filter:(?!none)/)
+    }
+    expect(rule(css, ':is(.zk-card,.zk-section,.ant-card)').join(';')).toContain('var(--zk-color-bg-container)')
+  })
+  it('玻璃面（::before）只做背景滤镜，外投影在宿主上（Chromium 会把带 backdrop-filter 元素的外阴影裁出硬边）', () => {
+    const lens = rule(css, '.zk-glass::before').join(';')
+    expect(lens).toMatch(/z-index:-1/)
+    expect(lens).not.toMatch(/box-shadow:[^;]*(?<!inset )0 \d+px \d+px -/)
+    expect(css).toMatch(/isolation:isolate/)
+  })
+  it('透镜：位移滤镜由运行时按元素尺寸写入 --zk-glass-lens（只在 immersive 档位），缺省为空', () => {
+    expect(css).toContain('var(--zk-glass-lens,)')
+    // 非 immersive 档位：玻璃面上把继承来的位移滤镜清掉（宿主内联值也被覆盖）
+    expect(css).toMatch(
+      /html:not\(\[data-zk-glass-tier="immersive"\]\)[^{]*::before[^{]*\{[^}]*--zk-glass-lens:initial/,
+    )
+  })
+  it('高光沿边缘：环形描边（遮罩只留 1px）顶部最亮、底部弱反光；指针光为跟随指针的径向渐变', () => {
+    const rim = rule(css, '.zk-glass::after').join(';')
+    expect(rim).toMatch(/conic-gradient\(from var\(--zk-glass-angle\)/)
+    expect(rim).toMatch(/mask-composite:exclude/)
+    expect(css).toMatch(/radial-gradient\(.{0,80}?at var\(--zk-glass-px[^)]*\) var\(--zk-glass-py/)
+  })
+  it('交互：按压弹性（spring 回弹）、光从触点扩散；静止时安静（指针光强度为 0）', () => {
+    expect(css).toMatch(/--zk-glass-spring:cubic-bezier\(0\.3\d*,1\.[3-9]\d*,/)
+    expect(css).toContain('@property --zk-glass-lit')
+    expect(css).toContain('@property --zk-glass-press')
+    expect(css).toMatch(/\[data-zk-press\][^{]*\{[^}]*transform:scale\(0\.9\d+\)/)
+  })
+  it('凝结进场：动画 --zk-glass-k（模糊、着色与透镜强度）与缩放，弹层的外层不做整体淡入', () => {
+    expect(css).toContain('@property --zk-glass-k')
+    expect(css).toMatch(/@keyframes zk-glass-condense\{[^@]*--zk-glass-k:0/)
+    const frames = css.slice(css.indexOf('@keyframes zk-glass-condense{'))
+    expect(frames.slice(0, frames.indexOf('}}') + 2)).not.toMatch(/opacity/)
+    expect(css).toMatch(/blur\(calc\(var\(--zk-glass-blur-\w+\) \* var\(--zk-glass-k\)\)\)/)
+  })
+  it('焦点光感：窗口失焦时玻璃退后（边缘光变暗），元素聚焦时边缘光加亮并带主题色光晕', () => {
+    expect(css).toMatch(/html\[data-zk-window="blur"\][^{]*\{[^}]*--zk-glass-rim:0\.\d+/)
+    expect(css).toMatch(/:focus-within[^{]*\{[^}]*--zk-glass-rim:1\.\d+/)
+    expect(css).toMatch(/:focus-within[^{]*\{[^}]*color-mix\(in srgb,var\(--zk-color-primary\)/)
+  })
+  it('自适应阴影：内容滚到工具条下方时阴影加深（阴影透明度随 --zk-glass-depth 变化）', () => {
+    expect(css).toMatch(/html\[data-zk-scrolled="true"\][^{]*\{[^}]*--zk-glass-depth:1/)
+    expect(GLASS.light.shadow.nav).toContain('var(--zk-glass-depth)')
+  })
+  it('滚动边缘：工具条下方用遮罩渐隐，不硬切', () => {
+    expect(rule(css, '.zk-shell-pagebar::before').join(';')).toMatch(/mask-image:linear-gradient/)
+  })
+  it('着色主按钮：主色按不透明度混合（保留通透与高光），其余按钮不着色', () => {
+    const p = rule(css, '.ant-btn-primary:not(:disabled)').join(';')
+    expect(p).toContain('color-mix(in srgb,var(--zk-color-primary) var(--zk-glass-tint),transparent)')
+    expect(p).toMatch(/inset 0 1px 0/)
+    expect(css).not.toMatch(/\.ant-btn-default[^{]*\{[^}]*backdrop-filter/)
+  })
+  it('Regular 与 Clear 不混用：Clear 只在背景图模式用于外壳导航层，并叠暗化层', () => {
+    expect(css).toMatch(/html\[data-zk-glass="on"\]\[data-zk-bg="image"\][^{]*\{[^}]*--zk-glass-clear-dim:/)
+    expect(css).toContain('var(--zk-glass-clear-dim,none)')
+  })
+  it('环境光：只在纯色背景下铺在页面背后；immersive 档位缓慢呼吸，adaptive 档位静止', () => {
+    expect(css).toMatch(/html\[data-zk-glass="on"\]:not\(\[data-zk-bg="image"\]\)/)
+    expect(css).toContain('@keyframes zk-ambient-breathe')
+    expect(css).toMatch(/\[data-zk-glass-tier="immersive"\][^{]*body::before\{[^}]*animation:zk-ambient-breathe/)
+  })
+  it('可访问性：增强对比为黑白描边与实底；减少动效去掉弹性、流光与呼吸', () => {
+    expect(css).toContain('@media (prefers-contrast:more)')
+    const reduce = css.slice(css.indexOf('@media (prefers-reduced-motion:reduce)'))
+    expect(reduce).toMatch(/transform:none/)
+    expect(reduce).toMatch(/animation:none/)
+  })
+  it('暗色与浅色输出不同的边缘与阴影', () => {
+    expect(dark).not.toBe(css)
   })
   it('不写死 antd 以外的颜色：底色一律由 --zk-* 变量混合', () => {
-    expect(css).toContain('color-mix(in srgb,var(--zk-color-bg-elevated) var(--zk-glass-menu),transparent)')
+    expect(css).toContain(
+      'color-mix(in srgb,var(--zk-color-bg-elevated) calc(var(--zk-glass-menu) * var(--zk-glass-k)),transparent)',
+    )
   })
-  it('体积可控（进首屏，ADR-435、442）：液态玻璃默认主题的样式约 11KB（gzip 约 2–3KB），首屏余量充足', () => {
-    expect(css.length).toBeLessThan(12000)
+  it('体积可控（进首屏）：材质样式 < 24KB（选择器重复多，gzip 后约 3KB）', () => {
+    expect(css.length).toBeLessThan(24000)
   })
 })
 
@@ -196,5 +318,12 @@ describe('移动端页面遮罩（ADR-439）', () => {
         for (const text of glassTexts(t)) expect(contrastRatio(text, c)).toBeGreaterThanOrEqual(4.5)
       }
     }
+  })
+})
+
+describe('弹层消散（ADR-478 第 8 条）', () => {
+  it('正在消散的弹层不接收指针事件，不挡住下面的点击', () => {
+    const css = glassCss(tokens)
+    expect(css).toMatch(/\[class\*="-leave"\]\{[^}]*pointer-events:none/)
   })
 })

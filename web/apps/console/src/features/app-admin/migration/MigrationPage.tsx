@@ -9,7 +9,7 @@ import type {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useUserNames } from '@zeokeel/renderer'
-import { ErrorState, PageHeader, useDateTimeFormat } from '@zeokeel/ui'
+import { ErrorState, LinkButton, PageHeader, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, Collapse, Modal, Skeleton, Table } from 'antd'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -48,9 +48,9 @@ export function MigrationPage() {
       <PageHeader
         title={v ? t('migration.versionTitle', { version: v }) : t('migration.detailTitle')}
         actions={
-          <Link to={`/studio/${enc(app)}/versions`}>
-            <ArrowLeftOutlined aria-hidden="true" /> {t('migration.back')}
-          </Link>
+          <LinkButton to={`/studio/${enc(app)}/versions`} icon={<ArrowLeftOutlined aria-hidden="true" />}>
+            {t('migration.back')}
+          </LinkButton>
         }
       />
       <div className="zk-card">
@@ -200,7 +200,7 @@ export function MigrationListPage() {
       <Collapse
         size="small"
         ghost
-        style={{ marginTop: 16 }}
+        style={{ marginTop: tokens.space[4] }}
         data-migration-details
         items={[
           {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,8 +29,12 @@ import (
 //   - 每沙箱 veth 对、宿主 nftables 按 veth 把出站 TCP 重定向到代理端口、沙箱内 HTTP_PROXY/HTTPS_PROXY 注入、
 //     透明 TCP 的原始目标恢复（SO_ORIGINAL_DST）；因此当前**不能声称「强制经代理」已闭环**（doctor 会告警）。
 
+// runtimeEgressUserCacheMax 是 taskID → user_id 缓存的项数上限。
+const runtimeEgressUserCacheMax = 4096
+
 // runtimeEgressUserCache 缓存 taskID → user_id（任务创建后用户不变；避免每次 flush 重复查 agent_task）。
-var runtimeEgressUserCache sync.Map // key: struct{ svc *Service; task uuid.UUID } → uuid.UUID
+// bounded: LRU，最多 runtimeEgressUserCacheMax 项；StopTaskEgress 时删除该任务的项。
+var runtimeEgressUserCache = newLRUCache[runtimeEgressUserKey, uuid.UUID](runtimeEgressUserCacheMax)
 
 type runtimeEgressUserKey struct {
 	svc  *Service
@@ -41,8 +44,8 @@ type runtimeEgressUserKey struct {
 // egressTaskUser 解析任务所属用户；任务不存在返回 ok=false（flush 跳过该记录，避免 FK 失败导致无限重试）。
 func (s *Service) egressTaskUser(ctx context.Context, taskID uuid.UUID) (uuid.UUID, bool, error) {
 	key := runtimeEgressUserKey{svc: s, task: taskID}
-	if v, ok := runtimeEgressUserCache.Load(key); ok {
-		return v.(uuid.UUID), true, nil
+	if v, ok := runtimeEgressUserCache.Get(key); ok {
+		return v, true, nil
 	}
 	var uid uuid.UUID
 	err := s.runtimeTx(ctx, true, func(ctx context.Context, tx pgx.Tx) error {
@@ -58,7 +61,7 @@ func (s *Service) egressTaskUser(ctx context.Context, taskID uuid.UUID) (uuid.UU
 	if err != nil {
 		return uuid.Nil, false, err
 	}
-	runtimeEgressUserCache.Store(key, uid)
+	runtimeEgressUserCache.Put(key, uid)
 	return uid, true, nil
 }
 
@@ -230,6 +233,7 @@ func (s *Service) StopTaskEgress(ctx context.Context, taskID uuid.UUID) error {
 	if err := eg.StopTaskProxy(ctx, taskID); err != nil {
 		return mapRuntimeEngineError(err, "停止任务出网代理并 flush 失败")
 	}
+	runtimeEgressUserCache.Delete(runtimeEgressUserKey{svc: s, task: taskID}) // 终态已 flush，不再需要映射
 	return nil
 }
 

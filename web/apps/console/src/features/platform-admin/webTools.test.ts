@@ -74,6 +74,20 @@ describe('联网设置表单（ADR-271、272）', () => {
   })
 })
 
+describe('模型自带搜索（ADR-477）', () => {
+  it('只校验每次回复最多搜索次数；保存只提交服务与次数', () => {
+    const f = { ...formFromWebSettings(view), searchEnabled: true, provider: 'model' as const }
+    expect(f.maxUses).toBe(5)
+    expect(webToolsErrors(f, false)).toEqual({})
+    expect(webToolsErrors({ ...f, maxUses: 30 }, false).maxUses).toBe('range')
+    expect(savePayload({ ...f, maxUses: 3, endpoint: 'http://x', apiKey: 'k' })).toEqual({
+      search: { enabled: true, provider: 'model', maxUses: 3 },
+      fetch: { enabled: true, timeoutSec: 20, maxBytes: 5 * 1024 * 1024 },
+    })
+    expect(formFromWebSettings({ ...view, search: { ...view.search, provider: 'model', maxUses: 8 } }).maxUses).toBe(8)
+  })
+})
+
 describe('模型与计费页的保存按钮文案统一', () => {
   it('同一页的 "没有改动" 空态文案统一为「没有改动」（中英文）', async () => {
     const { webToolsEnUS, webToolsZhCN } = await import('./webToolsMessages.ts')

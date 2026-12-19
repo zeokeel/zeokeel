@@ -37,7 +37,10 @@ function Group({ id, title, hint, children }: { id: string; title: string; hint:
       style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[3] }}
     >
       <div>
-        <h2 id={`connectors-${id}-title`} style={{ margin: 0, fontSize: tokens.font.size.md, fontWeight: 600 }}>
+        <h2
+          id={`connectors-${id}-title`}
+          style={{ margin: 0, fontSize: tokens.font.size.md, fontWeight: tokens.font.weight.semibold }}
+        >
           {title}
         </h2>
         <div style={{ color: cssVar('color.textSecondary'), fontSize: tokens.font.size.xs }}>{hint}</div>

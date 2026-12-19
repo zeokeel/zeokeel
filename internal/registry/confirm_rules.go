@@ -68,7 +68,11 @@ func NeedsConfirmation(c *Capability, ch contract.Channel, stage MCPStage, appro
 // 其余通道退回 NeedsConfirmation（第 10.6.2 节）。
 func NeedsConfirmationForPrincipal(c *Capability, p *contract.Principal, stage MCPStage, approvalDecideHuman bool) bool {
 	if p != nil && p.Channel == contract.ChannelAgent {
-		return needsConfirmationAgent(c, p.AgentOrigin, stage)
+		origin := p.AgentOrigin
+		if p.AgentGrantExcluded && c.Kind != contract.KindQuery {
+			origin = contract.AgentOriginAutonomous // GrantToken 不覆盖本次写操作：改为确认（ADR-476）
+		}
+		return needsConfirmationAgent(c, origin, stage)
 	}
 	ch := contract.Channel("")
 	if p != nil {

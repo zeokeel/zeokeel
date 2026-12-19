@@ -66,6 +66,19 @@ describe('TableView（View(table)：筛选、排序、列设置、keyset 分页�
     expect(bar).toContain('data-action="advanced-filter"')
   })
 
+  it('窄屏（< 768）高级筛选与列设置只显示图标（文字随 zk-hide-narrow 隐藏，按钮名不变），与视图选择留在同一行（ADR-480）', async () => {
+    const html = await render(<TableView {...base} onAdvancedChange={() => {}} />)
+    for (const [action, label] of [
+      ['advanced-filter', '高级筛选'],
+      ['columns', '列设置'],
+    ]) {
+      const btn = new RegExp(`<button[^>]*data-action="${action}"[^>]*>[\\s\\S]*?</button>`).exec(html)?.[0] ?? ''
+      expect(btn).toContain(`aria-label="${label}"`)
+      expect(btn).toContain('anticon')
+      expect(btn).toMatch(new RegExp(`<span class="zk-hide-narrow">${label}</span>`))
+    }
+  })
+
   it('文本快捷筛选是带搜索图标的输入框，不再每个框各带一个搜索按钮', async () => {
     const html = await render(<TableView {...base} quickFilters={['name']} quick={{}} onQuickChange={() => {}} />)
     expect(html).toContain('data-quick-filter="name"')

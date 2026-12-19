@@ -28,9 +28,14 @@ type partitionSpec struct {
 const defaultAuditRetentionDays = 365
 
 func (e *Engine) auditRetention(ctx context.Context) time.Duration {
-	days := defaultAuditRetentionDays
+	return e.retentionDays(ctx, "audit.retention_days", defaultAuditRetentionDays)
+}
+
+// retentionDays 读取保留天数设置（缺省、无法解析或非正数时取 def）。
+func (e *Engine) retentionDays(ctx context.Context, key string, def int) time.Duration {
+	days := def
 	_ = e.q.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		raw, err := store.GetSetting(ctx, tx, "audit.retention_days")
+		raw, err := store.GetSetting(ctx, tx, key)
 		if err == nil && len(raw) > 0 {
 			var d int
 			if json.Unmarshal(raw, &d) == nil && d > 0 {
@@ -51,6 +56,8 @@ func (e *Engine) maintainPartitions(ctx context.Context) error {
 	specs := []partitionSpec{
 		{schema: "platform", table: "audit", monthly: true, ahead: 3, keep: audit, owner: store.RolePlatformOwner},
 		{schema: "platform", table: "call_log", ahead: 7, keep: 30 * 24 * time.Hour, owner: store.RolePlatformOwner},
+		// 助理行为记录（第 21.17.2 节，ADR-476）：按月，保留 agent.activity_retention_days（默认 180 天）
+		{schema: "platform", table: "agent_activity", monthly: true, ahead: 3, keep: e.retentionDays(ctx, "agent.activity_retention_days", 180), owner: store.RolePlatformOwner},
 	}
 	apps, err := e.ActiveApps(ctx)
 	if err != nil {

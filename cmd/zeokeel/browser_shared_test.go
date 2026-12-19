@@ -223,3 +223,30 @@ func TestBrowserSharedRelayAcrossInstances(t *testing.T) {
 }
 
 func asActionErr(err error, target **platform.BrowserActionError) bool { return errors.As(err, target) }
+
+// 结构化页面动作（ADR-471）同样经中继由承接连接的实例执行，参数与结果原样往返。
+func TestBrowserSharedRelayPageAction(t *testing.T) {
+	store := newMemBrowserShared()
+	u := uuid.Must(uuid.NewV7())
+	store.presence = []platform.BrowserConnection{{SessionID: "sb", UserID: u, DeviceName: "Chrome", Instance: "b", ConnectedAt: time.Now()}}
+	a := &browserRuntime{shared: store, instance: "a", pollEvery: 10 * time.Millisecond}
+	got := make(chan browserRelayCall, 1)
+	b := &browserRuntime{shared: store, instance: "b", pollEvery: 10 * time.Millisecond,
+		localExec: func(_ context.Context, c browserRelayCall) (json.RawMessage, error) {
+			got <- c
+			return json.Marshal(platform.BrowserPageActionResult{Data: json.RawMessage(`{"clicked":{"ref":"e3"}}`), URL: "https://crm.example.com/", Title: "CRM"})
+		}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go b.relayLoop(ctx)
+	res, err := a.PageActionBrowser(ctx, platform.BrowserPageAction{SessionID: "sb", UserID: u, TaskID: "t1", TabID: 7, Action: "click",
+		ExpectedOrigin: "https://crm.example.com", Args: json.RawMessage(`{"ref":"e3"}`), Purpose: "点击「提交」"})
+	if err != nil || string(res.Data) != `{"clicked":{"ref":"e3"}}` || res.Title != "CRM" {
+		t.Fatalf("中继 page_action: %+v %v", res, err)
+	}
+	c := <-got
+	if c.Kind != "page_action" || c.PageAction == nil || c.PageAction.Action != "click" || string(c.PageAction.Args) != `{"ref":"e3"}` || c.PageAction.Purpose != "点击「提交」" {
+		t.Fatalf("B 收到的请求: %+v", c)
+	}
+	var _ platform.BrowserPageActor = (*browserRuntime)(nil)
+}

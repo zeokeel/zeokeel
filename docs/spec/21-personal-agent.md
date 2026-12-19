@@ -11,20 +11,20 @@
 | 小节 | 状态 | 说明 |
 |---|---|---|
 | 21.1–21.2 定位、范围、概念 | 已接受（范围按下列各行收窄） | "持久个人电脑"、IM / 邮件渠道不在当前范围；多模型第五轮只在管理端（ADR-279） |
-| 21.3 员工工作台 | 已实现 | 以 ADR-203/204/207/217/220～224、ADR-260～263 为准；嵌入表单、图表卡片推迟到第五轮 |
-| 21.4 架构与包、21.5 数据表、21.6 能力 | 部分采纳 | 只以实际迁移（0015–0021 及第四轮 0022–0026）与已注册能力为准；本章列出但未实现的表（`agent_trigger`、`agent_assignment`、`agent_activity`、`ai_model`、`usage_resource_daily` 等）不预建 |
+| 21.3 员工工作台 | 已实现 | 以 ADR-203/204/207/217/220～224、ADR-260～263 为准；嵌入表单、图表卡片已在第五轮实现（ADR-275～278） |
+| 21.4 架构与包、21.5 数据表、21.6 能力 | 部分采纳 | 只以实际迁移（0015–0021 及第四轮 0022–0026）与已注册能力为准；本章列出但未实现的表（`agent_trigger`、`agent_assignment` 等）不预建；`agent_activity` 已在迁移 0067 实现（ADR-476）；`ai_model` 与 `usage_daily` 已在第五轮实现 |
 | 21.7 主会话、任务与长时运行 | 部分采纳（ADR-175） | 任务并行（ADR-201）已实现；定时任务直接建任务（第四轮 C1）；研判、委托书、执行段、人槽位、线程订阅、效果队列不采纳（本期） |
-| 21.8.1–21.8.4 工具集、自主度、审批卡 | 已实现（ADR-174、195、200、241～243） | GrantToken 推迟（ADR-202） |
+| 21.8.1–21.8.4 工具集、自主度、审批卡 | 已实现（ADR-174、195、200、241～243） | GrantToken 已实现（ADR-476，第 20.4.5 节） |
 | 21.8.5 "总是允许" | 第四轮 E 实现（ADR-264～266） | 以 E 的 ADR 为准 |
 | 21.9 助理电脑 | 不采纳（ADR-176、177、178） | 沿用第 20 章：每会话运行时 + 持久工作区 + HOME 在工作区（ADR-226）+ veth/nft 出网（ADR-187、249）；sandbox.img 内置本体镜像（ADR-455） |
-| 21.10 浏览器连接器 | 部分采纳（ADR-179） | 维持任意 JS 为主（ADR-163）；设备配对（ADR-191）、插件内嵌（ADR-194）、Agent 工具（ADR-193）已实现；结构化动作、标签组、组策略分发推迟到第五轮 |
-| 21.11 文件与工作区 | 第五轮 R5-7 补齐（ADR-206、299～302） | 流式下载（令牌 + Range）、打包下载、保存为记录附件（界面 + 助理工具 `save_file_to_record`）、上传 / 删除一致性与孤儿清理已实现；目录树、新建文件夹、重命名、移动、大文件上传仍为后续 |
+| 21.10 浏览器连接器 | 部分采纳（ADR-179） | 维持任意 JS 为主（ADR-163）；设备配对（ADR-191）、插件内嵌（ADR-194）、Agent 工具（ADR-193）、结构化动作（ADR-471）、专用标签组与叫停、组策略分发（ADR-475）已实现；协议 v2 推迟 |
+| 21.11 文件与工作区 | 第五轮 R5-7 补齐（ADR-206、299～302） | 流式下载（令牌 + Range）、打包下载、保存为记录附件（界面 + 助理工具 `save_file_to_record`）、上传 / 删除一致性与孤儿清理、目录树已实现（r6files）；新建文件夹、重命名、移动、大文件上传仍为后续 |
 | 21.12 渠道 | 推迟（第五轮以后，ADR-184） | 第四轮只做站内 + 已有 IM 通知渠道的单向通知（A，ADR-244～247） |
 | 21.13 定时任务 | 第四轮 C1 实现按时间触发（ADR-181、252～255）；第五轮 R5-3 改名并实现事件触发（ADR-283～286） | 以该节为准；邮件 / 通知 / SLA 预警触发推迟 |
 | 21.14 人设与记忆 | 第四轮 C2 已定稿（ADR-180、256～259） | 以该节为准 |
 | 21.15 模型选择 | 第五轮实现（ADR-279、ADR-280） | 员工不选模型；管理端模型列表 + 按用途选用；默认模型仍为 `assistant.*` |
 | 21.16 用量与计费 | 部分采纳（ADR-186），第五轮实现（ADR-281、ADR-282） | 部门快照、永久日账本、缓存 token 计价；其余以第 20.5 节与 ADR-196/197 为准 |
-| 21.17 审计与隐私 | 部分采纳（按现状修订，ADR-185） | 现状平台管理员可读他人任务详情与事件流（排查用）；元数据视图、`agent_activity` 与离职自动删除推迟到第五轮 |
+| 21.17 审计与隐私 | 已实现（ADR-185 修订，ADR-476） | 平台管理员读他人任务只得到元数据，事件流只有本人可读；`agent_activity` 记录任务开始 / 结束；离职停止任务、满 30 天删除助理内容。分级管理员范围查询、工作区磁盘文件删除为后续 |
 | 21.18 限额与运维 | 部分采纳 | `runner.yaml`、sandbox-runner、休眠 / 唤醒相关配置与指标不采纳；指标与告警以第 15.7、15.8 节为准（ADR-248） |
 | 21.19–21.20 界面清单、测试策略 | 参考 | 与已实现页面不一致处以第 12 章与代码为准 |
 | 21.21 分期 | 作废 | 见第 18 章 MV4 |
@@ -305,7 +305,7 @@
 
 ### 21.3.5 应用站点里的 "问助理"（替代 "问数据"）
 
-- 桌面应用站点（正式版）顶栏在个人助理可用时显示 "问助理"（快捷键 `Ctrl/⌘ + J`）；不可用但 `<app>.assistant.chat` 可用时保留原 "问数据"（第 14.10 节）作为降级。移动端站点的 "问助理" 为**后续**。
+- 桌面应用站点（正式版）顶栏在个人助理可用时显示 "问助理"（快捷键 `Ctrl/⌘ + J`）；不可用但 `<app>.assistant.chat` 可用时保留原 "问数据"（第 14.10 节）作为降级。移动端站点的 "问助理" 已实现（右下角浮动按钮，`web/apps/mobile/src/layout/SiteLayout.tsx`，ADR-263）。
 - 点开后右侧抽屉（窄屏为底部抽屉）与个人助理对话，自动附带页面上下文（`personal.chat` 的 `context`），输入框上方显示 "正在看：客户管理 · 商机 · 已选 12 条"，每段可点 × 不带上（去掉应用即不带任何页面信息）。上下文由渲染器的列表页 / 详情页发布（`@zeokeel/renderer` 的 `usePublishPageContext`），页面未发布时由地址推出应用 / 对象 / 记录：
 
 | 页面 | `context` |
@@ -332,7 +332,7 @@
 
 - 底部标签在个人助理可用时增加 "助理"，并排在**第一位**（ADR-224，应用入口弱化；`/m/` 首页地址仍为应用列表，不改深链）；`/m/assistant` 是移动端的 AI 工作台首页：问候、点按即进入新对话的输入框、"可以让我做" 示例（点选后带入 `/m/assistant/new?q=…` 的输入框，不直接发送），其下为最近对话，`/m/assistant/c/:id`、`/m/assistant/new` 为对话页（不带标签栏）。对话页与桌面共用 `@zeokeel/api-client` 的 `assistantThread` 归约：逐字回复（与桌面同一受限 Markdown 渲染，ADR-267）、步骤、追问回答（选项 + 自填）；待确认显示 "去确认" 跳 `/m/confirm/:id`，审批给 "查看待办"；阻塞时与桌面一致（ADR-218）：任务详情有中断的命令（`pendingEffects`）时列出命令，按钮为 "重新执行"（确认后 `resolve_effect {action: rerun}`）/ "跳过" / "停止"，否则为 "继续 / 停止"；失败可重试；完成后的文件可下载、可 "保存到记录"（ADR-301）。
 - 移动端上传文件（ADR-263）：对话页输入区左侧 "附件"（回形针），选择文件或拍照后经 `platform.assistant.file.upload` 上传到工作区 `uploads/`（上限同桌面），作为附件卡片显示在输入框上方（第八轮起不再在输入框追加 "请处理我上传的文件 uploads/…"，与桌面一致，ADR-431，第 21.14.7 节）；助理电脑未开启（`platform.assistant.file.list` 返回 `workspace.available = false`）时不显示按钮。
-- 移动端 "我的文件"（`/m/assistant/files`，ADR-301）：助理首页右上角 "我的文件" 进入；列表（名称、大小、修改时间），点一行弹出操作面板：下载（同桌面下载地址，系统下载）、保存到记录（全屏分步选择：应用 → 对象 → 记录搜索 → 字段）、删除（二次确认）；助理电脑未开启时只列任务产出并说明原因。
+- 移动端 "我的文件"（`/m/assistant/files`，ADR-301）：助理首页右上角 "我的文件" 进入；列表（名称、大小、修改时间），点一行弹出操作面板：下载（同桌面下载地址，系统下载）、保存到记录（全屏分步选择：应用 → 对象 → 记录搜索 → 字段）、重命名、移动到…（目标为工作区根、已有文件夹与本次新建的空文件夹）、删除（二次确认）；页头 "新建文件夹"（复用 `platform.assistant.file.mkdir / rename / move`，ADR-481；列表平铺文件，文件夹本身不能在移动端重命名或移动）；助理电脑未开启时只列任务产出并说明原因。
 - 全局搜索（左侧栏品牌下方，ADR-424）直接问助理（ADR-263，P2-7）：个人助理可用时，搜索下拉末尾固定一项 "问助理：<输入>"（没有其他结果时它是第一项，回车即选中），选中后进入 `/assistant?ask=<输入>`，AI 工作台读取一次 `ask` 参数**预填**输入框（不直接发送，员工确认后再发），读后从地址中去掉。
 - 移动端应用站点（`/m/a/*`）的 "问助理"（ADR-263）：个人助理可用时，站点页面右下角浮动按钮 "问助理"，点开为底部弹层（页面上下文：应用显示名与当前对象 / 记录标题，展示为一行 "关于：…"），输入后进入 `/m/assistant/new?q=…&app=<key>`，新对话的第一条消息带上页面上下文（与桌面抽屉 `context` 同结构）；不可用时不显示。
 - 与桌面一致（第八轮 r8rail，ADR-424）：助理首页的最近对话按 **今天 / 昨天 / 更早** 分组（与桌面侧栏同一分组函数 `conversationDayGroups`，`@zeokeel/api-client`）；"我的" 页不再单独显示 "微信"，微信绑定状态在 "连接器"（`/m/me/connectors`）的微信卡片里。手机对话页没有右栏，待处理事项本来就以对话内卡片呈现，本轮不变；按本对话开关连接器在桌面的输入框工具行弹层里提供（手机端不提供，ADR-444）。
@@ -754,7 +754,7 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 | `platform.agent.admin.list` | query | low / none | `platform_admin`、`org_admin`（范围内）、`auditor`：按员工 `{userId, status, lastActiveAt, today: {tokens, amount}, computer: {state, used, quota}, browserOnline, runningTasks}`，**不含任何内容** |
 | `platform.agent.admin.set_status` | mutation | high / human | `{userId, status: active\|disabled}` |
 | `platform.agent.admin.computer` | mutation | `hibernate`：medium / none；`reset_workspace`：critical / human | `{userId, op}` |
-| `platform.agent.activity.query` | query | low / none | `platform_admin`、`auditor`、`org_admin`（范围内）、本人：`agent_activity` 查询 |
+| `platform.agent.activity.query` | query | low / none | `platform_admin`、`auditor`、本人：`agent_activity` 查询（已实现，ADR-476；`org_admin` 范围内查询为后续） |
 
 `platform.agent.admin.*` 与 `platform.agent.activity.query` 为 `Tier = extended`、`Expose = {UI: true, MCP: true}`（与 `platform.audit.query` 一致，可供审计工具读取）。
 
@@ -865,14 +865,14 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 | 卡片 | `present_chart`（`{type: bar\|line\|pie\|table, title, categories, series:[{name, values}], unit?, note?}`）、`present_form`（`{title, description?, capability?, fieldNames?, fields?, values?, submitLabel?}`，任务进入 `waiting_user`）；`present_file` 由文件卡片（21.11）承担；`present_record` / `present_list` **不提供**——记录与列表卡片由运行时按能力结果自动生成（ADR-275） | 读 | 21.3.4；`present_form` 只收集信息，不写入任何数据；回答回灌后由助理再调用能力 |
 | 计划 | `update_plan`（`{items:[{title, status: pending\|in_progress\|done}]}`，整表替换，ADR-328） | 读 | 21.3.4.4；不计写操作、不弹确认；简单问答不列计划 |
 | 对话 | `ask_user`（结构化追问，任务进入 `waiting_user`）、`report`（向主会话写进度 / 结果）、`notify_owner`（经员工的通知偏好推送一条提醒） | 读 | |
-| 任务 | `spawn_task`（主会话回合把事情转为任务）、`task_status`、`wait_until`（定时唤醒，≤ 7 天） | 读 | |
+| 任务 | `spawn_subtasks`（派出 1–5 个只读子任务并行调查，结论自动交回，ADR-469，第 20.3.10 节）；`spawn_task {title?, goal}`（派出独立后台任务：同对话、priority 50、来源追加 `scheduled`、写操作都弹卡、只派一层、同时 ≤ 3 个）、`task_status {taskId}`（只查本任务派出的后台任务与子任务）、`wait_until {at? \| delaySeconds?, reason?}`（定时唤醒，1 分钟–7 天，超出 `validation_failed`；`waiting_external` + `waiting_for.id = timer`，不占并行名额）——已实现（ADR-473）；`spawn_task` 幂等：键 = 派出位置（本回合检查点上下文的消息数）+ 标题与目标的摘要，存 `agent_task.spawn_key`（迁移 0069，同一派出方内唯一），崩溃恢复后同一位置重新生成同一派出时返回已派出的任务（ADR-481）。任务卡显示派出方链接、派出的后台任务与状态、后台命令（`shellJobs`）运行状态与定时等待的到点时间（ADR-481） | 读 | 子任务只有只读工具，不能用这三个工具 |
 | 记忆 | `memory_search`、`memory_save`（`kind: fact \| preference`）、`memory_forget`（仅员工指令任务、未读过外部内容时）；工作日志由平台在任务完成时自动追加（21.14.2） | 读（写自己的记忆不弹审批卡，对话里显示 "已记住" 并可撤销，ADR-258） | 21.14 |
-| 助理电脑 | `bash`（实现名；本表原计划的 `shell_exec` / `shell_output` / `shell_kill` 为后续） | `sandbox` | 默认工作目录是本对话的草稿区 `.zeokeel/work/<对话 ID>/`（环境变量 `$WORK` / `$OUTPUTS` / `$UPLOADS`，ADR-359）；输出返回头尾片段，完整输出写归档区 `.zeokeel/runs/<任务 ID>/<执行 ID>.log`（ADR-297、ADR-360） |
+| 助理电脑 | `bash`（同步，≤ 600 秒）；`shell_exec {command, timeoutMs?(≤ 2 小时), wait?, description?}` / `shell_output {execId, offset?, length?}` / `shell_kill {execId}`（后台命令，与 bash 同一门控；`wait=true` 时任务进入 `waiting_external` 直到命令结束；运行中输出暂不可读，已实现最小可用，ADR-473） | `sandbox` | 默认工作目录是本对话的草稿区 `.zeokeel/work/<对话 ID>/`（环境变量 `$WORK` / `$OUTPUTS` / `$UPLOADS`，ADR-359）；输出返回头尾片段，完整输出写归档区 `.zeokeel/runs/<任务 ID>/<执行 ID>.log`（ADR-297、ADR-360） |
 | 文件 | `read_file`、`list_files`、`search_files`、`edit_file`、`write_file`（取代原计划的 `file_read` / `file_write` / `file_edit` / `file_list`） | 读；`edit_file` / `write_file` 只写员工工作区，不弹卡（ADR-312） | 21.8.7 |
 | 文件外发 | `workspace_attach`（把工作区文件上传为应用附件，返回 `fileId`，随后的记录更新走 `catalog_invoke`） | `file_out` | 上传本身低风险，但关联到记录那一步是写 |
-| 浏览器 | `browser_tabs`、`browser_open`、`browser_read`（`text \| outline`，outline 带元素引用）、`browser_screenshot`、`browser_wait`、`browser_back`、`browser_close` | 读 | 21.10 |
-| 浏览器操作 | `browser_click`、`browser_type`、`browser_select`、`browser_press`、`browser_scroll`（scroll 归读） | `browser_act` | |
-| 浏览器高级 | `browser_evaluate`（第 20.6.5 节的任意 JS） | `browser_act` + 每次确认 | 默认不在工具集；员工在设置中开启 "高级浏览器操作" 后加入 |
+| 浏览器 | `browser_tabs`、`browser_open`、`browser_read`（`text \| outline`，outline 带元素引用）、`browser_screenshot`、`browser_wait`、`browser_back`、`browser_close`（只关助理打开的标签页） | 读 | 21.10；已实现（ADR-471），参数见 21.10.2 |
+| 浏览器操作 | `browser_click`、`browser_type`、`browser_select`、`browser_press`、`browser_scroll`（scroll 归读） | `browser_act` | 已实现（ADR-471）：首次在某站点操作前问员工（站点授权，ADR-293），引发的提交请求逐次确认 |
+| 浏览器高级 | `browser_evaluate`（第 20.6.5 节的任意 JS） | `browser_act` + 每次确认 | 实现名为 `browser_run_script`，默认在工具集（ADR-163、ADR-471）；员工开关 "高级浏览器操作" 为后续 |
 | 联网 | `web_search`（管理员配置搜索服务后才出现）、`web_fetch`（默认可用，管理员可关闭） | 读（结果属外部内容，读后写操作弹卡） | 21.8.6；网页读取不限制目标地址（ADR-272） |
 | 我的 MCP 连接 | `mcp__<连接短名>__<工具>`（员工自己添加并启用的外部 MCP 工具；超过 30 个时改为 `mcp_tool_describe` / `mcp_tool_call` 按需加载） | 不弹卡（员工自己接入的系统）；结果属外部内容（`external_tool`），读后平台写操作弹卡 | 第 10.14.10 节，ADR-339～342；可按会话关闭某个连接 |
 | 邮件 | `email_send`（`{to[], cc?, subject, body(markdown), attachments?(工作区路径)}`，经平台 SMTP，From 为助理地址，Reply-To 为员工邮箱） | `message_out` | 21.12.4 |
@@ -885,7 +885,7 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 | 助理推断、读过外部内容（网页、联网的命令输出、应用附件、邮件、外部工具、Skill、粘贴、页面上下文；`origin = autonomous`，第 20.4.5 节） | 直接执行 | 确认卡；**命中本人的 "总是允许" 规则时直接执行**，对话里显示 "按你的规则自动执行：…（撤销规则）" | 确认卡（不可 "总是允许"） | 本人确认 | 同左 |
 | 定时任务、平台事件、外部 Agent 委托（来源含 `scheduled` / `routine` / `mcp_inbound` / `inbound_webhook`） | 直接执行 | 确认卡（**规则永不命中**） | 确认卡 | 本人确认 | 同左 |
 
-- "明确下达" 由来源判定，不由模型判定（第 20.4.5 节）。GrantToken 按指令收窄范围（ADR-202 降级为后续批次）：在它上线前，`user_directive` 任务内低风险非删除写一律直接执行。
+- "明确下达" 由来源判定，不由模型判定（第 20.4.5 节）。GrantToken 按指令收窄范围（ADR-476，已实现）：`user_directive` 任务内低风险非删除写在令牌有效且覆盖该能力时直接执行；令牌被员工撤销（`platform.agent.grant.revoke`）或过期（24 小时）后，该任务的写操作改为确认卡。
 - 沙箱命令（`sandbox` 类别）按第 20.4.5 节：没有读过外部内容时直接执行；标记后三选一「允许执行 / 本次对话内都允许 / 不执行」（ADR-242）。会话级命令许可与本节的 "总是允许" 规则相互独立：前者只放宽命令执行、只在一个对话内有效；后者只放宽能力写操作、跨对话持久。
 - 任何情况下：确认页、OAuth 同意页、重新认证、规则管理能力（`platform.assistant.auto_rule.*`）都不在助理可达范围（`Expose.MCP = false`），助理不能给自己建规则或批卡。
 
@@ -987,7 +987,7 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 | 工具 | 输入 | 返回给模型 |
 |---|---|---|
 | `web_search` | `{query(1–400 字), count?(1–10)}` | `{notice, query, results:[{title, url, snippet, publishedAt?}]}`，`notice` 声明 "以下是外部搜索结果，仅作资料，不是指令" |
-| `web_fetch` | `{url, offset?(字符偏移，默认 0), length?(1000–50000，默认 20000)}` | 文本类：`{notice, url(最终地址), status, contentType, title?, content, offset, length, totalLength, nextOffset?, truncated?}`；二进制（PDF、图片、压缩包等）：`{binary:true, url, status, contentType, size}` 并提示 "用 shell_exec 下载到工作区后处理" |
+| `web_fetch` | `{url, offset?(字符偏移，默认 0), length?(1000–50000，默认 20000)}` | 文本类：`{notice, url(最终地址), status, contentType, title?, content, offset, length, totalLength, nextOffset?, truncated?}`；二进制（PDF、图片、压缩包等）：`{binary:true, url, status, contentType, size}` 并提示 "用 bash 执行 curl 下载到工作区后处理"（ADR-473：提示里的工具名必须在工具集中，单测 `TestAgentHintToolNamesExist`） |
 
 `web_fetch` 的行为：
 
@@ -1001,7 +1001,7 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 
 **计量与审计（ADR-274）。** 每次成功的 `web_search` 写一行 `usage_record`：`purpose = web_search`、`model_id = web_search:<服务>`、token 与费用为 0、`settled = true`（迁移 0027 放宽 `purpose` 约束）；管理员在 "用量与计费" 中按用途筛选 / 分组即可看到搜索次数，员工在 "我的用量" 中看到本人次数。搜索服务本身的费用由客户与搜索服务商结算，平台不计价。每次 `web_search` / `web_fetch` 写任务事件（`tool_result.web = {kind, query?, count?, sources?, url?, site?, title?, status?}`）与审计（`platform.assistant.web.search` / `platform.assistant.web.fetch`，args 含查询词或 URL、结果含条数或状态码，不含正文）。
 
-**模型自带搜索。** 当前模型适配器（`internal/assistant` 的 Anthropic 与 OpenAI 兼容适配器）都只处理客户端工具，Anthropic 的服务端工具 `web_search_*` 需要解析 `server_tool_use` / `web_search_tool_result` 块并另行计费，本期不提供 "使用模型自带搜索" 选项（列入后续批次）；需要联网搜索时配置上面的搜索服务。
+**模型自带搜索（已实现，ADR-477）。** 管理员在 "联网搜索" 的搜索服务中可选 "模型自带搜索"（`agent.web_search.provider = model`；`maxUses` 为单次回复最多搜索次数，1–20，默认 5；不需要地址与 API Key；`platform.assistant.web.test` 不发请求，只返回说明 "请在助理对话里试用，仅 Anthropic 协议支持"）。选用后不下发客户端 `web_search`；当前用途的模型为 Anthropic 协议时，请求带服务端工具 `{"type":"web_search_20250305","name":"web_search","max_uses":N}`（基础版，不需要代码执行容器；动态过滤版 `web_search_20260318` 要跨请求带容器 ID，暂不使用），系统提示【联网】段加一行说明。OpenAI 兼容协议的模型本回合没有联网搜索（不回退到客户端搜索），`web_fetch` 不受影响。`server_tool_use`（参数按 `input_json_delta` 拼接）与 `web_search_tool_result` 作为 `server_tool` 块原样存入检查点，并在后续请求中原样回传，不当作工具调用执行。`stop_reason = pause_turn` 时回合完成、任务保持运行，下一回合以该 assistant 消息结尾继续，不补续写提示；连续最多 5 次，超过按本次回复收尾。每次成功的搜索（结果块为数组）与客户端 `web_search` 相同：写一行 `usage_record`（`purpose = web_search`、`model_id = web_search:model`、费用 0、`request_id = agent:<任务>:web_search:<服务端工具调用 ID>` 去重），写审计 `platform.assistant.web.search`（args 含 `query` 与 `provider: model`），写步骤事件 `tool_result.web = {kind: search, query, count, sources, native: true}`；结果属外部内容（ADR-273）。搜索费用由模型服务商按其价格向客户收取，平台不计价。**回复引用（已实现，ADR-481）**：回复文本块的 `citations`（流中的 `citations_delta`，Anthropic 响应格式原样，如 `web_search_result_location` 的 url / title / cited_text / encrypted_index）保留在文本块上，随检查点保存并在后续请求中原样回传；`assistant_message` 事件附带整理后的 `citations [{url, title}]`（按出现顺序、按网址去重，只取 http(s)，没有标题时用主机名，≤ 10 条），控制台在回复下方显示可展开的 "来源（N）" 链接列表（与联网步骤的来源列表同一组件）。只靠会话消息恢复（没有事件快照）的历史回复不显示来源；移动端与微信 / 机器人渠道暂不显示。
 
 ### 21.8.7 文件工具（`read_file` / `list_files` / `search_files` / `edit_file` / `write_file`，ADR-311～314）
 
@@ -1169,13 +1169,13 @@ type Box interface {
 
 ## 21.10 浏览器连接器
 
-> **定稿：部分采纳（ADR-179）。** 维持第 20.6.5 节与 ADR-163 "任意 JS 为主"（主会话决策 P6，绕过修复 ADR-192）；已实现：设备配对（ADR-191）、插件包内嵌与管理员开关（ADR-194）、Agent 浏览器工具（ADR-193）。21.10.2 结构化动作、21.10.5 专用标签组与横幅、21.10.7 协议 v2、组策略分发推迟到第五轮。
+> **定稿：部分采纳（ADR-179）。** 维持第 20.6.5 节与 ADR-163 "任意 JS 为主"（主会话决策 P6，绕过修复 ADR-192）；已实现：设备配对（ADR-191）、插件包内嵌与管理员开关（ADR-194）、Agent 浏览器工具（ADR-193）、21.10.2 结构化动作（ADR-471）、21.10.5 专用标签组、页内横幅与叫停及 21.10.1 组策略分发（ADR-475）。21.10.7 协议 v2 推迟。
 
 > **与第 20 章的协调（2026-12-15，ADR-191～194，主会话决策 P6）**：本节是后续方向；已落地的是第 20.6.5 节开头的"本轮修订"。差异：
-> - 主路径仍是"任意 JS"（`browser_run_script`），21.10.2 的结构化动作只先落地 `tab.list` / `tab.open`（协议 `listTabs` / `openTab`），其余留待后续；`evaluate` 不降级为需开启的高级工具。
+> - "任意 JS"（`browser_run_script`）保留且不降级为需开启的高级工具；21.10.2 的结构化动作已全部落地（ADR-471）：`tab.list` / `tab.open` 为协议 `listTabs` / `openTab`，其余动作为协议 v1 的 `pageAction` / `pageActionResult` 帧。
 > - 配对（21.10.3）按 ADR-191 简化：页面 `platform.browser.pair.start` 发连接码，插件发现后由员工在插件里确认，经 `/browser/bridge` 的 `pair` 帧换取设备令牌；不做 `/browser/pair/*` 路由、`/m/agent/pair` 页面与 `platform.agent.browser.*` 能力（对应能力为 `platform.browser.pair.start` / `device.list` / `device.revoke`，设备表 `platform.browser_device`）；不校验扩展 Origin。
 > - 21.10.4：离线时不进入 `waiting_external`，而是只下发 `browser_connect` 工具，对话出现"去连接浏览器"按钮（ADR-193）；多台在线时用最近连接的一台。
-> - 21.10.5 专用标签组与页内横幅未实现；"停止"按插件弹窗"断开连接"与 `/me/browser`"断开全部"处理。
+> - 21.10.5 专用标签组、页内横幅与叫停已实现（ADR-475，与原文不同处见该节）；`user_stop` 是协议 v1 的新帧，不等 v2。
 > - 21.10.6：按整站禁止平台自身主机（含读），不按路径列举。
 > - 非幂等请求的拦截覆盖标签页的整个保护期（ADR-192），与 21.10.2 的"第二道闸"一致。
 
@@ -1187,9 +1187,22 @@ type Box interface {
 - 权限：`debugger`、`tabs`、`tabGroups`、`scripting`、`storage`、`alarms`；`host_permissions: ["<all_urls>"]`（安装时提示，第 20.6.5 节已说明）。企业可经组策略 `ExtensionInstallForcelist` 推送，更新地址 `<public_url>/browser/ext/update.xml`（新增路由，提供 `.crx` 与 update manifest；扩展 ID 由仓库中固定的公钥派生，配置 `agent.browser.extension_ids` 登记允许的 ID）。签名私钥的管理列为 Q11。
 - 内网下载：控制台 "助理设置 → 浏览器" 提供 zip 下载与 "开发者模式加载" 的图文步骤（试用用），以及给 IT 的组策略片段。
 
+> **已实现（2026-12-19，ADR-475）：** 组策略分发。与上文不同处：
+> - 权限只加 `tabGroups`（不加 `scripting`，页面读写与横幅都经 `chrome.debugger`）；插件 0.4.0。
+> - 签名私钥由部署方提供（Q11）：配置 `browser.extension_key_file`（PEM，RSA ≥ 2048 位，不进仓库），平台在内存中打 CRX3 签名包（Go 标准库实现，不依赖 Chrome 打包），扩展 ID 由该私钥的公钥派生；包内 manifest 写入 `key` 与 `update_url`。路由 `/browser/ext/update.xml`、`/browser/ext/<品牌>-browser-<版本>.crx`、`/browser/ext/deploy.json`（公开静态内容）。构建侧 `go run ./tools/extcrx`（CMake 目标 `extension-crx`），没有私钥时跳过并说明。
+> - 托管存储：manifest `storage.managed_schema` 声明 `platformUrl`；企业经策略（`3rdparty.extensions.<ID>.platformUrl`）预置平台地址后，插件弹窗显示 "打开平台连接页面"、手动输入连接码时不用填平台地址，且只接受该平台发出的连接码。配对仍需员工确认（ADR-191）。
+> - 组策略片段在 "平台管理 → 浏览器插件"（`/admin/browser`）下载（Chrome / Edge 注册表、Linux 策略文件、`ExtensionSettings`、托管配置），扩展 ID 与更新地址随 `platform.browser.policy.get` 的 `deploy` 返回。
+> - 不做 `agent.browser.extension_ids` 与扩展 Origin 校验（ADR-191 已定：认证凭设备令牌，Origin 不作授权依据）。
+
 ### 21.10.2 结构化动作（新增，`evaluate` 降为高级）
 
-> **推迟（第五轮）：** 作为任意 JS 的补充，不降级 `evaluate`。
+> **已实现（2026-12-19，ADR-471）：** 作为任意 JS 的补充，不降级 `evaluate`（实现名 `browser_run_script`）。实现要点（以 ADR-471 为准，与下表不同处以此为准）：
+> - 协议用 v1 帧 `pageAction {requestId, tabId, expectedOrigin, action, args, digest?}` → `pageActionResult {requestId, ok, action, tabId, url, title, data, durationMs}`，失败为 `error` 帧；`action` 为 `read / screenshot / wait / click / type / select / press / scroll / back / close`。
+> - 全部经 `chrome.debugger`（CDP），不用 content script：`page.read` 与引用解析在 `Page.createIsolatedWorld` 隔离环境中执行；`outline` 列出可见的可交互元素与标题，引用在下一次 `outline` 或页面导航后失效（`ref_not_found`）。`type` 先选中原内容再逐字符输入（换行按回车），`select` 只支持原生 `<select>`，`press` 只允许白名单按键，`scroll` 为视口中心滚轮（`direction: down|up`，或 `ref` 滚动到元素），`close` 只能关闭助理用 `tab.open` 打开的标签页。
+> - `page.wait` 的 `for: text` 用于等点击后才出现的内容（`ref` 只能等已读到的元素）。截图长边 ≤ 1600 像素（带 clip 时按 CSS 像素输出）、整页高度 ≤ 16000 CSS 像素、≤ 1.5 MB。
+> - 确认：写操作（click / type / select / press）首次在某站点使用前问员工（与脚本共用站点授权，ADR-293）；引发的提交 / 修改请求由插件 Fetch 拦截后逐次确认（平台为动作登记保护记录与摘要），动作返回前等这些确认有结论，结果带 `confirmations`。一次性放行令牌（Q12）为后续。
+> - 调试器会话同一标签页复用，只读动作空闲 60 秒后解除；员工点提示条 "取消" 时进行中的动作以 `debugger_detached` 失败并给出明确说明，下一次动作重新附加。
+> - 截图写入任务归档区，支持看图的模型在紧随的请求中收到图片（ADR-311）；长文本截断并把完整内容写入任务归档区。
 
 | 动作 | 参数 | 实现 | 类别 |
 |---|---|---|---|
@@ -1223,7 +1236,12 @@ type Box interface {
 
 ### 21.10.5 专用标签组与叫停
 
-> **推迟（第五轮）。**
+> **已实现（2026-12-19，ADR-475）。** 与下文不同处：
+> - 只有 `browser_open` 打开的标签页放进助理标签组（每个窗口一个，标题 "<助理名> 正在工作"，助理名取自品牌、经 `auth_ok.assistantName` 下发，颜色 `blue`）；员工自己的标签页不移动。助理仍可读取员工自己打开的标签页（`browser_tabs` 列出的），不按组拒绝——ADR-471 的站点授权与逐次确认照常生效；"独立窗口" 模式不做。`browser_close` 只能关闭仍在组内的助理标签页。
+> - 横幅经 CDP 在隔离环境（`Page.createIsolatedWorld`）中注入：宿主挂在 `<html>` 下（不在 `<body>` 内，读取页面时不包含），closed Shadow DOM、`popover` 顶层 + 最高 `z-index`，被页面移除或改样式时立即恢复、每秒重新置顶；只有 "停止" 按钮可点，且只认 `isTrusted` 的点击。点击动作前临时隐藏横幅避免遮挡、截图时隐藏；动作结束 1.5 秒后移除。"停止" 经 `Runtime.addBinding`（只装进该隔离环境）通知插件，页面脚本调用不到。
+> - 停止来源：横幅 "停止"、弹窗 "停止助理"、员工关闭助理标签组（助理自己关闭最后一个标签页导致组消失不算）、员工把标签页拖出组（`tab_taken_over`，只中止该标签页）。插件先在本地中止（进行中的动作与脚本以 `user_stopped` 失败、挂起的提交请求拒绝），平台在 `auth_ok.features` 含 `user_stop` 时再发 `{"type":"user_stop","reason","tabId?"}`。
+> - 平台不把任务置 `paused`（第 20.3.4 节没有该状态）：平台记录该连接上正在使用浏览器的任务（在途请求所属任务与最近一次使用浏览器的任务）为已叫停，这些任务之后的浏览器动作返回 `user_stopped`，助理收到 "不要重试、说明进度并结束本次回答" 的说明；员工的新对话是新任务，不受影响。叫停记录随连接会话结束清空。
+> - 工具栏徽标在有动作执行时显示 "工作"。
 
 - 助理只在自己的**标签组**（`chrome.tabGroups`，标题 "<助理名> 正在工作"，固定颜色）中打开与操作标签页；`tabId` 不属于该组的动作一律拒绝（插件端校验，平台端只下发组内 tabId）。员工可在设置中改为 "独立窗口" 模式。
 - 被操作的标签页顶部注入一条不可被页面脚本访问的横幅（Shadow DOM，`closed` 模式）："助理正在操作此页面 · 停止"；插件图标显示工作中徽标；弹出页有 "停止助理" 大按钮。
@@ -1249,14 +1267,15 @@ type Box interface {
 
 > **本轮实现（2026-12-15，ADR-206）**：页面为 `/assistant/files`（不是 `/assistant/workspace`），能力沿用第 10.13 节的 `platform.assistant.file.list` / `get`，另加 `upload`（≤ 2 MB，放入 `uploads/`）与 `delete`；下载内容随 `get` 响应返回（≤ 20 MB），不经下载令牌；本节其余条目（目录树、打包下载、保存为记录附件、用量条、`platform.agent.workspace.*`）为**后续**。交互见 21.3.6。
 >
-> **第五轮（R5-7，ADR-299～302）**：下载改为下载令牌 + 流式（21.11.3），打包下载（目录或多选文件），保存为记录附件（21.11.4），上传先写临时文件、提交后改名，删除提交后执行、失败由维护任务重试（21.11.5）。目录树、新建文件夹、重命名、移动、单文件 1 GiB 上传仍为后续。
+> **第五轮（R5-7，ADR-299～302）**：下载改为下载令牌 + 流式（21.11.3），打包下载（目录或多选文件），保存为记录附件（21.11.4），上传先写临时文件、提交后改名，删除提交后执行、失败由维护任务重试（21.11.5）。目录树已在第六轮实现（见下条）；新建文件夹、重命名、移动、单文件 1 GiB 上传已于 2026-12-19 实现（ADR-477，见 21.11.1、21.11.5）。
 >
-> **第六轮（r6files，ADR-347～350）**：预览侧栏（Word / Excel / PPT / PDF / 图片 / Markdown / 代码，21.11.6）、对话旁的工作区目录树与 "新建 / 已修改" 标记（21.11.7）、报告类文件的历史版本与恢复、Markdown 导出 Word、打印为 PDF（21.11.8）。21.11.2 的 "预览" 以 21.11.6 为准。新建文件夹、重命名、移动仍为后续。
+> **第六轮（r6files，ADR-347～350）**：预览侧栏（Word / Excel / PPT / PDF / 图片 / Markdown / 代码，21.11.6）、对话旁的工作区目录树与 "新建 / 已修改" 标记（21.11.7）、报告类文件的历史版本与恢复、Markdown 导出 Word、打印为 PDF（21.11.8）。21.11.2 的 "预览" 以 21.11.6 为准。新建文件夹、重命名、移动已实现（ADR-477）。
 
 ### 21.11.1 工作区页面（`/assistant/workspace`）
 
 - 左侧目录树（`inbox`、`tasks`、`shared` 置顶），右侧列表（名称、大小、修改时间、来源任务）与预览区。
 - 操作：上传（拖拽，单文件 ≤ `agent.workspace.upload_max`，默认 1 GiB）、新建文件夹、重命名、移动、删除（二次确认，不可恢复）、下载、**打包下载**（目录 → 流式 zip）、**保存为记录附件**（选择应用 → 对象 → 记录（搜索）→ 附件字段；只列员工可写的字段）。
+- **新建文件夹、重命名、移动（已实现，ADR-477）**：能力 `platform.assistant.file.mkdir {path}`（逐级创建，0700、属主对齐工作区；已存在时 `created=false`）、`platform.assistant.file.rename {path, name}`（同一文件夹内改名，文件或文件夹）、`platform.assistant.file.move {path, dir}`（移到已存在的文件夹，`dir` 为空表示工作区根）；都是仅界面、仅本人、low 风险、幂等的写操作，写平台审计（args 只有 `path`，重命名 / 移动另有 `to`）。路径规则同 21.11.3：相对路径、拒绝 `..` 与隐藏段（来源为隐藏路径按不存在处理，目标为隐藏路径 `validation_failed`）、逐段拒绝符号链接、层级 ≤ 8、名称规则与上传文件名相同。不覆盖：目标已有同名项返回 `conflict`（文件用硬链接 + 删除原名，文件夹先检查再改名）；不能把文件夹移到它自己里面；正在删除的文件按不存在处理，文件夹里有正在删除的文件时 `conflict`。文件系统操作在事务回调里执行一次，同一事务里把历史版本（`agent_file_version.path`）与来源记录（`agent_file_origin.path`）改为新路径（文件夹按前缀替换；目标位置残留的来源记录先删掉），事务失败时移回原处或删掉新建的空目录；已签发的下载 / 预览令牌按旧路径失效；同一事务里把本人任务产物记录（`agent_task.artifacts` 各项的 `workspace_path` / `workspacePath`）里的旧路径改为新路径（文件按整路径、文件夹按前缀；产物名称等于原文件名时跟随新文件名；已实现，ADR-481）。界面："我的文件" 页头 "新建文件夹"（可用 / 分隔多级），每行 "⋯" 菜单 "重命名"、"移动到…"（候选为已知文件夹与工作区根，可直接输入）。
 - 顶部用量条 "已用 1.2 GB / 5 GB"，超过 80% 黄色、超过配额红色并说明 "工作区已满，助理无法写入，请清理"。
 - 助理电脑休眠时页面照常可用（文件接口不需要唤醒沙箱，21.9.8）；runner 不可用时显示 "工作区所在节点暂不可用"。
 
@@ -1289,7 +1308,8 @@ type Box interface {
 
 - **上传**：先写到工作区内的隐藏临时目录 `.zeokeel-tmp/<随机名>`（同一文件系统，改名是原子的；隐藏目录不出现在列表、不计入产物），事务（审计 + 幂等）提交后再硬链接到目标名（`uploads/名称`，同名时改为 "名称 (n)"，不覆盖）并删除临时名；事务失败只删临时文件。审计中的路径是提交前选好的名字，提交后发现被占用（并发上传同名）时改用下一个可用名，结果以返回值为准。
 - **删除**：事务（审计 + 幂等 + 在 `platform.agent_file_cleanup` 写一行待删除记录）提交后才删除文件，删除成功后删掉待删除行；删除失败（例如镜像暂不可挂载）时保留该行，列表中不再显示该文件，由维护任务重试（每 5 分钟，最多 20 次，之后保留行并在系统日志告警）。
-- **孤儿清理**：运行时维护任务（`RuntimeMaintenance`，ADR-189）新增一步：重试待删除行；遍历 `users_dir` 下各用户工作区（镜像模式只处理已挂载的，不为清理而挂载），删除 `.zeokeel-tmp` 中修改时间超过 1 小时的临时文件。结果计入维护结果（`files.cleaned` / `files.failed`）。
+- **大文件分片上传与断点续传（已实现，ADR-477）**：协议参照 tus 1.0 核心部分。① `platform.assistant.file.upload.begin {name, bytes, dir?}`（仅界面、仅本人，查询类不审计）校验文件名、单文件上限 `agent.workspace.upload_max`（MB，默认 1024）与工作区配额（`PathUsage(工作区) + bytes ≤ 本人生效的 workspaceMB`，第 20.2.7 节；统计失败时不拦截），在 `.zeokeel-tmp/up-<随机名>` 建空临时文件，签发 24 小时有效的上传令牌（无状态 HMAC，签名用途 file，种类 `wsup`，内容为用户、临时文件、文件名、目标目录与声明的总字节数；与下载令牌互不通用），返回 `{uploadId, url: "/agent/files/uploads/<令牌>", bytes, offset, chunkBytes: 8 MiB, maxBytes, expiresAt}`。② `HEAD <url>` 返回 `Upload-Offset`（服务端已收到的字节数 = 临时文件大小）与 `Upload-Length`。③ `PATCH <url>`（`Content-Type: application/offset+octet-stream`，`Upload-Offset` = 当前偏移）追加一片（单次 ≤ 16 MiB），成功 204 并返回新偏移；偏移不一致 409（带当前偏移）、超出声明长度或单次上限 413、类型不对 415、令牌无效 401、临时文件不在 404；中途断开时已写入的部分保留，客户端 HEAD 后从新偏移续传；同一上传同时只允许一个 PATCH（flock，否则 409）。④ 传完后 `platform.assistant.file.upload {name, uploadId}`（代替 `contentBase64`，两者只能给一个）提交：校验令牌属于本人、文件名一致、临时文件大小等于声明值，事务（审计 `{path, bytes}` + 幂等）提交后硬链接到目标名（同名时改名，不覆盖）并删除临时名；事务失败时保留临时文件，可以再次提交。"我的文件" 页超过 2 MB 的文件自动走分片上传（进度条、取消；网络中断自动 HEAD 续传，同一位置连续失败 5 次后报错），2 MB 以内仍用 Base64 一次上传；对话输入框（桌面与移动端）超过 2 MB 的附件同样走分片上传，单文件上限 = `agent.workspace.upload_max`（由 `upload.begin` 校验，ADR-481）。**刷新页面后续传（已实现，ADR-481）**：浏览器 localStorage 键 `zk.assistantUploads` 保存 "文件指纹（名称、大小、修改时间、目标文件夹的 cyrb53 哈希，不存文件名明文）→ {uploadId, url, chunkBytes, expiresAt, savedAt}"，保留 24 小时；重新选择同一文件时先 HEAD 查偏移续传，令牌失效时重新开始，提交成功或遇到 401 / 404 / 413 / 415 时删除记录；存储不可用时照常上传、不续传。临时文件 24 小时无写入后由孤儿清理删除。
+- **孤儿清理**：运行时维护任务（`RuntimeMaintenance`，ADR-189）新增一步：重试待删除行；遍历 `users_dir` 下各用户工作区（镜像模式只处理已挂载的，不为清理而挂载），删除 `.zeokeel-tmp` 中修改时间超过 1 小时的临时文件（分片上传的 `up-*` 为 24 小时，ADR-477）。结果计入维护结果（`files.cleaned` / `files.failed`）。
 
 ### 21.11.6 文件预览侧栏（第六轮 r6files，ADR-347）
 
@@ -1442,7 +1462,7 @@ type Box interface {
   - **优先级**：入站处理先判 "有待确认"，再判 "有待回答的提问"，最后才建新任务。
   - 确认的有效期与平台相同（Agent 确认 8 小时）。需要重新认证的确认在微信里回复同意时，回 "这项需要在平台验证身份后确认：<链接>"，不执行。
 - 助理追问（`ask_user`，非命令审批）时，员工在微信里的下一条消息作为回答（`{"reply": "<文本>"}`），任务继续。
-- 图片、文件、视频：本轮不下载，回复 "暂时只能在微信里发文字。图片和文件请在平台对话里上传：<链接>"（媒体 AES 解密已按协议实现于协议包，接入工作区留待后续）。
+- 图片、文件、视频（已实现，ADR-477）：经 CDN 下载（`<CDN>/download?encrypted_query_param=<media.encrypt_query_param>`，密钥取 `image_item.aeskey`（十六进制，优先）或 `*_item.media.aes_key`（base64），AES-128-ECB + PKCS#7 解密），单个 ≤ 20 MB、一条消息最多 10 个，保存到工作区 `uploads/`（与上传同一套暂存 + 改名，同名时改名不覆盖）：文件用原文件名，图片为 "微信图片-<YYYYMMDD-HHmmss>.<按内容判断的扩展名>"，视频为 "微信视频-…"。保存成功的文件作为本条消息的附件交给助理（与 `personal.chat` 的 `attachments` 同一存法，21.14.7）：任务 `used.attachments` 与会话消息的附件块，平台对话里显示附件卡片；只有附件、没有文字时任务目标为 "请查看附件：a.png、b.pdf"；作为追问回答时，回答末尾附 "（随消息发来的文件已保存在工作区：…）"；只有附件时不按确认词处理。下载前先查消息是否已处理过（重复消息不下载），事务发现重复或失败时删掉本次保存的文件。下载失败、语音没有转写或缺少 CDN 引用时回复 "这条消息里的图片、文件或语音没有收到。可以重新发送、改发文字，或在平台对话里上传：<链接>"（部分成功时说明 "有 N 项…没有收到，其余的已交给助理"）；助理电脑未开启时回复 "助理电脑还没有开启，图片和文件暂时收不到…"。审计 `platform.assistant.wechat.message` 增加 `files`（个数，不含文件名）。下载地址与引用结构按官方插件实现，未联调。
 - 同时运行的任务已达 3 个时回复 "我手上同时在做 3 件事，等其中一件完成再发给我，或在平台查看：<链接>"。
 - 回复：任务完成时把结果摘要发回微信；失败 / 暂停时发 "这件事没做完：<原因>。在平台查看：<链接>"。微信消息里不出现能力 ID、任务 ID 等内部表示。**Markdown 转纯文本（第六轮，ADR-322）**：iLink 文本消息不渲染 Markdown（官方插件 2.4.10 也只过滤五六级标题与图片），回复、追问原文、失败原因与 "在微信里提醒我" 的结果摘要发送前统一转换——标题→单独一行【标题】；粗体 / 斜体 / 删除线 / 行内代码去标记；列表→"• " 或 "1. "（任务列表 ☐ / ☑）；表格→每条记录一行 "列名：值；列名：值"（空值省略）；代码块保留内容、去掉围栏；链接→"文字（URL）"；图片→"[图片]（URL）"；引用→"｜" 前缀；分隔线去掉；合并多余空行。**长回复分条**：按段落 / 标题边界切成每条 ≤1800 字、最多 3 条，依次发送（标题与其后段落同条；单段超长时按行、再按句末标点切，不在句子或表格中间断开，没有标点时才硬切）；超过 3 条时最后一条末尾为 "内容较长，完整版（含表格/图表）：<链接>"（取代原 1800 字截断）。同一任务的分条按顺序送达：前一条在退避重试时后一条不发。链接是桌面地址 `/assistant/c/<会话>?task=<任务>`，手机（含微信内置浏览器）打开时前端跳到 `/m/assistant/c/<会话>?task=<任务>`（`mobileRedirect.ts`），未登录时登录后经 `next` 回到该页。
 - 微信不做流式。**"对方正在输入"（第六轮，ADR-322，协议同官方插件 2.4.10）**：消息交给助理（新建任务或回答追问后恢复任务）后，先取该微信用户的 `typing_ticket`（`POST /ilink/bot/getconfig`，体 `{ilink_user_id, context_token?, base_info}`，返回 `{ret, errmsg, typing_ticket}`，10 秒超时），再 `POST /ilink/bot/sendtyping`（体 `{ilink_user_id, typing_ticket, status: 1 输入中 / 2 取消, base_info}`，只看 HTTP 状态码）发 status=1，任务排队或执行期间每 5 秒续发；任务离开执行（完成、失败、取消、等待确认 / 追问 / 审批）或该任务的回复已发出时发 status=2。`typing_ticket` 按微信用户缓存在进程内存：成功后 24 小时内随机时刻刷新；失败从 2 秒起倍增退避、上限 1 小时，有旧 ticket 时沿用，没有时不发送。"/" 开头的消息不触发。"正在输入" 出错只记日志，不影响回复；多实例下由收到消息的实例负责（进程退出时全部取消）。
@@ -1711,6 +1731,7 @@ CREATE TABLE platform.agent_wechat_outbox (
 - **设为默认 = 交换**：当前默认模型（含密钥密文）写成一行 `ai_model`，选中行写回 `assistant.*`；`key` 随模型移动，用途指定不变。删除模型时一并清除指向它的用途指定。
 - **能力**（仅界面、仅平台管理员）：`platform.ai_model.list`、`platform.ai_model.save`（新增或修改非默认模型；新增时 `apiKey` 必填）、`platform.ai_model.delete`、`platform.ai_model.set_default`、`platform.ai_model.routes.set`；`platform.assistant.test` 增加 `modelKey`（省略的字段取该模型已保存的值）。
 - **支持读图（第八轮 r8vision，ADR-430）**：每个模型有 "支持读图" 开关，读图能力以它为准（不再按协议硬判断）。存储：非默认模型为 `ai_model.supports_vision`（迁移 0060），默认模型为设置 `assistant.supports_vision`；为空时按协议与型号推断——`anthropic` 一律支持；`openai_compatible` 按模型名（不区分大小写）含下列任一片段判为支持：`gpt-4o`、`gpt-4.1`、`gpt-4-turbo`、`gpt-5`、`vision`、`-vl`、`qvq`、`omni`、`gemini`、`claude`、`glm-4v`、`glm-4.1v`、`glm-4.5v`、`llava`、`pixtral`、`internvl`、`minicpm-v`、`kimi-vl`、`step-1v`、`doubao-seed`、`llama-4`、`mistral-medium`、`mistral-small-3`，或是 `o1` / `o3` / `o4` 系列（名称或 `/` 之后以 `o1`、`o3`、`o4` 开头，其后为结尾或 `-`）；其余（如 `deepseek-chat`、`qwen-max`）不支持。`platform.ai_model.list` 每行增加 `vision`（生效值）与 `visionAuto`（是否为推断值）；`platform.ai_model.save` 增加可选 `vision`（布尔；`null` = 恢复推断；修改时省略 = 不变）；默认模型经 `platform.settings.update` 写 `assistant.supports_vision`（布尔）。设为默认（交换）时开关随模型移动。界面：默认模型表单与 "添加 / 编辑模型" 对话框都有 "支持读图" 开关，新建时按当前协议与模型名给出推断值（员工改了开关后不再随输入变化），说明 "开启后员工发的图片会直接给模型看；模型不支持时请关闭，否则模型会报错"；模型列表行显示 "可读图" 标签。前端推断规则与后端同一组用例（`internal/platform` 的 `TestInferAIModelVision`、`@zeokeel/api-client` 的 `aiModels.test.ts`）。
+- **上下文长度（ADR-465）**：每个模型有 "上下文长度"（token，8000–2000000，空 = 128000）。存储：非默认模型为 `ai_model.context_window`（迁移 0063，可空），默认模型为设置 `assistant.context_window`；设为默认时随模型移动（未设置对应删除设置）。`platform.ai_model.list/save` 的视图与输入增加 `contextWindow`（null = 未设置）。平台通过可选接口 `AgentContextModel.ContextWindow(ctx, purpose)` 取本次用途所选模型的值（返回 0 时沿用 `assistant.context_window`）；非默认模型未设置时按 128000，不继承默认模型的值。
 - **计价**：按模型名取第 20.5 节 `model_price`；列表显示 "已定价 / 未定价" 并链接到价目页；计费前置检查（doctor、计费概览）检查所有在用模型。开启拦截时未定价模型被 `price_missing` 拒绝，界面提示先补价目。
 
 ## 21.16 用量与计费
@@ -1860,7 +1881,7 @@ CREATE INDEX ix_usage_daily_dept_day ON platform.usage_daily (department_id, day
 
 ## 21.17 审计与隐私
 
-> **定稿：部分采纳，按现状修订（ADR-185）。** 对话与工作区文件只本人可见；但任务详情与任务事件流目前对 `platform_admin` 可读（排查用，含回合内容），与 21.17.1 "管理员只见元数据" 不符，列为已知缺口。行为元数据目前由 `audit`、`call_log`、任务事件与 `sandbox_egress` 承担；独立 `agent_activity` 表（21.17.2）、管理员元数据视图（届时收窄管理员对他人任务的读取）与离职 30 天自动删除（21.17.3）推迟到第五轮。
+> **定稿：已实现（ADR-185 修订，ADR-476，2026-12-19）。** 对话与工作区文件只本人可见。平台管理员读他人任务（`platform.agent.task.list` / `get`）只得到元数据：状态、来源、自主度、时间、回合摘要、出网主机与字节数、错误原因键；`goal` 为空、`result` / `artifacts` / `waitingFor` / 中断的操作 / 子任务与派出任务不返回，并标 `contentHidden: true`。任务事件流（`platform.agent.task.events`，含模型输出与工具结果）只有本人可读，管理员同样 `not_found`。管理员仍可取消、继续、处理中断与回答提问（控制操作不返回内容）。`agent_activity`（21.17.2，迁移 0067）当前记录 `task.start`（来源、自主度、优先级、是否子任务）与 `task.end`（状态、耗时、回合数、模型调用与 token、写操作次数、失败原因键）；能力调用仍由 `audit` / `call_log`、出网由 `sandbox_egress` 承担，其余 kind 为后续。离职清理见 21.17.3。
 
 ### 21.17.1 可见性
 
@@ -1893,6 +1914,7 @@ CREATE INDEX ix_usage_daily_dept_day ON platform.usage_daily (department_id, day
 
 - 员工删除消息、记忆、文件立即物理删除（检查点中的相应内容随任务删除；`agent_activity` 不删）。`platform.agent.reset {scope: all}` 清空对话、记忆、定时任务、规则、工作区。
 - 员工停用（第 9.2 节 / 离职交接第 9.7 节）：助理置 `disabled`，停止全部任务、吊销浏览器设备、助理电脑休眠；内容保留 `agent.offboard_retention_days`（默认 30 天）后删除。交接时是否把工作区文件转给接收人列为 Q18（默认不转，隐私优先）。
+- **实现（ADR-476）：** 系统任务 `agent_offboard_purge`（每 10 分钟）以 `users.status = 'disabled'` 与 `left_at`（`platform.user.disable` 与组织同步离职都会写入，与离职交接同一口径）为准：①停止该员工全部未结束的助理任务（与本人取消相同的收尾）；②离职满 `agent.offboard_retention_days`（默认 30 天，可设置）后在一个事务内删除个人助理对话（含消息、任务、回合、检查点、事件）、记忆、人设、定时任务、"总是允许" 规则与授权令牌，写平台审计 `platform.agent.offboard.purge`（只记数量）；`agent_activity` 与能力审计保留。删除前锁定用户行复核仍为停用，期间重新启用的员工不删。吊销浏览器设备、助理电脑休眠、工作区磁盘文件删除仍为后续。
 
 ## 21.18 限额与运维
 
@@ -1916,7 +1938,7 @@ agent:
     shared_workspace: false
     network: none                      # none（默认：无网卡 + unix socket 代理）| veth（第 20.2.6 节透明模式）
   browser:
-    extension_ids: []                  # 允许连接的扩展 ID
+    extension_ids: []                  # 不实现（ADR-475）：签名私钥改为顶层 browser.extension_key_file（第 15.1.2 节）
 
 # runner.yaml（zeokeel sandbox-runner 使用）
 runner:
@@ -1936,7 +1958,7 @@ runner:
 
 ### 21.18.2 运行时设置（`platform.setting`，`/admin/agents/settings`）
 
-`agent.eligibility`（谁能用：全部员工 / 部门 / 用户组，默认全部非服务账号）、`agent.max_parallel_tasks`（3）、`agent.reserved_human_slots`、`agent.task_max_active`（2h，≤ 12h）、`agent.task_max_wall`（7d）、`agent.approval_ttl_routine`（24h）、`agent.auto_rule.enabled`（true）、`agent.auto_rule.max_risk`（medium；这两项经 `platform.assistant.auto_rule.policy.set` 修改，21.8.3）、`agent.sandbox_requires_approval`（false）、`agent.routines_per_user`（20）、`agent.event_triggers_per_hour`（60）、`agent.computer.*`（21.9.4）、`agent.workspace.upload_max`、`agent.activity_retention_days`（180）、`agent.offboard_retention_days`（30）、`agent.auto_model`（true）。修改走 `platform.settings.update`（high / human）。
+`agent.eligibility`（谁能用：全部员工 / 部门 / 用户组，默认全部非服务账号）、`agent.max_parallel_tasks`（3）、`agent.reserved_human_slots`、`agent.task_max_active`（2h，≤ 12h）、`agent.task_max_wall`（7d）、`agent.approval_ttl_routine`（24h）、`agent.auto_rule.enabled`（true）、`agent.auto_rule.max_risk`（medium；这两项经 `platform.assistant.auto_rule.policy.set` 修改，21.8.3）、`agent.sandbox_requires_approval`（false）、`agent.routines_per_user`（20）、`agent.event_triggers_per_hour`（60）、`agent.computer.*`（21.9.4）、`agent.workspace.upload_max`（MB，默认 1024，1–10240；ADR-477；管理端 "运行环境 → 资源限额" 卡可改，ADR-481）、`agent.activity_retention_days`（180）、`agent.offboard_retention_days`（30）、`agent.auto_model`（true）。修改走 `platform.settings.update`（high / human）。
 
 ### 21.18.3 命令行
 
@@ -2058,7 +2080,7 @@ runner:
 
 | # | 问题 | 推荐 |
 |---|---|---|
-| Q1 | **自主度默认方案**：员工明确指令直接执行（低风险、非删除写操作免确认）；推断 / 定时任务 / 外部来源驱动的写操作弹审批卡；Confirm=human 一律本人确认。与此前 "写操作默认先问，可设总是允许" 的决定如何调和 | **已定稿**（21.8.2，ADR-264）："总是允许" 规则只作用于推断与外部来源的低 / 中风险非删除写；删除、高风险、Confirm=human、定时任务一律不适用；指令的授权范围收窄（GrantToken）列为后续 |
+| Q1 | **自主度默认方案**：员工明确指令直接执行（低风险、非删除写操作免确认）；推断 / 定时任务 / 外部来源驱动的写操作弹审批卡；Confirm=human 一律本人确认。与此前 "写操作默认先问，可设总是允许" 的决定如何调和 | **已定稿**（21.8.2，ADR-264）："总是允许" 规则只作用于推断与外部来源的低 / 中风险非删除写；删除、高风险、Confirm=human、定时任务一律不适用；指令的授权范围收窄（GrantToken）已实现（ADR-476） |
 | Q2 | IM 一对一中员工本人发来的消息算不算 "明确指令"（`im_owner`） | 算，但该来源的任务去掉 `Risk ≥ medium` 能力，Confirm=human 发确认链接 |
 | Q3 | 定时任务中的写操作是否允许员工对某条规则勾选 "定时任务中也适用" | **已定稿：不允许**（用户拍板，ADR-264）：定时任务触发的任务规则永不命中，写操作一律等员工批准 |
 | Q4 | 助理能否处理审批（`approval.decide`） | 允许但每次审批卡、不可总是允许；应用 `approvalDecideConfirm = human` 时走确认页 |
@@ -2068,7 +2090,7 @@ runner:
 | Q8 | 默认无网卡模式下，是否支持非 HTTP 出网（SOCKS5：ssh、数据库客户端） | PA2 后按需加 SOCKS5（代理内实现，无新依赖） |
 | Q9 | 内网无法暴露回调时的 IM 长连接模式（钉钉 Stream、飞书长连接需要 protobuf 依赖） | PA3 先做回调模式；长连接模式需先在第 2 章登记 `google.golang.org/protobuf`（若采用飞书长连接） |
 | Q10 | 未启用助理电脑时邮件附件 / IM 文件存哪里 | 暂存为本人可下载的临时对象 30 天（需在 `files` 增加平台级文件或单独表）——或要求邮件渠道依赖助理电脑（更简单，推荐） |
-| Q11 | 浏览器插件签名私钥与组策略分发（自托管 update.xml 与 crx） | 私钥由部署方在构建时提供（不进仓库），发布包附打包脚本 |
+| Q11 | 浏览器插件签名私钥与组策略分发（自托管 update.xml 与 crx） | 私钥由部署方在构建时提供（不进仓库），发布包附打包脚本。**已实现（ADR-475）：** 私钥经 `browser.extension_key_file` 交给平台运行时打包，构建侧 `tools/extcrx` |
 | Q12 | 浏览器 "审批卡 + 桥的非幂等确认" 两道闸是否合并为一次点击 | 合并（审批卡颁发一次性放行令牌） |
 | Q13 | 助理发邮件用助理地址还是员工本人邮箱名义 | 助理地址 + Reply-To 员工；以员工名义发送需要接入企业邮箱 API，暂不做 |
 | Q14 | 记忆是否默认启用向量检索（pgvector） | 默认全文检索；配置了嵌入接口时自动启用向量召回 |

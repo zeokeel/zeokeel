@@ -15,7 +15,17 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useUserNames } from '@zeokeel/renderer'
-import { EmptyState, errorText, queryEmpty, StatusTag, type StatusTone, useDateTimeFormat } from '@zeokeel/ui'
+import {
+  ConfirmButton,
+  EmptyState,
+  errorText,
+  queryEmpty,
+  SectionTitle,
+  StatusTag,
+  type StatusTone,
+  tokens,
+  useDateTimeFormat,
+} from '@zeokeel/ui'
 import {
   Alert,
   Button,
@@ -24,7 +34,6 @@ import {
   Col,
   Form,
   List,
-  Popconfirm,
   Radio,
   Result,
   Row,
@@ -79,7 +88,7 @@ export function HandoverPreviewView({
     return <EmptyState size="compact" illustration="inbox" title={t('handover.previewEmpty', { name: fromName })} />
   return (
     <Space orientation="vertical" style={{ width: '100%' }} data-zk="handover-preview">
-      <Typography.Title level={5}>{t('handover.previewTitle', { name: toName })}</Typography.Title>
+      <SectionTitle>{t('handover.previewTitle', { name: toName })}</SectionTitle>
       <Table<HandoverPreviewApp>
         size="small"
         rowKey="app"
@@ -106,7 +115,7 @@ export function HandoverPreviewView({
           showIcon
           title={t('handover.manualTitle', { name: fromName })}
           description={
-            <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+            <ul style={{ margin: 0, paddingInlineStart: tokens.space[5] }}>
               {manual.map((m) => (
                 <li key={`${m.app}/${m.ref}`}>
                   {m.app}：{m.ref}
@@ -156,9 +165,7 @@ export function HandoverReportView({
   return (
     <Space orientation="vertical" style={{ width: '100%' }} data-zk="handover-report">
       <Space wrap>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          {title}
-        </Typography.Title>
+        <SectionTitle inline>{title}</SectionTitle>
         <HandoverStatusTag status={h.status} />
         <Typography.Text type="secondary">
           {t('handover.createdAt')} {df.dateTime(h.createdAt)}
@@ -168,13 +175,13 @@ export function HandoverReportView({
       {running ? (
         <Alert type="info" showIcon icon={<Spin size="small" />} title={t('handover.running')} />
       ) : h.status === 'succeeded' || h.status === 'done' ? (
-        <Result status="success" title={t('handover.succeededTitle')} style={{ padding: 16 }} />
+        <Result status="success" title={t('handover.succeededTitle')} style={{ padding: tokens.space[4] }} />
       ) : (
         <Result
           status="warning"
           title={t('handover.failedTitle')}
           subTitle={t('handover.failedHint')}
-          style={{ padding: 16 }}
+          style={{ padding: tokens.space[4] }}
           extra={
             onRetry && (
               <Button onClick={onRetry} data-action="handover-retry">
@@ -409,20 +416,23 @@ function HandoverStart({ onStarted }: { onStarted: (id: string) => void }) {
           <Button onClick={() => void doPreview()} loading={busy} data-action="handover-preview">
             {t('handover.preview')}
           </Button>
-          <Popconfirm
-            title={t('handover.submitConfirm', { name: toName })}
-            onConfirm={() => void submit()}
+          <ConfirmButton
+            type="primary"
             disabled={!preview || stale}
+            loading={busy}
+            data-action="handover-submit"
+            confirm={{ title: t('handover.submitConfirm', { name: toName }) }}
+            onConfirm={() => void submit()}
           >
-            <Button type="primary" disabled={!preview || stale} loading={busy} data-action="handover-submit">
-              {t('handover.submit')}
-            </Button>
-          </Popconfirm>
+            {t('handover.submit')}
+          </ConfirmButton>
         </Space>
       </Form>
       {preview && (
-        <div style={{ marginTop: 24 }}>
-          {stale && <Alert type="info" showIcon title={t('handover.previewStale')} style={{ marginBottom: 12 }} />}
+        <div style={{ marginTop: tokens.space[6] }}>
+          {stale && (
+            <Alert type="info" showIcon title={t('handover.previewStale')} style={{ marginBottom: tokens.space[3] }} />
+          )}
           <HandoverPreviewView apps={preview.apps} fromName={fromName} toName={toName} />
         </div>
       )}
@@ -468,7 +478,7 @@ function HandoverDetail({ id, onBack }: { id: string; onBack: () => void }) {
     <Card extra={<Button onClick={onBack}>{t('handover.back')}</Button>}>
       {q.error && <Alert type="error" showIcon title={errorText(t, q.error)} />}
       {mode === 'auto' && (
-        <Alert type="info" showIcon style={{ marginBottom: 12 }} title={t('handover.autoRetrying')} />
+        <Alert type="info" showIcon style={{ marginBottom: tokens.space[3] }} title={t('handover.autoRetrying')} />
       )}
       {q.data ? (
         <HandoverReportView
@@ -494,7 +504,7 @@ function HandoverHistory({ onOpen }: { onOpen: (id: string) => void }) {
   const items = q.data?.items ?? []
   const nameOf = useUserNames(items.flatMap((h) => [h.fromUser, h.toUser]))
   return (
-    <Card title={t('handover.history')} style={{ marginTop: 16 }}>
+    <Card title={t('handover.history')} style={{ marginTop: tokens.space[4] }}>
       <Table<Handover>
         rowKey="id"
         size="middle"

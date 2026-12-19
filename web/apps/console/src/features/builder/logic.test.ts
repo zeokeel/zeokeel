@@ -8,6 +8,7 @@ import {
   firstMessage,
   focusPath,
   focusSelection,
+  generateStart,
   nextSuggestions,
   objectTitles,
   shownShots,
@@ -360,5 +361,32 @@ describe('copyCandidates：按部门授予的绑定（ADR-071）', () => {
     expect(rows.map((r) => [r.key, r.scopeDepartmentId, r.scopeIncludeChildren])).toEqual([
       ['mgr/user/u1/d2', 'd2', true],
     ])
+  })
+})
+
+describe('generateStart（向导 ②：首轮消息只发一次，回到向导时打开已有会话）', () => {
+  const base = {
+    status: 'ready',
+    empty: true,
+    historyLoaded: true,
+    conversations: [],
+    description: '做个请假系统',
+    sent: false,
+  }
+  it('会话历史加载前等待', () => {
+    expect(generateStart({ ...base, historyLoaded: false })).toEqual({ kind: 'wait' })
+    expect(generateStart({ ...base, status: 'loading' })).toEqual({ kind: 'wait' })
+  })
+  it('已有会话（新标签页、重新登录、从工作台回到向导）：打开最近的会话，不重发需求', () => {
+    expect(generateStart({ ...base, conversations: [{ id: 'c2' }, { id: 'c1' }] })).toEqual({ kind: 'open', id: 'c2' })
+    expect(generateStart({ ...base, conversations: [{ id: 'c2' }], sent: true })).toEqual({ kind: 'open', id: 'c2' })
+  })
+  it('没有会话且本标签页未发过：发出首轮消息', () => {
+    expect(generateStart(base)).toEqual({ kind: 'send' })
+  })
+  it('已在对话中、没有描述或本标签页已发过：什么都不做', () => {
+    expect(generateStart({ ...base, empty: false })).toEqual({ kind: 'none' })
+    expect(generateStart({ ...base, description: '' })).toEqual({ kind: 'none' })
+    expect(generateStart({ ...base, sent: true })).toEqual({ kind: 'none' })
   })
 })

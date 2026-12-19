@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { AuditEntry, AuditOutcome, AuditQueryOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useUserNames } from '@zeokeel/renderer'
-import { ErrorState, StatusTag } from '@zeokeel/ui'
+import { ErrorState, StatusTag, Toolbar, tokens } from '@zeokeel/ui'
 import { Button, Card, DatePicker, Form, Select, Space, Table, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -186,82 +186,88 @@ export function AuditPage() {
   return (
     <AdminPage title={t('audit.title')}>
       <Card>
-        <Form
-          form={form}
-          className="zk-audit-filters"
-          initialValues={initialUser || initialCap ? initialFilter : undefined}
-          layout="inline"
-          style={{ marginBottom: 16, rowGap: 8 }}
-          onFinish={(v: {
-            app?: string
-            userId?: string
-            capabilityId?: string
-            outcome?: AuditOutcome
-            range?: Array<{ toISOString(): string }>
-          }) =>
-            setFilter({
-              ...v,
-              range: v.range?.[0] && v.range[1] ? [v.range[0].toISOString(), v.range[1].toISOString()] : null,
-            })
-          }
-        >
-          <Form.Item name="app" label={t('audit.app')}>
-            <Select
-              allowClear
-              showSearch={{ optionFilterProp: 'label' }}
-              style={{ width: 180 }}
-              placeholder={t('audit.platformScope')}
-              aria-label={t('audit.app')}
-              options={(apps.data ?? [])
-                .filter((a) => a.status !== 'deleted')
-                .map((a) => ({ value: a.key, label: a.name }))}
-            />
-          </Form.Item>
-          <Form.Item name="userId" label={t('audit.user')}>
-            <UserSearchSelect width={200} placeholder={t('audit.userPlaceholder')} aria-label={t('audit.user')} />
-          </Form.Item>
-          <Form.Item name="capabilityId" label={t('audit.capability')}>
-            <Select
-              allowClear
-              showSearch={{ optionFilterProp: 'label' }}
-              style={{ width: 220 }}
-              placeholder={t('auditFilter.allCapabilities')}
-              aria-label={t('audit.capability')}
-              options={capOptions}
-            />
-          </Form.Item>
-          <Form.Item name="outcome" label={t('audit.outcome')}>
-            <Select
-              allowClear
-              style={{ width: 140 }}
-              placeholder={t('auditFilter.allOutcomes')}
-              aria-label={t('audit.outcome')}
-              options={OUTCOMES.map((o) => ({ value: o, label: t(`audit.outcomeName.${o}`) }))}
-            />
-          </Form.Item>
-          <Form.Item name="range" label={t('audit.range')}>
-            <DatePicker.RangePicker
-              showTime
-              aria-label={t('audit.range')}
-              style={{ width: '100%', maxWidth: '100%' }}
-            />
-          </Form.Item>
-          <Form.Item>
-            <Space>
-              <Button type="primary" htmlType="submit">
-                {t('ops.search')}
-              </Button>
-              <Button
-                onClick={() => {
-                  form.resetFields()
-                  setFilter({})
-                }}
-              >
-                {t('ops.reset')}
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
+        <Toolbar>
+          <Form
+            form={form}
+            className="zk-audit-filters"
+            initialValues={initialUser || initialCap ? initialFilter : undefined}
+            layout="inline"
+            style={{ rowGap: tokens.space[2] }}
+            onFinish={(v: {
+              app?: string
+              userId?: string
+              capabilityId?: string
+              outcome?: AuditOutcome
+              range?: Array<{ toISOString(): string }>
+            }) =>
+              setFilter({
+                ...v,
+                range: v.range?.[0] && v.range[1] ? [v.range[0].toISOString(), v.range[1].toISOString()] : null,
+              })
+            }
+          >
+            <Form.Item name="app" label={t('audit.app')}>
+              <Select
+                allowClear
+                showSearch={{ optionFilterProp: 'label' }}
+                style={{ width: tokens.control.width.md }}
+                placeholder={t('audit.platformScope')}
+                aria-label={t('audit.app')}
+                options={(apps.data ?? [])
+                  .filter((a) => a.status !== 'deleted')
+                  .map((a) => ({ value: a.key, label: a.name }))}
+              />
+            </Form.Item>
+            <Form.Item name="userId" label={t('audit.user')}>
+              <UserSearchSelect
+                width={tokens.control.width.md}
+                placeholder={t('audit.userPlaceholder')}
+                aria-label={t('audit.user')}
+              />
+            </Form.Item>
+            <Form.Item name="capabilityId" label={t('audit.capability')}>
+              <Select
+                allowClear
+                showSearch={{ optionFilterProp: 'label' }}
+                style={{ width: tokens.control.width.md }}
+                placeholder={t('auditFilter.allCapabilities')}
+                aria-label={t('audit.capability')}
+                options={capOptions}
+              />
+            </Form.Item>
+            <Form.Item name="outcome" label={t('audit.outcome')}>
+              <Select
+                allowClear
+                style={{ width: tokens.control.width.sm }}
+                placeholder={t('auditFilter.allOutcomes')}
+                aria-label={t('audit.outcome')}
+                options={OUTCOMES.map((o) => ({ value: o, label: t(`audit.outcomeName.${o}`) }))}
+              />
+            </Form.Item>
+            <Form.Item name="range" label={t('audit.range')}>
+              <DatePicker.RangePicker
+                showTime
+                aria-label={t('audit.range')}
+                style={{ width: '100%', maxWidth: '100%' }}
+              />
+            </Form.Item>
+            <Form.Item>
+              <Space>
+                <Button type="primary" htmlType="submit">
+                  {t('ops.search')}
+                </Button>
+                <Button
+                  onClick={() => {
+                    form.resetFields()
+                    setFilter({})
+                  }}
+                >
+                  {t('ops.reset')}
+                </Button>
+              </Space>
+            </Form.Item>
+          </Form>
+        </Toolbar>
         {/* 出错且没有已加载的数据时只显示错误与重试，不显示空状态（ADR-130） */}
         {q.error && q.data === undefined ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
@@ -269,7 +275,11 @@ export function AuditPage() {
           <AuditTable rows={rows} loading={q.isPending} userName={userName} capabilityTitle={caps.title} />
         )}
         {q.hasNextPage && (
-          <Button style={{ marginTop: 12 }} loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
+          <Button
+            style={{ marginTop: tokens.space[3] }}
+            loading={q.isFetchingNextPage}
+            onClick={() => void q.fetchNextPage()}
+          >
             {t('common.loadMore')}
           </Button>
         )}

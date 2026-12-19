@@ -148,6 +148,7 @@ func (s *Service) writeAudit(ctx context.Context, tx pgx.Tx, c *contract.Call, o
 var SealedArgPrefix = contract.SealedArgPrefix
 
 // uniqueFields 把唯一约束映射为输入字段。
+// bounded: 只读常量表，初始化后不再写入。
 var uniqueFields = map[string]string{
 	"ux_user_username": "username",
 	"ux_user_email":    "email",

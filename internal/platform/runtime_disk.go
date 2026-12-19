@@ -256,7 +256,7 @@ func (s *Service) watchRuntimeDisk(ctx context.Context, eng RuntimeEngine, rt *U
 				}
 			}
 		}
-	}, nil)
+	}, run.LogError)
 	return func() {
 		cancel()
 		<-done

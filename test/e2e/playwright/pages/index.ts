@@ -327,7 +327,7 @@ export class ConfirmPage {
   readonly panel: ConfirmPanel
 
   constructor(readonly page: Page) {
-    this.panel = new ConfirmPanel(page, page.locator('.ant-card').filter({ hasText: '确认操作' }))
+    this.panel = new ConfirmPanel(page, page.locator('.zk-auth-card').filter({ hasText: '确认操作' }))
   }
 
   async goto(idOrUrl: string): Promise<void> {
@@ -347,7 +347,7 @@ export class ConsentPage {
   constructor(readonly page: Page) {}
 
   card(): Locator {
-    return this.page.locator('.ant-card').filter({ hasText: '授权访问' })
+    return this.page.locator('.zk-auth-card').filter({ hasText: '授权访问' })
   }
 
   async approve(): Promise<void> {

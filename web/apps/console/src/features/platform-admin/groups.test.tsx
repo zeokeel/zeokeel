@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { renderHtml } from '../../shared/testing.tsx'
 import { GroupMembersView, groupUpdateInput } from './GroupsPage.tsx'
@@ -30,5 +32,11 @@ describe('用户组（platform.group.*）', () => {
     expect(html).toContain('zhang')
     expect(html).toContain('已停用')
     expect(await renderHtml(<GroupMembersView members={members} onRemove={() => {}} />, 'en-US')).toContain('Disabled')
+  })
+
+  it('组列表上方的搜索框放在列表工具栏（Toolbar），不各自写下边距（第 12.10.4 节，ADR-480）', () => {
+    const page = readFileSync(fileURLToPath(new URL('./GroupsPage.tsx', import.meta.url)), 'utf8')
+    expect(page).toMatch(/<Toolbar>\s*<Input\.Search\b/)
+    expect(page).not.toMatch(/<Input\.Search\b[^>]*marginBottom/)
   })
 })

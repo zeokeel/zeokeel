@@ -73,7 +73,7 @@ const zh = {
   },
   preview: {
     relations: '对象关系图',
-    relationsHint: '点对象查看字段；关联用连线表示。',
+    relationsHint: '双击对象查看它的字段；关联用连线表示。',
     form: '表单预览',
     list: '列表预览',
     listHint: '列与筛选按草稿生成，示例行为空。',
@@ -123,6 +123,11 @@ const zh = {
     seedStarted: '正在生成示例数据（每个对象 20 条）',
     aiSeed: '让 AI 生成更真实的数据',
     aiSeedMessage: '请在测试版中为每个对象生成一些贴近真实业务的示例数据（只写入测试版）。',
+    loadProblem: '测试版部分功能未加载：以下能力的定义无效',
+    unnamedCapability: '未命名的操作',
+    aiFix: '让助手修复',
+    aiFixMessage:
+      '测试版出现了以下问题：\n{{reasons}}\n请先读取测试版状态与相关错误，找出草稿中出错的定义并给出修改；我接受修改后，请重试测试版同步并确认结果。',
     membersTitle: '测试版成员',
     membersHint: '测试版成员只能访问测试版；应用管理员自动拥有全部权限。',
     effectsTitle: '被拦截的外部调用',
@@ -422,7 +427,7 @@ const en: Messages = {
   },
   preview: {
     relations: 'Relations',
-    relationsHint: 'Click an object to see its fields.',
+    relationsHint: 'Double-click an object to see its fields.',
     form: 'Form preview',
     list: 'List preview',
     listHint: 'Columns and filters from the draft; no rows.',
@@ -472,6 +477,11 @@ const en: Messages = {
     seedStarted: 'Generating sample data (20 per object)',
     aiSeed: 'Ask AI for realistic data',
     aiSeedMessage: 'Please generate realistic sample data for each object in the test environment (test only).',
+    loadProblem: 'Some test features are not loaded: these capability definitions are invalid',
+    unnamedCapability: 'Unnamed operation',
+    aiFix: 'Ask the assistant to fix',
+    aiFixMessage:
+      'The test environment has these problems:\n{{reasons}}\nPlease read the test status and related errors, find the faulty definitions in the draft and propose fixes; after I accept them, retry the test sync and confirm the result.',
     membersTitle: 'Test members',
     membersHint: 'Test members can only access the test environment.',
     effectsTitle: 'Intercepted external calls',

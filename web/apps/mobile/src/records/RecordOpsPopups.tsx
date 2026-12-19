@@ -235,7 +235,7 @@ export function ConversionPopup({
                           aria-label={`${t('lines.rowNo', { n: i + 1 })} ${t('lines.convertQty')}`}
                           className="m-convert-qty"
                           data-convert-qty={r.id}
-                          style={{ width: 96, '--text-align': 'right' }}
+                          style={{ '--text-align': 'right' }}
                           value={r.qty === undefined ? '' : String(r.qty)}
                           onChange={(v) => {
                             const n = v === '' ? 0 : Number(v)

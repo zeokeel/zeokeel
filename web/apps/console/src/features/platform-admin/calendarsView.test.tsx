@@ -58,3 +58,18 @@ describe('工作日历视图', () => {
     expect(html).toContain('3 个特殊日期')
   })
 })
+
+describe('导入节假日的示例 CSV 走 i18n（ADR-480）', () => {
+  it('中英文各有示例，页面源码不写中文示例', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { fileURLToPath } = await import('node:url')
+    const src = readFileSync(fileURLToPath(new URL('./CalendarsPage.tsx', import.meta.url)), 'utf8')
+    expect(src).not.toContain('2027-01-01,放假')
+    expect(src).toContain("t('workCalendar.importSample')")
+    const { createConsoleI18n } = await import('../../shared/i18n.ts')
+    const zh = await createConsoleI18n('zh-CN')
+    const en = await createConsoleI18n('en-US')
+    expect(zh.t('workCalendar.importSample')).toContain('2027-01-01,放假')
+    expect(en.t('workCalendar.importSample')).toContain('2027-01-01,holiday')
+  })
+})

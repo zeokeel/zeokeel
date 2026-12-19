@@ -8,8 +8,16 @@ import {
   stepBackfill,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { RISK_TONE, StatusTag, type StatusTone, useDateTimeFormat } from '@zeokeel/ui'
-import { Alert, Button, Collapse, Descriptions, List, Popconfirm, Progress, Space, Table, Tag, Typography } from 'antd'
+import {
+  ConfirmButton,
+  RISK_TONE,
+  SectionTitle,
+  StatusTag,
+  type StatusTone,
+  tokens,
+  useDateTimeFormat,
+} from '@zeokeel/ui'
+import { Alert, Button, Collapse, Descriptions, List, Progress, Space, Table, Tag, Typography } from 'antd'
 import { Link } from 'react-router'
 import { canRollback, migrationPath, stepKindLabel, type VersionRow } from './history.ts'
 import { canAbort, canResume } from './poll.ts'
@@ -76,7 +84,7 @@ export function PlanView({ plan }: { plan: DraftPlanOutput }) {
         />
       )}
       {plan.text && (
-        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', fontSize: 12, marginBottom: 0 }}>
+        <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', fontSize: tokens.font.size.xs, marginBottom: 0 }}>
           {plan.text}
         </Typography.Paragraph>
       )}
@@ -106,7 +114,7 @@ export function PlanView({ plan }: { plan: DraftPlanOutput }) {
           <Alert type="error" showIcon title={t('publish.notExecutable')} />
         </div>
       )}
-      <Typography.Title level={5}>{t('publish.changes')}</Typography.Title>
+      <SectionTitle>{t('publish.changes')}</SectionTitle>
       {changes.length === 0 ? (
         <Typography.Text type="secondary">{t('publish.noChanges')}</Typography.Text>
       ) : (
@@ -123,7 +131,7 @@ export function PlanView({ plan }: { plan: DraftPlanOutput }) {
       )}
       {notes.length > 0 && (
         <>
-          <Typography.Title level={5}>{t('publish.notes')}</Typography.Title>
+          <SectionTitle>{t('publish.notes')}</SectionTitle>
           <ul>
             {notes.map((n) => (
               <li key={n}>{n}</li>
@@ -221,8 +229,10 @@ export function MigrationView({ migration: m, busy, userName, onResume, onAbort 
       />
       {m.planText && (
         <>
-          <Typography.Title level={5}>{t('migration.plan')}</Typography.Title>
-          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{m.planText}</Typography.Paragraph>
+          <SectionTitle>{t('migration.plan')}</SectionTitle>
+          <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', fontSize: tokens.font.size.xs }}>
+            {m.planText}
+          </Typography.Paragraph>
         </>
       )}
     </Space>
@@ -311,11 +321,15 @@ export function MigrationView({ migration: m, busy, userName, onResume, onAbort 
             </Button>
           )}
           {canAbort(m.status) && (
-            <Popconfirm title={t('migration.abortConfirm')} onConfirm={onAbort}>
-              <Button danger data-action="abort" loading={busy}>
-                {t('migration.abort')}
-              </Button>
-            </Popconfirm>
+            <ConfirmButton
+              danger
+              data-action="abort"
+              loading={busy}
+              confirm={{ title: t('migration.abortConfirm') }}
+              onConfirm={onAbort}
+            >
+              {t('migration.abort')}
+            </ConfirmButton>
           )}
         </Space>
       )}
@@ -356,7 +370,7 @@ export function RollbackPlan({ version, result }: { version: number; result: Dsl
           showIcon
           title={t('release.rollbackInvalid', { count: errors.length })}
           description={
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
+            <ul style={{ margin: 0, paddingLeft: tokens.space[5] }}>
               {errors.slice(0, 10).map((d) => (
                 <li key={`${d.doc}-${d.path}-${d.code}-${d.message}`}>{d.message}</li>
               ))}

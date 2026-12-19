@@ -15,6 +15,10 @@ function render(st) {
   show("viewConfirm", confirming);
   if (confirming) $("confirmHost").textContent = st.pendingPair.host;
   show("viewPair", !confirming && !st.paired && !st.legacy);
+  // 企业托管（chrome.storage.managed，ADR-475）：预置平台地址，员工不用手动填写。
+  show("managedNote", Boolean(st.managedPlatform));
+  show("platformField", !st.managedPlatform);
+  if (st.managedPlatform) $("managedHost").textContent = st.managedPlatform;
   show("viewPaired", !confirming && (st.paired || st.legacy));
   if (st.paired || st.legacy) {
     const online = state === "connected";
@@ -23,6 +27,11 @@ function render(st) {
     $("platformLine").textContent = st.legacy ? "临时连接" : (st.platformHost + (st.userName ? " · " + st.userName : ""));
     $("toggle").textContent = online || st.autoConnect ? "断开" : "重新连接";
     $("toggle").dataset.action = online || st.autoConnect ? "disconnect" : "reconnect";
+    // 叫停（第 21.10.5 节）：已连接时始终可以停止助理；正在操作时说明正在操作几个页面。
+    show("stopAssistant", online);
+    const w = st.working || 0;
+    show("workingNote", online && w > 0);
+    if (w > 0) $("workingNote").textContent = "助理正在操作 " + w + " 个页面。点「停止助理」会立即中止，并让助理停下当前任务的浏览器操作。";
     const n = st.guardedTabs || 0;
     show("guardNote", n > 0);
     if (n > 0) $("guardNote").textContent = n + " 个页面处于保护中：助理在这些页面执行过脚本，之后发出的提交请求仍会请你确认。刷新页面即可解除。";
@@ -67,6 +76,8 @@ async function refresh() {
 $("confirmPair").addEventListener("click", () => call({ type: "pair" }));
 $("dismissPair").addEventListener("click", () => call({ type: "dismissPair" }));
 $("manualPair").addEventListener("click", () => call({ type: "pair", code: $("code").value, platform: $("platform").value }));
+$("stopAssistant").addEventListener("click", () => call({ type: "stopAssistant" }));
+$("openPlatform").addEventListener("click", () => call({ type: "openPlatform" }));
 $("toggle").addEventListener("click", () => call({ type: $("toggle").dataset.action || "disconnect" }));
 $("forget").addEventListener("click", () => {
   if (confirm("移除后，这台浏览器需要在平台重新连接。确定移除？")) call({ type: "forget" });

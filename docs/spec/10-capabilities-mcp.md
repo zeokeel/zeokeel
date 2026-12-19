@@ -143,7 +143,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 
 ## 10.3 注册表与快照
 
-- 静态能力（平台能力）不使用 `init()` 全局注册：各领域包通过 `Specs()` 返回自己的平台能力，`cmd/zeokeel` 在启动第 7 步（第 3.5 节）收集后调用 `registry.SetPlatform` 一次性组装（组装失败时保留原注册表快照，启动失败）。应用能力在构建应用快照时由 DSL 生成，快照替换后由 `cmd/zeokeel` 调用 `registry.PutApp` 放入注册表（失败时保留该应用原有的能力并告警）。
+- 静态能力（平台能力）不使用 `init()` 全局注册：各领域包通过 `Specs()` 返回自己的平台能力，`cmd/zeokeel` 在启动第 7 步（第 3.5 节）收集后调用 `registry.SetPlatform` 一次性组装（组装失败时保留原注册表快照，启动失败）。应用能力在构建应用快照时由 DSL 生成，快照替换后由 `cmd/zeokeel` 先逐个组装校验（`registry.SplitValid`：`registry.Build` 与 ID 去重），**无效的能力只丢弃该能力**（同时去掉它的 `mcp.names` 与别名），其余照常调用 `registry.PutApp` 放入注册表；集合级错误（工具名重复、超长等）仍使整体注册失败，此时保留该应用原有的能力并告警（ADR-468）。每次注册的结果（应用、环境、快照号、注册的能力数、被丢弃的能力及中文原因、整体失败原因）按应用 + 环境保存在本实例内存中（`registry.LoadStatusBook`，各实例由同一快照确定地得到同样的结果），称为**应用加载问题**，由 `<app>.dsl.load_status`、`<app>.testenv.get`（第 6.20.9 节）与第 ① 步 `not_found` 的 `details.appLoadError`（10.5.1）读取。
 - 注册表快照 = 平台能力 + 每个应用当前快照中的能力。任何应用快照变化都会构建新的注册表快照，原子替换。
 - 每次调用在开始时绑定注册表快照，调用结束前不变。
 - 结果的 `_meta` 中包含 `com.zeokeel/snapshot`（第 5.2.4 节），例如组名为 `zeokeel.com` 时：`"com.zeokeel/snapshot": {"app": "crm", "snapshot": 42}`。
@@ -169,7 +169,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 | `<app>.<obj>.history` | `history` 开启 | query | history | extended |
 | `<app>.<obj>.share` / `unshare` | 总是 | mutation | share / unshare | extended |
 | `<app>.<obj>.shares` | 总是 | query | shares | extended |
-| `<app>.<obj>.bulk_update` / `bulk_transition` / `bulk_delete` | 总是（P1） | job | bulk_* | extended |
+| `<app>.<obj>.bulk_update` / `bulk_transition` / `bulk_delete` | 总是（P1）；`bulk_update` 只在对象有可批量修改的字段（非系统、非计算、非只读、非状态机字段）时生成（ADR-468）；`bulk_transition` 只在有流转时生成 | job | bulk_* | extended |
 | `<app>.<obj>.import` / `export` | 总是（P1） | job | import / export | extended |
 | `<app>.<obj>.print` | 对象有 `PrintTemplate`（ADR-087） | query | print | extended |
 
@@ -202,6 +202,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 | `<app>.testenv.sync` / `reset` / `clear` / `seed`（v2，第 6.20.9 节；只在正式版注册） | job | extended |
 | `<app>.dsl.adopt`（P2，第 10.9.6 节；admin scope，需要应用管理员）：输入 `{connection, schema, tables?: string[], names?: {<表>: <对象名>}}`，输出 `{objects: [{table, name, yaml, skipped: [{column, reason}], warnings}], skipped: [{table, reason}]}`；只生成草稿文本，不保存 | query | extended |
 | `<app>.migration.get` / `list` / `drift_check` | query | extended |
+| `<app>.dsl.load_status`（ADR-468；只在正式版注册，admin scope，需要应用管理员）：输入 `{}`，输出见下表 | query | extended |
 | `<app>.migration.resume` / `abort` / `drift_accept` / `drift_repair` | mutation | extended |
 | `<app>.dsl.alias.expire` | mutation | extended |
 | `<app>.role.list` / `members` / `impact` / `explain`（输入输出见第 8.3 节；`impact`、`explain` 为 ADR-230、239） | query | extended |
@@ -237,6 +238,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 | `dsl.get` / `draft.get` | `{id, versionNo, status, contentHash, content?, sources?, source?, …}`；`draft.save`：`{id, contentHash, valid, diagnostics, assignedIds}`（v2 输入另有 `remove?`、`ifContentHash?`，第 5.17 节；输出另有 `testEnvSyncQueued: bool`）；`draft.revert`（v2）：输入 `{resources, ifContentHash?}`，输出同 `draft.save`；`draft.validate`：`{valid, diagnostics}`（v2 输入另有候选 `sources?`、`remove?`，此时输出另有 `candidate {baseContentHash, contentHash, changes: [{change, kind, name, id, title, before?, after?, afterHash?, requires}]}`，第 19 章）；`draft.plan`：`{risk, text, executable, changes, plan, contentHash}`（v2 输入另有候选 `sources?`、`remove?`，此时 `contentHash` 为候选的哈希）；`publish` 输入 `{contentHash?}`，输出 `{migrationId, status, risk?, planText?}` |
 | `testenv.*`（v2） | 见第 6.20.9 节 |
 | `migration.list` / `get` / `resume` / `abort` | 迁移 `{id, kind, status, phase, risk, planText, fromVersionNo, toVersionNo, fromSnapshotNo, toSnapshotNo, error, blockedBy?, createdBy, createdAt, startedAt, finishedAt, steps?}`；步骤 `{seq, phase, kind, status, attempts, lastError, progress, startedAt, finishedAt}`；`progress` 只在备份、回填步骤非空：`{rows, total?, done}`（`total` 为表总行数，第一批时按 `pg_class.reltuples` 估计、表未分析时精确计数；条件回填的 `rows` 可能小于 `total`） |
+| `dsl.load_status`（ADR-468） | `{prod?: S, test?: S, hasProblems}`，`S` = `{env: prod\|test, snapshotNo, loadedAt, ok, capabilities, dropped: [{capability, reason}], error?, summary?}`：本实例最近一次注册该环境能力的结果。`ok = false` 表示整体注册失败（`error` 为原因，保留原有能力；测试版没有原有能力时全部不可用）；`dropped` 为因定义无效被丢弃、未注册的能力及中文原因（例如 "示例 0（批量修改）的输入不符合 inputSchema: …"）；`summary` 为一句话简述；`hasProblems` = 任一环境 `ok = false` 或 `dropped` 非空。该环境尚未注册过时省略 |
 | `migration.drift_check` | `{snapshotNo, differences: [{kind, object, name, detail?, blocking}], blocking, text}`；`drift_accept`：`{accepted, snapshotNo}`；`drift_repair` / `trash.restore` / `trash.purge`：`{migrationId, status, risk?, planText?}` |
 | `trash.list` | 输入 `{status?}`；项 `{id, kind, objectId, fieldId, table, originalName, trashName, migrationId, deletedBy, deletedAt, purgeAfter, status, purgedAt}` |
 | `bi.credentials.reset` | `{username, password, schema}`（`password` 只返回一次） |
@@ -258,6 +260,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 - `query` / `aggregate`：第 7 章结构；`filter.field` 的 `enum` 列出对象中可过滤的字段。
 - 每个 mutation 和 job 带可选的 `idempotency_key`（string，≤ 128 字符）。
 - 改名后的旧字段名在别名保留期内作为额外属性出现，`deprecated: true`，描述中写 "已更名为 X"。
+- **自动生成的示例**（`Examples`，ADR-468）必须通过 inputSchema（否则能力无法注册）：字段示例先取属性的 `examples`、按 `pattern` 生成，否则取逻辑类型的固定值（文本 "示例"、整数 1、金额 "100.00" 等，数值放进 `minimum` / `maximum` 范围）；固定值不满足属性 Schema 时改按属性 Schema 生成（`enum` / `const` / `oneOf` 取第一个值，字符串补齐到 `minLength`、截断到 `maxLength`、按 `format` 取固定值，数值取 `multipleOf` 的倍数，数组按 `minItems`（至少 1 个、不超过 `maxItems`）生成互不相同的元素，对象只含 `required` 属性，`json` 字段为 `{}`），生成后用属性 Schema 自检。`create` 示例只含必填字段；`update` 示例取第一个能通过的可写文本字段（都不行时只含 `id`、`row_version`）；`bulk_update` 的 `values` 依次尝试文本 / 枚举字段、其他非引用字段、引用字段，取第一个通过的——没有任何可用字段时不生成 `bulk_update`（`values` 要求至少一个字段，见 10.4.1）；流转示例的 `requiredFields` 同 `create`，`input` 的必填参数按属性 Schema 生成。仍无法生成合法示例的能力由注册时单独丢弃并记为应用加载问题（10.3）。
 - decimal / money：`{"type": "string", "pattern": "^-?\\d+(\\.\\d+)?$"}`。
 - 字段的 `description` 由 DSL 中的 `title` + `description` + 枚举含义组成。整个 inputSchema 序列化后**必须** ≤ 8 KB：超过时生成器去掉字段级 description，把它们放到 10.9.2 的 Schema 详情中；仍然超过则 DSL 校验失败。
 
@@ -329,11 +332,13 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 | `budget_exceeded`（组织/部门/用户预算或日限额不足；`details.reason` 为 org/dept/user_month/user_daily） | 402 | 仅内部能力/Agent 调用；不暴露给 MCP 客户端 |
 | `price_missing`（调用模型没有生效价目） | 422 | `isError: true` |
 | `unavailable`（应用迁移中、字段回填中、应用停用） | 503 | `isError: true` |
-| `internal` | 500 | `isError: true`，消息不含内部细节，带 `traceId` |
+| `internal` | 500 | `isError: true`，消息不含内部细节 |
 
 - MCP 中 `isError: true` 的结果**只带文本内容，不带 `structuredContent`**。文本内容是一句中文说明加上述 JSON。规范对错误结果的结构化内容没有单独规定；这样做与 go-sdk 的类型化 `AddTool` / `ToolHandlerFor` 包装（v1.9.0 起对错误结果省略结构化输出）一致，也避免客户端按 outputSchema 误解析错误对象。适配器若使用原始 handler（`Server.AddTool` 的非类型化形式），必须自行不设置 `structuredContent`。
 - 未知工具名、请求格式错误用 JSON-RPC 错误。
-- 第 ① 步 "能力不存在"（含未对该通道暴露）的 `not_found` 带 `details: {"reason": "capability_not_found"}`（`registry.ReasonCapabilityNotFound`），与记录、应用等业务对象不存在的 `not_found` 区分；界面据此按平台缺陷显示（第 12.10.6 节、ADR-041）。HTTP 响应头 `X-Request-Id` 是请求 ID，`internal` 错误的 `traceId` 默认等于它。
+- 第 ① 步 "能力不存在"（含未对该通道暴露）的 `not_found` 带 `details: {"reason": "capability_not_found"}`（`registry.ReasonCapabilityNotFound`），与记录、应用等业务对象不存在的 `not_found` 区分；界面据此按平台缺陷显示（第 12.10.6 节、ADR-041）；registry 对它记一条 WARN 日志 "调用的能力不存在"（`capability`、`env`、`app`、`channel`、`request_id`，ADR-467）。
+- 能力 ID 所属应用在调用的环境（`Principal.Env`）有应用加载问题（10.3）时，第 ① 步的 `not_found` 的 `details` 另带 `appLoadError`：中文简述（整体注册失败的原因，或被丢弃的能力及原因，至多列 3 个），只含能力 ID 与 Schema 校验信息，不含参数值与密钥（ADR-468）；只在 `ui`、`assistant`、`agent` 通道附带，开放 API 与 MCP 外部客户端看不到（ADR-470）。`allowedCaps` 收窄产生的 `not_found`（第 ①′ 步）不带此字段。
+- **请求编号全链路统一**（ADR-467）：最外层 HTTP 中间件（`obs.HTTPMiddleware`）确定请求 ID——沿用合法的入站 `X-Request-Id`（1–128 个可见 ASCII 字符），否则生成 UUIDv7——写入响应头 `X-Request-Id` 并放入上下文；`httpapi`、registry、访问日志、业务日志（`request_id` 字段）与 `platform.call_log.trace_id` 都用这一个 ID，不再各自生成。**所有错误**（不只是 `internal`）都带 `traceId`，默认等于请求 ID；用户看到的 "编号" 可在访问日志、业务日志与调用日志中直接检索。
 
 ## 10.6 人工确认
 
@@ -454,7 +459,7 @@ CREATE TABLE app_<key>_sys.idempotency (
 - 所有读审计（含敏感字段读取）一律异步批量写入；mutation 审计与业务数据同一事务。
 - 测试环境（v2）：应用审计写入 `app_<key>_test_sys.audit`（保留 30 天），`platform.call_log` 的 `env = 'test'`；`platform.audit.query` 以 `env: "test"` 查询测试审计（第 6.20.4 节）。
 - 读审计写入器（`data.BatchAuditor`，实现 `data.ReadAuditor`）：内存有界队列（默认 10000 条），每 1 秒或满 500 条刷写一次；每批按应用分组，每个应用一个 `zeokeel_app_<key>_rw` 事务（系统上下文），逐条 `store.AppendAudit`。`Record` 不阻塞调用方：队列满或写入器已关闭时丢弃并计入 `zeokeel_audit_dropped_total`；某个应用写入失败时记错误日志，这批该应用的记录丢弃并同样计数，不影响其他应用。进程优雅关闭时停止接收并刷完队列。
-- 审计只记录**成功**的调用（`outcome = 'ok'`）：mutation 失败时业务事务回滚，同一事务中的审计行随之回滚；被拒绝、校验失败、需要确认、执行出错的调用只记入 `platform.call_log`（`outcome = error`、`error_code`）。附件下载（`/files/*`，第 13.1.4 节）不经能力管道，由 files 在下载成功后写一条 `capability_id = <app>.file.get`、`channel = http` 的应用审计。异步审计在进程崩溃时可能丢失最近 1 秒的读审计，这一点在安全文档中说明。
+- 审计只记录**成功**的调用（`outcome = 'ok'`）：mutation 失败时业务事务回滚，同一事务中的审计行随之回滚；被拒绝、校验失败、需要确认、执行出错的调用只记入 `platform.call_log`（`outcome = error`、`error_code`、`error_message`、`error_reason`；ADR-467：`error_message` 对 `internal` 为内部原因摘要——去掉 URL 口令、Bearer/Basic 凭据与 password/token/secret/api_key 一类键值后截断到 2000 字符，对其他错误为对外 `message`；`error_reason` 为 `details.reason`）。附件下载（`/files/*`，第 13.1.4 节）不经能力管道，由 files 在下载成功后写一条 `capability_id = <app>.file.get`、`channel = http` 的应用审计。异步审计在进程崩溃时可能丢失最近 1 秒的读审计，这一点在安全文档中说明。
 
 ### 10.8.1 审计哈希链（P2，M5）
 
@@ -685,10 +690,10 @@ MCP 2026-07-28 没有定义工具搜索或渐进式披露机制。官方 Progres
   - 幂等重放（10.7，返回保存的标识性字段）：另带响应头 `ZeoKeel-Replayed: true`，body 同样是保存的结果值；前端据此提示 "重复请求" 并重新 `get` 记录。
   - 错误：HTTP 状态码按 10.5.1；`rate_limited` 另带 `Retry-After`（秒，由 `retryAfterMs` 向上取整）。`confirmation_required` / `confirmation_pending`（428）的 body 把确认指引字段放在顶层：`{"code", "message", "confirmUrl", "confirmationId", "expiresAt", …}`（10.6.3 第 2 步），不嵌套在 `details` 中。
   - 请求体不是 `application/json` 或超过大小上限时返回 `invalid_input`；未登录或会话过期返回 `unauthenticated`（401）。
-  - 请求 ID：请求头 `X-Request-Id`（≤ 128 个可见 ASCII 字符）作为调用的请求 ID，缺失或不合法时服务端生成 UUIDv7；`internal` 错误的 `traceId` 取该值。
+  - 请求 ID：请求头 `X-Request-Id`（≤ 128 个可见 ASCII 字符）作为调用的请求 ID，缺失或不合法时服务端生成 UUIDv7（由最外层中间件确定，与访问日志的 `request_id` 相同）；所有错误的 `traceId` 取该值（ADR-467）。
 - **流式模式（SSE）：** 请求头 `Accept` 含 `text/event-stream` 时，适配器把一个写 SSE 的 `contract.StreamSink` 放入上下文（`contract.WithStreamSink`）；能力 handler 用 `contract.StreamSinkFrom(ctx)` 取得（非流式请求为 nil），逐个输出增量事件。目前只有 `<app>.assistant.chat` 输出事件（事件名与数据见第 14.5 节）。
   - 第一个事件写出时才开始流：响应 HTTP 200，`Content-Type: text/event-stream; charset=utf-8`、`Cache-Control: no-store`、`X-Accel-Buffering: no`，并取消该响应的服务器写超时。每个事件写为 `event: <name>\ndata: <紧凑 JSON，单行>\n\n` 并立即 flush；流开始后每 15 秒写一个心跳注释行 `: ping\n\n`（客户端忽略），避免长时间没有事件时被代理断开，结束事件之后不再写。事件名为 `[a-z][a-z0-9_]{0,63}`；`result`、`error` 保留给适配器。
-  - 流以一个结束事件收尾：成功时 `event: result`，data 为结果值（与非流式的 200 body 相同）；失败时 `event: error`，data 为第 10.5.1 节的统一错误结构（`confirmation_required` / `confirmation_pending` 的确认指引同样放在顶层，`internal` 带 `traceId`）。流开始后 HTTP 状态码已发出，错误只能以 `event: error` 表达；`Retry-After`、`ZeoKeel-Replayed` 响应头不出现。
+  - 流以一个结束事件收尾：成功时 `event: result`，data 为结果值（与非流式的 200 body 相同）；失败时 `event: error`，data 为第 10.5.1 节的统一错误结构（`confirmation_required` / `confirmation_pending` 的确认指引同样放在顶层，带 `traceId`）。流开始后 HTTP 状态码已发出，错误只能以 `event: error` 表达；`Retry-After`、`ZeoKeel-Replayed` 响应头不出现。
   - 调用在输出第一个事件之前就结束时（参数错误、未登录、`unavailable`（"助手未配置"）、限流、幂等重放、不输出事件的普通能力），响应与非流式完全相同（JSON body、状态码与响应头）。客户端必须按 `Content-Type` 区分两种响应。
   - 不带该 `Accept` 的请求行为不变（上下文中没有 sink）。客户端断开时 sink 写出失败，handler 继续执行完成（例如助手仍保存本轮）。
 - 前端通过 `@zeokeel/api-client` 调用：静态平台能力的 TypeScript 类型在构建时由 JSON Schema 生成；应用能力的 Schema 运行时从 `/api/capabilities` 获取。
@@ -710,6 +715,7 @@ CI 检查后端只注册以下 HTTP 路由；新增路由必须修改本表并�
 | `/api/public/*`（`/api/public/forms/{app}/{form}`、`…/code`、`…/upload`，`/api/public/status/{token}`） | 公开表单的匿名接口：凭签名的表单令牌与工作量证明访问，按 IP 与按天限额（第 11.11 节，ADR-086） |
 | `/browser/bridge` | 浏览器插件 WSS BrowserBridge（第 20.6.5 节）：凭设备令牌或一次性会话令牌在首帧认证、或凭连接码配对（ADR-191；非 Cookie，不依赖 Origin）；受域级授权、逐次确认与完整审计约束 |
 | `/browser/extension.zip` | 浏览器插件安装包（平台二进制内嵌，公开静态文件，ADR-194） |
+| `/browser/ext/update.xml`、`/browser/ext/*` | 浏览器插件企业统一部署（第 21.10.1 节，ADR-475）：组策略更新清单 `update.xml`、CRX3 签名包 `<品牌>-browser-<版本>.crx` 与管理端用的 `deploy.json`（扩展 ID、版本、地址）；公开静态内容，配置 `browser.extension_key_file` 后才提供签名包 |
 | `/bot/*`（`GET /bot/web/{密钥}` 嵌入聊天页、`…/info`、`POST …/chat`（SSE）、`POST …/feedback`；`GET /bot/static/{文件}`；`GET`、`POST /bot/mp/{机器人}`） | 企业机器人的公网入口（第 23.6.3.2 节，ADR-409～411）：网页嵌入凭访问密钥匿名访问、可被任何网站 iframe 嵌入（`frame-ancestors *`）、按访客与 IP 限流；微信服务号回调凭令牌签名（安全模式另有消息签名与 AES 加密） |
 | `/healthz`、`/readyz`、`/metrics` | 运维 |
 | `/` 及前端静态资源；`/m/*`（移动端 H5，第 12.6 节）；`/p/*`（公开表单页 `/p/{app}/{form}` 与进度页 `/p/s/{token}`，由移动端产物提供、不按 User-Agent 跳转、不缓存，第 12.13 节） | 前端 |
@@ -721,7 +727,7 @@ CI 检查后端只注册以下 HTTP 路由；新增路由必须修改本表并�
 |---|---|
 | `platform.confirmation.view` / `platform.confirmation.decide` | 必须由浏览器会话中的发起人本人完成（ADR-006）；非界面通道（含 `ChannelAssistant`）在第 ① 步视为不存在（10.6.1） |
 | `platform.browser.confirmation.list` / `platform.browser.confirmation.decide` | 浏览器插件的域级授权/逐次确认必须由用户在浏览器界面亲自完成（20.6.5）；非界面通道（MCP/API/Agent/Assistant/Workflow）在第 ① 步视为不存在；只返回/只能决定调用者本人的未决确认 |
-| `platform.agent.task.events` | 任务 SSE 事件流供前端对话/任务进度使用（20.6.4），仅界面暴露（`Expose{UI:true,MCP:false}`）；仅本人或 platform_admin 可读 |
+| `platform.agent.task.events` | 任务 SSE 事件流供前端对话/任务进度使用（20.6.4），仅界面暴露（`Expose{UI:true,MCP:false}`）；仅本人可读（平台管理员也不能读他人的，ADR-476） |
 | `platform.assistant.personal.chat` | 个人助理入口仅界面（14.11、20.6.4）；外部 MCP/API/Agent 不能直接创建个人任务；`role`/`origin` 入参被忽略 |
 | `platform.consent.get` / `platform.consent.decide` | OAuth 授权页加载授权请求详情与同意，必须由浏览器会话中的本人完成；非界面通道（含 `ChannelAssistant`）在第 ① 步视为不存在（同 10.6.1） |
 | `platform.me.session.list`（仅界面，ADR-292：本人未过期的浏览器登录会话 `{items: [{id, current, browser, os, deviceType, ip, ipKind, createdAt, lastSeenAt, authMethods}]}`，当前设备在前） | query | low |
@@ -893,7 +899,9 @@ CI 检查后端只注册以下 HTTP 路由；新增路由必须修改本表并�
 | `platform.assistant.file.attach`（第 21.11.4 节，ADR-301；界面 + Agent 通道，外部通道 forbidden；Agent 工具名 `save_file_to_record`） | mutation / low / Idempotent，`{path, app, object, recordId, field}` → `{app, object, recordId, field, fileId, name, bytes}`；以本人身份经 `<app>.file.upload` 检查与流式写入、`<obj>.get` + `<obj>.update`（multifile 追加、file 替换）；update 需确认 / 审批时 `conflict` |
 | `platform.assistant.file.preview` / `.diff`（第 21.11.6、21.11.7 节，ADR-347、348；**仅界面**，RequireLoggedIn） | preview：query，`{path, versionId?, sheet?, offset?}` → `{path, name, bytes, mime, modifiedAt, kind: html\|table\|slides\|markdown\|text\|pdf\|image\|too_large\|unsupported, html?, text?, language?, lines?, truncated?, table?: {sheets, sheet, rows, offset, totalRows, columns, clipped}, slides?: [{index, title?, texts, images}], url?, limitBytes?, versionId?}`（docx → 消毒后的 HTML，xlsx / csv 每页 200 行，pptx 逐页大纲，pdf / 图片给 10 分钟内联地址）；diff：query，`{path, versionId?}` → `{diff, added, removed, from?: {versionId, createdAt}}` |
 | `platform.assistant.file.versions` / `.restore` / `.export`（第 21.11.8 节，ADR-349、350；**仅界面**，RequireLoggedIn） | versions：query，`{path}` → `{path, exists, items: [{id, bytes, sha256, source: ai_write\|before_edit\|task\|restore\|export, taskId?, createdAt, current}]}`；restore：mutation / low / Idempotent，`{path, versionId}` → 同 list 的 item（恢复前保存当前内容）；export：mutation / low / Idempotent，`{path, format: docx}` → 同 list 的 item（Markdown 转同目录同名 .docx） |
-| `platform.agent.task.list` / `get`（第 20.3 节） | `list` 输入 `{userId?, conversationId?, state?, limit?, cursor?}`（普通用户只能本人，管理员不限），项 `{id, conversationId, goal, state, origin, createdAt, updatedAt, error?, waitKind?}`（`waitKind` 仅等待中任务：`question` 回答问题 / `command` 允许命令 / `browser` 允许网站 / `form` 填表 / `confirm` 确认操作 / `approval` 等他人审批 / `external` 等外部结果，任务中心据此显示 "等你允许命令" 等，ADR-366）；`get` 输入 `{taskId}`，另加 `turns: [{seq, state, startedAt, endedAt}]`、`artifacts`、`egress: [{host, bytesOut, bytesIn}]`、`result`（终态结果；done 时 `{summary}`，否则 null）、`waitingFor`（仅等待中任务：`{type, id, expiresAt, ttl?}`）；`state_change` 事件 → done 时 payload 带 `result`（`{summary}`） |
+| `platform.agent.task.list` / `get`（第 20.3 节） | `list` 输入 `{userId?, conversationId?, state?, limit?, cursor?}`（普通用户只能本人，管理员不限；管理员看他人任务只有元数据：`goal` 为空、`contentHidden: true`，`get` 不返回 `result` / `artifacts` / `waitingFor` / 子任务，ADR-476），项 `{id, conversationId, goal, state, origin, createdAt, updatedAt, error?, waitKind?, contentHidden?}`（`waitKind` 仅等待中任务：`question` 回答问题 / `command` 允许命令 / `browser` 允许网站 / `form` 填表 / `confirm` 确认操作 / `approval` 等他人审批 / `external` 等外部结果，任务中心据此显示 "等你允许命令" 等，ADR-366）；`get` 输入 `{taskId}`，另加 `turns: [{seq, state, startedAt, endedAt}]`、`artifacts`、`egress: [{host, bytesOut, bytesIn}]`、`result`（终态结果；done 时 `{summary}`，否则 null）、`waitingFor`（仅等待中任务：`{type, id, expiresAt, ttl?}`）；`state_change` 事件 → done 时 payload 带 `result`（`{summary}`） |
+| `platform.agent.grant.revoke`（第 20.4.5 节） | 仅界面、仅本人，low / none：输入 `{taskId}`，撤销该任务的 GrantToken，之后该任务的写操作都先弹确认卡；输出 `{taskId, revoked}`（没有令牌或已撤销时 `revoked: false`）；他人任务 `not_found`（ADR-476） |
+| `platform.agent.activity.query`（第 21.17.2 节） | query，low / none：输入 `{userId?, kind?, since?, until?, limit?(≤200), cursor?}`，输出 `{items: [{id, at, userId, taskId, kind, action, summary, outcome}], nextCursor?}`，时间倒序；本人只看自己的，`platform_admin` / `auditor` 可按 `userId` 查任何人；只有元数据（ADR-476） |
 | `platform.agent.task.cancel` / `resume` / `answer`（`resume` 仅 `blocked`，从最新检查点续；有副作用未记录结果的回合返回 `conflict` 不重做；`acknowledgeEffects=true` 用于用户确认“检查点之后已记录的副作用结果”后写入检查点继续；`answer` 用于 `waiting_user` 追问回答） | `cancel`/`resume` 输入 `{taskId, acknowledgeEffects?}`，`answer` 输入 `{taskId, answers}`（非空 JSON 对象，≤8000 字节），输出 `{taskId, state}`；Scopes 为 `platform:write`（自助类）；只能操作本人任务，管理员不限；`answer` 把【用户回答】写入检查点并恢复 running（模型下一回合可见）；`answer`/`resume`/`cancel` 的 `Authorize` 拒绝 Agent/Assistant/Workflow 通道（人工控制；Agent 工具集不含这些能力，审计第十轮 H2） |
 | `platform.browser.confirmation.list` / `platform.browser.confirmation.decide`（第 20.6.5 节；**仅界面**；2026-12-14 新增，生产确认中心） | `list`：输入 `{}`；只返回**调用者本人**、未决且未过期的确认，按 `createdAt` 升序；输出 `{items: [{id, kind: "domain_grant"\|"network_request", sessionId, taskId?, origin, url, method?, resourceType?, tabId?, script, scriptSha256, createdAt, expiresAt}]}`；`id` 为不透明字符串（domain_grant=`bconf_<uuid>`；network_request=`<sessionId>:<approvalId>`）；`script` 为完整脚本、`scriptSha256` 为平台独立计算；无 `Deps.Browser` → `unavailable`。`decide`：输入 `{id, allow}`（均必填）；输出 `{id, status: "allowed"\|"denied"\|"expired"}`；仅所有者可决定，非本人/不存在 `not_found`；已决重复调用幂等返回当前 status、不重复放行；过期返回 `expired` 并清理（内部短暂保留 tombstone）；RiskMedium、ConfirmNone（本身即用户决定）、支持 `idempotency_key`；绝不自动放行 |
 | `platform.agent.task.events`（第 20.6.4 节；**仅界面**；2026-12-14 新增，SSE 增量） | 输入 `{taskId, since?, follow?}`；非流式或 `follow=false` 返回快照 `{taskId, state, lastSeq, events: [{taskId, seq, at, type, payload}]}`；`Accept: text/event-stream` 且 `follow=true`（默认）时输出 `event: task_event`（data 同上各事件），先补齐 `seq > since` 的历史事件，再持续跟随直到任务进入终态（done/failed/cancelled），最后以 `result` 返回 `{taskId, state, lastSeq}`；15s 心跳由 HTTP 适配器发送；仅本人任务可读（`platform_admin` 不限），不存在/非本人 `not_found` |

@@ -259,3 +259,19 @@ spec:
 	expectDiag(t, r, 3, CodeEmbedded, "/spec/evaluate", "cel")
 	expectDiag(t, r, 3, CodeEmbedded, "/spec/do/0/a/call", "grpc")
 }
+
+// 汇总字段 mode: async 暂不支持（第 5.5.6 节，ADR-473）：校验明确报 unsupported，不再静默按 sync 执行。
+func TestStep3RollupAsyncUnsupported(t *testing.T) {
+	def := `{type: integer, title: x, readOnly: true, x-zeokeel-rollup: {relation: r, aggregate: count, mode: async}}`
+	r := validate(t, withField(def), Options{Features: FeaturesAll})
+	expectDiag(t, r, 3, CodeUnsupported, wonPath+"/x-zeokeel-rollup/mode", "mode: async 暂不支持")
+	for _, mode := range []string{"", ", mode: sync"} {
+		def := `{type: integer, title: x, readOnly: true, x-zeokeel-rollup: {relation: r, aggregate: count` + mode + `}}`
+		r := validate(t, withField(def), Options{Features: FeaturesAll})
+		for _, dg := range r.Diagnostics {
+			if strings.HasSuffix(dg.Path, "/mode") {
+				t.Errorf("%s 不应报 mode 错误：%v", def, dg)
+			}
+		}
+	}
+}

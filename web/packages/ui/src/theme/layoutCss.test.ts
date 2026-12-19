@@ -33,6 +33,33 @@ describe('layoutCss（布局与窄屏，ADR-139）', () => {
     expect(css).toMatch(/\.zk-composer \.zk-chip\{max-width:100% !important;\}/)
   })
 
+  it('向导窄屏（< 1024）：步骤条与 "稍后继续 / 放弃" 上下排列，操作在上方右对齐；< 768 时面板内边距收窄（ADR-480）', () => {
+    expect(css).toMatch(/\.zk-wizard-head\{display:flex;align-items:center;[^}]*\}/)
+    expect(css).toMatch(
+      new RegExp(
+        `@media \\(max-width:${tokens.breakpoint.wizard - 1}px\\)\\{\\.zk-wizard-head\\{flex-direction:column;align-items:stretch;[^}]*\\}\\.zk-wizard-tools\\{order:-1;justify-content:flex-end;flex-wrap:wrap;\\}`,
+      ),
+    )
+    expect(css).toMatch(/\.zk-wizard-panel\{padding:\d+px;\}/)
+    expect(css).toMatch(/\.zk-wizard-foot\{[^}]*flex-wrap:wrap;/)
+  })
+
+  it('分区小标题 zk-subtitle：16/600、正文色，下边距 8；inline 时无外边距（ADR-480）', () => {
+    const all = componentCss(tokens)
+    expect(all).toContain(
+      `.zk-subtitle{margin:0 0 ${tokens.space[2]}px;font-size:${tokens.font.size.md}px;line-height:${tokens.font.lineHeight.md}px;font-weight:${tokens.font.weight.semibold};`,
+    )
+    expect(all).toContain('.zk-subtitle[data-inline="true"]{margin:0;}')
+  })
+
+  it('窄屏（< 768）站点列表工具栏里文字被隐藏的按钮收成方形图标按钮，与视图选择留在同一行（ADR-480）', () => {
+    expect(css).toMatch(
+      new RegExp(
+        `@media \\(max-width:${tokens.breakpoint.narrow - 1}px\\)\\{[^@]*\\[data-zk="table-toolbar"\\] \\.ant-btn:has\\(> \\.zk-hide-narrow\\)\\{padding-inline:0;width:${tokens.control.height}px;\\}`,
+      ),
+    )
+  })
+
   it('随组件样式一起注入', () => {
     expect(componentCss(tokens)).toContain(css.trim())
   })

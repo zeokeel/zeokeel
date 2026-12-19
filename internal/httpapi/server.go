@@ -15,10 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/zeokeel/zeokeel/internal/contract"
 	"github.com/zeokeel/zeokeel/internal/httpx"
+	"github.com/zeokeel/zeokeel/internal/obs"
 	"github.com/zeokeel/zeokeel/internal/registry"
 
 	"github.com/zeokeel/zeokeel/internal/brand"
@@ -97,8 +96,7 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request, p *contract.Princi
 // guard 依次执行 Origin 校验（CSRF）与 BFF 会话认证；带 Authorization: Bearer 时改为令牌认证（ADR-080）。
 func (s *Server) guard(h handlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		reqID := requestID(r)
-		w.Header().Set("X-Request-Id", reqID)
+		r, reqID := withRequestID(w, r)
 		if token, ok := bearerToken(r); ok {
 			s.serveBearer(w, r, h, token, reqID)
 			return
@@ -135,12 +133,26 @@ func (s *Server) guard(h handlerFunc) http.Handler {
 	})
 }
 
+// requestID 返回本请求的请求 ID（ADR-467）：优先取最外层 obs.HTTPMiddleware 放入上下文的 ID，
+// 使访问日志、业务日志、调用日志与错误结构的 traceId 是同一个编号；未经该中间件时沿用合法的入站 X-Request-Id，否则生成 UUIDv7。
 func requestID(r *http.Request) string {
-	id := r.Header.Get("X-Request-Id")
-	if id == "" || len(id) > 128 || strings.ContainsFunc(id, func(c rune) bool { return c < 0x21 || c > 0x7e }) {
-		return uuid.Must(uuid.NewV7()).String()
+	if id := obs.RequestIDFrom(r.Context()); id != "" {
+		return id
 	}
-	return id
+	if id := r.Header.Get(obs.RequestIDHeader); obs.ValidRequestID(id) {
+		return id
+	}
+	return obs.NewRequestID()
+}
+
+// withRequestID 确定请求 ID，写入响应头并放入上下文的日志字段（未经 obs.HTTPMiddleware 时补上）。
+func withRequestID(w http.ResponseWriter, r *http.Request) (*http.Request, string) {
+	id := requestID(r)
+	w.Header().Set(obs.RequestIDHeader, id)
+	if obs.RequestIDFrom(r.Context()) != id {
+		r = r.WithContext(obs.WithLogFields(r.Context(), obs.LogFields{RequestID: id}))
+	}
+	return r, id
 }
 
 // clientIP 返回用于调用日志与令牌最近使用记录的客户端 IP（第 15.1.2 节 trusted_proxies 规则）。
@@ -179,7 +191,7 @@ func (s *Server) handleCall(w http.ResponseWriter, r *http.Request, p *contract.
 		var event string
 		var data []byte
 		if err != nil {
-			event, data = sseEventError, s.errorBody(s.withTrace(contract.AsError(err), reqID))
+			event, data = sseEventError, s.errorBody(withTrace(contract.AsError(err), reqID))
 		} else {
 			event, data = sseEventResult, s.marshal(res.Value, reqID)
 		}
@@ -188,7 +200,7 @@ func (s *Server) handleCall(w http.ResponseWriter, r *http.Request, p *contract.
 		}
 	}
 	if err != nil {
-		s.writeError(w, s.withTrace(contract.AsError(err), reqID), reqID)
+		s.writeError(w, withTrace(contract.AsError(err), reqID), reqID)
 		return
 	}
 	if res.Replayed {
@@ -213,9 +225,9 @@ func (s *Server) writeJSON(w http.ResponseWriter, status int, v any, reqID strin
 	_, _ = w.Write(b)
 }
 
-// withTrace 为 internal 错误补上 traceId（请求 ID）。
-func (s *Server) withTrace(ce *contract.Error, reqID string) *contract.Error {
-	if ce.Code == contract.CodeInternal && ce.TraceID == "" {
+// withTrace 为错误补上 traceId（请求 ID）：所有错误响应都带编号，便于按编号查日志（ADR-467）。不修改原错误对象。
+func withTrace(ce *contract.Error, reqID string) *contract.Error {
+	if ce.TraceID == "" && reqID != "" {
 		cp := *ce
 		cp.TraceID = reqID
 		return &cp
@@ -228,7 +240,7 @@ func (s *Server) marshal(v any, reqID string) []byte {
 	b, err := json.Marshal(v)
 	if err != nil {
 		s.opts.Logger.Error("序列化响应失败", "request_id", reqID, "error", err)
-		return s.errorBody(s.withTrace(contract.AsError(err), reqID))
+		return s.errorBody(withTrace(contract.AsError(err), reqID))
 	}
 	return b
 }
@@ -250,11 +262,12 @@ func (s *Server) errorBody(ce *contract.Error) []byte {
 	return b
 }
 
-// writeError 输出统一错误结构。
+// writeError 输出统一错误结构；所有错误都带 traceId（ADR-467）。
 func (s *Server) writeError(w http.ResponseWriter, ce *contract.Error, reqID string) {
 	if ce.Code == contract.CodeRateLimited && ce.RetryAfterMs > 0 {
 		w.Header().Set("Retry-After", strconv.FormatInt((ce.RetryAfterMs+999)/1000, 10))
 	}
+	ce = withTrace(ce, reqID)
 	s.writeJSON(w, ce.Code.HTTPStatus(), json.RawMessage(s.errorBody(ce)), reqID)
 }
 

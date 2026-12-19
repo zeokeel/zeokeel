@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { imAutoLoginHref, type LoginIdp, listLoginOptions, loginHref, loginReturnTo } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, errorText, tokens } from '@zeokeel/ui'
-import { Alert, Button, Divider, Form, Input, type InputRef, Space } from 'antd'
+import { errorText, tokens } from '@zeokeel/ui'
+import { Alert, Button, Divider, Form, Input, type InputRef } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import type { AuthState } from './AuthScene.tsx'
+import { successDelay } from './authScene.ts'
+import { seq } from './GlassCard.tsx'
 import { LoginLayout } from './LoginLayout.tsx'
 import { resetAfterFail } from './loginFail.ts'
 
@@ -43,6 +46,9 @@ export function LoginPage() {
   const [mfa, setMfa] = useState(false)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
+  // 成功离场与失败抖动（auth.css）：shake 在 1 / 2 之间切换，连续失败也能重放
+  const [leaving, setLeaving] = useState(false)
+  const [shake, setShake] = useState(0)
   // 登录 / 验证码失败后清空密码（验证码）并聚焦该输入框（第八轮审计）
   const [form] = Form.useForm()
   const passwordRef = useRef<InputRef>(null)
@@ -72,8 +78,19 @@ export function LoginPage() {
       window.location.assign(href)
     }
   }, [idpItems, returnTo, loginError, t])
-  const done = () => navigate(returnTo, { replace: true })
-  const fail = (e: unknown) => setError(errorText(t, e))
+  const done = () => {
+    setLeaving(true)
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    const go = () => navigate(returnTo, { replace: true })
+    const ms = successDelay(reduced)
+    if (ms === 0) go()
+    else window.setTimeout(go, ms)
+  }
+  const fail = (e: unknown) => {
+    setError(errorText(t, e))
+    setShake((n) => (n === 1 ? 2 : 1))
+  }
+  const state: AuthState = leaving ? 'done' : busy ? 'busy' : 'idle'
 
   const onLogin = async (v: { username: string; password: string }) => {
     setBusy(true)
@@ -105,41 +122,41 @@ export function LoginPage() {
   }
 
   return (
-    <LoginLayout>
-      <h2 style={{ margin: 0, fontSize: 28, lineHeight: 1.3, fontWeight: 600, color: cssVar('color.text') }}>
+    <LoginLayout state={state} shake={shake}>
+      <h1 id="zk-login-title" className="zk-auth-title zk-auth-seq" style={seq(1)}>
         {mfa ? t('login.mfaTitle') : t('loginPage.welcome')}
-      </h2>
-      <p
-        style={{
-          margin: 0,
-          marginTop: tokens.space[2],
-          marginBottom: tokens.space[8],
-          fontSize: tokens.font.size.base,
-          color: cssVar('color.textSecondary'),
-        }}
-      >
+      </h1>
+      <p className="zk-auth-hint zk-auth-seq" style={seq(2)}>
         {mfa ? t('login.mfaCode') : t('loginPage.hint')}
       </p>
+      {/* 成功时读屏软件播报 "登录成功"（离场动画期间） */}
+      <div className="zk-auth-sr" role="status" aria-live="polite">
+        {leaving ? t('loginPage.success') : ''}
+      </div>
       {autoLogin && (
-        <Alert
-          type="info"
-          showIcon
-          title={t('imLogin.redirecting', { name: autoLogin })}
-          style={{ marginBottom: 20 }}
-        />
+        <Alert className="zk-auth-alert" type="info" showIcon title={t('imLogin.redirecting', { name: autoLogin })} />
       )}
       {!error && loginError && (
         <Alert
+          className="zk-auth-alert"
           type="error"
           showIcon
           data-zk="login-error"
           title={t(`imLogin.errors.${loginError}`, { defaultValue: t('imLogin.errors.generic') })}
-          style={{ marginBottom: 20 }}
         />
       )}
-      {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 20 }} />}
+      {/* key 随每次失败变化：同一条错误再次出现时也重新播放出现动画 */}
+      {error && <Alert key={shake} className="zk-auth-alert" type="error" showIcon title={error} />}
       {mfa ? (
-        <Form form={form} layout="vertical" size="large" requiredMark={false} onFinish={onMfa}>
+        <Form
+          form={form}
+          layout="vertical"
+          size="large"
+          requiredMark={false}
+          onFinish={onMfa}
+          className="zk-auth-seq"
+          style={seq(3)}
+        >
           <Form.Item name="code" label={t('login.mfaCode')} rules={[{ required: true }]}>
             <Input
               ref={codeRef}
@@ -149,38 +166,46 @@ export function LoginPage() {
               autoFocus
             />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={busy} style={{ marginTop: 8 }}>
+          <Button type="primary" htmlType="submit" block loading={busy || leaving} className="zk-auth-submit">
             {t('login.mfaSubmit')}
           </Button>
         </Form>
       ) : passwordForm ? (
-        <Form form={form} layout="vertical" size="large" requiredMark={false} onFinish={onLogin}>
+        <Form
+          form={form}
+          layout="vertical"
+          size="large"
+          requiredMark={false}
+          onFinish={onLogin}
+          className="zk-auth-seq"
+          style={seq(3)}
+        >
           <Form.Item name="username" label={t('login.username')} rules={[{ required: true }]}>
             <Input prefix={<UserOutlined />} autoComplete="username" autoFocus />
           </Form.Item>
           <Form.Item name="password" label={t('login.password')} rules={[{ required: true }]}>
             <Input.Password ref={passwordRef} prefix={<LockOutlined />} autoComplete="current-password" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={busy} style={{ marginTop: 8 }}>
+          <Button type="primary" htmlType="submit" block loading={busy || leaving} className="zk-auth-submit">
             {t('login.submit')}
           </Button>
         </Form>
       ) : null}
       {!mfa && sso.length > 0 && (
-        <>
+        <div className="zk-auth-seq" style={seq(4)}>
           {passwordForm && (
-            <Divider plain style={{ marginTop: tokens.space[6] + 4, marginBottom: tokens.space[5] }}>
+            <Divider plain style={{ marginTop: tokens.space[6], marginBottom: tokens.space[5] }}>
               {t('login.sso')}
             </Divider>
           )}
-          <Space orientation="vertical" style={{ width: '100%' }}>
+          <div className="zk-auth-sso">
             {sso.map((p) => (
               <Button key={p.id} block size="large" href={p.href} data-idp={p.id}>
                 {p.name}
               </Button>
             ))}
-          </Space>
-        </>
+          </div>
+        </div>
       )}
     </LoginLayout>
   )

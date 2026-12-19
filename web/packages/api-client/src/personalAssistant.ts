@@ -112,6 +112,56 @@ export interface AgentTaskDetail extends AgentTaskItem {
   egress: AgentTaskEgress[]
   /** blocked 时中断的命令 / 操作（ADR-199）；旧后端缺失。 */
   pendingEffects?: AgentPendingEffect[]
+  /** 主助理派出的子任务（ADR-469）；没有时省略。 */
+  subtasks?: AgentSubtask[]
+  /** 等待信息（仅等待中）：定时等待为 {type: external, id: timer, expiresAt: 唤醒时间}，后台命令为 id = shell:<execId>（ADR-473）。 */
+  waitingFor?: AgentWaitingFor | null
+  /** spawn_task 派出关系（ADR-473）：派出本任务的任务 ID、本任务派出的后台任务。 */
+  spawnedBy?: string
+  spawnedTasks?: AgentSpawnedTask[]
+  /** 操作授权（GrantToken，ADR-476、481）：员工指令任务才有；active=未撤销且未过期。 */
+  grant?: AgentTaskGrant
+  /** 后台命令（shell_exec，ADR-473、481）：按启动顺序最近 20 个。 */
+  shellJobs?: AgentShellJob[]
+}
+
+export interface AgentWaitingFor {
+  type: string
+  id?: string
+  expiresAt?: string
+}
+
+/** spawn_task 派出的后台任务。 */
+export interface AgentSpawnedTask {
+  id: string
+  title: string
+  state: string
+}
+
+export interface AgentTaskGrant {
+  active: boolean
+  expiresAt: string
+  revokedAt?: string
+}
+
+/** 后台命令：running → done / killed / lost。 */
+export interface AgentShellJob {
+  execId: string
+  command: string
+  description?: string
+  wait: boolean
+  status: 'running' | 'done' | 'killed' | 'lost' | (string & {})
+  startedAt: string
+  deadlineAt: string
+  endedAt?: string
+}
+
+/** 子任务：标题、状态与结论（结束后给出）。 */
+export interface AgentSubtask {
+  id: string
+  title: string
+  state: string
+  summary?: string
 }
 
 export interface AgentPendingEffect {
@@ -245,6 +295,15 @@ export async function cancelAgentTask(
   opts: { idempotencyKey?: string; signal?: AbortSignal } = {},
 ): Promise<AgentTaskTransitionOutput> {
   return client.call<AgentTaskTransitionOutput>('platform.agent.task.cancel', { taskId }, opts)
+}
+
+/** 撤销任务的操作授权（platform.agent.grant.revoke，ADR-476）：之后这个任务里的写操作都先确认。 */
+export async function revokeAgentGrant(
+  client: Caller,
+  taskId: string,
+  opts: { idempotencyKey?: string; signal?: AbortSignal } = {},
+): Promise<{ taskId: string; revoked: boolean }> {
+  return client.call<{ taskId: string; revoked: boolean }>('platform.agent.grant.revoke', { taskId }, opts)
 }
 
 // ---------- 会话（platform.assistant.conversation.*，ADR-204）----------

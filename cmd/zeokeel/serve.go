@@ -209,11 +209,7 @@ func runServe(ctx context.Context, d *deps, cfg *config.Config) (retErr error) {
 		if err != nil {
 			return nil, fmt.Errorf("监听 %s: %w", addr, err)
 		}
-		srv := &http.Server{
-			Handler:           handler,
-			ReadHeaderTimeout: 10 * time.Second,
-			ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
-		}
+		srv := newHTTPServer(handler, log)
 		servers = append(servers, srv)
 		run.Go(ctx, name, func(context.Context) error {
 			if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -272,6 +268,34 @@ func shutdownServers(servers []*http.Server, timeout time.Duration) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// HTTP 连接超时（规格第 15.1 节、ADR-474）。不设整体 ReadTimeout / WriteTimeout：它们会截断 SSE 流式响应与大文件下载；
+// 请求体读取按路由限制（bodyReadPolicy），流式写出与下载在每次写出前续期写截止时间。
+const (
+	httpReadHeaderTimeout = 10 * time.Second
+	httpIdleTimeout       = 120 * time.Second
+	bodyReadIdle          = 30 * time.Second // 普通请求：两次读到请求体数据之间的最长等待
+	bodyReadTotal         = 2 * time.Minute  // 普通请求：读完请求体的总时长上限（/api/call 请求体 ≤ 16 MiB）
+	uploadReadIdle        = 60 * time.Second // 上传：只限空闲，不限总时长
+)
+
+// newHTTPServer 创建对外 HTTP 服务（API 与独立的 metrics 端口共用）。
+func newHTTPServer(handler http.Handler, log *slog.Logger) *http.Server {
+	return &http.Server{
+		Handler:           httpx.BodyReadTimeout(handler, bodyReadPolicy),
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		IdleTimeout:       httpIdleTimeout,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
+}
+
+// bodyReadPolicy 返回请求体读超时：附件上传（/files/）与工作区文件（/agent/files/）只限空闲，其余请求另限总时长。
+func bodyReadPolicy(r *http.Request) (idle, total time.Duration) {
+	if strings.HasPrefix(r.URL.Path, "/files/") || strings.HasPrefix(r.URL.Path, "/agent/files/") {
+		return uploadReadIdle, 0
+	}
+	return bodyReadIdle, bodyReadTotal
 }
 
 // trustedOnly 只允许来自 trusted_proxies 的请求（按 TCP 对端地址判断，不信任 X-Forwarded-For）。

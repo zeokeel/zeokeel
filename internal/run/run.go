@@ -2,7 +2,9 @@ package run
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"runtime/debug"
 	"sync"
 )
@@ -59,6 +61,20 @@ func Go(ctx context.Context, name string, fn func(ctx context.Context) error, on
 			onErr(name, err)
 		}
 	}()
+}
+
+// LogError 是 Go 的默认 onErr：错误与 panic（含堆栈）写 slog 默认日志的 error 级别；ctx 取消 / 超时视为正常退出，
+// 不记录。没有更合适的处理方式时使用它，onErr 不得为 nil（archcheck 守卫，ADR-474）。
+func LogError(name string, err error) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return
+	}
+	var p *PanicError
+	if errors.As(err, &p) {
+		slog.Error("后台 goroutine panic", "goroutine", name, "err", err, "stack", string(p.Stack))
+		return
+	}
+	slog.Error("后台 goroutine 失败", "goroutine", name, "err", err)
 }
 
 func safe(name string, ctx context.Context, fn func(ctx context.Context) error) (err error) {

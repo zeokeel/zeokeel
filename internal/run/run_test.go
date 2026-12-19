@@ -1,8 +1,12 @@
 package run
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,5 +51,23 @@ func TestGoDetachedLogsError(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("timeout")
+	}
+}
+
+// LogError 是 run.Go 的默认 onErr（ADR-474）：panic 与普通错误写 error 日志；ctx 取消 / 超时是正常退出，不记录。
+func TestLogErrorSkipsCancellation(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(prev)
+	LogError("a", context.Canceled)
+	LogError("b", fmt.Errorf("x: %w", context.DeadlineExceeded))
+	if buf.Len() != 0 {
+		t.Fatalf("取消不应记录: %s", buf.String())
+	}
+	LogError("c", errors.New("boom"))
+	LogError("d", &PanicError{Name: "d", Value: "oops"})
+	if s := buf.String(); !strings.Contains(s, "goroutine=c") || !strings.Contains(s, "goroutine=d") || !strings.Contains(s, "oops") {
+		t.Fatalf("应记录错误与 panic: %s", s)
 	}
 }

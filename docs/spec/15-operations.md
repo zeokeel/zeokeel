@@ -136,6 +136,8 @@ observability:
 
 assistant:
   enabled: true                                  # 默认启用；模型参数在 platform.setting（第 14.2 节）
+browser:
+  extension_key_file: ""                         # 可选：浏览器插件签名私钥（PEM，RSA ≥ 2048 位，不进仓库）；配置后提供组策略用的 /browser/ext/update.xml 与签名 crx（第 21.10.1 节，ADR-475）
 search:
   embedding:                                     # 语义检索的嵌入接口（OpenAI 兼容，第 13.3 节）；base_url 为空时关闭
     base_url: ""                                 # 例如 https://llm.example.com/v1；经 internal/outbound（第 16.6 节）
@@ -233,6 +235,9 @@ search:
 | 平台审计哈希链（第 10.8.1 节，M5）：校验末尾 10000 条；未启用（迁移 0004 未执行）时提示，有未入链的记录时警告 | 错误 |
 | `--after-restore`：`active`、`disabled` 应用的 `files` 中 `ready` 状态的文件在当前 `files.backend` 存储中都存在（15.5） | 错误（逐个文件列出） |
 | `--after-restore`：`platform.user_runtime` 登记过的每个用户在 `runtime.users_dir` 下有工作区目录或磁盘镜像 `.disks/<user>.img`（检查项 `workspaces`，ADR-298）；`users_dir` 不存在为错误，个别用户缺失为警告并逐个列出（可能已按保留期回收）；运行时不可用时为提示 | 错误 / 警告 |
+| 沙箱基础镜像存在（`sandbox_rootfs`，ADR-474）：启用用户隔离运行时时，`runtime.rootfs_dir` 下 `runtime.base_image`（未配置时自动发现的唯一 sha256 目录）存在且非空；未启用时为提示 | 错误 |
+| 磁盘剩余空间（`disk_space`，ADR-474）：数据目录、本地附件目录、助理工作区目录（`runtime.users_dir`）所在文件系统剩余低于 10% 或 5 GiB；同一路径只查一次，不存在的目录跳过 | 警告（逐个目录列出） |
+| 任务队列健康（`queue_health`，ADR-474）：近 24 小时有最终失败的任务（按 kind 列出前 5 个）、最老的到期排队任务等待超过 10 分钟、知识库整理 / 离职交接的业务行与任务对账不一致（`job_row_reconcile` 每 10 分钟修正） | 警告 |
 | 用户隔离运行时前置（默认启用，等价于 `zeokeel runtime doctor`，第 16.7 节）：user namespace 可用、cgroup v2 已挂载且委派可写、`/etc/subuid` 与 `/etc/subgid` 含配置区间、sandbox.img 已只读 loop 挂载、`/var/lib/zeokeel/users` 可写 | 错误（列出缺项；失败时启动自检会自动降级沙箱） |
 
 ## 15.3 安装
@@ -371,7 +376,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 - `log/slog`，JSON 格式，输出到标准输出。
 - 每条日志的公共字段：`time`、`level`、`msg`、`instance`、`trace_id`、`request_id`、`user_id`、`client_id`、`app`、`capability`。
 - 禁止记录：密码、token、Cookie、KEK/DEK、请求和响应的完整 body、敏感字段值。
-- 访问日志：每个 HTTP 请求一条（方法、路由模板而非原始路径、状态码、耗时、大小）。
+- 访问日志：每个 HTTP 请求一条（方法、路由模板而非原始路径、状态码、耗时、大小）；`request_id` 与响应头 `X-Request-Id`、错误的 `traceId`、`platform.call_log.trace_id` 是同一个编号（ADR-467）。
 - 取消不是故障（ADR-365）：上下文已被取消、或错误属性包裹了 `context.Canceled`（页面跳转、员工点停止）的 ERROR / WARN 日志由日志处理器统一降为 DEBUG；超时（`context.DeadlineExceeded`）照常记录。
 
 ## 15.7 指标（Prometheus）
@@ -431,7 +436,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 | 预算拒绝激增 | 5 分钟内 `zeokeel_budget_rejections_total` 增加 > 20（`ZeoKeelBudgetRejectionSpike`） |
 | 沙箱运行时失败 | `zeokeel_sandbox_runtimes_active{state="failed"}` > 0 持续 5 分钟（`ZeoKeelSandboxRuntimeFailed`） |
 
-规则文件为 `deploy/prometheus/zeokeel-alerts.yaml`（在仓库中维护，不随 Release 附件发布；按需加载到监控系统），每条告警的 `description` 用业务语言写明去哪个页面处置。系统状态页（`/admin/system`，`platform.system.status` 的 `health` 段）同时给出"助理 / 用量与计费 / 运行环境"三张健康卡，口径与上述告警一致：助理卡在近 24 小时阻塞任务 > 20 时为"需要关注"；计费卡在开启拦截且缺组织预算或当前模型价目时为"需要关注"；运行环境卡在近 15 分钟有失败的会话运行时为"需要关注"，未启用时显示"未启用"及原因（ADR-248）。运行环境卡另显示「磁盘配额：硬限制 / 软限制」（`health.runtime.diskMode` / `diskReason`），软限制时附业务化说明与 `zeokeel runtime doctor` 处置提示，但不改变卡片状态（ADR-270）。
+规则文件为 `deploy/prometheus/zeokeel-alerts.yaml`（在仓库中维护，不随 Release 附件发布；按需加载到监控系统），每条告警的 `description` 用业务语言写明去哪个页面处置。系统状态页（`/admin/system`，`platform.system.status` 的 `health` 段）同时给出"助理 / 用量与计费 / 运行环境"三张健康卡，口径与上述告警一致：助理卡在近 24 小时阻塞任务 > 20 时为"需要关注"；计费卡在开启拦截且缺组织预算或当前模型价目时为"需要关注"；运行环境卡在近 15 分钟有失败的会话运行时为"需要关注"，未启用时显示"未启用"及原因（ADR-248）。运行环境卡另显示「磁盘配额：硬限制 / 软限制」（`health.runtime.diskMode` / `diskReason`），软限制时附业务化说明与 `zeokeel runtime doctor` 处置提示，但不改变卡片状态（ADR-270）。三张卡下方是「运维检查」卡（已实现，ADR-481）：数据为 `health.ops`，`checks` 与 `zeokeel doctor` 的 `sandbox_rootfs` / `disk_space` / `queue_health` 是同一实现（由 `cmd/zeokeel` 注入平台，每次请求现算），`failedJobs` 为近 24 小时最终失败的后台任务（新的在前，≤ 20 条，`last_error` 截断 300 字，按纯文本显示）；有 error 为 "有错误"，有 warning 或失败任务为 "需要关注"，有失败任务时给 "查看后台任务"（`/admin/jobs`）。这些状况仍不进 `/readyz`。
 
 ## 15.9 健康检查
 
@@ -439,6 +444,10 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 |---|---|
 | `/healthz` | 进程存活 |
 | `/readyz` | 数据库可连接、快照已加载、未处于关闭中；失败时负载均衡摘除该实例 |
+
+- `/readyz` 只放 "本实例此刻不能接请求" 的检查。磁盘剩余空间、队列积压与失败、业务行对账不一致属于需要运维处理但不应摘除实例的状况（全部实例共用同一存储与队列，摘除只会扩大故障），只在 `zeokeel doctor`（15.2.1）中以警告给出（ADR-474）。
+
+**HTTP 服务超时（ADR-474）：** 主端口与独立指标端口的 `http.Server` 设 `ReadHeaderTimeout` 10 秒、`IdleTimeout` 120 秒；不设整体 `ReadTimeout` / `WriteTimeout`（会截断 SSE 与大文件下载）。请求体读超时按路由（`httpx.BodyReadTimeout`，只对有请求体的请求生效，每次读取续期）：普通请求两次读取间隔 30 秒、总时长 2 分钟；上传（`/files/`、`/agent/files/`）两次读取间隔 60 秒、总时长不限。流式写出：SSE（`/api/call` 流式响应、Agent 事件流、机器人网页嵌入）每次写事件或心跳前把写截止时间设为 30 秒后，超时或写失败即关闭流、停止心跳，生产方的 Emit 返回错误，之后的 Emit 立即返回 "流式响应已结束"；附件本地直出每写一块续期，空闲写超时 60 秒；工作区文件下载、预览与打包下载（`/agent/files/<令牌>`）同样每次写出前续期，空闲写超时 60 秒（`httpx.WriteIdle`，ADR-481）。
 
 ## 15.10 分区表维护
 

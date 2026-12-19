@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MigrationStarted, TrashItem } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, PageHeader, queryEmpty, StatusTag } from '@zeokeel/ui'
-import { Button, Card, Popconfirm, Segmented, Space, Table } from 'antd'
+import { ConfirmButton, EmptyState, PageHeader, queryEmpty, StatusTag, Toolbar } from '@zeokeel/ui'
+import { Card, Segmented, Space, Table } from 'antd'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { idem, useAction } from '../../shared/useAction.ts'
@@ -59,22 +59,24 @@ export function TrashPage() {
         }
       >
         {status === 'trashed' && (
-          <Space style={{ marginBottom: 12 }}>
-            <Popconfirm
-              title={t('trash.purgeConfirm')}
+          <Toolbar>
+            <ConfirmButton
+              danger
+              disabled={busy || selected.length === 0}
+              confirm={{ title: t('trash.purgeConfirm') }}
               onConfirm={() => purge(selected)}
-              disabled={selected.length === 0}
             >
-              <Button danger disabled={busy || selected.length === 0}>
-                {t('trash.purgeSelected')}
-              </Button>
-            </Popconfirm>
-            <Popconfirm title={t('trash.purgeConfirm')} onConfirm={() => purge()}>
-              <Button danger disabled={busy}>
-                {t('trash.purgeExpired')}
-              </Button>
-            </Popconfirm>
-          </Space>
+              {t('trash.purgeSelected')}
+            </ConfirmButton>
+            <ConfirmButton
+              danger
+              disabled={busy}
+              confirm={{ title: t('trash.purgeConfirm') }}
+              onConfirm={() => purge()}
+            >
+              {t('trash.purgeExpired')}
+            </ConfirmButton>
+          </Toolbar>
         )}
         <Table<TrashItem>
           rowKey="id"
@@ -122,8 +124,10 @@ export function TrashPage() {
                     title: t('ops.actions'),
                     key: 'ops',
                     render: (_: unknown, i: TrashItem) => (
-                      <Popconfirm
-                        title={t('trash.restoreConfirm')}
+                      <ConfirmButton
+                        size="small"
+                        disabled={busy}
+                        confirm={{ title: t('trash.restoreConfirm') }}
                         onConfirm={() =>
                           void run(async () => {
                             await started(
@@ -132,10 +136,8 @@ export function TrashPage() {
                           })
                         }
                       >
-                        <Button size="small" disabled={busy}>
-                          {t('trash.restore')}
-                        </Button>
-                      </Popconfirm>
+                        {t('trash.restore')}
+                      </ConfirmButton>
                     ),
                   },
                 ]

@@ -3,7 +3,7 @@
 
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { DslEditor, type KindSchema } from '@zeokeel/dsl-editor'
-import { EmptyState, errorText, StatusTag } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, useColorScheme } from '@zeokeel/ui'
 import {
   Alert,
   App,
@@ -224,6 +224,7 @@ export function ModelingWorkbench({
   onSelectionChange,
 }: ModelingWorkbenchProps) {
   const t = useT()
+  const scheme = useColorScheme()
   const { message } = App.useApp()
   const resources = listResources(source)
   const visible = kinds ? resources.filter((r) => kinds.includes(r.kind)) : resources
@@ -479,6 +480,7 @@ export function ModelingWorkbench({
             kindSchemas={kindSchemas}
             errors={diagnosticsOf(diagnostics, current.kind, current.name)}
             height="65vh"
+            theme={scheme}
             {...(reveal ? { revealLine: reveal } : {})}
           />
         )}

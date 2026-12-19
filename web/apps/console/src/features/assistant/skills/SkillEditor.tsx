@@ -239,7 +239,7 @@ export function SkillEditorForm({
                 <span
                   style={{
                     minWidth: 24,
-                    paddingTop: 5,
+                    paddingTop: tokens.space[1],
                     color: cssVar('color.textSecondary'),
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -266,7 +266,7 @@ export function SkillEditorForm({
                   />
                 </div>
                 <Select
-                  style={{ width: 150 }}
+                  style={{ width: tokens.control.width.sm }}
                   value={st.gate}
                   aria-label={t('mySkills.editor.steps')}
                   onChange={(g: SkillGate) =>
@@ -327,7 +327,7 @@ export function SkillEditorForm({
               // biome-ignore lint/suspicious/noArrayIndexKey: 列表项无稳定 ID，按位置编辑
               <div key={i} style={rowBox()} data-zk="skill-output">
                 <Select
-                  style={{ width: 120 }}
+                  style={{ width: tokens.control.width.sm }}
                   value={o.kind}
                   onChange={(k: SkillOutputKind) =>
                     set({ outputs: value.outputs.map((x, j) => (j === i ? { ...x, kind: k } : x)) })
@@ -454,7 +454,10 @@ export function SkillEditorForm({
                     }
                   />
                   {n.verified && (
-                    <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs, paddingTop: 5 }}>
+                    <Typography.Text
+                      type="secondary"
+                      style={{ fontSize: tokens.font.size.xs, paddingTop: tokens.space[1] }}
+                    >
                       {t('mySkills.editor.verified', { month: n.verified })}
                     </Typography.Text>
                   )}

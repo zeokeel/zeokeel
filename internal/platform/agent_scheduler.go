@@ -29,6 +29,11 @@ const (
 	AgentStalledAfter = 2 * time.Minute
 	// MaxActiveTasksPerUser 是每用户并行活跃任务上限（第 20.3.6 节：每用户 3 并行）。
 	MaxActiveTasksPerUser = 3
+	// AgentTurnPriority 是用户发起的对话任务（agent.turn）的优先级；priority ≥ 它的主任务另有 1 个
+	// 独立领取名额，后台任务占满 MaxActiveTasksPerUser 时也不挡住人（第 20.3.6 节硬规则 1，ADR-473）。
+	AgentTurnPriority = 100
+	// MaxActiveTurnsPerUser 是对话任务独立名额数（第 20.3.6 节：agent.turn 每用户 1 并发）。
+	MaxActiveTurnsPerUser = 1
 )
 
 // ClaimTasksInput 是 ClaimTasks 的参数：Limit 默认 10（最大 100）；Lease 默认 DefaultAgentLease；
@@ -71,12 +76,13 @@ WHERE (t.state = 'queued' OR (t.state = 'running' AND t.lease_until IS NULL))
   AND NOT EXISTS (SELECT 1 FROM platform.agent_task a
                   WHERE a.session_id = t.session_id AND a.id <> t.id
                     AND a.state = 'running' AND a.lease_until IS NOT NULL)
-  AND (SELECT count(*) FROM platform.agent_task r
-       WHERE r.user_id = t.user_id AND r.id <> t.id
-         AND r.state IN ('running','waiting_user','waiting_approval','waiting_external')) < $2
+  AND (t.parent_task_id IS NOT NULL OR t.priority >= $4 OR (SELECT count(*) FROM platform.agent_task r
+       WHERE r.user_id = t.user_id AND r.id <> t.id AND r.parent_task_id IS NULL
+         AND r.state IN ('running','waiting_user','waiting_approval','waiting_external')
+         AND NOT (r.state = 'waiting_external' AND r.waiting_for->>'id' = 'timer')) < $2)
 ORDER BY t.priority DESC, t.created_at ASC, t.id ASC
 LIMIT $3
-FOR UPDATE OF t SKIP LOCKED`, now, in.MaxPerUser, in.Limit)
+FOR UPDATE OF t SKIP LOCKED`, now, in.MaxPerUser, in.Limit, AgentTurnPriority)
 		if err != nil {
 			return fmt.Errorf("选择可领取任务: %w", err)
 		}
@@ -122,13 +128,16 @@ FOR UPDATE OF t SKIP LOCKED`, now, in.MaxPerUser, in.Limit)
 		}
 		for _, task := range tasks {
 			// 每用户上限：其他活跃任务（running / waiting_*）数必须小于 MaxPerUser（resume 任务自身不计入 others）。
-			var others int
-			if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task
-WHERE user_id = $1 AND id <> $2 AND state IN ('running','waiting_user','waiting_approval','waiting_external')`, task.UserID, task.ID).Scan(&others); err != nil {
-				return fmt.Errorf("统计用户活跃任务: %w", err)
-			}
-			if others >= in.MaxPerUser {
-				continue
+			// 子任务（ADR-469）不占员工的并行名额，也不计入其他任务的名额；由主任务一次最多派 5 个约束。
+			// 用户对话任务另有独立名额（ADR-473），后台任务占满时也能在本周期领取。
+			if !isAgentSubtask(task) {
+				free, err := userSlotFreeTx(ctx, tx, task.UserID, task.ID, isAgentTurn(task), in.MaxPerUser)
+				if err != nil {
+					return err
+				}
+				if !free {
+					continue
+				}
 			}
 			// 同会话只串行执行中任务：本批内先领取的同会话候选也会被看到（同一事务）；SELECT 时已过滤，这里复核。
 			var busy bool
@@ -374,6 +383,9 @@ func (s *Service) ExpireWaitingTasks(ctx context.Context, limit int) ([]uuid.UUI
 		if res.expired {
 			out = append(out, id)
 		}
+		if res.killShellJob != uuid.Nil {
+			s.killAgentShellJob(ctx, res.killShellJob, "等待命令超时")
+		}
 	}
 	return out, errors.Join(errs...)
 }
@@ -384,8 +396,9 @@ type expiredApprovalWait struct {
 }
 
 type expireWaitingResult struct {
-	expired  bool
-	approval *expiredApprovalWait // 非 nil：到期的是审批流等待，交给调用方回灌 + 撤回（未迁移）
+	expired      bool
+	killShellJob uuid.UUID            // 非零：等待的后台命令已超时，提交后终止
+	approval     *expiredApprovalWait // 非 nil：到期的是审批流等待，交给调用方回灌 + 撤回（未迁移）
 }
 
 // expireWaitingTask 在行锁下复核并处理单个到期等待；resumeApproval=true 时审批流等待不迁移、返回给调用方回灌。
@@ -418,6 +431,12 @@ func (s *Service) expireWaitingTask(ctx context.Context, id uuid.UUID, resumeApp
 		if task.WaitingFor.ExpiresAt.After(now) && !confirmDone {
 			return nil
 		}
+		// 定时唤醒（wait_until，ADR-473）到点不是超时：追加【定时唤醒】并回到 running 等待领取。
+		if isTimerWait(task) {
+			return s.wakeTimerTaskTx(ctx, tx, task)
+		}
+		// 等后台命令超过 TTL：任务照常转 blocked(timeout)，提交后终止命令（E3，ADR-473）。
+		shellJob, waitsShell := agentShellWaitJob(task)
 		if resumeApproval && task.State == TaskWaitingApproval && task.WaitingFor.Type == WaitingApproval && !isConfirmation {
 			if inst, perr := uuid.Parse(task.WaitingFor.ID); perr == nil {
 				app, aerr := s.waitingApprovalAppTx(ctx, tx, task.ID)
@@ -450,6 +469,9 @@ WHERE id::text = $1 AND status = 'pending'`, task.WaitingFor.ID); uerr != nil {
 			return err
 		}
 		res.expired = true
+		if waitsShell {
+			res.killShellJob = shellJob
+		}
 		return nil
 	})
 	return res, err
@@ -486,3 +508,20 @@ func (s *Service) RecoverOrphanTasks(ctx context.Context, limit int) ([]*OrphanR
 	}
 	return out, errors.Join(errs...)
 }
+
+// userSlotFreeTx 判定用户是否还有执行名额（第 20.3.6 节，ADR-473）：其他活跃主任务少于 maxPerUser 即可；
+// 用户对话任务（isTurn）在名额被占满时另有 MaxActiveTurnsPerUser 个独立名额（其他活跃对话任务少于它即可），
+// 后台任务（定时任务等，priority < AgentTurnPriority）不能占用这个名额。调用方须已持有每用户 advisory 锁。
+func userSlotFreeTx(ctx context.Context, tx pgx.Tx, userID, exclude uuid.UUID, isTurn bool, maxPerUser int) (bool, error) {
+	var all, turns int
+	if err := tx.QueryRow(ctx, schedQ("user_active_counts"), userID, exclude, AgentTurnPriority).Scan(&all, &turns); err != nil {
+		return false, fmt.Errorf("统计用户活跃任务: %w", err)
+	}
+	if all < maxPerUser {
+		return true, nil
+	}
+	return isTurn && turns < MaxActiveTurnsPerUser, nil
+}
+
+// isAgentTurn 报告任务是否为用户发起的对话任务（占用对话独立名额）。
+func isAgentTurn(t *Task) bool { return t.ParentTaskID == nil && t.Priority >= AgentTurnPriority }

@@ -113,7 +113,8 @@ func (s *Service) releaseRuntimeNetwork(ctx context.Context, runtimeID uuid.UUID
 // runtimeProcNetworks 是长驻进程（命令型 MCP，ADR-414）各自持有的网络接入键（不是运行时 ID，user_runtime 里查不到）；
 // ReapRuntimeNetworks 跳过它们，由进程结束时自己释放。进程级（与 runtimeExecCancels 同理）。
 var (
-	runtimeProcNetMu    sync.Mutex
+	runtimeProcNetMu sync.Mutex
+	// bounded: 按进行中的长驻进程一项，进程结束时撤销登记。
 	runtimeProcNetworks = map[uuid.UUID]bool{}
 )
 

@@ -9,7 +9,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe } from '@zeokeel/renderer'
-import { errorText, StatusTag, useDateTimeFormat } from '@zeokeel/ui'
+import { errorText, StatusTag, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, DatePicker, Dialog, Form, Input, List, Popup, SearchBar, Switch, TextArea, Toast } from 'antd-mobile'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -365,9 +365,11 @@ export function MobilePasswordPage() {
         {field('confirm', t('mobileMe.passwordConfirm'), 'new-password')}
       </Form>
       <div className="m-pad">
-        <div style={{ color: 'var(--adm-color-weak)', marginBottom: 8 }}>{t('mobileMe.passwordHint')}</div>
+        <div style={{ color: 'var(--adm-color-weak)', marginBottom: tokens.space[2] }}>
+          {t('mobileMe.passwordHint')}
+        </div>
         {error && (
-          <div role="alert" style={{ color: 'var(--adm-color-danger)', marginBottom: 8 }}>
+          <div role="alert" style={{ color: 'var(--adm-color-danger)', marginBottom: tokens.space[2] }}>
             {error}
           </div>
         )}

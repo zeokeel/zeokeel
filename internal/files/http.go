@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -20,6 +19,9 @@ import (
 	"github.com/zeokeel/zeokeel/internal/httpx"
 	"github.com/zeokeel/zeokeel/internal/store"
 )
+
+// downloadWriteIdle 是附件下载的空闲写超时：客户端超过该时间没有读走数据时断开下载。
+const downloadWriteIdle = 60 * time.Second
 
 // Handler 返回 /files/* 的 HTTP 处理器（第 10.12 节非能力端点，凭签名令牌访问）：
 //
@@ -197,7 +199,8 @@ func (s *Service) handleDownload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.FormatInt(f.Size, 10))
 	w.WriteHeader(http.StatusOK)
 	if r.Method != http.MethodHead {
-		io.Copy(w, rc)
+		// 每块写出前续期写截止时间：客户端停止读取时按时断开，不长期占用连接与对象存储读句柄（ADR-474）。
+		_, _ = httpx.CopyWithWriteIdle(w, rc, downloadWriteIdle)
 	}
 }
 

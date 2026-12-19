@@ -18,6 +18,8 @@ export function componentCss(t: Tokens): string {
 .zk-section-head{display:flex;align-items:center;justify-content:space-between;gap:${t.space[3]}px;padding:${t.space[4]}px ${t.layout.cardPadding}px;border-bottom:1px solid ${v('color.split')};}
 .zk-section-title{margin:0;font-size:${t.font.size.md}px;line-height:${t.font.lineHeight.md}px;font-weight:${t.font.weight.semibold};color:${v('color.text')};}
 .zk-section-body{padding:${t.space[4]}px ${t.layout.cardPadding}px;}
+.zk-subtitle{margin:0 0 ${t.space[2]}px;font-size:${t.font.size.md}px;line-height:${t.font.lineHeight.md}px;font-weight:${t.font.weight.semibold};color:${v('color.text')};}
+.zk-subtitle[data-inline="true"]{margin:0;}
 .zk-row-link{display:flex;align-items:center;gap:${t.space[3]}px;padding:${t.space[3]}px ${t.layout.cardPadding}px;color:${v('color.text')};text-decoration:none;border-top:1px solid ${v('color.split')};transition:background ${ease};}
 .zk-row-link:first-child{border-top:none;}
 .zk-row-link:hover{background:${v('color.bgSider')};}
@@ -44,6 +46,7 @@ export function componentCss(t: Tokens): string {
 [data-zk-assistant="docked"] .zk-page{margin-inline-end:${t.layout.assistantPanelWidth}px;}
 .zk-skip-link{position:fixed;left:${t.space[3]}px;top:${t.space[3]}px;z-index:1100;display:inline-flex;align-items:center;min-height:${t.control.height}px;padding:0 ${t.space[4]}px;border-radius:${t.radius.control}px;background:${v('color.bgContainer')};color:${v('color.primary')};font-weight:${t.font.weight.medium};box-shadow:${t.shadow.md};text-decoration:none;transform:translateY(-200%);}
 .zk-skip-link:focus,.zk-skip-link:focus-visible{transform:none;outline:2px solid ${v('color.focusRing')};outline-offset:2px;}
+[data-zk-focus-anchor]:focus{outline:none;}
 .zk-container{max-width:${t.layout.contentMaxWidth}px;margin:0 auto;}
 .zk-container-wide{max-width:${t.layout.workbenchMaxWidth}px;margin:0 auto;}
 .zk-grid{display:grid;gap:${t.layout.cardGap}px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));}
@@ -67,11 +70,6 @@ export function componentCss(t: Tokens): string {
 .zk-sider .ant-menu-inline,.zk-sider .ant-menu-vertical{border-inline-end:0 !important;}
 .zk-sider .ant-menu-item-selected{font-weight:${t.font.weight.medium};}
 @media (max-width:${t.breakpoint.narrow - 1}px){.zk-card{padding:${t.space[4]}px;}.zk-page{padding:${t.layout.pagePaddingNarrow}px;}.zk-user-name{display:none;}.zk-hide-narrow{display:none !important;}}
-.zk-login{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(440px,1fr);min-height:100vh;}
-.zk-login-hero{position:relative;overflow:hidden;display:flex;flex-direction:column;padding:${t.space[10]}px ${t.space[12] + t.space[2]}px 0;color:${t.brandPanel.text};background:linear-gradient(155deg,${t.brandPanel.bgFrom} 0%,${t.brandPanel.bgVia} 52%,${t.brandPanel.bgTo} 100%);}
-.zk-login-panel{display:flex;flex-direction:column;padding:${t.space[10]}px ${t.space[12]}px ${t.space[6]}px;background:${v('color.bgContainer')};}
-.zk-login-panel-brand{display:none;}
-@media (max-width:${t.breakpoint.wizard - 1}px){.zk-login{grid-template-columns:1fr}.zk-login-hero{display:none}.zk-login-panel{padding:${t.space[8]}px ${t.space[6]}px}.zk-login-panel-brand{display:flex}}
 /* 品牌标志链接的键盘焦点环（第八轮审计：Logo 链接在 Chrome 下聚焦看不见） */
 .zk-brand:focus-visible{outline:2px solid ${v('color.focusRing')};outline-offset:2px;border-radius:${t.radius.control}px;}
 /* 图标按钮 / 小文字按钮的点击目标至少 32×32（control.heightSM；第八轮审计：顶栏、复制等 24–28px） */

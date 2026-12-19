@@ -149,6 +149,7 @@ export function DraftPreview({ app, source, content, onAskAi }: DraftPreviewProp
   const [purpose, setPurpose] = useState<'create' | 'edit'>('create')
   const flows = useMemo(() => flowChoices(resources), [resources])
   const [flowKey, setFlowKey] = useState<string>()
+  const [tab, setTab] = useState('relations')
   const flow = flows.find((f) => `${f.kind}/${f.name}` === flowKey) ?? flows[0]
   const objectTitle = (n: string) => manifest.objects[n]?.title ?? n
   const objectSelect = (
@@ -181,7 +182,14 @@ export function DraftPreview({ app, source, content, onAskAi }: DraftPreviewProp
             <Bar extra={<AskAi onAskAi={onAskAi} text={t('builder.preview.askRelations')} />}>
               <Typography.Text type="secondary">{t('builder.preview.relationsHint')}</Typography.Text>
             </Bar>
-            <RelationGraphView resources={resources} onOpen={(_k, n) => setObject(n)} />
+            <RelationGraphView
+              resources={resources}
+              onOpen={(_k, n) => {
+                // "点对象查看字段"：转到表单预览并选中该对象
+                setObject(n)
+                setTab('form')
+              }}
+            />
           </>
         ),
     },
@@ -291,5 +299,5 @@ export function DraftPreview({ app, source, content, onAskAi }: DraftPreviewProp
       ),
     },
   ]
-  return <Tabs data-zk="draft-preview" items={items} destroyOnHidden />
+  return <Tabs data-zk="draft-preview" items={items} activeKey={tab} onChange={setTab} destroyOnHidden />
 }

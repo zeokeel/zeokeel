@@ -62,7 +62,11 @@ const EXAMPLES = ['field', 'approval', 'status', 'report'] as const
 export function AssistantExamples({ onPick }: { onPick: (text: string) => void }) {
   const { t } = useTranslation()
   return (
-    <section aria-labelledby="assistant-examples-title" data-zk="assistant-examples" style={{ marginBottom: 12 }}>
+    <section
+      aria-labelledby="assistant-examples-title"
+      data-zk="assistant-examples"
+      style={{ marginBottom: tokens.space[3] }}
+    >
       <div
         id="assistant-examples-title"
         style={{ fontSize: tokens.font.size.xs, color: cssVar('color.textTertiary'), marginBottom: tokens.space[2] }}

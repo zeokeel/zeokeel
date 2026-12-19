@@ -62,6 +62,7 @@ func (s *CapabilitySet) ToolName(id string) (string, bool) {
 }
 
 // testEnvExcluded 是测试环境不注册的应用能力领域（第 6.20.3 节）：只在正式版中提供。
+// bounded: 只读常量表，初始化后不再写入。
 var testEnvExcluded = map[string]bool{"dsl": true, "migration": true, "trash": true, "bi": true, "sql": true,
 	"secret": true, "assistant": true, "testenv": true}
 

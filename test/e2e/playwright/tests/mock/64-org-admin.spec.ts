@@ -100,10 +100,10 @@ test('分级管理员：授予时必须选择管理范围 @mock', async ({ page,
       .click({ timeout: 3000 })
     await expect(dlg.getByTitle('王经理')).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 15000 })
-  await expect(dlg.getByRole('button', { name: /确\s*定|OK/ })).toBeDisabled()
+  await expect(dlg.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })).toBeDisabled()
   await dlg.getByLabel('管理范围').click()
   await page.locator('.ant-select-dropdown:visible').getByText('A 公司', { exact: true }).click()
-  await dlg.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dlg.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('platform.role.bind').length).toBe(1)
   expect(backend.callsOf('platform.role.bind')[0]?.args).toMatchObject({
     role: 'org_admin',
@@ -114,7 +114,7 @@ test('分级管理员：授予时必须选择管理范围 @mock', async ({ page,
   await expect(card.getByText('管理：A 公司')).toBeVisible()
   await (await rowMenuItem(page, card.locator('.ant-list-item').filter({ hasText: '管理：A 公司' }), '移除')).click()
   await page
-    .getByRole('button', { name: /确\s*定|OK/ })
+    .getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
     .last()
     .click()
   await expect.poll(() => backend.callsOf('platform.role.unbind').at(-1)?.args.scopeDepartmentId).toBe('dep_a')

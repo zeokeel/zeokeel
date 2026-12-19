@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/zeokeel/zeokeel/internal/contract"
@@ -45,6 +46,7 @@ func (s *Service) metrics() PlatformMetrics {
 }
 
 // budgetRejectReasons 是 zeokeel_budget_rejections_total 的 reason 取值（第 15.7 节）；其它值归为 other，防止标签基数失控。
+// bounded: 只读常量表，初始化后不再写入。
 var budgetRejectReasons = map[string]bool{"user_daily": true, "user_month": true, "dept": true, "org": true}
 
 // budgetRejectReason 判断预扣错误是否属于"预算拒绝"并给出原因标签。
@@ -190,13 +192,45 @@ const healthSchema = `"health":{"type":"object","properties":{` +
 	`"billing":{"type":"object","properties":{"status":{"type":"string"},"enforced":{"type":"boolean"},` +
 	`"problems":{"type":"array","items":{"type":"string"}},"notes":{"type":"array","items":{"type":"string"}}},"required":["status","enforced"]},` +
 	`"runtime":{"type":"object","properties":{"status":{"type":"string"},"enabled":{"type":"boolean"},"reason":{"type":"string"},` +
-	`"active":{"type":"integer"},"failed15m":{"type":"integer"},"diskMode":{"type":"string"},"diskReason":{"type":"string"}},"required":["status","enabled"]}}}`
+	`"active":{"type":"integer"},"failed15m":{"type":"integer"},"diskMode":{"type":"string"},"diskReason":{"type":"string"}},"required":["status","enabled"]},` +
+	`"ops":{"type":"object","properties":{` +
+	`"checks":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},` +
+	`"status":{"type":"string","enum":["ok","info","warning","error"]},"message":{"type":"string"},"details":{"type":"array","items":{"type":"string"}}},"required":["id","name","status"]}},` +
+	`"failedJobs":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"queue":{"type":"string"},"kind":{"type":"string"},` +
+	`"finishedAt":` + dateTime + `,"lastError":{"type":"string"}},"required":["id","queue","kind"]}}},"required":["checks","failedJobs"]}}}`
+
+// failedJobOut 是 health.ops 中一条最终失败的任务。
+type failedJobOut struct {
+	ID         uuid.UUID `json:"id"`
+	Queue      string    `json:"queue"`
+	Kind       string    `json:"kind"`
+	FinishedAt time.Time `json:"finishedAt"`
+	LastError  string    `json:"lastError,omitempty"`
+}
+
+// opsHealth 读取运维检查卡的失败任务部分（ADR-481）；doctor 检查在事务外由 systemHealth 补上（它们自己读库）。
+func (s *Service) opsHealth(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]any, error) {
+	jobs := []failedJobOut{}
+	rows, err := tx.Query(ctx, metricsSQL["failed_jobs_recent"], now.Add(-24*time.Hour))
+	if err != nil {
+		return nil, fmt.Errorf("读取失败任务: %w", err)
+	}
+	var j failedJobOut
+	if _, err := pgx.ForEachRow(rows, []any{&j.ID, &j.Queue, &j.Kind, &j.FinishedAt, &j.LastError}, func() error {
+		jobs = append(jobs, j)
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("读取失败任务: %w", err)
+	}
+	return map[string]any{"failedJobs": jobs}, nil
+}
 
 // systemHealth 组装三张健康卡（只读；任一部分读取失败时整段返回错误，由调用方决定是否降级）。
 func (s *Service) systemHealth(ctx context.Context, assistantConfigured bool) (map[string]any, error) {
 	now := s.d.Now()
 	var c AgentHealthCounts
 	var active, failed15m int64
+	var ops map[string]any
 	err := store.InTx(ctx, s.d.DB, store.TxOptions{Role: store.RolePlatformRW, ReadOnly: true}, func(ctx context.Context, tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, metricsSQL["agent_health"], now.Add(-agentBlockedWindow)).
 			Scan(&c.Running, &c.Waiting, &c.Blocked24h, &c.Failed24h, &c.Done24h); err != nil {
@@ -205,11 +239,18 @@ func (s *Service) systemHealth(ctx context.Context, assistantConfigured bool) (m
 		if err := tx.QueryRow(ctx, metricsSQL["runtime_health"], now.Add(-runtimeFailedWindow)).Scan(&active, &failed15m); err != nil {
 			return fmt.Errorf("统计会话运行时: %w", err)
 		}
-		return nil
+		var err error
+		ops, err = s.opsHealth(ctx, tx, now)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	checks := []store.Check{}
+	if s.d.OpsChecks != nil {
+		checks = append(checks, s.d.OpsChecks(ctx)...)
+	}
+	ops["checks"] = checks
 	br, err := s.BillingReadiness(ctx)
 	if err != nil {
 		return nil, err
@@ -233,5 +274,6 @@ func (s *Service) systemHealth(ctx context.Context, assistantConfigured bool) (m
 			"blocked24h": c.Blocked24h, "failed24h": c.Failed24h, "done24h": c.Done24h},
 		"billing": map[string]any{"status": billingHealthStatus(br), "enforced": br.Enforced, "problems": br.Problems, "notes": br.Notes},
 		"runtime": rt,
+		"ops":     ops,
 	}, nil
 }

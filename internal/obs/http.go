@@ -1,16 +1,30 @@
 package obs
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"context"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
-// RequestIDHeader 是请求 ID 头；客户端提供时沿用，否则生成。
+// RequestIDHeader 是请求 ID 头；客户端提供合法值时沿用，否则生成 UUIDv7。
+// 同一请求的访问日志、业务日志、调用日志与错误结构的 traceId 都用这一个 ID（ADR-041、ADR-467）。
 const RequestIDHeader = "X-Request-Id"
+
+// ValidRequestID 报告入站请求 ID 是否可沿用：1–128 个可见 ASCII 字符（不含空格与控制字符）。
+func ValidRequestID(id string) bool {
+	return id != "" && len(id) <= 128 && !strings.ContainsFunc(id, func(c rune) bool { return c < 0x21 || c > 0x7e })
+}
+
+// NewRequestID 生成新的请求 ID（UUIDv7）。
+func NewRequestID() string { return uuid.Must(uuid.NewV7()).String() }
+
+// RequestIDFrom 返回 HTTPMiddleware 放入上下文的请求 ID；没有时为空串。
+func RequestIDFrom(ctx context.Context) string { return LogFieldsFrom(ctx).RequestID }
 
 // HTTPMiddleware 为每个请求记录一条访问日志（方法、路由模板、状态码、耗时、大小；不记录原始路径与查询串）
 // 并更新 HTTP 指标。路由模板取自 http.ServeMux 设置的 Request.Pattern，未匹配时为 "unmatched"。
@@ -19,8 +33,8 @@ func HTTPMiddleware(log *slog.Logger, m *Metrics, next http.Handler) http.Handle
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rid := r.Header.Get(RequestIDHeader)
-		if rid == "" || len(rid) > 128 {
-			rid = newRequestID()
+		if !ValidRequestID(rid) {
+			rid = NewRequestID()
 		}
 		w.Header().Set(RequestIDHeader, rid)
 		r = r.WithContext(WithLogFields(r.Context(), LogFields{RequestID: rid}))
@@ -45,12 +59,6 @@ func HTTPMiddleware(log *slog.Logger, m *Metrics, next http.Handler) http.Handle
 			slog.Int64("bytes", rw.bytes),
 		)
 	})
-}
-
-func newRequestID() string {
-	var b [12]byte
-	_, _ = rand.Read(b[:])
-	return hex.EncodeToString(b[:])
 }
 
 type statusWriter struct {

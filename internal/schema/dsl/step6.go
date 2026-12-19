@@ -8,6 +8,7 @@ import (
 )
 
 // sysColumnCEL 是系统列在 CEL 中的类型（_calc_rev 不对 DSL 可见）。
+// bounded: 只读常量表，初始化后不再写入。
 var sysColumnCEL = map[string]string{"id": "string", "created_at": "timestamp", "created_by": "string",
 	"updated_at": "timestamp", "updated_by": "string", "owner_id": "string", "row_version": "int",
 	"deleted_at": "timestamp", "deleted_by": "string"}

@@ -42,8 +42,10 @@ const (
 
 // 词表（去掉空白和标点后精确匹配）。"允许 / 不允许" 与平台命令审批按钮的用词一致。
 var (
+	// bounded: 只读常量表，初始化后不再写入。
 	wechatApproveWords = map[string]bool{"同意": true, "确认": true, "可以": true, "发送": true, "好": true, "ok": true, "允许": true}
-	wechatRejectWords  = map[string]bool{"不同意": true, "取消": true, "不发": true, "拒绝": true, "不允许": true}
+	// bounded: 只读常量表，初始化后不再写入。
+	wechatRejectWords = map[string]bool{"不同意": true, "取消": true, "不发": true, "拒绝": true, "不允许": true}
 )
 
 // wechatDecision 是一条回复解析出的决定。No > 0 指定编号；All 作用于全部。

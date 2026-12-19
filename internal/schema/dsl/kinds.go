@@ -48,6 +48,7 @@ func (k Kind) Known() bool {
 // Singleton 报告每个应用是否只能有一个该 kind 的资源（Application、Navigation）。
 func (k Kind) Singleton() bool { return k == KindApplication || k == KindNavigation }
 
+// bounded: 只读常量表，初始化后不再写入。
 var kindPrefix = map[Kind]string{
 	KindApplication:   naming.PrefixApp,
 	KindObject:        naming.PrefixObject,

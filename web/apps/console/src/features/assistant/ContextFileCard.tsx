@@ -64,7 +64,10 @@ export function ContextFileCard({
         minWidth: 0,
       }}
     >
-      <FileTypeIcon name={file.name} style={{ fontSize: tokens.font.size.lg, marginTop: 2, flexShrink: 0 }} />
+      <FileTypeIcon
+        name={file.name}
+        style={{ fontSize: tokens.font.size.lg, marginTop: tokens.space[1], flexShrink: 0 }}
+      />
       <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
         <button
           type="button"

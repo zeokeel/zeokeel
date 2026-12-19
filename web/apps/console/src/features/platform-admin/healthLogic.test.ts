@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { healthCards } from './healthLogic.ts'
+import { healthCards, opsView } from './healthLogic.ts'
 
 describe('healthCards（系统状态页三张健康卡，ADR-248）', () => {
   it('三张卡顺序固定，状态映射为色调，每张都有去处理的链接', () => {
@@ -69,5 +69,32 @@ describe('healthCards（系统状态页三张健康卡，ADR-248）', () => {
 
   it('没有 health 段（旧后端或读取失败）时不显示卡片', () => {
     expect(healthCards(undefined)).toEqual([])
+  })
+})
+
+describe('opsView（运维检查卡：doctor 检查与最终失败任务，ADR-481）', () => {
+  it('检查状态映射色调，整体取最差；失败任务按原顺序', () => {
+    const v = opsView({
+      checks: [
+        { id: 'sandbox_rootfs', name: '沙箱基础镜像存在', status: 'ok', message: '基础镜像 abc' },
+        { id: 'disk_space', name: '数据目录磁盘剩余空间', status: 'warning', details: ['数据目录 /var：剩余 1.0 GiB'] },
+        { id: 'queue_health', name: '任务队列健康', status: 'info' },
+      ],
+      failedJobs: [{ id: 'j1', queue: 'import', kind: 'data.import', finishedAt: 't', lastError: '超时' }],
+    })
+    expect(v?.tone).toBe('warning')
+    expect(v?.checks.map((c) => c.tone)).toEqual(['success', 'warning', 'neutral'])
+    expect(v?.failedJobs).toHaveLength(1)
+  })
+
+  it('有错误时整体为 error；没有检查也没有失败任务时为 success', () => {
+    expect(opsView({ checks: [{ id: 'x', name: 'x', status: 'error' }], failedJobs: [] })?.tone).toBe('error')
+    expect(opsView({ checks: [], failedJobs: [] })?.tone).toBe('success')
+    // 只有失败任务时提示关注
+    expect(opsView({ checks: [], failedJobs: [{ id: 'j', queue: 'q', kind: 'k' }] })?.tone).toBe('warning')
+  })
+
+  it('旧后端没有 ops 段时不显示', () => {
+    expect(opsView(undefined)).toBeUndefined()
   })
 })

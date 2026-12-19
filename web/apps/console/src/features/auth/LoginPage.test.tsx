@@ -1,0 +1,46 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createApiClient } from '@zeokeel/api-client'
+import { RendererProvider } from '@zeokeel/renderer'
+import { describe, expect, it } from 'vitest'
+import { renderHtml } from '../../shared/testing.tsx'
+import { LoginPage } from './LoginPage.tsx'
+
+const never = createApiClient({ transport: () => new Promise<Response>(() => {}) })
+
+async function render(): Promise<string> {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return renderHtml(
+    <QueryClientProvider client={qc}>
+      <RendererProvider client={never}>
+        <LoginPage />
+      </RendererProvider>
+    </QueryClientProvider>,
+    'zh-CN',
+    '/login',
+  )
+}
+
+describe('登录页表单（可访问性）', () => {
+  it('卡片以标题命名；用户名、密码有关联的 label，自动填充提示齐全', async () => {
+    const html = await render()
+    expect(html).toMatch(/<section[^>]*class="[^"]*zk-auth-card"[^>]*aria-labelledby="zk-login-title"/)
+    expect(html).toMatch(/<h1[^>]*id="zk-login-title"[^>]*>欢迎回来<\/h1>/)
+    expect(html).toMatch(/<label[^>]*for="username"[^>]*>用户名<\/label>/)
+    expect(html).toMatch(/<label[^>]*for="password"[^>]*>密码<\/label>/)
+    expect(html).toMatch(/<input(?=[^>]*id="username")(?=[^>]*autocomplete="username")/i)
+    expect(html).toMatch(/<input(?=[^>]*id="password")(?=[^>]*autocomplete="current-password")/i)
+  })
+
+  it('登录按钮是表单的提交按钮（回车即可提交），并带悬停扫光层', async () => {
+    const html = await render()
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*class="[^"]*zk-auth-submit/)
+  })
+
+  it('标题、说明与表单依次进场（序号递增）', async () => {
+    const html = await render()
+    const card = html.slice(html.indexOf('zk-auth-card"'))
+    const seq = [...card.matchAll(/--zk-auth-i:(\d+)/g)].map((m) => Number(m[1]))
+    expect(seq.length).toBeGreaterThanOrEqual(3)
+    expect([...seq].sort((a, b) => a - b)).toEqual(seq)
+  })
+})

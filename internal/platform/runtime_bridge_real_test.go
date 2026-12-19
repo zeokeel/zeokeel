@@ -71,6 +71,7 @@ func (b *realSandboxBridge) ReleaseTask(ctx context.Context, taskID uuid.UUID) e
 //
 // 需要 root+userns/overlay/pivot_root 与 go 工具链；不满足自动 Skip。使用最小 rootfs + 静态 helper/client（不依赖 Debian）。
 func TestRuntimeRealSandboxBridgeAndProxyEnv(t *testing.T) {
+	lockHostNetwork(t) // 宿主测试网段跨进程串行（ADR-463 拆分后）
 	if testing.Short() {
 		t.Skip("short 模式跳过真实沙箱桥集成测试")
 	}

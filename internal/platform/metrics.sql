@@ -31,3 +31,11 @@ SELECT count(*) FILTER (WHERE state IN ('creating','running','resetting')),
        count(*) FILTER (WHERE state = 'failed' AND updated_at >= $1)
   FROM platform.user_runtime
  WHERE state IN ('creating','running','resetting') OR (state = 'failed' AND updated_at >= $1);
+
+-- name: failed_jobs_recent
+-- 系统状态"运维检查"卡：近 24 小时最终失败的任务（新的在前，最多 20 条；last_error 截断到 300 字）。
+SELECT id, queue, kind, finished_at, left(coalesce(last_error, ''), 300)
+  FROM platform.job
+ WHERE status = 'failed' AND finished_at > $1
+ ORDER BY finished_at DESC, id DESC
+ LIMIT 20;

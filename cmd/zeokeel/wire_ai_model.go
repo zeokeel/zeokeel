@@ -17,7 +17,8 @@ func applyAIModel(s assistant.Settings, m *platform.AIModelConfig, decrypt func(
 		return s, nil
 	}
 	s.Provider, s.BaseURL, s.Model, s.MaxOutputTokens, s.APIKey = m.Provider, m.BaseURL, m.Model, m.MaxOutputTokens, ""
-	s.Vision = m.SupportsVision() // "支持读图"（ADR-430）
+	s.Vision = m.SupportsVision()     // "支持读图"（ADR-430）
+	s.ContextWindow = m.ContextWindow // 上下文长度按模型（ADR-465）：未设置时按默认值，不继承默认模型
 	if m.KeyCipher != "" {
 		pt, err := decrypt(m.KeyCipher)
 		if err != nil {

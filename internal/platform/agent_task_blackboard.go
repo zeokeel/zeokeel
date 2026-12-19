@@ -61,6 +61,21 @@ func (s *Service) AppendBlackboard(ctx context.Context, in BlackboardAppendInput
 
 	var out *BlackboardEntry
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		out, err = s.appendBlackboardTx(ctx, tx, in)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// appendBlackboardTx 在调用方事务内追加黑板条目（入参已校验）。
+func (s *Service) appendBlackboardTx(ctx context.Context, tx pgx.Tx, in BlackboardAppendInput) (*BlackboardEntry, error) {
+	val := bytes.TrimSpace(in.Value)
+	var out *BlackboardEntry
+	err := func() error {
 		var owner uuid.UUID
 		err := tx.QueryRow(ctx, `SELECT user_id FROM platform.agent_task WHERE id = $1 FOR UPDATE`, in.TaskID).Scan(&owner)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -122,7 +137,7 @@ WHERE task_id = $1 AND key = $2 AND version < $3 AND superseded_by IS NULL`, in.
 		out = &BlackboardEntry{ID: id, UserID: owner, TaskID: in.TaskID, Key: in.Key, Kind: in.Kind,
 			Value: rawJSON(val), Version: version, CreatedByTaskID: &creator, CreatedAt: now}
 		return nil
-	})
+	}()
 	if err != nil {
 		return nil, err
 	}

@@ -24,7 +24,7 @@ function hintDismissed(): boolean {
 export function ProcessFileTag({ block = false }: { block?: boolean }) {
   const { t } = useTranslation()
   const style = block
-    ? { alignSelf: 'flex-start' as const, marginInlineEnd: 0, marginBlock: 2 }
+    ? { alignSelf: 'flex-start' as const, marginInlineEnd: 0, marginBlock: tokens.space[1] }
     : { marginInlineStart: tokens.space[2], marginInlineEnd: 0, flex: 'none' as const }
   return (
     <Tooltip title={t('workspaceTidy.processTagTip')}>

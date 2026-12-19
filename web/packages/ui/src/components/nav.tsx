@@ -30,13 +30,25 @@ export function useZkNavigate(): Navigate | null {
 }
 
 /** 普通左键单击（无修饰键、非新窗口）时改为单页导航；其余情况交给浏览器。 */
-export function spaClick(navigate: Navigate | null, to: string, target?: string) {
+export function spaClick(
+  navigate: Navigate | null,
+  to: string,
+  target?: string,
+  before?: (e: MouseEvent<HTMLElement>) => void,
+) {
   return (e: MouseEvent<HTMLElement>) => {
+    before?.(e)
     if (!navigate || e.defaultPrevented || e.button !== 0 || target === '_blank') return
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
     navigate(to)
   }
+}
+
+/** 站内地址在当前子路径（basename）下的 href。 */
+export function useZkHref(to: string): string {
+  const basename = useContext(BasenameContext)
+  return basename && to.startsWith('/') && !to.startsWith('//') ? `${basename}${to}` : to
 }
 
 export interface ZkLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
@@ -46,11 +58,11 @@ export interface ZkLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement
 /** 站内链接：渲染真实 <a href>（可在新标签页打开），单击时单页导航。 */
 export function ZkLink({ to, onClick, target, ...rest }: ZkLinkProps) {
   const navigate = useZkNavigate()
-  const basename = useContext(BasenameContext)
+  const href = useZkHref(to)
   const spa = spaClick(navigate, to, target)
   return (
     <a
-      href={basename && to.startsWith('/') && !to.startsWith('//') ? `${basename}${to}` : to}
+      href={href}
       target={target}
       {...rest}
       onClick={(e) => {

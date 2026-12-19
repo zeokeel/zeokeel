@@ -53,6 +53,8 @@ type agentTaskItemOut struct {
 	// WaitKind 是等待中任务在等什么（U12，ADR-366）：question 回答问题 / command 允许命令 / browser 允许网站 /
 	// form 填表 / confirm 确认操作 / approval 等他人审批 / external 等外部结果；不在等待时省略。
 	WaitKind string `json:"waitKind,omitempty"`
+	// ContentHidden：平台管理员查看他人任务时为 true，只给元数据（21.17.1，ADR-476）。
+	ContentHidden bool `json:"contentHidden,omitempty"`
 }
 
 // agentTaskTurnOut 是 get 的 turns 项：{seq, state, startedAt, endedAt}。
@@ -82,6 +84,22 @@ type agentTaskDetailOut struct {
 	// PendingEffects 仅 blocked 任务给出：执行中断、结果未知的操作（命令原文与中断前已记录的输出），
 	// 员工经 platform.agent.task.resolve_effect 选择重新执行或跳过（ADR-199）。
 	PendingEffects []PendingEffect `json:"pendingEffects,omitempty"`
+	// Subtasks 是本任务派出的子任务（ADR-469）：标题、状态与结论；没有子任务时省略。
+	Subtasks []agentSubtaskOut `json:"subtasks,omitempty"`
+	// SpawnedBy / SpawnedTasks 是 spawn_task 的派出关系（ADR-473）：派出本任务的任务 ID、本任务派出的后台任务。
+	SpawnedBy    *uuid.UUID            `json:"spawnedBy,omitempty"`
+	SpawnedTasks []agentSpawnedTaskOut `json:"spawnedTasks,omitempty"`
+	// Grant / ShellJobs 是任务卡的附加信息（ADR-481）：操作授权状态（没有令牌时省略）与后台命令（没有时省略）。
+	Grant     *agentTaskGrantOut `json:"grant,omitempty"`
+	ShellJobs []agentShellJobOut `json:"shellJobs,omitempty"`
+}
+
+// agentSubtaskOut 是 get 输出中的一个子任务。
+type agentSubtaskOut struct {
+	ID      uuid.UUID `json:"id"`
+	Title   string    `json:"title"`
+	State   TaskState `json:"state"`
+	Summary string    `json:"summary,omitempty"`
 }
 
 // agentTaskTransitionOut 是 cancel / resume 的输出：{taskId, state}。
@@ -95,6 +113,32 @@ func agentTaskItemOf(t *Task) agentTaskItemOut {
 		ID: t.ID, ConversationID: t.ConversationID, Goal: t.Goal, State: t.State, Origin: t.Origin,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Error: t.Error, WaitKind: agentTaskWaitKind(t),
 	}
+}
+
+// agentTaskItemMetadata 去掉列表项中的内容（目标原文、错误说明），只留元数据（21.17.1，ADR-476）。
+func agentTaskItemMetadata(it agentTaskItemOut) agentTaskItemOut {
+	it.Goal, it.ContentHidden = "", true
+	if it.Error != nil {
+		it.Error = &TaskError{Reason: it.Error.Reason} // 原因键是元数据；说明可能引用任务内容
+	}
+	return it
+}
+
+// agentTaskDetailMetadata 是管理员读他人任务时的详情：状态、来源、时间、回合摘要与出网主机；
+// 目标、结果、产物、等待内容、中断的操作与子任务标题都不返回（21.17.1，ADR-476）。
+func agentTaskDetailMetadata(detail *TaskDetail) agentTaskDetailOut {
+	out := agentTaskDetailOut{
+		agentTaskItemOut: agentTaskItemMetadata(agentTaskItemOf(detail.Task)),
+		Turns:            make([]agentTaskTurnOut, 0, len(detail.Turns)),
+		Egress:           make([]agentTaskEgressOut, 0, len(detail.Egress)),
+	}
+	for _, t := range detail.Turns {
+		out.Turns = append(out.Turns, agentTaskTurnOut(t))
+	}
+	for _, e := range detail.Egress {
+		out.Egress = append(out.Egress, agentTaskEgressOut(e))
+	}
+	return out
 }
 
 // agentTaskWaitKind 按等待对象区分等待类型（任务中心据此显示 "等你回答" / "等你允许命令" 等，U12）。
@@ -137,7 +181,8 @@ func agentTaskWaitKind(t *Task) string {
 func (s *Service) agentTaskSpecs() []contract.CapabilitySpec {
 	itemProps := `"id":` + uuidType + `,"conversationId":` + uuidType + `,"goal":{"type":"string"},"state":` + agentTaskStateEnum +
 		`,"origin":` + agentTaskOriginEnum + `,"createdAt":` + dateTime + `,"updatedAt":` + dateTime + `,"error":` + agentTaskErrorSchema +
-		`,"waitKind":{"type":"string","enum":["question","command","browser","form","confirm","approval","external"]}`
+		`,"waitKind":{"type":"string","enum":["question","command","browser","form","confirm","approval","external"]}` +
+		`,"contentHidden":{"type":"boolean","description":"true=平台管理员查看他人任务，只给元数据（目标、结果、产物、等待内容不返回，ADR-476）"}`
 	itemOut := outSchema(itemProps, "id", "conversationId", "goal", "state", "origin", "createdAt", "updatedAt")
 	turnOut := outSchema(`"seq":{"type":"integer"},"state":`+agentTaskTurnStateEnum+`,"startedAt":`+dateTime+`,"endedAt":`+nullDateStr,
 		"seq", "state", "startedAt")
@@ -145,11 +190,17 @@ func (s *Service) agentTaskSpecs() []contract.CapabilitySpec {
 	detailOut := outSchema(itemProps+`,"turns":{"type":"array","items":`+turnOut+`},`+
 		`"artifacts":{"type":["array","null"],"items":{"type":"object"}},`+
 		`"egress":{"type":"array","items":`+egressOut+`},`+
-		`"result":{"type":["object","null"]},"waitingFor":{"type":["object","null"]}`,
+		`"result":{"type":["object","null"]},"waitingFor":{"type":["object","null"]},`+
+		`"subtasks":{"type":"array","description":"派出的子任务（ADR-469）","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"state":{"type":"string"},"summary":{"type":"string"}},"required":["id","title","state"]}},`+
+		`"spawnedBy":{"type":"string","description":"派出本任务的任务 ID（spawn_task，ADR-473）"},`+
+		`"spawnedTasks":{"type":"array","description":"本任务派出的后台任务（ADR-473）","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"state":{"type":"string"}},"required":["id","title","state"]}},`+
+		`"grant":{"type":"object","description":"操作授权（GrantToken，ADR-476/481）：active=未撤销且未过期；没有令牌时省略","properties":{"active":{"type":"boolean"},"expiresAt":`+dateTime+`,"revokedAt":`+dateTime+`},"required":["active","expiresAt"]},`+
+		`"shellJobs":{"type":"array","description":"后台命令（shell_exec，ADR-473/481），按启动顺序最近 20 个","items":{"type":"object","properties":{"execId":{"type":"string"},"command":{"type":"string"},"description":{"type":"string"},"wait":{"type":"boolean"},"status":{"type":"string","enum":["running","done","killed","lost"]},"startedAt":`+dateTime+`,"deadlineAt":`+dateTime+`,"endedAt":`+dateTime+`},"required":["execId","command","wait","status","startedAt","deadlineAt"]}}`,
 		"id", "conversationId", "goal", "state", "origin", "createdAt", "updatedAt", "turns", "egress", "result")
 
 	list := querySpec("platform.agent.task.list", "我的任务",
-		"列出任务卡（Agent 任务），新的在前。普通用户只能看到本人的任务；平台管理员可查看全部，并用 userId 筛选。"+
+		"列出任务卡（Agent 任务），新的在前。普通用户只能看到本人的任务；平台管理员可查看全部，并用 userId 筛选，"+
+			"他人的任务只有元数据（goal 为空、contentHidden=true，ADR-476）。"+
 			"可按会话 conversationId 与状态 state 过滤，用 nextCursor 翻页。",
 		prop("userId", uuidType)+","+prop("conversationId", uuidType)+","+prop("state", agentTaskStateEnum)+","+
 			prop("limit", `{"type":"integer","minimum":1,"maximum":100,"default":20}`)+","+prop("cursor", `{"type":"string","maxLength":200}`),
@@ -161,7 +212,8 @@ func (s *Service) agentTaskSpecs() []contract.CapabilitySpec {
 	get := querySpec("platform.agent.task.get", "任务详情",
 		"读取任务卡的状态、时间线与产出物：turns 为回合摘要（seq / state / startedAt / endedAt），artifacts 为任务产物，"+
 			"egress 为按主机聚合的沙箱出网流量与字节数，result 为终态结果（done 时含 summary），waitingFor 为等待信息（仅等待中）。"+
-			"只能读取本人的任务（平台管理员不限）。",
+			"只能读取本人的任务；平台管理员读他人任务只得到元数据（状态、来源、时间、回合摘要、出网主机；goal 为空、"+
+			"result / artifacts / waitingFor / 子任务不返回，contentHidden=true，ADR-476）。",
 		prop("taskId", uuidType), detailOut, s.agentTaskGet,
 		ex("查看已完成任务", `{"taskId":"`+agentTaskExampleDone+`"}`,
 			`{"id":"`+agentTaskExampleDone+`","conversationId":"`+agentTaskExampleConversation+
@@ -356,7 +408,11 @@ func (s *Service) agentTaskList(ctx context.Context, c *contract.Call) (*contrac
 	}
 	items := make([]agentTaskItemOut, 0, len(res.Items))
 	for _, t := range res.Items {
-		items = append(items, agentTaskItemOf(t))
+		it := agentTaskItemOf(t)
+		if t.UserID != me {
+			it = agentTaskItemMetadata(it) // 管理员看他人任务：只给元数据（ADR-476）
+		}
+		items = append(items, it)
 	}
 	out := map[string]any{"items": items}
 	if res.NextCursor != "" {
@@ -384,6 +440,7 @@ func (s *Service) agentTaskGet(ctx context.Context, c *contract.Call) (*contract
 		if !admin {
 			return nil, notFound("任务") // 不泄露他人任务是否存在
 		}
+		return result(agentTaskDetailMetadata(detail)), nil // 管理员看他人任务：只给元数据（21.17.1，ADR-476）
 	}
 	out := agentTaskDetailOut{
 		agentTaskItemOut: agentTaskItemOf(detail.Task),
@@ -399,6 +456,31 @@ func (s *Service) agentTaskGet(ctx context.Context, c *contract.Call) (*contract
 	for _, e := range detail.Egress {
 		out.Egress = append(out.Egress, agentTaskEgressOut(e))
 	}
+	if !isAgentSubtask(detail.Task) {
+		pid, uid := detail.Task.ID, detail.Task.UserID
+		kids, err := s.ListTasks(ctx, TaskListFilter{UserID: &uid, ParentTaskID: &pid, Limit: 50})
+		if err != nil {
+			return nil, err
+		}
+		for i := len(kids.Items) - 1; i >= 0; i-- { // 按派出顺序
+			k := kids.Items[i]
+			so := agentSubtaskOut{ID: k.ID, Title: agentSubtaskTitle(k.Goal), State: k.State}
+			if agentSubtaskSettled(k.State) {
+				_, so.Summary = agentSubtaskSummary(k)
+			}
+			out.Subtasks = append(out.Subtasks, so)
+		}
+		by, spawned, err := s.agentSpawnInfo(ctx, detail.Task.ID) // spawn_task 派出关系（ADR-473）
+		if err != nil {
+			return nil, err
+		}
+		out.SpawnedBy, out.SpawnedTasks = by, spawned
+	}
+	grant, jobs, err := s.agentTaskCardInfo(ctx, detail.Task.ID) // 授权状态与后台命令（ADR-481）
+	if err != nil {
+		return nil, err
+	}
+	out.Grant, out.ShellJobs = grant, jobs
 	if detail.Task.State == TaskBlocked {
 		pend, err := s.PendingTaskEffects(ctx, detail.Task.ID)
 		if err != nil {

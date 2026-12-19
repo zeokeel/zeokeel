@@ -45,6 +45,7 @@ var fileVersionSQL = parseNamedSQL(fileVersionSQLText)
 
 func fileVersionQ(name string) string { return namedQ(fileVersionSQL, "agent_file_version.sql", name) }
 
+// bounded: 只读常量表，初始化后不再写入。
 var fileVersionExts = map[string]bool{
 	".md": true, ".markdown": true, ".txt": true, ".csv": true, ".tsv": true, ".json": true, ".yaml": true, ".yml": true,
 	".html": true, ".htm": true, ".xml": true, ".docx": true, ".xlsx": true, ".pptx": true, ".pdf": true,

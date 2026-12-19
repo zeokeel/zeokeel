@@ -16,6 +16,7 @@ export const assistantZhCN = {
     send: '发送',
     stop: '停止',
     thinking: '正在思考…',
+    stopped: '已停止接收。助手仍会在后台完成这一轮，完成后再发一条消息或从会话历史打开即可看到结果。',
     welcome: '我可以帮你修改应用的配置：新增字段、规则、状态流转、审批、视图等。修改会保存为草稿，发布需要你本人确认。',
     notConfigured: '助手未配置',
     notConfiguredHint: '平台管理员需要在站点设置中填写 AI 助手的模型服务地址、模型名和 API 密钥。',
@@ -129,6 +130,8 @@ export const assistantEnUS: Widen<typeof assistantZhCN> = {
     send: 'Send',
     stop: 'Stop',
     thinking: 'Thinking…',
+    stopped:
+      'Stopped receiving. The assistant still finishes this turn in the background; send another message or reopen it from history to see the result.',
     welcome:
       'I can help you change this app: fields, rules, transitions, approvals, views and more. Changes are saved as a draft; publishing requires your own confirmation.',
     notConfigured: 'Assistant not configured',

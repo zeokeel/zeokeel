@@ -43,7 +43,10 @@ test('管理员：网页嵌入的链接、嵌入代码、预览与重置；服�
   })
   // 预览里的嵌入页由平台后端提供；这里给一个占位页
   await context.route(/\/bot\/web\/[A-Za-z0-9_-]+$/, (route) =>
-    route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>嵌入页</title><p data-embed>嵌入聊天页</p>' }),
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><title>嵌入页</title><p data-embed>嵌入聊天页</p>',
+    }),
   )
   await page.setViewportSize({ width: 1280, height: 900 })
   await loginAs('admin')
@@ -74,7 +77,9 @@ test('管理员：网页嵌入的链接、嵌入代码、预览与重置；服�
   expect(key1).toHaveLength(32)
   const origin = new URL(page.url()).origin
   await expect(web.locator('[data-zk="bot-embed-link"]')).toHaveValue(`${origin}/bot/web/${key1}`)
-  await expect(web.locator('[data-zk="bot-embed-code"]')).toHaveValue(new RegExp(`^<iframe src="${origin}/bot/web/${key1}" title="客服小助手"`))
+  await expect(web.locator('[data-zk="bot-embed-code"]')).toHaveValue(
+    new RegExp(`^<iframe src="${origin}/bot/web/${key1}" title="客服小助手"`),
+  )
   await expect(web).toContainText('不需要登录')
   await shot(page, '02-web-ready')
 
@@ -88,7 +93,10 @@ test('管理员：网页嵌入的链接、嵌入代码、预览与重置；服�
   // 5) 重置访问密钥：确认后链接更新
   await web.locator('[data-action="bot-embed-reset"]').click()
   await expect(page.getByText('旧链接和已经放到网站上的嵌入代码会立即失效')).toBeVisible()
-  await page.locator('.ant-popconfirm').getByRole('button', { name: '重置' }).click()
+  await page
+    .locator('.ant-modal-confirm')
+    .getByRole('button', { name: /重\s*置/ })
+    .click()
   await expect(page.getByText('已生成新的访问链接')).toBeVisible()
   const key2 = bots.embedKeys['0193aaaa-0000-7000-8000-000000000002'] ?? ''
   expect(key2).not.toBe(key1)

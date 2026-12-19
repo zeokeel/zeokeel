@@ -294,9 +294,10 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 		toolDefs = append(toolDefs, mcpDefs...)
 		system += mcpPrompt
 	}
-	if webDefs, webPrompt := s.agentWebTools(ctx, task); len(webDefs) > 0 {
+	nativeSearch, nativePrompt := s.agentNativeWebSearch(ctx, task, opts.Model) // 模型自带搜索（ADR-477）
+	if webDefs, webPrompt := s.agentWebTools(ctx, task); len(webDefs) > 0 || nativePrompt != "" {
 		toolDefs = append(toolDefs, webDefs...)
-		system += "\n【联网】\n" + webPrompt
+		system += "\n【联网】\n" + agentWebPromptJoin(nativePrompt, webPrompt)
 	}
 	// 文件元工具（ADR-311～314）：员工工作区可用时下发 read_file / list_files / search_files / edit_file / write_file。
 	if fileDefs, filePrompt := s.agentFileTools(ctx, task); len(fileDefs) > 0 {
@@ -316,6 +317,21 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 	// 工具技能（第 20.4.4.1 节，ADR-459）：随基础镜像提供，只有能执行命令时注入索引。
 	system += s.agentToolSkillPrompt(ctx, task, agentBashAllowedForTask(task, opts))
 	system += s.agentAutoRulePromptFor(ctx, task) // "总是允许" 规则段（ADR-266）
+	// 多智能体（ADR-469）：子任务只保留只读工具并说明身份；主任务可派出子任务。
+	if isAgentSubtask(task) {
+		toolDefs = agentFilterSubtaskTools(toolDefs, toolIx.Known)
+		system += agentSubtaskSystemPrompt
+	} else {
+		toolDefs = append(toolDefs, agentSpawnSubtasksToolDef())
+		system += agentSpawnSubtasksPrompt
+		// 任务工具（ADR-473）：spawn_task 派出的后台任务不再下发 spawn_task（只派一层）。
+		taskDefs, err := s.agentTaskToolDefsFor(ctx, task)
+		if err != nil {
+			return nil, err
+		}
+		toolDefs = append(toolDefs, taskDefs...)
+		system += agentTaskToolsPrompt
+	}
 
 	var baseMessages []AgentMessage
 	cp, err := s.LatestCheckpoint(ctx, taskID)
@@ -372,7 +388,8 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 
 	// 任务上限与优雅收尾（ADR-307～309）：员工点 "继续" 后检查点末尾是收尾回复，先补一条 "员工选择继续"；
 	// 到达上限（显式预算 / 单任务最高花费 / 墙钟 / 循环）时做收尾调用并 blocked；越过上下文阈值时先清理旧工具结果、再摘要压缩。
-	if n := len(baseMessages); n > 0 && baseMessages[n-1].Role == AgentRoleAssistant {
+	// 模型自带搜索暂停（pause_turn，ADR-477）的回复以服务端工具块结尾：原样续写，不补提示。
+	if n := len(baseMessages); n > 0 && baseMessages[n-1].Role == AgentRoleAssistant && !agentEndsWithServerTool(baseMessages[n-1]) {
 		baseMessages = agentAppendUserNote(baseMessages, agentContinuePrompt)
 	}
 	usedNow := parseAgentUsedCounters(task.Used)
@@ -546,6 +563,7 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 		}
 	}
 	req := AgentModelRequest{Model: billModelID, Binding: billBinding, Purpose: agentModelPurpose(task), System: system, Messages: requestMessages, Tools: toolDefs, MaxTokens: maxTokens}
+	req.WebSearch = nativeSearch
 
 	// 7) 先记录回合（streaming）再调模型。
 	turn, err := s.BeginTurn(ctx, BeginTurnInput{TaskID: taskID, Request: encodeAgentTurnRequest(req, task.ToolsVersion)})
@@ -584,15 +602,22 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 			}
 			return &AgentAdvanceResult{Task: cur, Turn: turn, Finished: false}, ctx.Err()
 		}
+		if ce := contract.AsError(modelErr); ce.Details != nil && ce.Details[contract.DetailContextOverflow] == true {
+			return s.agentRecoverContextOverflow(ctx, task, turn, opts, agentContextWindow(ctx, opts.Model, task, limits), baseMessages)
+		}
 		return s.handleAgentModelError(ctx, task, turn, opts, budget, modelErr)
 	}
 	resp.Usage = agentUsageOrEstimate(resp, promptTokens) // 提供方未返回 usage 时按字节估算并标记（ADR-197）
 	blocks, calls, modelText := normalizeAgentModelResponse(resp, turn.Seq)
 	calls = resolveAgentToolCalls(calls, toolIx.Names)
 	respRaw, _ := json.Marshal(AgentModelResponse{Content: blocks, StopReason: resp.StopReason, Usage: resp.Usage})
-	s.agentEmitEvent(ctx, taskID, TaskEventAssistantMessage, map[string]any{
+	amPayload := map[string]any{
 		"seq": turn.Seq, "text": truncateAgentRunes(modelText, maxAgentEventTextLen), "stopReason": resp.StopReason, "toolCalls": agentEventToolUses(calls),
-	})
+	}
+	if cites := agentReplyCitations(blocks); cites != nil { // 回复引用的来源链接（ADR-481）
+		amPayload["citations"] = cites
+	}
+	s.agentEmitEvent(ctx, taskID, TaskEventAssistantMessage, amPayload)
 
 	// 9) 记账：模型已成功返回 → 先按实际 usage 结算模型费用（独立短上下文+重试，审计 H1/H2），再结算每日配额，
 	// 最后 addAgentUsage；预算硬闸在记账之后。计费优先于配额：即使配额结算失败/响应后取消，模型费用也按实际入账。
@@ -656,6 +681,12 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 	if _, err := s.addAgentUsage(ctx, taskID, resp.Usage); err != nil {
 		return nil, err
 	}
+	// 模型自带搜索（ADR-477）：已返回结果的搜索写步骤事件、按次计量与审计，结果属外部内容。
+	if t2, werr := s.agentNativeWebSearchTurn(ctx, task, turn.Seq, baseMessages, blocks); werr != nil {
+		return nil, werr
+	} else if t2 != nil {
+		task = t2
+	}
 	// 显式 maxTokens 超出不在此拦截（ADR-307：软上限）；本回合工具照常执行，下一回合调用前收尾。
 
 	// 10) 模型输出被截断（max_tokens）/拒绝生成：不得执行任何工具调用（即使响应里带了看似完整的 tool_use），
@@ -674,6 +705,11 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 			return nil, ferr
 		}
 		return &AgentAdvanceResult{Task: updated, Turn: turn, Finished: updated == nil || updated.State != TaskRunning}, nil
+	}
+
+	// 服务端工具循环暂停（pause_turn，ADR-477）：回复原样写入检查点，下一回合继续；连续续写超过上限时按本次回复收尾。
+	if len(calls) == 0 && resp.StopReason == "pause_turn" && agentPauseResumes(baseMessages) < agentMaxPauseResumes {
+		return s.agentResumePausedTurn(ctx, taskID, turn, baseMessages, blocks, respRaw, resp)
 	}
 
 	// 11) 无工具调用：收敛 done（finish 语义）。

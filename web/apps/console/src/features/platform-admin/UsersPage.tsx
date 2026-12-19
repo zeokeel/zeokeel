@@ -9,7 +9,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe, usePermissionSet } from '@zeokeel/renderer'
-import { queryEmpty, RowActions, StatusTag, useDateTimeFormat } from '@zeokeel/ui'
+import { queryEmpty, RowActions, StatusTag, Toolbar, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { App, Button, Card, Drawer, Form, Input, Modal, Radio, Select, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -232,16 +232,16 @@ export function UsersPage() {
     >
       <AdminScopeBanner />
       <Card>
-        <Space wrap style={{ marginBottom: 16 }}>
+        <Toolbar>
           <Input.Search
             allowClear
             placeholder={t('admin.search')}
             aria-label={t('admin.search')}
             onSearch={(query) => setFilter((f) => ({ ...f, query: query.trim() }))}
-            style={{ width: 240 }}
+            style={{ width: tokens.control.width.lg }}
           />
           <Select
-            style={{ width: 160 }}
+            style={{ width: tokens.control.width.sm }}
             aria-label={t('admin.user.status')}
             value={filter.status ?? ''}
             onChange={(s) => setFilter((f) => ({ ...f, status: s || undefined }))}
@@ -251,7 +251,7 @@ export function UsersPage() {
               { value: 'disabled', label: t('admin.user.statusName.disabled') },
             ]}
           />
-          <div style={{ width: 240 }}>
+          <div style={{ width: tokens.control.width.lg }}>
             <DepartmentSelect
               allowClear
               aria-label={t('admin.user.departments')}
@@ -260,7 +260,7 @@ export function UsersPage() {
               onChange={(d) => setFilter((f) => ({ ...f, departmentId: typeof d === 'string' ? d : undefined }))}
             />
           </div>
-        </Space>
+        </Toolbar>
         <Table
           size="middle"
           rowKey="id"
@@ -402,7 +402,7 @@ export function UsersPage() {
           ]}
         />
         {list.hasNextPage && (
-          <div style={{ textAlign: 'center', marginTop: 16 }}>
+          <div style={{ textAlign: 'center', marginTop: tokens.space[4] }}>
             <Button onClick={() => void list.fetchNextPage()} loading={list.isFetchingNextPage}>
               {t('common.loadMore')}
             </Button>
@@ -524,14 +524,14 @@ export function UsersPage() {
                       <Space key={f.key} align="start" wrap>
                         <Form.Item name={[f.name, 'positionId']} noStyle rules={[{ required: true }]}>
                           <Select
-                            style={{ width: 200 }}
+                            style={{ width: tokens.control.width.md }}
                             aria-label={t('orgUser.position')}
                             placeholder={t('orgUser.position')}
                             options={positionOptions}
                             showSearch={{ optionFilterProp: 'label' }}
                           />
                         </Form.Item>
-                        <div style={{ width: 180 }}>
+                        <div style={{ width: tokens.control.width.md }}>
                           <Form.Item name={[f.name, 'departmentId']} noStyle>
                             <DepartmentSelect allowClear placeholder={t('orgUser.positionDept')} />
                           </Form.Item>

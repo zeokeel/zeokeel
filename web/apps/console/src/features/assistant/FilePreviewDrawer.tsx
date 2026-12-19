@@ -25,6 +25,7 @@ import {
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import {
+  ConfirmButton,
   cssVar,
   EmptyState,
   ErrorState,
@@ -38,7 +39,7 @@ import {
   UnifiedDiffView,
   useMediaQuery,
 } from '@zeokeel/ui'
-import { Alert, App, Badge, Button, Drawer, Dropdown, List, Popconfirm, Skeleton, Space } from 'antd'
+import { Alert, App, Badge, Button, Drawer, Dropdown, List, Skeleton, Space } from 'antd'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem } from '../../shared/useAction.ts'
@@ -262,7 +263,7 @@ function PreviewPane({
           </h2>
           <ChangeTag change={target.change} />
         </div>
-        <div style={{ fontSize: tokens.font.size.xs, color: cssVar('color.textTertiary'), marginTop: 2 }}>
+        <div style={{ fontSize: tokens.font.size.xs, color: cssVar('color.textTertiary'), marginTop: tokens.space[1] }}>
           {preview && !version
             ? t('filePreview.meta', { size: formatBytes(preview.bytes), time: dt(preview.modifiedAt) })
             : path}
@@ -384,15 +385,19 @@ function PreviewPane({
             title={t('filePreview.viewingVersion', { time: dt(version.createdAt) })}
             action={
               <Space>
-                <Popconfirm
-                  title={t('filePreview.restoreConfirm', { time: dt(version.createdAt) })}
-                  description={t('filePreview.restoreConfirmDesc')}
+                <ConfirmButton
+                  size="small"
+                  type="primary"
+                  loading={busy === 'restore'}
+                  data-action="file-preview-restore"
+                  confirm={{
+                    title: t('filePreview.restoreConfirm', { time: dt(version.createdAt) }),
+                    description: t('filePreview.restoreConfirmDesc'),
+                  }}
                   onConfirm={() => void restore(version)}
                 >
-                  <Button size="small" type="primary" loading={busy === 'restore'} data-action="file-preview-restore">
-                    {t('filePreview.restore')}
-                  </Button>
-                </Popconfirm>
+                  {t('filePreview.restore')}
+                </ConfirmButton>
                 {!deleted && (
                   <Button size="small" onClick={() => setVersion(undefined)} data-action="file-preview-current">
                     {t('filePreview.backToCurrent')}

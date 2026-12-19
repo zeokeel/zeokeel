@@ -8,6 +8,7 @@ import {
   type ColorScheme,
   compositeHex,
   contrastRatio,
+  FILTERED_LAYERS,
   GLASS,
   glassLevels,
   glassTints,
@@ -69,8 +70,8 @@ describe('内置矢量背景', () => {
         const blurred = [lo, hi].map((x) => saturateHex(x, GLASS[scheme].saturate))
         for (const surface of ['shell', 'sheet', 'menu', 'panel', 'open'] as const) {
           for (const tint of glassTints(t)[surface]) {
-            // 敞开区域（AI 首页、对话页里直接压在背景上的问候、分组标题）没有滤镜
-            for (const u of surface === 'open' ? [lo, hi] : blurred) {
+            // 内容层与敞开区域（AI 首页、对话页里直接压在背景上的问候、分组标题）没有滤镜（ADR-478）
+            for (const u of FILTERED_LAYERS.includes(surface) ? blurred : [lo, hi]) {
               const c = compositeHex(tint, u, lv[surface])
               for (const text of surfaceTexts(t, surface)) {
                 expect(contrastRatio(text, c), `${surface} ${text} on ${c}`).toBeGreaterThanOrEqual(4.5)
@@ -79,11 +80,11 @@ describe('内置矢量背景', () => {
           }
         }
       })
-      it(`${name}：背景能看出来（侧栏 ≤ 72%、内容层 ≤ 85%、AI 首页敞开区域 ≤ 45%）`, () => {
+      it(`${name}：背景能看出来（侧栏 ≤ 72%、AI 首页敞开区域 ≤ 45%）；内容层按 ADR-478 为近实底`, () => {
         const lv = glassLevels(t, [lo, hi])
         expect(lv.shell).toBeLessThanOrEqual(72)
-        expect(lv.sheet).toBeLessThanOrEqual(85)
         expect(lv.open).toBeLessThanOrEqual(45)
+        expect(lv.sheet).toBeGreaterThanOrEqual(GLASS[scheme].floor.sheet)
       })
     }
   }

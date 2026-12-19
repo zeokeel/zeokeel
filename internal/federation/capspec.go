@@ -39,6 +39,7 @@ func buildSpec(srv serverRef, t toolRow, h func(ctx context.Context, c *contract
 		Examples: []contract.Example{{Title: "调用 " + title, Input: exampleInput(d.InputSchema)}},
 		Risk:     risk, Confirm: confirm,
 		Tier: contract.TierExtended, Expose: contract.Exposure{MCP: true, UI: true}, Source: contract.SourceFederated,
+		DryRun:  egressDryRun(srv, d), // 确认卡显示 "会发送数据到 <主机>"（ADR-476）
 		Handler: h,
 	}
 	if kind == contract.KindQuery {

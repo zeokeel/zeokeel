@@ -19,8 +19,19 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, EmptyState, ErrorState, errorText, hairline, PageHeader, px, StatusTag, tokens } from '@zeokeel/ui'
-import { Alert, App, Button, Dropdown, Input, Popconfirm, Segmented, Skeleton, Switch, Tabs } from 'antd'
+import {
+  ConfirmButton,
+  cssVar,
+  EmptyState,
+  ErrorState,
+  errorText,
+  hairline,
+  PageHeader,
+  px,
+  StatusTag,
+  tokens,
+} from '@zeokeel/ui'
+import { Alert, App, Button, Dropdown, Input, Segmented, Skeleton, Switch, Tabs } from 'antd'
 import { useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem } from '../../shared/useAction.ts'
@@ -169,7 +180,7 @@ export function AssistantMemoryPage() {
             data-action="assistant-memory-auto"
             aria-label={t('assistantPersona.page.auto')}
             onChange={(v) => void setAuto(v)}
-            style={{ marginTop: 2 }}
+            style={{ marginTop: tokens.space[1] }}
           />
           <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1], minWidth: 0 }}>
             <span style={{ fontWeight: tokens.font.weight.medium }}>{t('assistantPersona.page.auto')}</span>
@@ -451,21 +462,17 @@ export function MemoryRow({ item, onChanged }: { item: AgentMemoryItem; onChange
                 setEditing(true)
               }}
             />
-            <Popconfirm
-              title={t('assistantPersona.page.deleteConfirm')}
-              okButtonProps={{ danger: true }}
-              onConfirm={() => void remove()}
-            >
-              <Button
-                size="small"
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                data-action="assistant-memory-delete"
-                aria-label={t('assistantPersona.page.delete')}
-                title={t('assistantPersona.page.delete')}
-              />
-            </Popconfirm>
+            <ConfirmButton
+              size="small"
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              data-action="assistant-memory-delete"
+              aria-label={t('assistantPersona.page.delete')}
+              title={t('assistantPersona.page.delete')}
+              confirm={{ title: t('assistantPersona.page.deleteConfirm'), okText: t('assistantPersona.page.delete') }}
+              onConfirm={() => remove()}
+            />
           </span>
         )}
       </div>

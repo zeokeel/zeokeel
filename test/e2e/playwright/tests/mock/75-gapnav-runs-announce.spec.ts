@@ -68,12 +68,9 @@ test('运行记录：列表、筛选、详情步骤与取消运行中的流程 @
   await expect(drawer).toContainText('send_mail')
   await expect(drawer).toContainText('opp-1')
 
-  // 取消（二次确认）
+  // 取消（危险操作：对话框 + 红色确认按钮，ADR-480）
   await drawer.locator('[data-action="cancel-run-detail"]').click()
-  await page
-    .locator('.ant-popconfirm')
-    .getByRole('button', { name: /确\s*定|OK/ })
-    .click()
+  await page.locator('.ant-modal-confirm .ant-btn-dangerous').click()
   await expect.poll(() => backend.executed('crm.flow.cancel')).toBe(1)
   expect(backend.callsOf('crm.flow.cancel')[0]?.args).toMatchObject({ id: 'run-1' })
   await expect(drawer).toContainText('已取消')

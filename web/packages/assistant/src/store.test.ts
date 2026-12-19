@@ -46,6 +46,7 @@ describe('createAssistantStore', () => {
     await s.getState().init()
     expect(s.getState().status).toBe('ready')
     expect(s.getState().conversations).toEqual([{ id: 'c1', title: '旧会话', updatedAt: 'z' }])
+    expect(s.getState().historyLoaded).toBe(true)
     expect(api.status).toHaveBeenCalledWith('crm')
   })
 
@@ -203,6 +204,30 @@ describe('createAssistantStore', () => {
     expect(bot?.parts).toEqual([{ type: 'proposal', proposal }])
     expect(bot && 'progress' in bot).toBe(false)
     expect(latestOf(s.getState().messages).proposal?.id).toBe('srv-9')
+  })
+
+  it('新会话在首个事件前 cancel：等到 conversation 事件（拿到会话 ID）再中止（ADR-481）', async () => {
+    let first: () => void = () => {}
+    const api = fakeApi({
+      send: async function* (_app, _input, signal) {
+        await new Promise<void>((r) => {
+          first = r
+        })
+        yield { type: 'conversation', conversationId: 'c-new', title: '第一条' } as AssistantStreamEvent
+        await new Promise<void>((r) => signal?.addEventListener('abort', () => r()))
+        signal?.throwIfAborted()
+        yield { type: 'text_delta', delta: '不应出现' } as AssistantStreamEvent
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    const p = s.getState().send('第一条')
+    await vi.waitFor(() => expect(s.getState().running).toBe(true))
+    s.getState().cancel()
+    first()
+    await p
+    expect(s.getState().conversationId).toBe('c-new')
+    expect(s.getState().messages[1]).toMatchObject({ status: 'incomplete' })
+    expect(s.getState().running).toBe(false)
   })
 
   it('cancel：中止流，助手消息标为未完成', async () => {
@@ -380,5 +405,221 @@ describe('输入上下文（"让 AI 修改这里"：向导与工作室共享，�
     s.getState().setInputContext('x', { kind: 'View', name: 'v' })
     s.getState().clearInputContext()
     expect(s.getState().inputContext).toBeUndefined()
+  })
+})
+
+describe('未保存的新会话（走查：停止或出错后 "会话不存在"）', () => {
+  const errorEvent = {
+    type: 'error',
+    error: { code: 'unavailable', message: '模型服务出错', retryable: true },
+  } as AssistantStreamEvent
+
+  it('新会话首轮出错且未保存（没有 done）：回到新对话，历史中不留这条会话，下一条消息新建会话', async () => {
+    const calls: unknown[] = []
+    let first = true
+    const api = fakeApi({
+      send: async function* (_app, input) {
+        calls.push(input)
+        if (first) {
+          first = false
+          yield { type: 'conversation', conversationId: 'ghost', title: 'x' } as AssistantStreamEvent
+          yield errorEvent
+          return
+        }
+        yield { type: 'conversation', conversationId: 'real', title: 'y' } as AssistantStreamEvent
+        yield { type: 'done', messageId: 'real:2' } as AssistantStreamEvent
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().init()
+    await s.getState().send('第一条')
+    expect(s.getState().conversationId).toBeUndefined()
+    expect(s.getState().conversations.map((c) => c.id)).not.toContain('ghost')
+    expect(s.getState().messages[1]).toMatchObject({ status: 'error' })
+    await s.getState().send('第二条')
+    expect(calls[1]).not.toHaveProperty('conversationId')
+    expect(s.getState().conversationId).toBe('real')
+  })
+
+  it('新会话首轮出错但已保存（done 之后 error，ADR-037）：保留会话', async () => {
+    const api = fakeApi({
+      send: async function* () {
+        yield { type: 'conversation', conversationId: 'c9' } as AssistantStreamEvent
+        yield { type: 'done', messageId: 'c9:2' } as AssistantStreamEvent
+        yield errorEvent
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().send('x')
+    expect(s.getState().conversationId).toBe('c9')
+    // 已保存的轮次不提供 "重试"（提议卡片上有 "继续生成"）
+    expect(s.getState().canRetry).toBe(false)
+  })
+
+  it('新会话首轮被停止：保留会话 ID（服务端继续执行并保存）；之后服务端仍说会话不存在时，自动改为新建会话重发', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const api = fakeApi({
+      send: async function* (_app, input, signal) {
+        calls.push(input as unknown as Record<string, unknown>)
+        if (calls.length === 1) {
+          yield { type: 'conversation', conversationId: 'pending' } as AssistantStreamEvent
+          await new Promise<void>((r) => signal?.addEventListener('abort', () => r()))
+          signal?.throwIfAborted()
+          return
+        }
+        if (input.conversationId === 'pending') {
+          throw new ApiError(404, { code: 'not_found', message: '会话不存在（可能已被删除）', retryable: false })
+        }
+        yield { type: 'conversation', conversationId: 'fresh' } as AssistantStreamEvent
+        yield { type: 'text_delta', delta: '好的' } as AssistantStreamEvent
+        yield { type: 'done', messageId: 'fresh:2' } as AssistantStreamEvent
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    const p = s.getState().send('第一条')
+    await vi.waitFor(() => expect(s.getState().conversationId).toBe('pending'))
+    s.getState().cancel()
+    await p
+    expect(s.getState().conversationId).toBe('pending')
+    await s.getState().send('第二条')
+    expect(calls.map((c) => c.conversationId)).toEqual([undefined, 'pending', undefined])
+    expect(s.getState().conversationId).toBe('fresh')
+    const texts = s.getState().messages.map((m) => (m.parts[0]?.type === 'text' ? m.parts[0].text : ''))
+    // 第二条只出现一次（不因重发重复）
+    expect(texts.filter((x) => x === '第二条')).toHaveLength(1)
+    expect(s.getState().messages.at(-1)).toMatchObject({ status: 'complete', parts: [{ type: 'text', text: '好的' }] })
+  })
+
+  it('已确认存在的会话（来自历史或已保存）返回不存在时照常报错，不自动新建', async () => {
+    const api = fakeApi({
+      // biome-ignore lint/correctness/useYield: 测试流开始前即失败
+      send: vi.fn(async function* () {
+        throw new ApiError(404, { code: 'not_found', message: '会话不存在（可能已被删除）', retryable: false })
+      }),
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().open('c1')
+    await s.getState().send('x')
+    expect(s.getState().conversationId).toBe('c1')
+    expect(api.send).toHaveBeenCalledTimes(1)
+    expect(s.getState().messages.at(-1)).toMatchObject({ status: 'error', error: { code: 'not_found' } })
+  })
+
+  it('停止与网络错误结束本轮时清除自动修复与分批进度', async () => {
+    const api = fakeApi({
+      send: async function* (_app, _input, signal) {
+        yield { type: 'fix_round', round: 1, errors: 2 } as AssistantStreamEvent
+        await new Promise<void>((r) => signal?.addEventListener('abort', () => r()))
+        signal?.throwIfAborted()
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    const p = s.getState().send('x')
+    await vi.waitFor(() => expect(s.getState().messages[1]?.fixRound).toBeDefined())
+    s.getState().cancel()
+    await p
+    expect(s.getState().messages[1]?.fixRound).toBeUndefined()
+
+    const b = createAssistantStore(
+      fakeApi({
+        send: async function* () {
+          yield { type: 'batch', batch: 1, final: false, errors: 0, pending: 1 } as AssistantStreamEvent
+          throw new TypeError('Failed to fetch')
+        },
+      }),
+      'crm',
+      opts,
+    )
+    await b.getState().send('x')
+    expect(b.getState().messages[1]).toMatchObject({ status: 'error' })
+    expect(b.getState().messages[1]?.progress).toBeUndefined()
+  })
+
+  it('停止之后下一轮成功：从服务端重新读取会话，补上后台完成的那一轮', async () => {
+    let n = 0
+    const api = fakeApi({
+      send: async function* (_app, _input, signal) {
+        n++
+        if (n === 1) {
+          yield { type: 'conversation', conversationId: 'c5' } as AssistantStreamEvent
+          yield { type: 'done', messageId: 'c5:2' } as AssistantStreamEvent
+          return
+        }
+        if (n === 2) {
+          await new Promise<void>((r) => signal?.addEventListener('abort', () => r()))
+          signal?.throwIfAborted()
+          return
+        }
+        yield { type: 'conversation', conversationId: 'c5' } as AssistantStreamEvent
+        yield { type: 'done', messageId: 'c5:6' } as AssistantStreamEvent
+      },
+      get: vi.fn(async () => ({
+        id: 'c5',
+        title: 't',
+        messages: [
+          { id: 'c5:1', role: 'user' as const, createdAt: 'z', parts: [{ type: 'text' as const, text: '一' }] },
+          { id: 'c5:2', role: 'assistant' as const, createdAt: 'z', parts: [] },
+          { id: 'c5:3', role: 'user' as const, createdAt: 'z', parts: [{ type: 'text' as const, text: '二' }] },
+          {
+            id: 'c5:4',
+            role: 'assistant' as const,
+            createdAt: 'z',
+            parts: [{ type: 'text' as const, text: '后台完成' }],
+          },
+          { id: 'c5:5', role: 'user' as const, createdAt: 'z', parts: [{ type: 'text' as const, text: '三' }] },
+          { id: 'c5:6', role: 'assistant' as const, createdAt: 'z', parts: [] },
+        ],
+      })),
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().send('一')
+    const p = s.getState().send('二')
+    await vi.waitFor(() => expect(s.getState().running).toBe(true))
+    s.getState().cancel()
+    await p
+    expect(s.getState().messages.some((m) => m.status === 'incomplete')).toBe(true)
+    await s.getState().send('三')
+    expect(api.get).toHaveBeenCalledWith('crm', 'c5')
+    expect(s.getState().messages).toHaveLength(6)
+    expect(s.getState().messages[3]).toMatchObject({ status: 'complete', parts: [{ text: '后台完成' }] })
+  })
+})
+
+describe('retry（最后一轮出错后重试）', () => {
+  it('去掉出错的那一轮（用户消息与助手的错误）再重发，界面不出现重复的用户消息', async () => {
+    let n = 0
+    const api = fakeApi({
+      send: async function* () {
+        n++
+        if (n === 1) {
+          yield {
+            type: 'error',
+            error: { code: 'unavailable', message: '模型服务出错', retryable: true },
+          } as AssistantStreamEvent
+          return
+        }
+        yield { type: 'conversation', conversationId: 'c1' } as AssistantStreamEvent
+        yield { type: 'text_delta', delta: '好了' } as AssistantStreamEvent
+        yield { type: 'done', messageId: 'c1:2' } as AssistantStreamEvent
+      },
+    })
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().send('加字段')
+    expect(s.getState().messages.at(-1)?.status).toBe('error')
+    expect(s.getState().canRetry).toBe(true)
+    await s.getState().retry()
+    expect(s.getState().canRetry).toBe(false)
+    const msgs = s.getState().messages
+    expect(msgs).toHaveLength(2)
+    expect(msgs[0]).toMatchObject({ role: 'user', parts: [{ text: '加字段' }] })
+    expect(msgs[1]).toMatchObject({ status: 'complete', parts: [{ text: '好了' }] })
+  })
+
+  it('最后一条不是出错的助手消息时什么都不做', async () => {
+    const api = fakeApi()
+    const s = createAssistantStore(api, 'crm', opts)
+    await s.getState().send('x')
+    await s.getState().retry()
+    expect(api.send).toHaveBeenCalledTimes(1)
   })
 })

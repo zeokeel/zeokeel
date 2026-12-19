@@ -62,6 +62,7 @@ function GrantModal({ item, onClose, onSaved }: { item: CatalogItem; onClose: ()
     })
   return (
     <Modal
+      okText={t('common.save')}
       open
       title={t(`${C}.grantTitle`, { title: item.title })}
       onCancel={onClose}

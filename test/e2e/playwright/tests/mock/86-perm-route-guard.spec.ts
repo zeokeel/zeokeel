@@ -20,7 +20,7 @@ test('普通员工访问 /admin/users 与 /templates：显示无权访问，不�
     await expect(denied).toBeVisible()
     await expect(denied).toContainText('你没有权限访问这个页面')
     await expect(denied).toContainText('需要权限？请联系平台管理员')
-    await expect(denied.getByRole('button', { name: '回到首页' })).toBeVisible()
+    await expect(denied.getByRole('link', { name: '回到首页' })).toBeVisible()
   }
   // 页面未挂载：没有管理请求，也没有被后端拒绝的请求
   const mine = backend.calls.filter((c) => c.user === 'sales1')

@@ -50,6 +50,7 @@ func (c credential) apply(r *http.Request) {
 var headerNameRe = regexp.MustCompile("^[!#$%&'*+\\-.^_`|~0-9A-Za-z]{1,100}$")
 
 // reservedHeaders 是平台自己管理、不能由 API key 或 OpenAPI 参数设置的请求头。
+// bounded: 只读常量表，初始化后不再写入。
 var reservedHeaders = map[string]bool{
 	"host": true, "content-length": true, "content-type": true, "accept": true, "connection": true,
 	"transfer-encoding": true, "cookie": true, "proxy-authorization": true, "user-agent": true, "te": true,

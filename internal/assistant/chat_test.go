@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -359,4 +360,36 @@ func TestDayOf(t *testing.T) {
 	d := dayOf(h0().Add(16*3600e9+30*60e9), loc)
 	assert.Equal(t, "2026-12-12", d.Format("2006-01-02"))
 	assert.Equal(t, "2026-12-11", dayOf(h0(), nil).Format("2006-01-02"))
+}
+
+// 客户端断开（界面点 "停止"、关闭页面）不中止本轮：本轮继续执行并保存（第 14.5.3 节、第 10.11 节）。
+func TestChatClientDisconnectStillCompletesAndSaves(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	slow := func(n int) []string {
+		cancel() // 模型回复期间客户端断开
+		time.Sleep(50 * time.Millisecond)
+		return textReply("后台完成的回复")(n)
+	}
+	h := newHarness(t, slow)
+	out, err := h.svc.Chat(contract.WithStreamSink(ctx, h.sink), h.user, "crm", ChatInput{Message: "慢一点"}, "")
+	require.NoError(t, err)
+	assert.Equal(t, "后台完成的回复", out.Reply)
+	id, _ := uuid.Parse(out.ConversationID)
+	msgs, err := h.store.Messages(context.Background(), id)
+	require.NoError(t, err)
+	assert.Len(t, msgs, 2, "用户消息与助手回复都已保存")
+}
+
+// 新会话的 conversation 事件在准备轮次（列出能力、构建提示）之前发出：
+// 界面在首个模型事件前点 "停止" 时已拿到会话 ID（ADR-481）。
+func TestChatEmitsConversationBeforeBuildTurn(t *testing.T) {
+	h := newHarness(t, textReply("好的"))
+	var seen []string
+	h.catalog.onList = func() { seen = append(seen, h.sink.types()...) }
+	_, err := h.svc.Chat(h.ctx(), h.user, "crm", ChatInput{Message: "你好"}, "")
+	require.NoError(t, err)
+	require.NotEmpty(t, seen, "列出能力时应已发出 conversation 事件")
+	assert.Equal(t, EventConversation, seen[0])
+	assert.Len(t, h.sink.byName(EventConversation), 1, "conversation 事件只发一次")
 }

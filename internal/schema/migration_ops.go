@@ -46,6 +46,7 @@ type RiskReporter interface {
 
 var _ RiskReporter = (*Service)(nil)
 
+// bounded: 只读常量表，初始化后不再写入。
 var riskByName = map[string]contract.Risk{"low": contract.RiskLow, "medium": contract.RiskMedium, "high": contract.RiskHigh, "critical": contract.RiskCritical}
 
 func atLeastMedium(r string) contract.Risk {

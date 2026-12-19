@@ -92,6 +92,7 @@ type Checker struct {
 func New(engine *expr.Engine) *Checker { return &Checker{engine: engine} }
 
 // workflowVars 是流程表达式的变量（第 11 章）。
+// bounded: 只读常量表，初始化后不再写入。
 var workflowVars = map[string]bool{"context": true, "output": true, "workflow": true, "task": true, "runtime": true, "event": true}
 
 // Check 编译、类型检查并估算成本；Translatable 时再检查可翻译子集。
@@ -231,12 +232,14 @@ func record(name string, fields map[string]Field) (*expr.Record, error) {
 }
 
 // celLogical 是只知道 CEL 类型时取的代表性逻辑类型。
+// bounded: 只读常量表，初始化后不再写入。
 var celLogical = map[string]string{
 	"string": "text", "int": "integer", "double": "decimal", "bool": "boolean", "timestamp": "datetime",
 	"list(string)": "multienum", "map": "json", "dyn": "json",
 }
 
 // systemCEL 是系统列（第 4.7 节）逻辑类型的 CEL 类型名。
+// bounded: 只读常量表，初始化后不再写入。
 var systemCEL = map[string]string{"ref": "string", "user": "string", "datetime": "timestamp", "integer": "int"}
 
 func logical(name string, f Field) (string, error) {

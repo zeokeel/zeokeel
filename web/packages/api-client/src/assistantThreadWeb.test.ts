@@ -66,3 +66,34 @@ describe('联网工具（ADR-271～273）', () => {
     expect(tools[2]?.web).toBeUndefined()
   })
 })
+
+describe('回复引用来源（ADR-481）', () => {
+  it('assistant_message.citations 挂到回复上：只取 http(s)、按网址去重；增量回复收尾时补上', () => {
+    let s = appendUserMessage(initialConversationState(), 't1', '上海天气')
+    s = run(s, [
+      ev('t1', 1, 'assistant_delta', { seq: 1, delta: '晴' }),
+      ev('t1', 2, 'assistant_message', {
+        seq: 1,
+        text: '晴',
+        citations: [
+          { url: 'https://w.example/sh', title: '上海天气' },
+          { url: 'https://w.example/sh', title: '重复' },
+          { url: 'javascript:alert(1)', title: '坏' },
+          { url: 'https://b.example/t' },
+        ],
+      }),
+    ])
+    const a = s.entries.find((e) => e.kind === 'assistant')
+    expect(a?.text).toBe('晴')
+    expect(a?.citations).toEqual([
+      { url: 'https://w.example/sh', title: '上海天气' },
+      { url: 'https://b.example/t', title: 'https://b.example/t' },
+    ])
+  })
+
+  it('没有引用时不带 citations', () => {
+    let s = appendUserMessage(initialConversationState(), 't1', '你好')
+    s = run(s, [ev('t1', 1, 'assistant_message', { seq: 1, text: '你好' })])
+    expect(s.entries.find((e) => e.kind === 'assistant')).not.toHaveProperty('citations')
+  })
+})

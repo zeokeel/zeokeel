@@ -139,3 +139,36 @@ func TestPolicyAndEnum(t *testing.T) {
 		t.Fatalf("removed = %v", ops[0].Removed)
 	}
 }
+
+// 已有表新增引用字段、指向本次新建的对象时，外键必须排在新表建表之后（demo 测试版同步失败：
+// supplier.onboarding → 新建的 supplier_onboarding，外键排在建表之前，执行时报 relation does not exist）。
+func TestExistingTableFKToNewTableAfterCreate(t *testing.T) {
+	ref := "      latest_opp: {type: string, format: uuid, title: 最近商机, x-zeokeel-ref: {object: opportunity}, x-zeokeel-id: " + st.CustPhoneID + "}\n"
+	ops := diff.Diff(input(t, base, st.Join(st.Application, st.Customer+ref, st.Opportunity)))
+	created, fk := -1, -1
+	for i, o := range ops {
+		if o.Kind == diff.CreateTable && o.Table == "opportunity" {
+			created = i
+		}
+		if o.Kind == diff.AddForeignKey && o.Table == "customer" {
+			fk = i
+		}
+	}
+	if created < 0 || fk < 0 {
+		t.Fatalf("应有建表与外键：%v", kinds(ops))
+	}
+	if fk < created {
+		t.Fatalf("customer 上指向新表的外键应在 opportunity 建表之后：%v", kinds(ops))
+	}
+}
+
+// 被引用的表改名时，引用它的外键不算变化（按对象稳定 ID 比较，PG 中外键引用随改名自动跟随，ADR-466）；
+// 外键改为指向另一个对象时仍是变化。
+func TestRenamedRefTableKeepsForeignKey(t *testing.T) {
+	renamed := strings.ReplaceAll(strings.Replace(withOpp, "  name: customer\n", "  name: client\n", 1), "{object: customer}", "{object: client}")
+	check(t, withOpp, renamed, "rename_table client")
+	buddy := "      buddy: {type: string, format: uuid, title: 关联, x-zeokeel-ref: {object: customer}, x-zeokeel-id: " + st.CustPhoneID + "}\n"
+	old := st.Join(st.Application, st.Customer+buddy, st.Opportunity)
+	check(t, old, strings.Replace(old, "{object: customer}, x-zeokeel-id: "+st.CustPhoneID, "{object: opportunity}, x-zeokeel-id: "+st.CustPhoneID, 1),
+		"drop_foreign_key customer.buddy", "add_foreign_key customer.buddy")
+}

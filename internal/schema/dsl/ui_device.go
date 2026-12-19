@@ -14,6 +14,7 @@ type UILocation struct {
 }
 
 // 设备控件适用的逻辑类型。
+// bounded: 只读常量表，初始化后不再写入。
 var deviceWidgetTypes = map[string][]LogicalType{
 	"scan":     {TypeText, TypeRef},
 	"location": {TypeJSON},

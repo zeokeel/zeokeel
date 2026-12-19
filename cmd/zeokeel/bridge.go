@@ -115,7 +115,8 @@ type callLogSink struct{ s *platform.Service }
 
 func toPlatformCallLog(e registry.CallLogEntry) platform.CallLogEntry {
 	return platform.CallLogEntry{ID: e.ID, At: e.At, UserID: e.UserID, ClientID: e.ClientID, Channel: e.Channel, AppKey: e.AppKey, Env: e.Env,
-		CapabilityID: e.CapabilityID, Outcome: e.Outcome, ErrorCode: string(e.ErrorCode), DurationMs: e.DurationMs, IP: e.IP, TraceID: e.TraceID}
+		CapabilityID: e.CapabilityID, Outcome: e.Outcome, ErrorCode: string(e.ErrorCode),
+		ErrorMessage: e.ErrorMessage, ErrorReason: e.ErrorReason, DurationMs: e.DurationMs, IP: e.IP, TraceID: e.TraceID}
 }
 
 func (c callLogSink) WriteCallLogs(ctx context.Context, entries []registry.CallLogEntry) error {
@@ -138,6 +139,8 @@ type registryAppStates struct {
 	src platformAppStates
 	// testStage 返回测试环境快照（草稿）中的 Application.spec.mcp.stage；为空或未加载时按默认 readonly（第 6.20.3 节）。
 	testStage func(app string) string
+	// loads 是能力加载记录（ADR-468，wire_loadstatus.go）；nil 时 not_found 不附 appLoadError。
+	loads registry.AppLoadErrors
 }
 
 func parseStage(s string, def registry.MCPStage) (registry.MCPStage, error) {

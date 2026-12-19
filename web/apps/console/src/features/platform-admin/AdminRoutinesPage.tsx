@@ -11,10 +11,9 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, ErrorState, formatCount, px, RowActions, tokens } from '@zeokeel/ui'
+import { cssVar, ErrorState, formatCount, LinkButton, px, RowActions, tokens } from '@zeokeel/ui'
 import { App, Button, Card, Input, Modal, Select, Skeleton, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { RoutineRunTag, RoutineStateTag } from '../assistant/RoutinesPage.tsx'
@@ -80,9 +79,9 @@ export function AdminRoutinesView() {
       title={t('adminRoutines.title')}
       description={t('adminRoutines.subtitle')}
       actions={
-        <Link to="/admin/models/billing?tab=usage&purpose=routine" data-action="admin-routine-usage">
+        <LinkButton to="/admin/models/billing?tab=usage&purpose=routine" data-action="admin-routine-usage">
           {t('adminRoutines.usageLink')}
-        </Link>
+        </LinkButton>
       }
     >
       <div
@@ -97,7 +96,7 @@ export function AdminRoutinesView() {
         {cards.map(([k, v]) => (
           <Card key={k} size="small">
             <div style={{ color: cssVar('color.textSecondary') }}>{t(`adminRoutines.summary.${k}`)}</div>
-            <div style={{ fontSize: tokens.font.size.xl, fontWeight: 600 }}>
+            <div style={{ fontSize: tokens.font.size.xl, fontWeight: tokens.font.weight.semibold }}>
               {v === undefined ? '—' : formatCount(v)}
             </div>
           </Card>
@@ -106,7 +105,7 @@ export function AdminRoutinesView() {
       <Card>
         <div style={{ display: 'flex', gap: tokens.space[2], marginBottom: tokens.space[3], flexWrap: 'wrap' }}>
           <Select
-            style={{ width: 180 }}
+            style={{ width: tokens.control.width.md }}
             value={filter.status ?? ''}
             onChange={(v) => setFilter((f) => ({ ...f, status: v === '' ? undefined : (v as RoutineAdminStatus) }))}
             options={[
@@ -169,9 +168,9 @@ export function AdminRoutinesView() {
                   <div
                     data-zk="admin-routine-row"
                     data-routine={r.name}
-                    style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}
                   >
-                    <span style={{ fontWeight: 500 }}>{r.name}</span>
+                    <span style={{ fontWeight: tokens.font.weight.medium }}>{r.name}</span>
                     <Typography.Text type="secondary" ellipsis={{ tooltip: r.instruction }} style={{ maxWidth: 320 }}>
                       {r.instruction}
                     </Typography.Text>
@@ -207,7 +206,14 @@ export function AdminRoutinesView() {
                 width: 180,
                 render: (_: unknown, r: Routine) =>
                   r.lastRun ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: tokens.space[1],
+                      }}
+                    >
                       <RoutineRunTag run={r.lastRun} />
                       <span style={{ color: cssVar('color.textSecondary'), fontSize: tokens.font.size.xs }}>
                         {dt(r.lastRun.at)}

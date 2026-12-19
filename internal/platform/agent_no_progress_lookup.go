@@ -74,6 +74,7 @@ func agentLookupRelevant(content string, terms []string) bool {
 const agentQuestionStopRunes = "的了吗呢吧啊呀嘛是我你您他她它们么和与及或把被给请帮这那就都也还很再又哪啥谁怎什"
 
 // agentQuestionStopWords 是泛化的二字组（疑问、客套、"公司"等几乎出现在任何资料里的词）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentQuestionStopWords = map[string]bool{
 	"一下": true, "多少": true, "可以": true, "能否": true, "是否": true, "如何": true, "需要": true, "公司": true,
 	"现在": true, "时候": true, "告诉": true, "知道": true, "查询": true, "查找": true, "查看": true, "看看": true,
@@ -81,6 +82,7 @@ var agentQuestionStopWords = map[string]bool{
 	"内容": true, "问题": true, "目前": true, "具体": true, "有关": true, "继续": true,
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var agentQuestionLatinStop = map[string]bool{
 	"the": true, "and": true, "for": true, "what": true, "how": true, "is": true, "are": true, "of": true, "to": true,
 	"in": true, "on": true, "a": true, "an": true, "me": true, "my": true, "please": true, "can": true, "you": true,

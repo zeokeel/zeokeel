@@ -122,6 +122,35 @@ describe('EmptyState', () => {
     expect(s).not.toContain('crm.role.list')
     expect(s).not.toContain('重试')
   })
+  it('平台缺陷带编号时提供 "复制编号"；无编号时不提供（ADR-467）', () => {
+    const e = errorFromResponse(500, {
+      code: 'internal',
+      message: '内部错误',
+      traceId: '01a2895a-9b12-7c6a-baf4-a21f99cf438f',
+    })
+    const s = html(<ErrorState error={e} />)
+    expect(s).toContain('data-action="copy-error-ref"')
+    expect(s).toContain('复制编号')
+    const n = html(<ErrorState error={errorFromResponse(500, { code: 'internal', message: '内部错误' })} />)
+    expect(n).toContain('平台内部错误，已记录')
+    expect(n).not.toContain('复制编号')
+  })
+  it('能力不存在且带 appLoadError：在折叠的技术详情里显示应用加载原因（ADR-467）', () => {
+    const e = errorFromResponse(404, {
+      code: 'not_found',
+      message: '能力 crm.lead.query 不存在',
+      traceId: 't-2',
+      details: { reason: 'capability_not_found', appLoadError: '对象 lead 的字段 owner 引用了不存在的对象 staff' },
+    })
+    const s = html(<ErrorState error={e} />)
+    expect(s).toContain('<details')
+    expect(s).toContain('技术详情')
+    expect(s).toContain('对象 lead 的字段 owner 引用了不存在的对象 staff')
+    expect(s).not.toContain('crm.lead.query')
+    expect(
+      html(<ErrorState error={errorFromResponse(500, { code: 'internal', message: 'x', traceId: 't' })} />),
+    ).not.toContain('<details')
+  })
   it('不可重试的业务错误：显示消息与提示，不提供重试', () => {
     const e = errorFromResponse(403, {
       code: 'forbidden',
@@ -291,6 +320,22 @@ describe('StepWizard', () => {
     expect(s).toContain('上一步')
     expect(s).toContain('内容')
   })
+  it('页头、操作、面板与页脚用样式类布局（窄屏由 CSS 改为上下排列，不靠内联样式，ADR-480）', () => {
+    const s = html(
+      <StepWizard
+        steps={[{ key: 'a', title: '描述需求' }]}
+        current={0}
+        toolbar={<button type="button">稍后继续</button>}
+        onNext={() => {}}
+      >
+        <p>内容</p>
+      </StepWizard>,
+    )
+    expect(s).toMatch(/class="zk-wizard-head"(?![^>]*style="[^"]*display)/)
+    expect(s).toMatch(/class="zk-wizard-tools"(?![^>]*style)/)
+    expect(s).toContain('class="zk-wizard-panel"')
+    expect(s).toContain('class="zk-wizard-foot"')
+  })
 })
 
 describe('QuestionCard', () => {
@@ -323,5 +368,19 @@ describe('KpiCard', () => {
     expect(s).toContain('待审批')
     expect(s).toContain('12')
     expect(s).toContain('较上期增加 3')
+  })
+})
+
+describe('SectionTitle（卡片、对话框、详情内的分区小标题，ADR-480）', () => {
+  it('渲染为 h3（可改级别），用 zk-subtitle 样式（16/600，与 Section 标题同级），inline 时不留下边距', async () => {
+    const { SectionTitle } = await import('./SectionTitle.tsx')
+    expect(html(<SectionTitle>参数</SectionTitle>)).toBe('<h3 class="zk-subtitle">参数</h3>')
+    expect(
+      html(
+        <SectionTitle level={4} inline>
+          步骤
+        </SectionTitle>,
+      ),
+    ).toBe('<h4 class="zk-subtitle" data-inline="true">步骤</h4>')
   })
 })

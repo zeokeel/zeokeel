@@ -76,6 +76,7 @@ func runDoctor(ctx context.Context, cfg *config.Config, afterRestore bool) ([]st
 	checks = append(checks, kekCheck(ctx, cfg, pools), filesDirCheck(cfg), snapshotsCheck(ctx, pools), filesDomainCheck(cfg),
 		billingCheck(ctx, pools.Runtime, cfg.Server.Timezone), // doctor_billing.go
 		appOwnerHygieneCheck(ctx, pools.Runtime))              // doctor_owner.go（ADR-227）
+	checks = append(checks, robustnessChecks(ctx, cfg, pools.Runtime)...) // doctor_robust.go（ADR-474）
 	if afterRestore {
 		checks = append(checks, filesAfterRestoreCheck(ctx, cfg, pools))      // doctor_files.go
 		checks = append(checks, workspacesAfterRestoreCheck(ctx, cfg, pools)) // doctor_workspaces.go（ADR-298）

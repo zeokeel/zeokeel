@@ -11,6 +11,7 @@ const (
 	StageWrite        = "write"
 )
 
+// bounded: 只读常量表，初始化后不再写入。
 var stageRank = map[string]int{StageOff: 0, StageReadonly: 1, StageWriteConfirm: 2, StageWrite: 3}
 
 // MinStage 返回较低的阶段（实际 stage = min(应用 stage, 客户端策略 stage)）。

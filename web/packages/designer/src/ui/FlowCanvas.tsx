@@ -82,13 +82,21 @@ const LABEL_BG_STYLE = {
   stroke: 'var(--zk-color-split, rgba(5,5,5,0.06))',
 } as const
 
-/** 画布节点（xyflow Node）：拖动中的位置优先；handles 给出时连线从指定的两侧进出。 */
+/** 节点已测得的尺寸（xyflow 的 dimensions 变更）。 */
+export type NodeSizes = Readonly<Record<string, { width: number; height: number }>>
+
+/**
+ * 画布节点（xyflow Node）：拖动中的位置优先；handles 给出时连线从指定的两侧进出。
+ * sizes 为已测得的尺寸：受控模式下每次重建节点数组（例如点选节点）都会丢掉 xyflow 的测量结果，
+ * 节点在重新测量前被隐藏（visibility: hidden），双击的第二下会落到画布上（触发缩放而不是打开对象）。
+ */
 export function flowNodes(
   nodes: readonly CanvasNode[],
   moved: Readonly<Record<string, XY>>,
   selection: Selection,
   connectable: boolean,
   handles?: Handles,
+  sizes: NodeSizes = {},
 ): Node[] {
   return nodes.map((n) => ({
     id: n.id,
@@ -98,6 +106,7 @@ export function flowNodes(
     selected: selection?.type === 'node' && selection.id === n.id,
     connectable: n.connectable ?? connectable,
     deletable: false,
+    ...(sizes[n.id] ? { measured: sizes[n.id] } : {}),
     ...(handles ? { sourcePosition: handles.source as Position, targetPosition: handles.target as Position } : {}),
   }))
 }
@@ -134,13 +143,21 @@ export function FlowCanvas({
   handles,
 }: FlowCanvasProps) {
   const [moved, setMoved] = useState<Record<string, XY>>({})
+  const [sizes, setSizes] = useState<Record<string, { width: number; height: number }>>({})
   const scheme = useColorScheme()
   const rfNodes: Node[] = useMemo(
-    () => flowNodes(nodes, moved, selection, Boolean(onConnect), handles),
-    [nodes, moved, selection, onConnect, handles],
+    () => flowNodes(nodes, moved, selection, Boolean(onConnect), handles, sizes),
+    [nodes, moved, selection, onConnect, handles, sizes],
   )
   const rfEdges: Edge[] = useMemo(() => flowEdges(edges, selection), [edges, selection])
   const onNodesChange = (changes: NodeChangeset<Node>) => {
+    const dims = changes.getByType('dimensions').filter((c) => c.dimensions)
+    if (dims.length > 0)
+      setSizes((m) => {
+        const next = { ...m }
+        for (const c of dims) if (c.dimensions) next[c.id] = c.dimensions
+        return next
+      })
     const pos = changes.getByType('position')
     if (pos.length === 0) return
     setMoved((m) => {
@@ -151,7 +168,18 @@ export function FlowCanvas({
   }
   return (
     <section
-      style={{ height, border: '1px solid var(--zk-color-split, rgba(5,5,5,0.06))', borderRadius: 6 }}
+      style={{
+        height,
+        border: '1px solid var(--zk-color-split, rgba(5,5,5,0.06))',
+        borderRadius: 6,
+        // 不可连线（只读预览等）时连接点透明：圆点暗示可以拖线，实际不能
+        ...(onConnect
+          ? {}
+          : ({
+              '--xy-handle-background-color': 'transparent',
+              '--xy-handle-border-color': 'transparent',
+            } as CSSProperties)),
+      }}
       aria-label={ariaLabel}
     >
       <ReactFlow

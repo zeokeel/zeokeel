@@ -1,21 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, PageHeader, StatusTag } from '@zeokeel/ui'
 import {
-  Alert,
-  Button,
-  Descriptions,
-  Drawer,
-  Popconfirm,
-  Select,
-  Skeleton,
-  Space,
-  Table,
-  Timeline,
-  Typography,
-} from 'antd'
-import { Link, useParams, useSearchParams } from 'react-router'
+  ConfirmButton,
+  EmptyState,
+  errorText,
+  LinkButton,
+  PageHeader,
+  SectionTitle,
+  StatusTag,
+  Toolbar,
+  tokens,
+} from '@zeokeel/ui'
+import { Alert, Button, Card, Descriptions, Drawer, Select, Skeleton, Space, Table, Timeline, Typography } from 'antd'
+import { useParams, useSearchParams } from 'react-router'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem, useAction } from '../../shared/useAction.ts'
 import { useCapabilities } from '../useNav.ts'
@@ -100,11 +98,16 @@ export function FlowRunsTableView({
                 {t('flowRuns.view')}
               </Button>
               {canCancel && canCancelFlow(r.status) && (
-                <Popconfirm title={t('flowRuns.cancelConfirm')} onConfirm={() => onCancel(r.id)}>
-                  <Button size="small" danger disabled={busy} data-action="cancel-run">
-                    {t('flowRuns.cancel')}
-                  </Button>
-                </Popconfirm>
+                <ConfirmButton
+                  size="small"
+                  danger
+                  disabled={busy}
+                  data-action="cancel-run"
+                  confirm={{ title: t('flowRuns.cancelConfirm') }}
+                  onConfirm={() => onCancel(r.id)}
+                >
+                  {t('flowRuns.cancel')}
+                </ConfirmButton>
               )}
             </Space>
           ),
@@ -149,7 +152,7 @@ export function FlowRunDetailView({ data, titles }: { data: FlowGetOutput; title
         ]}
       />
       <div>
-        <Typography.Title level={5}>{t('flowRuns.steps')}</Typography.Title>
+        <SectionTitle>{t('flowRuns.steps')}</SectionTitle>
         {data.steps.length === 0 ? (
           <Typography.Text type="secondary">{t('flowRuns.noSteps')}</Typography.Text>
         ) : (
@@ -236,46 +239,51 @@ export function FlowRunsPage() {
         description={t('flowRuns.intro')}
         actions={
           <Space>
-            <Link to={`/studio/${encodeURIComponent(app)}/flows`}>{t('flowRuns.designFlows')}</Link>
+            <LinkButton to={`/studio/${encodeURIComponent(app)}/flows`}>{t('flowRuns.designFlows')}</LinkButton>
             <Button onClick={() => void refresh()}>{t('flowRuns.refresh')}</Button>
           </Space>
         }
       />
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Select
-          style={{ minWidth: 180 }}
-          aria-label={t('flowRuns.workflow')}
-          data-zk="runs-workflow"
-          value={workflow}
-          onChange={(v: string) => set('workflow', v)}
-          options={[
-            { value: '', label: t('flowRuns.allWorkflows') },
-            ...[...names.entries()].map(([value, label]) => ({ value, label })),
-          ]}
+      {/* 列表布局（第 12.10.4 节，ADR-480）：筛选工具栏与表格在页头下方的同一张卡片里 */}
+      <Card data-zk="flow-runs-card">
+        <Toolbar>
+          <Select
+            style={{ minWidth: tokens.control.width.md }}
+            aria-label={t('flowRuns.workflow')}
+            data-zk="runs-workflow"
+            value={workflow}
+            onChange={(v: string) => set('workflow', v)}
+            options={[
+              { value: '', label: t('flowRuns.allWorkflows') },
+              ...[...names.entries()].map(([value, label]) => ({ value, label })),
+            ]}
+          />
+          <Select
+            style={{ minWidth: tokens.control.width.sm }}
+            aria-label={t('flowRuns.status')}
+            data-zk="runs-status"
+            value={status}
+            onChange={(v: string) => set('status', v)}
+            options={[
+              { value: '', label: t('flowRuns.allStatuses') },
+              ...FLOW_STATUSES.map((s) => ({ value: s, label: t(`flowRuns.statuses.${s}`) })),
+            ]}
+          />
+          <Typography.Text type="secondary">{t('flowRuns.limitHint')}</Typography.Text>
+        </Toolbar>
+        {list.error && (
+          <Alert type="error" showIcon title={errorText(t, list.error)} style={{ marginBottom: tokens.space[3] }} />
+        )}
+        <FlowRunsTableView
+          items={list.data?.items ?? []}
+          titles={titles}
+          loading={list.isPending}
+          busy={busy}
+          canCancel={canCancel}
+          onView={(id) => set('run', id)}
+          onCancel={cancel}
         />
-        <Select
-          style={{ minWidth: 140 }}
-          aria-label={t('flowRuns.status')}
-          data-zk="runs-status"
-          value={status}
-          onChange={(v: string) => set('status', v)}
-          options={[
-            { value: '', label: t('flowRuns.allStatuses') },
-            ...FLOW_STATUSES.map((s) => ({ value: s, label: t(`flowRuns.statuses.${s}`) })),
-          ]}
-        />
-        <Typography.Text type="secondary">{t('flowRuns.limitHint')}</Typography.Text>
-      </Space>
-      {list.error && <Alert type="error" showIcon title={errorText(t, list.error)} style={{ marginBottom: 12 }} />}
-      <FlowRunsTableView
-        items={list.data?.items ?? []}
-        titles={titles}
-        loading={list.isPending}
-        busy={busy}
-        canCancel={canCancel}
-        onView={(id) => set('run', id)}
-        onCancel={cancel}
-      />
+      </Card>
       <Drawer
         open={!!runId}
         title={t('flowRuns.detail')}
@@ -283,11 +291,15 @@ export function FlowRunsPage() {
         onClose={() => set('run', '')}
         extra={
           canCancel && detail.data && canCancelFlow(detail.data.instance.status) ? (
-            <Popconfirm title={t('flowRuns.cancelConfirm')} onConfirm={() => cancel(runId)}>
-              <Button danger disabled={busy} data-action="cancel-run-detail">
-                {t('flowRuns.cancel')}
-              </Button>
-            </Popconfirm>
+            <ConfirmButton
+              danger
+              disabled={busy}
+              data-action="cancel-run-detail"
+              confirm={{ title: t('flowRuns.cancelConfirm') }}
+              onConfirm={() => cancel(runId)}
+            >
+              {t('flowRuns.cancel')}
+            </ConfirmButton>
           ) : null
         }
       >

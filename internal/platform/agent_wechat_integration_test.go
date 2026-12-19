@@ -437,17 +437,17 @@ func TestWechatInboundMediaAndBusy(t *testing.T) {
 	if _, err := e.svc.WechatDeliver(ctx, 10); err != nil {
 		t.Fatal(err)
 	}
-	if got := api.texts(); len(got) != 1 || !strings.Contains(got[0], "只能在微信里发文字") || !strings.Contains(got[0], "https://paas.example.com/assistant") {
+	if got := api.texts(); len(got) != 1 || !strings.Contains(got[0], "没有收到") || !strings.Contains(got[0], "https://paas.example.com/assistant") {
 		t.Fatalf("媒体回复 = %v", got)
 	}
 	if n := e.count(t, `SELECT count(*) FROM platform.agent_task WHERE user_id = $1`, user); n != 0 {
 		t.Fatal("媒体消息不应建任务")
 	}
-	// 3 个活跃任务
+	// 3 个活跃对话任务（后台任务不挡住对话，ADR-473）
 	conv := e.seedAgentConversation(t, user)
 	lease := now.Add(5 * time.Minute)
 	for range 3 {
-		task := e.createAgentTask(t, user, conv)
+		task := e.createAgentTask(t, user, conv, func(in *CreateTaskInput) { in.Priority = AgentTurnPriority })
 		if _, err := e.svc.TransitionTask(ctx, TransitionTaskInput{TaskID: task.ID, To: TaskRunning, Trigger: TriggerClaim, LeaseUntil: &lease}); err != nil {
 			t.Fatal(err)
 		}

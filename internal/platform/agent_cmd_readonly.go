@@ -21,6 +21,7 @@ import (
 // 不含 git：仓库自带的配置（core.fsmonitor、diff.external 等）可以让 `git status` 执行任意程序。
 
 // agentReadOnlyPrograms 是参数不会导致写文件或执行其他程序的只读程序（个别程序的危险参数在 agentReadOnlyArgsOK 中排除）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentReadOnlyPrograms = map[string]bool{
 	"ls": true, "cat": true, "head": true, "tail": true, "wc": true, "grep": true, "egrep": true, "fgrep": true,
 	"rg": true, "file": true, "stat": true, "du": true, "df": true, "pwd": true, "echo": true, "printf": true,
@@ -32,6 +33,7 @@ var agentReadOnlyPrograms = map[string]bool{
 }
 
 // agentVersionPrograms 是只带版本参数时视为只读的程序（必须是裸命令名，不接受 ./xxx 这类工作区脚本）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentVersionPrograms = map[string]bool{
 	"python": true, "python3": true, "node": true, "npm": true, "npx": true, "pip": true, "pip3": true,
 	"pandoc": true, "git": true, "rg": true, "jq": true, "sqlite3": true, "curl": true, "wget": true, "bash": true,

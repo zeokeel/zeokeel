@@ -20,6 +20,13 @@ export function layoutCss(t: Tokens): string {
 @container zk-studio-header (max-width:${STUDIO_HEADER_FULL - 1}px){.zk-studio-secondary{display:none;}.zk-studio-overflow{display:inline-flex !important;}}
 @container zk-studio-header (max-width:${STUDIO_HEADER_MIN - 1}px){.zk-studio-tertiary{display:none;}}
 @container zk-studio-header (max-width:${STUDIO_HEADER_PHONE - 1}px){.zk-studio-tag{display:none;}.zk-studio-assistant{display:none;}}
-@media (max-width:${narrow}px){.ant-table-wrapper .ant-table-thead>tr>th,.ant-table-wrapper .ant-table-tbody>tr>td{white-space:nowrap;}.ant-table-wrapper .ant-table-content,.ant-table-wrapper .ant-table-body{overflow-x:auto;}.zk-composer-foot{flex-direction:column;flex-wrap:nowrap !important;align-items:stretch !important;}.zk-composer-start{align-items:stretch !important;}.zk-composer-start .ant-btn{width:100%;}.zk-composer .zk-chip{max-width:100% !important;}}
+.zk-wizard-head{display:flex;align-items:center;gap:${t.space[6]}px;margin-bottom:${t.space[8]}px;}
+.zk-wizard-steps{flex:1;min-width:0;}
+.zk-wizard-tools{display:flex;gap:${t.space[2]}px;flex:none;}
+.zk-wizard-panel{padding:${t.space[10]}px;}
+.zk-wizard-foot{display:flex;align-items:center;gap:${t.space[2]}px;flex-wrap:wrap;margin-top:${t.space[8]}px;padding-top:${t.space[6]}px;}
+@media (max-width:${t.breakpoint.wizard - 1}px){.zk-wizard-head{flex-direction:column;align-items:stretch;gap:${t.space[4]}px;margin-bottom:${t.space[6]}px;}.zk-wizard-tools{order:-1;justify-content:flex-end;flex-wrap:wrap;}.zk-wizard-panel{padding:${t.space[6]}px;}}
+@media (max-width:${narrow}px){.zk-wizard-panel{padding:${t.space[4]}px;}}
+@media (max-width:${narrow}px){.ant-table-wrapper .ant-table-thead>tr>th,.ant-table-wrapper .ant-table-tbody>tr>td{white-space:nowrap;}.ant-table-wrapper .ant-table-content,.ant-table-wrapper .ant-table-body{overflow-x:auto;}.zk-composer-foot{flex-direction:column;flex-wrap:nowrap !important;align-items:stretch !important;}.zk-composer-start{align-items:stretch !important;}.zk-composer-start .ant-btn{width:100%;}.zk-composer .zk-chip{max-width:100% !important;}[data-zk="table-toolbar"] .ant-btn:has(> .zk-hide-narrow){padding-inline:0;width:${t.control.height}px;}}
 `
 }

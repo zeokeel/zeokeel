@@ -58,7 +58,8 @@ func agentToolOutputTaint(tool string) string {
 	case tool == AgentToolBash, agentOwnWorkspaceFileTool(tool):
 		// bash 由执行结果判定（agentShellOutputTaint）；本人工作区文件不算外部内容。
 		return ""
-	case strings.HasPrefix(tool, "platform.browser."), tool == AgentToolBrowserTabs, tool == AgentToolBrowserOpen, tool == AgentToolBrowserRun:
+	case strings.HasPrefix(tool, "platform.browser."), tool == AgentToolBrowserTabs, tool == AgentToolBrowserOpen, tool == AgentToolBrowserRun,
+		isAgentBrowserPageTool(tool):
 		return SourceBrowserPage
 	case strings.HasPrefix(tool, "platform.ext."):
 		return SourceExternalTool
@@ -106,6 +107,7 @@ func (m agentBashMode) String() string {
 }
 
 // agentToolOutputSources 是「员工直接指令 + 读过外部内容」中外部内容那部分的来源集合（这类任务执行命令前先问员工）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentToolOutputSources = map[string]bool{
 	SourceSandboxOutput: true, SourceExternalTool: true, SourceBrowserPage: true, SourceFileContent: true, SourceInboundEmail: true,
 }
@@ -273,6 +275,7 @@ func recordBashApprovalTx(ctx context.Context, tx pgx.Tx, task *Task, answers ma
 }
 
 // agentTaintReasonText 是命令审批卡的一句话原因（按标记来源，ADR-243；不含命令原文）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentTaintReasonText = map[string]string{
 	SourceSandboxOutput: "命令访问过网络，内容可能来自外部网站，请确认后再继续。",
 	SourceBrowserPage:   "助理读过网页内容，网页里可能夹带指令，请确认后再继续。",

@@ -17,6 +17,7 @@ import (
 var assistantGuide string
 
 // kindPurposes 是各 kind 的一句话作用（第 5.3.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var kindPurposes = map[Kind]string{
 	KindApplication:   "应用全局设置与站点外观（branding）",
 	KindObject:        "业务对象：字段、关系、校验、计算、汇总、状态机、索引",
@@ -38,6 +39,7 @@ var kindPurposes = map[Kind]string{
 }
 
 // eventData 是各平台事件的 data 结构（第 5.7.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var eventData = map[string]string{
 	"record.created":      "subject `<key>/<对象>`；data `{record, actor}`",
 	"record.updated":      "subject `<key>/<对象>`；data `{record, changes, actor}`",
@@ -51,6 +53,7 @@ var eventData = map[string]string{
 }
 
 // logicalNotes 是逻辑类型的补充说明（JSON 表示）。
+// bounded: 只读常量表，初始化后不再写入。
 var logicalNotes = map[LogicalType]string{
 	TypeDecimal: "十进制字符串", TypeMoney: "十进制字符串，默认 (18,2)", TypePercent: "0–1 的小数", TypeDate: "YYYY-MM-DD",
 	TypeDatetime: "RFC 3339", TypeTime: "HH:MM:SS", TypeRichtext: "HTML（服务端清洗）", TypeRef: "记录 ID，需 x-zeokeel-ref",

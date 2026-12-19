@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { UiPreferences } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText, PageHeader } from '@zeokeel/ui'
+import { errorText, PageHeader, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, Form, InputNumber, Select, Skeleton, Typography } from 'antd'
 import { Link } from 'react-router'
 import { normalizePreferences, PREFERENCES_KEY, usePreferences } from '../../shared/preferences.ts'
@@ -36,7 +36,7 @@ export function PreferencesPage() {
       <PageHeader title={t('me.preferences')} />
       <Card>
         {/* 主题与外观设置统一在 /me/appearance（第八轮审计：这里不再重复一个主题下拉） */}
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }} data-zk="pref-appearance-hint">
+        <Typography.Paragraph type="secondary" style={{ marginBottom: tokens.space[5] }} data-zk="pref-appearance-hint">
           {t('prefs.themeInAppearance')}{' '}
           <Link to="/me/appearance" data-action="pref-open-appearance">
             {t('prefs.appearanceLink')}
@@ -68,8 +68,8 @@ export function PreferencesPage() {
         </Form>
         {ctx.hasAssistant && current['assistant.onboarding'] === 'done' && (
           // 重新显示员工新手引导（ADR-261）：删除偏好键，下次打开 AI 工作台时再出现
-          <div style={{ marginTop: 24 }} data-zk="pref-onboarding">
-            <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          <div style={{ marginTop: tokens.space[6] }} data-zk="pref-onboarding">
+            <Typography.Paragraph type="secondary" style={{ marginBottom: tokens.space[2] }}>
               {t('aiOnboarding.reshowHint')}
             </Typography.Paragraph>
             <Button

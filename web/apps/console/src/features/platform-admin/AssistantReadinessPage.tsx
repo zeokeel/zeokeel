@@ -2,7 +2,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { hasAbility } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, usePermissions, useUserNames } from '@zeokeel/renderer'
-import { cssVar, ErrorState, formatCount, formatMoney, hairline, px, StatusTag, tokens } from '@zeokeel/ui'
+import {
+  cssVar,
+  ErrorState,
+  formatCount,
+  formatMoney,
+  hairline,
+  LinkButton,
+  px,
+  SectionTitle,
+  StatusTag,
+  tokens,
+} from '@zeokeel/ui'
 import { Button, Card, Skeleton, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -145,11 +156,13 @@ function ItemRow({
             {t('readiness.item.billing.action')}
           </Button>
         ) : (
-          <Link to={readinessHref(item)} data-action={`readiness-go-${item.key}`}>
-            <Button type={item.blocking ? 'primary' : 'default'} tabIndex={-1}>
-              {t(isBilling ? 'readiness.item.billing.actionView' : `readiness.item.${item.key}.action`)}
-            </Button>
-          </Link>
+          <LinkButton
+            to={readinessHref(item)}
+            data-action={`readiness-go-${item.key}`}
+            type={item.blocking ? 'primary' : 'default'}
+          >
+            {t(isBilling ? 'readiness.item.billing.actionView' : `readiness.item.${item.key}.action`)}
+          </LinkButton>
         )}
       </div>
     </div>
@@ -295,11 +308,13 @@ export function AssistantReadinessPage() {
                   <StatusTag tone={summary.ready ? 'success' : 'error'}>
                     {t(summary.ready ? 'readiness.status.ok' : 'readiness.status.todo')}
                   </StatusTag>
-                  <Typography.Title level={4} style={{ margin: `${px(tokens.space[2])} 0 ${px(tokens.space[1])}` }}>
-                    {summary.ready
-                      ? t('readiness.verdictReady')
-                      : t('readiness.verdictBlocked', { count: summary.blocking })}
-                  </Typography.Title>
+                  <div style={{ margin: `${px(tokens.space[2])} 0 ${px(tokens.space[1])}` }}>
+                    <SectionTitle inline>
+                      {summary.ready
+                        ? t('readiness.verdictReady')
+                        : t('readiness.verdictBlocked', { count: summary.blocking })}
+                    </SectionTitle>
+                  </div>
                   <Typography.Paragraph type="secondary">
                     {t(summary.ready ? 'readiness.verdictReadyHint' : 'readiness.verdictBlockedHint')}
                   </Typography.Paragraph>

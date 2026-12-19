@@ -24,3 +24,13 @@ UPDATE platform.agent_task
 -- 执行正常返回：清零连续出错计数。
 UPDATE platform.agent_task SET run_errors = 0, retry_after = NULL
  WHERE id = $1 AND (run_errors <> 0 OR retry_after IS NOT NULL);
+
+-- name: user_active_counts
+-- 每用户名额判定（第 20.3.6 节，ADR-473）：其他活跃主任务（running / waiting_*，子任务不计）总数，
+-- 及其中用户对话任务（priority ≥ $3）的数目；$2 为要排除的任务自身（新建时传零 UUID）。
+-- 定时唤醒（wait_until：waiting_external 且 waiting_for.id = timer）不占名额（ADR-473）。
+SELECT count(*)::int, (count(*) FILTER (WHERE priority >= $3))::int
+  FROM platform.agent_task
+ WHERE user_id = $1 AND id <> $2 AND parent_task_id IS NULL
+   AND state IN ('running', 'waiting_user', 'waiting_approval', 'waiting_external')
+   AND NOT (state = 'waiting_external' AND waiting_for->>'id' = 'timer');

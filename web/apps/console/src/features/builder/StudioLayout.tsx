@@ -18,6 +18,7 @@ import {
   EmptyState,
   EnvBadge,
   hairline,
+  LinkButton,
   StatusTag,
   type TokenPath,
   tokens,
@@ -79,9 +80,9 @@ export function TestEnvEntry({ app, testenv }: { app: string; testenv: TestEnvIn
   const enc = encodeURIComponent(app)
   if (testenv !== undefined && (testenv?.status ?? 'none') === 'none') {
     return (
-      <Link to={`/studio/${enc}/test`} tabIndex={-1} data-action="create-test">
-        <Button>{t('builder.studio.createTest')}</Button>
-      </Link>
+      <LinkButton to={`/studio/${enc}/test`} data-action="create-test">
+        {t('builder.studio.createTest')}
+      </LinkButton>
     )
   }
   return (
@@ -203,11 +204,9 @@ export function StudioDesktopOnly() {
         title={t('builder.studio.desktopOnlyTitle')}
         description={t('builder.studio.desktopOnlyDesc')}
         action={
-          <Link to="/" tabIndex={-1}>
-            <Button type="primary" data-action="studio-desktop-only-home">
-              {t('builder.studio.desktopOnlyHome')}
-            </Button>
-          </Link>
+          <LinkButton to="/" type="primary" data-action="studio-desktop-only-home">
+            {t('builder.studio.desktopOnlyHome')}
+          </LinkButton>
         }
       />
     </div>
@@ -267,12 +266,12 @@ function AppSettingsLayout({ app, info }: { app: string; info: AppItemV2 | undef
         </div>
         <div style={{ flex: 1 }} />
         {/* 角色与成员 / 使用情况（ADR-291） */}
-        <Link
+        <LinkButton
           to={pathname.endsWith('/usage') ? `/studio/${enc}/roles` : `/studio/${enc}/usage`}
           data-action="settings-usage-toggle"
         >
-          <Button>{pathname.endsWith('/usage') ? t('appRoles.title') : t('appUsage.navTitle')}</Button>
-        </Link>
+          {pathname.endsWith('/usage') ? t('appRoles.title') : t('appUsage.navTitle')}
+        </LinkButton>
         {info?.launchedAt && (
           <a href={`/a/${enc}/`} target="_blank" rel="noreferrer" data-action="open-prod">
             <Button icon={<ExportOutlined />} iconPlacement="end">
@@ -355,11 +354,7 @@ function BuilderLayout() {
           </span>
         )}
         <span className="zk-studio-secondary">
-          {!launched && a && (
-            <Link to={`/new?app=${enc}`} tabIndex={-1}>
-              <Button>{t('builder.studio.continueWizard')}</Button>
-            </Link>
-          )}
+          {!launched && a && <LinkButton to={`/new?app=${enc}`}>{t('builder.studio.continueWizard')}</LinkButton>}
           <TestEnvEntry app={app} testenv={testenv.data} />
           {launched && (
             <a href={`/a/${enc}/`} target="_blank" rel="noreferrer" data-action="open-prod">

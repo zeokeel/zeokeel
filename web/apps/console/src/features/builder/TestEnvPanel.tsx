@@ -2,15 +2,17 @@
 
 import { DatabaseOutlined, ExportOutlined, RobotOutlined, SyncOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { TestEnvInfo, TestEnvJob } from '@zeokeel/api-client'
+import type { TestEnvInfo } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { EmptyState, EnvBadge, ErrorState, Section, StatusTag, TimeText, tokens } from '@zeokeel/ui'
 import { Alert, App, Button, Descriptions, Skeleton, Space, Table, Typography } from 'antd'
-import { type ReactNode, useMemo } from 'react'
-import { idem, useAction } from '../../shared/useAction.ts'
-import { builderKeys, recentEffects, testEnvEffectsQuery, testEnvExists, useDraft, useTestEnv } from './api.ts'
+import { type ReactNode, useMemo, useState } from 'react'
+import { useAction } from '../../shared/useAction.ts'
+import { recentEffects, runTestEnvJob, testEnvEffectsQuery, testEnvExists, useDraft, useTestEnv } from './api.ts'
 import { objectTitles } from './logic.ts'
+
+type JobCap = 'sync' | 'seed' | 'reset' | 'clear'
 
 const STATUS_COLOR: Record<string, 'green' | 'blue' | 'orange' | 'red' | 'default'> = {
   ready: 'green',
@@ -19,6 +21,23 @@ const STATUS_COLOR: Record<string, 'green' | 'blue' | 'orange' | 'red' | 'defaul
   blocked: 'orange',
   failed: 'red',
   none: 'default',
+}
+
+/**
+ * "让助手修复" 的预填消息（ADR-468）：把测试版的具体失败原因（最近一次同步错误、受阻原因、能力加载问题）交给应用搭建助手，
+ * 请它读原因、修草稿并重试测试版同步。没有任何问题时返回空串。
+ */
+export function aiFixMessage(t: (key: string, opts: { reasons: string }) => string, te: TestEnvInfo): string {
+  const lines: string[] = []
+  if (te.lastError) lines.push(`- ${te.lastError}`)
+  if (te.loadError && te.loadError !== te.lastError && !te.capabilityErrors?.length) lines.push(`- ${te.loadError}`)
+  for (const c of te.capabilityErrors ?? []) lines.push(`- ${c.capability}：${c.reason}`)
+  for (const b of te.blockedBy ?? []) {
+    const at = [b.object, b.field].filter(Boolean).join('.')
+    lines.push(`- ${at ? `${at}：` : ''}${b.reason}`)
+  }
+  if (lines.length === 0) return ''
+  return t('builder.test.aiFixMessage', { reasons: lines.join('\n') })
 }
 
 /** 测试版状态说明的文案键（同步中 / 就绪 / 受阻 + 原因）。 */
@@ -32,11 +51,13 @@ export interface TestEnvPanelProps {
   full?: boolean
   /** "让 AI 生成更真实的数据"（配置 AI 时）。 */
   onAiSeed?: () => void
+  /** "让助手修复"（配置 AI 时）：参数为预填消息（aiFixMessage），由调用方发给应用搭建助手（ADR-468）。 */
+  onAiFix?: (message: string) => void
   /** 附加区块（向导中的 "邀请同事试用"）。 */
   children?: ReactNode
 }
 
-export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProps) {
+export function TestEnvPanel({ app, full, onAiSeed, onAiFix, children }: TestEnvPanelProps) {
   const { t } = useTranslation()
   const client = useApiClient()
   const qc = useQueryClient()
@@ -50,11 +71,18 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
     enabled: !!full && testEnvExists(te.data),
     select: recentEffects,
   })
-  const job = (cap: string, input: Record<string, unknown>, done: string) =>
+  // 正在执行的任务（每个按钮只显示自己的加载状态；任务进行中其他测试版操作不可用）
+  const [pending, setPending] = useState<JobCap>()
+  const job = (cap: JobCap, input: Record<string, unknown>, done: string) =>
     run(async () => {
-      await client.call<TestEnvJob>(`${app}.testenv.${cap}`, input, idem())
-      void message.success(t(done))
-      await qc.invalidateQueries({ queryKey: builderKeys.testenv(app) })
+      setPending(cap)
+      try {
+        await runTestEnvJob(client, qc, app, cap, input, {
+          onSubmitted: () => void message.success(t(done)),
+        })
+      } finally {
+        setPending(undefined)
+      }
     })
 
   if (te.error) return <ErrorState error={te.error} onRetry={() => void te.refetch()} />
@@ -72,6 +100,9 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
   const rows = Object.entries(info.records)
   const total = rows.reduce((a, [, n]) => a + n, 0)
   const ready = info.status === 'ready'
+  const fixMessage = onAiFix ? aiFixMessage(t, info) : ''
+  const capErrors = info.capabilityErrors ?? []
+  const showLoad = capErrors.length > 0 || (!!info.loadError && info.loadError !== info.lastError)
   const confirm = (kind: 'reset' | 'clear') =>
     modal.confirm({
       title: t(`builder.test.${kind}Title`),
@@ -79,7 +110,7 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
       okText: t(`builder.test.${kind}`),
       okButtonProps: { danger: true },
       cancelText: t('common.cancel'),
-      onOk: () => job(kind, kind === 'reset' ? { keepMembers: true } : {}, `builder.test.${kind}Started`),
+      onOk: () => void job(kind, kind === 'reset' ? { keepMembers: true } : {}, `builder.test.${kind}Started`),
     })
 
   return (
@@ -96,8 +127,10 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
             {info.status === 'none' || info.status === 'failed' ? (
               <Button
                 icon={<SyncOutlined />}
-                loading={busy}
+                loading={pending === 'sync'}
+                disabled={busy && pending !== 'sync'}
                 onClick={() => void job('sync', {}, 'builder.test.syncStarted')}
+                data-action="sync"
               >
                 {info.status === 'none' ? t('builder.test.create') : t('builder.test.retry')}
               </Button>
@@ -105,12 +138,19 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
               !info.inSync && (
                 <Button
                   icon={<SyncOutlined />}
-                  loading={busy}
+                  loading={pending === 'sync'}
+                  disabled={busy && pending !== 'sync'}
                   onClick={() => void job('sync', {}, 'builder.test.syncStarted')}
+                  data-action="sync"
                 >
                   {t('builder.test.sync')}
                 </Button>
               )
+            )}
+            {onAiFix && fixMessage && (
+              <Button icon={<RobotOutlined />} onClick={() => onAiFix(fixMessage)} data-action="ai-fix">
+                {t('builder.test.aiFix')}
+              </Button>
             )}
             <a href={`/t/${enc}/`} target="_blank" rel="noreferrer" data-action="open-test">
               <Button type="primary" icon={<ExportOutlined />} iconPlacement="end" disabled={!ready}>
@@ -163,6 +203,29 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
             style={{ marginTop: tokens.space[3] }}
           />
         )}
+        {showLoad && (
+          <Alert
+            type="warning"
+            showIcon
+            title={t('builder.test.loadProblem')}
+            style={{ marginTop: tokens.space[3] }}
+            data-zk="testenv-load-errors"
+            description={
+              capErrors.length > 0 ? (
+                <ul style={{ margin: 0, paddingLeft: tokens.space[4] }}>
+                  {capErrors.map((c) => (
+                    <li key={c.capability}>
+                      <Typography.Text strong>{c.title || t('builder.test.unnamedCapability')}</Typography.Text>：
+                      {c.reason}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                info.loadError
+              )
+            }
+          />
+        )}
         {info.blockedBy && info.blockedBy.length > 0 && (
           <Alert
             type="warning"
@@ -170,7 +233,7 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
             title={t('builder.test.blocked')}
             style={{ marginTop: tokens.space[3] }}
             description={
-              <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <ul style={{ margin: 0, paddingLeft: tokens.space[4] }}>
                 {info.blockedBy.map((b) => (
                   <li key={`${b.object ?? ''}/${b.field ?? ''}/${b.reason}`}>
                     {[b.object, b.field].filter(Boolean).join('.')}
@@ -190,8 +253,8 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
           <Space wrap>
             <Button
               icon={<DatabaseOutlined />}
-              disabled={!ready}
-              loading={busy}
+              disabled={!ready || (busy && pending !== 'seed')}
+              loading={pending === 'seed'}
               onClick={() => void job('seed', { perObject: 20 }, 'builder.test.seedStarted')}
               data-action="seed"
             >
@@ -266,10 +329,22 @@ export function TestEnvPanel({ app, full, onAiSeed, children }: TestEnvPanelProp
       {full && (
         <Section title={t('builder.test.danger')}>
           <Space wrap>
-            <Button danger disabled={info.status === 'none'} onClick={() => confirm('clear')} data-action="clear">
+            <Button
+              danger
+              disabled={info.status === 'none' || busy}
+              loading={pending === 'clear'}
+              onClick={() => confirm('clear')}
+              data-action="clear"
+            >
               {t('builder.test.clear')}
             </Button>
-            <Button danger disabled={info.status === 'none'} onClick={() => confirm('reset')} data-action="reset">
+            <Button
+              danger
+              disabled={info.status === 'none' || busy}
+              loading={pending === 'reset'}
+              onClick={() => confirm('reset')}
+              data-action="reset"
+            >
               {t('builder.test.reset')}
             </Button>
           </Space>

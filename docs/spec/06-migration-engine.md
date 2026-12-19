@@ -167,9 +167,15 @@ type Index struct {
 2. 编译目标物理模型。
 3. 读取当前快照，按稳定 ID 比较，得到变更操作。
 4. 对每个操作分类：风险、阶段、执行策略。
-5. 拓扑排序。
-6. 只读预检。
-7. 输出计划（JSON；同时生成中文说明 `text` 与面向业务用户的一句话摘要 `summary`）。`summary` 形如 "本次发布：新增 1 个字段、修改 1 个表单、修改 1 个视图，不影响已有数据。"：变更数量来自资源级差异（对象、表单、视图、导航、角色、流程等按 新增 / 修改 / 删除 计数）与计划中的字段操作（新建对象的字段不单独计数；有字段变化时不再计 "修改对象"）；对已有数据的影响来自操作种类（删除 → "删除的数据进入回收站，可恢复"，改类型、加 notNull、删枚举选项 → "会检查并转换已有数据"，否则 "不影响已有数据"；计算字段回填另注明 "发布后在后台重新计算"；有阻止项时注明数量）；不含表名、列名、SQL 与内部 ID；耗时无法可靠估计，不给出（ADR-040）。`dsl.publish` 的输出同样带 `summary`；其确认预览为 `summary + 空行 + text`（第 12.4 节）。`<app>.dsl.draft.plan` 只返回计划，不写表；`<app>.dsl.publish` 把计划写入 `migration.plan`（6.17）。`publish`、`migration.resume` / `abort`、`drift_repair`、`trash.restore` / `purge` 以 `zeokeel_app_<key>_rw` 写入或更新 `migration` 行后，在同一事务中入队任务 `migration.run`（队列 `maintenance`，`unique_key = migration.run:<迁移 ID>`），由 `worker` 实例的 migrator 池执行。
+5. 同一计划中把表或列改名、又用旧名字新建对象或字段时，计划直接阻止（新建在 expand、改名在 switch，旧名字仍被占用），提示分两次发布（ADR-470）。
+6. 拓扑排序：同一计划内新建的表一律排在指向它的外键之前；已有表新增指向新表的外键（`add_foreign_key`）排在全部建表之后（ADR-464）。改名与 RLS 策略、改类型的顺序（ADR-466）：
+   - 差异计算按对象稳定 ID 比较外键的引用表：被引用的表改名不算外键变化（PG 中外键按 OID 引用，改名后自动跟随），不重建引用它的外键。
+   - expand、online 与预检在 switch 的改名之前执行，一律使用当前表名与列名；新建表的 RLS 策略若提到本次在 switch 中改名或改类型的表（例如新建的组成明细引用改名的父表），不在 expand 建表时创建，而是在 switch 中创建（`create_policy`），其余新建表的策略仍随建表创建。
+   - switch 事务内的顺序：删除 BI 视图 → 删除引用了改类型列的策略（`drop_policy`，用改名之前的表名）→ 各操作的步骤（改名、删除进回收站、改类型、默认值、汇总函数等，按操作顺序）→ 策略步骤（`alter_policy`、延后的 `create_policy`、被删策略按目标定义重建的 `create_policy`，用目标表名）→ 回收站恢复登记 → BI 视图开启与重建 → 发布。策略因此总在全部改名、改类型之后执行，且与它们在同一个事务中。
+   - 改类型的列被 RLS 策略引用时 PG 拒绝 `ALTER COLUMN … TYPE`：计划删除所在表上提到该列的策略、以及其他已有表上同时提到该表与该列的策略（按目标定义与当前定义的文本判断，宁多勿少），改类型后重建。
+   - 已有引用字段改为指向本次新建的对象时，预检不连接（尚不存在的）新表，而是检查该字段是否有非空值：新表建好时是空表，已有非空值必然悬空，有则阻止并说明字段与原因；没有则照常 `NOT VALID` 添加外键并在 online 中 `VALIDATE`。
+7. 只读预检。
+8. 输出计划（JSON；同时生成中文说明 `text` 与面向业务用户的一句话摘要 `summary`）。`summary` 形如 "本次发布：新增 1 个字段、修改 1 个表单、修改 1 个视图，不影响已有数据。"：变更数量来自资源级差异（对象、表单、视图、导航、角色、流程等按 新增 / 修改 / 删除 计数）与计划中的字段操作（新建对象的字段不单独计数；有字段变化时不再计 "修改对象"）；对已有数据的影响来自操作种类（删除 → "删除的数据进入回收站，可恢复"，改类型、加 notNull、删枚举选项 → "会检查并转换已有数据"，否则 "不影响已有数据"；计算字段回填另注明 "发布后在后台重新计算"；有阻止项时注明数量）；不含表名、列名、SQL 与内部 ID；耗时无法可靠估计，不给出（ADR-040）。`dsl.publish` 的输出同样带 `summary`；其确认预览为 `summary + 空行 + text`（第 12.4 节）。`<app>.dsl.draft.plan` 只返回计划，不写表；`<app>.dsl.publish` 把计划写入 `migration.plan`（6.17）。`publish`、`migration.resume` / `abort`、`drift_repair`、`trash.restore` / `purge` 以 `zeokeel_app_<key>_rw` 写入或更新 `migration` 行后，在同一事务中入队任务 `migration.run`（队列 `maintenance`，`unique_key = migration.run:<迁移 ID>`），由 `worker` 实例的 migrator 池执行。
 
 计划的风险 = 其中所有操作风险的最高值。风险等级 低 / 中 / 高 / 严重 分别对应第 10.1.2 节的 `low` / `medium` / `high` / `critical`。6.6.2 表中没有 "严重" 的操作，因此 `<app>.dsl.publish`（以及其迁移的续跑、中止）的计划风险最高为 `high`（大表有损变更、删除字段或对象等）；`critical` 只用于删除应用（`platform.app.delete`，6.19.2）与漂移修复（`<app>.migration.drift_repair`，6.14），二者要求重新认证。
 
@@ -177,7 +183,7 @@ type Index struct {
 
 | 操作 | 风险 | 阶段与步骤 | MVP |
 |---|---|---|---|
-| 新建对象 | 低 | expand：建表（含系统默认索引）、索引、`ENABLE` / `FORCE ROW LEVEL SECURITY`、RLS、FK | 是 |
+| 新建对象 | 低 | expand：建表（含系统默认索引）、索引、`ENABLE` / `FORCE ROW LEVEL SECURITY`、RLS、FK；RLS 策略提到本次改名或改类型的表时改在 switch 中、改名与改类型之后创建（6.6.1 第 5 步，ADR-466） | 是 |
 | 新增字段（可空） | 低 | expand：`ADD COLUMN`（可带非 volatile 常量默认值，不重写表（PG 19，见第 2.1.1 节）） | 是 |
 | 新增字段（`notNull`） | 低 | DSL 中必须给出常量 `default`，否则校验失败；expand：`ADD COLUMN <列> <类型> CONSTRAINT nn_… NOT NULL DEFAULT <常量>`（不重写表） | 是 |
 | 修改字段默认值 | 低 | switch：`ALTER TABLE … ALTER COLUMN … SET DEFAULT <常量>` / `DROP DEFAULT` | 是 |
@@ -190,7 +196,7 @@ type Index struct {
 | 新增普通索引 | 低 | online：`CREATE INDEX CONCURRENTLY` | 是 |
 | 新增唯一索引 | 中 | 预检重复 → online：`CREATE UNIQUE INDEX CONCURRENTLY … WHERE deleted_at IS NULL` | 是 |
 | 删除索引 | 低 | online：`DROP INDEX CONCURRENTLY` | 是 |
-| 新增 FK（已有列） | 中 | 预检悬空值 → expand：过渡触发器 + `ADD CONSTRAINT fk_… FOREIGN KEY … NOT VALID` → online：`VALIDATE CONSTRAINT` | 是 |
+| 新增 FK（已有列） | 中 | 预检悬空值（引用本次新建的对象时预检非空值，6.6.1 第 5 步）→ expand：过渡触发器 + `ADD CONSTRAINT fk_… FOREIGN KEY … NOT VALID` → online：`VALIDATE CONSTRAINT` | 是 |
 | 新增 NOT NULL（已有列） | 中 | 预检空值 → expand：过渡触发器 + `ADD CONSTRAINT nn_… NOT NULL <列> NOT VALID` → online：回填 + `VALIDATE CONSTRAINT`，见 6.9 | 是 |
 | 删除 NOT NULL | 低 | switch：`ALTER TABLE … DROP CONSTRAINT nn_…` | 是 |
 | 删除字段 | 高 | switch：删除该列上的约束、默认值、索引（定义存入 `trash.removed_constraints`）→ 改名为 `_trash_<字段短码>` | 是 |
@@ -201,7 +207,7 @@ type Index struct {
 
 **有损类型变更的 `USING` 表达式：** 由发布选项 `migration.options.using`（`{"<字段稳定 ID>": "<CEL>"}`，与 `lossyChoices` 一起随 `<app>.dsl.publish` 提交）给出。CEL 中的 `self` 是迁移**前**的记录（当前发布版本中该对象的字段名与类型）；按第 8.6 节 `USING` 列翻译（不带表别名、字面量内联），列名取 switch 时（改名之后）同一稳定 ID 的字段名。不可翻译（不在子集中、使用 `user.*` 或时间函数、字段不存在）时发布返回 `invalid_input`。翻译结果再按 `lossyChoices` 包装：`abort`（默认）时预检 `pg_input_is_valid` 失败的行数，`null` / `default` 时在 `USING` 中以 `CASE` 处理失败的行。
 | 类型变更（大表） | 高 | MVP：拒绝，提示在维护窗口用 `--maintenance` 执行（持有表锁）；P2：扩展-收缩 | 部分 |
-| RLS 策略变更 | 高 | switch：`ALTER POLICY` | 是 |
+| RLS 策略变更 | 高 | switch：`ALTER POLICY`，排在全部改名、改类型之后（6.6.1 第 5 步，ADR-466） | 是 |
 | ref ↔ multiref、拆分或合并对象 | — | 不支持自动迁移 | 否 |
 
 **无损类型变更的白名单**（其余一律视为有损）：
@@ -231,7 +237,7 @@ type Index struct {
 | 检查 | 查询 | 失败时 |
 |---|---|---|
 | 重复值（新增唯一索引） | `SELECT col, count(*) … WHERE deleted_at IS NULL GROUP BY col HAVING count(*) > 1 LIMIT 20` | 阻止，列出样例 |
-| 悬空引用（新增 FK） | 左连接计数 | 阻止，列出样例 |
+| 悬空引用（新增 FK） | 左连接计数；引用表是本次新建的对象时不连接，查该字段的非空值（ADR-466） | 阻止，列出样例；引用新对象时说明 "已有值将指向尚不存在的记录" |
 | 空值数（新增 NOT NULL） | `count(*) WHERE col IS NULL` | 有默认值时回填；没有默认值且计数 > 0 时阻止 |
 | 被删除的枚举值（删除枚举选项） | `count(*) WHERE col = ANY($removed)`（multienum：`col && $removed`） | 计数 > 0 且映射不完整时阻止 |
 | 转换失败（有损类型变更） | 用转换表达式试算 | 报告行数，要求用户选择 |
@@ -283,7 +289,7 @@ SELECT pg_advisory_lock(hashtextextended('zeokeel:migrate:' || $1, 0));   -- $1 
 | preflight | 否 | 抢占迁移权、重新 diff、预检 | 只读 |
 | expand | 是 | 建表、加列、过渡触发器、`NOT VALID` 约束（FK、NOT NULL） | 只做与旧运行时兼容的变更：**禁止**改名、删除、改类型 |
 | online | 否 | 备份（6.16）、CIC、`VALIDATE CONSTRAINT`、发布前回填 | 每步幂等 |
-| switch | 是 | 改名、删除（进回收站）、改类型（小表）、默认值、RLS、汇总函数、BI 视图（6.18）、写快照、发布 DSL、`NOTIFY` | **禁止对业务表执行 DML**（`ALTER TABLE … ALTER COLUMN … TYPE … USING` 的重写除外）；系统表（`current_state`、`schema_snapshot`、`dsl_version`、`migration`、`migration_step`、`trash`）的写入不受此限 |
+| switch | 是 | 改名、删除（进回收站）、改类型（小表）、默认值、RLS（在改名、改类型之后，事务内顺序见 6.6.1 第 5 步）、汇总函数、BI 视图（6.18）、写快照、发布 DSL、`NOTIFY` | **禁止对业务表执行 DML**（`ALTER TABLE … ALTER COLUMN … TYPE … USING` 的重写除外）；系统表（`current_state`、`schema_snapshot`、`dsl_version`、`migration`、`migration_step`、`trash`）的写入不受此限 |
 | backfill | 否 | 发布后回填 | 可续跑 |
 | contract | 是 | 删除过渡触发器 | 回填全部完成后执行 |
 | purge | 是 | 物理删除回收站中过期的列、表和备份表 | 单独的定时任务，每天执行一次 |
@@ -971,12 +977,14 @@ DROP ROLE IF EXISTS zeokeel_app_crm_bi, zeokeel_app_crm_rw,
 
 | 能力 | Kind | Risk / 确认 | 输入 | 输出 |
 |---|---|---|---|---|
-| `<app>.testenv.get` | query | low / none | `{}` | `{status, versionNo?, contentHash?, draftHash?, inSync, lastSyncAt?, lastError?, blockedBy?: [{object?, field?, reason}], members: n, usage: {mutations7d}, records: {<对象名>: 估计行数}, interceptedEffects: n}` |
+| `<app>.testenv.get` | query | low / none | `{}` | `{status, versionNo?, contentHash?, draftHash?, inSync, lastSyncAt?, lastError?, blockedBy?: [{object?, field?, reason}], members: n, usage: {mutations7d}, records: {<对象名>: 估计行数}, interceptedEffects: n, loadError?, capabilityErrors?: [{capability, reason}]}`（`loadError`、`capabilityErrors` 见下文，ADR-468） |
 | `<app>.testenv.sync` | job | low / none | `{}` | `{jobId, status}`（`test_env_status = 'none'` 时先创建） |
 | `<app>.testenv.reset` | job | medium / none | `{seed?: false, keepMembers?: true}` | `{jobId, status}` |
 | `<app>.testenv.clear` | job | medium / none | `{}` | `{jobId, status}` |
 | `<app>.testenv.seed` | job | low / none | 6.20.5 | `{jobId, status}`；任务结果见 6.20.5 第 3 条 |
 | `<app>.testenv.effects` | query | low / none | `{kind?, limit?, cursor?}` | `{items: [{id, at, kind, source, target, summary, recordIds?, flowInstanceId?}], hasMore, nextCursor?}`，按 `at` 降序 |
+
+**测试版能力的加载问题（ADR-468）：** 测试环境存在时，`get` 并入本实例最近一次注册测试版能力的结果（第 10.3 节的应用加载问题）：有能力因定义无效被丢弃时，`capabilityErrors` 列出能力 ID、能力标题（`title`）与中文原因（界面只显示标题，第 12.10.6 节；能力 ID 供搭建助手修复，ADR-470）、`loadError` 为一句话简述，`status` 不变；整体注册失败（测试版通常没有可保留的旧能力，全部能力不可用）时另把 `ready` / `syncing` 显示为 `failed`、`inSync = false`，`lastError` 没有其他原因时取 `loadError`——只影响 `get` 的输出，`platform.app.test_env_status` 不变。构建工作室 · 测试版据此显示具体原因，并提供 "让助手修复"（把原因作为消息发给应用搭建助手，第 14.3.1 节）。
 
 测试环境不存在时，除 `get`（返回 `{status: "none", inSync: false, …}`）与 `sync` 外均返回 `conflict`（"测试环境尚未创建"）。测试环境的系统表尚未建立时（创建或重置进行中 `provisioning`，或创建中途失败 `failed`），`get` 不读取测试环境存储，只返回 `status`、`draftHash`、`lastError?` 等平台侧字段（`inSync = false`，`members`、`interceptedEffects` 为 0，`records` 为 `{}`），不报错。
 

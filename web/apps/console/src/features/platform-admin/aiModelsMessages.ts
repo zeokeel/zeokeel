@@ -50,6 +50,8 @@ export const aiModelsZhCN = {
     namePlaceholder: '例如 "快速"、"便宜"；不填则显示模型名',
     maxOutputTokens: '单次输出上限',
     maxOutputTokensHint: '不填为 16000；不能超过模型本身的上限。',
+    contextWindow: '上下文长度',
+    contextWindowHint: '不填为 128000；按模型说明填写。模型报“超过长度”时调小。',
     vision: '支持读图',
     visionHint: '开启后员工发的图片会直接给模型看；模型不支持时请关闭，否则模型会报错。',
     visionTag: '可读图',
@@ -60,6 +62,7 @@ export const aiModelsZhCN = {
       url: '请填写 http(s) 地址',
       tooLong: '太长了',
       outputRange: '请填写 1024–131072 的整数',
+      contextRange: '请填写 8000–2000000 的整数',
     },
   },
 }
@@ -117,6 +120,9 @@ export const aiModelsEnUS = {
     namePlaceholder: 'e.g. "Fast"; the model name is shown when empty',
     maxOutputTokens: 'Max output per call',
     maxOutputTokensHint: 'Defaults to 16000; must not exceed the model limit.',
+    contextWindow: 'Context length',
+    contextWindowHint:
+      'Defaults to 128000; use the value from the model documentation. Lower it if the model reports the input is too long.',
     vision: 'Can read images',
     visionHint:
       "When on, images employees send go to the model directly. Turn it off if the model doesn't support images, or the model will return errors.",
@@ -128,6 +134,7 @@ export const aiModelsEnUS = {
       url: 'Enter an http(s) URL',
       tooLong: 'Too long',
       outputRange: 'Enter an integer between 1024 and 131072',
+      contextRange: 'Enter an integer between 8000 and 2000000',
     },
   },
 }

@@ -66,3 +66,59 @@ export function focusTrapRef(root: HTMLElement | null): (() => void) | undefined
   root.addEventListener('keydown', onKey)
   return () => root.removeEventListener('keydown', onKey)
 }
+
+/**
+ * 触发元素已被移除时焦点的去处（第 12.10.6 节 "关闭后焦点回到触发元素"，ADR-480）：
+ * chain 为最后一次聚焦的页面元素及其祖先（由近到远）。触发元素仍在页面上时返回 undefined（对话框自己会还原）；
+ * 否则返回最近的仍在页面上的祖先，避免焦点落到 <body>、下一次 Tab 跳到 "跳到主要内容"。
+ */
+export function focusFallback<T extends { isConnected: boolean }>(chain: readonly T[]): T | undefined {
+  const [trigger, ...ancestors] = chain
+  if (!trigger || trigger.isConnected) return undefined
+  return ancestors.find((a) => a.isConnected)
+}
+
+/** 浮层（对话框、抽屉、气泡、下拉）里的元素不当作 "触发元素" 记录。 */
+const OVERLAY = '[role="dialog"],.ant-modal-root,.ant-drawer,.ant-popover,.ant-dropdown,.ant-select-dropdown'
+
+/**
+ * 全局焦点兜底（ADR-480）：记住最后聚焦的页面元素及其祖先；对话框 / 气泡关闭后焦点落到 <body>，
+ * 且触发元素已被移除（确认后按钮消失、列表刷新）时，把焦点放到它原来所在的最近祖先（临时 tabindex=-1，不滚动）。
+ * 返回卸载函数。
+ */
+export function installFocusFallback(doc: Document = document): () => void {
+  let chain: HTMLElement[] = []
+  const onFocusIn = (e: FocusEvent) => {
+    const el = e.target
+    if (!(el instanceof HTMLElement) || el === doc.body || el.closest(OVERLAY)) return
+    const next: HTMLElement[] = []
+    for (let n: HTMLElement | null = el; n && n !== doc.body; n = n.parentElement) next.push(n)
+    chain = next
+  }
+  const check = () => {
+    if (doc.activeElement && doc.activeElement !== doc.body) return
+    const target = focusFallback(chain)
+    if (!target) return
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1')
+      target.setAttribute('data-zk-focus-anchor', '')
+      target.addEventListener(
+        'blur',
+        () => {
+          target.removeAttribute('tabindex')
+          target.removeAttribute('data-zk-focus-anchor')
+        },
+        { once: true },
+      )
+    }
+    target.focus({ preventScroll: true })
+  }
+  // 元素被移除时浏览器不一定派发 focusout：用 MutationObserver 在 DOM 变化后检查（只比较 activeElement，开销小）
+  const observer = new MutationObserver(check)
+  observer.observe(doc.body, { childList: true, subtree: true })
+  doc.addEventListener('focusin', onFocusIn)
+  return () => {
+    observer.disconnect()
+    doc.removeEventListener('focusin', onFocusIn)
+  }
+}

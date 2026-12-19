@@ -310,7 +310,8 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 | `usage_record`、`billing_ledger` | 用量流水（**分区待实施**，当前普通表；保留 25 个月）、资金流水（只增）（`0014_billing`） | 4.5.10 | 第 20.5 节 | SELECT / INSERT / UPDATE（`usage_record`）；SELECT / INSERT（`billing_ledger`） |
 | `billing_daily` | 用户日限额用量（`0014_billing`） | 4.5.10 | 第 20.5.4 节 | DML |
 | `agent_task`、`agent_turn_record`、`agent_task_event`、`agent_checkpoint`、`agent_blackboard` | 任务卡、回合记录、任务事件、检查点（按月分区）、黑板（`0015_agent_platform`） | 4.5.10 | 第 20.3 节 | DML |
-| `mcp_grant`、`agent_grant_token` | MCP 按人/按应用授权、Agent 下达指令的授权令牌（`0015_agent_platform`） | 4.5.10 | 第 20.4.1、20.4.5 节 | DML |
+| `mcp_grant`、`agent_grant_token` | MCP 按人/按应用授权、Agent 下达指令的授权令牌（`0015_agent_platform`；`agent_task.grant_jti` 与令牌签发校验见 `0067_agent_grant_activity`，ADR-476） | 4.5.10 | 第 20.4.1、20.4.5 节 | DML |
+| `agent_activity` | 个人助理行为审计（只记元数据，按月分区，保留 `agent.activity_retention_days` 默认 180 天；`0067_agent_grant_activity`，ADR-476） | 4.5.10 | 第 21.17.2 节 | DML |
 | `skill`、`skill_grant` | Skill 定义与分发范围（`0015_agent_platform`） | 4.5.10 | 第 20.4.4 节 | DML |
 
 此外每个 `zeokeel_app_<key>_rw` 持有 `platform.user_closure`、`department_closure`、`user_department`、`group_member` 的 `SELECT`，`platform.department` 列 `id`、`is_company` 的 `SELECT`，`platform.job` 的 `INSERT` 与列 `unique_key`、`status` 的 `SELECT`，以及 `platform.quota_usage` 的 `SELECT, INSERT, UPDATE`（第 4.2.2 节）。
@@ -816,7 +817,10 @@ CREATE TABLE platform.call_log (           -- 全部调用（含被拒绝、失�
   error_code     text,                     -- 第 10.5.1 节的错误码
   duration_ms    int NOT NULL,
   ip             inet,
-  trace_id       text,
+  trace_id       text,                     -- 请求 ID（= 响应头 X-Request-Id 与错误的 traceId，ADR-467）
+  error_message  text CHECK (error_message IS NULL OR char_length(error_message) <= 2000),
+                                           -- 迁移 0064：internal 为脱敏的内部原因摘要，其他为对外 message
+  error_reason   text,                     -- 迁移 0064：错误 details.reason（如 capability_not_found）
   PRIMARY KEY (id, at)
 ) PARTITION BY RANGE (at);                 -- 按天分区，保留 30 天
 CREATE INDEX ix_call_log_user ON platform.call_log (user_id, at);
@@ -905,6 +909,7 @@ CREATE TABLE platform.job (
   run_at        timestamptz NOT NULL,
   attempts      int NOT NULL DEFAULT 0,
   max_attempts  int NOT NULL DEFAULT 10,
+  releases      int NOT NULL DEFAULT 0,  -- 优雅退出归还次数（迁移 0066，第 11.1.2 节，ADR-474）；续推进时清零
   status        text NOT NULL,          -- queued | running | succeeded | failed | cancelled
   locked_by     uuid,                   -- 实例 ID
   locked_until  timestamptz,            -- 租约到期时间
@@ -1018,6 +1023,9 @@ CREATE TABLE platform.calendar_day (
 | `0059_agent_conversation_presence` | 新表 `agent_conversation_presence`（UNLOGGED；`stream_id` 主键、`user_id`、`conversation_id`、`seen_at`；对话页任务事件流的在场记录，ADR-427）；`agent_wechat_binding.notify` 列注释改为新含义（待确认与定时任务结果，ADR-429），数据不变 | 已实施 |
 | `0060_ai_model_vision` | `ai_model.supports_vision boolean`（可空 = 按协议与型号推断；模型 "支持读图" 开关，ADR-430） | 已实施 |
 | `0061_ui_appearance` | 新表 `ui_appearance`（`scope` 主键 `site` / `user:<用户 ID>`、`appearance`、`image` 及其类型 / 版本 / 尺寸 / 亮度统计、`updated_by`、`updated_at`；自定义背景图与全站默认外观，ADR-437、438，DDL 见第 4.5.1 节） | 已实施 |
+| `0067_agent_grant_activity` | `agent_task.grant_jti`（员工指令任务的 GrantToken，引用 `agent_grant_token`，删除置空）与 `ix_grant_token_user`；新表 `agent_activity`（按月 `RANGE (at)`，default 分区 + 序列 `agent_activity_id_seq`，DDL 见第 21.5 节；ADR-476） | 已实施 |
+| `0068_blackboard_creator_set_null` | `agent_blackboard.created_by_task_id` 外键改为 `ON DELETE SET NULL`：子任务把结论写进主任务黑板后，删除子任务不再被外键挡住（ADR-479） | 已实施 |
+| `0069_agent_spawn_key` | `agent_task.spawn_key`（`spawn_task` 幂等键）与唯一索引 `ux_task_spawn_key (spawned_by_task_id, spawn_key) WHERE spawn_key IS NOT NULL`：崩溃恢复后重新生成的同一派出不重复派出（ADR-481） | 已实施 |
 | `0029_ai_model_usage_daily` | `ai_model`、`usage_daily`；`usage_record.cache_write_tokens`、`model_price.cache_write_per_mtok`；`usage_record` 授予 `DELETE`（ADR-279、ADR-281、ADR-282） | 已实施 |
 
 全部 DDL 见第 20 章 20.2.4、20.2.6、20.3.5、20.3.12、20.4.1、20.4.4、20.4.5、20.5.2，此处不重复。**每张表建表后必须立即 `GRANT` 给 `zeokeel_platform_rw`**，权限如下：
@@ -1028,6 +1036,7 @@ CREATE TABLE platform.calendar_day (
 | `sandbox_exec_result`、`sandbox_egress` | DML | 执行与流量记录 |
 | `agent_task`、`agent_turn_record`、`agent_task_event`、`agent_checkpoint`、`agent_blackboard` | DML | 任务、回合、事件、检查点、黑板 |
 | `mcp_grant`、`agent_grant_token` | DML | 授权 |
+| `agent_activity` | DML | 助理行为审计（只记元数据，迁移 0067，ADR-476） |
 | `skill`、`skill_grant` | DML | Skill 定义与分发 |
 | `model_price` | SELECT, INSERT, UPDATE | 价目不给 `DELETE`：改价用 `effective_to` 关闭旧区间，保留历史价目 |
 | `usage_record` | SELECT, INSERT, UPDATE, DELETE | 结算回写 `cost` / `settled`；`DELETE` 只用于按 `billing.usage_retention_days` 清理已汇入日账本的过期明细（迁移 0029，ADR-282） |
@@ -1042,6 +1051,7 @@ CREATE TABLE platform.calendar_day (
 | 表 | 分区 | 保留 |
 |---|---|---|
 | `sandbox_egress` | 按月 `RANGE (first_at)` | 180 天（已建 default 分区；bootstrap 预建未来 3 个月；过期清理待实施） |
+| `agent_activity` | 按月 `RANGE (at)` | `agent.activity_retention_days`（默认 180 天）；bootstrap 与每日分区维护预建未来 3 个月并删除过期分区（迁移 0067，ADR-476） |
 | `agent_checkpoint` | 按月 `RANGE (created_at)` | **待实施**：迁移 0015 当前为普通表（任务级联删除），不分分区 |
 | `usage_record` | 按月 `RANGE (at)` | **待实施**：迁移 0014 当前为普通表；25 个月保留任务待实施 |
 | `billing_ledger` | 不分区 | 永久（金额审计） |

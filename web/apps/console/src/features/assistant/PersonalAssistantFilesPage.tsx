@@ -1,12 +1,15 @@
 import {
   DeleteOutlined,
   DownloadOutlined,
+  EditOutlined,
   EyeOutlined,
   FileZipOutlined,
   FolderAddOutlined,
   FolderOpenOutlined,
+  FolderOutlined,
   HistoryOutlined,
   MoreOutlined,
+  PlusOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -15,9 +18,12 @@ import {
   type AssistantFileItem,
   deleteAssistantFile,
   listAssistantFiles,
+  localUploadResumeStore,
   requestAssistantDownload,
   startBrowserDownload,
   uploadAssistantFile,
+  uploadAssistantFileChunked,
+  workspaceFolders,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
@@ -27,6 +33,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem } from '../../shared/useAction.ts'
+import { type UploadProgress, UploadProgressBar, useFileOrganize } from './FileOrganize.tsx'
 import { FileTypeIcon } from './FileTypeIcon.tsx'
 import { useFileActions } from './ThreadView.tsx'
 import { FILES_KEY } from './useAssistantThread.ts'
@@ -54,6 +61,10 @@ export function PersonalAssistantFilesPage() {
   const actions = useFileActions()
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
+  // 大文件分片上传（ADR-477）：进度与取消
+  const [progress, setProgress] = useState<UploadProgress | undefined>()
+  const abortRef = useRef<AbortController | undefined>(undefined)
+  const [createdFolders, setCreatedFolders] = useState<string[]>([])
   const [selected, setSelected] = useState<string[]>([])
   const [zipping, setZipping] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState<AssistantFileItem | undefined>()
@@ -75,19 +86,32 @@ export function PersonalAssistantFilesPage() {
   }
 
   const upload = async (file: File) => {
-    if (file.size > ASSISTANT_UPLOAD_MAX_BYTES) {
-      void message.error(t('assistantWorkbench.composer.uploadTooLarge'))
-      return
-    }
     setUploading(true)
+    const ac = new AbortController()
     try {
-      const b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
-      const out = await uploadAssistantFile(client, { name: file.name, contentBase64: b64 }, idem())
+      let out: AssistantFileItem
+      if (file.size > ASSISTANT_UPLOAD_MAX_BYTES) {
+        // 大文件分片上传，中断后从服务端已收到的位置续传（单文件上限默认 1 GB，ADR-477）
+        abortRef.current = ac
+        setProgress({ name: file.name, sent: 0, total: file.size })
+        out = await uploadAssistantFileChunked(client, file, {
+          ...idem(),
+          signal: ac.signal,
+          onProgress: (sent, total) => setProgress({ name: file.name, sent, total }),
+          resume: localUploadResumeStore(), // 刷新页面后重新选择同一文件从断点续传（ADR-481）
+        })
+      } else {
+        const b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
+        out = await uploadAssistantFile(client, { name: file.name, contentBase64: b64 }, idem())
+      }
       void message.success(t('assistantWorkbench.composer.uploadDone', { path: out.path }))
       refresh()
     } catch (e) {
-      void message.error(`${t('assistantWorkbench.composer.uploadFailed')}：${errorText(t, e)}`)
+      if (ac.signal.aborted) void message.info(t('assistantFileOrganize.uploadCanceled'))
+      else void message.error(`${t('assistantWorkbench.composer.uploadFailed')}：${errorText(t, e)}`)
     } finally {
+      abortRef.current = undefined
+      setProgress(undefined)
       setUploading(false)
     }
   }
@@ -111,6 +135,20 @@ export function PersonalAssistantFilesPage() {
   ]
     .filter((d) => d !== '')
     .sort()
+  // 新建文件夹 / 重命名 / 移动（ADR-477）：候选文件夹含各级上级与本页新建的空文件夹
+  const allFolders = [
+    ...new Set([
+      ...workspaceFolders(items.filter((f) => f.source === 'workspace').map((f) => f.path)),
+      ...createdFolders,
+    ]),
+  ].sort()
+  const organize = useFileOrganize({
+    folders: allFolders,
+    onDone: (created) => {
+      if (created) setCreatedFolders((xs) => (xs.includes(created) ? xs : [...xs, created]))
+      refresh()
+    },
+  })
   const remove = async (f: AssistantFileItem) => {
     try {
       await deleteAssistantFile(client, f.path, idem())
@@ -139,6 +177,9 @@ export function PersonalAssistantFilesPage() {
                   {t('assistantFiles.zipSelected', { count: selected.length })}
                 </Button>
               )}
+              <Button icon={<PlusOutlined />} data-action="files-mkdir" onClick={organize.openMkdir}>
+                {t('assistantFileOrganize.mkdir')}
+              </Button>
               <Button icon={<FolderOpenOutlined />} data-action="files-browse" onClick={() => setBrowse(true)}>
                 {t('filePreview.browseWorkspace')}
               </Button>
@@ -182,6 +223,7 @@ export function PersonalAssistantFilesPage() {
       <Card>
         <Space orientation="vertical" size={tokens.space[4]} style={{ width: '100%' }}>
           {usage && usage.kind !== 'disabled' && <WorkspaceUsageView usage={usage} filesLink={false} />}
+          {progress && <UploadProgressBar progress={progress} onCancel={() => abortRef.current?.abort()} />}
           {q.data && !available && (
             <Alert
               type="info"
@@ -251,7 +293,10 @@ export function PersonalAssistantFilesPage() {
                     const canPreview = available && f.source === 'workspace'
                     return (
                       <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'flex-start', minWidth: 0 }}>
-                        <FileTypeIcon name={f.name} style={{ fontSize: tokens.font.size.lg, marginTop: 2 }} />
+                        <FileTypeIcon
+                          name={f.name}
+                          style={{ fontSize: tokens.font.size.lg, marginTop: tokens.space[1] }}
+                        />
                         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                           {canPreview ? (
                             <button
@@ -331,6 +376,8 @@ export function PersonalAssistantFilesPage() {
                           { key: 'preview', icon: <EyeOutlined />, label: t('filePreview.preview') },
                           { key: 'versions', icon: <HistoryOutlined />, label: t('filePreview.versions') },
                           { key: 'save', icon: <FolderAddOutlined />, label: t('assistantFiles.saveTo') },
+                          { key: 'rename', icon: <EditOutlined />, label: t('assistantFileOrganize.rename') },
+                          { key: 'move', icon: <FolderOutlined />, label: t('assistantFileOrganize.move') },
                           { type: 'divider' as const },
                           {
                             key: 'delete',
@@ -372,6 +419,8 @@ export function PersonalAssistantFilesPage() {
                             onClick: ({ key }) => {
                               if (key === 'preview' || key === 'versions') actions.open(f)
                               else if (key === 'save') actions.saveToRecord(f)
+                              else if (key === 'rename') organize.openRename(f)
+                              else if (key === 'move') organize.openMove(f)
                               else if (key === 'delete') setConfirmDelete(f)
                             },
                           }}
@@ -410,6 +459,7 @@ export function PersonalAssistantFilesPage() {
       </Modal>
       <WorkspaceBrowser open={browse} onClose={() => setBrowse(false)} onOpenFile={(f) => actions.open(f)} />
       {actions.modal}
+      {organize.modal}
     </div>
   )
 }

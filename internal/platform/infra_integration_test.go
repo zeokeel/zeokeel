@@ -58,6 +58,28 @@ AND ip IS NULL AND error_code = 'unauthenticated'`, trace); n != 1 {
 	}
 }
 
+// ADR-467（迁移 0064）：call_log 记录错误消息与 details.reason，空串写为 NULL。
+func TestWriteCallLogsErrorMessageAndReason(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	trace := uniq("trm")
+	entries := []CallLogEntry{
+		{ID: uuid.Must(uuid.NewV7()), At: time.Now().UTC(), Channel: contract.ChannelUI, CapabilityID: "crm.a.nope", Outcome: "error",
+			ErrorCode: "not_found", ErrorMessage: "能力 crm.a.nope 不存在", ErrorReason: "capability_not_found", TraceID: trace},
+		{ID: uuid.Must(uuid.NewV7()), At: time.Now().UTC(), Channel: contract.ChannelUI, CapabilityID: "crm.a.x", Outcome: "ok", TraceID: trace},
+	}
+	if err := e.svc.WriteCallLogs(ctx, entries); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM platform.call_log WHERE trace_id = $1 AND error_message = '能力 crm.a.nope 不存在'
+AND error_reason = 'capability_not_found'`, trace); n != 1 {
+		t.Fatal("应写入 error_message 与 error_reason")
+	}
+	if n := e.count(t, `SELECT count(*) FROM platform.call_log WHERE trace_id = $1 AND outcome = 'ok' AND error_message IS NULL AND error_reason IS NULL`, trace); n != 1 {
+		t.Fatal("空值应写为 NULL")
+	}
+}
+
 func TestIsServiceAccount(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()

@@ -11,7 +11,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText, FilePreviewBody, useDateTimeFormat } from '@zeokeel/ui'
+import { errorText, FilePreviewBody, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, Dialog, List, NoticeBar, Popup, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -105,7 +105,7 @@ export function MobileFilePreviewView({ path }: { path: string }) {
   return (
     <Page title={<span data-zk="m-preview-title">{name}</span>}>
       <div data-zk="m-file-preview" style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
-        <div className="m-pad" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingBottom: 0 }}>
+        <div className="m-pad" style={{ display: 'flex', gap: tokens.space[2], flexWrap: 'wrap', paddingBottom: 0 }}>
           {!deleted && (
             <Button size="small" data-action="m-preview-download" onClick={() => void download()}>
               {t('filePreview.download')}
@@ -129,7 +129,7 @@ export function MobileFilePreviewView({ path }: { path: string }) {
             data-zk="m-preview-version"
             content={t('filePreview.viewingVersion', { time: fmt.dateTime(version.createdAt) })}
             extra={
-              <span style={{ display: 'inline-flex', gap: 8 }}>
+              <span style={{ display: 'inline-flex', gap: tokens.space[2] }}>
                 <Button
                   size="mini"
                   color="primary"

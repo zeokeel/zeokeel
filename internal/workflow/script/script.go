@@ -366,6 +366,7 @@ func (e *execution) thrown(v goja.Value) error {
 }
 
 // validCodes 是规格第 10.5.1 节的错误码集合。
+// bounded: 只读常量表，初始化后不再写入。
 var validCodes = map[contract.Code]bool{
 	contract.CodeInvalidInput:            true,
 	contract.CodeUnauthenticated:         true,

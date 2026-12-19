@@ -57,16 +57,17 @@ export function StepWizard(p: StepWizardProps) {
   const step = p.steps[p.current]
   return (
     <section data-zk="wizard" aria-label={t('zk.wizard.stepOf', { current: p.current + 1, total: p.steps.length })}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space[6], marginBottom: tokens.space[8] }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{steps}</div>
-        {p.toolbar && <div style={{ display: 'flex', gap: tokens.space[2], flex: 'none' }}>{p.toolbar}</div>}
+      {/* 布局由 layoutCss 的 .zk-wizard-* 负责：窄屏（< 1024）步骤条与操作上下排列，操作在上方右对齐 */}
+      <div className="zk-wizard-head">
+        <div className="zk-wizard-steps">{steps}</div>
+        {p.toolbar && <div className="zk-wizard-tools">{p.toolbar}</div>}
       </div>
       <div
+        className="zk-wizard-panel"
         style={{
           background: cssVar('color.bgContainer'),
           border: hairline(),
           borderRadius: tokens.radius.panel,
-          padding: wide ? tokens.space[10] : tokens.space[6],
         }}
       >
         <div style={{ marginBottom: tokens.space[6] }}>
@@ -92,16 +93,7 @@ export function StepWizard(p: StepWizardProps) {
         </div>
         {p.children}
         {(p.onNext || p.onPrev || p.footerExtra) && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: tokens.space[2],
-              marginTop: tokens.space[8],
-              paddingTop: tokens.space[6],
-              borderTop: hairline(cssVar('color.split')),
-            }}
-          >
+          <div className="zk-wizard-foot" style={{ borderTop: hairline(cssVar('color.split')) }}>
             <div style={{ flex: 1 }}>{p.footerExtra}</div>
             {p.onPrev && (
               <Button size="large" onClick={p.onPrev}>

@@ -3,8 +3,8 @@ import type { DraftPlanOutput, DslDiagnostic, DslSchemaOutput } from '@zeokeel/a
 import { DslEditor, type DslError } from '@zeokeel/dsl-editor'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText } from '@zeokeel/ui'
-import { Alert, Button, Modal, Skeleton, Space, Typography } from 'antd'
+import { errorText, PageHeader } from '@zeokeel/ui'
+import { Alert, Button, Modal, Skeleton, Space } from 'antd'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useAction } from '../../shared/useAction.ts'
@@ -89,18 +89,23 @@ export function DslPage() {
 
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
-      <Typography.Title level={4}>{t('dsl.title')}</Typography.Title>
-      <Space>
-        <Button data-action="validate" onClick={() => void validate()} loading={busy}>
-          {t('dsl.validate')}
-        </Button>
-        <Button data-action="save" onClick={() => void save()} loading={busy}>
-          {t('dsl.save')}
-        </Button>
-        <Button type="primary" data-action="publish" onClick={() => void openPlan()} loading={busy}>
-          {t('publish.publish')}
-        </Button>
-      </Space>
+      {/* 页头统一用 PageHeader（ADR-472）：标题在左，操作在右，主操作 "发布" 在最右 */}
+      <PageHeader
+        title={t('dsl.title')}
+        actions={
+          <>
+            <Button data-action="validate" onClick={() => void validate()} loading={busy}>
+              {t('dsl.validate')}
+            </Button>
+            <Button data-action="save" onClick={() => void save()} loading={busy}>
+              {t('dsl.save')}
+            </Button>
+            <Button type="primary" data-action="publish" onClick={() => void openPlan()} loading={busy}>
+              {t('publish.publish')}
+            </Button>
+          </>
+        }
+      />
       <Modal
         open={plan !== undefined}
         title={t('publish.planTitle')}

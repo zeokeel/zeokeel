@@ -1,11 +1,13 @@
 // AI 助手入口（抽屉、悬浮按钮）的文案；对话面板本身的文案在 @zeokeel/i18n 的 assistant.*。
 import { attachmentEnUS, attachmentZhCN } from './attachmentMessages.ts'
 import { autoRuleEnUS, autoRuleZhCN } from './autoRuleMessages.ts'
+import { fileOrganizeEnUS, fileOrganizeZhCN } from './fileOrganizeMessages.ts'
 import { kbEnUS, kbZhCN } from './kb/kbMessages.ts'
 import { personaEnUS, personaZhCN } from './personaMessages.ts'
 import { routineEnUS, routineZhCN } from './routineMessages.ts'
 import { shellEnUS, shellZhCN } from './shellMessages.ts'
 import { skillEnUS, skillZhCN } from './skills/skillMessages.ts'
+import { taskCardEnUS, taskCardZhCN } from './taskCardMessages.ts'
 import { webToolEnUS, webToolZhCN } from './webToolMessages.ts'
 import { wechatEnUS, wechatZhCN } from './wechatMessages.ts'
 
@@ -20,6 +22,8 @@ export const messages = {
     ...kbZhCN,
     ...skillZhCN,
     ...attachmentZhCN,
+    ...fileOrganizeZhCN,
+    ...taskCardZhCN,
     assistantLauncher: {
       examplesTitle: '试试这样说',
       examples: {
@@ -496,6 +500,7 @@ export const messages = {
         timelineEmpty: '还没有时间线记录',
         timelineEventsError: '详细进度读取失败，先显示处理步骤。',
         artifactsTitle: '产出物',
+        subtasksTitle: '子任务（{{count}}）',
         artifactsEmptyTitle: '还没有产出物',
         artifactsEmptyHint: '任务产出的文件会出现在这里，也可以在“我的文件”中查看。',
         artifactKind: '类型',
@@ -590,6 +595,8 @@ export const messages = {
     ...kbEnUS,
     ...skillEnUS,
     ...attachmentEnUS,
+    ...fileOrganizeEnUS,
+    ...taskCardEnUS,
     assistantLauncher: {
       examplesTitle: 'Try asking',
       examples: {
@@ -1093,6 +1100,7 @@ export const messages = {
         timelineEmpty: 'No timeline entries yet',
         timelineEventsError: 'Detailed progress could not be loaded; showing steps instead.',
         artifactsTitle: 'Artifacts',
+        subtasksTitle: 'Subtasks ({{count}})',
         artifactsEmptyTitle: 'No artifacts yet',
         artifactsEmptyHint: 'Files produced by the task appear here and in “My files”.',
         artifactKind: 'Type',

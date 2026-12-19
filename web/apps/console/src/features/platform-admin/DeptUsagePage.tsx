@@ -142,7 +142,7 @@ export function DeptUsagePage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[4] }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.space[2] }}>
           <span style={{ color: cssVar('color.textSecondary') }}>{t('deptUsage.pickDept')}</span>
-          <div style={{ width: 280, maxWidth: '100%' }}>
+          <div style={{ width: tokens.control.width.lg, maxWidth: '100%' }}>
             <DepartmentSelect
               aria-label={t('deptUsage.pickDept')}
               placeholder={t('deptUsage.pickDeptPlaceholder')}

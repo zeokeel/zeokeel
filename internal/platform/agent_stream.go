@@ -63,7 +63,7 @@ func startAgentTurnStream(ctx context.Context, seq int, emit func(context.Contex
 		defer close(s.done)
 		s.loop(ctx)
 		return nil
-	}, nil)
+	}, run.LogError)
 	return s
 }
 

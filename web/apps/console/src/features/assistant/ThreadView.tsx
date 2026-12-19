@@ -25,8 +25,8 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { type FileGetOutput, submitDownload, useApiClient, useManifest } from '@zeokeel/renderer'
-import { cssVar, errorText, px, tokens } from '@zeokeel/ui'
-import { Alert, App, Button, Popconfirm, Space, Typography } from 'antd'
+import { ConfirmButton, cssVar, errorText, px, tokens } from '@zeokeel/ui'
+import { Alert, App, Button, Space, Typography } from 'antd'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import { ConfirmPanel } from '../../confirm/ConfirmPanel.tsx'
@@ -50,6 +50,7 @@ import { SaveToRecordDialog, type SaveToRecordFile } from './SaveToRecordDialog.
 import { PlanCard, StepGroup, StepRow } from './StepTimeline.tsx'
 import { StreamingAnswer, StreamStatus } from './StreamParts.tsx'
 import { taskFilesKey } from './useAssistantThread.ts'
+import { ReplyCitations } from './WebToolDetail.tsx'
 import { formatBytes } from './workbench.ts'
 
 const { groupProcess, isTerminalTaskState, toolTargetHref } = assistantThread
@@ -502,11 +503,15 @@ export function PendingEffects({
       ))}
       {error !== undefined && <Alert type="error" showIcon title={errorText(t, error)} />}
       <Space wrap>
-        <Popconfirm title={t('assistantWorkbench.effects.rerunConfirm')} onConfirm={() => void act('rerun')}>
-          <Button type="primary" data-action="assistant-effect-rerun" loading={busy === 'rerun'}>
-            {t('assistantWorkbench.effects.rerun')}
-          </Button>
-        </Popconfirm>
+        <ConfirmButton
+          type="primary"
+          data-action="assistant-effect-rerun"
+          loading={busy === 'rerun'}
+          confirm={{ title: t('assistantWorkbench.effects.rerunConfirm') }}
+          onConfirm={() => void act('rerun')}
+        >
+          {t('assistantWorkbench.effects.rerun')}
+        </ConfirmButton>
         <Button data-action="assistant-effect-skip" loading={busy === 'skip'} onClick={() => void act('skip')}>
           {t('assistantWorkbench.effects.skip')}
         </Button>
@@ -589,28 +594,39 @@ function BlockedCard({ entry, active }: { entry: ChatEntry; active: boolean }) {
       <Space wrap>
         {active && effects.length === 0 && (
           <>
-            <Popconfirm
-              title={t('assistantWorkbench.blocked.resumeConfirm')}
-              description={t('assistantWorkbench.blocked.resumeConfirmDesc')}
+            <ConfirmButton
+              type="primary"
+              data-action="assistant-blocked-resume"
+              loading={busy === 'resume'}
+              confirm={{
+                title: t('assistantWorkbench.blocked.resumeConfirm'),
+                description: t('assistantWorkbench.blocked.resumeConfirmDesc'),
+              }}
               onConfirm={() => void act('resume')}
             >
-              <Button type="primary" data-action="assistant-blocked-resume" loading={busy === 'resume'}>
-                {t('assistantWorkbench.blocked.resume')}
-              </Button>
-            </Popconfirm>
-            <Popconfirm title={t('assistantWorkbench.blocked.stopConfirm')} onConfirm={() => void act('stop')}>
-              <Button data-action="assistant-blocked-stop" loading={busy === 'stop'}>
-                {t('assistantWorkbench.blocked.stop')}
-              </Button>
-            </Popconfirm>
+              {t('assistantWorkbench.blocked.resume')}
+            </ConfirmButton>
+            <ConfirmButton
+              danger
+              data-action="assistant-blocked-stop"
+              loading={busy === 'stop'}
+              confirm={{ title: t('assistantWorkbench.blocked.stopConfirm') }}
+              onConfirm={() => act('stop')}
+            >
+              {t('assistantWorkbench.blocked.stop')}
+            </ConfirmButton>
           </>
         )}
         {active && effects.length > 0 && (
-          <Popconfirm title={t('assistantWorkbench.blocked.stopConfirm')} onConfirm={() => void act('stop')}>
-            <Button data-action="assistant-blocked-stop" loading={busy === 'stop'}>
-              {t('assistantWorkbench.blocked.stop')}
-            </Button>
-          </Popconfirm>
+          <ConfirmButton
+            danger
+            data-action="assistant-blocked-stop"
+            loading={busy === 'stop'}
+            confirm={{ title: t('assistantWorkbench.blocked.stopConfirm') }}
+            onConfirm={() => act('stop')}
+          >
+            {t('assistantWorkbench.blocked.stop')}
+          </ConfirmButton>
         )}
         <Link to={`/assistant/tasks/${encodeURIComponent(entry.taskId)}`} data-action="assistant-task-details">
           {t('assistantWorkbench.blocked.details')}
@@ -754,6 +770,7 @@ export function ThreadEntries({ chat, onAnswered, onRetry, onNavigate, messageAc
             render={(text, tail) => (
               <Bubble mine={false} zk="chat-assistant">
                 <AnswerMarkdown text={text} onNavigate={onNavigate} tail={tail} />
+                <ReplyCitations entry={entry} />
               </Bubble>
             )}
           />

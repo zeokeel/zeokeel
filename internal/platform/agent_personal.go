@@ -209,12 +209,12 @@ func (s *Service) personalChat(ctx context.Context, c *contract.Call) (*contract
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "agent:user:"+me.String()); err != nil {
 			return nil, fmt.Errorf("锁定用户任务计数: %w", err)
 		}
-		var active int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task
-WHERE user_id = $1 AND state IN ('running', 'waiting_user', 'waiting_approval', 'waiting_external')`, me).Scan(&active); err != nil {
-			return nil, fmt.Errorf("统计活跃任务: %w", err)
+		// 用户对话（priority 100）有独立名额：后台任务占满时仍可发起（ADR-473）。
+		free, err := userSlotFreeTx(ctx, tx, me, uuid.Nil, true, MaxActiveTasksPerUser)
+		if err != nil {
+			return nil, err
 		}
-		if active >= MaxActiveTasksPerUser {
+		if !free {
 			return nil, contract.Errorf(contract.CodeConflict, "同时运行的任务已达 %d 个", MaxActiveTasksPerUser)
 		}
 		now := s.d.Now()
@@ -511,7 +511,9 @@ func (s *Service) appendAgentAssistantMessage(ctx context.Context, taskID uuid.U
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var convID uuid.UUID
 		var kind string
-		err := tx.QueryRow(ctx, `SELECT c.id, c.kind FROM platform.agent_task t JOIN platform.assistant_conversation c ON c.id = t.conversation_id WHERE t.id = $1`, taskID).Scan(&convID, &kind)
+		// 子任务（ADR-469）的结论交回主任务，不写入员工会话。
+		err := tx.QueryRow(ctx, `SELECT c.id, c.kind FROM platform.agent_task t JOIN platform.assistant_conversation c ON c.id = t.conversation_id
+WHERE t.id = $1 AND t.parent_task_id IS NULL`, taskID).Scan(&convID, &kind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

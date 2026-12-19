@@ -48,7 +48,7 @@ import {
   type ToolTarget,
   toolTarget,
 } from './assistantThreadTool.ts'
-import { parseThreadWeb, type ThreadWebInfo } from './assistantThreadWeb.ts'
+import { parseThreadCitations, parseThreadWeb, type ThreadWebInfo, type ThreadWebSource } from './assistantThreadWeb.ts'
 import { isRecord, asNumber as num, asString as str } from './json.ts'
 import type { AgentEventsResult, AgentTaskEvent, MessageAttachment } from './personalAssistant.ts'
 
@@ -95,6 +95,8 @@ export interface ChatEntry {
   streaming?: boolean
   /** assistant：员工停止了生成，回复停在这里（ADR-324）。 */
   stopped?: boolean
+  /** assistant：回复引用的网页来源（模型自带搜索的 citations，ADR-481），显示在回复下方。 */
+  citations?: ThreadWebSource[]
   /** assistant：本回合模型的思考过程（assistant_thinking_delta，ADR-325）与起止时间（事件时间）。 */
   thinking?: string
   thinkingStartedAt?: string
@@ -383,14 +385,23 @@ export function applyAgentEvent(state: ConversationState, event: AgentTaskEvent)
         return { ...base, entries }
       }
       const withText = withTask({ ...base, lastAssistantText: text }, taskId, { lastAssistantText: text })
+      const citations = parseThreadCitations(payload.citations)
       if (di >= 0) {
         const entries = withText.entries.slice()
-        entries[di] = { ...endThinking(entries[di] as ChatEntry, event.at), text, streaming: false }
+        entries[di] = {
+          ...endThinking(entries[di] as ChatEntry, event.at),
+          text,
+          streaming: false,
+          ...(citations ? { citations } : {}),
+        }
         return { ...withText, entries }
       }
       return {
         ...withText,
-        entries: [...withText.entries, { id: `assistant:${taskId}:${seq}`, kind: 'assistant', taskId, text }],
+        entries: [
+          ...withText.entries,
+          { id: `assistant:${taskId}:${seq}`, kind: 'assistant', taskId, text, ...(citations ? { citations } : {}) },
+        ],
       }
     }
     case 'tool_started': {

@@ -82,6 +82,8 @@ func (s RuntimeState) terminal() bool {
 //     失败 resetting → failed（20.2.4：重置复用同一行前必须先把旧状态改为 stopped/failed 再占用新 uid）；
 //   - 过期：active → stopped（事件 expire）；僵死 creating/resetting → failed（事件 fail）；
 //   - 终态行再次 ensure 时复用：stopped/failed/absent → resetting → running（事件 reset + start）。
+//
+// bounded: 只读常量表，初始化后不再写入。
 var runtimeTransitions = map[RuntimeState][]RuntimeState{
 	RuntimeStateAbsent:    {RuntimeStateCreating, RuntimeStateStopped, RuntimeStateResetting},
 	RuntimeStateCreating:  {RuntimeStateRunning, RuntimeStateFailed, RuntimeStateStopped},
@@ -108,6 +110,7 @@ func runtimeCanTransition(from, to RuntimeState) bool {
 const runtimeStaleActive = 10 * time.Minute
 
 // runtimeTerminalTaskStates 是不可再执行命令的任务终态（20.3.4）。
+// bounded: 只读常量表，初始化后不再写入。
 var runtimeTerminalTaskStates = map[string]bool{"done": true, "failed": true, "cancelled": true}
 
 var runtimeBaseImageRe = regexp.MustCompile(`^[0-9a-f]{64}$`)

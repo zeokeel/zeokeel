@@ -20,7 +20,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag, useDateTimeFormat } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, CapsuleTabs, Dialog, List, SearchBar, Switch, TextArea, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { idem } from '../client.ts'
@@ -100,7 +100,11 @@ export function MobileMemoryPage() {
     }
   }
   const editor = (
-    <div className="m-pad" data-zk="m-memory-editor" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div
+      className="m-pad"
+      data-zk="m-memory-editor"
+      style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[2] }}
+    >
       <TextArea
         autoFocus
         value={draft}
@@ -110,7 +114,7 @@ export function MobileMemoryPage() {
         placeholder={t('mobileMe.memoryAddPlaceholder')}
         onChange={setDraft}
       />
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+      <div style={{ display: 'flex', gap: tokens.space[2], justifyContent: 'flex-end' }}>
         <Button
           size="small"
           onClick={() => {
@@ -224,7 +228,9 @@ export function MobileMemoryPage() {
                     key={m.id}
                     data-zk="m-memory-row"
                     description={
-                      <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span
+                        style={{ display: 'inline-flex', gap: tokens.space[2], flexWrap: 'wrap', alignItems: 'center' }}
+                      >
                         <StatusTag tone="neutral">{t(`mobileMe.memoryKind.${m.kind}`)}</StatusTag>
                         <StatusTag tone={SOURCE_TONE[memorySourceKey(m.source)]}>
                           {t(`mobileMe.memorySource.${memorySourceKey(m.source)}`)}
@@ -233,7 +239,7 @@ export function MobileMemoryPage() {
                       </span>
                     }
                     extra={
-                      <span style={{ display: 'inline-flex', gap: 4 }}>
+                      <span style={{ display: 'inline-flex', gap: tokens.space[1] }}>
                         <Button
                           size="mini"
                           fill="none"
@@ -269,7 +275,7 @@ export function MobileMemoryPage() {
         )}
         {/* 全部清除放在列表最后、弱化显示；没有记忆时不显示（B10） */}
         {total > 0 && (
-          <div className="m-pad" style={{ marginTop: 24 }}>
+          <div className="m-pad" style={{ marginTop: tokens.space[6] }}>
             <Button block fill="none" color="danger" data-action="m-memory-clear" onClick={() => void clearAll()}>
               {t('mobileMe.memoryClear')}
             </Button>

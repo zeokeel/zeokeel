@@ -1,7 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
-import { EmptyState } from '@zeokeel/ui'
-import { Button } from 'antd'
-import { Link } from 'react-router'
+import { EmptyState, LinkButton } from '@zeokeel/ui'
 
 /**
  * 直访管理页的角色守卫态（403 业务文案）：非授权角色（如普通用户直接访问 /admin/runtime、/admin/billing）时展示，
@@ -26,11 +24,9 @@ export function NoPermission({
         title={t('noAccess.title')}
         description={t(descKey ?? `noAccess.${pageKey}Desc`)}
         action={
-          <Link to="/" tabIndex={-1}>
-            <Button type="primary" data-action="no-access-home">
-              {t('noAccess.backHome')}
-            </Button>
-          </Link>
+          <LinkButton to="/" type="primary" data-action="no-access-home">
+            {t('noAccess.backHome')}
+          </LinkButton>
         }
       />
     </div>

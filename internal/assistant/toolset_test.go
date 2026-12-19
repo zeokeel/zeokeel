@@ -29,7 +29,7 @@ func TestInToolsetAllowsOnlySpecListedCapabilities(t *testing.T) {
 		"crm.migration.get", "crm.migration.list", "crm.ui.manifest",
 		"crm.customer.query", "crm.customer.aggregate",
 	}
-	allowed = append(allowed, "crm.testenv.get")
+	allowed = append(allowed, "crm.testenv.get", "crm.migration.drift_check", "crm.dsl.load_status")
 	for _, id := range allowed {
 		assert.True(t, InToolset("crm", id, contract.KindQuery, ToolsetOptions{AllowData: true}), id)
 	}
@@ -48,7 +48,9 @@ func TestInToolsetAllowsOnlySpecListedCapabilities(t *testing.T) {
 		{"crm.migration.resume", contract.KindMutation},
 		{"crm.migration.abort", contract.KindMutation},
 		{"crm.migration.drift_repair", contract.KindMutation},
-		{"crm.migration.drift_check", contract.KindQuery},
+		{"crm.migration.drift_accept", contract.KindMutation},
+		{"crm.testenv.reset", contract.KindJob},
+		{"crm.testenv.seed", contract.KindJob},
 		{"crm.customer.create", contract.KindMutation},
 		{"crm.customer.get", contract.KindQuery},
 		{"crm.customer.update", contract.KindMutation},
@@ -64,6 +66,29 @@ func TestInToolsetAllowsOnlySpecListedCapabilities(t *testing.T) {
 	}
 	for _, d := range denied {
 		assert.False(t, InToolset("crm", d.id, d.kind, ToolsetOptions{AllowData: true}), d.id)
+	}
+}
+
+// 窄例外（ADR-468）：构建助手可调用 <app>.testenv.sync（job）在改完草稿后重试测试版同步；数据问答不含它，
+// 测试版的 reset / clear / seed 与正式发布 dsl.publish 仍不在工具集中。
+func TestInToolsetTestEnvSyncException(t *testing.T) {
+	assert.True(t, InToolset("crm", "crm.testenv.sync", contract.KindJob, ToolsetOptions{}))
+	assert.False(t, InToolset("crm", "crm.testenv.sync", contract.KindMutation, ToolsetOptions{}))
+	assert.False(t, InToolset("crm", "crm.testenv.sync", contract.KindJob, ToolsetOptions{Data: true}))
+	assert.False(t, InToolset("crm", "crm.dsl.publish", contract.KindMutation, ToolsetOptions{}))
+	ts := NewToolset("crm", []CapabilityInfo{capInfo("crm.testenv.sync", contract.KindJob), capInfo("crm.testenv.reset", contract.KindJob),
+		capInfo("crm.dsl.publish", contract.KindMutation), capInfo("crm.migration.drift_check", contract.KindQuery), capInfo("crm.dsl.load_status", contract.KindQuery)}, ToolsetOptions{})
+	id, ok := ts.Resolve("testenv_sync")
+	assert.True(t, ok)
+	assert.Equal(t, "crm.testenv.sync", id)
+	assert.False(t, ts.TestEnv("testenv_sync"), "testenv.sync 是正式版能力，不以 Env = test 调用")
+	for _, n := range []string{"testenv_reset", "dsl_publish"} {
+		_, ok := ts.Resolve(n)
+		assert.False(t, ok, n)
+	}
+	for _, n := range []string{"migration_drift_check", "dsl_load_status"} {
+		_, ok := ts.Resolve(n)
+		assert.True(t, ok, n)
 	}
 }
 

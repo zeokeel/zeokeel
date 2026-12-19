@@ -191,6 +191,23 @@ func trimHistory(msgs []Message, limit int) []Message {
 	return []Message{}
 }
 
+// trimHistoryTokens 从最早的消息开始丢弃，直到估算 token 不超过 budget（ADR-465）；保留部分同样从一条员工文本消息开始。
+func trimHistoryTokens(msgs []Message, budget int) []Message {
+	for start := 0; start <= len(msgs); start++ {
+		if start < len(msgs) {
+			m := msgs[start]
+			if m.Role != RoleUser || len(m.Content) == 0 || m.Content[0].Type != BlockText || m.Content[0].Note {
+				continue
+			}
+		}
+		rest := msgs[start:]
+		if len(rest) == 0 || estimateAssistantPromptTokens("", rest, nil)-64 <= budget {
+			return rest
+		}
+	}
+	return []Message{}
+}
+
 func truncateUTF8(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -274,6 +291,9 @@ func (s *Service) Chat(ctx context.Context, user *contract.Principal, app string
 		return nil, contract.Errorf(contract.CodeInvalidInput, "mode 只能是 build 或 data")
 	}
 	dataMode := in.Mode == ModeData
+	// 客户端断开（界面 "停止"、关闭页面）不中止本轮：本轮继续执行并保存，用户之后可通过 conversation.get 查看
+	// （第 14.5.3 节、第 10.11 节）。模型调用的时长由出站客户端的流式上限约束，工具调用次数由本轮限额约束。
+	ctx = context.WithoutCancel(ctx)
 
 	// 会话：继续已有会话时必须属于该用户与应用
 	var conv *Conversation
@@ -350,6 +370,9 @@ func (s *Service) Chat(ctx context.Context, user *contract.Principal, app string
 	}
 	baseSeq := len(history)
 	history = trimHistory(history, o.Limits.MaxHistoryMessages)
+	// 先发出 conversation 事件，再列出能力、构建提示（可能较慢）：新会话在首个模型事件前
+	// 点 "停止" 时界面已拿到会话 ID（ADR-481）。
+	(&turn{sink: contract.StreamSinkFrom(ctx)}).emit(ctx, EventConversation, map[string]string{"conversationId": conv.ID.String(), "title": conv.Title})
 
 	ap := AssistantPrincipal(user)
 	caps, err := o.Catalog.ListFor(ctx, ap, app)
@@ -378,8 +401,10 @@ func (s *Service) Chat(ctx context.Context, user *contract.Principal, app string
 	} else {
 		t, system = s.buildTurn(ctx, newTurn, ap, app, caps, in, clarifyExhausted)
 	}
-	t.emit(ctx, EventConversation, map[string]string{"conversationId": conv.ID.String(), "title": conv.Title})
 	newMsgs := []Message{{Role: RoleUser, Content: []Block{TextBlock(userText)}}}
+	// 按所用模型的上下文长度截断历史（ADR-465）：系统提示、工具与本轮消息之外，历史至多占窗口的 70%。
+	budget := settings.ContextTokens()*contextBudgetPct/100 - estimateAssistantPromptTokens(system, newMsgs, t.tools.Tools())
+	history = trimHistoryTokens(history, budget)
 
 	loopErr := t.loop(ctx, provider, settings, system, history, &newMsgs, day)
 
@@ -585,8 +610,12 @@ func estimateAssistantPromptTokens(system string, msgs []Message, tools []ToolDe
 	return n
 }
 
+// contextBudgetPct 是请求估算 token 占上下文长度的上限（与个人助理的压缩阈值一致，ADR-309、464）。
+const contextBudgetPct = 70
+
 func (t *turn) loop(ctx context.Context, provider Provider, s Settings, system string, history []Message, newMsgs *[]Message, day time.Time) error {
 	o := t.s.opts
+	overflowRetried := false
 	for call := 0; ; call++ {
 		if call >= o.Limits.MaxModelCalls && !t.continueToComplete(ctx, newMsgs) {
 			note := "（已达到本轮模型调用次数上限，请继续对话。）"
@@ -670,6 +699,13 @@ func (t *turn) loop(ctx context.Context, provider Provider, s Settings, system s
 		if err != nil {
 			releaseLease()
 			releaseQuota()
+			// 模型返回上下文超长（估算偏小或上下文长度设得比模型实际大）：丢掉较早的一半历史重试一次（ADR-465）。
+			if IsContextOverflow(err) && !overflowRetried && len(history) > 0 {
+				overflowRetried = true
+				history = trimHistory(history, len(history)/2)
+				slog.Default().Warn("模型返回上下文超长，截掉较早的历史后重试", "app", t.app, "keptMessages", len(history))
+				continue
+			}
 			return err
 		}
 		// 提供方未返回 usage（部分 OpenAI 兼容网关）：按字节估算并标记，避免按 0 计费/计配额（ADR-197）。

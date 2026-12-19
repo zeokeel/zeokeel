@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -48,7 +49,13 @@ func newFakeModel(t *testing.T, turns ...modelTurn) *fakeModel {
 			_, _ = w.Write([]byte(`{"error":{"message":"脚本已用完"}}`))
 			return
 		}
-		sse(w, turn(n)...)
+		lines := turn(n)
+		if len(lines) == 1 && strings.HasPrefix(lines[0], httpErrorPrefix) { // errorReply：返回 HTTP 400 错误体
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(strings.TrimPrefix(lines[0], httpErrorPrefix)))
+			return
+		}
+		sse(w, lines...)
 	}))
 	t.Cleanup(m.srv.Close)
 	return m
@@ -64,6 +71,13 @@ func (m *fakeModel) request(i int) map[string]any {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.requests[i]
+}
+
+const httpErrorPrefix = "HTTP400:"
+
+// errorReply 让模型服务以 HTTP 400 返回给定错误体。
+func errorReply(body string) modelTurn {
+	return func(int) []string { return []string{httpErrorPrefix + body} }
 }
 
 // textReply 生成只含文本的回复（两段增量）。
@@ -140,12 +154,16 @@ func value(v any) func(json.RawMessage) (*contract.Result, error) {
 }
 
 type fakeCatalog struct {
-	caps []CapabilityInfo
-	got  *contract.Principal   // 最近一次以助手调用者身份列出时的调用者
-	all  []*contract.Principal // 全部列出请求的调用者
+	caps   []CapabilityInfo
+	got    *contract.Principal   // 最近一次以助手调用者身份列出时的调用者
+	all    []*contract.Principal // 全部列出请求的调用者
+	onList func()                // 列出时回调（测试事件顺序）
 }
 
 func (c *fakeCatalog) ListFor(_ context.Context, p *contract.Principal, app string) ([]CapabilityInfo, error) {
+	if c.onList != nil {
+		c.onList()
+	}
 	c.all = append(c.all, p)
 	if p.Channel == contract.ChannelAssistant {
 		c.got = p

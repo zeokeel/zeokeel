@@ -272,7 +272,11 @@ func WaitingTypeForState(s TaskState) (WaitingType, bool) {
 }
 
 // maxWaitingForTTL 是某一等待状态允许的最大 TTL（显式 expiresAt 的上界）。
-func maxWaitingForTTL(typ WaitingType) time.Duration {
+// 定时唤醒（wait_until，waiting_external 且 id = timer）上限 7 天（ADR-473）。
+func maxWaitingForTTL(typ WaitingType, id string) time.Duration {
+	if typ == WaitingExternal && id == agentTimerWaitID {
+		return MaxTimerWaitTTL
+	}
 	if typ == WaitingApproval {
 		return WaitingApprovalTTL
 	}
@@ -298,13 +302,13 @@ func validateWaitingForShape(typ WaitingType, id string, expiresAt, now time.Tim
 	if !expiresAt.After(now) {
 		return validationf("waitingFor.expiresAt", reasonInvalid, "waiting_for.expiresAt 必须晚于当前时间")
 	}
-	if max := now.Add(maxWaitingForTTL(typ)); expiresAt.After(max) {
-		return validationf("waitingFor.expiresAt", reasonInvalid, "等待 TTL 超过上限（%s 最多 %s）", typ, maxWaitingForTTL(typ))
+	if max := now.Add(maxWaitingForTTL(typ, id)); expiresAt.After(max) {
+		return validationf("waitingFor.expiresAt", reasonInvalid, "等待 TTL 超过上限（%s 最多 %s）", typ, maxWaitingForTTL(typ, id))
 	}
 	return nil
 }
 
-// NewWaitingFor 构造 wait_for：ttl 为零时取该类型默认 TTL；仅 external 可覆盖 TTL，且不超过 24 小时。
+// NewWaitingFor 构造 wait_for：ttl 为零时取该类型默认 TTL；仅 external 可覆盖 TTL，且不超过 24 小时（定时唤醒 7 天）。
 func NewWaitingFor(typ WaitingType, id string, ttl time.Duration, now time.Time) (WaitingFor, error) {
 	def, err := WaitingTTL(typ)
 	if err != nil {
@@ -318,8 +322,8 @@ func NewWaitingFor(typ WaitingType, id string, ttl time.Duration, now time.Time)
 	} else if typ != WaitingExternal {
 		return WaitingFor{}, validationf("waitingFor.ttl", reasonInvalid, "只有 waiting_external 可以覆盖等待 TTL")
 	}
-	if ttl > MaxWaitingTTL {
-		return WaitingFor{}, validationf("waitingFor.ttl", reasonInvalid, "等待 TTL 不得超过 24 小时")
+	if ttl > maxWaitingForTTL(typ, id) {
+		return WaitingFor{}, validationf("waitingFor.ttl", reasonInvalid, "等待 TTL 不得超过 %s", maxWaitingForTTL(typ, id))
 	}
 	w := WaitingFor{Type: typ, ID: id, ExpiresAt: now.Add(ttl)}
 	if err := validateWaitingForShape(typ, id, w.ExpiresAt, now); err != nil {

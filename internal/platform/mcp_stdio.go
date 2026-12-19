@@ -172,7 +172,8 @@ type stdioMCPState struct {
 
 var (
 	stdioMCPRegistryMu sync.Mutex
-	stdioMCPRegistry   = map[*Service]*stdioMCPState{}
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
+	stdioMCPRegistry = map[*Service]*stdioMCPState{}
 )
 
 func (s *Service) stdioMCP() *stdioMCPState {
@@ -485,7 +486,7 @@ func (s *Service) StdioMCPOpen(ctx context.Context, l StdioMCPLaunch) (*StdioMCP
 		_ = inR.Close()
 		close(p.done)
 		return nil
-	}, nil)
+	}, run.LogError)
 	st.mu.Lock()
 	st.procs[l.ServerID] = p
 	st.mu.Unlock()

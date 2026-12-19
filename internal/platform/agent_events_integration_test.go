@@ -108,10 +108,10 @@ func TestAgentTaskEventsSnapshot(t *testing.T) {
 		Principal: principal(other), Args: json.RawMessage(`{"taskId":"` + task.ID.String() + `"}`)}); err == nil || contract.AsError(err).Code != contract.CodeNotFound {
 		t.Fatalf("非本人应 not_found: %v", err)
 	}
-	// platform_admin 可读他人任务。
+	// 平台管理员也不能读他人任务的事件流（含回合内容，ADR-476）：not_found。
 	if _, err := e.svc.agentTaskEvents(ctx, &contract.Call{CapabilityID: "platform.agent.task.events",
-		Principal: e.admin, Args: json.RawMessage(`{"taskId":"` + task.ID.String() + `"}`)}); err != nil {
-		t.Fatalf("平台管理员应可读: %v", err)
+		Principal: e.admin, Args: json.RawMessage(`{"taskId":"` + task.ID.String() + `"}`)}); err == nil || contract.AsError(err).Code != contract.CodeNotFound {
+		t.Fatalf("平台管理员读他人事件流应 not_found: %v", err)
 	}
 	// 参数校验。
 	if _, err := e.svc.agentTaskEvents(ctx, &contract.Call{CapabilityID: "platform.agent.task.events",

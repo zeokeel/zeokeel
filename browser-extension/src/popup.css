@@ -38,3 +38,6 @@ body{margin:0;width:360px;background:var(--bg);color:var(--text);font-family:"No
 .dot.on{background:var(--success);box-shadow:0 0 0 3px var(--success-bg);}
 .sub{font-size:11.5px;color:var(--tertiary);margin-top:2px;}
 .notice.warn{background:var(--warning-bg);border-color:#F6D9AE;color:var(--warning);margin:10px 0 0;}
+.btn.danger{background:#D92D20;border-color:#D92D20;color:#fff;font-weight:600;height:40px;font-size:14px;margin-top:10px;}
+#workingNote{margin:10px 0 0;}
+#managedNote .btn{margin-top:8px;}

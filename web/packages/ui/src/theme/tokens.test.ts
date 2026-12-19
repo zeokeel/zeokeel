@@ -44,6 +44,8 @@ describe('token 取值（第 12.10.1 节）', () => {
     expect(tokens.control.height).toBe(36)
     expect(tokens.control.heightSM).toBe(32)
     expect(tokens.control.heightLG).toBe(40)
+    // 筛选 / 输入控件宽度三档（ADR-480）：短选项、普通下拉与数字、搜索框与人员 / 部门选择
+    expect(tokens.control.width).toEqual({ sm: 140, md: 200, lg: 240 })
     expect(tokens.radius).toEqual({ tag: 4, control: 6, card: 8, panel: 12 })
     expect(Object.values(tokens.space).every((v) => v % 4 === 0)).toBe(true)
     expect(tokens.motion.fast).toBe(150)
@@ -109,11 +111,8 @@ describe('登录页品牌区 token（第 12.12.1 节）', () => {
     expect(Object.keys(cssVariables()).some((k) => k.includes('brand-panel'))).toBe(false)
   })
 
-  it('登录页布局类与窄屏规则在组件样式中', () => {
-    const css = componentCss(tokens)
-    expect(css).toContain('.zk-login{')
-    expect(css).toContain('.zk-login-hero{')
-    expect(css).toMatch(/@media \(max-width:\d+px\)\{\.zk-login\{grid-template-columns:1fr/)
+  it('旧登录页布局类已移除（登录页改用 features/auth/auth.css）', () => {
+    expect(componentCss(tokens)).not.toContain('.zk-login')
   })
 
   it('芯片选中态有明显的着色底与加粗（不只是改边框色），文字链接类弱化显示', () => {

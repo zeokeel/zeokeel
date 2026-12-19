@@ -64,6 +64,7 @@ type RehearsalLock struct {
 }
 
 // 预演中跳过的步骤及原因（第 6.6.5 节：跳过回填、备份、写快照、NOTIFY）。
+// bounded: 只读常量表，初始化后不再写入。
 var rehearsalSkips = map[string]string{
 	plan.StepBackup:             "预演不备份",
 	plan.StepBackfillCalc:       "计算字段回填由数据模块在发布后执行，预演不执行",

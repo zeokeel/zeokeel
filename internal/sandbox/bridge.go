@@ -211,7 +211,7 @@ func (b *Bridge) AddTask(ctx context.Context, task BridgeTask) (string, error) {
 		defer bt.wg.Done()
 		b.acceptLoop(bt)
 		return nil
-	}, nil)
+	}, run.LogError)
 	return sock, nil
 }
 
@@ -283,7 +283,7 @@ func (b *Bridge) acceptLoop(bt *bridgeTask) {
 			}()
 			b.handleConn(bt, conn)
 			return nil
-		}, nil)
+		}, run.LogError)
 	}
 }
 

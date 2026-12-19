@@ -109,7 +109,7 @@ test('离职交接：预览、开始、进度与结果 @mock', async ({ page, ba
   await page.getByRole('checkbox', { name: /记录分享/ }).check()
 
   await page.getByRole('button', { name: '开始交接' }).click()
-  await page.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await page.locator('.ant-popconfirm').getByRole('button', { name: '开始交接' }).click()
   expect(backend.callsOf('platform.user.handover')[0]?.args).toMatchObject({
     userId: sales1.id,
     toUserId: sales2.id,

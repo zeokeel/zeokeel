@@ -1,6 +1,6 @@
 // 保存的视图工具条（规格第 12.9 节）：个人视图列表、另存为、覆盖保存、默认视图、删除。
 import { useTranslation } from '@zeokeel/i18n'
-import { StatusTag } from '@zeokeel/ui'
+import { StatusTag, tokens } from '@zeokeel/ui'
 import { Alert, App, Button, Checkbox, Dropdown, Form, Input, Modal, Select, Space } from 'antd'
 import { useState } from 'react'
 import { MAX_NAME_LENGTH, type SavedView, type SavedViewError } from './savedViews.ts'
@@ -121,7 +121,7 @@ export function SavedViewBar(p: SavedViewBarProps) {
       <Space wrap data-zk="saved-views">
         <Select
           aria-label={t('savedView.label')}
-          style={{ minWidth: 160 }}
+          style={{ minWidth: tokens.control.width.sm }}
           value={active ? active.id : NONE}
           options={options}
           onChange={(v: string) => p.onSelect(v === NONE ? undefined : v)}

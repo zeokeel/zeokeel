@@ -50,17 +50,25 @@ UPDATE platform.job SET status = 'failed', last_error = $3, finished_at = now(),
 -- name: continue
 -- 续推进不新插入任务：把当前任务行改回 queued（第 11.4.2 节）。
 UPDATE platform.job
-   SET status = 'queued', run_at = $3, attempts = 0,
+   SET status = 'queued', run_at = $3, attempts = 0, releases = 0,
        locked_by = NULL, locked_until = NULL,
        payload = jsonb_set(payload, '{seq}', to_jsonb($4::int)),
        unique_key = $5
  WHERE id = $1 AND locked_by = $2 AND status = 'running';
 
 -- name: release
--- 优雅退出时归还未完成的任务（第 3.4 节），本次尝试不计数。
-UPDATE platform.job SET status = 'queued', attempts = greatest(attempts - 1, 0),
+-- 优雅退出时归还未完成的任务（第 3.4 节）。前 $3 次归还本次尝试不计数；之后计数，attempts 已达上限时改为 failed
+-- （ADR-474：每次都跑到实例退出的任务不会无限循环）。
+UPDATE platform.job SET
+       attempts = CASE WHEN releases < $3 THEN greatest(attempts - 1, 0) ELSE attempts END,
+       status = CASE WHEN releases >= $3 AND attempts >= max_attempts THEN 'failed' ELSE 'queued' END,
+       finished_at = CASE WHEN releases >= $3 AND attempts >= max_attempts THEN now() END,
+       last_error = CASE WHEN releases >= $3 AND attempts >= max_attempts
+                         THEN '多次在实例退出时仍未完成，已停止重试' ELSE last_error END,
+       releases = releases + 1,
        locked_by = NULL, locked_until = NULL
- WHERE id = $1 AND locked_by = $2 AND status = 'running';
+ WHERE id = $1 AND locked_by = $2 AND status = 'running'
+RETURNING status;
 
 -- name: cancel
 UPDATE platform.job SET status = 'cancelled', finished_at = now(), locked_by = NULL, locked_until = NULL
@@ -85,3 +93,14 @@ RETURNING id, status;
 DELETE FROM platform.job
  WHERE (status IN ('succeeded', 'cancelled') AND finished_at < now() - interval '7 days')
     OR (status = 'failed' AND finished_at < now() - interval '30 days');
+
+-- name: health_failed
+-- 近 24 小时最终失败的任务数，按 kind（doctor 队列健康，ADR-474）。
+SELECT kind, count(*)::int FROM platform.job
+ WHERE status = 'failed' AND finished_at > now() - interval '24 hours'
+ GROUP BY kind ORDER BY count(*) DESC, kind;
+
+-- name: health_oldest_queued
+-- 最老的到期排队任务已等待的秒数；没有到期排队任务时为 0。
+SELECT coalesce(extract(epoch FROM now() - min(run_at)), 0)::float8 FROM platform.job
+ WHERE status = 'queued' AND run_at <= now();

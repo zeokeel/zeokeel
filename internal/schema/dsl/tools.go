@@ -35,7 +35,7 @@ var appDomainTools = []struct {
 	{"dsl.get", TierExtended}, {"dsl.schema", TierExtended}, {"dsl.versions", TierExtended},
 	{"dsl.draft.get", TierExtended}, {"dsl.draft.validate", TierExtended}, {"dsl.draft.plan", TierExtended},
 	{"dsl.draft.save", TierExtended}, {"dsl.draft.revert", TierExtended}, {"dsl.publish", TierExtended}, {"dsl.rollback", TierExtended},
-	{"dsl.adopt", TierExtended}, {"dsl.alias.expire", TierExtended},
+	{"dsl.adopt", TierExtended}, {"dsl.alias.expire", TierExtended}, {"dsl.load_status", TierExtended},
 	{"migration.get", TierExtended}, {"migration.list", TierExtended}, {"migration.drift_check", TierExtended},
 	{"migration.resume", TierExtended}, {"migration.abort", TierExtended}, {"migration.drift_accept", TierExtended},
 	{"migration.drift_repair", TierExtended},

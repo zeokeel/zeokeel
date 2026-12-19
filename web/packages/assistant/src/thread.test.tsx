@@ -135,6 +135,36 @@ describe('AssistantThread', () => {
     expect(html).not.toContain('我可以帮你修改应用的配置')
   })
 
+  it('已停止的助手消息显示说明（服务端仍在完成本轮，第 14.5.3 节）', async () => {
+    const store = withState(createAssistantStore(api, 'crm'), {
+      status: 'ready',
+      messages: [
+        { id: 'u1', role: 'user', createdAt: 'z', status: 'complete', parts: [{ type: 'text', text: '慢一点' }] },
+        { id: 'a1', role: 'assistant', createdAt: 'z', status: 'incomplete', parts: [] },
+      ],
+    })
+    const html = await renderHtml(<AssistantThread store={store} actions={{}} />)
+    expect(html).toContain('data-zk="assistant-stopped"')
+    expect(html).toContain('已停止接收')
+  })
+
+  it('最后一轮出错且未保存（模型报错、网络中断）时提供 "重试"；更早的错误不提供', async () => {
+    const err = { code: 'unavailable' as const, message: '模型服务返回 HTTP 500', retryable: true }
+    const store = withState(createAssistantStore(api, 'crm'), {
+      status: 'ready',
+      messages: [
+        { id: 'u1', role: 'user', createdAt: 'z', status: 'complete', parts: [{ type: 'text', text: '第一次' }] },
+        { id: 'a1', role: 'assistant', createdAt: 'z', status: 'error', error: err, parts: [] },
+        { id: 'u2', role: 'user', createdAt: 'z', status: 'complete', parts: [{ type: 'text', text: '第二次' }] },
+        { id: 'a2', role: 'assistant', createdAt: 'z', status: 'error', error: err, parts: [] },
+      ],
+      canRetry: true,
+    })
+    const html = await renderHtml(<AssistantThread store={store} actions={{}} />)
+    expect(html.match(/data-action="retry"/g)).toHaveLength(1)
+    expect(html.indexOf('data-action="retry"')).toBeGreaterThan(html.lastIndexOf('第二次'))
+  })
+
   it('工具调用片段：带确认指引且宿主提供确认操作时显示 "去确认"', async () => {
     const part = {
       type: 'tool_call' as const,

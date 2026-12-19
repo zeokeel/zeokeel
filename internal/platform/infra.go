@@ -30,6 +30,8 @@ type CallLogEntry struct {
 	CapabilityID string
 	Outcome      string // ok | error
 	ErrorCode    string
+	ErrorMessage string // ADR-467：错误消息（registry 已脱敏并截断到 2000 字符）
+	ErrorReason  string // ADR-467：错误 details.reason
 	DurationMs   int
 	IP           string
 	TraceID      string
@@ -51,6 +53,7 @@ func (s *Service) WriteCallLogs(ctx context.Context, entries []CallLogEntry) err
 	ids, users := make([]uuid.UUID, n), make([]*uuid.UUID, n)
 	ats := make([]time.Time, n)
 	clients, apps, codes, ips, traces := make([]*string, n), make([]*string, n), make([]*string, n), make([]*string, n), make([]*string, n)
+	msgs, reasons := make([]*string, n), make([]*string, n)
 	channels, caps, outcomes, envs := make([]string, n), make([]string, n), make([]string, n), make([]string, n)
 	durations := make([]int32, n)
 	for i, e := range entries {
@@ -61,6 +64,7 @@ func (s *Service) WriteCallLogs(ctx context.Context, entries []CallLogEntry) err
 			users[i] = &u
 		}
 		clients[i], apps[i], codes[i], traces[i] = nullIfEmpty(e.ClientID), nullIfEmpty(e.AppKey), nullIfEmpty(e.ErrorCode), nullIfEmpty(e.TraceID)
+		msgs[i], reasons[i] = nullIfEmpty(e.ErrorMessage), nullIfEmpty(e.ErrorReason)
 		if addr, err := netip.ParseAddr(e.IP); err == nil {
 			ip := addr.String()
 			ips[i] = &ip
@@ -68,11 +72,11 @@ func (s *Service) WriteCallLogs(ctx context.Context, entries []CallLogEntry) err
 	}
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO platform.call_log
-(id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip, trace_id, env)
-SELECT id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip::inet, trace_id, env
-FROM unnest($1::uuid[], $2::timestamptz[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::int[], $11::text[], $12::text[], $13::text[])
-  AS x(id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip, trace_id, env)`,
-			ids, ats, users, clients, channels, apps, caps, outcomes, codes, durations, ips, traces, envs)
+(id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip, trace_id, env, error_message, error_reason)
+SELECT id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip::inet, trace_id, env, error_message, error_reason
+FROM unnest($1::uuid[], $2::timestamptz[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::int[], $11::text[], $12::text[], $13::text[], $14::text[], $15::text[])
+  AS x(id, at, user_id, client_id, channel, app_key, capability_id, outcome, error_code, duration_ms, ip, trace_id, env, error_message, error_reason)`,
+			ids, ats, users, clients, channels, apps, caps, outcomes, codes, durations, ips, traces, envs, msgs, reasons)
 		return err
 	})
 	if err != nil {

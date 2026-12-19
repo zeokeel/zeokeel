@@ -10,6 +10,7 @@ import {
   WEB_SEARCH_PROVIDERS,
   type WebSearchProvider,
   type WebSearchResultItem,
+  webSearchIsModel,
   webSearchNeedsKey,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
@@ -78,6 +79,7 @@ export function WebToolsView(p: WebToolsViewProps) {
         ? {}
         : { extra: <span style={hintStyle}>{hint}</span> }
   const s = data.search
+  const isModel = webSearchIsModel(form.provider)
   const status = s.ready ? 'ready' : s.enabled ? 'incomplete' : 'off'
   const defEndpoint = form.provider ? data.defaultEndpoints?.[form.provider] : undefined
   const endpointHint =
@@ -135,7 +137,26 @@ export function WebToolsView(p: WebToolsViewProps) {
                   options={WEB_SEARCH_PROVIDERS.map((v) => ({ value: v, label: t(`webTools.providerName.${v}`) }))}
                 />
               </Form.Item>
-              {form.provider !== 'custom' && (
+              {isModel && (
+                <>
+                  <Alert type="info" showIcon data-zk="web-search-model-hint" title={t('webTools.modelHint')} />
+                  <Form.Item
+                    label={t('webTools.maxUses')}
+                    style={{ marginTop: tokens.space[3] }}
+                    {...err('maxUses', t('webTools.maxUsesHint'))}
+                  >
+                    <InputNumber
+                      data-zk="web-search-max-uses"
+                      min={1}
+                      max={20}
+                      value={form.maxUses}
+                      style={{ width: '100%' }}
+                      onChange={(v) => set({ maxUses: Number(v ?? 0) })}
+                    />
+                  </Form.Item>
+                </>
+              )}
+              {form.provider !== 'custom' && !isModel && (
                 <Form.Item label={t('webTools.endpoint')} {...err('endpoint', endpointHint)}>
                   <Input
                     data-zk="web-search-endpoint"
@@ -145,76 +166,82 @@ export function WebToolsView(p: WebToolsViewProps) {
                   />
                 </Form.Item>
               )}
-              <Form.Item label={t('webTools.apiKey')} {...err('apiKey', keyLabel)}>
-                <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center' }}>
-                  <Input.Password
-                    data-zk="web-search-api-key"
-                    autoComplete="new-password"
-                    value={form.apiKey}
-                    placeholder={t('webTools.apiKeyPlaceholder')}
-                    onChange={(e) => set({ apiKey: e.target.value, clearApiKey: false })}
-                  />
-                  {s.apiKeySet && !form.clearApiKey && (
-                    <Button
-                      type="link"
-                      data-action="web-search-clear-key"
-                      onClick={() => set({ apiKey: '', clearApiKey: true })}
-                    >
-                      {t('webTools.apiKeyClear')}
-                    </Button>
-                  )}
-                </div>
-              </Form.Item>
+              {!isModel && (
+                <Form.Item label={t('webTools.apiKey')} {...err('apiKey', keyLabel)}>
+                  <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center' }}>
+                    <Input.Password
+                      data-zk="web-search-api-key"
+                      autoComplete="new-password"
+                      value={form.apiKey}
+                      placeholder={t('webTools.apiKeyPlaceholder')}
+                      onChange={(e) => set({ apiKey: e.target.value, clearApiKey: false })}
+                    />
+                    {s.apiKeySet && !form.clearApiKey && (
+                      <Button
+                        type="link"
+                        data-action="web-search-clear-key"
+                        onClick={() => set({ apiKey: '', clearApiKey: true })}
+                      >
+                        {t('webTools.apiKeyClear')}
+                      </Button>
+                    )}
+                  </div>
+                </Form.Item>
+              )}
               {form.provider === 'custom' && <CustomFields form={form} errors={errors} onChange={setCustom} />}
-              <div style={grid2}>
-                <Form.Item label={t('webTools.count')} {...err('count')}>
-                  <InputNumber
-                    min={1}
-                    max={10}
-                    value={form.count}
-                    style={{ width: '100%' }}
-                    onChange={(v) => set({ count: Number(v ?? 0) })}
-                  />
-                </Form.Item>
-                <Form.Item label={t('webTools.timeout')} {...err('timeoutSec')}>
-                  <InputNumber
-                    min={1}
-                    max={60}
-                    value={form.timeoutSec}
-                    style={{ width: '100%' }}
-                    onChange={(v) => set({ timeoutSec: Number(v ?? 0) })}
-                  />
-                </Form.Item>
-                <Form.Item label={t('webTools.language')}>
-                  <Input
-                    value={form.language}
-                    placeholder={t('webTools.languagePlaceholder')}
-                    onChange={(e) => set({ language: e.target.value })}
-                  />
-                </Form.Item>
-                <Form.Item label={t('webTools.region')}>
-                  <Input
-                    value={form.region}
-                    placeholder={t('webTools.regionPlaceholder')}
-                    onChange={(e) => set({ region: e.target.value })}
-                  />
-                </Form.Item>
-              </div>
-              <Form.Item label={t('webTools.testQuery')}>
-                <div style={{ display: 'flex', gap: tokens.space[2] }}>
-                  <Input
-                    data-zk="web-search-test-query"
-                    value={p.testQuery}
-                    placeholder={t('webTools.testDefault')}
-                    onChange={(e) => p.onTestQuery(e.target.value)}
-                    onPressEnter={p.onTest}
-                  />
-                  <Button data-action="web-search-test" loading={p.testing} onClick={p.onTest}>
-                    {p.testing ? t('webTools.testing') : t('webTools.test')}
-                  </Button>
-                </div>
-              </Form.Item>
-              {p.testResult && <TestResultView r={p.testResult} />}
+              {!isModel && (
+                <>
+                  <div style={grid2}>
+                    <Form.Item label={t('webTools.count')} {...err('count')}>
+                      <InputNumber
+                        min={1}
+                        max={10}
+                        value={form.count}
+                        style={{ width: '100%' }}
+                        onChange={(v) => set({ count: Number(v ?? 0) })}
+                      />
+                    </Form.Item>
+                    <Form.Item label={t('webTools.timeout')} {...err('timeoutSec')}>
+                      <InputNumber
+                        min={1}
+                        max={60}
+                        value={form.timeoutSec}
+                        style={{ width: '100%' }}
+                        onChange={(v) => set({ timeoutSec: Number(v ?? 0) })}
+                      />
+                    </Form.Item>
+                    <Form.Item label={t('webTools.language')}>
+                      <Input
+                        value={form.language}
+                        placeholder={t('webTools.languagePlaceholder')}
+                        onChange={(e) => set({ language: e.target.value })}
+                      />
+                    </Form.Item>
+                    <Form.Item label={t('webTools.region')}>
+                      <Input
+                        value={form.region}
+                        placeholder={t('webTools.regionPlaceholder')}
+                        onChange={(e) => set({ region: e.target.value })}
+                      />
+                    </Form.Item>
+                  </div>
+                  <Form.Item label={t('webTools.testQuery')}>
+                    <div style={{ display: 'flex', gap: tokens.space[2] }}>
+                      <Input
+                        data-zk="web-search-test-query"
+                        value={p.testQuery}
+                        placeholder={t('webTools.testDefault')}
+                        onChange={(e) => p.onTestQuery(e.target.value)}
+                        onPressEnter={p.onTest}
+                      />
+                      <Button data-action="web-search-test" loading={p.testing} onClick={p.onTest}>
+                        {p.testing ? t('webTools.testing') : t('webTools.test')}
+                      </Button>
+                    </div>
+                  </Form.Item>
+                  {p.testResult && <TestResultView r={p.testResult} />}
+                </>
+              )}
             </>
           )}
 

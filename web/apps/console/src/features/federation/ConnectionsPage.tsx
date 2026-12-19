@@ -237,6 +237,7 @@ export function ConnectionsPage() {
         </ForTechnicians>
       )}
       <Modal
+        okText={t('common.save')}
         open={keyFor !== null}
         title={keyFor ? `${t('connections.setKey')} · ${keyFor.title}` : ''}
         onCancel={() => setKeyFor(null)}

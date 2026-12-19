@@ -152,6 +152,14 @@
       if (typeof msg.url !== "string" || !/^https?:\/\//i.test(msg.url.trim())) return "url 必须是 http/https 网址";
       return null;
     }
+    if (msg.type === "pageAction") {
+      const err = validateRequestId(msg.requestId);
+      if (err) return err;
+      if (!Number.isInteger(msg.tabId) || msg.tabId <= 0) return "tabId 必须是正整数（不允许回退到活动标签页）";
+      const originErr = validateExpectedOrigin(msg.expectedOrigin);
+      if (originErr) return originErr;
+      return pageActions().validateArgs(msg.action, msg.args, msg.digest);
+    }
     if (msg.type !== "evaluate") return "未知消息类型: " + msg.type;
     const err = validateRequestId(msg.requestId);
     if (err) return err;
@@ -165,6 +173,12 @@
       if (!Number.isFinite(t) || t <= 0 || t > MAX_TIMEOUT_MS) return "timeoutMs 必须在 1–30000 之间";
     }
     return null;
+  }
+
+  // pageActions 返回结构化页面动作模块（Service Worker 中为全局 ZKPage，Node 中 require）。
+  function pageActions() {
+    if (typeof globalThis !== "undefined" && globalThis.ZKPage) return globalThis.ZKPage;
+    return require("./page-actions.js");
   }
 
   function clampTimeout(value) {

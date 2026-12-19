@@ -479,5 +479,5 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 			return value(s.PurgeTrash(ctx, key, actor(c), in.IDs))
 		}, ex("清理已到期的项", `{}`))
 	return []contract.CapabilitySpec{get, sch, versions, save, revert, draftGet, validate, planSpec, publish, rollback, migList, migGet,
-		resume, abort, driftCheck, driftAccept, driftRepair, aliasExpire, trashList, trashRestore, trashPurge}
+		resume, abort, driftCheck, driftAccept, driftRepair, aliasExpire, trashList, trashRestore, trashPurge, s.loadStatusSpec(key)}
 }

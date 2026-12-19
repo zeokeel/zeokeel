@@ -88,6 +88,7 @@ type Result struct {
 }
 
 // pkTypes 是可作为外部对象 id 的主键类型。
+// bounded: 只读常量表，初始化后不再写入。
 var pkTypes = map[string]bool{"uuid": true, "int2": true, "int4": true, "int8": true, "text": true, "varchar": true}
 
 // titleCandidates 是 titleField 的优先名称。

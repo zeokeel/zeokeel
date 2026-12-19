@@ -57,6 +57,8 @@ type Deps struct {
 	// SyncDelay 是保存草稿后同步任务的延迟（去抖，默认 2 秒）。
 	SyncDelay time.Duration
 	Now       func() time.Time
+	// LoadStatus 提供测试版最近一次能力注册的结果（testenv.get 的 loadError / capabilityErrors，ADR-468）；nil 时不附带。
+	LoadStatus schema.LoadStatusSource
 }
 
 // Manager 实现测试环境的生命周期与能力。

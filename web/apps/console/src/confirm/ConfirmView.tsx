@@ -1,6 +1,6 @@
 import { ApiError, type ConfirmationViewData, formatRemaining, remainingSeconds } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { errorText, RISK_TONE, StatusTag } from '@zeokeel/ui'
+import { errorText, RISK_TONE, SectionTitle, StatusTag, tokens } from '@zeokeel/ui'
 import { Alert, Button, Collapse, Descriptions, Space, Table, Typography } from 'antd'
 import type { ReactNode } from 'react'
 import { type ParamRow, plain, paramRows as plainRows } from './params.ts'
@@ -74,7 +74,10 @@ export function ConfirmView({
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {inline ? (
-        <div data-zk="confirm-inline-head" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <div
+          data-zk="confirm-inline-head"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: tokens.space[2] }}
+        >
           <Typography.Text strong>
             {data.appTitle ? `${data.appTitle} · ${data.capabilityTitle}` : data.capabilityTitle}
           </Typography.Text>
@@ -96,7 +99,7 @@ export function ConfirmView({
       )}
       {summary !== undefined && (
         <div data-section="summary">
-          <Typography.Title level={5}>{t('confirm.summary')}</Typography.Title>
+          <SectionTitle>{t('confirm.summary')}</SectionTitle>
           <Typography.Paragraph strong style={{ marginBottom: 0 }}>
             {summary}
           </Typography.Paragraph>
@@ -104,7 +107,7 @@ export function ConfirmView({
       )}
       {rows.length > 0 && (
         <div data-section="params">
-          <Typography.Title level={5}>{t('confirm.params')}</Typography.Title>
+          <SectionTitle>{t('confirm.params')}</SectionTitle>
           <Table
             size="small"
             pagination={false}
@@ -140,7 +143,15 @@ export function ConfirmView({
                     />
                   )}
                   {data.details !== undefined && (
-                    <pre style={{ margin: 0, maxHeight: 320, overflow: 'auto', fontSize: 12, whiteSpace: 'pre-wrap' }}>
+                    <pre
+                      style={{
+                        margin: 0,
+                        maxHeight: 320,
+                        overflow: 'auto',
+                        fontSize: tokens.font.size.xs,
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
                       {data.details}
                     </pre>
                   )}

@@ -74,7 +74,8 @@ type BridgeTaskInfo struct {
 
 var (
 	runtimeBridgeMu sync.RWMutex
-	runtimeBridges  = map[*Service]RuntimeBridge{}
+	// bounded: 按 *Service 实例一项（进程内只有一个 Service），设置为 nil 时删除。
+	runtimeBridges = map[*Service]RuntimeBridge{}
 )
 
 // SetRuntimeBridge 为平台服务注入运行时桥适配器；传 nil 表示取消注入（ExecRuntime 不注入桥）。

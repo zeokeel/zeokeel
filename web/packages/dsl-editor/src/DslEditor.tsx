@@ -1,5 +1,6 @@
 /// <reference path="./workers.d.ts" />
 import { useEffect, useRef } from 'react'
+import { monacoTheme } from './DslDiffEditor.tsx'
 import { combinedDslSchema, type DslError, type KindSchema, toMarkers } from './schema.ts'
 import { withLegacyCreateWebWorker } from './workerShim.ts'
 
@@ -16,6 +17,8 @@ export interface DslEditorProps {
   height?: number | string
   /** 要定位的行（1 起）：编辑器加载后滚动到该行并把光标放在行首。 */
   revealLine?: number
+  /** 明暗（随界面的明暗方案，默认浅色）。 */
+  theme?: 'light' | 'dark'
 }
 
 type Monaco = typeof import('monaco-editor/editor/editor.api')
@@ -61,7 +64,16 @@ function reveal(editor: import('monaco-editor/editor/editor.api').editor.IStanda
   editor.focus()
 }
 
-export function DslEditor({ value, onChange, kindSchemas, errors, path, height = 480, revealLine }: DslEditorProps) {
+export function DslEditor({
+  value,
+  onChange,
+  kindSchemas,
+  errors,
+  path,
+  height = 480,
+  revealLine,
+  theme,
+}: DslEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const editorRef = useRef<import('monaco-editor/editor/editor.api').editor.IStandaloneCodeEditor | null>(null)
   const monacoRef = useRef<Monaco | null>(null)
@@ -83,7 +95,12 @@ export function DslEditor({ value, onChange, kindSchemas, errors, path, height =
       })
       const uri = monaco.Uri.parse(`file:///${path}`)
       const model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(value, 'yaml', uri)
-      const editor = monaco.editor.create(host.current, { model, automaticLayout: true, minimap: { enabled: false } })
+      const editor = monaco.editor.create(host.current, {
+        model,
+        automaticLayout: true,
+        minimap: { enabled: false },
+        theme: monacoTheme(theme),
+      })
       editor.onDidChangeModelContent(() => onChangeRef.current(model.getValue()))
       editorRef.current = editor
       if (revealRef.current) reveal(editor, revealRef.current)
@@ -105,6 +122,11 @@ export function DslEditor({ value, onChange, kindSchemas, errors, path, height =
     if (editorRef.current && revealLine) reveal(editorRef.current, revealLine)
   }, [revealLine])
 
+  // 明暗切换时不重建编辑器，直接切换主题
+  useEffect(() => {
+    monacoRef.current?.editor.setTheme(monacoTheme(theme))
+  }, [theme])
+
   useEffect(() => {
     const monaco = monacoRef.current
     const model = editorRef.current?.getModel()
@@ -114,9 +136,10 @@ export function DslEditor({ value, onChange, kindSchemas, errors, path, height =
   return (
     <div
       ref={host}
-      style={{ height, border: '1px solid rgba(5, 5, 5, 0.06)' }}
+      style={{ height, border: '1px solid var(--zk-color-border, rgba(5, 5, 5, 0.06))' }}
       data-testid="dsl-editor"
       data-reveal-line={revealLine}
+      data-theme={theme ?? 'light'}
     />
   )
 }

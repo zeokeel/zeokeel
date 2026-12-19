@@ -1,4 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Alert, Descriptions, Typography } from 'antd'
 
 /** 只显示一次的凭据（OAuth 客户端密钥、BI 密码）：可复制，关闭后不可再查看。 */
@@ -6,7 +7,7 @@ export function SecretOnce({ items }: { items: Array<{ label: string; value: str
   const { t } = useTranslation()
   return (
     <>
-      <Alert type="warning" showIcon title={t('ops.showOnce')} style={{ marginBottom: 12 }} />
+      <Alert type="warning" showIcon title={t('ops.showOnce')} style={{ marginBottom: tokens.space[3] }} />
       <Descriptions
         column={1}
         bordered

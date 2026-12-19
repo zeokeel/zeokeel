@@ -8,7 +8,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe, useUserNames } from '@zeokeel/renderer'
-import { EmptyState, ErrorState, PageHeader, RowActions, StatusTag, useDateTimeFormat } from '@zeokeel/ui'
+import { EmptyState, ErrorState, PageHeader, RowActions, StatusTag, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Alert, Button, Card, DatePicker, Form, Input, List, Radio, Select, Space, Typography } from 'antd'
 import { useApps } from '../../shared/apps.ts'
 import { UserSearchSelect } from '../../shared/pickers.tsx'
@@ -232,7 +232,7 @@ export function DelegateManager({ userId, userName }: { userId?: string; userNam
             <Alert
               type="warning"
               showIcon
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: tokens.space[4] }}
               title={t('delegate.chainWarning', { name: nameOf(target) })}
               data-zk="delegate-chain-warning"
             />

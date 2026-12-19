@@ -4,8 +4,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { ErrorState, tokens } from '@zeokeel/ui'
-import { Button, Card, Checkbox, InputNumber, Popconfirm, Skeleton, Space, Typography } from 'antd'
+import { ConfirmButton, ErrorState, tokens } from '@zeokeel/ui'
+import { Button, Card, Checkbox, Divider, InputNumber, Skeleton, Space, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
 import {
@@ -31,6 +31,7 @@ import {
   userForm,
   userRuntimeLimitsKey,
 } from './runtimeLimits.ts'
+import { WorkspaceUploadMax } from './WorkspaceUploadMax.tsx'
 
 function useRangeHint() {
   const { t } = useTranslation()
@@ -69,7 +70,7 @@ function LimitInput({
       status={bad ? 'error' : undefined}
       disabled={disabled}
       suffix={field === 'cpu' ? t('runtimeLimits.unitCores') : t('runtimeLimits.unitGB')}
-      style={{ width: 180 }}
+      style={{ width: tokens.control.width.md }}
       value={value}
       onChange={(v) => onChange(typeof v === 'number' ? v : null)}
     />
@@ -169,6 +170,8 @@ export function RuntimeLimitsCard() {
           onSave={save}
         />
       )}
+      <Divider />
+      <WorkspaceUploadMax />
     </Card>
   )
 }
@@ -246,11 +249,14 @@ export function UserRuntimeLimitsView({
         >
           {t('runtimeLimits.save')}
         </Button>
-        <Popconfirm title={t('runtimeLimits.clearConfirm')} onConfirm={onClear}>
-          <Button data-action="user-runtime-limits-clear" disabled={busy}>
-            {t('runtimeLimits.clear')}
-          </Button>
-        </Popconfirm>
+        <ConfirmButton
+          data-action="user-runtime-limits-clear"
+          disabled={busy}
+          confirm={{ title: t('runtimeLimits.clearConfirm') }}
+          onConfirm={onClear}
+        >
+          {t('runtimeLimits.clear')}
+        </ConfirmButton>
       </Space>
     </div>
   )

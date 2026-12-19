@@ -11,12 +11,13 @@ import {
   EmptyState,
   ErrorState,
   hairline,
+  LinkButton,
   PageHeader,
   Section,
   TemplateCard,
   tokens,
 } from '@zeokeel/ui'
-import { Button, Input, Menu, Segmented, Select, Skeleton, Tag, Typography } from 'antd'
+import { Input, Menu, Segmented, Select, Skeleton, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useTemplates } from '../../shell/useConsole.ts'
@@ -45,11 +46,7 @@ export function TemplatesPage() {
       <PageHeader
         title={t('shell.templates')}
         description={t('builder.templates.hint')}
-        actions={
-          <Link to="/new?mode=steps" tabIndex={-1}>
-            <Button>{t('workbench.fromBlank')}</Button>
-          </Link>
-        }
+        actions={<LinkButton to="/new?mode=steps">{t('workbench.fromBlank')}</LinkButton>}
       />
       <div className="zk-templates-layout">
         <nav className="zk-templates-nav">
@@ -99,9 +96,9 @@ export function TemplatesPage() {
               illustration="search"
               title={all.length === 0 ? t('builder.templates.none') : t('builder.templates.noMatch')}
               action={
-                <Link to="/new?mode=steps">
-                  <Button type="primary">{t('workbench.fromBlank')}</Button>
-                </Link>
+                <LinkButton to="/new?mode=steps" type="primary">
+                  {t('workbench.fromBlank')}
+                </LinkButton>
               }
             />
           ) : (
@@ -166,11 +163,9 @@ export function TemplateDetailPage() {
         description={tp.summary}
         tags={<Tag>{t(`zk.template.category.${tp.category}`, { defaultValue: tp.category })}</Tag>}
         actions={
-          <Link to={`/new?template=${enc(tp.name)}`} tabIndex={-1}>
-            <Button type="primary" size="large" data-action="use-template">
-              {t('builder.templates.use')}
-            </Button>
-          </Link>
+          <LinkButton to={`/new?template=${enc(tp.name)}`} type="primary" size="large" data-action="use-template">
+            {t('builder.templates.use')}
+          </LinkButton>
         }
       />
       <div style={{ display: 'grid', gap: tokens.layout.cardGap }}>

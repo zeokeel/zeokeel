@@ -1,0 +1,733 @@
+/*
+ * 认证页（登录 / 确认 / 授权）的液态玻璃场景与动效。
+ * 颜色一律来自 --zk-* 设计变量与 authScene.ts 内联在 .zk-auth 上的 --zk-auth-* 场景变量（对比度由 authScene.test.ts 保证）；
+ * 只有镜面高光、描边与投影用白 / 黑的 rgba。
+ *
+ * 结构：.zk-auth（场景根）> .zk-auth-backdrop（环境光斑）、品牌区、.zk-auth-card-wrap（品牌色块 + 卡片）。
+ * 卡片 .zk-auth-card 是 @zeokeel/ui 的 GlassSurface（ADR-478）：玻璃面（轻模糊、边缘透镜、指针光）在它的 ::before，
+ * 沿边高光环在 ::after，都由全站玻璃样式 glassCss 提供；这里只给底色（--zk-glass-fill）、文字区 vibrancy 填充与动效。
+ * 进场是凝结（--zk-glass-k 从 0 到 1 + 缩放），离场是消散（--zk-glass-k 回到 0）；卡片与祖先都不做 opacity 动画：
+ * 祖先元素一旦 opacity < 1 就成为 backdrop root，玻璃会暂时看不到背后的光斑。
+ */
+
+.zk-auth {
+  --zk-auth-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --zk-auth-radius: 28px;
+  --zk-auth-edge-hi: rgba(255, 255, 255, 0.95);
+  --zk-auth-edge-lo: rgba(255, 255, 255, 0.4);
+  --zk-auth-edge-ring: rgba(255, 255, 255, 0.45);
+  --zk-auth-stroke: rgba(255, 255, 255, 0.95);
+  --zk-auth-stroke-soft: rgba(255, 255, 255, 0.12);
+  --zk-auth-shadow: rgba(40, 56, 140, 0.32);
+  --zk-auth-shadow-near: rgba(15, 23, 42, 0.08);
+  --zk-auth-chip: color-mix(in srgb, var(--zk-color-bg-container) 58%, transparent);
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: 100dvh;
+  overflow: clip;
+  color: var(--zk-color-text);
+  background: linear-gradient(150deg, var(--zk-auth-base-0) 0%, var(--zk-auth-base-1) 52%, var(--zk-auth-base-2) 100%);
+}
+
+/* 深色单独调参（确认 / 授权页跟随明暗；登录页固定浅色）：高光与描边收敛，投影更深 */
+html[data-zk-scheme="dark"] .zk-auth[data-scheme="follow"] {
+  --zk-auth-edge-hi: rgba(255, 255, 255, 0.2);
+  --zk-auth-edge-lo: rgba(255, 255, 255, 0.05);
+  --zk-auth-edge-ring: rgba(255, 255, 255, 0.09);
+  --zk-auth-stroke: rgba(255, 255, 255, 0.34);
+  --zk-auth-stroke-soft: rgba(255, 255, 255, 0.03);
+  --zk-auth-shadow: rgba(0, 0, 0, 0.7);
+  --zk-auth-shadow-near: rgba(0, 0, 0, 0.4);
+  --zk-auth-chip: color-mix(in srgb, var(--zk-color-bg-container) 70%, transparent);
+}
+
+/* ---------- 背景：可被玻璃 "透过去看" 的流动光斑 ---------- */
+
+.zk-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.zk-auth-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.zk-auth-blob {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--zk-auth-blob-color), transparent);
+  pointer-events: none;
+  animation:
+    zk-auth-drift 30s ease-in-out infinite alternate,
+    zk-auth-breathe 9s ease-in-out infinite alternate;
+}
+
+.zk-auth-blob-1 {
+  --zk-auth-blob-color: var(--zk-auth-blob-1);
+  top: -22vmax;
+  left: -16vmax;
+  width: 70vmax;
+}
+
+.zk-auth-blob-2 {
+  --zk-auth-blob-color: var(--zk-auth-blob-2);
+  right: -20vmax;
+  bottom: -26vmax;
+  width: 66vmax;
+  animation-duration: 38s;
+  animation-direction: alternate-reverse;
+}
+
+/* 呼吸（鸿蒙沉浸光感的环境光晕）：光斑强度在 0.75–1 之间缓慢起伏，不超出对比度检查用的颜色界限 */
+@keyframes zk-auth-breathe {
+  0% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes zk-auth-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(7vmax, 5vmax, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-4vmax, 9vmax, 0) scale(0.95);
+  }
+}
+
+/* ---------- 布局 ---------- */
+
+.zk-auth[data-variant="split"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(460px, 1fr);
+}
+
+.zk-auth-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 40px 56px 40px 64px;
+}
+
+.zk-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--zk-color-text);
+}
+
+.zk-auth-brand img {
+  display: block;
+  flex: none;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px var(--zk-auth-edge-hi),
+    0 6px 16px -6px var(--zk-auth-shadow);
+}
+
+.zk-auth-hero-copy {
+  margin-block: auto;
+  padding-bottom: 8vh;
+  max-width: 560px;
+}
+
+.zk-auth-tagline {
+  margin: 0;
+  font-size: clamp(34px, 3.2vw, 48px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--zk-color-text);
+}
+
+/* 大标题渐变（正文色 → 主色；大字 ≥ 3:1，见 authScene.test.ts）；不支持 background-clip:text 时保持正文色 */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .zk-auth-tagline {
+    background: linear-gradient(100deg, var(--zk-color-text) 20%, var(--zk-color-primary) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.zk-auth-sub {
+  margin: 18px 0 0;
+  max-width: 30em;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--zk-color-text-secondary);
+}
+
+.zk-auth-points {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 要点是控件尺寸的小玻璃片（轻模糊），缓慢浮动（错开相位） */
+.zk-auth-point {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 18px 9px 9px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--zk-color-text);
+  background-color: var(--zk-auth-chip);
+  -webkit-backdrop-filter: blur(5px) saturate(var(--zk-glass-saturate, 1.2));
+  backdrop-filter: blur(5px) saturate(var(--zk-glass-saturate, 1.2));
+  box-shadow:
+    inset 0 0 0 1px var(--zk-auth-edge-ring),
+    inset 0 1px 0 var(--zk-auth-edge-hi),
+    0 10px 28px -14px var(--zk-auth-shadow);
+  animation: zk-auth-float 7s ease-in-out infinite alternate;
+  animation-delay: calc(var(--zk-auth-phase, 0) * -2.3s);
+}
+
+.zk-auth-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--zk-color-text-on-primary);
+  background: var(--zk-color-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+@keyframes zk-auth-float {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(6px, -5px, 0);
+  }
+}
+
+.zk-auth-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 40px 48px 24px;
+  box-sizing: border-box;
+}
+
+.zk-auth-panel-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.zk-auth[data-variant="center"] .zk-auth-panel {
+  min-height: 100dvh;
+}
+
+.zk-auth-copy {
+  margin-top: 40px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--zk-color-text-secondary);
+}
+
+/* ---------- 玻璃卡片 ---------- */
+
+.zk-auth-card-wrap {
+  position: relative;
+  width: 100%;
+  max-width: var(--zk-auth-card-width, 420px);
+}
+
+/* 品牌色块：只在卡片背后，从两角溢出一点；边缘比环境光斑清晰，经过卡片边缘时能看出透镜的弯折 */
+.zk-auth-card-wrap > .zk-auth-blob {
+  z-index: 0;
+  background: radial-gradient(
+    closest-side,
+    var(--zk-auth-blob-color) 0%,
+    var(--zk-auth-blob-color) 70%,
+    transparent 94%
+  );
+  animation-name: zk-auth-orbit, zk-auth-breathe;
+  animation-duration: 16s, 7s;
+}
+
+.zk-auth-blob-3 {
+  --zk-auth-blob-color: var(--zk-auth-blob-3);
+  top: -96px;
+  right: -120px;
+  width: 320px;
+}
+
+.zk-auth-blob-4 {
+  --zk-auth-blob-color: var(--zk-auth-blob-4);
+  bottom: -90px;
+  left: -116px;
+  width: 280px;
+  animation-delay: -7s;
+}
+
+@keyframes zk-auth-orbit {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(-26px, 22px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(18px, 34px, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(8px, -12px, 0) scale(1.03);
+  }
+}
+
+.zk-auth .zk-auth-card {
+  /* 外沿很透，背后的光斑经边缘透镜弯折后看得出来；底色强度随凝结系数变化 */
+  --zk-glass-fill: color-mix(
+    in srgb,
+    var(--zk-color-bg-container) calc(var(--zk-auth-edge-alpha) * var(--zk-glass-k)),
+    transparent
+  );
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 40px 40px 32px;
+  border-radius: var(--zk-auth-radius);
+}
+
+/* 文字区很薄的 vibrancy 填充：叠在外沿玻璃面上之后，文字区的合成不透明度正好是 cardAlpha（对比度）；
+   外沿 14px 留给透镜，边缘柔化，不出现内框线 */
+.zk-auth-fill {
+  position: absolute;
+  inset: 14px;
+  z-index: 0;
+  border-radius: calc(var(--zk-auth-radius) - 14px);
+  background-color: color-mix(
+    in srgb,
+    var(--zk-color-bg-container) calc(var(--zk-auth-fill-alpha) * var(--zk-glass-k)),
+    transparent
+  );
+  box-shadow: 0 0 12px 6px
+    color-mix(in srgb, var(--zk-color-bg-container) calc(var(--zk-auth-fill-alpha) * var(--zk-glass-k)), transparent);
+  pointer-events: none;
+}
+
+.zk-auth-card-body {
+  position: relative;
+  z-index: 2;
+}
+
+/* 提交中：卡片顶边的流光进度条 */
+.zk-auth-progress {
+  position: absolute;
+  top: 0;
+  left: 28px;
+  right: 28px;
+  z-index: 3;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.zk-auth-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--zk-color-primary), transparent);
+  animation: zk-auth-progress 1.1s ease-in-out infinite;
+}
+
+.zk-auth-card[data-state="busy"] .zk-auth-progress {
+  opacity: 1;
+}
+
+@keyframes zk-auth-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+/* 失败：轻微左右抖动；两套相同的关键帧交替使用，连续失败时动画也能重新播放 */
+.zk-auth-card[data-shake="1"] {
+  animation: zk-auth-shake-a 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.zk-auth-card[data-shake="2"] {
+  animation: zk-auth-shake-b 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes zk-auth-shake-a {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate3d(-9px, 0, 0);
+  }
+  40% {
+    transform: translate3d(7px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes zk-auth-shake-b {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate3d(-9px, 0, 0);
+  }
+  40% {
+    transform: translate3d(7px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+/* 成功：卡片轻轻上浮放大，玻璃消散（凝结系数回到 0，模糊、底色与高光一起退去）；内容与品牌区淡出 */
+.zk-auth-card[data-state="done"] {
+  animation: zk-auth-leave 0.36s var(--zk-auth-ease) both;
+}
+
+.zk-auth-card[data-state="done"] > .zk-auth-card-body,
+.zk-auth[data-state="done"] .zk-auth-hero {
+  animation: zk-auth-vanish 0.36s ease-in both;
+}
+
+@keyframes zk-auth-leave {
+  0% {
+    --zk-glass-k: 1;
+    transform: none;
+  }
+  100% {
+    --zk-glass-k: 0;
+    transform: translate3d(0, -10px, 0) scale(1.02);
+  }
+}
+
+@keyframes zk-auth-vanish {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- 卡片内容 ---------- */
+
+/* 依次进场：logo → 标题 → 说明 → 表单 → 其他登录方式（--zk-auth-i 为序号） */
+.zk-auth-seq {
+  animation: zk-auth-rise-in 0.7s var(--zk-auth-ease) both;
+  animation-delay: calc(var(--zk-auth-i, 0) * 70ms + 140ms);
+}
+
+@keyframes zk-auth-rise-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.zk-auth-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.zk-auth-logo {
+  display: block;
+  flex: none;
+  border-radius: 13px;
+  box-shadow:
+    0 0 0 1px var(--zk-auth-edge-hi),
+    0 10px 24px -10px var(--zk-auth-shadow);
+}
+
+.zk-auth-card-name {
+  display: none;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--zk-color-text);
+}
+
+.zk-auth-card-name-always {
+  display: inline;
+}
+
+.zk-auth-page-body {
+  margin-top: 20px;
+}
+
+.zk-auth-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--zk-color-text);
+}
+
+.zk-auth-hint {
+  margin: 6px 0 28px;
+  font-size: 14px;
+  color: var(--zk-color-text-secondary);
+}
+
+.zk-auth-alert {
+  margin-bottom: 20px;
+  border-radius: 14px;
+  animation: zk-auth-pop 0.36s var(--zk-auth-ease) both;
+}
+
+@keyframes zk-auth-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.zk-auth-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 输入框：玻璃上的细薄填充（不是另一层玻璃）；聚焦时主色描边 + 光晕 */
+.zk-auth .zk-auth-card .ant-input-affix-wrapper {
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--zk-color-text) 14%, transparent);
+  background-color: color-mix(in srgb, var(--zk-color-bg-container) 72%, transparent);
+  box-shadow: inset 0 1px 2px var(--zk-auth-shadow-near);
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.25s var(--zk-auth-ease);
+}
+
+.zk-auth .zk-auth-card .ant-input-affix-wrapper-lg {
+  padding-block: 10px;
+  padding-inline: 14px;
+}
+
+.zk-auth .zk-auth-card .ant-input-affix-wrapper > input.ant-input {
+  background: transparent;
+}
+
+.zk-auth .zk-auth-card .ant-input-prefix {
+  margin-inline-end: 10px;
+  color: var(--zk-color-text-secondary);
+  transition: color 0.2s ease;
+}
+
+.zk-auth .zk-auth-card .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):hover {
+  border-color: color-mix(in srgb, var(--zk-color-primary) 45%, transparent);
+}
+
+.zk-auth .zk-auth-card .ant-input-affix-wrapper.ant-input-affix-wrapper-focused,
+.zk-auth .zk-auth-card .ant-input-affix-wrapper:focus-within:not(.ant-input-affix-wrapper-disabled) {
+  border-color: var(--zk-color-primary);
+  background-color: color-mix(in srgb, var(--zk-color-bg-container) 94%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--zk-color-primary) 18%, transparent),
+    0 10px 26px -14px color-mix(in srgb, var(--zk-color-primary) 70%, transparent);
+}
+
+.zk-auth .zk-auth-card .ant-input-affix-wrapper-focused .ant-input-prefix,
+.zk-auth .zk-auth-card .ant-input-affix-wrapper:focus-within .ant-input-prefix {
+  color: var(--zk-color-primary);
+}
+
+/* 自动填充：不出现浏览器默认的黄 / 蓝底，文字仍用正文色 */
+.zk-auth input:autofill {
+  caret-color: var(--zk-color-text);
+}
+
+.zk-auth input:-webkit-autofill,
+.zk-auth input:-webkit-autofill:hover,
+.zk-auth input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--zk-color-text);
+  caret-color: var(--zk-color-text);
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}
+
+/* 玻璃上的校验提示：错误色混入 30% 正文色（GLASS_ERROR_MIX），保证 ≥ 4.5:1 */
+.zk-auth .zk-auth-card .ant-form-item-explain-error {
+  color: color-mix(in srgb, var(--zk-color-error) 70%, var(--zk-color-text));
+}
+
+.zk-auth .zk-auth-card .ant-divider-horizontal.ant-divider-with-text {
+  font-size: 13px;
+  color: var(--zk-color-text-secondary);
+}
+
+/* 按钮：按压弹性、指针光与主按钮着色玻璃来自全站玻璃样式（glassCss）；这里只定尺寸 */
+.zk-auth .zk-auth-card .ant-btn-lg {
+  height: 48px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.zk-auth-submit {
+  letter-spacing: 0.04em;
+}
+
+.zk-auth-sso {
+  display: grid;
+  gap: 10px;
+}
+
+/* ---------- 窄屏：只显示表单区；品牌名进卡片头部 ---------- */
+
+@media (max-width: 1023px) {
+  .zk-auth[data-variant="split"] {
+    grid-template-columns: 1fr;
+  }
+  .zk-auth-hero {
+    display: none;
+  }
+  .zk-auth-card-name {
+    display: inline;
+  }
+}
+
+@media (max-width: 599px) {
+  .zk-auth {
+    --zk-auth-radius: 24px;
+  }
+  .zk-auth-panel {
+    padding: 28px 16px 20px;
+  }
+  .zk-auth-card {
+    padding: 30px 22px 24px;
+  }
+  .zk-auth-blob-3 {
+    top: -60px;
+    right: -70px;
+    width: 220px;
+  }
+  .zk-auth-blob-4 {
+    bottom: -56px;
+    left: -70px;
+    width: 200px;
+  }
+  .zk-auth-copy {
+    margin-top: 64px;
+  }
+}
+
+/* ---------- 降级 ---------- */
+
+/* 不支持 backdrop-filter：卡片与要点为实底，文字对比度与普通卡片一致 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .zk-auth-card {
+    background-color: var(--zk-color-bg-container);
+  }
+  .zk-auth-point {
+    background-color: var(--zk-color-bg-container);
+  }
+}
+
+/* 减少透明度（本人设置、系统 prefers-reduced-transparency、低性能设备，ThemedRoot 写 data-zk-glass="off"） */
+html[data-zk-glass="off"] .zk-auth-card {
+  background-color: var(--zk-color-bg-container);
+  box-shadow:
+    0 0 0 1px var(--zk-auth-shadow-near),
+    0 18px 40px -20px var(--zk-auth-shadow);
+}
+
+html[data-zk-glass="off"] .zk-auth-fill {
+  display: none;
+}
+
+html[data-zk-glass="off"] .zk-auth-point {
+  background-color: var(--zk-color-bg-container);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-zk-glass="off"] .zk-auth-card-wrap > .zk-auth-blob {
+  display: none;
+}
+
+/* 减少动效：关掉位移、漂移、浮动、抖动与进场动画（错误提示与状态照常显示） */
+@media (prefers-reduced-motion: reduce) {
+  .zk-auth-blob,
+  .zk-auth-point,
+  .zk-auth-progress::after {
+    animation: none;
+  }
+  .zk-auth-card,
+  .zk-auth-card[data-shake],
+  .zk-auth-card[data-state="done"],
+  .zk-auth-card > .zk-auth-card-body,
+  .zk-auth-seq,
+  .zk-auth-alert,
+  .zk-auth[data-state="done"] .zk-auth-hero {
+    animation: none;
+    transform: none;
+  }
+  .zk-auth-progress::after {
+    width: 100%;
+    opacity: 0.6;
+  }
+}

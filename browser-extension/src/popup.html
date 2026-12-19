@@ -26,13 +26,17 @@
     <!-- 未连接：引导去平台，或手动输入连接码 -->
     <section id="viewPair" hidden>
       <div class="title">连接到 ZeoKeel 平台</div>
+      <div id="managedNote" class="notice" hidden>
+        <div>企业已为这台浏览器预置平台 <b id="managedHost"></b></div>
+        <button id="openPlatform" class="btn primary block" type="button">打开平台连接页面</button>
+      </div>
       <ol class="steps">
         <li>打开平台的「我的浏览器」页面</li>
         <li>点击「连接这台浏览器」，插件会自动识别</li>
       </ol>
       <details id="manual" class="manual">
         <summary>手动输入连接码</summary>
-        <label class="field"><span>平台地址</span><input id="platform" type="text" placeholder="https://paas.example.com" autocomplete="off" spellcheck="false"></label>
+        <label class="field" id="platformField"><span>平台地址</span><input id="platform" type="text" placeholder="https://paas.example.com" autocomplete="off" spellcheck="false"></label>
         <label class="field"><span>连接码</span><input id="code" type="text" placeholder="ABCD-EFGH" autocomplete="off" spellcheck="false" maxlength="9"></label>
         <button id="manualPair" class="btn primary block" type="button">连接</button>
       </details>
@@ -41,6 +45,8 @@
     <!-- 已配对 -->
     <section id="viewPaired" hidden>
       <div class="device"><span class="dot" id="dot"></span><div><div class="title" id="deviceLine">已连接</div><div class="sub" id="platformLine"></div></div></div>
+      <div id="workingNote" class="notice" hidden></div>
+      <button id="stopAssistant" class="btn danger block" type="button" hidden>停止助理</button>
       <div id="guardNote" class="notice warn" hidden></div>
       <div class="row">
         <button id="toggle" class="btn" type="button">断开</button>

@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TotpSetup, WebAuthnCredential, WebAuthnListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, queryEmpty, RowActions, StatusTag } from '@zeokeel/ui'
-import { Alert, Button, Card, Input, List, Popconfirm, QRCode, Space, Typography } from 'antd'
+import { ConfirmButton, EmptyState, errorText, queryEmpty, RowActions, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, Card, Input, List, QRCode, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { useAction } from '../../shared/useAction.ts'
 import { MyLoginSessionsCard } from './LoginSessions.tsx'
@@ -67,7 +67,7 @@ function TotpCard() {
     <Card title={t('totp.title')}>
       {session.error && <Alert type="error" showIcon title={errorText(t, session.error)} />}
       {session.data && (
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ marginBottom: tokens.space[3] }}>
           <TotpState
             enabled={enabled}
             {...(session.data.recoveryCodesRemaining !== undefined
@@ -77,7 +77,7 @@ function TotpCard() {
         </div>
       )}
       {codes && (
-        <div style={{ marginBottom: 12 }}>
+        <div style={{ marginBottom: tokens.space[3] }}>
           <RecoveryCodeList codes={codes} />
         </div>
       )}
@@ -99,8 +99,9 @@ function TotpCard() {
             </Button>
           )}
           {enabled && (
-            <Popconfirm
-              title={t('totp.regenerateConfirm')}
+            <ConfirmButton
+              disabled={busy}
+              confirm={{ title: t('totp.regenerateConfirm') }}
               onConfirm={() =>
                 void run(async () => {
                   setCodes((await client.auth.totpRecoveryCodes()).recoveryCodes)
@@ -108,12 +109,14 @@ function TotpCard() {
                 })
               }
             >
-              <Button disabled={busy}>{t('totp.regenerate')}</Button>
-            </Popconfirm>
+              {t('totp.regenerate')}
+            </ConfirmButton>
           )}
           {enabled && (
-            <Popconfirm
-              title={t('totp.disableConfirm')}
+            <ConfirmButton
+              danger
+              disabled={busy}
+              confirm={{ title: t('totp.disableConfirm') }}
               onConfirm={() =>
                 void run(async () => {
                   await client.auth.totpDisable()
@@ -123,10 +126,8 @@ function TotpCard() {
                 })
               }
             >
-              <Button danger disabled={busy}>
-                {t('totp.disable')}
-              </Button>
-            </Popconfirm>
+              {t('totp.disable')}
+            </ConfirmButton>
           )}
         </Space>
       ) : (
@@ -202,8 +203,10 @@ function WebAuthnCard() {
     })
   return (
     <Card title={t('webauthn.title')}>
-      {!supported && <Alert type="info" showIcon title={t('webauthn.unsupported')} style={{ marginBottom: 12 }} />}
-      <Space.Compact style={{ marginBottom: 12 }}>
+      {!supported && (
+        <Alert type="info" showIcon title={t('webauthn.unsupported')} style={{ marginBottom: tokens.space[3] }} />
+      )}
+      <Space.Compact style={{ marginBottom: tokens.space[3] }}>
         <Input
           aria-label={t('webauthn.name')}
           placeholder={t('webauthn.namePlaceholder')}

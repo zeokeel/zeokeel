@@ -128,9 +128,10 @@ func (s *Service) agentWebAPIKey(cipher string) (string, error) {
 // ---------- 能力 ----------
 
 const webSearchCfgSchema = `{"type":"object","properties":{` +
-	`"enabled":{"type":"boolean"},"provider":{"type":"string","enum":["","searxng","bing","brave","tavily","bocha","custom"]},` +
+	`"enabled":{"type":"boolean"},"provider":{"type":"string","enum":["","searxng","bing","brave","tavily","bocha","custom","model"]},` +
 	`"endpoint":{"type":"string","maxLength":1000},"count":{"type":"integer","minimum":0,"maximum":10},` +
 	`"language":{"type":"string","maxLength":20},"region":{"type":"string","maxLength":20},"timeoutSec":{"type":"integer","minimum":0,"maximum":60},` +
+	`"maxUses":{"type":"integer","minimum":0,"maximum":20},` +
 	`"custom":{"type":["object","null"],"properties":{"method":{"type":"string","enum":["","GET","POST","get","post"]},` +
 	`"urlTemplate":{"type":"string","maxLength":4000},"headers":{"type":"string","maxLength":4000},"bodyTemplate":{"type":"string","maxLength":4000},` +
 	`"resultsPath":{"type":"string","maxLength":200},"titleField":{"type":"string","maxLength":200},"urlField":{"type":"string","maxLength":200},` +
@@ -174,7 +175,7 @@ func agentWebView(w agentWebSettings) map[string]any {
 	sc := w.Search
 	search := map[string]any{
 		"enabled": sc.Enabled, "provider": sc.Provider, "endpoint": sc.Endpoint, "count": sc.count(),
-		"language": sc.Language, "region": sc.Region, "timeoutSec": sc.timeoutSec(),
+		"language": sc.Language, "region": sc.Region, "timeoutSec": sc.timeoutSec(), "maxUses": sc.maxUses(),
 		"apiKeySet": w.KeyCipher != "", "ready": webSearchReady(sc, w.KeyCipher != ""),
 	}
 	if sc.Custom != nil {
@@ -320,6 +321,10 @@ func (s *Service) assistantWebTest(ctx context.Context, c *contract.Call) (*cont
 	if cfg.Provider == "" {
 		// 未配置：直接给出测试结果（不发出任何网络请求；契约示例即走此路径）
 		return result(map[string]any{"ok": false, "results": []WebSearchResult{}, "error": map[string]any{"kind": "config", "message": "尚未选择搜索服务"}, "tookMs": 0}), nil
+	}
+	if cfg.Provider == webSearchProviderModel {
+		// 模型自带搜索（ADR-477）在模型调用内执行，这里无法单独测试。
+		return result(map[string]any{"ok": false, "results": []WebSearchResult{}, "error": map[string]any{"kind": "config", "message": "模型自带搜索由模型服务商执行，无法在这里测试；请在助理对话里试用（仅 Anthropic 协议的模型支持）"}, "tookMs": 0}), nil
 	}
 	cfg.Enabled = true
 	if err := cfg.validate(); err != nil {

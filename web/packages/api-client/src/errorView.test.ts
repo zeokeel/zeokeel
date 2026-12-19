@@ -93,3 +93,39 @@ describe('describeError：统一错误显示（第 12.10.6 节、ADR-041）', ()
     expect(describeError(undefined)).toEqual({ defect: false, retryable: true })
   })
 })
+
+describe('describeError：能力不存在时的应用加载原因（ADR-467）', () => {
+  it('details.appLoadError 为非空字符串时作为 cause 返回', () => {
+    const e = errorFromResponse(
+      404,
+      {
+        code: 'not_found',
+        message: '能力 crm.lead.query 不存在',
+        retryable: false,
+        traceId: 't-1',
+        details: { reason: 'capability_not_found', appLoadError: '对象 lead 的字段 owner 引用了不存在的对象 staff' },
+      },
+      't-1',
+    )
+    expect(describeError(e)).toEqual({
+      defect: true,
+      retryable: false,
+      ref: 't-1',
+      cause: '对象 lead 的字段 owner 引用了不存在的对象 staff',
+    })
+  })
+
+  it('appLoadError 缺失、为空或不是字符串时不返回 cause；其他缺陷不读取 appLoadError', () => {
+    for (const appLoadError of [undefined, '', 42]) {
+      const e = errorFromResponse(404, {
+        code: 'not_found',
+        message: 'x',
+        traceId: 't',
+        details: { reason: 'capability_not_found', appLoadError },
+      })
+      expect(describeError(e)).toEqual({ defect: true, retryable: false, ref: 't' })
+    }
+    const internal = errorFromResponse(500, { code: 'internal', message: 'x', details: { appLoadError: 'y' } })
+    expect(describeError(internal)).toEqual({ defect: true, retryable: false })
+  })
+})

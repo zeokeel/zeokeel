@@ -1,7 +1,7 @@
 // 访问令牌的通用界面部件（个人 "我的 API 令牌" 与平台管理 "服务账号密钥" 共用；ADR-080）。
 import { type ApiToken, apiTokenExample, parseTokenScope, type TokenLevel } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { EmptyState, RowActions, StatusTag, type StatusTone } from '@zeokeel/ui'
+import { EmptyState, RowActions, StatusTag, type StatusTone, tokens } from '@zeokeel/ui'
 import { Alert, Form, Radio, Select, Space, Table, Tag, Typography } from 'antd'
 import { useDateTime } from './datetime.ts'
 
@@ -143,7 +143,7 @@ export function TokenScopeFields({ apps }: { apps: ScopeApp[] }) {
               <Form.Item name={['apps', a.key]} noStyle>
                 <Select
                   aria-label={t('apiToken.appLevel', { name: a.name })}
-                  style={{ width: 140 }}
+                  style={{ width: tokens.control.width.sm }}
                   options={APP_LEVELS.slice(0, APP_LEVELS.indexOf(a.max) + 1).map((l) => ({
                     value: l,
                     label: t(`apiToken.level.${l}`),

@@ -110,6 +110,22 @@ describe('列表页头与空状态（ADR-140）', () => {
     expect(html).not.toContain('data-action="export"')
     expect(html.match(/ant-btn-primary/g)?.length).toBe(1)
   })
+
+  it('列表布局与管理列表一致：页头在卡片外，工具栏与表格在同一张卡片里（第 12.10.4 节，ADR-480）', async () => {
+    const html = await render(
+      wrap(<ObjectListPage app="crm" object="opp" onCreate={() => {}} />, (qc) => {
+        qc.setQueryData(['capabilities', 'crm'], new Set(['crm.opp.create', 'crm.opp.query']))
+        qc.setQueryData(['query', 'crm', 'opp', 'default', undefined, [], ['stage'], 50], {
+          pages: [{ items: [], hasMore: false }],
+          pageParams: [undefined],
+        })
+      }),
+    )
+    const card = html.indexOf('data-zk="list-card"')
+    expect(card).toBeGreaterThan(html.indexOf('data-action="create"'))
+    expect(html.indexOf('data-zk="table-toolbar"')).toBeGreaterThan(card)
+    expect(html.slice(card - 200, card + 200)).toMatch(/class="ant-card\b/)
+  })
 })
 
 describe('视图 / 对象不存在（ADR-132）', () => {

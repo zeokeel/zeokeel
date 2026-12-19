@@ -45,6 +45,10 @@ const coreZhCN = {
     loadMore: '加载更多',
     retry: '重试',
     save: '保存',
+    /** 新建类对话框的确认按钮（ADR-472）。 */
+    create: '创建',
+    /** 只读结果（密钥只显示一次等）对话框的关闭按钮。 */
+    done: '完成',
     cancel: '取消',
     empty: '暂无数据',
     notFound: '页面不存在',
@@ -141,6 +145,10 @@ const coreZhCN = {
   error: {
     defect: '平台内部错误，已记录，编号 {{ref}}',
     defectNoRef: '平台内部错误，已记录',
+    copyRef: '复制编号',
+    copiedRef: '已复制',
+    copyRefFailed: '复制失败',
+    technicalDetails: '技术详情',
   },
 } as const
 
@@ -190,6 +198,8 @@ const coreEnUS: Widen<typeof coreZhCN> = {
     loadMore: 'Load more',
     retry: 'Retry',
     save: 'Save',
+    create: 'Create',
+    done: 'Done',
     cancel: 'Cancel',
     empty: 'No data',
     notFound: 'Page not found',
@@ -285,6 +295,10 @@ const coreEnUS: Widen<typeof coreZhCN> = {
   error: {
     defect: 'Internal platform error (logged, reference {{ref}})',
     defectNoRef: 'Internal platform error (logged)',
+    copyRef: 'Copy reference',
+    copiedRef: 'Copied',
+    copyRefFailed: 'Copy failed',
+    technicalDetails: 'Technical details',
   },
 }
 

@@ -38,7 +38,7 @@ test('LDAP 身份源：配置组织同步与离职交接 @mock', async ({ page, 
   await dialog.getByRole('button', { name: '添加一行' }).click()
   await dialog.getByLabel('目录中的职务，如 部门经理').fill('部门经理')
   await dialog.getByLabel('岗位编码，如 MGR').fill('MGR')
-  await dialog.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dialog.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('platform.idp.update').length).toBe(1)
   const args = backend.callsOf('platform.idp.update')[0]?.args ?? {}
   expect(args.config).toMatchObject({
@@ -75,7 +75,7 @@ test('企业微信身份源：组织同步设置离职交接对象与上级来�
   await dialog.getByText('自动把他的内容交接给直属上级').click()
   await dialog.getByLabel('直属上级取自').click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '主部门负责人' }).click()
-  await dialog.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dialog.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('platform.idp.update').length).toBe(1)
   const args = backend.callsOf('platform.idp.update')[0]?.args ?? {}
   expect(args.sync).toEqual({

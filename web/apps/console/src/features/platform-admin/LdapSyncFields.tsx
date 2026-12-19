@@ -1,4 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Button, Col, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Typography } from 'antd'
 
 const P = 'ldap'
@@ -109,7 +110,7 @@ export function LdapSyncFields() {
                 </Form.Item>
                 <Form.Item name={[P, 'handoverTo']} label={t('ldapSync.handoverTo')}>
                   <Radio.Group
-                    style={{ display: 'grid', gap: 4 }}
+                    style={{ display: 'grid', gap: tokens.space[1] }}
                     options={(['none', 'manager'] as const).map((v) => ({
                       value: v,
                       label: t(`ldapSync.handoverToName.${v}`),

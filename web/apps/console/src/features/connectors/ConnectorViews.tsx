@@ -72,7 +72,7 @@ export function StatusDot({ status, text }: { status: ConnectorCard['status']; t
     <span
       data-zk="connector-status"
       data-status={status}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: tokens.space[2] }}
     >
       <span
         aria-hidden="true"
@@ -151,7 +151,7 @@ export function ConnectorCardView({
             <StatusDot status={card.status} text={card.statusText} />
           </div>
           {card.hint && (
-            <div data-zk="connector-hint" style={{ ...muted, marginTop: 2 }}>
+            <div data-zk="connector-hint" style={{ ...muted, marginTop: tokens.space[1] }}>
               {card.hint}
             </div>
           )}
@@ -193,7 +193,15 @@ export function ConnectorCardView({
             {card.status === 'error' ? t(`${P}.actions.reason`) : t(`${P}.actions.detail`)}
           </Button>
           {onToggle && card.status === 'available' && (
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, ...muted }}>
+            <span
+              style={{
+                marginLeft: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: tokens.space[2],
+                ...muted,
+              }}
+            >
               <Switch
                 size="small"
                 data-action="connector-enabled"
@@ -234,7 +242,7 @@ export function ConnectorDetailBody({
   const fmt = useDateTime()
   const d = detail
   const group = (key: 'read' | 'selfWrite' | 'outbound', items: string[]) => (
-    <div data-group={key} style={{ display: 'grid', gap: 2 }}>
+    <div data-group={key} style={{ display: 'grid', gap: tokens.space[1] }}>
       <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'baseline', flexWrap: 'wrap' }}>
         <Typography.Text strong>{t(`${P}.detail.${key}`)}</Typography.Text>
         <span style={muted}>{t(`${P}.detail.${key}Hint`)}</span>
@@ -309,7 +317,10 @@ export function ConnectorDetailBody({
             key: 'tech',
             label: t(`${P}.detail.tech`),
             children: (
-              <dl data-zk="connector-detail-tech" style={{ margin: 0, display: 'grid', gap: 4, ...muted }}>
+              <dl
+                data-zk="connector-detail-tech"
+                style={{ margin: 0, display: 'grid', gap: tokens.space[1], ...muted }}
+              >
                 <div>
                   {t(`${P}.detail.vendor`)}：{d.tech.vendor}
                 </div>
@@ -365,7 +376,9 @@ export function AuthPromptBody({
     return (
       <div data-zk="connector-auth" data-status="done" style={{ textAlign: 'center', padding: px(tokens.space[4]) }}>
         <CheckCircleFilled style={{ fontSize: 40, color: cssVar('color.success') }} aria-hidden="true" />
-        <div style={{ fontSize: tokens.font.size.lg, fontWeight: tokens.font.weight.semibold, marginTop: 8 }}>
+        <div
+          style={{ fontSize: tokens.font.size.lg, fontWeight: tokens.font.weight.semibold, marginTop: tokens.space[2] }}
+        >
           {t(`${P}.auth.done`)}
         </div>
         <div style={muted}>{t(`${P}.auth.doneDesc`, { title })}</div>
@@ -415,7 +428,16 @@ export function AuthPromptBody({
             )}
           </div>
         )}
-        <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6, flex: 1, minWidth: 180 }}>
+        <ol
+          style={{
+            margin: 0,
+            paddingLeft: tokens.space[5],
+            display: 'grid',
+            gap: tokens.space[2],
+            flex: 1,
+            minWidth: 180,
+          }}
+        >
           {mobile ? (
             <li>{t(`${P}.auth.mobileStep`)}</li>
           ) : (
@@ -488,7 +510,7 @@ export function CatalogItemView({
   const { t } = useTranslation()
   const mode = grantMode(item.grants)
   const current = item.versions.find((v) => v.current)?.version ?? item.version
-  const cell: CSSProperties = { display: 'grid', gap: 4, minWidth: 0, alignContent: 'start' }
+  const cell: CSSProperties = { display: 'grid', gap: tokens.space[1], minWidth: 0, alignContent: 'start' }
   const head: CSSProperties = { ...muted, fontWeight: tokens.font.weight.medium }
   return (
     <CardFrame zk="catalog-item" extra={{ 'data-name': item.name }}>
@@ -582,7 +604,9 @@ export function CatalogItemView({
         <div style={cell}>
           <span style={head}>{t(`${C}.cols.options`)}</span>
           {item.supportsPersonal && item.supportsOrg && (
-            <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: tokens.font.size.base }}>
+            <span
+              style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center', fontSize: tokens.font.size.base }}
+            >
               <Switch
                 size="small"
                 aria-label={t(`${C}.allowPersonal`)}
@@ -594,7 +618,9 @@ export function CatalogItemView({
               {t(`${C}.allowPersonal`)}
             </span>
           )}
-          <span style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: tokens.font.size.base }}>
+          <span
+            style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center', fontSize: tokens.font.size.base }}
+          >
             <Switch
               size="small"
               aria-label={t(`${C}.allowSession`)}
@@ -611,7 +637,7 @@ export function CatalogItemView({
           {/* 三项各自不断行，窄宽下只在项与项之间换行（r7 遗留 4） */}
           <span
             data-zk="catalog-usage"
-            style={{ display: 'flex', flexWrap: 'wrap', columnGap: 6, fontSize: tokens.font.size.base }}
+            style={{ display: 'flex', flexWrap: 'wrap', columnGap: tokens.space[2], fontSize: tokens.font.size.base }}
           >
             {(
               [
@@ -640,7 +666,7 @@ export function CatalogItemView({
           showIcon
           title={t(`${C}.problems`)}
           description={
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
+            <ul style={{ margin: 0, paddingLeft: tokens.space[5] }}>
               {item.problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}

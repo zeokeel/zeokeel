@@ -37,6 +37,7 @@ const (
 const cacheUIManifest = "ui_manifest"
 
 // savedViewSystemColumns 是可按名引用的系统列（第 5.5 节、第 4.7 节）：没有稳定 ID，保留原名。
+// bounded: 只读常量表，初始化后不再写入。
 var savedViewSystemColumns = map[string]bool{
 	"id": true, "created_at": true, "created_by": true, "updated_at": true, "updated_by": true,
 	"owner_id": true, "row_version": true, "deleted_at": true, "deleted_by": true,

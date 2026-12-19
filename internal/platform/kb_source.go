@@ -47,6 +47,7 @@ var errKBUnsupported = errors.New("不支持的文件格式")
 // ErrKBUnsupported 供注入的抽取器表示不支持的格式。
 var ErrKBUnsupported = errKBUnsupported
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service）。
 var kbExtractors sync.Map // *Service → KBExtractFunc
 
 // SetKBExtractor 注入文件文本抽取器（cmd/zeokeel 用 internal/files.ExtractText 实现）。

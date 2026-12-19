@@ -28,7 +28,7 @@ function toTreeData(nodes: readonly WorkspaceTreeNode[], t: ReturnType<typeof us
             <span
               data-zk="workspace-dir"
               data-path={n.path}
-              style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
+              style={{ display: 'inline-flex', gap: tokens.space[2], alignItems: 'center' }}
             >
               {n.name}
               {(n.changed ?? 0) > 0 && (
@@ -49,7 +49,7 @@ function toTreeData(nodes: readonly WorkspaceTreeNode[], t: ReturnType<typeof us
             <span
               data-zk="workspace-file"
               data-path={n.path}
-              style={{ display: 'inline-flex', gap: 6, alignItems: 'center', minWidth: 0 }}
+              style={{ display: 'inline-flex', gap: tokens.space[2], alignItems: 'center', minWidth: 0 }}
             >
               <span style={{ overflowWrap: 'anywhere' }}>{n.name}</span>
               <ChangeTag change={n.change} />

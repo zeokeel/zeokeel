@@ -25,6 +25,7 @@
 | `assistant.max_tokens_per_day` | `platform.setting` | 全平台每日 token 上限；达到后当天拒绝新的对话轮次 |
 | `assistant.max_fix_rounds`（v2） | `platform.setting` | 自动修复循环的最大轮数，默认 3，范围 0–5（第 14.3.2 节） |
 | `assistant.supports_vision`（第八轮） | `platform.setting` | 默认模型是否支持读图（布尔）；缺省按协议与型号推断（ADR-430，第 21.15 节）。其他模型的同名开关在 `platform.ai_model.supports_vision` |
+| `assistant.context_window` | `platform.setting` | 默认模型的上下文长度（token，8000–2000000，缺省 128000，ADR-465）；在 "AI 模型" 页默认模型表单中填写。其他模型的同名设置在 `platform.ai_model.context_window`。应用搭建助手按它的 70% 截断较早的对话历史；模型仍返回 "输入超过上下文长度" 时把历史减半重试一次 |
 | `assistant.max_output_tokens`（v2） | `platform.setting` | 单次模型调用的输出上限（请求的 `max_tokens`），默认 16000，范围 1024–131072（第 14.3.2 节、ADR-032）。不得超过模型本身允许的上限 |
 
 - 取值校验（`platform.settings.update` 与控制台一致）：`provider` 只能是上述两个值；`base_url` 为 http(s) 地址；`model` 为 1–200 个字符；`max_tokens_per_day` 为不小于 0 的整数（0 表示不限）；`max_fix_rounds` 为 0–5 的整数；`max_output_tokens` 为 1024–131072 的整数（读取时超出范围的已存值截断到范围内）；`supports_vision` 为布尔。
@@ -71,16 +72,19 @@
 |---|---|
 | `<app>.dsl.get` / `schema` / `versions` / `draft.get` | 读取 DSL、各 kind 的 JSON Schema、版本 |
 | `<app>.dsl.draft.validate` / `draft.plan`（带候选 `sources`） | 校验候选、生成迁移计划（不保存） |
-| `<app>.migration.get` / `list` | 查看迁移状态 |
+| `<app>.migration.get` / `list` / `drift_check` | 查看迁移状态与错误、检测结构漂移（ADR-468 起含 `drift_check`） |
+| `<app>.dsl.load_status` | 读取能力加载状态：被丢弃的能力及原因、整体注册失败的原因（第 10.3 节，ADR-468） |
 | `<app>.ui.manifest` | 了解界面结构 |
-| `<app>.testenv.get` | 了解测试版状态（同步是否受阻） |
+| `<app>.testenv.get` | 了解测试版状态（同步是否受阻、失败原因、能力加载问题 `loadError` / `capabilityErrors`） |
+| `<app>.testenv.sync`（job，窄例外，ADR-468） | 用户接受修复后、或失败原因是临时故障时，重试测试版同步（只把当前草稿同步到测试版，数据可丢弃、不影响正式版；以 `unique_key` 去重）。数据问答（14.10）不含 |
 | `<app>.<obj>.query` / `aggregate` | 仅在用户开启 "允许查询数据"（`allowDataQuery`）时；查询**正式版** |
 | `<app>.<obj>.create`（`Principal.Env = test`） | 仅在 `allowTestWrites` 时：在测试版写入 AI 生成的示例数据（14.9） |
 | `propose_changes`（内部） | 输入 `{summary, final?: bool, changes: [{op: upsert\|delete, kind, name, yaml?}]}`；由助手适配层组装候选并执行 ④–⑥，把校验结果作为工具结果返回给模型：`{valid, batch, final, errors: [修正错误], pending: [修正错误], warnings, changes, incomplete?, instruction, plan?}`（14.3.2）；`plan` 只含 `{risk, summary, executable, blocked}`——业务语言摘要，不含计划说明 `text`、步骤与 SQL（ADR-040；完整计划在提议的 `plan` 中供界面的技术详情使用）。同一轮内可多次调用（分批提交或修复），每次叠加在本轮的同一候选上，本轮只输出一个提议（`summary` 取最后一次非空的值）。`final = true` 是完成信号：本批是本轮最后一批（ADR-035） |
 | `ask_user`（内部） | 输入 `{questions: [{id, text, options?: [string], multiple?: bool, allowOther?: bool}]}`（≤ 3 个问题、每题 ≤ 8 个选项）；本轮以 `question` 片段结束，等待用户回答 |
 | `capability_describe`（内部） | 输入 `{ids?: [能力 ID]（1–10 个）, prefix?: string}`（给出其一）。`ids`：返回 `{tools: [{id, title, description, kind, risk, confirm, idempotent, workflowCallable, inputSchema, outputSchema, examples?}], notFound?: [能力 ID]}`；`prefix`：返回该前缀下能力的紧凑索引 `{index, count, truncated}`（至多 100 个，每行格式同下文的可调用能力索引）。数据只来自本轮可调用能力索引的来源（以助手调用者身份 `Catalog.ListFor` 列出、已按暴露与能力级授权裁剪的能力，另加 system 流程可调用的平台能力，见下），因此只含当前用户有权调用（或其流程可调用）的能力；不存在或无权的 ID 列在 `notFound`。只读，不调用被描述的能力。可调用能力索引可用时（列出成功）才在工具集中 |
 
-- v2 起助手**不能**调用 `<app>.dsl.draft.save`（v1 中它是唯一允许的 mutation）：草稿只由用户接受提议时写入。助手也不能调用 `<app>.dsl.publish`、`<app>.migration.*` 的 mutation、`<app>.testenv.reset` / `clear` 及任何其他 mutation（`allowTestWrites` 下测试版的 `create` 除外）；适配层对工具集之外的能力 ID 直接拒绝。
+- v2 起助手**不能**调用 `<app>.dsl.draft.save`（v1 中它是唯一允许的 mutation）：草稿只由用户接受提议时写入。助手也不能调用 `<app>.dsl.publish`、`<app>.migration.*` 的 mutation、`<app>.testenv.reset` / `clear` / `seed` 及任何其他 mutation 与 job（`allowTestWrites` 下测试版的 `create` 除外）；适配层对工具集之外的能力 ID 直接拒绝。**窄例外**（ADR-468，用户决策）：`<app>.testenv.sync`——它不写草稿、不动正式版，只是把用户已保存的草稿同步到可丢弃的测试版，与 "保存草稿后自动同步" 的效果相同，允许助手在用户接受修复后重试。正式发布仍只由用户完成。
+- **测试版失败的修复流程**（系统提示词 "约束" 部分写明）：读原因（`testenv_get` 的 `status` / `lastError` / `blockedBy` / `loadError` / `capabilityErrors`，`migration_get` / `migration_list` 的错误，`dsl_load_status`，必要时 `migration_drift_check`）→ 原因来自草稿定义时用 `propose_changes` 修改出错的资源（用户接受后保存并自动同步）→ 用户已接受或原因是临时故障时调用 `testenv_sync` 重试 → 再用 `testenv_get` 确认。需要重置测试版时请用户在界面上操作。构建工作室 · 测试版有问题时提供 "让助手修复"：把具体原因作为预填消息发给本应用的搭建助手（第 6.20.9 节）。
 - **系统提示词的组成与顺序**（实现 `internal/assistant/prompt.go`）：静态内容在前、随轮次 / 用户 / 应用变化的内容在后，使同一部署、同一应用的请求共享最长的前缀（利于提示缓存）。
   1. 角色、工作流程、约束、设计约定（命名用英文 api_name + 中文 title、每个对象应有 `Form` 与 `View`、角色最小权限、金额用 `money`）。工作流程说明单次输出上限（`assistant.max_output_tokens`）及 "变更较大时分多次 `propose_changes` 提交，每次不超过约 X 个资源"，X = `ResourcesPerProposal(上限)` = 上限 / 2000（每个资源的完整 YAML 经 JSON 转义加说明约 2000 个输出 token），取 2–40；默认 16000 时 X = 8。顺序建议先对象与字段、再视图、表单与导航、再流程、审批与权限，公开表单、入站接口与打印模板放在所引用的表单、对象与能力之后（ADR-089），相互引用的资源尽量放在同一次提交；最后一批设 `final: true`；说明 `pending`（待定引用不计修复轮次）与错误的修正指引字段（14.3.2）。
   2. **DSL 规范摘要**（`Knowledge.DSLSummary` = `dsl.AssistantSummary(zeokeel.com)`，第 5 章的生成版本）：资源类型与 ID 前缀、字段逻辑类型表（JSON 表示、CEL 类型、默认控件）、运行时默认值（`$me` 等）、发布后生成的能力与生成动词、领域保留名、`Role` 固定动作、平台事件（type 带本部署反转组名、data 结构）均由代码中的注册表生成；各 kind 的写法要点（字段与扩展关键字、校验 / 公式 / 汇总、状态机与审批、自动化、视图类型及参数、过滤语法、导航、角色与数据范围、`branding`、命名与 id 约定、常见错误）为嵌入文件 `internal/schema/dsl/assistant_guide.md`。测试保证摘要覆盖全部 kind、全部逻辑类型、各 kind JSON Schema 中的全部枚举取值（视图类型、数据范围、审批方式、导航内置页、`branding` 取值等）、全部查询过滤操作符与聚合函数：代码中新增取值而摘要未更新时测试失败。
@@ -190,7 +194,7 @@
 
 | 事件 | data | 时机 |
 |---|---|---|
-| `conversation` | `{conversationId, title}` | 第一个事件；新会话时 `conversationId` 为新分配的 ID（会话在本轮保存时才写入） |
+| `conversation` | `{conversationId, title}` | 第一个事件，在列出能力、构建提示之前发出（ADR-481）；新会话时 `conversationId` 为新分配的 ID（会话在本轮保存时才写入）。客户端在首个事件到达前点 "停止" 时，等到这个事件（最多 3 秒）再中止，以便拿到会话 ID |
 | `text_delta` | `{delta}` | 模型文本增量；达到限额等停止说明也以一个 `text_delta` 输出 |
 | `tool_call` | `{id, tool, args}` | 每次工具调用之前；`tool` 为去掉 `<app>.` 前缀的能力 ID |
 | `tool_result` | `{id, ok, result?, error?, confirmation?}` | 工具调用之后；`id` 与 `tool_call` 对应。工具返回 `confirmation_required` / `confirmation_pending` 时带 `confirmation: {confirmationId, confirmUrl, expiresAt}`（与 428 响应顶层的确认字段一致，第 10.6.3 节），由用户在同一浏览器会话的确认页完成 |

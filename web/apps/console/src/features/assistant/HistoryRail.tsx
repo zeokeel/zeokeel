@@ -126,7 +126,7 @@ export function HistoryRail({ activeId, onNavigate }: { activeId: string | undef
                 key={g.key}
                 data-zk="ai-history-group"
                 data-group={g.key}
-                style={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+                style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}
               >
                 <h2
                   style={{
@@ -203,6 +203,7 @@ export function HistoryRail({ activeId, onNavigate }: { activeId: string | undef
                                 modal.confirm({
                                   title: t('assistantWorkbench.deleteConfirm'),
                                   content: t('assistantWorkbench.deleteConfirmDesc'),
+                                  okText: t('assistantWorkbench.deleteConversation'),
                                   okButtonProps: { danger: true },
                                   onOk: () => remove(c),
                                 })
@@ -254,6 +255,7 @@ export function HistoryRail({ activeId, onNavigate }: { activeId: string | undef
         title={t('assistantWorkbench.renameTitle')}
         onCancel={() => setRenaming(undefined)}
         onOk={() => void rename()}
+        okText={t('common.save')}
         destroyOnHidden
       >
         <Input

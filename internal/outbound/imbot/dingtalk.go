@@ -45,6 +45,12 @@ type DingTalk struct {
 	// Version 写入 ua（zeokeel-botchannel/<版本>）。
 	Version string
 	Now     func() time.Time
+
+	// CardTemplateID 非空时用 AI 卡片流式回复（dingtalk_card.go）；Tokens 取调用卡片接口的 accessToken。
+	CardTemplateID string
+	// RobotCode 是投放卡片用的机器人编码；为空时取消息里的 robotCode，再没有时用 ClientID。
+	RobotCode string
+	Tokens    DingTokener
 }
 
 type dingFrame struct {
@@ -214,7 +220,12 @@ func (s *dingSession) readLoop(h Handler) error {
 		case f.Type == dingTypeCallback && topic == dingTopicBot:
 			_ = s.ack(f, "") // 收到即应答，回答在后台进行
 			if m, webhook, exp, ok := parseDingMessage(f.Data); ok && h != nil {
-				h(m, &dingReplier{b: s.b, webhook: webhook, expires: exp})
+				rep := &dingReplier{b: s.b, webhook: webhook, expires: exp}
+				if s.b.CardTemplateID != "" {
+					h(m, &dingCardReplier{dingReplier: rep, to: parseDingCardTarget(f.Data)})
+				} else {
+					h(m, rep)
+				}
 			}
 		default:
 			_ = s.ack(f, "")
@@ -279,6 +290,18 @@ func parseDingMessage(data string) (Message, string, time.Time, bool) {
 		exp = time.UnixMilli(d.WebhookExpired)
 	}
 	return m, d.SessionWebhook, exp, true
+}
+
+// parseDingCardTarget 取投放 AI 卡片需要的字段（单聊只认 senderStaffId）。
+func parseDingCardTarget(data string) dingCardTarget {
+	var d struct {
+		ConversationID   string `json:"conversationId"`
+		ConversationType string `json:"conversationType"`
+		SenderStaffID    string `json:"senderStaffId"`
+		RobotCode        string `json:"robotCode"`
+	}
+	_ = json.Unmarshal([]byte(data), &d)
+	return dingCardTarget{group: d.ConversationType == "2", conversationID: d.ConversationID, staffID: d.SenderStaffID, robotCode: d.RobotCode}
 }
 
 type dingReplier struct {

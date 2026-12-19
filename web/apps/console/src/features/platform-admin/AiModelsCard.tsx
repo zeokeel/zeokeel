@@ -443,6 +443,22 @@ function ModelDialog({
             onChange={(e) => set({ maxOutputTokens: e.target.value })}
           />
         </Form.Item>
+        <Form.Item
+          label={t('aiModels.contextWindow')}
+          htmlFor="aim-contextWindow"
+          {...item('contextWindow', <span style={hint}>{t('aiModels.contextWindowHint')}</span>)}
+        >
+          <Input
+            id="aim-contextWindow"
+            data-field="contextWindow"
+            className="zk-tabular"
+            inputMode="numeric"
+            value={form.contextWindow}
+            placeholder="128000"
+            suffix="tokens"
+            onChange={(e) => set({ contextWindow: e.target.value })}
+          />
+        </Form.Item>
         {result && <TestResult r={result} />}
       </Form>
     </Modal>
@@ -518,6 +534,7 @@ export function AiModelsCard() {
           modal.confirm({
             title: t('aiModels.makeDefaultTitle', { name: modelLabel(m) }),
             content: t('aiModels.makeDefaultBody'),
+            okText: t('aiModels.makeDefault'),
             okButtonProps: { 'data-action': 'ai-model-make-default-ok' } as ButtonProps,
             onOk: () =>
               run(async () => {
@@ -531,6 +548,7 @@ export function AiModelsCard() {
           modal.confirm({
             title: t('aiModels.removeTitle', { name: modelLabel(m) }),
             content: t('aiModels.removeBody'),
+            okText: t('aiModels.remove'),
             okButtonProps: { danger: true, 'data-action': 'ai-model-remove-ok' } as ButtonProps,
             onOk: () =>
               run(async () => {

@@ -9,6 +9,13 @@ export interface DslDiffEditorProps {
   height?: number | string
   /** 并排（默认）或行内显示。 */
   sideBySide?: boolean
+  /** 明暗（随界面的明暗方案，默认浅色）。 */
+  theme?: 'light' | 'dark'
+}
+
+/** 界面明暗对应的 Monaco 主题（Monaco 主题为全局设置，创建编辑器时一并指定）。 */
+export function monacoTheme(scheme: 'light' | 'dark' | undefined): 'vs' | 'vs-dark' {
+  return scheme === 'dark' ? 'vs-dark' : 'vs'
 }
 
 type Monaco = typeof import('monaco-editor/editor/editor.api')
@@ -30,7 +37,7 @@ function loadMonaco(): Promise<Monaco> {
 }
 
 /** 只读 YAML 差异（Monaco DiffEditor），用于变更清单的 "查看差异"（第 12.10.4 节 ChangeList）。 */
-export function DslDiffEditor({ before, after, height = 420, sideBySide = true }: DslDiffEditorProps) {
+export function DslDiffEditor({ before, after, height = 420, sideBySide = true, theme }: DslDiffEditorProps) {
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let disposed = false
@@ -48,6 +55,7 @@ export function DslDiffEditor({ before, after, height = 420, sideBySide = true }
         scrollBeyondLastLine: false,
         renderOverviewRuler: false,
         fontSize: 13,
+        theme: monacoTheme(theme),
       })
       editor.setModel({ original, modified })
       cleanup = () => {
@@ -60,6 +68,6 @@ export function DslDiffEditor({ before, after, height = 420, sideBySide = true }
       disposed = true
       cleanup()
     }
-  }, [before, after, sideBySide])
-  return <div ref={host} style={{ height }} data-testid="dsl-diff-editor" />
+  }, [before, after, sideBySide, theme])
+  return <div ref={host} style={{ height }} data-testid="dsl-diff-editor" data-theme={theme ?? 'light'} />
 }

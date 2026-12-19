@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getWechat, WECHAT_KEY, wechatStatus } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens } from '@zeokeel/ui'
 import { Button, List, Popup, Switch, Toast } from 'antd-mobile'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -68,7 +68,7 @@ const ACTION_LABEL = {
 export const AUTH_POPUP_BODY_STYLE: CSSProperties = {
   borderTopLeftRadius: 12,
   borderTopRightRadius: 12,
-  padding: 16,
+  padding: tokens.space[4],
   boxSizing: 'border-box',
 }
 
@@ -133,9 +133,11 @@ function AuthPopup({ card, onClose }: { card: Card; onClose: (done: boolean) => 
       <div
         data-zk="m-connector-auth"
         data-status={status}
-        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[3] }}
       >
-        <div style={{ fontWeight: 600, fontSize: 16 }}>{t('mobileMe.connectorAuthTitle', { title: card.title })}</div>
+        <div style={{ fontWeight: tokens.font.weight.semibold, fontSize: tokens.font.size.md }}>
+          {t('mobileMe.connectorAuthTitle', { title: card.title })}
+        </div>
         {status === 'done' ? (
           <div style={{ color: 'var(--adm-color-success)' }}>{t('mobileMe.connectorAuthDone')}</div>
         ) : status === 'pending' ? (
@@ -260,8 +262,10 @@ export function MobileConnectorsPage() {
                   data-zk="m-connector-row"
                   data-status={c.status}
                   description={
-                    <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
+                      <span
+                        style={{ display: 'inline-flex', gap: tokens.space[2], alignItems: 'center', flexWrap: 'wrap' }}
+                      >
                         <StatusTag tone={TONE[c.status]}>{c.statusText}</StatusTag>
                         {c.status !== 'not_enabled' && c.abilities.length > 0 && <span>{c.abilities.join(' · ')}</span>}
                       </span>

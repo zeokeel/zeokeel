@@ -381,3 +381,38 @@ func TestNewLogger_CanceledDowngradedToDebug(t *testing.T) {
 	assert.Equal(t, "DEBUG", lines[0]["level"])
 	assert.Equal(t, "列出能力失败", lines[0]["msg"])
 }
+
+// ADR-467：未提供或不合法的入站 X-Request-Id 时生成 UUIDv7；访问日志、响应头与下游 ctx 是同一个 ID。
+func TestHTTPMiddleware_RequestIDIsUUIDv7AndShared(t *testing.T) {
+	var buf bytes.Buffer
+	log, err := NewLogger(&buf, LogOptions{Level: "info", Format: "json", Instance: "i"})
+	require.NoError(t, err)
+	var seen string
+	h := HTTPMiddleware(log, nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = RequestIDFrom(r.Context())
+	}))
+	for _, in := range []string{"", "含 空格", strings.Repeat("a", 129), "a\x01b"} {
+		buf.Reset()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		if in != "" {
+			req.Header.Set(RequestIDHeader, in)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		got := rec.Header().Get(RequestIDHeader)
+		assert.Regexp(t, `^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`, got, "入站 %q", in)
+		assert.Equal(t, got, seen, "下游 ctx 与响应头一致")
+		lines := decodeLines(t, &buf)
+		require.Len(t, lines, 1)
+		assert.Equal(t, got, lines[0]["request_id"], "访问日志与响应头一致")
+	}
+}
+
+func TestValidRequestID(t *testing.T) {
+	assert.True(t, ValidRequestID("req-9"))
+	assert.True(t, ValidRequestID("01a2895a-9b12-7c6a-baf4-a21f99cf438f"))
+	assert.False(t, ValidRequestID(""))
+	assert.False(t, ValidRequestID("a b"))
+	assert.False(t, ValidRequestID(strings.Repeat("x", 129)))
+	assert.Equal(t, "", RequestIDFrom(context.Background()))
+}

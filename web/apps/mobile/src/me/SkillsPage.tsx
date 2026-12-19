@@ -13,7 +13,7 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText, StatusTag, useDateTimeFormat } from '@zeokeel/ui'
+import { EmptyState, errorText, StatusTag, tokens, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, Dialog, List, Switch, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -85,9 +85,11 @@ export function MobileSkillsPage() {
                 data-zk="m-skill-row"
                 data-source={s.source}
                 description={
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
                     <span style={{ overflowWrap: 'anywhere' }}>{s.description || s.when}</span>
-                    <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span
+                      style={{ display: 'inline-flex', gap: tokens.space[2], flexWrap: 'wrap', alignItems: 'center' }}
+                    >
                       <StatusTag tone={s.source === 'mine' ? 'accent' : 'neutral'}>
                         {t(`mobileMe.skillSource.${s.source}`)}
                       </StatusTag>
@@ -104,7 +106,7 @@ export function MobileSkillsPage() {
                   </span>
                 }
                 extra={
-                  <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                  <span style={{ display: 'inline-flex', gap: tokens.space[1], alignItems: 'center' }}>
                     <Switch
                       checked={s.status !== 'disabled'}
                       loading={busy === s.id}

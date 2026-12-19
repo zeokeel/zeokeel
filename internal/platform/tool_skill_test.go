@@ -93,3 +93,25 @@ func (e *testEnv) seedToolSkillExamples(t *testing.T) {
 	writeToolSkillRootfs(t, dir, runtimeFakeBaseImage)
 	eng.withSettings(func(s *RuntimeSettings) { s.RootfsDir = dir })
 }
+
+// 部分工具技能加载失败时不缓存（ADR-481）：修好后下一次读取能看到；全部成功时才缓存。
+func TestToolSkillCacheSkipsPartialFailure(t *testing.T) {
+	base := writeToolSkillRootfs(t, t.TempDir(), strings.Repeat("c", 64))
+	bad := filepath.Join(base, filepath.FromSlash(toolSkillsRel), "broken")
+	require.NoError(t, os.MkdirAll(bad, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(bad, "skills.yaml"), []byte("skills: [{name: x, dir: nope, title: X}]\n"), 0o644))
+	t.Cleanup(func() { toolSkillCache.Delete(base) })
+
+	pkgs, err := cachedToolSkillPackages(base)
+	require.Error(t, err)
+	assert.Len(t, pkgs, 1, "其余包照常可用")
+	_, cached := toolSkillCache.Load(base)
+	assert.False(t, cached, "部分失败的结果不缓存")
+
+	require.NoError(t, os.RemoveAll(bad))
+	pkgs, err = cachedToolSkillPackages(base)
+	require.NoError(t, err)
+	assert.Len(t, pkgs, 1)
+	_, cached = toolSkillCache.Load(base)
+	assert.True(t, cached, "全部成功时缓存")
+}

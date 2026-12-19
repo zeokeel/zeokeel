@@ -237,6 +237,7 @@ func labelOr(l *RoutineTriggerLabels, pick func(*RoutineTriggerLabels) string, f
 	return fallback
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var routineEventWords = map[string]string{"created": "新建", "updated": "修改", "transitioned": "状态流转"}
 
 // describeRoutine 返回定时任务触发方式的中文描述（列表、确认卡、管理端）。
@@ -369,6 +370,7 @@ type RoutineRecordSource interface {
 	QueryRecords(ctx context.Context, p *contract.Principal, app, object string, filter json.RawMessage, limit int) (objectTitle string, recs []RoutineRecordRef, err error)
 }
 
+// bounded: 按 *Service 实例一项（进程内只有一个 Service），设置为 nil 时删除。
 var routineSources sync.Map // *Service → RoutineRecordSource
 
 // SetRoutineRecordSource 注入记录查询源（cmd 的 wire_routine；测试注入 fake）。

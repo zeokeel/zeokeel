@@ -7,6 +7,7 @@ package store
 // 在「已记录校验和 == 新校验和」或「== 旧校验和」时都视为匹配；zeokeel upgrade 成功后会把旧记录回写为新校验和
 // （normalizeLegacyChecksums）。新库不受影响（只写入新校验和）；未知校验和仍报 ErrSchemaChecksum。
 // 生成方式：取改名前的最后一个提交（cdc73e3）中的 migrations/platform/0001–0061 逐一 SHA-256；不随新迁移追加。
+// bounded: 只读常量表，初始化后不再写入。
 var legacyMigrationChecksums = map[int]string{
 	1:  "66d89d4093c205e71d870226b090897e95635e75e914a8d567e0711e5997500c",
 	2:  "7b023e03ea21d10907ca3c8552414572f71d7ac2426949996a31c823af6a7ed7",

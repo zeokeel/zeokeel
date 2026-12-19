@@ -163,6 +163,7 @@ func fieldLevelSuggest(field string, sites []accessSite) string {
 }
 
 // dateGetters 把模型常写的日期分量名映射为 timestamp 的取值函数（getMonth 从 0 开始，需要 + 1）。
+// bounded: 只读常量表，初始化后不再写入。
 var dateGetters = map[string]string{
 	"year": "getFullYear", "fullYear": "getFullYear",
 	"month": "getMonth", "day": "getDate", "date": "getDate",
@@ -225,6 +226,7 @@ func comparedLiteral(src, chain string) string {
 }
 
 // sysColumnLogical 是系统列的逻辑类型。
+// bounded: 只读常量表，初始化后不再写入。
 var sysColumnLogical = map[string]string{"id": "text", "owner_id": "user", "created_by": "user", "updated_by": "user",
 	"deleted_by": "user", "created_at": "datetime", "updated_at": "datetime", "deleted_at": "datetime"}
 

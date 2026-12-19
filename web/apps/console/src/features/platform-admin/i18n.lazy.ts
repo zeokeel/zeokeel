@@ -1,6 +1,7 @@
 // 平台管理新增页面的文案：身份源、OAuth 客户端、平台角色、审计、平台任务、系统状态。
 import { aiAdminEnUS, aiAdminZhCN } from './aiAdminMessages.ts'
 import { aiModelsEnUS, aiModelsZhCN } from './aiModelsMessages.ts'
+import { browserDeployEnUS, browserDeployZhCN } from './browserDeployMessages.ts'
 import { bundleEnUS, bundleZhCN } from './bundleMessages.ts'
 import { companyEnUS, companyZhCN } from './companyMessages.ts'
 import { feedbackAdminEnUS, feedbackAdminZhCN } from './feedbackAdminMessages.ts'
@@ -67,6 +68,7 @@ export const messages = {
     ...webToolsZhCN,
     ...taskLimitsZhCN,
     ...runtimeMirrorsZhCN,
+    ...browserDeployZhCN,
     ...runtimeLimitsZhCN,
     ...wechatAdminZhCN,
     ...feedbackAdminZhCN,
@@ -120,6 +122,9 @@ export const messages = {
       maxOutputTokens: '单次输出上限',
       maxOutputTokensHint:
         '每次模型调用最多输出的 token 数，1024–131072，默认 16000。不能超过模型本身允许的上限；输出被截断时助手会自动分批提交，仍不够时再调大。',
+      contextWindow: '上下文长度',
+      contextWindowHint:
+        '模型一次能处理的对话长度，8000–2000000，默认 128000。按模型说明填写（常见 32000、64000、128000）。接近这个长度时助手会自动省略较早的结果并整理摘要；模型报“超过长度”时说明这里填大了。',
       test: '测试连接',
       testing: '正在测试…',
       testOk: '连接成功（{{ms}} 毫秒）',
@@ -141,6 +146,7 @@ export const messages = {
         integer: '必须是不小于 0 的整数',
         range: '必须是 0–5 的整数',
         outputRange: '必须是 1024–131072 的整数',
+        contextRange: '必须是 8000–2000000 的整数',
       },
       settingsLink: '模型接入、计费与用量在「模型与计费」中设置。',
       settingsLinkAction: '前往模型与计费',
@@ -1110,6 +1116,7 @@ export const messages = {
     ...webToolsEnUS,
     ...taskLimitsEnUS,
     ...runtimeMirrorsEnUS,
+    ...browserDeployEnUS,
     ...runtimeLimitsEnUS,
     ...wechatAdminEnUS,
     ...feedbackAdminEnUS,
@@ -1167,6 +1174,9 @@ export const messages = {
       maxOutputTokens: 'Max output per call',
       maxOutputTokensHint:
         'Maximum tokens the model may output in one call, 1024–131072, default 16000. Must not exceed the model’s own limit; when output is cut off the assistant submits in smaller batches, raise it if that is not enough.',
+      contextWindow: 'Context length',
+      contextWindowHint:
+        'How much conversation the model can take in one call, 8000–2000000, default 128000. Use the value from the model documentation (commonly 32000, 64000 or 128000). Near this length the assistant omits older results and writes a summary; if the model reports the input is too long, lower this value.',
       test: 'Test connection',
       testing: 'Testing…',
       testOk: 'Connected ({{ms}} ms)',
@@ -1188,6 +1198,7 @@ export const messages = {
         integer: 'Must be a whole number ≥ 0',
         range: 'Must be a whole number from 0 to 5',
         outputRange: 'Must be a whole number from 1024 to 131072',
+        contextRange: 'Must be a whole number from 8000 to 2000000',
       },
       settingsLink: 'Model connection, billing and usage are set up under “Models & billing”.',
       settingsLinkAction: 'Go to models & billing',

@@ -147,6 +147,8 @@ func (w *wiring) openWorkflow(env *serveEnv) error {
 	w.wf.AddSystemTask(workflow.SystemTask{Name: taskAPITokenExpiry, Cron: "0 9 * * *", Run: apiTokenExpiryHook(w.platform)}) // wire_apitoken.go
 	w.registerRoutineTick()                                                                                                   // 定时任务：每分钟处理到期定时任务（wire_routine.go）
 	w.registerBillingMaintenance()                                                                                            // 计费维护：月初账期/结转 + 超时预扣回收（billing_period.go）
+	// 离职员工助理数据清理（wire_offboard.go，ADR-476）
+	w.wf.AddSystemTask(workflow.SystemTask{Name: taskAgentOffboard, Cron: "*/10 * * * *", Run: agentOffboardHook(w.platform, env.log)})
 	return nil
 }
 

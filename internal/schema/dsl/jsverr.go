@@ -107,6 +107,7 @@ func quoteList(xs []string) string {
 	return strings.Join(q, "、")
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var typeNames = map[string]string{"string": "字符串", "number": "数字", "integer": "整数", "boolean": "布尔值",
 	"array": "数组", "object": "映射", "null": "null"}
 

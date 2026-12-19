@@ -753,6 +753,7 @@ ORDER BY t.created_at ASC LIMIT $1`, limit)
 }
 
 // agentShellExecCancels 记录正在执行的 bash 任务 → 取消函数：任务取消时联动取消沙箱命令（避免取消后 shell 继续产生副作用）。
+// bounded: 按正在执行 bash 的任务一项，执行结束 unregisterAgentShellExec / 取消时 cancelAgentShellExec 删除。
 var agentShellExecCancels sync.Map // uuid.UUID -> context.CancelFunc
 
 func registerAgentShellExec(taskID uuid.UUID, cancel context.CancelFunc) {

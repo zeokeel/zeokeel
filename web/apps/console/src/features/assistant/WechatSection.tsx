@@ -15,8 +15,8 @@ import {
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, errorText, tokens } from '@zeokeel/ui'
-import { Alert, App, Button, Modal, Popconfirm, QRCode, Switch } from 'antd'
+import { ConfirmButton, cssVar, errorText, tokens } from '@zeokeel/ui'
+import { Alert, App, Button, Modal, QRCode, Switch } from 'antd'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { idem } from '../../shared/useAction.ts'
@@ -141,11 +141,17 @@ export function WechatPanelView({
   }
 
   const unbindButton = (
-    <Popconfirm title={t('assistantWechat.unbindConfirm')} onConfirm={onUnbind} okButtonProps={{ danger: true }}>
-      <Button size="small" danger type="text" data-action="assistant-wechat-unbind" disabled={busy}>
-        {t('assistantWechat.unbind')}
-      </Button>
-    </Popconfirm>
+    <ConfirmButton
+      size="small"
+      danger
+      type="text"
+      data-action="assistant-wechat-unbind"
+      disabled={busy}
+      confirm={{ title: t('assistantWechat.unbindConfirm') }}
+      onConfirm={onUnbind}
+    >
+      {t('assistantWechat.unbind')}
+    </ConfirmButton>
   )
   const problem = b?.problem ? t(`assistantWechat.problem.${b.problem}`) : ''
 

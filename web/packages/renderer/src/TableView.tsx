@@ -1,6 +1,15 @@
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { useTranslation } from '@zeokeel/i18n'
-import { type StatusColor, StatusTag, spaClick, tokens, useZkNavigate, ZkSearchIcon } from '@zeokeel/ui'
+import {
+  type StatusColor,
+  StatusTag,
+  spaClick,
+  tokens,
+  useZkNavigate,
+  ZkFilterIcon,
+  ZkSearchIcon,
+  ZkSettingIcon,
+} from '@zeokeel/ui'
 import {
   Button,
   Checkbox,
@@ -200,14 +209,17 @@ function AdvancedFilter({
   const update = (i: number, r: Partial<FilterRow>) => setDraft((d) => d.map((x, j) => (j === i ? { ...x, ...r } : x)))
   return (
     <>
+      {/* 窄屏只显示图标（文字随 zk-hide-narrow 隐藏，按钮名仍是 "高级筛选"），与视图选择留在同一行（ADR-480） */}
       <Button
         data-action="advanced-filter"
+        aria-label={t('view.advancedFilter')}
+        icon={<ZkFilterIcon />}
         onClick={() => {
           setDraft(initialFilterDraft(rows, usable))
           setOpen(true)
         }}
       >
-        {t('view.advancedFilter')}
+        <span className="zk-hide-narrow">{t('view.advancedFilter')}</span>
         {rows.length > 0 && <Tag style={{ marginInlineStart: 4 }}>{rows.length}</Tag>}
       </Button>
       <Modal
@@ -412,8 +424,13 @@ export function TableView(p: TableViewProps) {
             />
           )}
           {!p.onAdvancedChange && p.quickFilters && (
-            <Button data-action="advanced-filter" disabled>
-              {t('view.advancedFilter')}
+            <Button
+              data-action="advanced-filter"
+              aria-label={t('view.advancedFilter')}
+              icon={<ZkFilterIcon />}
+              disabled
+            >
+              <span className="zk-hide-narrow">{t('view.advancedFilter')}</span>
             </Button>
           )}
           <Popover
@@ -428,7 +445,9 @@ export function TableView(p: TableViewProps) {
               />
             }
           >
-            <Button data-action="columns">{t('view.columns')}</Button>
+            <Button data-action="columns" aria-label={t('view.columns')} icon={<ZkSettingIcon />}>
+              <span className="zk-hide-narrow">{t('view.columns')}</span>
+            </Button>
           </Popover>
         </Space>
       </div>

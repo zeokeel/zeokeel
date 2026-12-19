@@ -85,7 +85,7 @@ test('我的 API 令牌：新建令牌只显示一次、列表不含令牌、吊
 
   await (await rowMenuItem(page, row, '吊\\s*销')).click()
   await page
-    .getByRole('button', { name: /确\s*定|OK/ })
+    .getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
     .last()
     .click()
   await expect(page.getByText('令牌已吊销')).toBeVisible()
@@ -139,7 +139,7 @@ test('服务账号的 API 密钥：管理员创建与吊销 @mock', async ({ pag
   await expect(row).toContainText('客户关系管理 · 读写')
   await (await rowMenuItem(page, row, '吊\\s*销')).click()
   await page
-    .getByRole('button', { name: /确\s*定|OK/ })
+    .getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
     .last()
     .click()
   await expect(row).toContainText('已吊销')
@@ -159,12 +159,12 @@ test('OAuth 客户端：创建结果对话框关闭后密钥不留在页面中 @
   await page.getByRole('button', { name: '新建客户端' }).first().click()
   const dialog = page.getByRole('dialog').filter({ has: page.getByLabel('名称') })
   await dialog.getByLabel('名称').fill('ERP')
-  await dialog.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dialog.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect(page.getByText('cs_MOCK_secret_value')).toBeVisible()
   await page
     .getByRole('dialog')
     .filter({ hasText: 'cs_MOCK_secret_value' })
-    .getByRole('button', { name: /确\s*定|OK/ })
+    .getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ })
     .click()
   // 隐藏的 DOM（含输入框的 value）中也不能留有密钥
   await expect.poll(() => page.content()).not.toContain('cs_MOCK_secret_value')

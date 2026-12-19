@@ -14,6 +14,7 @@ import (
 
 	"github.com/zeokeel/zeokeel/internal/outbound"
 	"github.com/zeokeel/zeokeel/internal/outbound/imapi"
+	"github.com/zeokeel/zeokeel/internal/outbound/imbot"
 	"github.com/zeokeel/zeokeel/internal/outbound/imbot/imbottest"
 )
 
@@ -161,6 +162,7 @@ func newEnv(t *testing.T, ans *answererFunc, o Options, leases *fakeLeases) *env
 	require.NoError(t, err)
 	api := imapi.New(oc)
 	api.Feishu.BaseURL = e.feishu.URL()
+	api.DingTalk.APIBaseURL = e.ding.URL()
 	if o.SyncInterval == 0 {
 		o.SyncInterval = 20 * time.Millisecond
 	}
@@ -177,7 +179,7 @@ func newEnv(t *testing.T, ans *answererFunc, o Options, leases *fakeLeases) *env
 		o.StreamInterval = time.Nanosecond
 	}
 	d := Deps{Channels: e.src, Creds: e.creds, Answerer: ans, Status: e.status,
-		Factory: NewFactory(FactoryConfig{WS: oc, HTTP: oc, Tokens: api.Feishu, Version: "test",
+		Factory: NewFactory(FactoryConfig{WS: oc, HTTP: oc, Tokens: api.Feishu, DingTokens: api.DingTalk, Version: "test",
 			WeComURL: e.wecom.URL(), FeishuBaseURL: e.feishu.URL(), DingTalkBaseURL: e.ding.URL()})}
 	if leases != nil {
 		d.Leases = leases
@@ -381,6 +383,72 @@ func TestManager_DingTalkReplyAndSystemDisconnect(t *testing.T) {
 		"钉钉要求重连时重新建立连接")
 }
 
+func TestManager_FeishuStreamingCard(t *testing.T) {
+	e := newEnv(t, streamingAnswer(), Options{}, nil)
+	e.feishu.SetCardKit(true)
+	ch := channel(KindFeishu)
+	e.src.set(ch)
+	e.creds.put(ch.ID, Credentials{AppID: "cli_1", AppSecret: "fsec"})
+	e.start()
+	defer e.stop(t)
+	e.waitStatus(t, ch.ID, StatusConnected)
+	require.True(t, e.feishu.WaitConnected(time.Second))
+	e.feishu.PushText(imbottest.FeishuText{MessageID: "om_1", ChatID: "oc_p", ChatType: "p2p", SenderOpenID: "ou_2", Text: "年假"})
+	require.True(t, e.feishu.WaitCardsClosed(1, 3*time.Second))
+	cards := e.feishu.Cards()
+	require.Len(t, cards, 1)
+	assert.Equal(t, "关于「年假」的回答", cards[0].Elements[imbot.FeishuCardElementID])
+	assert.GreaterOrEqual(t, len(cards[0].Updates), 2, "回答过程中有增量更新：%v", cards[0].Updates)
+	assert.Equal(t, "关于「", cards[0].Updates[0])
+	rs := e.feishu.Replies()
+	require.Len(t, rs, 1, "只回复一条卡片消息")
+	assert.Equal(t, cards[0].ID, rs[0].CardID)
+}
+
+func TestManager_FeishuCardUnavailableFallsBack(t *testing.T) {
+	e := newEnv(t, streamingAnswer(), Options{}, nil) // mock 默认没开通卡片权限
+	ch := channel(KindFeishu)
+	e.src.set(ch)
+	e.creds.put(ch.ID, Credentials{AppID: "cli_1", AppSecret: "fsec"})
+	e.start()
+	defer e.stop(t)
+	e.waitStatus(t, ch.ID, StatusConnected)
+	require.True(t, e.feishu.WaitConnected(time.Second))
+	e.feishu.PushText(imbottest.FeishuText{MessageID: "om_1", ChatID: "oc_p", ChatType: "p2p", SenderOpenID: "ou_2", Text: "年假"})
+	require.True(t, e.feishu.WaitReplies(1, 3*time.Second))
+	rs := e.feishu.Replies()
+	assert.Equal(t, "关于「年假」的回答", rs[0].Markdown, "创建卡片失败时降级为一次性卡片消息")
+	assert.Empty(t, rs[0].CardID)
+	assert.Empty(t, e.feishu.Cards())
+}
+
+func TestManager_DingTalkAICard(t *testing.T) {
+	e := newEnv(t, streamingAnswer(), Options{}, nil)
+	ch := channel(KindDingTalk)
+	ch.Config["aiCardTemplateId"] = "tpl.schema"
+	e.src.set(ch)
+	e.creds.put(ch.ID, Credentials{AppID: "ding1", AppSecret: "dsec"})
+	e.start()
+	defer e.stop(t)
+	e.waitStatus(t, ch.ID, StatusConnected)
+	require.True(t, e.ding.WaitConnected(time.Second))
+	e.ding.Push(imbottest.DingTalkMsg{MsgID: "d1", ConversationID: "c1", SenderStaffID: "s1", Text: "年假"})
+	require.True(t, e.ding.WaitCardsFinalized(1, 3*time.Second))
+	cards := e.ding.Cards()
+	require.Len(t, cards, 1)
+	assert.Equal(t, "tpl.schema", cards[0].TemplateID)
+	assert.Equal(t, "dtv1.card//IM_ROBOT.s1", cards[0].OpenSpaceID)
+	assert.Equal(t, "关于「年假」的回答", cards[0].Content[imbot.DingTalkCardContentKey])
+	assert.GreaterOrEqual(t, len(cards[0].Updates), 3, "占位、增量与结束：%v", cards[0].Updates)
+	assert.Empty(t, e.ding.Replies())
+
+	// 投放失败（模板不存在、没有权限）时降级为 sessionWebhook 的 Markdown。
+	e.ding.SetCardFail(true)
+	e.ding.Push(imbottest.DingTalkMsg{MsgID: "d2", ConversationID: "c1", SenderStaffID: "s1", Text: "报销"})
+	require.True(t, e.ding.WaitReplies(1, 3*time.Second))
+	assert.Equal(t, "关于「报销」的回答", e.ding.Replies()[0].Text)
+}
+
 func TestManager_LeasesGateConnections(t *testing.T) {
 	leases := &fakeLeases{}
 	e := newEnv(t, streamingAnswer(), Options{}, leases)
@@ -439,4 +507,19 @@ func TestManager_TestConnection(t *testing.T) {
 func TestFriendlyError(t *testing.T) {
 	assert.Contains(t, friendlyError(KindDingTalk, errors.New("dial tcp: i/o timeout")), "连不上钉钉")
 	assert.Contains(t, friendlyError(KindWeCom, ErrNoCredentials), "企业微信智能机器人")
+}
+
+func TestNewFactory_DingTalkCardConfig(t *testing.T) {
+	f := NewFactory(FactoryConfig{})
+	ch := channel(KindDingTalk)
+	b, err := f(ch, Credentials{AppID: "ding1", AppSecret: "s"})
+	require.NoError(t, err)
+	assert.Empty(t, b.(*imbot.DingTalk).CardTemplateID, "没填模板时不用 AI 卡片")
+	ch.Config[ConfigDingTalkCardTemplate] = " tpl.schema "
+	ch.Config["robotCode"] = "robot1"
+	b, err = f(ch, Credentials{AppID: "ding1", AppSecret: "s"})
+	require.NoError(t, err)
+	d := b.(*imbot.DingTalk)
+	assert.Equal(t, "tpl.schema", d.CardTemplateID)
+	assert.Equal(t, "robot1", d.RobotCode)
 }

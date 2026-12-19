@@ -77,7 +77,14 @@ export function AutoRulesView({
                   </Space>
                 }
                 description={
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: tokens.font.size.xs }}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: tokens.space[1],
+                      fontSize: tokens.font.size.xs,
+                    }}
+                  >
                     {r.scope === 'object' && r.covers.length > 0 && (
                       <span>{t('autoRule.covers', { list: r.covers.join('、') })}</span>
                     )}
@@ -150,7 +157,7 @@ function HitsDrawer({ rule, onClose }: { rule: AutoRule | undefined; onClose: ()
   return (
     <Drawer open={rule !== undefined} onClose={onClose} title={t('autoRule.page.hitsTitle')} size="default">
       {rule && (
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: tokens.space[2] }}>
           {rule.label}
         </Typography.Paragraph>
       )}

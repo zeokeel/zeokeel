@@ -75,6 +75,13 @@ func assistantSettingsFrom(all map[string]json.RawMessage, decrypt func(string) 
 		}
 		s.MaxOutputTokens = &n
 	}
+	if raw, ok := all[platform.SettingAssistantContextWindow]; ok { // 默认模型的上下文长度（ADR-465）
+		var n int
+		if err := json.Unmarshal(raw, &n); err != nil {
+			return assistant.Settings{}, fmt.Errorf("设置 %s 必须是整数: %w", platform.SettingAssistantContextWindow, err)
+		}
+		s.ContextWindow = &n
+	}
 	// "支持读图"（ADR-430）：显式设置优先，否则按协议与型号推断。
 	if raw, ok := all[platform.SettingAssistantVision]; ok {
 		if err := json.Unmarshal(raw, &s.Vision); err != nil {

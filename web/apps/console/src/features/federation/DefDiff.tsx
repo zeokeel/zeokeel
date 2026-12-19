@@ -1,5 +1,6 @@
 import type { FederationToolDef } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
+import { tokens } from '@zeokeel/ui'
 import { Card, Space, Tag, Typography } from 'antd'
 import { defDiffRows, type SideRow, sideBySide } from './logic.ts'
 
@@ -12,7 +13,9 @@ const BG: Record<SideRow['kind'], { left?: string; right?: string }> = {
 
 const cell = (text: string | undefined, bg: string | undefined) => (
   <td style={{ verticalAlign: 'top', width: '50%', background: bg, padding: '0 6px' }}>
-    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 12 }}>{text ?? ''}</pre>
+    <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: tokens.font.size.xs }}>
+      {text ?? ''}
+    </pre>
   </td>
 )
 

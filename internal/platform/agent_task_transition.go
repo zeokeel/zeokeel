@@ -180,18 +180,40 @@ WHERE client_id = $1 AND status = 'pending'`, "agent:"+task.ID.String()); err !=
 	if _, err := s.appendTaskEventTx(ctx, tx, task.ID, TaskEventStateChange, payload, at); err != nil {
 		return nil, err
 	}
-	// 定时任务触发的任务：同事务更新运行记录，终态 / 阻塞改发 "定时任务「…」" 通知（agent_routine.go，ADR-255）
-	if handled, err := s.routineTaskStateTx(ctx, tx, task, in.To, in.Trigger, evErr, in.Result, at); err != nil {
-		return nil, err
-	} else if !handled {
-		if err := s.notifyTaskTransitionTx(ctx, tx, task, in.To, in.Trigger, waiting, evErr, at); err != nil { // agent_task_notify.go
+	// 子任务（ADR-469）不给员工发通知、不回微信：结论交回主任务，由主任务对员工说明。
+	if !isAgentSubtask(task) {
+		// 定时任务触发的任务：同事务更新运行记录，终态 / 阻塞改发 "定时任务「…」" 通知（agent_routine.go，ADR-255）
+		if handled, err := s.routineTaskStateTx(ctx, tx, task, in.To, in.Trigger, evErr, in.Result, at); err != nil {
+			return nil, err
+		} else if !handled {
+			if err := s.notifyTaskTransitionTx(ctx, tx, task, in.To, in.Trigger, waiting, evErr, at); err != nil { // agent_task_notify.go
+				return nil, err
+			}
+		}
+		if err := s.wechatTaskStateTx(ctx, tx, task, in.To, waiting, evErr, in.Result, at); err != nil { // 微信回复与提醒（agent_wechat_notify.go）
 			return nil, err
 		}
 	}
-	if err := s.wechatTaskStateTx(ctx, tx, task, in.To, waiting, evErr, in.Result, at); err != nil { // 微信回复与提醒（agent_wechat_notify.go）
+	updated, err := s.loadTaskTx(ctx, tx, task.ID, false)
+	if err != nil {
 		return nil, err
 	}
-	return s.loadTaskTx(ctx, tx, task.ID, false)
+	if in.To.IsTerminal() { // 助理行为记录：任务结束的元数据（21.17.2，ADR-476）
+		if err := recordTaskEndTx(ctx, tx, updated, at); err != nil {
+			return nil, err
+		}
+	}
+	// 多智能体（agent_subtask.go）：子任务结束时把结论交回主任务；主任务进入终态时取消未结束的子任务。
+	if isAgentSubtask(updated) {
+		if err := s.afterSubtaskStateTx(ctx, tx, updated); err != nil {
+			return nil, err
+		}
+	} else if in.To.IsTerminal() {
+		if err := s.cancelSubtasksTx(ctx, tx, updated); err != nil {
+			return nil, err
+		}
+	}
+	return updated, nil
 }
 
 // notifyTaskStateTx 在任务进入 done / failed / blocked 时写一条站内通知（第 20.3.4 节，kind = 'agent_task'；实现见 agent_task_notify.go）。
@@ -214,6 +236,7 @@ func (s *Service) cancelTaskTx(ctx context.Context, tx pgx.Tx, task *Task, actor
 // 立即停止在途模型调用（其他实例由 agent_task_event 通知唤醒）。
 func (s *Service) afterTaskCancelled(taskID uuid.UUID) {
 	cancelAgentShellExec(taskID)
+	s.cancelAgentShellJobs(context.Background(), taskID) // 后台命令（shell_exec，ADR-473）一并终止
 	s.WakeAgentTaskEvents(taskID.String())
 	s.agentMaybeAutoTitleAsync(context.Background(), taskID) // 被停止的对话也起标题（N5，ADR-372）
 }

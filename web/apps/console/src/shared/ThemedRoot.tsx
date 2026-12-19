@@ -9,11 +9,32 @@ import {
 } from '@zeokeel/ui'
 import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
-import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { appearanceCacheOf, pickAppearanceSource, useSiteAppearance } from './appearance.ts'
 import { usePreferences } from './preferences.ts'
 
-const onLogin = () => typeof location !== 'undefined' && location.pathname.startsWith('/login')
+/** 当前路径的来源：ThemedRoot 在 RouterProvider 之外，读不到路由上下文，经它订阅路径变化。 */
+export interface PathSource {
+  get(): string
+  subscribe(onChange: () => void): () => void
+}
+
+/** 只读 location、不订阅（测试与没有路由的场景）。 */
+const windowPath: PathSource = {
+  get: () => (typeof location === 'undefined' ? '/' : location.pathname),
+  subscribe: () => () => {},
+}
+
+/** 数据路由（createBrowserRouter）的路径：SPA 内导航（如登录成功后跳转）也通知，不必刷新（ADR-480）。 */
+export function routerPath(router: {
+  state: { location: { pathname: string } }
+  subscribe(fn: (state: { location: { pathname: string } }) => void): () => void
+}): PathSource {
+  return {
+    get: () => router.state.location.pathname,
+    subscribe: (onChange) => router.subscribe(() => onChange()),
+  }
+}
 
 /**
  * 设计系统主题（第 12.10 节）+ 个人偏好的明暗、密度与界面语言。
@@ -22,13 +43,14 @@ const onLogin = () => typeof location !== 'undefined' && location.pathname.start
  * <html data-zk-glass> 标记玻璃是否开启（减少透明度、系统设置、浏览器能力与设备性能）。背景层由外壳按需加载。
  * 应用站点（SiteShell）在其内部按 branding 再包一层主色，沿用这里的明暗。
  */
-export function ThemedRoot({ children }: { children: ReactNode }) {
+export function ThemedRoot({ children, path = windowPath }: { children: ReactNode; path?: PathSource }) {
   const { i18n } = useTranslation()
-  const login = onLogin()
+  const login = useSyncExternalStore(path.subscribe, path.get, path.get).startsWith('/login')
   const prefsQuery = usePreferences(!login)
   const prefs = prefsQuery.data ?? {}
   const site = useSiteAppearance()
-  const [cache] = useState(() => (login ? {} : readAppearanceCache()))
+  const [storedCache] = useState(() => readAppearanceCache())
+  const cache = login ? {} : storedCache
   const source = pickAppearanceSource(login ? {} : prefsQuery.data, site, cache)
   const systemDark = useMediaQuery('(prefers-color-scheme: dark)', false)
   const systemReduce = useMediaQuery('(prefers-reduced-transparency: reduce)', false)

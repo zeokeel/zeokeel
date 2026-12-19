@@ -620,6 +620,7 @@ var (
 	docEn = []string{"invoice", "delivery", "batch", "order", "receipt", "voucher", "bank", "waybill", "express"}
 	docZh = []string{"单号", "发票", "批号", "流水号", "凭证"}
 	// 常见编码前缀。
+	// bounded: 只读常量表，初始化后不再写入。
 	codeAbbr = map[string]string{"serial": "SN", "sn": "SN", "invoice": "INV", "delivery": "DN", "batch": "LOT", "bank": "TXN",
 		"order": "PO", "receipt": "GR", "badge": "FK", "voucher": "PZ", "waybill": "YD", "express": "YD", "employee": "E", "asset": "ZC"}
 )

@@ -144,13 +144,22 @@ export function AppSettingsView({
               : []),
           ]}
         />
-        <Typography.Paragraph data-zk="mcp-stage-desc" style={{ marginTop: 8 }}>
+        <Typography.Paragraph data-zk="mcp-stage-desc" style={{ marginTop: tokens.space[2] }}>
           {t(`mcpConnect.app.stageDesc.${stage}`)}
         </Typography.Paragraph>
         {stage === 'off' && (
-          <Alert type="warning" showIcon title={t('mcpConnect.app.offAlert')} style={{ marginBottom: 12 }} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t('mcpConnect.app.offAlert')}
+            style={{ marginBottom: tokens.space[3] }}
+          />
         )}
-        <Space orientation="vertical" style={{ width: '100%', marginBottom: 12 }} data-zk="mcp-app-endpoints">
+        <Space
+          orientation="vertical"
+          style={{ width: '100%', marginBottom: tokens.space[3] }}
+          data-zk="mcp-app-endpoints"
+        >
           <Typography.Text strong>{t('mcpConnect.app.address')}</Typography.Text>
           <McpAddress url={endpoints.app(app)} zk="mcp-app-url" />
           {hasTest && (
@@ -186,7 +195,7 @@ export function AppSettingsView({
           />
         )}
         {canManagePolicies && (
-          <div style={{ marginTop: 8 }}>
+          <div style={{ marginTop: tokens.space[2] }}>
             <Link to="/admin/oauth-clients">{t('appSettings.manage')}</Link>
           </div>
         )}

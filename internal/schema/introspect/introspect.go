@@ -117,10 +117,14 @@ func readColumns(ctx context.Context, q store.DBTX, oids []uint32, byOID map[uin
 	return rows.Err()
 }
 
+// readIndexes 读取索引。普通列取 attname（pg_get_indexdef 会给保留字列名加引号，如 "order"，与模型比较时误报漂移）；
+// 表达式列取 pg_get_indexdef。
 func readIndexes(ctx context.Context, q store.DBTX, oids []uint32, byOID map[uint32]*physical.Table) error {
 	rows, err := q.Query(ctx, `SELECT i.indrelid, ic.relname, i.indisunique, i.indisprimary, i.indnullsnotdistinct, am.amname,
        coalesce(pg_get_expr(i.indpred, i.indrelid), ''),
-       ARRAY(SELECT pg_get_indexdef(i.indexrelid, k + 1, true) ||
+       ARRAY(SELECT CASE WHEN i.indkey[k] <> 0
+                         THEN (SELECT a.attname::text FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum = i.indkey[k])
+                         ELSE pg_get_indexdef(i.indexrelid, k + 1, true) END ||
                     CASE WHEN (i.indoption[k] & 1) = 1 THEN ' DESC' ELSE '' END
                FROM generate_series(0, i.indnkeyatts - 1) AS k ORDER BY k)
   FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_am am ON am.oid = ic.relam
@@ -140,6 +144,7 @@ func readIndexes(ctx context.Context, q store.DBTX, oids []uint32, byOID map[uin
 	return rows.Err()
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var delAction = map[string]string{"a": "NO ACTION", "r": "RESTRICT", "c": "CASCADE", "n": "SET NULL", "d": "SET DEFAULT"}
 
 func readForeignKeys(ctx context.Context, q store.DBTX, oids []uint32, byOID map[uint32]*physical.Table) error {
@@ -169,6 +174,7 @@ func readForeignKeys(ctx context.Context, q store.DBTX, oids []uint32, byOID map
 	return rows.Err()
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var polCmd = map[string]string{"*": "ALL", "r": "SELECT", "a": "INSERT", "w": "UPDATE", "d": "DELETE"}
 
 func readPolicies(ctx context.Context, q store.DBTX, oids []uint32, byOID map[uint32]*physical.Table) error {
@@ -216,6 +222,7 @@ func ConstraintState(ctx context.Context, q store.DBTX, schema, table, name stri
 	return exists, validated, nil
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var typeAlias = map[string]string{
 	"timestamp with time zone":    "timestamptz",
 	"timestamp without time zone": "timestamp",

@@ -120,6 +120,7 @@ func CheckCSS(css string) error {
 }
 
 var (
+	// bounded: 只读常量表，初始化后不再写入。
 	paperSizes  = map[string]bool{"A3": true, "A4": true, "A5": true, "Letter": true}
 	customPaper = regexp.MustCompile(`^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)mm$`)
 	marginRe    = regexp.MustCompile(`^(?:0|\d+(?:\.\d+)?(?:mm|cm|in|pt|px))(?:\s+(?:0|\d+(?:\.\d+)?(?:mm|cm|in|pt|px))){0,3}$`)

@@ -3,6 +3,8 @@ import {
   getAssistantWebSettings,
   setAssistantWebSettings,
   testAssistantWebSearch,
+  WEB_SEARCH_PROVIDERS,
+  webSearchIsModel,
   webSearchNeedsKey,
   webSearchProviderNeedsEndpoint,
 } from './assistantWeb.ts'
@@ -72,5 +74,13 @@ describe('助理联网设置（ADR-271）', () => {
     expect(webSearchNeedsKey('custom')).toBe(false)
     expect(webSearchProviderNeedsEndpoint('searxng')).toBe(true)
     expect(webSearchProviderNeedsEndpoint('tavily')).toBe(false)
+  })
+
+  it('模型自带搜索（ADR-477）：不需要 Key 与地址', () => {
+    expect(WEB_SEARCH_PROVIDERS).toContain('model')
+    expect(webSearchIsModel('model')).toBe(true)
+    expect(webSearchIsModel('bing')).toBe(false)
+    expect(webSearchNeedsKey('model')).toBe(false)
+    expect(webSearchProviderNeedsEndpoint('model')).toBe(false)
   })
 })

@@ -187,6 +187,55 @@ describe('平台管理视图', () => {
     expect(html).toContain('模型与计费')
   })
 
+  it('系统状态：运维检查卡显示 doctor 检查与最终失败任务的错误（ADR-481）', async () => {
+    const html = await renderHtml(
+      <SystemStatusView
+        s={{
+          checkedAt: '2026-01-01T00:00:00Z',
+          database: { serverVersion: '19.0', schemaVersion: 7 },
+          instances: [],
+          jobs: [],
+          apps: {},
+          health: {
+            assistant: { status: 'ok' },
+            billing: { status: 'ok', enforced: false },
+            runtime: { status: 'ok', enabled: true },
+            ops: {
+              checks: [
+                { id: 'sandbox_rootfs', name: '沙箱基础镜像存在', status: 'ok', message: '基础镜像 abc' },
+                {
+                  id: 'disk_space',
+                  name: '数据目录磁盘剩余空间',
+                  status: 'warning',
+                  message: '以下目录剩余空间不足',
+                  details: ['数据目录 /var/lib：剩余 1.0 GiB（2.0%）'],
+                },
+              ],
+              failedJobs: [
+                {
+                  id: 'j1',
+                  queue: 'import',
+                  kind: 'data.import',
+                  finishedAt: '2026-01-01T00:00:00Z',
+                  lastError: '连接 <b>超时</b>',
+                },
+              ],
+            },
+          },
+        }}
+      />,
+    )
+    expect(html).toContain('data-testid="system-ops"')
+    expect(html).toContain('运维检查')
+    expect(html).toContain('沙箱基础镜像存在')
+    expect(html).toContain('数据目录 /var/lib：剩余 1.0 GiB（2.0%）')
+    expect(html).toContain('近 24 小时最终失败的任务')
+    expect(html).toContain('data.import')
+    // 错误原文按纯文本显示
+    expect(html).toContain('连接 &lt;b&gt;超时&lt;/b&gt;')
+    expect(html).not.toContain('2026-01-01T00:00:00Z')
+  })
+
   it('系统状态：24 小时内卡住为 0 时不加警告样式', async () => {
     const html = await renderHtml(
       <SystemStatusView

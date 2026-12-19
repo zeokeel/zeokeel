@@ -2,8 +2,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { ApiError } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { cssVar, EmptyState, ErrorState, PageHeader, px, StatusTag, tokens, useNow } from '@zeokeel/ui'
-import { Alert, Button, Card, Collapse, Popconfirm, Skeleton, Space, Tag, Typography } from 'antd'
+import { ConfirmButton, cssVar, EmptyState, ErrorState, PageHeader, px, StatusTag, tokens, useNow } from '@zeokeel/ui'
+import { Alert, Button, Card, Collapse, Skeleton, Space, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { useDateTime } from '../../shared/datetime.ts'
 import { PageGuide } from '../../shared/PageGuide.tsx'
@@ -627,18 +627,20 @@ export function BrowserPage() {
         title={t('meBrowser.title')}
         description={t('meBrowser.intro')}
         actions={
-          <Popconfirm
-            title={t('meBrowser.stopConfirmTitle')}
-            description={t('meBrowser.stopConfirmDesc')}
-            okText={t('meBrowser.stopConfirmOk')}
-            cancelText={t('common.cancel')}
-            okButtonProps={{ danger: true }}
+          <ConfirmButton
+            danger
+            data-action="browser-stop-all"
+            loading={stopping}
+            disabled={busy && !stopping}
+            confirm={{
+              title: t('meBrowser.stopConfirmTitle'),
+              description: t('meBrowser.stopConfirmDesc'),
+              okText: t('meBrowser.stopConfirmOk'),
+            }}
             onConfirm={stopAll}
           >
-            <Button danger data-action="browser-stop-all" loading={stopping} disabled={busy && !stopping}>
-              {t('meBrowser.stopAll')}
-            </Button>
-          </Popconfirm>
+            {t('meBrowser.stopAll')}
+          </ConfirmButton>
         }
       />
       <PageGuide

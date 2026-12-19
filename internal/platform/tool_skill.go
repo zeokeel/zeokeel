@@ -125,6 +125,7 @@ func inspectToolSkillPackage(name, dir string) (ToolSkillPackage, error) {
 }
 
 // toolSkillCache 按基础镜像目录缓存（只读镜像，内容不变）。
+// bounded: 按基础镜像目录一项（部署只有一两个基础镜像目录）。
 var toolSkillCache sync.Map // base 目录 → []ToolSkillPackage
 
 // toolSkillPackages 返回当前基础镜像里的工具技能；运行时不可用时 ok=false。
@@ -137,15 +138,25 @@ func (s *Service) toolSkillPackages(ctx context.Context) ([]ToolSkillPackage, bo
 	if fi, serr := os.Stat(base); serr != nil || !fi.IsDir() {
 		return nil, false
 	}
-	if v, ok := toolSkillCache.Load(base); ok {
-		return v.([]ToolSkillPackage), true
-	}
-	pkgs, lerr := loadToolSkillPackages(base)
+	pkgs, lerr := cachedToolSkillPackages(base)
 	if lerr != nil {
 		s.logRuntimeWarn("部分工具技能不可用", "base", base, "err", lerr)
 	}
-	toolSkillCache.Store(base, pkgs)
 	return pkgs, true
+}
+
+// cachedToolSkillPackages 读取 base 下的工具技能并缓存；部分包加载失败时返回其余包但不缓存，
+// 下次重新读取（例如镜像目录尚未完整展开时，ADR-481）。
+func cachedToolSkillPackages(base string) ([]ToolSkillPackage, error) {
+	if v, ok := toolSkillCache.Load(base); ok {
+		return v.([]ToolSkillPackage), nil
+	}
+	pkgs, err := loadToolSkillPackages(base)
+	if err != nil {
+		return pkgs, err
+	}
+	toolSkillCache.Store(base, pkgs)
+	return pkgs, nil
 }
 
 func (s *Service) toolSkillPackage(ctx context.Context, tool string) (ToolSkillPackage, bool) {

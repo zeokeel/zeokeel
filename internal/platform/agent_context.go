@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // 上下文两层管理（第 20.3.7 节，ADR-309）：不限次数后长任务会超出模型窗口。
@@ -141,7 +142,7 @@ func agentCompactTranscript(msgs []AgentMessage, maxRunes int) string {
 // 做了摘要压缩（检查点已写），调用方应结束本次推进、下一次推进从新检查点开始。
 func (s *Service) agentManageContext(ctx context.Context, task *Task, opts AgentRuntimeOptions, limits agentTaskLimits,
 	system string, toolDefs []AgentToolDef, base []AgentMessage) ([]AgentMessage, bool, error) {
-	window := limits.ContextWindow
+	window := agentContextWindow(ctx, opts.Model, task, limits)
 	if !agentContextOver(agentEstimatePromptTokens(system, base, toolDefs), window) {
 		return base, false, nil
 	}
@@ -156,14 +157,60 @@ func (s *Service) agentManageContext(ctx context.Context, task *Task, opts Agent
 	if split == 0 {
 		return cleared, false, nil
 	}
-	if err := s.agentCompactTurn(ctx, task, opts, cleared, split, window); err != nil {
+	if err := s.agentCompactTurn(ctx, task, opts, cleared, split, window, "threshold"); err != nil {
 		return nil, false, err
 	}
 	return nil, true, nil
 }
 
+// AgentContextModel 是 AgentModel 的可选扩展：本次用途选用的模型的上下文长度（token；cmd：以 AI 模型页的"上下文长度"为准，ADR-465）。
+// 返回 0 表示未知，沿用全局设置 assistant.context_window。
+type AgentContextModel interface {
+	ContextWindow(ctx context.Context, purpose string) int
+}
+
+// agentContextWindow 返回本次推进使用的上下文长度：模型自报的优先，否则用任务限额里的全局值。
+func agentContextWindow(ctx context.Context, m AgentModel, task *Task, limits agentTaskLimits) int64 {
+	if cm, ok := m.(AgentContextModel); ok {
+		if n := cm.ContextWindow(ctx, agentModelPurpose(task)); n > 0 {
+			return int64(n)
+		}
+	}
+	return limits.ContextWindow
+}
+
+// agentRecoverContextOverflow 处理模型返回的"上下文超长"（ADR-465）：本回合记 failed，先清理旧工具结果，再把较早的消息摘要压缩
+// （保留的最近回合不超过当前估算的一半），写检查点后由下一次推进继续。消息太少已无法压缩时任务失败并提示调小上下文长度，不反复重试。
+func (s *Service) agentRecoverContextOverflow(ctx context.Context, task *Task, turn *TurnRecord, opts AgentRuntimeOptions,
+	window int64, base []AgentMessage) (*AgentAdvanceResult, error) {
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	_, ferr := s.FailTurn(bg, FailTurnInput{TaskID: task.ID, Seq: turn.Seq, Response: json.RawMessage(`{"error":"对话内容超过模型上下文长度"}`)})
+	cancel()
+	if ferr != nil && !agentIsTerminalErr(ferr) {
+		return nil, ferr
+	}
+	cleared, _ := agentClearOldToolResults(base, agentClearKeepRecent, agentClearMinChars)
+	split := agentCompactSplit(cleared, agentMessagesTokens(cleared)/2)
+	if split == 0 {
+		updated, terr := s.failAgentTask(ctx, task.ID, ReasonModelError,
+			"对话内容超过了模型能处理的长度，已无法再压缩。请让管理员在「AI 模型」页把该模型的“上下文长度”调小，或把任务拆小后重试")
+		if terr != nil {
+			return nil, terr
+		}
+		return &AgentAdvanceResult{Task: updated, Turn: turn, Finished: updated == nil || updated.State != TaskRunning}, nil
+	}
+	if err := s.agentCompactTurn(ctx, task, opts, cleared, split, window, "overflow"); err != nil {
+		return nil, err
+	}
+	cur, gerr := s.GetTask(ctx, task.ID)
+	if gerr != nil {
+		return nil, gerr
+	}
+	return &AgentAdvanceResult{Task: cur, Turn: turn, Finished: cur.State != TaskRunning}, nil
+}
+
 // agentCompactTurn 调用模型摘要较早的消息，作为一个独立回合写检查点（摘要失败时退回机械截断，不让任务失败）。
-func (s *Service) agentCompactTurn(ctx context.Context, task *Task, opts AgentRuntimeOptions, msgs []AgentMessage, split int, window int64) error {
+func (s *Service) agentCompactTurn(ctx context.Context, task *Task, opts AgentRuntimeOptions, msgs []AgentMessage, split int, window int64, trigger string) error {
 	transcript := agentCompactTranscript(msgs[:split], int(window*2)) // 约窗口一半的 token（按 4 字节 / token、中文 3 字节粗估）
 	req := AgentModelRequest{System: agentCompactSystem, MaxTokens: agentCompactMaxTokens,
 		Messages: []AgentMessage{{Role: AgentRoleUser, Content: []AgentContentBlock{{Type: AgentBlockText, Text: "请为以下任务进展写摘要：\n\n" + transcript}}}}}
@@ -198,7 +245,7 @@ func (s *Service) agentCompactTurn(ctx context.Context, task *Task, opts AgentRu
 		return fmt.Errorf("写入压缩后的检查点: %w", err)
 	}
 	s.agentEmitEvent(ctx, task.ID, TaskEventContextCompacted, map[string]any{
-		"layer": "compact", "seq": turn.Seq, "mode": mode, "summarizedMessages": split, "keptMessages": len(msgs) - split,
+		"layer": "compact", "trigger": trigger, "seq": turn.Seq, "mode": mode, "summarizedMessages": split, "keptMessages": len(msgs) - split,
 	})
 	return nil
 }

@@ -101,6 +101,7 @@ func workspaceRootOwner(root *os.Root) (int, int) {
 }
 
 // agentReportExts 是草稿区外新建时兜底视为交付物的扩展名（报告、表格、演示、图片、压缩包）。
+// bounded: 只读常量表，初始化后不再写入。
 var agentReportExts = map[string]bool{
 	".md": true, ".markdown": true, ".doc": true, ".docx": true, ".xls": true, ".xlsx": true, ".ppt": true, ".pptx": true,
 	".pdf": true, ".csv": true, ".html": true, ".htm": true, ".png": true, ".jpg": true, ".jpeg": true, ".gif": true,

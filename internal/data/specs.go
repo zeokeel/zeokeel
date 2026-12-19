@@ -115,9 +115,12 @@ func (s *Service) ObjectCapabilities(app *model.App, o *model.Object) ([]contrac
 	add(contract.VerbShares, contract.KindQuery, name+"的共享列表", fmt.Sprintf("列出一条%s的全部共享。", name),
 		sharesInputSchema(), sharesOutputSchema(), s.handleShares(app, o),
 		contract.Example{Title: "共享列表", Input: json.RawMessage(`{"id":"` + exID + `"}`)})
-	add(contract.VerbBulkUpdate, contract.KindJob, "批量修改"+name, fmt.Sprintf("按 ids 或 filter 批量修改%s的字段（后台任务，最多 10000 条；返回 jobId）。", name),
-		bulkInputSchema(o, contract.VerbBulkUpdate), jobOutputSchema(), s.handleBulk(app, o, contract.VerbBulkUpdate),
-		contract.Example{Title: "批量修改", Input: json.RawMessage(`{"ids":["` + exID + `"],"values":` + bulkValuesExample(o) + `}`)})
+	// 没有可批量修改的字段（全部只读、计算或只有状态机字段）时不生成 bulk_update：values 至少要一个字段（ADR-468）
+	if vals := bulkValuesExample(o); vals != `{}` {
+		add(contract.VerbBulkUpdate, contract.KindJob, "批量修改"+name, fmt.Sprintf("按 ids 或 filter 批量修改%s的字段（后台任务，最多 10000 条；返回 jobId）。", name),
+			bulkInputSchema(o, contract.VerbBulkUpdate), jobOutputSchema(), s.handleBulk(app, o, contract.VerbBulkUpdate),
+			contract.Example{Title: "批量修改", Input: json.RawMessage(`{"ids":["` + exID + `"],"values":` + vals + `}`)})
+	}
 	if o.StateMachine != nil && len(o.StateMachine.Transitions) > 0 {
 		add(contract.VerbBulkTransition, contract.KindJob, "批量流转"+name, fmt.Sprintf("按 ids 或 filter 批量执行%s的状态流转（后台任务，最多 10000 条；返回 jobId）。", name),
 			bulkInputSchema(o, contract.VerbBulkTransition), jobOutputSchema(), s.handleBulk(app, o, contract.VerbBulkTransition),
@@ -138,30 +141,40 @@ func (s *Service) ObjectCapabilities(app *model.App, o *model.Object) ([]contrac
 	return out, nil
 }
 
-// bulkValuesExample 取第一个可写的文本或枚举字段构造批量修改示例（带 examples / pattern 的文本字段规则同 fieldExample）。
+// bulkValuesExample 构造批量修改示例的 values：依次尝试可写的文本 / 枚举字段、其他非引用字段、引用字段，
+// 取第一个示例通过属性 Schema 的字段（规则同 fieldExample）。没有任何可用字段时返回 {}（此时不生成 bulk_update）。
 func bulkValuesExample(o *model.Object) string {
 	props := updateProps(o)
-	for _, f := range o.Fields {
-		if f.System || f.Computed() || f.ReadOnly || (o.StateMachine != nil && o.StateMachine.Field == f.Name) {
-			continue
+	rank := func(f *model.Field) int {
+		switch {
+		case f.Type == model.TypeText || f.Type == model.TypeLongtext || f.Type == model.TypeEnum:
+			return 0
+		case !bulkExampleRefType(f.Type):
+			return 1
 		}
-		switch f.Type {
-		case model.TypeText, model.TypeLongtext:
-			p, _ := props[f.Name].(obj)
-			if v, has, ok := schemaExample(p); has {
-				if ok {
-					return string(mustJSON(map[string]any{f.Name: v}))
-				}
+		return 2
+	}
+	for r := range 3 {
+		for _, f := range o.Fields {
+			p, inProps := props[f.Name]
+			if !inProps || f.System || f.Computed() || f.ReadOnly || (o.StateMachine != nil && o.StateMachine.Field == f.Name) || rank(f) != r {
 				continue
 			}
-			return `{"` + f.Name + `":"示例"}`
-		case model.TypeEnum:
-			if len(f.Enum) > 0 {
-				return `{"` + f.Name + `":"` + f.Enum[0] + `"}`
+			if v, ok := fieldExample(f, p); ok {
+				return string(mustJSON(map[string]any{f.Name: v}))
 			}
 		}
 	}
 	return `{}`
+}
+
+// bulkExampleRefType 报告字段是否引用其他记录或文件（批量修改示例里最后才选）。
+func bulkExampleRefType(t model.LogicalType) bool {
+	switch t {
+	case model.TypeUser, model.TypeDepartment, model.TypeRef, model.TypeFile, model.TypeID:
+		return true
+	}
+	return false
 }
 
 // exampleFileID 是导入示例中的文件 ID。
@@ -207,6 +220,12 @@ func exampleValue(f *model.Field) any {
 		return exampleUUID
 	case model.TypeMultiref, model.TypeMultiuser, model.TypeMultifile:
 		return []any{exampleUUID}
+	case model.TypeMultienum:
+		if len(f.Enum) > 0 {
+			return []any{f.Enum[0]}
+		}
+	case model.TypeJSON:
+		return map[string]any{}
 	}
 	return "示例"
 }
@@ -230,6 +249,7 @@ func createExample(o *model.Object) contract.Example {
 	return contract.Example{Title: "新建", Input: mustJSON(in)}
 }
 
+// updateExample 用第一个示例通过属性 Schema 的可写文本字段构造 "修改一个字段" 的示例；都不行时只含 id 与 row_version。
 func updateExample(o *model.Object) contract.Example {
 	in := map[string]any{"id": exampleID, "row_version": 1}
 	props := updateProps(o)
@@ -238,15 +258,17 @@ func updateExample(o *model.Object) contract.Example {
 			continue
 		}
 		p, _ := props[f.Name].(obj)
-		if v, has, ok := schemaExample(p); has {
-			if ok {
+		if _, has, _ := schemaExample(p); has {
+			if v, ok := fieldExample(f, p); ok {
 				in[f.Name] = v
 				break
 			}
 			continue
 		}
-		in[f.Name] = "示例（已修改）"
-		break
+		if v, ok := firstValid(p, func() (any, bool) { return "示例（已修改）", true }, func() (any, bool) { return schemaValue(p) }); ok {
+			in[f.Name] = v
+			break
+		}
 	}
 	return contract.Example{Title: "修改一个字段", Input: mustJSON(in)}
 }
@@ -285,21 +307,32 @@ func createProps(o *model.Object) obj {
 
 // fieldExample 返回字段 f 的示例值，p 为该字段在 inputSchema 中的属性（可为 nil）。示例必须通过 inputSchema
 // （第 10.1.1 节）：属性给出 examples 或 pattern 时按 schemaExample 取值（pattern 无法生成时返回 false，
-// 必填字段的这种情况已在 DSL 校验第 5 步报错）；否则按逻辑类型取固定值。
+// 必填字段的这种情况已在 DSL 校验第 5 步报错）；否则先按逻辑类型取固定值，不满足属性 Schema（minLength、
+// multipleOf、minItems 等）时改按属性 Schema 生成（schemaValue），仍不满足时返回 false（ADR-468）。
 func fieldExample(f *model.Field, p any) (any, bool) {
 	m, _ := p.(obj)
 	if v, has, ok := schemaExample(m); has {
+		if ok && !propValid(m, v) {
+			return nil, false
+		}
 		return v, ok
 	}
-	v := exampleValue(f)
-	// DSL 中 `type: number` 的 decimal / money 字段，inputSchema 为 number（第 5 章逻辑类型推断），示例给数值
-	if (f.Type == model.TypeDecimal || f.Type == model.TypeMoney) && m["type"] == "number" {
-		v = 100.0
-	}
-	if _, isNum := v.(float64); isNum || f.Type == model.TypeInteger || f.Type == model.TypePercent {
-		v = clampExample(v, m, f.Type == model.TypeInteger)
-	}
-	return v, true
+	return firstValid(m, func() (any, bool) {
+		v := exampleValue(f)
+		// DSL 中 `type: number` 的 decimal / money 字段，inputSchema 为 number（第 5 章逻辑类型推断），示例给数值
+		if (f.Type == model.TypeDecimal || f.Type == model.TypeMoney) && m["type"] == "number" {
+			v = 100.0
+		}
+		if _, isNum := v.(float64); isNum || f.Type == model.TypeInteger || f.Type == model.TypePercent {
+			v = clampExample(v, m, f.Type == model.TypeInteger)
+		}
+		return v, true
+	}, func() (any, bool) {
+		if len(m) == 0 {
+			return nil, false
+		}
+		return schemaValue(m)
+	})
 }
 
 // clampExample 把数值示例放进属性 Schema 的 minimum / exclusiveMinimum / maximum / exclusiveMaximum 范围内
@@ -398,7 +431,7 @@ func applyPolicy(sp *contract.CapabilitySpec, app *model.App, o *model.Object) {
 	sp.Expose = contract.Exposure{MCP: sp.Tier != contract.TierHidden, UI: true}
 }
 
-// transitionExample 构造流转示例：requiredFields 与 input 的必填参数取示例值（规则同 fieldExample）。
+// transitionExample 构造流转示例：requiredFields 与 input 的必填参数取示例值（规则同 fieldExample；input 参数按属性 Schema 生成）。
 func transitionExample(o *model.Object, t *model.Transition) contract.Example {
 	in := map[string]any{"id": exampleID, "row_version": 1}
 	up := updateProps(o)
@@ -418,13 +451,8 @@ func transitionExample(o *model.Object, t *model.Transition) contract.Example {
 			}
 			continue
 		}
-		switch p["type"] {
-		case "integer", "number":
-			in[n] = 1
-		case "boolean":
-			in[n] = true
-		default:
-			in[n] = "示例"
+		if v, ok := firstValid(p, func() (any, bool) { return schemaValue(p) }); ok {
+			in[n] = v
 		}
 	}
 	return contract.Example{Title: t.Title, Input: mustJSON(in)}

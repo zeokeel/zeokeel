@@ -402,7 +402,7 @@ export function UsagePage() {
               data-zk="usage-purpose-filter"
               value={purpose ?? ''}
               onChange={(v) => setPurpose(v ? (v as UsagePurpose) : undefined)}
-              style={{ width: 150 }}
+              style={{ width: tokens.control.width.sm }}
               options={[
                 { value: '', label: t('meUsage.filters.allPurposes') },
                 ...USAGE_PURPOSES.map((p) => ({ value: p, label: t(`meUsage.purpose.${p}`) })),
@@ -413,7 +413,7 @@ export function UsagePage() {
               data-zk="usage-model-filter"
               value={modelId ?? ''}
               onChange={(v) => setModelId(v ? String(v) : undefined)}
-              style={{ width: 220 }}
+              style={{ width: tokens.control.width.md }}
               showSearch
               optionFilterProp="label"
               options={[

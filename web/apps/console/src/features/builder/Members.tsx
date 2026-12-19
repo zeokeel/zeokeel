@@ -108,7 +108,7 @@ export function InviteMembers({ app, env }: { app: string; env: MemberEnv }) {
         <Select
           aria-label={t('builder.members.role')}
           placeholder={t('builder.members.role')}
-          style={{ width: 180 }}
+          style={{ width: tokens.control.width.md }}
           value={role}
           onChange={setRole}
           options={roles.map((r) => ({ value: r.name, label: r.title || r.name }))}

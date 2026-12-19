@@ -52,6 +52,7 @@ func LoadMCPApp(fsys fs.FS) (*MCPApp, error) {
 	return &MCPApp{js: escapeEndTag(string(js), "script"), css: escapeEndTag(string(css), "style")}, nil
 }
 
+// bounded: 只读常量表，初始化后不再写入。
 var endTags = map[string]*regexp.Regexp{
 	"script": regexp.MustCompile(`(?i)</(script)`),
 	"style":  regexp.MustCompile(`(?i)</(style)`),

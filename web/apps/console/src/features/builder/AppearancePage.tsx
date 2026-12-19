@@ -261,7 +261,7 @@ export function AppearancePage() {
                   onChange={(c) => set('primaryColor', c.toHexString().toUpperCase())}
                 />
                 <Input
-                  style={{ width: 120, fontFamily: tokens.font.familyMono }}
+                  style={{ width: tokens.control.width.sm, fontFamily: tokens.font.familyMono }}
                   value={b.primaryColor ?? ''}
                   placeholder={DEFAULT_PRIMARY}
                   onChange={(e) => set('primaryColor', e.target.value === '' ? undefined : e.target.value)}

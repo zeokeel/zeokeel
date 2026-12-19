@@ -247,6 +247,9 @@ type Principal struct {
 	// AgentOrigin（仅 ChannelAgent）：任务的来源判定（user_directive / autonomous），
 	// 由服务端根据 agent_task.source 写入，模型与前端无法影响（第 20.4.5 节）。
 	AgentOrigin string
+	// AgentGrantExcluded（仅 ChannelAgent，ADR-476）：本次调用不在任务的 GrantToken 范围内（令牌已撤销、已过期
+	// 或 caps 不含该能力）。为 true 时 user_directive 任务的写操作按 autonomous 判定确认；零值不改变既有行为。
+	AgentGrantExcluded bool
 	// SessionHash（仅 ChannelUI，ADR-292）：当前浏览器会话的 id_hash（会话 ID 的 SHA-256），由会话校验填入，
 	// 用于 "登录设备" 标出当前设备；不是凭据（无法据此还原 Cookie），其他通道为空。
 	SessionHash string

@@ -279,6 +279,7 @@ func (s *Service) botGet(ctx context.Context, c *contract.Call) (*contract.Resul
 func botIdpAppKind(k string) bool { return k == "feishu" || k == "dingtalk" }
 
 // botEnterpriseAppTitle 是单项凭据类企业应用的名称。
+// bounded: 只读常量表，初始化后不再写入。
 var botEnterpriseAppTitle = map[string]string{"wecom_bot": "企业微信智能机器人", "wechat_mp": "微信服务号"}
 
 // botEnterpriseAppsTx 列出渠道可用的企业应用：飞书 / 钉钉身份源（id、名称、是否启用），企业微信智能机器人与服务号（是否已在企业应用页填写）。

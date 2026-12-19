@@ -755,7 +755,12 @@ export function ConversationsPanel({ detail }: { detail: BotDetail }) {
             })),
           ]}
         />
-        <Input.Search allowClear placeholder={t(`${P}.conv.search`)} onSearch={(v) => setQ(v)} style={{ width: 240 }} />
+        <Input.Search
+          allowClear
+          placeholder={t(`${P}.conv.search`)}
+          onSearch={(v) => setQ(v)}
+          style={{ width: tokens.control.width.lg }}
+        />
       </Space>
       {list.isPending ? (
         <Skeleton active paragraph={{ rows: 4 }} />

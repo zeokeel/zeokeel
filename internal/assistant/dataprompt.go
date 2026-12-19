@@ -23,6 +23,7 @@ type dataObject struct {
 }
 
 // 记录输出 Schema 中对数据问答有用的系统列及其显示名（其余系统列不列出）。
+// bounded: 只读常量表，初始化后不再写入。
 var dataSystemColumns = map[string]string{
 	"created_at": "创建时间",
 	"updated_at": "更新时间",
@@ -31,6 +32,7 @@ var dataSystemColumns = map[string]string{
 }
 
 // 不列出的系统列与内部属性。
+// bounded: 只读常量表，初始化后不再写入。
 var dataSkipColumns = map[string]bool{
 	"id": true, "row_version": true, "deleted_at": true, "deleted_by": true, "updated_by": true, "_truncated": true,
 }

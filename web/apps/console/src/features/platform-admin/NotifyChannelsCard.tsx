@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { NOTIFY_CHANNELS_KEY, type SettingsGetOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, errorText } from '@zeokeel/ui'
+import { EmptyState, errorText, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, Form, Input, Select, Space, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
@@ -74,7 +74,7 @@ export function NotifyChannelsEditor({ drafts, errors, onChange }: NotifyChannel
                     <Form.Item label={t('notifyChannels.type')}>
                       <Select
                         aria-label={t('notifyChannels.type')}
-                        style={{ width: 140 }}
+                        style={{ width: tokens.control.width.sm }}
                         value={d.type}
                         options={CHANNEL_TYPES.map((v) => ({ value: v, label: t(`notifyChannels.typeName.${v}`) }))}
                         onChange={(type) => set(i, { type })}

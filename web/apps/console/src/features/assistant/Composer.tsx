@@ -2,8 +2,9 @@ import { AppstoreAddOutlined, ArrowUpOutlined, InfoCircleOutlined, PaperClipOutl
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   type AppItemV2,
-  ASSISTANT_UPLOAD_MAX_BYTES,
+  ATTACHMENT_PREPARE_MAX_BYTES,
   addAttachment,
+  attachmentNeedsChunked,
   attachmentsForSend,
   CHAT_REFS_MAX,
   type ChatRef,
@@ -12,12 +13,14 @@ import {
   composerAttachmentsReducer,
   getAssistantStatus,
   isImageFile,
+  localUploadResumeStore,
   MESSAGE_ATTACHMENTS_MAX,
   prepareUpload,
   refTrigger,
+  textAfterSend,
   thumbnailDataUrl,
   UploadPrepareError,
-  uploadAssistantFile,
+  uploadComposerAttachment,
   withRef,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
@@ -93,7 +96,7 @@ function AppPicker({ apps, onPick }: { apps: readonly AppItemV2[]; onPick: (app:
       ) : (
         <div
           role="listbox"
-          style={{ display: 'flex', flexDirection: 'column', gap: 1, maxHeight: 280, overflowY: 'auto' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1], maxHeight: 280, overflowY: 'auto' }}
         >
           {list.map((a) => (
             <button
@@ -246,7 +249,8 @@ export function Composer({
       return
     }
     const files = attachmentsForSend(attachments)
-    const ok = await onSend(text, {
+    const sent = text
+    const ok = await onSend(sent, {
       pastedFrom,
       context,
       contextLabel,
@@ -254,7 +258,7 @@ export function Composer({
       ...(files.length > 0 ? { attachments: files } : {}),
     })
     if (ok) {
-      setText('')
+      setText((cur) => textAfterSend(cur, sent))
       setPastedFrom(undefined)
       setRefs([])
       setTrig(undefined)
@@ -265,7 +269,8 @@ export function Composer({
   const uploadOne = async (raw: File) => {
     let file: File
     try {
-      const out = await prepareUpload(raw, { maxBytes: ASSISTANT_UPLOAD_MAX_BYTES })
+      // 不再按 2 MB 拦截：大文件分片上传，单文件上限由服务端 agent.workspace.upload_max 校验（ADR-481）
+      const out = await prepareUpload(raw, { maxBytes: ATTACHMENT_PREPARE_MAX_BYTES })
       file = out.file
       if (out.compressed) void message.info(t('assistantAttachments.compressed', { name: raw.name }))
     } catch (e) {
@@ -277,11 +282,14 @@ export function Composer({
       return
     }
     const image = isImageFile(file.name, file.type)
-    let b64: string
-    try {
-      b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
-    } catch {
-      return
+    // 小文件读出 base64（一次性上传与缩略图）；大文件不整读进内存
+    let b64: string | undefined
+    if (!attachmentNeedsChunked(file.size)) {
+      try {
+        b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
+      } catch {
+        return
+      }
     }
     attachmentSeq += 1
     const item = {
@@ -290,7 +298,7 @@ export function Composer({
       size: file.size,
       kind: image ? ('image' as const) : ('file' as const),
       status: 'uploading' as const,
-      previewUrl: thumbnailDataUrl(file.name, file.type, b64),
+      previewUrl: b64 === undefined ? undefined : thumbnailDataUrl(file.name, file.type, b64),
     }
     const added = addAttachment(attRef.current, item)
     if (added.full) {
@@ -301,7 +309,11 @@ export function Composer({
     dispatchAtt({ type: 'add', item })
     onEdit()
     try {
-      const out = await uploadAssistantFile(client, { name: file.name, contentBase64: b64 }, idem())
+      const out = await uploadComposerAttachment(client, file, {
+        ...idem(),
+        contentBase64: b64,
+        resume: localUploadResumeStore(),
+      })
       dispatchAtt({ type: 'uploaded', id: item.id, path: out.path, name: out.path.split('/').pop() || file.name })
       void qc.invalidateQueries({ queryKey: FILES_KEY })
     } catch (e) {

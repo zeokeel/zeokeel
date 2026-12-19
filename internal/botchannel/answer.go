@@ -201,12 +201,7 @@ func (k *onceSink) finish(ctx context.Context, r imbot.Replier, publicURL string
 		text = joinAnswer(k.final, formatCitations(k.cites, publicURL))
 	}
 	k.mu.Unlock()
-	for _, part := range SplitText(text, r.MaxBytes()) {
-		if err := r.Send(ctx, part); err != nil {
-			return err
-		}
-	}
-	return nil
+	return sendParts(ctx, r, text)
 }
 
 func joinAnswer(answer, refs string) string {
@@ -255,7 +250,7 @@ func formatCitations(cites []Citation, publicURL string) string {
 	return strings.Join(lines, "\n")
 }
 
-// streamSink 用于原生流式的渠道（企业微信）：开流先显示"正在查找资料…"，按间隔刷新全量内容；
+// streamSink 用于支持流式的渠道（企业微信原生流式、飞书流式卡片、钉钉 AI 卡片）：开流先显示"正在查找资料…"，按间隔刷新全量内容；
 // 当前流超过上限时结束它并开新流续写（ADR-400）。Delta / Done 由问答服务同步调用。
 type streamSink struct {
 	ctx      context.Context
@@ -333,11 +328,17 @@ func (k *streamSink) abort(ctx context.Context) {
 	}
 }
 
-func (k *streamSink) finish(ctx context.Context, _ imbot.Replier, publicURL string) error {
+func (k *streamSink) finish(ctx context.Context, r imbot.Replier, publicURL string) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.cur == nil {
-		return k.err
+		// 开流失败（飞书没开通卡片权限、钉钉模板不存在等）：降级为一次性消息（ADR-477）。
+		k.o.Logger.Info("机器人渠道流式回复不可用，改为一次性回复", "err", k.err)
+		text := failText
+		if k.done {
+			text = joinAnswer(k.final, formatCitations(k.cites, publicURL))
+		}
+		return sendParts(ctx, r, text)
 	}
 	switch {
 	case !k.done && strings.TrimSpace(k.tail) == "" && !k.frozen:
@@ -354,10 +355,32 @@ func (k *streamSink) finish(ctx context.Context, _ imbot.Replier, publicURL stri
 		k.tail = joinAnswer(k.tail, formatCitations(k.cites, publicURL))
 	}
 	if err := k.rollover(ctx); err != nil {
-		return err
+		return k.fallback(ctx, r, err)
 	}
 	if strings.TrimSpace(k.tail) == "" {
 		k.tail = failText
 	}
-	return k.cur.Finish(ctx, k.tail)
+	if err := k.cur.Finish(ctx, k.tail); err != nil {
+		return k.fallback(ctx, r, err)
+	}
+	return nil
+}
+
+// fallback 在结束流失败时把还没定格的内容另发为一次性消息（调用方持有锁；ADR-477）。
+func (k *streamSink) fallback(ctx context.Context, r imbot.Replier, cause error) error {
+	k.o.Logger.Warn("机器人渠道结束流式回复失败，改为一次性消息", "err", cause)
+	if err := sendParts(ctx, r, k.tail); err != nil {
+		return fmt.Errorf("结束流式回复失败（%v），改发一次性消息也失败: %w", cause, err)
+	}
+	return nil
+}
+
+// sendParts 按渠道上限分条发出一段文字。
+func sendParts(ctx context.Context, r imbot.Replier, text string) error {
+	for _, part := range SplitText(text, r.MaxBytes()) {
+		if err := r.Send(ctx, part); err != nil {
+			return err
+		}
+	}
+	return nil
 }

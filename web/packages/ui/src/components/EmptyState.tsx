@@ -12,6 +12,7 @@ import { useTranslation } from '@zeokeel/i18n'
 import { Button } from 'antd'
 import type { ReactNode } from 'react'
 import { cssVar, px, tokens } from '../theme/index.ts'
+import { CopyButton } from './CopyButton.tsx'
 import { Illustration, type IllustrationName } from './illustrations.tsx'
 
 export interface EmptyStateProps {
@@ -197,6 +198,44 @@ export function errorText(t: TFunc, e: unknown): string {
 }
 
 /**
+ * 平台缺陷的说明：统一文案 + "复制编号"（便于报告给管理员按编号查日志，ADR-467）；
+ * 有应用加载原因（能力不存在时 details.appLoadError）时放在折叠的 "技术详情" 里，默认收起。
+ */
+function DefectDescription({ t, traceRef, cause }: { t: TFunc; traceRef?: string; cause?: string }) {
+  return (
+    <>
+      <span data-zk="error-defect">{defectText(t, traceRef)}</span>
+      {traceRef && (
+        <CopyButton
+          variant="text"
+          text={traceRef}
+          label={t('error.copyRef')}
+          copiedLabel={t('error.copiedRef')}
+          failedLabel={t('error.copyRefFailed')}
+          action="copy-error-ref"
+          style={{ marginInlineStart: tokens.space[1], minHeight: 0, fontSize: 'inherit' }}
+        />
+      )}
+      {cause && (
+        <details data-zk="error-cause" style={{ marginTop: tokens.space[2], textAlign: 'start' }}>
+          <summary style={{ cursor: 'pointer' }}>{t('error.technicalDetails')}</summary>
+          <pre
+            style={{
+              margin: `${px(tokens.space[1])} 0 0`,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              font: 'inherit',
+            }}
+          >
+            {cause}
+          </pre>
+        </details>
+      )}
+    </>
+  )
+}
+
+/**
  * EmptyState 的错误变体（第 12.10.6 节、ADR-041）：说明 "发生了什么"；错误可重试时才提供 "重试"。
  * 平台缺陷（internal、能力不存在等）统一显示 "平台内部错误，已记录，编号 …"，不显示原始消息。
  * 加载失败若是瞬时故障（网络、5xx，ADR-130）同样提供 "重试"：重新读取没有副作用。
@@ -205,7 +244,7 @@ export function ErrorState({ error, title, onRetry, action, size }: ErrorStatePr
   const { t } = useTranslation()
   const v = describeError(error)
   const description = v.defect ? (
-    <span data-zk="error-defect">{defectText(t, v.ref)}</span>
+    <DefectDescription t={t} traceRef={v.ref} cause={v.cause} />
   ) : v.hint ? (
     <>
       {v.message}

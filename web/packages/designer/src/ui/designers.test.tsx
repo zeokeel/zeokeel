@@ -196,6 +196,19 @@ describe('设计器渲染（SSR）', () => {
     expect(html).toContain('商机')
   })
 
+  it('RelationGraphView：只读（没有 onAddRef，向导预览）时不提示拖线新建、节点不可连线（走查）', async () => {
+    const ro = await render(<RelationGraphView resources={resources} onOpen={() => {}} />)
+    expect(ro).not.toContain('拖线')
+    expect(ro).toContain('双击对象查看字段')
+    expect(ro).not.toMatch(/react-flow__handle[^"]* connectable[ "]/)
+    // 只读画布不显示连接点圆点（连线位置仍由连接点决定，只是透明）
+    expect(ro).toContain('--xy-handle-background-color:transparent')
+    const rw = await render(<RelationGraphView resources={resources} onAddRef={() => {}} onOpen={() => {}} />)
+    expect(rw).toContain('拖线')
+    expect(rw).toMatch(/react-flow__handle[^"]* connectable[ "]/)
+    expect(rw).not.toContain('--xy-handle-background-color:transparent')
+  })
+
   it('WorkflowDesigner：触发方式与任务节点', async () => {
     const html = await render(<WorkflowDesigner {...props('Workflow', 'on_won')} />)
     expect(html).toContain('0 9 * * *')
@@ -531,6 +544,14 @@ describe('构建工作室的聚焦入口（第 12.2 节）', () => {
     expect(n?.targetPosition).toBe('right')
     const [d] = flowNodes([{ id: 'a', label: '甲', position: { x: 0, y: 0 } }], {}, undefined, false)
     expect(d?.sourcePosition).toBeUndefined()
+  })
+
+  it('FlowCanvas：节点带上已测得的尺寸（走查：点选节点后节点数组重建、尺寸丢失，节点暂时隐藏，双击落到画布上）', () => {
+    const sizes = { a: { width: 200, height: 77 } }
+    const [n] = flowNodes([{ id: 'a', label: '甲', position: { x: 0, y: 0 } }], {}, undefined, false, undefined, sizes)
+    expect(n?.measured).toEqual({ width: 200, height: 77 })
+    const [m] = flowNodes([{ id: 'b', label: '乙', position: { x: 0, y: 0 } }], {}, undefined, false, undefined, sizes)
+    expect(m?.measured).toBeUndefined()
   })
 
   it('FlowCanvas：不显示 React Flow 水印', async () => {

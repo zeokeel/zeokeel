@@ -225,21 +225,24 @@ func botChannelKinds() []botChannelKind {
 				"把机器人的 BotID 和 Secret 填到本渠道的「应用凭据」里（只需填一次，所有机器人共用）。",
 				"回到这里启用；把机器人添加到需要的群，或告诉同事可以单聊它。",
 			}},
-		{Kind: "feishu", Title: "飞书", Summary: "飞书机器人，单聊直接问，群里 @ 它提问。", AppKind: "feishu",
+		{Kind: "feishu", Title: "飞书", Summary: "飞书机器人，单聊直接问，群里 @ 它提问；回答以卡片逐字显示。", Streaming: true, AppKind: "feishu",
 			Steps: []string{
 				"在飞书开放平台打开公司的企业自建应用（与登录共用的那个即可），在「添加应用能力」里开启机器人。",
 				"「事件与回调」选择「使用长连接接收事件」，订阅「接收消息」事件，不需要公网地址。",
-				"在「权限管理」开通：读取用户发给机器人的单聊消息、获取群组中 @ 机器人的消息、以应用的身份发消息。",
+				"在「权限管理」开通：读取用户发给机器人的单聊消息、获取群组中 @ 机器人的消息、以应用的身份发消息；" +
+					"需要逐字显示时再开通「创建与更新卡片」（cardkit:card:write），没开通时一次性回复。",
 				"发布新版本，然后在下面选择这个企业应用。",
 			}},
 		{Kind: "dingtalk", Title: "钉钉", Summary: "钉钉机器人，单聊直接问，群里 @ 它提问。", AppKind: "dingtalk",
 			Fields: []botChannelField{
 				{Key: "robotCode", Label: "机器人编码（RobotCode）", Placeholder: "一般与应用的 Client ID 相同，可不填"},
+				{Key: "aiCardTemplateId", Label: "AI 卡片模板 ID（可选）", Placeholder: "在钉钉卡片平台创建 AI 卡片模板后填写；不填时一次性回复"},
 			},
 			Steps: []string{
 				"在钉钉开发者后台打开公司的企业内部应用，在「应用能力」里添加机器人。",
 				"消息接收模式选择「Stream 模式」，不需要公网地址。",
 				"发布机器人，然后在下面选择这个企业应用。",
+				"需要逐字显示时，在钉钉卡片平台新建 AI 卡片模板（变量 content），把模板 ID 填到上面，并给应用开通卡片相关权限。",
 			}},
 		{Kind: "web", Title: "网页嵌入", Summary: "放在公司官网或内部系统里的对话窗口，可以用链接打开，也可以用 iframe 嵌入。", Streaming: true,
 			Steps: []string{

@@ -22,6 +22,7 @@ const (
 )
 
 // readOnlySettings 是初始化后禁止修改的设置（第 5.2.4 节、第 15.1.2 节）。
+// bounded: 只读常量表，初始化后不再写入。
 var readOnlySettings = map[string]bool{SettingDeploymentID: true, SettingAPIGroup: true}
 
 // PlatformRoleAdmin 是平台业务角色 platform_admin（不是 PG 角色，第 8.3 节）。
@@ -331,6 +332,16 @@ func EnsurePlatformPartitions(ctx context.Context, q DBTX, now time.Time) error 
 	}
 	if hasEgress {
 		if err := EnsureMonthlyPartitions(ctx, q, PlatformSchema, "sandbox_egress", now, 3); err != nil {
+			return err
+		}
+	}
+	// platform.agent_activity（0067，ADR-476）：按月分区，同样当月与未来 3 个月
+	var hasActivity bool
+	if err := q.QueryRow(ctx, `SELECT to_regclass('platform.agent_activity') IS NOT NULL`).Scan(&hasActivity); err != nil {
+		return fmt.Errorf("检查 platform.agent_activity: %w", err)
+	}
+	if hasActivity {
+		if err := EnsureMonthlyPartitions(ctx, q, PlatformSchema, "agent_activity", now, 3); err != nil {
 			return err
 		}
 	}

@@ -147,6 +147,16 @@ func stageWorkspaceUpload(ctx context.Context, dir, subdir, name string, data []
 			return fail(fmt.Errorf("设置工作区文件属主: %w", err))
 		}
 	}
+	rel, err := pickUploadRel(root, subdir, name)
+	if err != nil {
+		return fail(err)
+	}
+	st.Rel = rel
+	return st, nil
+}
+
+// pickUploadRel 预选一个当前未被占用的目标名（同名时 "名称 (n).扩展名"，不覆盖）。
+func pickUploadRel(root *os.Root, subdir, name string) (string, error) {
 	for i := 0; i < 1000; i++ {
 		cand := name
 		if i > 0 {
@@ -154,11 +164,10 @@ func stageWorkspaceUpload(ctx context.Context, dir, subdir, name string, data []
 		}
 		rel := subdir + "/" + cand
 		if _, err := root.Lstat(rel); errors.Is(err, fs.ErrNotExist) {
-			st.Rel = rel
-			return st, nil
+			return rel, nil
 		}
 	}
-	return fail(contract.Errorf(contract.CodeConflict, "同名文件过多，请更换文件名"))
+	return "", contract.Errorf(contract.CodeConflict, "同名文件过多，请更换文件名")
 }
 
 // commitWorkspaceUpload 把临时文件硬链接到目标名（被占用时改用下一个可用名，不覆盖），然后删除临时名。
@@ -246,8 +255,12 @@ func sweepWorkspaceTmp(ctx context.Context, dir string, now time.Time, maxAge ti
 		if err := ctx.Err(); err != nil {
 			return n, err
 		}
+		age := maxAge
+		if strings.HasPrefix(e.Name(), workspaceChunkTmpPrefix) {
+			age = max(maxAge, workspaceChunkTTL) // 分片上传的临时文件保留到令牌过期（断点续传，ADR-477）
+		}
 		info, err := e.Info()
-		if err != nil || info.IsDir() || now.Sub(info.ModTime()) < maxAge {
+		if err != nil || info.IsDir() || now.Sub(info.ModTime()) < age {
 			continue
 		}
 		if err := root.Remove(workspaceTmpDir + "/" + e.Name()); err == nil {

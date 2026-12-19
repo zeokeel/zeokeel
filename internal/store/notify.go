@@ -39,6 +39,7 @@ const (
 	EventAgentTaskEvent EventType = "agent_task_event"
 )
 
+// bounded: 只读常量表，初始化后不再写入。
 var knownEvents = map[EventType]bool{
 	EventDSLPublished: true, EventSnapshotChanged: true, EventAppStatus: true, EventRolesChanged: true,
 	EventSettingsChanged: true, EventAuthRevoked: true, EventCacheInvalidate: true, EventAgentTaskEvent: true,

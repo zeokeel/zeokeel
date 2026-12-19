@@ -95,10 +95,13 @@ describe('移动端玻璃', () => {
     expect(css).toContain('--zk-glass-menu:')
     expect(css).toContain('html[data-zk-glass="off"]')
   })
-  it('样式表：顶栏、标签栏、弹层只在开启玻璃时半透明，模糊半径小于桌面', () => {
+  it('样式表：顶栏、标签栏、弹层只在开启玻璃时半透明；模糊用全站玻璃的轻模糊变量（ADR-478），标签栏带顶部细高光', () => {
     const css = read('./styles.css')
     expect(css).toMatch(/html\[data-zk-glass="on"\] \.m-navbar/)
-    expect(css).toMatch(/blur\(12px\)/)
+    expect(css).toMatch(/backdrop-filter: blur\(var\(--zk-glass-blur-nav\)\)/)
+    expect(css).toMatch(/backdrop-filter: blur\(var\(--zk-glass-blur-overlay\)\)/)
+    expect(css).not.toMatch(/blur\(12px\)/)
+    expect(css).toMatch(/\.m-tabbar \{[^}]*inset 0 1px 0 var\(--zk-glass-rim-hi\)/)
     expect(css).toMatch(/html\[data-zk-bg="image"\] body/)
   })
 })

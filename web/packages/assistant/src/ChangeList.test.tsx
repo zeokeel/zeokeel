@@ -29,6 +29,19 @@ describe('ChangeList', () => {
     expect(s).toContain('新增')
     expect(s).toContain('修改')
   })
+  it('窄列（草稿变更 ~340px）：资源标识单独一行并省略，不挤掉标题、不压在标签上（走查）', async () => {
+    const s = await renderHtml(<ChangeList items={ITEMS} renderStatus={() => <span>已接受</span>} />)
+    const ref = s.match(/<div[^>]*data-zk="change-ref"[^>]*>/)?.[0] ?? ''
+    expect(ref).toContain('overflow:hidden')
+    expect(ref).toContain('text-overflow:ellipsis')
+    expect(ref).toContain('white-space:nowrap')
+    const title = s.match(/<div[^>]*class="zk-change-title"[^>]*>/)?.[0] ?? ''
+    expect(title).toContain('text-overflow:ellipsis')
+    // 标识在标题行之外（标题独占一行）
+    expect(s).toMatch(
+      /class="zk-change-title"[^>]*>客户<\/div><div[^>]*data-zk="change-ref"[^>]*>Object(<!-- -->)?\/(<!-- -->)?customer/,
+    )
+  })
   it('只读清单（无 selected）没有复选框', async () => {
     expect(await renderHtml(<ChangeList items={ITEMS} />)).not.toContain('ant-checkbox')
   })

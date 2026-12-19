@@ -24,7 +24,8 @@ import (
 // 在途执行取消表：stop/reset/expire 时取消对应运行时的在途 Exec（sandbox 侧 ctx 取消会杀整个进程组，20.3.12）。
 // 仅进程内有效（单实例归属由 owner_instance 标识；多实例下跨实例 stop 依赖 TTL/GC，见报告）。
 var (
-	runtimeExecMu      sync.Mutex
+	runtimeExecMu sync.Mutex
+	// bounded: 按进行中的沙箱命令一项，命令结束时删除。
 	runtimeExecCancels = map[uuid.UUID]map[uint64]context.CancelFunc{}
 	runtimeExecSeq     uint64
 )
@@ -56,6 +57,7 @@ func untrackRuntimeExec(runtimeID uuid.UUID, token uint64) {
 
 // runtimeProcCancels 是长驻进程（命令型连接，ADR-414）的取消表：与 runtimeExecCancels 一同在 stop/reset/expire 时取消，
 // 但不计入在途命令。
+// bounded: 按进行中的长驻进程一项，进程结束时删除。
 var runtimeProcCancels = map[uuid.UUID]map[uint64]context.CancelFunc{}
 
 func trackRuntimeProc(runtimeID uuid.UUID, cancel context.CancelFunc) uint64 {

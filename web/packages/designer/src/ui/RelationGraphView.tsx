@@ -57,7 +57,8 @@ export function RelationGraphView({ resources, onOpen, onAddRef, onMoved }: Rela
           ),
           position: pos[n.id] ?? { x: 0, y: 0 },
           style: n.missing ? { borderStyle: 'dashed', color: 'var(--zk-color-text-tertiary, #8c8c8c)' } : undefined,
-          connectable: !n.missing,
+          // 只读（没有 onAddRef，例如向导预览）时不显示可拖线的连接点
+          connectable: !!onAddRef && !n.missing,
         }))}
         edges={g.edges.map((e) => ({
           id: e.id,
@@ -85,7 +86,7 @@ export function RelationGraphView({ resources, onOpen, onAddRef, onMoved }: Rela
               target: selEdge.target,
               inverse: selEdge.inverse ?? '-',
             })
-          : t('designer.relations.hint')}
+          : t(onAddRef ? 'designer.relations.hint' : 'designer.relations.hintReadOnly')}
       </Typography.Paragraph>
     </div>
   )

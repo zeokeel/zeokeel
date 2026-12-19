@@ -231,7 +231,7 @@ func (p *Pools) connectLock(ctx context.Context, slots lockSlots) (*pgx.Conn, er
 		<-done
 		release()
 		return nil
-	}, nil)
+	}, run.LogError)
 	return c, nil
 }
 

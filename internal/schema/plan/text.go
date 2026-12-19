@@ -7,6 +7,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/schema/diff"
 )
 
+// bounded: 只读常量表，初始化后不再写入。
 var phaseLabel = map[Phase]string{
 	PhasePreflight: "预检（只读）",
 	PhaseExpand:    "expand（与旧运行时兼容的扩展）",

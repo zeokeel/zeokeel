@@ -3,8 +3,8 @@ import type { DslSchemaOutput } from '@zeokeel/api-client'
 import { type LocalDiagnostic, listResources, localizeDiagnostics, ModelingWorkbench } from '@zeokeel/designer'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText, StatusTag } from '@zeokeel/ui'
-import { Alert, Button, Skeleton, Space, Typography } from 'antd'
+import { errorText, SectionTitle, StatusTag, tokens } from '@zeokeel/ui'
+import { Alert, Button, Skeleton, Space } from 'antd'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useAction } from '../../shared/useAction.ts'
@@ -88,9 +88,7 @@ export function ModelingPage({ focus = 'model', extra }: { focus?: StudioFocus; 
   const errors = diagnostics.filter((d) => d.severity === 'error').length
   const toolbar = (
     <Space wrap>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        {t(`modeling.focus.${focus}`)}
-      </Typography.Title>
+      <SectionTitle inline>{t(`modeling.focus.${focus}`)}</SectionTitle>
       {dirty && <StatusTag tone="warning">{t('modeling.unsaved')}</StatusTag>}
       {errors > 0 && <StatusTag tone="error">{t('modeling.invalid', { count: errors })}</StatusTag>}
       <Button type="primary" data-action="save" onClick={() => void save()} loading={busy} disabled={!dirty}>
@@ -106,7 +104,7 @@ export function ModelingPage({ focus = 'model', extra }: { focus?: StudioFocus; 
   return (
     <div data-page={`studio-${focus}`}>
       {!loaded.data?.fromDraft && !dirty && (
-        <Alert type="info" showIcon title={t('modeling.fromPublished')} style={{ marginBottom: 12 }} />
+        <Alert type="info" showIcon title={t('modeling.fromPublished')} style={{ marginBottom: tokens.space[3] }} />
       )}
       <ModelingWorkbench
         app={app}

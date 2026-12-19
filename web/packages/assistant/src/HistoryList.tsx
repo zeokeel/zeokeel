@@ -1,7 +1,7 @@
 import { DeleteOutlined } from '@ant-design/icons'
 import type { AssistantConversationSummary } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { EmptyState, useDateTimeFormat } from '@zeokeel/ui'
+import { cssVar, EmptyState, useDateTimeFormat } from '@zeokeel/ui'
 import { Button, List, Popconfirm, Typography } from 'antd'
 
 export interface HistoryListProps {
@@ -25,8 +25,17 @@ export function HistoryList({ items, current, onOpen, onDelete }: HistoryListPro
       renderItem={(c) => (
         <List.Item
           data-current={c.id === current ? 'true' : 'false'}
-          style={{ cursor: 'pointer', background: c.id === current ? 'rgba(22, 119, 255, 0.08)' : undefined }}
+          role="button"
+          tabIndex={0}
+          aria-current={c.id === current ? 'true' : undefined}
+          style={{ cursor: 'pointer', background: c.id === current ? cssVar('color.primaryBgSubtle') : undefined }}
           onClick={() => onOpen(c.id)}
+          onKeyDown={(e) => {
+            // 只响应列表项本身（删除按钮的回车由按钮处理）
+            if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+            e.preventDefault()
+            onOpen(c.id)
+          }}
           actions={[
             <Popconfirm
               key="delete"

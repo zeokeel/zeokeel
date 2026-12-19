@@ -12,6 +12,7 @@ import (
 // 历史上 platform 与 federation 各自维护一份清单，且互有缺项（platform 缺 access_token /
 // refresh_token / code / authorization / clientsecret，federation 缺 new_password / newpassword /
 // totp_secret），同一份参数在两个模块的审计记录里可能一处脱敏、一处明文。现统一取两处并集维护于此。
+// bounded: 只读常量表，初始化后不再写入。
 var sensitiveKeys = map[string]struct{}{
 	"password":      {},
 	"new_password":  {},

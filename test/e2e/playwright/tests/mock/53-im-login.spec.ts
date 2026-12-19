@@ -95,7 +95,7 @@ test('平台管理：登录方式页展开企业微信，"更多设置" 打开�
   await expect(dialog.locator('textarea')).toBeHidden()
   await dialog.getByLabel('同步部门与人员').click()
   await dialog.getByText('自动把他的内容交接给直属上级').click()
-  await dialog.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dialog.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('platform.idp.update').length).toBe(1)
   const args = backend.callsOf('platform.idp.update')[0]?.args ?? {}
   expect(args).toMatchObject({ id: 'idp-wecom' })
@@ -123,7 +123,7 @@ test('平台管理：编辑已有企业微信身份源时显示回调地址 @moc
   await page.getByRole('row').filter({ hasText: '企业微信' }).getByRole('button', { name: '编辑' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.locator('[data-zk="im-callback"]')).toContainText('/auth/im/w1/callback')
-  await dialog.getByRole('button', { name: /确\s*定|OK/ }).click()
+  await dialog.getByRole('button', { name: /^(确\s*定|保\s*存|创\s*建|完\s*成|OK)$/ }).click()
   await expect.poll(() => backend.callsOf('platform.idp.update').length).toBe(1)
   // 密钥留空表示不修改
   expect(backend.callsOf('platform.idp.update')[0]?.args).not.toHaveProperty('secret')

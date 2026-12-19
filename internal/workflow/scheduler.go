@@ -130,7 +130,8 @@ type scheduleItem struct {
 }
 
 // ScheduleOnce 执行一次调度（第 11.6 节）：一个平台事务中取 advisory lock（取不到返回 0），
-// 对每个定时流程与内置任务计算到期的最近一次触发并入队，更新 schedule_state。返回入队数。
+// 对每个定时流程与内置任务计算到期的最近一次触发并入队，更新 schedule_state。每项在各自的保存点中执行，
+// 单项失败只跳过该项并记日志（带调度键），不影响其他项。返回入队数。
 func (e *Engine) ScheduleOnce(ctx context.Context, now time.Time) (int, error) {
 	items, keep, ok := e.scheduleItems(ctx)
 	fired := 0
@@ -144,35 +145,16 @@ func (e *Engine) ScheduleOnce(ctx context.Context, now time.Time) (int, error) {
 			return nil
 		}
 		for _, it := range items {
-			var last time.Time
-			err := tx.QueryRow(ctx, pq("schedule_get"), it.key).Scan(&last)
-			if errors.Is(err, pgx.ErrNoRows) {
-				// 新建的定时从当前时间开始计算
-				if _, err := tx.Exec(ctx, pq("schedule_insert"), it.key, now); err != nil {
-					return err
+			// 每项一个保存点：单项失败（数据库报错、入队失败）只回滚并跳过该项，记日志后继续调度其他项。
+			n, err := e.scheduleItemTx(ctx, tx, it, now)
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
 				}
+				e.d.Logger.Error("调度：单项失败，已跳过", "key", it.key, "err", err)
 				continue
 			}
-			if err != nil {
-				return err
-			}
-			slot, ok, err := latestSlot(it.cron, last, now, it.loc)
-			if err != nil {
-				e.d.Logger.Error("cron 无效，跳过", "key", it.key, "cron", it.cron, "err", err)
-				continue
-			}
-			if !ok {
-				continue
-			}
-			j := it.job(slot)
-			j.UniqueKey = it.key + ":" + slot.Format(time.RFC3339)
-			if _, _, err := queue.Enqueue(ctx, tx, j); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, pq("schedule_set"), it.key, slot); err != nil {
-				return err
-			}
-			fired++
+			fired += n
 		}
 		if !ok {
 			return nil // 应用列表读取失败：不清理
@@ -187,6 +169,56 @@ func (e *Engine) ScheduleOnce(ctx context.Context, now time.Time) (int, error) {
 		return err
 	})
 	return fired, err
+}
+
+// scheduleItemTx 在保存点中调度一项：返回入队数（0 或 1）；出错时回滚到保存点，外层事务仍可继续使用。
+func (e *Engine) scheduleItemTx(ctx context.Context, tx pgx.Tx, it scheduleItem, now time.Time) (int, error) {
+	sp, err := tx.Begin(ctx) // 嵌套事务即 SAVEPOINT
+	if err != nil {
+		return 0, fmt.Errorf("创建保存点: %w", err)
+	}
+	defer func() { _ = sp.Rollback(ctx) }() // 已提交时为空操作
+	n, err := e.scheduleItem(ctx, sp, it, now)
+	if err != nil {
+		return 0, err
+	}
+	if err := sp.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("释放保存点: %w", err)
+	}
+	return n, nil
+}
+
+// scheduleItem 计算一项到期的最近一次触发并入队，更新 schedule_state。
+func (e *Engine) scheduleItem(ctx context.Context, tx pgx.Tx, it scheduleItem, now time.Time) (int, error) {
+	var last time.Time
+	err := tx.QueryRow(ctx, pq("schedule_get"), it.key).Scan(&last)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// 新建的定时从当前时间开始计算
+		if _, err := tx.Exec(ctx, pq("schedule_insert"), it.key, now); err != nil {
+			return 0, fmt.Errorf("写入调度状态: %w", err)
+		}
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("读取调度状态: %w", err)
+	}
+	slot, ok, err := latestSlot(it.cron, last, now, it.loc)
+	if err != nil {
+		e.d.Logger.Error("cron 无效，跳过", "key", it.key, "cron", it.cron, "err", err)
+		return 0, nil
+	}
+	if !ok {
+		return 0, nil
+	}
+	j := it.job(slot)
+	j.UniqueKey = it.key + ":" + slot.Format(time.RFC3339)
+	if _, _, err := queue.Enqueue(ctx, tx, j); err != nil {
+		return 0, fmt.Errorf("入队: %w", err)
+	}
+	if _, err := tx.Exec(ctx, pq("schedule_set"), it.key, slot); err != nil {
+		return 0, fmt.Errorf("更新调度状态: %w", err)
+	}
+	return 1, nil
 }
 
 // WorkflowScheduleKey 是定时流程的调度键 wf:<应用 key>:<流程稳定 ID>:<hex(sha256(<cron> " " <时区>)) 前 8 位>（第 11.6 节）：

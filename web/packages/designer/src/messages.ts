@@ -215,6 +215,7 @@ const zhCN = {
       fields: '{{count}} 个字段',
       missing: '不在本应用中',
       hint: '箭头从引用方指向被引用对象；从一个对象拖线到另一个对象即在前者中新建关联字段；双击对象打开',
+      hintReadOnly: '箭头从引用方指向被引用对象；双击对象查看字段',
       edgeInfo: '{{source}}.{{field}} → {{target}}（反向关系：{{inverse}}）',
       refAdded: '已新建关联字段 {{field}}',
       onDelete: { restrict: '删除时阻止', setNull: '删除时置空', cascade: '级联删除' },
@@ -684,6 +685,8 @@ const enUS: Widen<typeof zhCN> = {
       fields: '{{count}} fields',
       missing: 'Not in this application',
       hint: 'Arrows point from the referencing object to the referenced one; drag between objects to add a reference field; double-click to open',
+      hintReadOnly:
+        'Arrows point from the referencing object to the referenced one; double-click an object to see its fields',
       edgeInfo: '{{source}}.{{field}} → {{target}} (inverse: {{inverse}})',
       refAdded: 'Reference field {{field}} added',
       onDelete: { restrict: 'block delete', setNull: 'clear on delete', cascade: 'cascade delete' },

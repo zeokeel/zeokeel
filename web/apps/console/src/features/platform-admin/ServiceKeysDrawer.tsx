@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ApiToken, ApiTokenCreateOutput, ApiTokenListOutput, TokenLevel } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { ErrorState } from '@zeokeel/ui'
+import { ErrorState, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, Drawer, Form, Input, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { ApiTokenTable, type ScopeApp, TokenCreatedView, TokenScopeFields } from '../../shared/ApiTokenParts.tsx'
@@ -70,7 +70,7 @@ export function ServiceKeysDrawer({
         {created ? (
           <Card title={t('apiToken.createdTitle')}>
             <TokenCreatedView token={created.token} site={window.location.origin} scopes={created.scopes} />
-            <Button type="primary" style={{ marginTop: 12 }} onClick={() => setCreated(null)}>
+            <Button type="primary" style={{ marginTop: tokens.space[3] }} onClick={() => setCreated(null)}>
               {t('apiToken.done')}
             </Button>
           </Card>
@@ -102,7 +102,7 @@ export function ServiceKeysDrawer({
                 />
               </Form.Item>
               <TokenScopeFields apps={choices} />
-              <Alert type="info" showIcon title={t('serviceKey.note')} style={{ marginBottom: 16 }} />
+              <Alert type="info" showIcon title={t('serviceKey.note')} style={{ marginBottom: tokens.space[4] }} />
               <Button type="primary" loading={busy} onClick={() => void create()} data-action="service-key-create">
                 {t('serviceKey.createOk')}
               </Button>

@@ -19,7 +19,7 @@ import {
   taskLimitsFrom,
 } from './taskLimits.ts'
 
-const FIELDS: readonly TaskLimitField[] = ['maxCost', 'maxMinutes', 'loopRepeat', 'errorRepeat', 'contextWindow']
+const FIELDS: readonly TaskLimitField[] = ['maxCost', 'maxMinutes', 'loopRepeat', 'errorRepeat']
 
 export interface TaskLimitsViewProps {
   form: TaskLimitsForm
@@ -47,7 +47,7 @@ export function TaskLimitsView({ form, errors, dirty, busy, onChange, onSave }: 
             max={TASK_LIMIT_RANGES[f].max}
             precision={f === 'maxCost' ? 2 : 0}
             status={errors.includes(f) ? 'error' : undefined}
-            style={{ width: 240, maxWidth: '100%' }}
+            style={{ width: tokens.control.width.lg, maxWidth: '100%' }}
             value={form[f]}
             onChange={(n) => onChange(f, typeof n === 'number' ? n : Number.NaN)}
           />

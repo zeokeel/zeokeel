@@ -351,7 +351,7 @@ func (e *testEnv) seedAssistantFileExamples(t *testing.T) {
 		record: map[string]any{"id": "0193a5c0-0000-7000-8000-0000000c0001", "row_version": 7, "name": "华东精密采购合同"},
 	}, 0)
 	for rel, body := range map[string]string{assistantFileExampleGet: "# 示例报告\n", assistantFileExampleDelete: "待删除",
-		"reports/合同.pdf": "%PDF-1.7 示例"} {
+		"reports/合同.pdf": "%PDF-1.7 示例", assistantFileExampleRename: "# 周报\n", assistantFileExampleMove: "待整理"} {
 		p := filepath.Join(ws, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)

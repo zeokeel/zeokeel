@@ -26,6 +26,7 @@ import (
 var assets embed.FS
 
 // staticFiles 是可以下载的静态文件及其类型。
+// bounded: 只读常量表，初始化后不再写入。
 var staticFiles = map[string]string{
 	"embed.css":     "text/css; charset=utf-8",
 	"embed.js":      "text/javascript; charset=utf-8",
@@ -243,10 +244,17 @@ type sseWriter struct {
 	rc     *http.ResponseController
 	cancel context.CancelFunc
 	closed bool
+	// writeTimeout 是单次写出的写超时，默认 sseWriteTimeout（测试可改小）。
+	writeTimeout time.Duration
 }
 
+// sseWriteTimeout 是单次写出（事件或心跳）的写超时：访客不读数据时写出按时失败并关闭流，不会挂住回答（ADR-474）。
+const sseWriteTimeout = 30 * time.Second
+
+var errSSEClosed = errors.New("流式响应已结束")
+
 func newSSEWriter(w http.ResponseWriter) *sseWriter {
-	return &sseWriter{w: w, rc: http.NewResponseController(w)}
+	return &sseWriter{w: w, rc: http.NewResponseController(w), writeTimeout: sseWriteTimeout}
 }
 
 // sseHeartbeat 是保持连接的注释行间隔（防止代理在模型思考时断开）。
@@ -257,9 +265,13 @@ func (s *sseWriter) start(ctx context.Context) {
 	hd.Set("Content-Type", "text/event-stream; charset=utf-8")
 	hd.Set("Cache-Control", "no-store")
 	hd.Set("X-Accel-Buffering", "no")
-	_ = s.rc.SetWriteDeadline(time.Time{})
 	s.w.WriteHeader(http.StatusOK)
-	_ = s.rc.Flush()
+	s.mu.Lock()
+	s.extendDeadlineLocked()
+	if err := s.rc.Flush(); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		s.closed = true
+	}
+	s.mu.Unlock()
 	hb, cancel := context.WithCancel(ctx)
 	s.cancel = cancel
 	run.Go(hb, "botweb-sse-heartbeat", func(ctx context.Context) error {
@@ -272,13 +284,19 @@ func (s *sseWriter) start(ctx context.Context) {
 			case <-t.C:
 				s.mu.Lock()
 				if !s.closed {
-					_, _ = io.WriteString(s.w, ": ping\n\n")
-					_ = s.rc.Flush()
+					s.extendDeadlineLocked()
+					_, err := io.WriteString(s.w, ": ping\n\n")
+					if err == nil {
+						err = s.rc.Flush()
+					}
+					if err != nil {
+						s.closed = true // 访客已断开或写超时：之后不再写
+					}
 				}
 				s.mu.Unlock()
 			}
 		}
-	}, nil)
+	}, run.LogError)
 }
 
 func (s *sseWriter) stop() {
@@ -290,15 +308,32 @@ func (s *sseWriter) stop() {
 	s.mu.Unlock()
 }
 
-func (s *sseWriter) event(name string, v any) {
+func (s *sseWriter) event(name string, v any) error {
 	b, _ := json.Marshal(v)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return
+		return errSSEClosed
 	}
-	_, _ = fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, b)
-	_ = s.rc.Flush()
+	s.extendDeadlineLocked()
+	_, err := fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", name, b)
+	if err == nil {
+		if err = s.rc.Flush(); errors.Is(err, http.ErrNotSupported) {
+			err = nil
+		}
+	}
+	if err != nil {
+		s.closed = true // 访客已断开或写超时：关闭流，之后的写出立即返回
+		return fmt.Errorf("写出流式事件: %w", err)
+	}
+	return nil
+}
+
+// extendDeadlineLocked 在每次写出前把写截止时间设为 now + writeTimeout；请求结束后 net/http 会清除。调用方须持有 s.mu。
+func (s *sseWriter) extendDeadlineLocked() {
+	if s.writeTimeout > 0 {
+		_ = s.rc.SetWriteDeadline(time.Now().Add(s.writeTimeout))
+	}
 }
 
 // webSink 把回答写成 SSE：delta {text}，最后 done {messageId, text, citations}。

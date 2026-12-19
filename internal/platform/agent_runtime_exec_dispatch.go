@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -76,6 +77,18 @@ func (s *Service) dispatchAgentTools(ctx context.Context, task *Task, turn *Turn
 			return "查找可用操作"
 		case AgentToolDescribeCap:
 			return "查看操作参数"
+		case AgentToolSpawnTask:
+			return "派出后台任务"
+		case AgentToolTaskStatus:
+			return "查看任务进度"
+		case AgentToolWaitUntil:
+			return "定时等待"
+		case AgentToolShellExec:
+			return "后台执行命令"
+		case AgentToolShellOutput:
+			return "查看后台命令"
+		case AgentToolShellKill:
+			return "终止后台命令"
 		}
 		return name
 	}
@@ -109,6 +122,87 @@ callLoop:
 			recorded = append(recorded, rec)
 			resultBlocks = append(resultBlocks, rb)
 			emitToolResult(call, sideEffect, false, map[string]any{"skipped": true, "reason": stoppedReason})
+			if stop, err := persist(); err != nil {
+				return nil, err
+			} else if stop {
+				ended = true
+				break callLoop
+			}
+			continue
+		}
+
+		// ---- 子任务只读（ADR-469）：未下发的工具即使被调用也不执行 ----
+		if isAgentSubtask(curTask) && !agentSubtaskToolAllowed(call.Name, infoByName) {
+			rec, rb := agentMetaToolError(call, "子任务不能使用「"+call.Name+"」：子任务只做查询与阅读；需要执行命令、修改数据或询问员工的事，请写进结论交给主助理")
+			recorded = append(recorded, rec)
+			resultBlocks = append(resultBlocks, rb)
+			emitToolResult(call, false, false, map[string]any{"error": true})
+			if stop, err := persist(); err != nil {
+				return nil, err
+			} else if stop {
+				ended = true
+				break callLoop
+			}
+			continue
+		}
+		// ---- 派出子任务（ADR-469）：创建只读子任务，本任务转 waiting_external，全部结束后由子任务交回结论 ----
+		if call.Name == AgentToolSpawnSubtasks {
+			emitToolStarted(call, "派出子任务", false)
+			var raw []byte
+			isErr := false
+			specs, perr := agentParseSpawnSubtasks(call.Input)
+			if perr == nil && call.InputError != "" {
+				perr = errors.New(call.InputError)
+			}
+			if perr != nil {
+				raw, _ = json.Marshal(map[string]any{"error": map[string]any{"code": string(contract.CodeValidationFailed), "message": perr.Error()}})
+				isErr = true
+			} else if kids, serr := s.agentSpawnSubtasks(ctx, curTask, specs, infoByName); serr != nil {
+				raw, _ = json.Marshal(map[string]any{"error": map[string]any{"code": string(contract.AsError(serr).Code), "message": contract.AsError(serr).Message}})
+				isErr = true
+			} else {
+				list := make([]map[string]any, 0, len(kids))
+				for _, k := range kids {
+					list = append(list, map[string]any{"taskId": k.ID.String(), "title": agentSubtaskTitle(k.Goal)})
+				}
+				raw, _ = json.Marshal(map[string]any{"subtasks": list,
+					"message": fmt.Sprintf("已派出 %d 个子任务并行执行；全部结束后结论会以【子任务结果】交给你，在此之前不需要做别的。", len(kids))})
+				stopped, stoppedReason = "subtasks", "waiting_subtasks"
+			}
+			recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, Result: rawJSON(raw)})
+			resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(raw), isErr))
+			emitToolResult(call, false, !isErr, map[string]any{"subtasks": len(specs)})
+			if stop, err := persist(); err != nil {
+				return nil, err
+			} else if stop {
+				ended = true
+				break callLoop
+			}
+			continue
+		}
+		// ---- 任务工具（ADR-473）：spawn_task / task_status / wait_until；wait_until 使本回合结束后进入定时等待 ----
+		// ---- 后台命令查看 / 终止：shell_output / shell_kill（shell_exec 与 bash 同走命令门控，见下方元工具分支） ----
+		if isAgentTaskTool(call.Name) || call.Name == AgentToolShellOutput || call.Name == AgentToolShellKill {
+			emitToolStarted(call, metaTitle(call.Name), false)
+			var raw []byte
+			var isErr bool
+			var wait *WaitingFor
+			var terr error
+			if isAgentTaskTool(call.Name) {
+				raw, isErr, wait, terr = s.agentRunTaskTool(ctx, curTask, call, len(baseMessages))
+			} else {
+				raw, isErr, terr = s.agentRunShellReadTool(ctx, curTask, call)
+			}
+			if terr != nil {
+				return nil, terr
+			}
+			if wait != nil {
+				waiting = wait
+				stopped, stoppedReason = "wait", "waiting_timer"
+			}
+			recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, Result: rawJSON(raw)})
+			resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(raw), isErr))
+			emitToolResult(call, false, !isErr, map[string]any{"error": isErr})
 			if stop, err := persist(); err != nil {
 				return nil, err
 			} else if stop {
@@ -329,8 +423,8 @@ callLoop:
 		}
 
 		if isAgentBrowserTool(call.Name) {
-			emitToolStarted(call, agentBrowserToolTitle(call), call.Name == AgentToolBrowserOpen || call.Name == AgentToolBrowserRun)
-			br := s.runAgentBrowserTool(ctx, curTask, call)
+			emitToolStarted(call, agentBrowserToolTitle(call), agentBrowserToolSideEffect(call.Name))
+			br := s.runAgentBrowserToolImages(ctx, curTask, call, agentModelSupportsImages(ctx, opts.Model, curTask))
 			if br.Wait != nil { // 站点授权：先问员工（ADR-293），与命令审批相同的 waiting_user 流程
 				recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, Result: rawJSON(br.Raw)})
 				resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(br.Raw), false))
@@ -354,7 +448,9 @@ callLoop:
 				}
 			}
 			recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, SideEffect: br.SideEffect, Result: rawJSON(br.Raw)})
-			resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(br.Raw), br.IsError))
+			brb := agentToolResultBlock(call.ID, string(br.Raw), br.IsError)
+			brb.ImageRef = br.ImageRef // 截图：只存工作区路径，调用模型前按需加载（ADR-311、ADR-471）
+			resultBlocks = append(resultBlocks, brb)
 			emitToolResult(call, br.SideEffect, !br.IsError, br.Extra)
 			if stop, err := persist(); err != nil {
 				return nil, err
@@ -429,8 +525,8 @@ callLoop:
 		}
 
 		// ---- 元工具：load_skill / finish / ask_user ----
-		if call.Name == AgentToolLoadSkill || call.Name == AgentToolFinish || call.Name == AgentToolAskUser || call.Name == AgentToolBash {
-			sideEffect := call.Name == AgentToolBash
+		if call.Name == AgentToolLoadSkill || call.Name == AgentToolFinish || call.Name == AgentToolAskUser || call.Name == AgentToolBash || call.Name == AgentToolShellExec {
+			sideEffect := call.Name == AgentToolBash || call.Name == AgentToolShellExec
 			startTitle := metaTitle(call.Name)
 			if t, ok := s.toolSkillToolTitle(call); ok && call.Name == AgentToolLoadSkill {
 				startTitle = t // 随助理电脑提供的工具技能："使用技能：Word 文档"（ADR-459）
@@ -603,8 +699,13 @@ callLoop:
 				}
 				continue
 
-			case AgentToolBash:
+			case AgentToolBash, AgentToolShellExec:
+				// shell_exec（后台命令，ADR-473）与 bash 共用来源门控、命令审批与写前记录，只在执行处改为后台启动。
 				cmd, timeout, berr := agentParseBash(call, opts.BashTimeout)
+				shellWait := false
+				if call.Name == AgentToolShellExec {
+					cmd, timeout, shellWait, berr = agentParseShellExec(call)
+				}
 				if berr != nil {
 					rec, rb := agentMetaToolError(call, berr.Error())
 					recorded = append(recorded, rec)
@@ -679,6 +780,39 @@ callLoop:
 						break callLoop
 					}
 					return nil, fmt.Errorf("写前记录沙箱命令: %w", err)
+				}
+				if call.Name == AgentToolShellExec {
+					var desc struct {
+						Description string `json:"description"`
+					}
+					_ = json.Unmarshal(call.Input, &desc)
+					var raw []byte
+					isErr := false
+					jobID, jerr := s.agentStartShellJob(ctx, curTask, opts.Shell, cmd, desc.Description, timeout, shellWait)
+					switch {
+					case jerr != nil && !isContractErr(jerr):
+						return nil, jerr
+					case jerr != nil:
+						raw, isErr = agentTaskToolErr(jerr), true
+					case shellWait:
+						raw, _ = json.Marshal(map[string]any{"execId": jobID.String(), "status": "running", "wait": true,
+							"message": "命令已在后台运行；结束后结果会以【命令结束】交给你，在此之前不需要做别的。"})
+						waiting = &WaitingFor{Type: WaitingExternal, ID: agentShellWaitPrefix + jobID.String(), TTL: timeout + agentShellWaitGrace}
+						stopped, stoppedReason = "wait", "waiting_shell"
+					default:
+						raw, _ = json.Marshal(map[string]any{"execId": jobID.String(), "status": "running", "wait": false,
+							"message": "命令已在后台运行；用 shell_output 查看状态与输出，用 shell_kill 终止。"})
+					}
+					recorded = append(recorded, TurnToolCall{ID: call.ID, CapabilityID: call.Name, SideEffect: true, Result: rawJSON(raw)})
+					resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(raw), isErr))
+					emitToolResult(call, true, !isErr, map[string]any{"execId": jobID.String(), "background": true})
+					if stop, err := persist(); err != nil {
+						return nil, err
+					} else if stop {
+						ended = true
+						break callLoop
+					}
+					continue
 				}
 				execCtx, cancelExec := context.WithCancel(ctx)
 				registerAgentShellExec(taskID, cancelExec)
@@ -870,6 +1004,8 @@ callLoop:
 			principal := agentPrincipalOf(curTask)
 			if ruleHit = s.agentAutoRuleFor(ctx, curTask, info); ruleHit != nil {
 				principal.AgentOrigin = contract.AgentOriginUserDirective // "总是允许" 命中：走员工指令的免确认路径（ADR-264）
+			} else {
+				principal.AgentGrantExcluded = s.agentGrantExcluded(ctx, curTask, info) // GrantToken 不覆盖时改为确认（ADR-476）
 			}
 			res, callErr = opts.Invoker.Invoke(callCtx, principal, call.Name, call.Input)
 			cancel()
@@ -1035,7 +1171,7 @@ callLoop:
 		}
 		return &AgentAdvanceResult{Task: updated, Turn: turn, ToolCalls: recorded, Finished: true}, nil
 
-	case "finish", "ask_user", "budget", "":
+	case "finish", "ask_user", "budget", "subtasks", "wait", "":
 		nextMsgs := appendAgentNextMessages(baseMessages, blocks, resultBlocks)
 		completed, cerr := s.CompleteTurn(ctx, CompleteTurnInput{
 			TaskID: taskID, Seq: turn.Seq, Response: respRaw, ToolCalls: recorded,
@@ -1069,7 +1205,7 @@ callLoop:
 			if terr != nil {
 				return nil, terr
 			}
-			if updated != nil && updated.State == TaskDone {
+			if updated != nil && updated.State == TaskDone && !isAgentSubtask(updated) {
 				s.appendAgentAssistantMessage(context.WithoutCancel(ctx), taskID, summary)
 				s.registerAgentArtifacts(ctx, taskID)
 				s.recordSkillSuccess(ctx, updated) // 技能最近一次成功使用（ADR-336）
@@ -1083,6 +1219,33 @@ callLoop:
 			updated, terr := s.agentTransitionOrCurrent(ctx, TransitionTaskInput{
 				TaskID: taskID, To: TaskWaitingUser, Trigger: TriggerAskUser,
 				Waiting: &WaitingFor{Type: WaitingUser, ID: w.ID},
+			})
+			if terr != nil {
+				return nil, terr
+			}
+			return &AgentAdvanceResult{Task: updated, Turn: completed, ToolCalls: recorded, Finished: true}, nil
+		case "wait":
+			// 定时唤醒 / 等后台命令（ADR-473）：进入 waiting_external，不占 worker。
+			updated, terr := s.agentTransitionOrCurrent(ctx, TransitionTaskInput{
+				TaskID: taskID, To: TaskWaitingExternal, Trigger: TriggerWaitExternal, Waiting: waiting,
+			})
+			if terr != nil {
+				return nil, terr
+			}
+			// 命令可能在进入等待之前就已结束：复核并立即唤醒。
+			if jobID, ok := agentShellWaitJob(updated); ok {
+				if werr := s.agentShellAfterWait(ctx, taskID, jobID); werr != nil {
+					return nil, werr
+				}
+				if cur, gerr := s.GetTask(context.WithoutCancel(ctx), taskID); gerr == nil {
+					updated = cur
+				}
+			}
+			return &AgentAdvanceResult{Task: updated, Turn: completed, ToolCalls: recorded, Finished: true}, nil
+		case "subtasks":
+			updated, terr := s.agentTransitionOrCurrent(ctx, TransitionTaskInput{
+				TaskID: taskID, To: TaskWaitingExternal, Trigger: TriggerWaitExternal,
+				Waiting: &WaitingFor{Type: WaitingExternal, ID: agentSubtasksWaitID, TTL: agentSubtasksWaitTTL},
 			})
 			if terr != nil {
 				return nil, terr
