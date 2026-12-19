@@ -189,15 +189,19 @@ export function NavIndexView({
   title,
   sections,
   hrefOf,
+  intro,
 }: {
   title: string
   sections: readonly NavIndexSection[]
   hrefOf: (i: NavItem) => string
+  /** 页头与入口分组之间的内容（管理概览，ADR-487）。 */
+  intro?: ReactNode
 }) {
   const { t } = useTranslation()
   return (
     <>
       <PageHeader title={t(title)} />
+      {intro}
       {sections.length === 0 ? (
         <EmptyState illustration="apps" title={t('states.nav.empty')} />
       ) : (
@@ -228,8 +232,15 @@ export function NavIndexView({
 }
 
 /** 入口页：列出某个导航分组中当前用户可见的项（/admin、/me、工作室 "高级"）。 */
-export function NavIndex({ group, title }: { group: NavGroup; title: string }) {
+export function NavIndex({ group, title, intro }: { group: NavGroup; title: string; intro?: ReactNode }) {
   const { app } = useParams()
   const items = useNav(group, app)
-  return <NavIndexView title={title} sections={navIndexSections(group, items)} hrefOf={(i) => navHref(i, app)} />
+  return (
+    <NavIndexView
+      title={title}
+      sections={navIndexSections(group, items)}
+      hrefOf={(i) => navHref(i, app)}
+      intro={intro}
+    />
+  )
 }

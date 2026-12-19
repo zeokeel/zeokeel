@@ -1,12 +1,7 @@
 import type { RouteObject } from 'react-router'
 import { lazyPage } from '../lazy.tsx'
-import { NavIndex } from '../NavIndex.tsx'
 import type { NavItem, NavRequires } from '../types.ts'
 import { LEGACY_ADMIN_PATHS, LOGIN_METHODS_PATH } from './adminPaths.ts'
-
-function AdminIndex() {
-  return <NavIndex group="platform-admin" title="admin.title" />
-}
 
 /**
  * 平台管理页面的访问条件（第 8.11 节 "平台权限集"，ADR-232）：导航项与路由守卫共用同一份，
@@ -297,9 +292,10 @@ export const routes: RouteObject[] = [
   {
     id: 'platform-admin',
     path: 'admin',
+    // 管理概览 + 全部入口（ADR-487）
     ...lazyPage(
-      async () => AdminIndex,
-      (c) => c,
+      () => import('./AdminHome.tsx'),
+      (m) => m.AdminHome,
     ),
   },
   {

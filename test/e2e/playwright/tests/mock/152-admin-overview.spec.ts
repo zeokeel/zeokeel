@@ -1,0 +1,38 @@
+// 管理概览（/admin，ADR-487）：入口页顶部汇总 "需要处理" 与关键数字，每项都能一键去处理；下方仍是全部管理入口。
+import { expect, mockTest as test } from '../../support/fixtures.ts'
+
+test('管理概览：列出需要处理的事项与关键数字，点 "去处理" 到对应页面 @mock', async ({ page, backend, loginAs }) => {
+  backend.on('platform.agent.readiness', () => ({
+    ready: true,
+    billingMode: 'metering',
+    items: [
+      { key: 'model', status: 'ok', blocking: false, facts: { model: 'qwen' } },
+      { key: 'price', status: 'warn', blocking: false, facts: { models: ['qwen'], missingModels: ['qwen'] } },
+    ],
+  }))
+  backend.on('platform.system.status', () => ({
+    checkedAt: '2026-12-19T00:00:00Z',
+    database: { serverVersion: '19', schemaVersion: 69 },
+    instances: [],
+    jobs: [],
+    apps: { active: 1 },
+    assistant: { enabled: true, configured: true, tokensToday: 52659 },
+    health: {
+      assistant: { status: 'ok', running: 2 },
+      billing: { status: 'ok', enforced: false },
+      runtime: { status: 'ok', enabled: true },
+      ops: { checks: [{ id: 'disk_space', name: '磁盘空间', status: 'warning', message: '剩余 8%' }], failedJobs: [] },
+    },
+  }))
+  await loginAs('admin')
+  await page.goto('/admin')
+  const overview = page.locator('[data-zk="admin-overview"]')
+  await expect(overview.locator('[data-attention="readiness.price"]')).toContainText('qwen 还没有价目')
+  await expect(overview.locator('[data-attention="check.disk_space"]')).toContainText('剩余 8%')
+  await expect(overview).toContainText('52,659')
+  // 全部管理入口仍在下面
+  await expect(page.locator('[data-zk="nav-section"]').first()).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('admin-overview.png') })
+  await overview.locator('[data-attention="readiness.price"] a').click()
+  await expect(page).toHaveURL(/\/admin\/models\/billing\?tab=prices&model=qwen/)
+})
