@@ -26,10 +26,10 @@ describe('上下文长度', () => {
     expect(formFromSaved(s2).contextWindow).toBe('64000')
   })
   it('其他模型：空提交 null，已保存的值还原', () => {
-    const f = { ...emptyModelForm(), baseUrl: 'https://b/v1', model: 'x', apiKey: 'sk' }
+    const f = { ...emptyModelForm(), model: 'x' }
     expect(modelFormErrors({ ...f, contextWindow: '100' }).contextWindow).toBe('contextRange')
-    expect(modelSaveInput(f).contextWindow).toBeNull()
-    expect(modelSaveInput({ ...f, contextWindow: '8000' }).contextWindow).toBe(8000)
+    expect(modelSaveInput(f, 'default').contextWindow).toBeNull()
+    expect(modelSaveInput({ ...f, contextWindow: '8000' }, 'default').contextWindow).toBe(8000)
     const m = modelFormFrom({
       key: 'm1',
       title: '',

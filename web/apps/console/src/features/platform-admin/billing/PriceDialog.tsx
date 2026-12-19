@@ -12,11 +12,14 @@ import { DialogButtons, DialogError } from './dialogParts.tsx'
 function PriceDialog({
   price,
   initialModel,
+  lockModel = false,
   onClose,
   onSaved,
 }: {
   price: BillingPrice | null
   initialModel?: string | undefined
+  /** 从模型行打开（"模型与用途" 页，ADR-491）：模型 ID 固定为该模型名，不可修改。 */
+  lockModel?: boolean
   onClose: () => void
   onSaved: () => void
 }) {
@@ -130,7 +133,7 @@ function PriceDialog({
               setModelId(e.target.value)
               clear('modelId')
             }}
-            disabled={submitting}
+            disabled={submitting || lockModel}
             autoComplete="off"
             placeholder="deepseek-v4"
           />

@@ -1,6 +1,6 @@
-// 多模型（第 21.15 节，ADR-279、ADR-280）："AI 模型" 页只有一个模型时只显示一句说明；
-// 添加便宜模型（密钥不回显）→ 测试连接 → 出现模型列表与 "按用途选用" → 定时任务指定便宜模型、开启轻任务自动 → 保存；
-// 未定价模型给出 "设置价目" 链接；设为默认后默认标记换到该模型。员工侧没有模型选择。
+// 多模型（第 21.15 节，ADR-279、ADR-280、ADR-491）："模型与用途" 页只有默认渠道与默认模型时是一张渠道卡片、一行模型；
+// 在默认渠道下添加便宜模型 → 测试连接 → 出现 "按用途选用" → 定时任务指定便宜模型、开启轻任务自动 → 保存；
+// 未定价模型显示 "还没有价目" 与 "设置价目"；设为默认后默认标记换到该模型。员工侧没有模型选择。
 import type { Page } from '@playwright/test'
 import { installAiModels } from '../../mock/aiModels.ts'
 import { installWebTools } from '../../mock/webTools.ts'
@@ -39,27 +39,30 @@ test('管理员添加便宜模型并按用途选用 @mock', async ({ page, backe
   await page.goto('/admin/ai')
   const card = page.locator('[data-zk="ai-models"]')
   await expect(card).toBeVisible({ timeout: 15_000 })
-  // 默认模型的 "支持读图"（ADR-430）：未设置时按模型名推断（qwen-max 不能读图），改动后才算有变化
-  await expect(page.locator('#ai-vision')).toHaveAttribute('aria-checked', 'false')
-  await page.locator('#ai-vision').click()
-  await expect(page.locator('[data-action="ai-save"]')).toBeEnabled()
-  await page.locator('#ai-vision').click()
-  // 只有默认模型：一句说明，没有列表与按用途选用
+  const dialog = page.locator('.ant-modal')
+  // 只有默认渠道与默认模型：一张卡片、一行模型，没有按用途选用
   await expect(card).toHaveAttribute('data-count', '1')
-  await expect(card).toContainText('目前所有 AI 功能都使用上面的默认模型')
+  await expect(card).toContainText('目前所有 AI 功能都使用默认模型')
+  await expect(page.locator('[data-zk="ai-channel"]')).toHaveCount(1)
+  await expect(page.locator('[data-zk="ai-model-row"]')).toHaveCount(1)
   await expect(page.locator('[data-zk="ai-model-routing"]')).toHaveCount(0)
+  // 默认模型的 "支持读图"（ADR-430）在默认模型的 "编辑" 里：未设置时按模型名推断（qwen-max 不能读图）
+  await page.locator('[data-zk="ai-model-row"][data-default="true"] [data-action="ai-model-edit"]').click()
+  await expect(dialog).toContainText('这是默认模型')
+  await expect(page.locator('#aim-vision')).toHaveAttribute('aria-checked', 'false')
+  await expect(page.locator('#aim-model')).toHaveValue('qwen-max')
+  await page.locator('.ant-modal-footer').getByRole('button', { name: '取消' }).click()
+  await expect(dialog).toBeHidden()
   await card.scrollIntoViewIfNeeded()
   await shot(page, '01-single-model', true)
 
-  // 添加模型：必填校验 → 测试连接 → 保存
-  await page.locator('[data-action="ai-model-add"]').click()
-  const dialog = page.locator('.ant-modal')
-  await expect(dialog).toContainText('添加模型')
+  // 在默认渠道下添加模型（只填名称与模型名，接入方式取渠道）：必填校验 → 测试连接 → 保存
+  await page.locator('[data-zk="ai-channel"][data-default="true"] [data-action="ai-model-add"]').click()
+  await expect(dialog).toContainText('在 "默认渠道" 下添加模型')
+  await expect(dialog.locator('#aim-apiKey')).toHaveCount(0)
   await page.locator('[data-action="ai-model-dialog-save"]').click()
   await expect(dialog).toContainText('请填写')
   await page.locator('#aim-title').fill('快速')
-  await page.locator('#aim-baseUrl').fill('https://llm.example.com/v1')
-  await page.locator('#aim-apiKey').fill('sk-cheap-1')
   await page.locator('#aim-model').fill('qwen-turbo')
   // 支持读图（ADR-430）：按模型名推断，文本模型默认关闭；换成视觉模型自动打开
   await expect(page.locator('#aim-vision')).toHaveAttribute('aria-checked', 'false')
@@ -69,22 +72,21 @@ test('管理员添加便宜模型并按用途选用 @mock', async ({ page, backe
   await expect(page.locator('#aim-vision')).toHaveAttribute('aria-checked', 'false')
   await page.locator('[data-action="ai-model-dialog-test"]').click()
   await expect(dialog.locator('[data-zk="ai-test-result"]')).toHaveAttribute('data-ok', 'true')
+  expect(st.tests.at(-1)).toEqual({ model: 'qwen-turbo' })
   await shot(page, '02-add-model-dialog')
   await page.locator('[data-action="ai-model-dialog-save"]').click()
   await expect(dialog).toBeHidden()
   expect(st.models).toHaveLength(2)
   expect(st.models[1]?.vision).toBe(false)
+  expect(st.models[1]?.channelKey).toBe('default')
 
   // 两个模型：列表、未定价提示、按用途选用
   await expect(card).toHaveAttribute('data-count', '2')
   const rows = page.locator('[data-zk="ai-model-row"]')
   await expect(rows).toHaveCount(2)
   const cheap = rows.filter({ hasText: '快速' })
-  await expect(cheap).toContainText('未定价')
-  await expect(cheap.locator('[data-zk="ai-model-set-price"]')).toHaveAttribute(
-    'href',
-    '/admin/models/billing?tab=prices&model=qwen-turbo',
-  )
+  await expect(cheap.locator('[data-zk="ai-model-price"]')).toContainText('还没有价目')
+  await expect(cheap.locator('[data-action="ai-model-set-price"]')).toHaveText('设置价目')
   await expect(page.locator('[data-zk="ai-model-routing"]')).toBeVisible()
   // 密钥不出现在页面上
   await expect(page.locator('body')).not.toContainText('sk-cheap-1')
@@ -106,10 +108,10 @@ test('管理员添加便宜模型并按用途选用 @mock', async ({ page, backe
   await card.scrollIntoViewIfNeeded()
   await shot(page, '03-models-and-routing', true)
 
-  // 编辑：密钥显示 "已设置"，不回显
+  // 编辑：只有名称、模型名与参数，没有密钥字段
   await cheap.locator('[data-action="ai-model-edit"]').click()
   await expect(dialog).toContainText('编辑模型')
-  await expect(dialog).toContainText('已设置')
+  await expect(page.locator('#aim-title')).toHaveValue('快速')
   await expect(dialog.locator('#aim-apiKey')).toHaveCount(0)
   await page.locator('.ant-modal-footer').getByRole('button', { name: '取消' }).click()
   await expect(dialog).toBeHidden()

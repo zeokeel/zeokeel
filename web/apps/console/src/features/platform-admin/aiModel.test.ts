@@ -3,9 +3,13 @@ import {
   type AiForm,
   aiErrors,
   batchPayload,
+  connectionErrors,
+  connectionPayload,
   ENABLE_SNIPPET,
   formFromSaved,
   isAssistantKey,
+  limitsErrors,
+  limitsPayload,
   probeInput,
   savedFromSettings,
   usageOf,
@@ -187,5 +191,31 @@ describe('支持读图（ADR-430）', () => {
     })
     const set = savedFromSettings({ ...settings, 'assistant.supports_vision': true })
     expect(batchPayload({ ...formFromSaved(set), vision: true, visionTouched: true }, set)).toBeUndefined()
+  })
+})
+
+// 页面拆成默认渠道（接入方式）、默认模型、用量限制三处分别保存（ADR-491）：每处只提交自己的设置项。
+describe('分开保存', () => {
+  const fresh = savedFromSettings({})
+  it('用量限制只提交每日上限与修复轮数；全新安装也不会带上协议、地址等', () => {
+    const f = formFromSaved(fresh)
+    expect(limitsPayload(f, fresh)).toBeUndefined()
+    expect(limitsPayload({ ...f, maxTokensPerDay: '5000', maxFixRounds: '2' }, fresh)).toEqual({
+      values: { 'assistant.max_tokens_per_day': 5000, 'assistant.max_fix_rounds': 2 },
+    })
+    expect(limitsErrors({ ...f, maxFixRounds: '9' })).toEqual({ maxFixRounds: 'range' })
+    expect(limitsErrors({ ...f, baseUrl: 'bad' })).toEqual({})
+  })
+  it('默认渠道只提交协议、地址与密钥；没有模型名时一并提交模型名', () => {
+    const f = { ...formFromSaved(fresh), baseUrl: 'https://a/v1', apiKey: 'sk-1', maxOutputTokens: '9999' }
+    expect(connectionPayload(f, fresh, false)).toEqual({
+      values: { 'assistant.provider': 'openai_compatible', 'assistant.base_url': 'https://a/v1' },
+      secrets: { 'assistant.api_key': 'sk-1' },
+    })
+    expect(connectionPayload({ ...f, model: 'qwen-max' }, fresh, true)?.values).toMatchObject({
+      'assistant.model': 'qwen-max',
+    })
+    expect(connectionErrors(formFromSaved(fresh), false, false)).toEqual({ baseUrl: 'required', apiKey: 'required' })
+    expect(connectionErrors(formFromSaved(fresh), false, true)).toMatchObject({ model: 'required' })
   })
 })

@@ -72,6 +72,8 @@ const REVIEWED: Record<string, Record<string, string>> = {
     '[<ADMIN_PERSONA_KEY>]': 'getAdminPersona → AdminPersona；admin.persona.set 返回同一视图后 setQueryData',
     "['platform.system.status']": 'SystemStatusOutput',
     "['platform.billing.account.list']": 'fetchBillingAccounts',
+    "['platform.billing.price.list']":
+      'fetchBillingPrices → BillingPriceListOutput（计费价目页签与 "模型与用途" 页模型行的价目，同一 queryFn，ADR-491）',
     "['platform.browser.policy.get']": 'BrowserPolicy；保存/读回后 setQueryData 同形状',
     "['platform.user.get', *]": 'PlatformUser',
     "['platform.group.list', 'names']": 'GroupListOutput（limit 200）',

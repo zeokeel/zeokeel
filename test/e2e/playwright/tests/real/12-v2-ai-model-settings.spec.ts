@@ -1,5 +1,6 @@
 // 控制台 "AI 模型" 页（第 14.2.1 节，/admin/models；真实后端 + fakellm）：平台管理员在管理后台 "AI 助理" 分组找到
-// "模型与计费"（ADR-421）→ 填写 fakellm 地址与模型 → 测试连接成功 → 保存（一次人工确认）→ 密钥不回显 →
+// "模型与计费"（ADR-421）→ 默认渠道 "编辑渠道" 填写 fakellm 地址与密钥 → 保存（人工确认）→ 默认模型 "编辑" 填模型名 →
+// 测试连接成功 → 保存（人工确认）→ 密钥不回显（ADR-491）→
 // AI 首页切到 "构建应用" 出现 "描述需求" 输入框（工作台已取消，ADR-440）。
 //
 // globalSetup 已启动 fakellm、开启 assistant.enabled（support/global-setup.ts；出站默认允许回环地址，ADR-027）。
@@ -57,30 +58,44 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
   await expect(root.locator('[data-zk="kpi"]').first()).toContainText('已启用')
   await expect(root.locator('[data-zk="ai-disabled"]')).toHaveCount(0)
 
-  // 填写：OpenAI 兼容接口、fakellm 地址、模型名；密钥已设置过（其他用例）时先 "替换"
-  await root.locator('[data-provider="openai_compatible"]').click()
-  await root.locator('[data-field="baseUrl"]').fill(`${process.env.ZEOKEEL_E2E_FAKELLM_URL}/v1`)
-  await root.locator('[data-field="model"]').fill(MODEL)
-  const replace = root.locator('[data-action="ai-replace-key"]')
+  // 默认渠道（ADR-491）：OpenAI 兼容接口、fakellm 地址；密钥已设置过（其他用例）时先 "替换"；首次配置时对话框里一并填模型名
+  const dialog = page.locator('.ant-modal')
+  await root.locator('[data-zk="ai-channel"][data-default="true"] [data-action="ai-channel-edit"]').click()
+  await expect(dialog).toContainText('编辑默认渠道')
+  await dialog.locator('[data-provider="openai_compatible"]').click()
+  await dialog.locator('[data-field="baseUrl"]').fill(`${process.env.ZEOKEEL_E2E_FAKELLM_URL}/v1`)
+  const replace = dialog.locator('[data-action="ai-replace-key"]')
   if (await replace.isVisible()) await replace.click()
-  await root.locator('input[data-field="apiKey"]').fill(FAKELLM_API_KEY)
+  await dialog.locator('input[data-field="apiKey"]').fill(FAKELLM_API_KEY)
+  const firstModel = dialog.locator('[data-field="model"]')
+  if (await firstModel.isVisible()) await firstModel.fill(MODEL)
+  const confirm = page.getByRole('dialog', { name: '确认操作' })
+  // 保存：一次批量更新，在确认对话框中确认
+  await page.locator('[data-action="ai-channel-save"]').click()
+  await expect(confirm).toBeVisible({ timeout: 15_000 })
+  await new ConfirmPanel(page, confirm).approve()
+  await expect(page.getByText('AI 模型设置已保存').first()).toBeVisible({ timeout: 15_000 })
+  await expect(dialog).toBeHidden()
 
-  // 测试连接：以表单当前值（新密钥）经出站客户端访问 fakellm
-  await root.locator('[data-action="ai-test"]').click()
-  const result = root.locator('[data-zk="ai-test-result"]')
+  // 默认模型：填模型名 → 测试连接（经出站客户端访问 fakellm，沿用刚保存的密钥）→ 有改动时保存并确认
+  await root.locator('[data-zk="ai-model-row"][data-default="true"] [data-action="ai-model-edit"]').click()
+  await page.locator('#aim-model').fill(MODEL)
+  await page.locator('[data-action="ai-model-dialog-test"]').click()
+  const result = dialog.locator('[data-zk="ai-test-result"]')
   await expect(result).toHaveAttribute('data-ok', 'true', { timeout: 30_000 })
   await expect(result).toContainText('连接成功')
   await expect(result).toContainText('pong')
+  await page.locator('[data-action="ai-model-dialog-save"]').click()
+  const asked = await confirm
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false)
+  if (asked) await new ConfirmPanel(page, confirm).approve()
+  await expect(dialog).toBeHidden({ timeout: 15_000 })
 
-  // 保存：一次批量更新，在确认对话框中确认
-  await root.locator('[data-action="ai-save"]').click()
-  const confirm = page.getByRole('dialog', { name: '确认操作' })
-  await expect(confirm).toBeVisible({ timeout: 15_000 })
-  await new ConfirmPanel(page, confirm).approve()
-  await expect(page.getByText('AI 模型设置已保存')).toBeVisible({ timeout: 15_000 })
-
-  // 保存后：已配置；密钥只显示 "已设置"，页面中没有密钥明文
-  await expect(root.locator('[data-zk="ai-key-set"]')).toBeVisible()
+  // 保存后：已配置；默认渠道只显示 "密钥已设置"，页面中没有密钥明文
+  await expect(root.locator('[data-zk="ai-channel"][data-default="true"]')).toContainText('密钥已设置')
+  await expect(root.locator('[data-zk="ai-model-row"][data-default="true"]')).toContainText(MODEL)
   await expect(root.locator('[data-zk="kpi"]').nth(1)).toContainText('已配置')
   await expect(root.locator('[data-action="ai-save"]')).toBeDisabled()
   expect(await page.content()).not.toContain(FAKELLM_API_KEY)

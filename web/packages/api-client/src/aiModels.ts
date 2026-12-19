@@ -32,10 +32,40 @@ export interface AiModelView {
   vision?: boolean
   /** 读图开关是否为按协议与型号推断的值（管理员未设置）。 */
   visionAuto?: boolean
+  /** 所属渠道（ADR-491）：default = 默认渠道；旧后端缺失。 */
+  channelKey?: string
+}
+
+/** 默认渠道的 key（即 assistant.* 设置，默认模型所在，ADR-491）。 */
+export const DEFAULT_AI_CHANNEL = 'default'
+
+/** 渠道：一套接入方式（协议、服务地址、API Key），模型挂在渠道下（ADR-491）。密钥只给是否已设置。 */
+export interface AiChannelView {
+  key: string
+  /** 名称；空时界面显示服务地址的主机名。 */
+  title: string
+  provider: AssistantProvider | ''
+  baseUrl: string
+  apiKeySet: boolean
+  isDefault: boolean
+  /** 渠道下的模型数（默认渠道含默认模型）。 */
+  models: number
+}
+
+export interface AiChannelSaveInput {
+  /** 省略 = 新增（新增时 apiKey 必填）。不能是 default（默认渠道经 platform.settings.update 修改）。 */
+  key?: string
+  title: string
+  provider: AssistantProvider
+  baseUrl: string
+  /** 修改时省略保留原密钥。 */
+  apiKey?: string
 }
 
 export interface AiModelListOutput {
   models: AiModelView[]
+  /** 渠道（第一个为默认渠道，ADR-491）；旧后端缺失。 */
+  channels?: AiChannelView[]
   /** 用途 → 模型 key（只含有效的指定）。 */
   routes: Partial<Record<AiModelPurpose, string>>
   lightAuto: boolean
@@ -45,9 +75,12 @@ export interface AiModelListOutput {
 export interface AiModelSaveInput {
   /** 省略 = 新增。 */
   key?: string
+  /** 所属渠道（ADR-491）；给出时接入方式与密钥取渠道，不需要 provider / baseUrl / apiKey。 */
+  channelKey?: string
   title?: string
-  provider: AssistantProvider
-  baseUrl: string
+  /** 旧调用（不给 channelKey）时按这组接入参数自动建渠道。 */
+  provider?: AssistantProvider
+  baseUrl?: string
   model: string
   maxOutputTokens?: number | null
   /** 上下文长度（token，ADR-465）；null = 未设置（按 128000）。 */
@@ -122,4 +155,13 @@ export function setAiModelRoutes(
   opts: MutOpts = {},
 ): Promise<AiModelListOutput> {
   return client.call<AiModelListOutput>('platform.ai_model.routes.set', { ...input }, opts)
+}
+
+export function saveAiChannel(client: Caller, input: AiChannelSaveInput, opts: MutOpts = {}): Promise<AiChannelView> {
+  return client.call<AiChannelView>('platform.ai_channel.save', { ...input }, opts)
+}
+
+/** 删除渠道：渠道下还有模型时后端拒绝；默认渠道不能删除。 */
+export function deleteAiChannel(client: Caller, key: string, opts: MutOpts = {}): Promise<{ key: string }> {
+  return client.call<{ key: string }>('platform.ai_channel.delete', { key }, opts)
 }

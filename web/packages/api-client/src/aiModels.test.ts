@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inferModelVision, saveAiModel } from './aiModels.ts'
+import { deleteAiChannel, inferModelVision, saveAiChannel, saveAiModel } from './aiModels.ts'
 
 // 模型 "支持读图" 的推断（ADR-430）：与后端 TestInferAIModelVision 同一组用例。
 describe('inferModelVision', () => {
@@ -65,5 +65,34 @@ describe('saveAiModel', () => {
       vision: null,
     })
     expect(call.mock.calls[0]?.[1]).toMatchObject({ vision: null })
+  })
+})
+
+// 渠道（ADR-491）：渠道下的模型只带 channelKey 与模型参数；渠道单独保存与删除。
+describe('渠道', () => {
+  it('saveAiModel 给 channelKey 时不需要接入参数', async () => {
+    const call = vi.fn().mockResolvedValue({})
+    await saveAiModel({ call } as never, { channelKey: 'c0a1b2c3d', title: '快速', model: 'qwen-turbo' })
+    expect(call).toHaveBeenCalledWith(
+      'platform.ai_model.save',
+      { channelKey: 'c0a1b2c3d', title: '快速', model: 'qwen-turbo' },
+      {},
+    )
+  })
+
+  it('saveAiChannel 与 deleteAiChannel 调用对应能力', async () => {
+    const call = vi.fn().mockResolvedValue({})
+    await saveAiChannel(
+      { call } as never,
+      { title: 'DeepSeek', provider: 'openai_compatible', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-1' },
+      { idempotencyKey: 'k1' },
+    )
+    expect(call).toHaveBeenLastCalledWith(
+      'platform.ai_channel.save',
+      { title: 'DeepSeek', provider: 'openai_compatible', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-1' },
+      { idempotencyKey: 'k1' },
+    )
+    await deleteAiChannel({ call } as never, 'c0a1b2c3d')
+    expect(call).toHaveBeenLastCalledWith('platform.ai_channel.delete', { key: 'c0a1b2c3d' }, {})
   })
 })

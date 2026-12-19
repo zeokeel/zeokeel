@@ -205,6 +205,63 @@ export function batchPayload(f: AiForm, s: SavedAi): SettingsBatchUpdateInput | 
   return out.values || out.secrets ? out : undefined
 }
 
+/** 只保留给定设置项的批量更新（页面上默认渠道、默认模型、用量限制分别保存，ADR-491）。 */
+export function pickPayload(
+  p: SettingsBatchUpdateInput | undefined,
+  keys: readonly string[],
+): SettingsBatchUpdateInput | undefined {
+  if (!p) return undefined
+  const pick = (r: Record<string, unknown> | undefined) => {
+    const o: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(r ?? {})) if (keys.includes(k)) o[k] = v
+    return Object.keys(o).length > 0 ? o : undefined
+  }
+  const values = pick(p.values)
+  const secrets = pick(p.secrets) as Record<string, string> | undefined
+  const out: SettingsBatchUpdateInput = {}
+  if (values) out.values = values
+  if (secrets) out.secrets = secrets
+  return values || secrets ? out : undefined
+}
+
+const pickErrors = (e: AiErrors, fields: readonly AiField[]): AiErrors => {
+  const o: AiErrors = {}
+  for (const f of fields) if (e[f]) o[f] = e[f]
+  return o
+}
+
+const LIMIT_FIELDS: readonly AiField[] = ['maxTokensPerDay', 'maxFixRounds']
+
+/** 用量限制（每日 token 上限、自动修复轮数）的校验。 */
+export function limitsErrors(f: AiForm): AiErrors {
+  return pickErrors(aiErrors(f, true), LIMIT_FIELDS)
+}
+
+/** 用量限制只提交这两项。 */
+export function limitsPayload(f: AiForm, s: SavedAi): SettingsBatchUpdateInput | undefined {
+  return pickPayload(batchPayload(f, s), [KEY.maxTokensPerDay, KEY.maxFixRounds])
+}
+
+/** 默认渠道（协议、地址、密钥）的校验；withModel：默认模型还没有模型名时一并填写。 */
+export function connectionErrors(f: AiForm, hasApiKey: boolean, withModel: boolean): AiErrors {
+  return pickErrors(aiErrors(f, hasApiKey), withModel ? ['baseUrl', 'apiKey', 'model'] : ['baseUrl', 'apiKey'])
+}
+
+/** 默认渠道只提交协议、地址与密钥（withModel 时加上模型名）。 */
+export function connectionPayload(f: AiForm, s: SavedAi, withModel: boolean): SettingsBatchUpdateInput | undefined {
+  const keys: string[] = [KEY.provider, KEY.baseUrl, KEY.apiKey]
+  if (withModel) keys.push(KEY.model)
+  return pickPayload(batchPayload(f, s), keys)
+}
+
+/** 默认模型的模型级设置项（模型名、输出上限、上下文长度、读图）。 */
+export const DEFAULT_MODEL_KEYS: readonly string[] = [
+  KEY.model,
+  KEY.maxOutputTokens,
+  KEY.contextWindow,
+  KEY.supportsVision,
+]
+
 /** 测试连接的参数：表单当前值；未替换密钥时不带 apiKey（后端沿用已保存的）。 */
 export function probeInput(f: AiForm): AssistantTestInput {
   const p: AssistantTestInput = { provider: f.provider, baseUrl: f.baseUrl.trim() }
