@@ -10,12 +10,12 @@ export async function rowMenuItem(page: Page, row: Locator, name: string): Promi
     .getByRole('menuitem', { name: new RegExp(`^${name}`) })
 }
 
-/** 点击行内 "更多操作" 菜单中的一项；confirm 为 true 时再点确认对话框的 "确定"。 */
+/** 点击行内 "更多操作" 菜单中的一项；confirm 为 true 时再点确认对话框的确认按钮（与操作同名，ADR-472；旧页面为 "确定"）。 */
 export async function rowMenuAction(page: Page, row: Locator, name: string, confirm = false): Promise<void> {
   await (await rowMenuItem(page, row, name)).click()
   if (confirm)
     await page
       .locator('.ant-modal-confirm')
-      .getByRole('button', { name: /确\s*定|OK/ })
+      .getByRole('button', { name: new RegExp(`^(${[...name].join('\\s*')}|确\\s*定|OK)$`) })
       .click()
 }

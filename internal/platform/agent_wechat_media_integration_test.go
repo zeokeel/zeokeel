@@ -135,7 +135,7 @@ WHERE t.user_id = $1 AND m.role = 'user'`, []any{user}, &content)
 	}
 	// 审计只记数量
 	var args []byte
-	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = 'platform.assistant.wechat.message' AND user_id = $1 ORDER BY at LIMIT 1`, []any{user}, &args)
+	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = 'platform.assistant.wechat.message' AND user_id = $1 ORDER BY at, id LIMIT 1`, []any{user}, &args)
 	if !strings.Contains(string(args), `"files": 2`) || strings.Contains(string(args), "合同") {
 		t.Fatalf("审计参数 = %s", args)
 	}

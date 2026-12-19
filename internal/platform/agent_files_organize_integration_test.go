@@ -86,7 +86,7 @@ func TestAssistantFileOrganizeFlow(t *testing.T) {
 	e.assertOrganizePaths(t, alice, "uploads/b.md")
 	// 审计只记路径
 	var auditArgs []byte
-	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = $2 AND user_id = $1 ORDER BY at DESC LIMIT 1`,
+	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = $2 AND user_id = $1 ORDER BY at DESC, id DESC LIMIT 1`,
 		[]any{alice, assistantFileRenameID}, &auditArgs)
 	var am map[string]any
 	_ = json.Unmarshal(auditArgs, &am)

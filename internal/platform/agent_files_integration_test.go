@@ -138,7 +138,7 @@ func TestAssistantFileWorkspaceFlow(t *testing.T) {
 	}
 	// 审计只记 {path, bytes}，不记内容
 	var auditArgs []byte
-	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = 'platform.assistant.file.upload' AND user_id = $1 ORDER BY at LIMIT 1`,
+	personalChatScan(t, e, `SELECT args FROM platform.audit WHERE capability_id = 'platform.assistant.file.upload' AND user_id = $1 ORDER BY at, id LIMIT 1`,
 		[]any{alice}, &auditArgs)
 	var am map[string]any
 	_ = json.Unmarshal(auditArgs, &am)

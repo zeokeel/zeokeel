@@ -48,7 +48,7 @@ async function createViaUi(page: Page, key: string, name: string, template?: str
   await form.getByLabel('应用标识').fill(key)
   await form.getByLabel('名称', { exact: true }).fill(name)
   if (template) await form.getByLabel('模板').fill(template)
-  await form.getByRole('button', { name: /确\s*定/ }).click()
+  await form.getByRole('button', { name: /创\s*建/ }).click()
 
   // v2：platform.app.create 为 medium、无需人工确认（ADR-023，第 10.13 节），提交后对话框关闭、列表出现新应用
   await expect(form).toBeHidden()

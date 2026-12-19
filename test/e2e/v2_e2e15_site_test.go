@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -65,7 +66,12 @@ spec:
 		require.Equal(t, true, saved["valid"], "%v", saved["diagnostics"])
 		e.waitTestEnv(e.admin, app, "同步 branding", testEnvReady)
 
-		tb := brandingOf(t, e.callTestOK(e.admin, app+".ui.manifest", map[string]any{}, ""))
+		// testenv.get 的 inSync 读库；测试版快照经 zeokeel_events 异步刷新（第 4.3 节），等清单跟上再断言
+		var tb map[string]any
+		e.eventually(30*time.Second, "测试版清单出现新 branding", func() bool {
+			tb = brandingOf(t, e.callTestOK(e.admin, app+".ui.manifest", map[string]any{}, ""))
+			return tb != nil && tb["primaryColor"] == "#1A7F4B"
+		})
 		assert.Equal(t, "#1A7F4B", tb["primaryColor"])
 		assert.Equal(t, "top", tb["navLayout"])
 		assert.Equal(t, e2e15Logo, tb["logo"])
@@ -73,7 +79,10 @@ spec:
 		assert.NotEqual(t, "top", pb["navLayout"], "正式版发布前不变")
 
 		e.publishDraft(e.admin, app)
-		pb = brandingOf(t, e.callOK(e.admin, app+".ui.manifest", map[string]any{}))
+		e.eventually(30*time.Second, "正式版清单出现新 branding", func() bool {
+			pb = brandingOf(t, e.callOK(e.admin, app+".ui.manifest", map[string]any{}))
+			return pb != nil && pb["navLayout"] == "top"
+		})
 		assert.Equal(t, "top", pb["navLayout"], "发布后正式版生效")
 	})
 
