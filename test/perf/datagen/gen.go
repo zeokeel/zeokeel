@@ -354,8 +354,15 @@ func ensureApp(ctx context.Context, c *Client, cfg Config, key, groupID string) 
 	}); err != nil {
 		return err
 	}
+	// 建库完成后各实例异步注册应用能力（快照替换事件）：注册前 dsl.get 返回 not_found，轮询等待。
 	var cur struct{ Source string }
-	if err := c.Call(ctx, key+".dsl.get", map[string]any{}, &cur); err != nil {
+	if err := poll(ctx, cfg, "应用 "+key+" 的能力注册", func() (bool, error) {
+		err := c.Call(ctx, key+".dsl.get", map[string]any{}, &cur)
+		if isCode(err, "not_found") {
+			return false, nil
+		}
+		return err == nil, err
+	}); err != nil {
 		return fmt.Errorf("读取 DSL：%w", err)
 	}
 	if !strings.Contains(cur.Source, "name: "+PerfObject+"\n") {

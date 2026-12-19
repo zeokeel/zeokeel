@@ -168,6 +168,7 @@ func TestGenerateWaitsForPublishedCapabilities(t *testing.T) {
 	f := newFakeServer(t)
 	c := loggedIn(t, f)
 	f.notYet["perf01.item.aggregate"] = 3
+	f.notYet["perf01.dsl.get"] = 2 // 建库完成（active）后应用能力同样异步注册
 	cfg := Config{Apps: 1, Users: 1, RowsPerApp: 5, Workers: 2, KeyPrefix: "perf", UserPrefix: "pu", Password: "Perf-pass-2026",
 		Group: "perf-users", PollInterval: time.Millisecond, PollTimeout: time.Second, Samples: 2}
 	if _, err := Generate(context.Background(), c, cfg, &HTTPSeeder{Client: c, Workers: 2}); err != nil {
