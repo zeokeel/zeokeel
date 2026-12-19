@@ -211,6 +211,9 @@ func TestTranslateRejects(t *testing.T) {
 		// 工作日函数只在服务端内存求值，不能用于行级条件（ADR-090）
 		{RowFilter, "isWorkday(self.close_date)", "isWorkday"},
 		{RowFilter, "workdaysBetween(self.close_date, self.close_date) > 1", "workdaysBetween"},
+		// PostgreSQL 文本不能含 NUL（夜间模糊测试 FuzzCELToSQL 发现）
+		{RowFilter, "self.name != '\\x00'", "NUL"},
+		{Using, "self.name != '\\x00'", "NUL"},
 	}
 	for _, c := range cases {
 		_, err := Translate(compile(t, c.mode, c.src), opts(c.mode))

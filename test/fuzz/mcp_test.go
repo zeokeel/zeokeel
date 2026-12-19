@@ -117,8 +117,14 @@ func FuzzMCPRequest(f *testing.F) {
 	}
 	h := newMCPHandler(f)
 	f.Fuzz(func(t *testing.T, body []byte, version, path string) {
-		if len(body) > 64<<10 || !strings.HasPrefix(path, "/mcp/") || strings.ContainsAny(path, " ?#%\x00\r\n") {
+		if len(body) > 64<<10 || !strings.HasPrefix(path, "/mcp/") || strings.ContainsAny(path, " ?#%") {
 			return
+		}
+		// 含控制字符的路径不是合法的请求地址（HTTP 服务在解析请求行时就拒绝），不进入适配器
+		for _, c := range path {
+			if c < 0x20 || c == 0x7f {
+				return
+			}
 		}
 		for _, c := range version {
 			if c < 0x20 || c > 0x7e {

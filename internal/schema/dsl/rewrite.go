@@ -155,9 +155,16 @@ func RewriteAPIGroup(src []byte, group string) ([]byte, Diagnostics) {
 			continue
 		}
 		if n := d.nodeAt("/apiVersion"); n != nil {
-			if e, ok := prefixEdit(text, d, n.GetToken(), old+"/", group+"/"); ok {
-				edits = append(edits, e)
+			e, ok := prefixEdit(text, d, n.GetToken(), old+"/", group+"/")
+			if !ok {
+				// 原文里定位不到组名（例如跨行的纯量写法）：报错，不能静默留下旧组名
+				p := d.Pos("/apiVersion")
+				ds = append(ds, Diagnostic{Severity: SeverityError, Step: 1, Code: CodeAPIVersion, Doc: d.Index,
+					Kind: d.Kind(), Name: d.Name(), Path: "/apiVersion", Line: p.Line, Column: p.Column,
+					Message: fmt.Sprintf("无法在原文中定位 apiVersion %q 的组名，请写成单行的 <api-group>/<版本>", d.APIVersion())})
+				continue
 			}
+			edits = append(edits, e)
 		}
 		for _, mv := range entries(d.nodeAt("/metadata/annotations")) {
 			if e, ok := prefixEdit(text, d, mv.Key.GetToken(), old+"/", group+"/"); ok {

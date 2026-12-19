@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("apiVersion: 0000000.000/00\n -0")

@@ -320,6 +320,9 @@ func (tr *translator) expr(e ast.Expr) (node, error) {
 func (tr *translator) literal(e ast.Expr) (node, error) {
 	switch v := e.AsLiteral().(type) {
 	case types.String:
+		if strings.ContainsRune(string(v), 0) {
+			return node{}, tr.errAt(e, "字符串里不能含 NUL 字符（\\x00），数据库文本不支持")
+		}
 		return node{t: tText, lit: &literal{string(v)}}, nil
 	case types.Int:
 		return node{t: tInt, lit: &literal{int64(v)}}, nil
