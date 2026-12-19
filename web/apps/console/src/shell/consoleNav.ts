@@ -104,11 +104,6 @@ export function adminSectionLabel(s: { key: AdminSectionKey; items: readonly Nav
   return s.items.length === 1 && s.items[0] ? s.items[0].label : `shell.section.${s.key}`
 }
 
-/** 侧栏展开的分组：当前页面所在分组（want）总是展开，保留用户手动展开的其他分组。 */
-export function withOpenSection(keys: readonly string[], want: string | undefined): string[] {
-  return want && !keys.includes(want) ? [...keys, want] : [...keys]
-}
-
 export type SidebarContext = { kind: 'main' } | { kind: 'me' } | { kind: 'studio'; app: string }
 
 /** 左侧导航随位置切换：构建工作室为该应用的二级导航，个人设置为个人设置导航，其余为主导航（第 12.11.1 节）。 */

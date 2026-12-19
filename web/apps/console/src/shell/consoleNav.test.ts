@@ -7,7 +7,6 @@ import {
   adminSections,
   isPortalUser,
   sidebarContext,
-  withOpenSection,
 } from './consoleNav.ts'
 
 const admin = (key: string, order: number): NavItem => ({
@@ -132,15 +131,6 @@ describe('sidebarContext', () => {
     expect(sidebarContext('/')).toEqual({ kind: 'main' })
     expect(sidebarContext('/admin/users')).toEqual({ kind: 'main' })
     expect(sidebarContext('/media')).toEqual({ kind: 'main' })
-  })
-})
-
-describe('withOpenSection：侧栏自动展开当前分组', () => {
-  it('当前分组加入展开列表；已展开时不重复；没有当前分组时保持原样', () => {
-    expect(withOpenSection([], 'section:audit')).toEqual(['section:audit'])
-    expect(withOpenSection(['section:org'], 'section:audit')).toEqual(['section:org', 'section:audit'])
-    expect(withOpenSection(['section:audit'], 'section:audit')).toEqual(['section:audit'])
-    expect(withOpenSection(['section:org'], undefined)).toEqual(['section:org'])
   })
 })
 

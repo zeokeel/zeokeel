@@ -39,7 +39,7 @@ import { cssVar, EmptyState, PageHeader, px, tokens } from '@zeokeel/ui'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { adminSections } from '../shell/consoleNav.ts'
-import { meNavIcon } from '../shell/navIcons.tsx'
+import { adminNavIcon, meNavIcon } from '../shell/navIcons.tsx'
 import { navHref } from './nav.ts'
 import type { NavGroup, NavItem } from './types.ts'
 import { useNav } from './useNav.ts'
@@ -82,38 +82,10 @@ export function navIndexSections(group: NavGroup, items: readonly NavItem[]): Na
 }
 
 /** 平台管理各入口的图标（走查：原来全是齿轮，无法一眼区分）。 */
-const PLATFORM_ADMIN_ICON: Readonly<Record<string, ReactNode>> = {
-  apps: <AppstoreOutlined />,
-  users: <UserOutlined />,
-  departments: <ApartmentOutlined />,
-  companies: <BankOutlined />,
-  positions: <IdcardOutlined />,
-  groups: <TeamOutlined />,
-  handover: <SwapOutlined />,
-  calendars: <CalendarOutlined />,
-  'login-methods': <LoginOutlined />,
-  'oauth-clients': <ApiOutlined />,
-  mcp: <SafetyOutlined />,
-  'connector-catalog': <LinkOutlined />,
-  federation: <ClusterOutlined />,
-  bots: <CommentOutlined />,
-  routines: <FieldTimeOutlined />,
-  roles: <CrownOutlined />,
-  assistant: <RobotOutlined />,
-  models: <CloudServerOutlined />,
-  skills: <ThunderboltOutlined />,
-  runtime: <DesktopOutlined />,
-  browser: <ChromeOutlined />,
-  audit: <AuditOutlined />,
-  jobs: <ScheduleOutlined />,
-  settings: <SettingOutlined />,
-  announce: <NotificationOutlined />,
-  system: <DashboardOutlined />,
-}
 
 const entryIcon = (i: NavItem): ReactNode =>
   (i.group === 'app-admin' ? APP_ADMIN_ENTRY[i.key]?.icon : undefined) ??
-  (i.group === 'platform-admin' ? PLATFORM_ADMIN_ICON[i.key] : undefined) ??
+  (i.group === 'platform-admin' ? adminNavIcon(i.key) : undefined) ??
   (i.group === 'me' ? meNavIcon(i.key) : <SettingOutlined />)
 
 /** 入口说明的 i18n 键：应用管理与平台管理各自一套（同名入口如 roles、settings 含义不同）。 */

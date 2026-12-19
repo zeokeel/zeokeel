@@ -25,8 +25,8 @@ import { Link, useLocation } from 'react-router'
 import { navHref, selectedNavKey } from '../features/nav.ts'
 import { useNav } from '../features/useNav.ts'
 import { appAccessOf } from '../shared/workbenchLogic.ts'
-import { adminNavSections, adminSectionLabel, withOpenSection } from './consoleNav.ts'
-import { ADMIN_SECTION_ICON, MY_APPS_ICON, meNavIcon } from './navIcons.tsx'
+import { adminNavSections, adminSectionLabel } from './consoleNav.ts'
+import { ADMIN_HOME_ICON, ADMIN_SECTION_ICON, adminNavIcon, MY_APPS_ICON, meNavIcon } from './navIcons.tsx'
 import { BackToAi } from './ShellFrame.tsx'
 import type { ShellContext } from './shellNav.ts'
 import { type StudioNavKey, studioNavFor, studioSelected } from './studioNav.ts'
@@ -83,35 +83,32 @@ function AdminMenu() {
   const admin = useNav('platform-admin')
   // 分组定义只在 consoleNav.ADMIN_SECTION_DEFS 一处（r8admin，ADR-421）；这里只按它渲染
   const sections = adminNavSections(admin).map((s) => ({ ...s, key: s.section }))
-  const items: Items = sections.map((s) =>
-    s.items.length === 1 && s.items[0]
-      ? link(navHref(s.items[0]), t(adminSectionLabel(s)), ADMIN_SECTION_ICON[s.key])
-      : {
-          key: `section:${s.key}`,
-          icon: ADMIN_SECTION_ICON[s.key],
-          label: t(s.label),
-          children: s.items.map((i) => link(navHref(i), t(i.label))),
-        },
-  )
-  const selected = selectedNavKey(
-    admin.map((i) => ({ ...i, key: navHref(i) })),
-    pathname,
-  )
-  const openSection = sections.find((s) => s.items.length > 1 && s.items.some((i) => navHref(i) === selected))?.key
-  // 导航项异步加载、页面切换后，当前页面所在分组自动展开（defaultOpenKeys 只在首次渲染时生效）
-  const want = openSection ? `section:${openSection}` : undefined
-  const [openKeys, setOpenKeys] = useState<string[]>(() => withOpenSection([], want))
-  useEffect(() => setOpenKeys((ks) => withOpenSection(ks, want)), [want])
+  // 平铺（ADR-490）：顶部 "概览" 与只有一项的分组（直接显示该项）；多项的分组是不可折叠的标题，入口全部直接可见
+  const singles = sections.filter((s) => s.items.length === 1)
+  const groups = sections.filter((s) => s.items.length > 1)
+  const items: Items = [
+    link('/admin', t('chrome.shell.adminHome'), ADMIN_HOME_ICON),
+    ...singles.flatMap((s) =>
+      s.items[0] ? [link(navHref(s.items[0]), t(adminSectionLabel(s)), ADMIN_SECTION_ICON[s.key])] : [],
+    ),
+    ...groups.map((s) => ({
+      type: 'group' as const,
+      key: `section:${s.key}`,
+      label: t(s.label),
+      children: s.items.map((i) => link(navHref(i), t(i.label), adminNavIcon(i.key))),
+    })),
+  ]
+  const selected =
+    pathname === '/admin' || pathname === '/admin/'
+      ? '/admin'
+      : selectedNavKey(
+          admin.map((i) => ({ ...i, key: navHref(i) })),
+          pathname,
+        )
   return (
     <div data-zk="admin-nav">
       <div className="zk-shell-nav-title">{t('chrome.shell.admin')}</div>
-      <Menu
-        mode="inline"
-        selectedKeys={selected ? [selected] : []}
-        openKeys={openKeys}
-        onOpenChange={setOpenKeys}
-        items={items}
-      />
+      <Menu mode="inline" selectedKeys={selected ? [selected] : []} items={items} />
     </div>
   )
 }

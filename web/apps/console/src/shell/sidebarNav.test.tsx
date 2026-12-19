@@ -35,6 +35,32 @@ describe('统一外壳的二级侧栏（ADR-424）', () => {
     expect(html).not.toContain('>工作台<')
   })
 
+  it('管理后台导航平铺：各分组是标题、入口全部直接可见，不用展开（ADR-490）', async () => {
+    const html = await render(
+      <SidebarNav context={{ kind: 'admin' }} canSeeTemplates={false} apps={[]} />,
+      '/admin/users',
+      ['admin.users', 'admin.departments', 'admin.ai', 'admin.audit', 'admin.system'],
+    )
+    // 当前页不在的分组（AI 助理、审计与系统）里的入口也已渲染
+    expect(html).toContain('href="/admin/models"')
+    expect(html).toContain('href="/admin/audit"')
+    expect(html).not.toContain('ant-menu-submenu')
+    expect(html).toMatch(/ant-menu-item-group-title[^>]*>[^<]*成员与权限/)
+    // 顶部是 "概览"（/admin）与只有一项的分组（如 "应用"），都在第一个分组标题之前
+    const firstGroup = html.indexOf('ant-menu-item-group-title')
+    expect(html.indexOf('href="/admin"')).toBeGreaterThan(-1)
+    expect(html.indexOf('href="/admin"')).toBeLessThan(firstGroup)
+  })
+
+  it('只有一项的分组排在顶部，不混进上一个分组下面', async () => {
+    const html = await render(<SidebarNav context={{ kind: 'admin' }} canSeeTemplates={false} apps={[]} />, '/admin', [
+      'admin.users',
+      'admin.departments',
+      'admin.apps',
+    ])
+    expect(html.indexOf('href="/admin/apps"')).toBeLessThan(html.indexOf('ant-menu-item-group-title'))
+  })
+
   it('个人设置：顶部 "返回 AI"', async () => {
     const html = await render(<SidebarNav context={{ kind: 'me' }} canSeeTemplates={false} apps={[]} />, '/me/security')
     expect(html).toContain('data-action="back-to-ai"')

@@ -49,3 +49,13 @@ test('全局搜索也搜功能页：输入 "价目" 出现 "模型与计费"，�
   await box.press('Enter')
   await expect(page).toHaveURL(/\/admin\/models/)
 })
+
+test('管理后台侧栏平铺：各分组下的入口直接可见，不用展开（ADR-490）@mock', async ({ page, loginAs }) => {
+  await loginAs('admin')
+  await page.goto('/admin/users')
+  const nav = page.locator('[data-zk="app-sider"] [data-zk="admin-nav"]')
+  await expect(nav.locator('a[href="/admin/audit"]')).toBeVisible()
+  await expect(nav.locator('a[href="/admin/models"]')).toBeVisible()
+  await expect(nav.locator('.ant-menu-submenu')).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('admin-nav.png'), fullPage: true })
+})

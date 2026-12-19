@@ -94,10 +94,10 @@ test('分级管理员：导航只有范围内的管理入口，范围外页面�
   const adminLinks = await page
     .locator('nav a[href^="/admin/"]')
     .evaluateAll((as) => as.map((a) => a.getAttribute('href')))
-  // 第 8.11 节：分级管理员 = 人员、部门、用户组、平台角色、MCP、技能、计费、用量、审计
+  // 第 8.11 节：分级管理员 = 人员、部门、用户组、平台角色、MCP、技能、计费、用量、审计（计费与用量在 "模型与计费" /admin/models 入口下，第 12.11.1 节）
   expect(adminLinks.length).toBeGreaterThan(0)
   for (const href of adminLinks) {
-    expect(href).toMatch(/^\/admin\/(users|departments|groups|roles|mcp|skills|billing|usage|audit)\b/)
+    expect(href).toMatch(/^\/admin\/(users|departments|groups|roles|mcp|skills|models|billing|usage|audit)\b/)
   }
   await expect(page.locator('a[href="/templates"]')).toHaveCount(0)
   for (const path of ['/admin/companies', '/admin/apps', '/admin/runtime']) {

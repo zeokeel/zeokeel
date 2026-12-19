@@ -1,24 +1,41 @@
 import {
+  ApartmentOutlined,
   ApiOutlined,
   AppstoreOutlined,
+  AuditOutlined,
+  BankOutlined,
   BarChartOutlined,
   BellOutlined,
   BgColorsOutlined,
+  CalendarOutlined,
   CheckSquareOutlined,
+  ChromeOutlined,
+  CloudServerOutlined,
+  ClusterOutlined,
+  CommentOutlined,
   ControlOutlined,
+  CrownOutlined,
+  DashboardOutlined,
   DeploymentUnitOutlined,
+  DesktopOutlined,
+  FieldTimeOutlined,
   FilterOutlined,
   GlobalOutlined,
+  IdcardOutlined,
   KeyOutlined,
   LinkOutlined,
   LockOutlined,
+  LoginOutlined,
   NotificationOutlined,
   RobotOutlined,
   SafetyCertificateOutlined,
+  SafetyOutlined,
   ScheduleOutlined,
   SettingOutlined,
+  SwapOutlined,
   TeamOutlined,
   ThunderboltOutlined,
+  UserOutlined,
   UserSwitchOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
@@ -64,4 +81,41 @@ export const ADMIN_SECTION_ICON: Readonly<Record<AdminSectionKey, ReactNode>> = 
   open: <LinkOutlined />,
   ai: <RobotOutlined />,
   system: <SettingOutlined />,
+}
+
+/** 管理后台 "概览"（/admin，ADR-490）。 */
+export const ADMIN_HOME_ICON: ReactNode = <DashboardOutlined />
+
+/** 平台管理各入口（导航键 → 图标；侧栏与入口页共用，ADR-490）。 */
+export const PLATFORM_ADMIN_ICON: Readonly<Record<string, ReactNode>> = {
+  apps: <AppstoreOutlined />,
+  users: <UserOutlined />,
+  departments: <ApartmentOutlined />,
+  companies: <BankOutlined />,
+  positions: <IdcardOutlined />,
+  groups: <TeamOutlined />,
+  handover: <SwapOutlined />,
+  calendars: <CalendarOutlined />,
+  'login-methods': <LoginOutlined />,
+  'oauth-clients': <ApiOutlined />,
+  mcp: <SafetyOutlined />,
+  'connector-catalog': <LinkOutlined />,
+  federation: <ClusterOutlined />,
+  bots: <CommentOutlined />,
+  routines: <FieldTimeOutlined />,
+  roles: <CrownOutlined />,
+  assistant: <RobotOutlined />,
+  models: <CloudServerOutlined />,
+  skills: <ThunderboltOutlined />,
+  runtime: <DesktopOutlined />,
+  browser: <ChromeOutlined />,
+  audit: <AuditOutlined />,
+  jobs: <ScheduleOutlined />,
+  settings: <SettingOutlined />,
+  announce: <NotificationOutlined />,
+  system: <DashboardOutlined />,
+}
+
+export function adminNavIcon(key: string): ReactNode {
+  return PLATFORM_ADMIN_ICON[key] ?? <SettingOutlined />
 }
