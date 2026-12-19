@@ -11,7 +11,7 @@ test('主站响应带第 16.2 节的安全响应头 @real', async ({ request }) 
   expect(h['content-security-policy']).toBe(cspFromSpec())
   expect(h['x-content-type-options']).toBe('nosniff')
   expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin')
-  expect(h['cross-origin-opener-policy']).toBe('same-origin')
+  expect(h['cross-origin-opener-policy']).toBe('same-origin-allow-popups')
   expect(h['strict-transport-security']).toContain('max-age=31536000')
 })
 
