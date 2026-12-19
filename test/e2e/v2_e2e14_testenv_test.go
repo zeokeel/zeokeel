@@ -99,6 +99,11 @@ func TestV2E2E14TestEnvIsolation(t *testing.T) {
 	require.Equal(t, true, saved["valid"], "%v", saved["diagnostics"])
 	e.publishDraft(e.admin, app)
 	e.waitTestEnv(e.admin, app, "同步发布内容", testEnvReady)
+	// 迁移完成后正式版能力注册表异步刷新：等新对象的能力出现再调用（不用 waitCapability，调用本身有副作用）
+	e.eventually(30*time.Second, "能力 "+app+".ticket.create 已注册", func() bool {
+		_, ok := e.capabilities(e.admin, app, "")[app+".ticket.create"]
+		return ok
+	})
 
 	t.Run("正式版确实发出请求", func(t *testing.T) {
 		e.callOK(e.admin, app+".ticket.create", map[string]any{"subject": "正式版工单"})
