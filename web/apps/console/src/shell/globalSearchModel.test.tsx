@@ -14,6 +14,7 @@ import {
   recordSearchEnabled,
   recordSnippet,
   SnippetText,
+  searchPages,
   takeAsk,
 } from './globalSearchModel.tsx'
 
@@ -115,5 +116,31 @@ describe('recordSnippet（搜索记录第二行摘要）', () => {
     expect(recordSnippet({ title: '客户', snippet: '联系人是张三' })).toBe('联系人是张三')
     expect(recordSnippet({ title: '客户', snippet: '   ' })).toBeUndefined()
     expect(recordSnippet({ title: '客户' })).toBeUndefined()
+  })
+})
+
+describe('功能页结果（ADR-489）', () => {
+  const pages = [
+    { key: 'models', label: '模型与计费', desc: '模型接入、价目与用量', href: '/admin/models' },
+    { key: 'audit', label: '审计查询', desc: '谁在什么时候做了什么', href: '/admin/audit' },
+    { key: 'me-security', label: '安全设置', href: '/me/security' },
+  ]
+  it('按名称与说明包含匹配，不分大小写；空输入不出结果', () => {
+    expect(searchPages('价目', pages).map((p) => p.key)).toEqual(['models'])
+    expect(searchPages('审计', pages).map((p) => p.key)).toEqual(['audit'])
+    expect(searchPages('  ', pages)).toEqual([])
+  })
+  it('名称命中排在说明命中之前，同一路径只出现一次', () => {
+    const dup = [...pages, { key: 'billing', label: '计费与用量', href: '/admin/models' }]
+    expect(searchPages('计费', dup).map((p) => p.key)).toEqual(['models'])
+    const two = [
+      { key: 'a', label: '用户', desc: '账号与离职', href: '/admin/users' },
+      { key: 'b', label: '离职交接', href: '/admin/handover' },
+    ]
+    expect(searchPages('离职', two).map((p) => p.key)).toEqual(['b', 'a'])
+  })
+  it('回车时功能页排在应用之后、对话之前', () => {
+    expect(firstSearchValue([], [], [], [], ['/admin/models'])).toBe('nav:/admin/models')
+    expect(firstSearchValue(['crm'], [], [], [], ['/admin/models'])).toBe('app:crm')
   })
 })

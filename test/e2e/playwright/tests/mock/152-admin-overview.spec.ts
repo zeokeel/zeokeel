@@ -36,3 +36,16 @@ test('管理概览：列出需要处理的事项与关键数字，点 "去处理
   await overview.locator('[data-attention="readiness.price"] a').click()
   await expect(page).toHaveURL(/\/admin\/models\/billing\?tab=prices&model=qwen/)
 })
+
+test('全局搜索也搜功能页：输入 "价目" 出现 "模型与计费"，回车直达（ADR-489）@mock', async ({ page, loginAs }) => {
+  await loginAs('admin')
+  await page.goto('/apps')
+  const box = page.locator('[data-zk="app-sider"]').getByRole('searchbox')
+  await box.fill('价目')
+  const hit = page.locator('[data-zk="search-page"]').first()
+  await expect(hit).toContainText('模型与计费')
+  await expect(hit).toContainText('管理后台')
+  await page.screenshot({ path: test.info().outputPath('search-pages.png') })
+  await box.press('Enter')
+  await expect(page).toHaveURL(/\/admin\/models/)
+})

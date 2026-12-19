@@ -40,8 +40,10 @@ export function firstSearchValue(
   templateNames: readonly string[],
   hits: readonly GlobalSearchHit[],
   conversationIds: readonly string[] = [],
+  pageHrefs: readonly string[] = [],
 ): string | undefined {
   if (appKeys[0]) return `app:${appKeys[0]}`
+  if (pageHrefs[0]) return `nav:${pageHrefs[0]}`
   if (conversationIds[0]) return `cnv:${conversationIds[0]}`
   for (const g of groupSearchHits(hits)) {
     for (const h of g.hits) {
@@ -94,4 +96,22 @@ export function takeAsk(search: string): { text: string; rest: string } | undefi
   p.delete('ask')
   const rest = p.toString()
   return { text, rest: rest ? `?${rest}` : '' }
+}
+
+export interface SearchPage {
+  key: string
+  /** 已翻译的名称与说明。 */
+  label: string
+  desc?: string | undefined
+  href: string
+}
+
+/** 功能页（侧栏与管理后台的导航项，ADR-489）：名称命中在前、说明命中在后；同一路径只保留第一个。 */
+export function searchPages<P extends SearchPage>(q: string, pages: readonly P[]): P[] {
+  const s = q.trim().toLowerCase()
+  if (!s) return []
+  const byName = pages.filter((p) => p.label.toLowerCase().includes(s))
+  const byDesc = pages.filter((p) => !byName.includes(p) && p.desc?.toLowerCase().includes(s))
+  const seen = new Set<string>()
+  return [...byName, ...byDesc].filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true)))
 }

@@ -1,4 +1,4 @@
-import { MessageOutlined, RobotOutlined, SearchOutlined } from '@ant-design/icons'
+import { AppstoreAddOutlined, MessageOutlined, RobotOutlined, SearchOutlined } from '@ant-design/icons'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   type AppItemV2,
@@ -13,7 +13,9 @@ import { AppIcon, appStage, cssVar, tokens, useDebounced } from '@zeokeel/ui'
 import { AutoComplete, Input, type InputRef } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useCapabilities } from '../features/useNav.ts'
+import { navHref } from '../features/nav.ts'
+import type { NavItem } from '../features/types.ts'
+import { useCapabilities, useNav } from '../features/useNav.ts'
 import { appAccessOf, appDisplayName, searchConsole } from '../shared/workbenchLogic.ts'
 import {
   askHref,
@@ -25,7 +27,9 @@ import {
   recordSearchAvailable,
   recordSearchEnabled as recordSearchLength,
   recordSnippet,
+  type SearchPage,
   SnippetText,
+  searchPages,
 } from './globalSearchModel.tsx'
 import { useTemplates } from './useConsole.ts'
 
@@ -38,6 +42,22 @@ export function appHref(a: AppItemV2, perms: MePermissions | undefined): string 
 /** 下拉中最多显示的应用、模板数：记录组排在模板之前，留出空间（复查第 2 项）。 */
 const APPS_SHOWN = 5
 const TEMPLATES_SHOWN = 3
+/** 下拉中最多显示的功能页数（ADR-489）。 */
+const PAGES_SHOWN = 5
+
+/** 功能页：主导航、个人设置与管理后台中当前用户可见的导航项（按权限过滤后的同一份 nav）。 */
+function usePages(): Array<SearchPage & { group: NavItem['group'] }> {
+  const { t } = useTranslation()
+  const items = [...useNav('main'), ...useNav('me'), ...useNav('platform-admin')]
+  return items.map((i) => ({
+    key: `${i.group}:${i.key}`,
+    group: i.group,
+    label: t(i.label),
+    desc: i.group === 'platform-admin' ? t(`adminEntry.desc.${i.key}`, { defaultValue: '' }) : undefined,
+    href: navHref(i),
+  }))
+}
+
 /** 下拉中最多显示的对话数（侧栏唯一的搜索也搜本人对话，ADR-424）。 */
 const CONVERSATIONS_SHOWN = 5
 
@@ -48,7 +68,7 @@ function isTyping(el: Element | null): boolean {
 }
 
 /**
- * 全局搜索（左侧栏品牌下方，ADR-424；侧栏只有这一个搜索）：应用名、本人对话（能用个人助理时，按标题）、模板名（前端过滤 platform.app.list / platform.template.list）；
+ * 全局搜索（左侧栏品牌下方，ADR-424；侧栏只有这一个搜索）：应用名、功能页（导航项名称与说明，ADR-489）、本人对话（能用个人助理时，按标题）、模板名（前端过滤 platform.app.list / platform.template.list）；
  * 输入至少两个字后另搜各应用的记录（platform.search，ADR-094），按应用分组。按 "/" 聚焦。
  */
 export function GlobalSearch({
@@ -68,6 +88,7 @@ export function GlobalSearch({
   const perms = usePermissionSet()
   const templates = useTemplates(withTemplates).data ?? []
   const r = searchConsole(q, apps, withTemplates ? templates : [])
+  const pages = searchPages(q, usePages()).slice(0, PAGES_SHOWN)
   const client = useApiClient()
   const caps = useCapabilities()
   // 记录检索：输入够长且部署开启了全文检索
@@ -136,6 +157,29 @@ export function GlobalSearch({
                 />,
                 appDisplayName(a),
                 a.key,
+              ),
+            })),
+          },
+        ]
+      : []),
+    ...(pages.length
+      ? [
+          {
+            label: t('globalSearch.pages'),
+            options: pages.map((p) => ({
+              value: `nav:${p.href}`,
+              label: (
+                <span data-zk="search-page">
+                  {label(
+                    <AppstoreAddOutlined />,
+                    p.label,
+                    p.group === 'platform-admin'
+                      ? t('globalSearch.pageAdmin')
+                      : p.group === 'me'
+                        ? t('globalSearch.pageMe')
+                        : '',
+                  )}
+                </span>
               ),
             })),
           },
@@ -237,7 +281,7 @@ export function GlobalSearch({
     setQ('')
     setPendingEnter(false)
     const [kind, key] = [v.slice(0, 4), v.slice(4)]
-    if (kind === 'rec:') navigate(key)
+    if (kind === 'rec:' || kind === 'nav:') navigate(key)
     else if (kind === 'cnv:') navigate(conversationHref(key))
     else if (kind === 'ask:') navigate(askHref(key))
     else if (kind === 'app:') {
@@ -251,6 +295,7 @@ export function GlobalSearch({
     r.templates.map((tp) => tp.name),
     recordHits,
     convItems.map((c) => c.id),
+    pages.map((p) => p.href),
   )
   // 回车时记录还在搜索：结果返回后打开第一项；用户继续输入则取消
   // biome-ignore lint/correctness/useExhaustiveDependencies: 只在结果变化时检查
