@@ -43,9 +43,7 @@ test('AI 模型页：填写 fakellm → 测试连接 → 保存（确认）→ A
   await new LoginPage(page).goto('/admin/system')
   await new LoginPage(page).login(adminUser, adminPass)
 
-  // 管理后台侧栏 "AI 助理" 分组中有 "模型与计费" 入口（ADR-421；旧地址 /admin/ai 跳转到 /admin/models）
-  // 当前在 "审计与系统" 分组：先展开 "AI 助理" 分组
-  await page.getByRole('menuitem', { name: 'AI 助理' }).click()
+  // 管理后台侧栏平铺（ADR-490），"AI 助理" 分组标题下直接有 "模型与计费" 入口（ADR-421；旧地址 /admin/ai 跳转到 /admin/models）
   const navLink = page.getByRole('link', { name: '模型与计费' }).first()
   await expect(navLink).toBeVisible()
   await navLink.click()

@@ -33,8 +33,10 @@ test('管理员：目录空态给导入命令；导入后开放给全员、改�
   await expect(root.locator('[data-zk="personal-mcp-admin"]')).toBeVisible()
   await shot(page, 'c01-catalog-empty')
 
-  // 侧栏：连接器与机器人分组（ADR-421）
-  await expect(page.getByRole('menuitem', { name: /连接器与机器人/ }).first()).toBeVisible()
+  // 侧栏：连接器与机器人分组（ADR-421；ADR-490 起为不可折叠的分组标题）
+  await expect(
+    page.locator('[data-zk="admin-nav"] .ant-menu-item-group-title').filter({ hasText: '连接器与机器人' }),
+  ).toBeVisible()
 
   m.importDemo()
   await root.locator('[data-action="catalog-refresh"]').click()

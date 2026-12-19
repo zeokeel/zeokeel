@@ -121,7 +121,8 @@ test('发送公告：全体员工与指定部门，发送前二次确认 @mock',
   }))
   await loginAs('admin')
   await page.goto('/admin')
-  await page.getByRole('link', { name: '发送公告' }).click()
+  // 入口页的卡片（侧栏平铺后同名入口也在侧栏，ADR-490）
+  await page.locator('main').getByRole('link', { name: '发送公告' }).click()
   await expect(page).toHaveURL(/\/admin\/announce$/)
 
   const form = page.locator('[data-zk="announce-form"]')
