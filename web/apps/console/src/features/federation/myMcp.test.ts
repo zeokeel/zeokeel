@@ -6,6 +6,7 @@ import {
   emptyDraft,
   headersObject,
   type PersonalMcpServer,
+  pendingPresets,
   serverStatus,
   testArgs,
   updateArgs,
@@ -115,5 +116,19 @@ describe('我的 MCP 连接：状态', () => {
     expect(serverStatus(server({ lastError: '连接失败' }), true)).toBe('error')
     expect(serverStatus(server({ toolCount: 0 }), true)).toBe('empty')
     expect(serverStatus(server(), true)).toBe('ok')
+  })
+})
+
+describe('我的 MCP 连接：内置推荐连接（ADR-497）', () => {
+  const presets = [
+    { key: 'notion', title: 'Notion', url: 'https://mcp.notion.com/mcp', description: 'n' },
+    { key: 'linear', title: 'Linear', url: 'https://mcp.linear.app/mcp', description: 'l' },
+  ]
+  it('已经连上的（地址相同，忽略大小写与末尾斜杠）不再推荐', () => {
+    const list = { allowed: true, max: 20, presets, servers: [server({ url: 'https://MCP.notion.com/mcp/' })] }
+    expect(pendingPresets(list).map((p) => p.key)).toEqual(['linear'])
+  })
+  it('旧服务端没有 presets 时为空', () => {
+    expect(pendingPresets({ allowed: true, max: 20, servers: [] })).toEqual([])
   })
 })

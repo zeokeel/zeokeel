@@ -38,11 +38,14 @@ function wizardErrors(d: ConnectDraft): Partial<Record<RemoteFieldKey, string>> 
 export function AddMcpWizard({
   open,
   allowed,
+  preset,
   onClose,
   onAdded,
 }: {
   open: boolean
   allowed: boolean
+  /** 从推荐连接进入：名称与地址已填好（ADR-497）。 */
+  preset?: { title: string; url: string }
   onClose: () => void
   onAdded: (s: PersonalMcpServer | undefined) => void
 }) {
@@ -50,7 +53,9 @@ export function AddMcpWizard({
   const client = useApiClient()
   const screens = Grid.useBreakpoint()
   const { busy, run } = useAction()
-  const [d, setD] = useState<ConnectDraft>(emptyConnectDraft)
+  const [d, setD] = useState<ConnectDraft>(() =>
+    preset ? { ...emptyConnectDraft(), title: preset.title, url: preset.url } : emptyConnectDraft(),
+  )
   const [touched, setTouched] = useState(false)
   const [probing, setProbing] = useState(false)
   const [result, setResult] = useState<ConnectResult | null>(null)

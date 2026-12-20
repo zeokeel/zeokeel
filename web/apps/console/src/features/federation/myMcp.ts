@@ -56,10 +56,29 @@ export interface PersonalMcpServer {
   stdio?: StdioInfo | null
 }
 
+/** 内置推荐连接：厂商官方托管的 MCP 服务，一键连接、各自授权（ADR-497）。 */
+export interface McpPreset {
+  key: string
+  title: string
+  url: string
+  description: string
+}
+
 export interface PersonalMcpList {
   allowed: boolean
   max: number
   servers: PersonalMcpServer[]
+  presets?: McpPreset[]
+}
+
+function sameMcpUrl(a: string, b: string): boolean {
+  const norm = (u: string) => u.trim().replace(/\/+$/, '').toLowerCase()
+  return norm(a) === norm(b)
+}
+
+/** 还没有连上的推荐连接（已有同地址的连接就不再推荐）。 */
+export function pendingPresets(list: PersonalMcpList): McpPreset[] {
+  return (list.presets ?? []).filter((p) => !list.servers.some((s) => sameMcpUrl(s.url, p.url)))
 }
 
 export interface PersonalMcpTestResult {

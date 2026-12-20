@@ -55,6 +55,10 @@ func TestPersonalMCPLifecycle(t *testing.T) {
 		return nil
 	})
 
+	// 列表带内置推荐连接（ADR-497）
+	if l := f.mustCall(bob, "platform.federation.mine.list", `{}`); len(l["presets"].([]any)) != len(MCPPresets) {
+		t.Fatalf("应返回内置推荐连接：%v", l["presets"])
+	}
 	// 别人看不到、改不了、删不了
 	if l := f.mustCall(bob, "platform.federation.mine.list", `{}`); len(l["servers"].([]any)) != 0 {
 		t.Fatalf("别人的连接不应可见：%v", l)

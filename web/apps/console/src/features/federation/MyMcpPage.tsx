@@ -2,7 +2,7 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { EmptyState, ErrorState, errorText, PageHeader, tokens } from '@zeokeel/ui'
+import { cssVar, EmptyState, ErrorState, errorText, PageHeader, px, tokens } from '@zeokeel/ui'
 import { Alert, Button, Card, Drawer, Form, Grid, Input, Radio, Skeleton, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -18,10 +18,12 @@ import {
   draftFromServer,
   emptyDraft,
   type McpDraft,
+  type McpPreset,
   MY_MCP_KEY,
   type PersonalMcpList,
   type PersonalMcpServer,
   type PersonalMcpTestResult,
+  pendingPresets,
   testArgs,
   updateArgs,
 } from './myMcp.ts'
@@ -277,7 +279,7 @@ export function MyMcpPage({ embedded = false }: { embedded?: boolean } = {}) {
   const client = useApiClient()
   const qc = useQueryClient()
   const { busy, run, message } = useAction()
-  const [drawer, setDrawer] = useState<{ editing: PersonalMcpServer | null } | null>(null)
+  const [drawer, setDrawer] = useState<{ editing: PersonalMcpServer | null; preset?: McpPreset } | null>(null)
   // 直达并高亮：助理提示 "授权已过期"（?reauthorize=<id>，ADR-380）、会话菜单 "去查看"（?mcp=<id>，r7 遗留 3）
   const search = useLocation().search
   const q = useQuery({
@@ -290,6 +292,7 @@ export function MyMcpPage({ embedded = false }: { embedded?: boolean } = {}) {
   const allowed = q.data?.allowed ?? true
   const servers = q.data?.servers ?? []
   const full = servers.length >= (q.data?.max ?? 20)
+  const presets = q.data && allowed ? pendingPresets(q.data) : []
   const refresh = () => qc.invalidateQueries({ queryKey: MY_MCP_KEY })
   const act = (fn: () => Promise<unknown>, ok: string) =>
     void run(async () => {
@@ -391,6 +394,51 @@ export function MyMcpPage({ embedded = false }: { embedded?: boolean } = {}) {
           ))}
         </div>
       )}
+      {presets.length > 0 && (
+        <section
+          data-zk="my-mcp-presets"
+          aria-labelledby="my-mcp-presets-title"
+          style={{ display: 'grid', gap: tokens.space[2] }}
+        >
+          <div>
+            <Typography.Text strong id="my-mcp-presets-title">
+              {t('myMcp.presets.title')}
+            </Typography.Text>
+            <div style={{ color: cssVar('color.textSecondary'), fontSize: tokens.font.size.xs }}>
+              {t('myMcp.presets.hint')}
+            </div>
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${px(240)}), 1fr))`,
+              gap: tokens.space[3],
+            }}
+          >
+            {presets.map((p) => (
+              <Card key={p.key} size="small" data-zk="my-mcp-preset" data-key={p.key}>
+                <div style={{ display: 'flex', gap: tokens.space[3], alignItems: 'flex-start' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Typography.Text strong>{p.title}</Typography.Text>
+                    <div style={{ color: cssVar('color.textSecondary'), fontSize: tokens.font.size.xs }}>
+                      {p.description}
+                    </div>
+                  </div>
+                  <Button
+                    size="small"
+                    data-action="my-mcp-preset-connect"
+                    data-key={p.key}
+                    disabled={full}
+                    onClick={() => setDrawer({ editing: null, preset: p })}
+                  >
+                    {t('myMcp.presets.connect')}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
       <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs }}>
         {t('myMcp.otherTools')} <Link to="/me/mcp">{t('mcpConnect.nav')}</Link>
       </Typography.Text>
@@ -398,6 +446,7 @@ export function MyMcpPage({ embedded = false }: { embedded?: boolean } = {}) {
         <AddMcpWizard
           open
           allowed={allowed}
+          preset={drawer.preset}
           onClose={() => {
             setDrawer(null)
             void refresh()

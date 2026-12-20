@@ -57,6 +57,13 @@ function probe(url: string, token: string): { tools: MockMcpServer['tools']; err
 let seq = 0
 const newId = () => `0193c0de-0000-7000-8000-${String(++seq).padStart(12, '0')}`
 
+// 内置推荐连接（与后端 internal/federation/presets.go 一致，ADR-497）
+export const MCP_PRESETS = [
+  { key: 'notion', title: 'Notion', url: 'https://mcp.notion.com/mcp', description: '搜索、阅读和编辑你有权限的 Notion 页面与数据库' },
+  { key: 'tencent-docs', title: '腾讯文档', url: 'https://docs.qq.com/openapi/mcp', description: '查找、阅读和编辑你的腾讯文档、表格' },
+  { key: 'linear', title: 'Linear', url: 'https://mcp.linear.app/mcp', description: '查看和更新你在 Linear 里的议题、项目' },
+]
+
 export function installPersonalMcp(b: MockBackend, init: Partial<PersonalMcpMock> = {}): PersonalMcpMock {
   const m: PersonalMcpMock = { allowed: true, servers: [], flows: [], ...init }
   const baseView = (s: MockMcpServer, conv?: string) => ({
@@ -95,6 +102,7 @@ export function installPersonalMcp(b: MockBackend, init: Partial<PersonalMcpMock
   b.on('platform.federation.mine.list', (a: Args, ctx) => ({
     allowed: m.allowed,
     max: 20,
+    presets: MCP_PRESETS,
     servers: m.servers
       .filter((s) => s.ownerId === ctx.user.id)
       .map((s) => view(s, a.conversationId as string | undefined)),
@@ -296,7 +304,7 @@ function installPersonalMcpAuth(
     const out = { callbackUrl: CALLBACK }
     if (url.includes('down'))
       return { ...out, result: 'unreachable', error: '地址无法访问：服务没有在运行或端口不对，请检查地址' }
-    if (url.includes('oauth')) {
+    if (url.includes('oauth') || MCP_PRESETS.some((p) => p.url === url)) {
       if (url.includes('noreg') && !String(a.clientId ?? '').trim()) return { ...out, result: 'need_client_id' }
       return { ...out, result: 'authorize', ...newFlow(ctx.user.id, String(a.title), url) }
     }

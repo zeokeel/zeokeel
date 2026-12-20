@@ -167,6 +167,11 @@ export const messages = {
       adminOffShort: '管理员已关闭个人 MCP 连接',
       full: '最多添加 {{max}} 个连接',
       otherTools: '想在 Claude、Cursor 等工具里使用本平台？请看',
+      presets: {
+        title: '推荐连接',
+        hint: '这些服务的官方连接，点"连接"后用你自己的账号登录授权，只有你自己的助理能用。',
+        connect: '连接',
+      },
       status: {
         ok: '可用 · {{count}} 个工具',
         off: '已停用',
@@ -510,6 +515,11 @@ export const messages = {
       adminOffShort: 'Turned off by your administrator',
       full: 'At most {{max}} connections',
       otherTools: 'Want to use this platform in Claude, Cursor and other tools? See',
+      presets: {
+        title: 'Recommended connections',
+        hint: 'Official connections for these services. Click Connect and sign in with your own account; only your own assistant can use them.',
+        connect: 'Connect',
+      },
       status: {
         ok: 'Available · {{count}} tools',
         off: 'Disabled',

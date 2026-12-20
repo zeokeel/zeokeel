@@ -243,9 +243,10 @@ func (s *Service) personalSpecs() []contract.CapabilitySpec {
 	test.SecretInput = secret
 	specs := []contract.CapabilitySpec{
 		querySpec("platform.federation.mine.list", "我的 MCP 连接",
-			"列出本人添加的 MCP 连接及其工具；给出 conversationId 时 sessionEnabled 表示该连接在这个会话中是否打开。allowed 为管理员是否允许个人连接。",
+			"列出本人添加的 MCP 连接及其工具；给出 conversationId 时 sessionEnabled 表示该连接在这个会话中是否打开。allowed 为管理员是否允许个人连接。presets 为内置推荐连接（厂商官方托管的 MCP 服务，用 mine.connect 一键连接）。",
 			prop("conversationId", uuidType),
-			outSchema(prop("allowed", `{"type":"boolean"}`)+","+prop("max", `{"type":"integer"}`)+","+prop("servers", `{"type":"array","items":`+conn+`}`), "allowed", "max", "servers"),
+			outSchema(prop("allowed", `{"type":"boolean"}`)+","+prop("max", `{"type":"integer"}`)+","+prop("servers", `{"type":"array","items":`+conn+`}`)+","+
+				prop("presets", `{"type":"array","items":{"type":"object","properties":{"key":{"type":"string"},"title":{"type":"string"},"url":{"type":"string"},"description":{"type":"string"}},"required":["key","title","url","description"]}}`), "allowed", "max", "servers"),
 			s.mineList, ex("我的 MCP 连接", `{}`)),
 		add, update, test,
 		selfSpec("platform.federation.mine.refresh", "刷新连接的工具", "重新连接外部 MCP 服务器，更新工具列表。",
@@ -423,7 +424,7 @@ func (s *Service) mineList(ctx context.Context, c *contract.Call) (*contract.Res
 	if err != nil {
 		return nil, err
 	}
-	return &contract.Result{Value: map[string]any{"allowed": allowed, "max": MaxPersonalServers, "servers": servers}}, nil
+	return &contract.Result{Value: map[string]any{"allowed": allowed, "max": MaxPersonalServers, "servers": servers, "presets": MCPPresets}}, nil
 }
 
 func (s *Service) mineAdd(ctx context.Context, c *contract.Call) (*contract.Result, error) {

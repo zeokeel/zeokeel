@@ -552,6 +552,20 @@
 
 **表（迁移 `0050_personal_mcp_oauth`）**：`fed_personal_server` 增加 `auth_kind`、`oauth_config`（发现结果与 Client ID，非机密）、`oauth_client_secret`、`oauth_access`、`oauth_refresh`（密文）、`oauth_expires_at`、`oauth_expired`；新表 `fed_personal_oauth_flow`（见迁移文件）。
 
+#### 5.6.3 内置推荐连接（ADR-497）
+
+平台内置三个厂商官方托管的远程 MCP 服务，默认对所有员工显示在 "自定义连接" 组的 "推荐连接" 里（管理员关闭个人 MCP 连接时不显示）：
+
+| 键 | 名称 | 地址 |
+|---|---|---|
+| `notion` | Notion | `https://mcp.notion.com/mcp` |
+| `tencent-docs` | 腾讯文档 | `https://docs.qq.com/openapi/mcp` |
+| `linear` | Linear | `https://mcp.linear.app/mcp` |
+
+- 列表来自 `internal/federation/presets.go`（`MCPPresets`），由 `platform.federation.mine.list` 的 `presets` 返回；员工已有同地址（忽略大小写与末尾 `/`）的连接时，界面不再推荐这一项。
+- 点 "连接" 打开添加向导，名称与地址已填好；之后与员工自己添加的连接完全一样：`mine.connect` 探测 → 自动发现授权服务器、动态注册客户端 → 员工用自己的账号授权 → 创建个人连接（第 5.6.1 节）。三家都返回 401 + `resource_metadata`，都支持动态注册与 PKCE S256（2026-12-21 从演示服务器实测）。
+- 来源：DeepSeek dsh 0.3.0-rc.4 内置连接器 `@deepseek-ai/dsh-notion`、`-tencent-docs`、`-linear`（同样只注册托管 MCP 地址，由 MCP 管理器负责 OAuth）。dsh 的另一个连接器腾讯会议是命令行工具（`@tencentcloud/tmeet`），按第 5.1.1 节的命令行连接器另行接入。
+
 #### 5.6.2 命令型自定义连接：在员工电脑环境里按需启动（r7stdio，ADR-413～416，迁移 0058）
 
 很多 MCP 服务的说明只给一条启动命令（`npx -y …`、`uvx …`、`python -m …`），没有网络地址。这类服务在员工自己的电脑环境（第 20 章的沙箱）里运行：用员工自己的身份、工作区、HOME 与环境变量，平台经进程的标准输入输出与它说 MCP。

@@ -4136,6 +4136,12 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-497 内置推荐连接：Notion、腾讯文档、Linear 的官方 MCP 一键连接（已接受，2026-12-21；新增第 23.5.6.3 节）
+
+- **背景**：用户要求把 DeepSeek dsh 里的其他连接器也默认放上、所有员工可用。dsh 0.3.0-rc.4 除飞书、钉钉、企业微信外还有四个：Notion、腾讯文档、Linear 只注册厂商托管的 MCP 地址，由 MCP 管理器负责 OAuth；腾讯会议是命令行工具 `tmeet`。平台的个人 MCP 连接已支持自动发现与动态注册（第 23.5.6.1 节），员工只要知道地址就能连，但大多数人不知道这些地址。
+- **决策**：在 `internal/federation/presets.go` 内置这三个地址，`platform.federation.mine.list` 增加可选输出 `presets`；"自定义连接" 里显示 "推荐连接" 卡片，点 "连接" 打开已填好名称和地址的添加向导，后续流程不变。管理员关闭个人 MCP 连接时不显示。不新增表、不新增能力，连接仍是员工自己的个人连接。
+- **后果**：员工两三次点击就能连上这三个服务；授权在员工浏览器里完成，平台服务器需要能访问三家的元数据、注册和令牌地址。腾讯会议按命令行连接器另行接入。回归用例：`internal/federation` 的 `TestMCPPresets` 与 `TestPersonalMCPLifecycle`，前端 `myMcp.test.ts`，mock 端到端 `153-mcp-presets.spec.ts`。
+
 ## ADR-496 沙箱网卡改用 netlink 按进程号移入，不依赖 CAP_SYS_PTRACE（已接受，2026-12-21；修订第 20 章强制出网默认接入）
 
 - **背景**：演示环境里员工点开钉钉授权，弹窗还没出现就报错。`dws auth login --device` 在沙箱里连代理 `10.200.0.1:20000` 时报 `network is unreachable`。审计 `platform.runtime.exec` 的告警显示，所有沙箱执行（包括对话里的命令）的网络接入都失败了：`ip link set zeokeel-g0000 netns <pid>` 返回 `Invalid "netns" value`，平台回退为无网络，但仍按会话网关注入了 `HTTP(S)_PROXY`。在演示容器里复现：容器内 iproute2 6.15，目标进程属主是映射后的 uid 100000 时失败，属主是 root 时成功。Docker 默认不给容器 `CAP_SYS_PTRACE`，这个版本的 `ip` 先打开 `/proc/<pid>/ns/net`，跨属主打开需要这项能力。本机测试用宿主 root、能力齐全，没有暴露。
