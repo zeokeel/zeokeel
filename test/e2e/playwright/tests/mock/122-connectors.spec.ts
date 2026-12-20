@@ -43,7 +43,8 @@ test('管理员：目录空态给导入命令；导入后开放给全员、改�
   const demo = root.locator('[data-zk="catalog-item"][data-name="demo"]')
   await expect(demo).toContainText('演示连接器')
   await expect(demo).toContainText('1.0.0 · MIT')
-  await expect(demo.locator('[data-zk="catalog-grants"]')).toHaveText('未开放')
+  // 没有设置开放范围 = 全员（ADR-493）
+  await expect(demo.locator('[data-zk="catalog-grants"]')).toHaveText('全员')
   // 需要的应用凭据：智能机器人的凭据在企业机器人渠道里填（用户追加 3）
   const orgItem = root.locator('[data-zk="catalog-item"][data-name="demo_org"]')
   await expect(orgItem).toContainText('企业微信智能机器人')
@@ -54,14 +55,20 @@ test('管理员：目录空态给导入命令；导入后开放给全员、改�
 
   await demo.locator('[data-action="connector-grant-edit"]').click()
   const modal = page.locator('[data-zk="connector-grant-modal"]')
-  await expect(modal).toContainText('还没有选择部门或用户组')
-  await modal.locator('[data-action="connector-grant-all"]').click()
+  await expect(modal.getByRole('checkbox', { name: '开放给全员' })).toBeChecked()
   await page.locator('[data-action="connector-grant-save"]').click()
   await expect(demo.locator('[data-zk="catalog-grants"]')).toHaveText('全员')
   expect(backend.callsOf('platform.connector.grant.set').at(-1)?.args).toMatchObject({
     name: 'demo',
     grants: [{ subjectType: 'all' }],
   })
+
+  // 管理员关闭：状态显示已关闭；再打开
+  await demo.locator('[data-action="connector-admin-enabled"]').click()
+  await expect.poll(() => m.options.get('demo')?.enabled).toBe(false)
+  await expect(demo).toContainText('已关闭')
+  await demo.locator('[data-action="connector-admin-enabled"]').click()
+  await expect.poll(() => m.options.get('demo')?.enabled).toBe(true)
 
   await demo.locator('[data-action="connector-allow-session"]').click()
   await expect.poll(() => m.options.get('demo')?.allowSessionRule).toBe(false)
@@ -186,6 +193,7 @@ test('员工：三组卡片 → 授权弹窗（链接、倒计时）→ 手机�
   const mcp = installPersonalMcp(backend)
   seedPersonalMcp(mcp, crm.users.sales1.id)
   installWechat(backend)
+  m.options.set('demo', { enabled: false, allowPersonalAuth: false, allowSessionRule: true })
   const me = crm.users.sales1.id
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
@@ -194,18 +202,18 @@ test('员工：三组卡片 → 授权弹窗（链接、倒计时）→ 手机�
   await expect(root.getByRole('heading', { name: '连接器', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(root.locator('[data-zk="connectors-group-find"]')).toContainText('在哪里找助理')
   await expect(root.locator('#wechat')).toBeVisible()
-  // 管理员还没开放：灰色卡片、没有按钮
+  // 管理员关闭（连接器默认对全员开放，ADR-493）：灰色卡片、没有按钮
   const demo = root.locator('[data-zk="connector-card"][data-name="demo"]')
   await expect(demo).toHaveAttribute('data-status', 'not_enabled')
-  await expect(demo).toContainText('管理员还没有开通')
+  await expect(demo).toContainText('管理员已关闭')
   await expect(demo.locator('button')).toHaveCount(0)
   // 自定义连接并入（复用我的 MCP 连接）
   await expect(root.locator('[data-zk="connectors-group-custom"] [data-zk="my-mcp-server"]')).toHaveCount(1)
   await expect(root).not.toContainText(/token|OAuth|CLI/i)
   await shot(page, 'c06-mine-not-enabled', true)
 
-  // 管理员开放后：未连接 → 授权
-  m.grants.set('demo', [{ subjectType: 'all', label: '全员' }])
+  // 管理员重新打开后：未连接 → 授权
+  m.options.set('demo', { enabled: true, allowPersonalAuth: false, allowSessionRule: true })
   await page.reload()
   await expect(demo).toHaveAttribute('data-status', 'not_connected')
   await expect(demo).toContainText('需要你用演示公司账号授权一次')
@@ -360,4 +368,33 @@ test('手机宽度与深色模式：卡片不溢出、授权弹窗只给按钮�
   await expect(page.locator('[data-zk="m-connector-row"][data-status="available"]')).toHaveCount(1, { timeout: 10_000 })
   await expect(page.locator('[data-action="m-connector-toggle"]')).toHaveCount(1)
   await shot(page, 'c13-mobile', true)
+})
+
+test('员工：飞书这类两步授权——先关联自己的应用，再登录授权，弹窗自动进入第二步（ADR-493） @mock', async ({
+  page,
+  backend,
+  crm,
+  loginAs,
+}) => {
+  const m = installConnectors(backend)
+  m.twoStep.add('demo')
+  const me = crm.users.sales1.id
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await loginAs('sales1')
+  await page.goto('/me/connectors')
+  const demo = page.locator('[data-zk="connector-card"][data-name="demo"]')
+  await expect(demo).toHaveAttribute('data-status', 'not_connected', { timeout: 15_000 })
+  await demo.locator('[data-action="connector-authorize"]').click()
+  const auth = page.locator('[data-zk="connector-auth-modal"]')
+  await expect(auth.locator('[data-zk="connector-auth"]')).toHaveAttribute('data-step', 'link_app')
+  await expect(auth).toContainText('第 1 步（共 2 步）')
+  await expect(auth.locator('[data-zk="connector-auth-qr"]')).toHaveCount(0)
+  await expect(auth.locator('[data-action="connector-auth-open"]')).toHaveAttribute('href', /open\.demo\.example\/app/)
+  m.approve(me, 'demo')
+  await expect(auth.locator('[data-zk="connector-auth"]')).toHaveAttribute('data-step', 'sign_in', { timeout: 8000 })
+  await expect(auth).toContainText('第 2 步（共 2 步）')
+  await expect(auth.locator('[data-zk="connector-auth-qr"]')).toBeVisible()
+  m.approve(me, 'demo')
+  await expect(auth.locator('[data-zk="connector-auth"]')).toHaveAttribute('data-status', 'done', { timeout: 8000 })
+  await expect(demo).toHaveAttribute('data-status', 'available', { timeout: 8000 })
 })

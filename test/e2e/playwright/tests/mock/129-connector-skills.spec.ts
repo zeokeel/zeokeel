@@ -55,9 +55,11 @@ test('员工：未授权 → 暂未生效 + 去授权；授权后已生效；点
   await expect(g.locator('[data-zk="connector-skill-hint"]')).toContainText('打开演示连接器后')
 })
 
-test('公司没开通：我的技能里没有连接器技能分组 @mock', async ({ page, backend, crm: _crm, loginAs }) => {
+test('管理员关闭了连接器：我的技能里没有连接器技能分组 @mock', async ({ page, backend, crm: _crm, loginAs }) => {
   installMySkills(backend)
-  installConnectors(backend)
+  const m = installConnectors(backend)
+  for (const p of m.packages)
+    m.options.set(p.name, { enabled: false, allowPersonalAuth: false, allowSessionRule: true })
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
   await page.goto('/assistant/skills')
@@ -76,10 +78,9 @@ test('管理员：技能页列出已导入连接器的技能，可查看全文 @
   await expect(sec.locator('[data-zk="connector-skill-state"]')).toHaveCount(0)
   await expect(sec.locator('[data-action="connector-skill-authorize"]')).toHaveCount(0)
   await sec.locator('[data-zk="connector-skill"][data-key="demo/overview"]').click()
-  await expect(page.locator('.ant-drawer').filter({ hasText: '演示连接器使用总览' })).toContainText(
-    '先查清楚再动手',
-    { timeout: 10_000 },
-  )
+  await expect(page.locator('.ant-drawer').filter({ hasText: '演示连接器使用总览' })).toContainText('先查清楚再动手', {
+    timeout: 10_000,
+  })
   await shot(page, 'r7pack-03-admin-skills')
 })
 
@@ -99,7 +100,9 @@ test('手机端只读列出；375 深色桌面页不溢出 @mock', async ({ page
 
   await page.goto('/assistant/skills')
   await expect(page.locator('[data-zk="connector-skills"]')).toBeVisible({ timeout: 15_000 })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
   expect(overflow).toBeLessThanOrEqual(1)
   await shot(page, 'r7pack-05-dark-375', true)
 })

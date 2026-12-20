@@ -159,7 +159,7 @@ func TestConnectorFrameworkEndToEnd(t *testing.T) {
 	ctx := context.Background()
 	staff := principal(f.staff)
 
-	// 1. 导入后未开放：员工看到灰卡"管理员还没有开通"，沙箱不挂载。
+	// 1. 导入后默认对全员开放（ADR-493），但需要的企业应用没配：员工看到灰卡"管理员还没有开通"，沙箱不挂载。
 	c := f.card(t, f.staff)
 	assert.Equal(t, "not_enabled", c["status"])
 	assert.Equal(t, "管理员还没有开通", c["statusText"])
@@ -183,7 +183,7 @@ func TestConnectorFrameworkEndToEnd(t *testing.T) {
 	assert.Equal(t, "MIT", it["license"])
 	assert.Equal(t, map[string]any{"kind": "feishu", "title": "飞书", "configured": false}, it["enterpriseApp"])
 	assert.Equal(t, []any{}, it["grants"])
-	assert.Equal(t, map[string]any{"allowPersonalAuth": false, "allowSessionRule": true}, it["options"])
+	assert.Equal(t, map[string]any{"enabled": true, "allowPersonalAuth": false, "allowSessionRule": true}, it["options"])
 	var pkgRows int
 	e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT count(*) FROM platform.connector_package WHERE name = 'demo' AND current`).Scan(&pkgRows)
@@ -494,4 +494,46 @@ func TestConnectorSandboxMounts(t *testing.T) {
 	}
 	assert.Empty(t, run(f.other).ReadOnlyMounts, "没有开放给他的连接器不可见")
 	assert.Empty(t, runAs(f.staff, false).ReadOnlyMounts, "普通命令（bash）不挂载连接器目录")
+}
+
+// 连接器默认对全员开放（ADR-493）：没有开放范围 = 全员；管理员可以关闭，或限定部门 / 用户组。
+func TestConnectorOpenByDefaultAndDisable(t *testing.T) {
+	f := newConnFixture(t)
+	e := f.e
+	ctx := context.Background()
+	files := demoConnectorFiles("solo", "2.0.0")
+	files["solo/connector.yaml"] = strings.NewReplacer("  modes: [org, personal]\n  default: org\n", "  modes: [personal]\n", "enterprise_app: feishu\n", "").Replace(files["solo/connector.yaml"])
+	_, err := ImportConnectors(ctx, ConnectorImportOptions{Dir: f.dir, TarPath: writeConnectorTar(t, files)})
+	require.NoError(t, err)
+	e.svc.RegisterConnectorDriver("solo", f.drv)
+	soloOf := func(user uuid.UUID) map[string]any {
+		return e.mustInvoke(t, principal(user), "platform.connector.get", map[string]any{"name": "solo"})
+	}
+
+	// 没设置过开放范围：任何员工都能自己授权
+	assert.Equal(t, "not_connected", soloOf(f.other)["status"])
+	assert.Equal(t, "not_connected", soloOf(f.staff)["status"])
+
+	// 管理员关闭：员工看到"管理员已关闭"，不能授权、不能调用
+	it := e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "solo", "enabled": false})
+	assert.Equal(t, false, it["options"].(map[string]any)["enabled"])
+	c := soloOf(f.other)
+	assert.Equal(t, "not_enabled", c["status"])
+	assert.Equal(t, "管理员已关闭", c["statusText"])
+	_, err = e.invoke(t, principal(f.other), "platform.connector.auth.start", map[string]any{"name": "solo"})
+	assert.Error(t, err)
+	_, err = e.svc.ConnectorExec(ctx, f.other, uuid.Nil, "solo")
+	assert.Equal(t, ConnectorReasonNotEnabled, connReason(err))
+
+	// 重新打开并限定市场部：只有市场部员工可用
+	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "solo", "enabled": true})
+	e.mustInvoke(t, e.admin, "platform.connector.grant.set", map[string]any{"name": "solo", "grants": []any{map[string]any{"subjectType": "department", "subjectId": f.deptID}}})
+	assert.Equal(t, "not_connected", soloOf(f.staff)["status"])
+	c = soloOf(f.other)
+	assert.Equal(t, "not_enabled", c["status"])
+	assert.Equal(t, "没有开放给你", c["statusText"])
+
+	// 清空开放范围 = 回到全员
+	e.mustInvoke(t, e.admin, "platform.connector.grant.set", map[string]any{"name": "solo", "grants": []any{}})
+	assert.Equal(t, "not_connected", soloOf(f.other)["status"])
 }

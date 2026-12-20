@@ -103,7 +103,11 @@ export function ConnectorAuthModal({
       void client
         .call<AuthPoll>('platform.connector.auth.poll', { name: card.name, state: prompt.state })
         .then((r) => {
-          if (r.status === 'done') finish(r.card)
+          if (r.status === 'pending' && r.next) {
+            // 分步授权进入下一步（飞书：关联应用完成 → 登录，ADR-493）：换成新的提示与 state
+            stateRef.current = r.next.state
+            setPrompt(r.next)
+          } else if (r.status === 'done') finish(r.card)
           else if (r.status === 'org_disabled') {
             setStatus(r.status)
             setOrgDisabled(r.message ?? '')

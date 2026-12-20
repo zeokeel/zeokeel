@@ -38,50 +38,79 @@ var connectorURLRe = regexp.MustCompile(`https?://[^\s"'<>]+`)
 
 // LarkConnectorDriver：企业凭据（bot）或员工个人授权（user，设备码）。
 // 个人授权的登录状态与刷新令牌由 lark-cli 保存在 HOME（指向员工工作区的专用目录），由它自己续期（ADR-402）。
-type LarkConnectorDriver struct{ s *Service }
+type LarkConnectorDriver struct {
+	s       *Service
+	mu      sync.Mutex
+	linking map[string]bool // 处于第一步（关联应用）的授权 state
+}
 
 // NewLarkConnectorDriver 创建飞书驱动。
-func NewLarkConnectorDriver(s *Service) *LarkConnectorDriver { return &LarkConnectorDriver{s: s} }
+func NewLarkConnectorDriver(s *Service) *LarkConnectorDriver {
+	return &LarkConnectorDriver{s: s, linking: map[string]bool{}}
+}
 
 var _ ConnectorAuthDriver = (*LarkConnectorDriver)(nil)
 var _ ConnectorResultClassifier = (*LarkConnectorDriver)(nil)
 
-func larkAppEnv(app *EnterpriseAppSecret) []string {
-	if app == nil || app.AppID == "" {
-		return nil
-	}
-	env := []string{"LARKSUITE_CLI_APP_ID=" + app.AppID, "LARKSUITE_CLI_APP_SECRET=" + app.Secret}
-	if app.Domain == "lark" {
-		env = append(env, "LARKSUITE_CLI_BRAND=lark")
-	}
-	return env
+// Env 实现 ConnectorDriver：员工用自己关联的飞书应用与账号（ADR-493），不注入任何公司凭据；
+// lark-cli 的配置与登录状态都在 HOME（员工工作区的专用目录）。
+func (d *LarkConnectorDriver) Env(_ context.Context, in ConnectorEnvInput) ([]string, error) {
+	return larkEnv(in.StateDir), nil
 }
 
-// Env 实现 ConnectorDriver。
-func (d *LarkConnectorDriver) Env(_ context.Context, in ConnectorEnvInput) ([]string, error) {
-	env := larkAppEnv(in.App)
-	if in.Mode == ConnectorModePersonal {
-		env = append(env, "LARKSUITE_CLI_DEFAULT_AS=user")
-	} else {
-		env = append(env, "LARKSUITE_CLI_DEFAULT_AS=bot")
+func larkEnv(stateDir string) []string {
+	env := []string{"LARKSUITE_CLI_DEFAULT_AS=user"}
+	if stateDir != "" {
+		env = append(env, "HOME="+stateDir)
 	}
-	if in.StateDir != "" {
-		env = append(env, "HOME="+in.StateDir)
-	}
-	return env, nil
+	return env
 }
 
 func (d *LarkConnectorDriver) authEnv(ctx context.Context, in ConnectorAuthInput) []string {
-	env := append(larkAppEnv(in.App), "LARKSUITE_CLI_DEFAULT_AS=user")
-	if dir := d.s.connectorStateDir(ctx, in.UserID, in.Manifest.Name); dir != "" {
-		env = append(env, "HOME="+dir)
-	}
-	return env
+	return larkEnv(d.s.connectorStateDir(ctx, in.UserID, in.Manifest.Name))
 }
 
-// StartAuth：`auth login --no-wait --json --recommend` 取得链接与 device_code，再在后台 `auth login --device-code` 等员工授权。
+// larkConfigLinkRe 匹配 `config init --new` 单独一行打印的应用配置页面（飞书 / Lark 开放平台）。
+var larkConfigLinkRe = regexp.MustCompile(`(?m)^\s*(https://[^\s"'<>]*(?:feishu\.cn|larksuite\.com)[^\s"'<>]*)\s*$`)
+
+// StartAuth：先看 lark-cli 是否已关联应用（`auth status --json`）。没有时第一步 `config init --new`：
+// 员工在飞书页面新建或选择自己的应用；完成后 PollAuth 自动进入第二步登录（ADR-493，参照官方 CLI 的流程）。
+// 已关联时直接登录：`auth login --no-wait --json --recommend` 取得链接与 device_code，再在后台 `auth login --device-code` 等员工授权。
 func (d *LarkConnectorDriver) StartAuth(ctx context.Context, in ConnectorAuthInput) (*ConnectorAuthPrompt, error) {
 	env := d.authEnv(ctx, in)
+	st, err := d.s.runConnectorAuthSync(ctx, in, []string{"auth", "status", "--json"}, env, 30*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	if st.ExitCode != 0 && containsAny(st.Stdout+"\n"+st.Stderr, "not_configured") {
+		return d.startLinkApp(ctx, in, env)
+	}
+	return d.startSignIn(ctx, in, env)
+}
+
+func (d *LarkConnectorDriver) startLinkApp(ctx context.Context, in ConnectorAuthInput, env []string) (*ConnectorAuthPrompt, error) {
+	job, err := d.s.startConnectorLogin(ctx, in, []string{"config", "init", "--new"}, env, 10*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	out, ok := waitConnectorLoginPrompt(ctx, job, larkConfigLinkRe.MatchString)
+	if !ok {
+		d.s.conn.logins.drop(in.UserID, in.Manifest.Name, job.State)
+		if containsAny(out, "network", "dial tcp", "timeout") {
+			return nil, connectorError(ConnectorReasonUnreachable, in.Manifest.Title)
+		}
+		return nil, contract.Errorf(contract.CodeUnavailable, "暂时没能打开%s的应用设置页面，请稍后重试", in.Manifest.Title)
+	}
+	d.mu.Lock()
+	if d.linking == nil {
+		d.linking = map[string]bool{}
+	}
+	d.linking[job.State] = true
+	d.mu.Unlock()
+	return &ConnectorAuthPrompt{State: job.State, Kind: "link", Step: "link_app", URL: larkConfigLinkRe.FindStringSubmatch(out)[1], ExpiresAt: job.Expires}, nil
+}
+
+func (d *LarkConnectorDriver) startSignIn(ctx context.Context, in ConnectorAuthInput, env []string) (*ConnectorAuthPrompt, error) {
 	res, err := d.s.runConnectorAuthSync(ctx, in, []string{"auth", "login", "--no-wait", "--json", "--recommend"}, env, 30*time.Second)
 	if err != nil {
 		return nil, err
@@ -103,13 +132,13 @@ func (d *LarkConnectorDriver) StartAuth(ctx context.Context, in ConnectorAuthInp
 	if err != nil {
 		return nil, err
 	}
-	return &ConnectorAuthPrompt{State: job.State, Kind: "device", URL: out.URL, UserCode: out.UserCode, ExpiresAt: job.Expires}, nil
+	return &ConnectorAuthPrompt{State: job.State, Kind: "device", Step: "sign_in", URL: out.URL, UserCode: out.UserCode, ExpiresAt: job.Expires}, nil
 }
 
 func larkLoginStartError(title string, res *AgentShellResult) error {
 	all := res.Stdout + "\n" + res.Stderr
 	if containsAny(all, "app_id", "app secret", "invalid app", "应用") && res.ExitCode == 3 {
-		return contract.Errorf(contract.CodeUnavailable, "公司%s应用的配置不完整，暂时不能用个人账号授权，请联系管理员", title)
+		return contract.Errorf(contract.CodeUnavailable, "你关联的%s应用配置不完整，请在%s开放平台检查应用后重试", title, title)
 	}
 	if res.ExitCode == 4 || containsAny(all, "network", "dial tcp", "timeout") {
 		return connectorError(ConnectorReasonUnreachable, title)
@@ -117,8 +146,38 @@ func larkLoginStartError(title string, res *AgentShellResult) error {
 	return contract.Errorf(contract.CodeUnavailable, "暂时没能拿到%s的授权链接，请稍后重试", title)
 }
 
-// PollAuth：后台登录命令结束即有结果（成功 0；拒绝 / 过期为退出码 3，以输出区分）。
+// PollAuth：后台命令结束即有结果。第一步（关联应用）成功后立即开始第二步登录，返回 pending 与新的提示；
+// 登录成功 0；拒绝 / 过期为退出码 3，以输出区分。
 func (d *LarkConnectorDriver) PollAuth(ctx context.Context, in ConnectorAuthInput, state string) (*ConnectorAuthOutcome, error) {
+	d.mu.Lock()
+	linking := d.linking[state]
+	d.mu.Unlock()
+	if linking {
+		o, err := pollConnectorLogin(d.s, in, state, func(exit int, out string) *ConnectorAuthOutcome {
+			if exit == 0 {
+				return &ConnectorAuthOutcome{Status: ConnectorAuthDone}
+			}
+			return &ConnectorAuthOutcome{Status: ConnectorAuthFailed, Message: "没有完成" + in.Manifest.Title + "应用的关联，请重试"}
+		})
+		if err != nil || o.Status == ConnectorAuthPending {
+			return o, err
+		}
+		d.mu.Lock()
+		delete(d.linking, state)
+		d.mu.Unlock()
+		if o.Status != ConnectorAuthDone {
+			return o, nil
+		}
+		p, err := d.startSignIn(ctx, in, d.authEnv(ctx, in))
+		if err != nil {
+			msg := "应用已关联，但暂时没能开始登录，请重新授权"
+			if ce := contract.AsError(err); ce != nil {
+				msg = ce.Message
+			}
+			return &ConnectorAuthOutcome{Status: ConnectorAuthFailed, Message: msg}, nil
+		}
+		return &ConnectorAuthOutcome{Status: ConnectorAuthPending, Next: p}, nil
+	}
 	return pollConnectorLogin(d.s, in, state, func(exit int, out string) *ConnectorAuthOutcome {
 		switch {
 		case exit == 0:
@@ -134,6 +193,9 @@ func (d *LarkConnectorDriver) PollAuth(ctx context.Context, in ConnectorAuthInpu
 
 // CancelAuth 结束后台登录。
 func (d *LarkConnectorDriver) CancelAuth(_ context.Context, in ConnectorAuthInput, state string) error {
+	d.mu.Lock()
+	delete(d.linking, state)
+	d.mu.Unlock()
 	d.s.conn.logins.drop(in.UserID, in.Manifest.Name, state)
 	return nil
 }
@@ -148,7 +210,7 @@ func (d *LarkConnectorDriver) ClassifyResult(mode string, exit int, stdout, stde
 		if mode == ConnectorModePersonal {
 			return ConnectorRunVerdict{Status: ConnectorRunExpired, Message: "飞书授权已过期"}
 		}
-		return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: "公司飞书应用没有这项权限或凭据已失效，请告诉员工联系管理员：" + msg}
+		return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: "你关联的飞书应用没有这项权限，请员工在飞书开放平台为应用开通权限后重试：" + msg}
 	case 4:
 		return ConnectorRunVerdict{Status: ConnectorRunUnreachable, Message: "暂时连不上飞书"}
 	case 10:
@@ -302,81 +364,72 @@ func (d *DingTalkConnectorDriver) ClassifyResult(_ string, exit int, stdout, std
 
 // ---------------- 企业微信 wecom-cli ----------------
 
-// WeComBotTokenSource 用企业微信智能机器人的 BotID / Secret 换取命令行访问令牌（cmd/zeokeel 用 imapi 实现）。
-type WeComBotTokenSource interface {
-	BotCLIToken(ctx context.Context, botID, secret string) (string, error)
-}
+// WeComConnectorDriver：员工自己扫码授权（`auth init --noninteractive --no-browser`，ADR-493），
+// wecom-cli 把授权保存在 WECOM_CLI_CONFIG_DIR（员工工作区的专用目录），平台不注入任何公司凭据。
+type WeComConnectorDriver struct{ s *Service }
 
-// WeComConnectorDriver：只有企业凭据（智能机器人）。平台换取令牌后以 WECOM_CLI_ACCESS_TOKEN 注入，Secret 不进沙箱（ADR-402）；
-// 注入的令牌不会被命令行自动刷新：平台缓存令牌，判定为凭据失效（853004）时丢弃缓存，下次重新换取。
-type WeComConnectorDriver struct {
-	tokens WeComBotTokenSource
-	ttl    time.Duration
-	now    func() time.Time
+// NewWeComConnectorDriver 创建企业微信驱动。
+func NewWeComConnectorDriver(s *Service) *WeComConnectorDriver { return &WeComConnectorDriver{s: s} }
 
-	mu    sync.Mutex
-	cache map[string]wecomToken
-}
-
-type wecomToken struct {
-	token string
-	at    time.Time
-}
-
-// NewWeComConnectorDriver 创建企业微信驱动；令牌在平台缓存 ttl（≤0 取 1 小时）。
-func NewWeComConnectorDriver(tokens WeComBotTokenSource, ttl time.Duration) *WeComConnectorDriver {
-	if ttl <= 0 {
-		ttl = time.Hour
-	}
-	return &WeComConnectorDriver{tokens: tokens, ttl: ttl, now: time.Now, cache: map[string]wecomToken{}}
-}
-
+var _ ConnectorAuthDriver = (*WeComConnectorDriver)(nil)
 var _ ConnectorResultClassifier = (*WeComConnectorDriver)(nil)
 
+func wecomEnv(stateDir string) []string {
+	if stateDir == "" {
+		return nil
+	}
+	return []string{"WECOM_CLI_CONFIG_DIR=" + stateDir, "HOME=" + stateDir}
+}
+
 // Env 实现 ConnectorDriver。
-func (d *WeComConnectorDriver) Env(ctx context.Context, in ConnectorEnvInput) ([]string, error) {
-	if in.App == nil || in.App.BotID == "" || in.App.BotSecret == "" {
-		return nil, connectorError(ConnectorReasonNotEnabled, in.Manifest.Title)
-	}
-	if d.tokens == nil {
-		return nil, contract.Errorf(contract.CodeUnavailable, "企业微信连接器暂不可用（平台没有配置令牌服务）")
-	}
-	tok, err := d.token(ctx, in.App.BotID, in.App.BotSecret)
-	if err != nil {
-		return nil, connectorError(ConnectorReasonUnreachable, in.Manifest.Title)
-	}
-	env := []string{"WECOM_CLI_ACCESS_TOKEN=" + tok}
-	if in.StateDir != "" {
-		env = append(env, "WECOM_CLI_CONFIG_DIR="+in.StateDir)
-	}
-	return env, nil
+func (d *WeComConnectorDriver) Env(_ context.Context, in ConnectorEnvInput) ([]string, error) {
+	return wecomEnv(in.StateDir), nil
 }
 
-func (d *WeComConnectorDriver) token(ctx context.Context, botID, secret string) (string, error) {
-	d.mu.Lock()
-	if t, ok := d.cache[botID]; ok && d.now().Sub(t.at) < d.ttl {
-		d.mu.Unlock()
-		return t.token, nil
-	}
-	d.mu.Unlock()
-	tok, err := d.tokens.BotCLIToken(ctx, botID, secret)
+// wecomAuthLinkRe 匹配 `auth init` 单独一行打印的扫码链接（只接受 work.weixin.qq.com 上的 HTTPS 地址）。
+var wecomAuthLinkRe = regexp.MustCompile(`(?m)^\s*(https://work\.weixin\.qq\.com/[^\s"'<>]*)\s*$`)
+
+// StartAuth：后台执行 `auth init --noninteractive --no-browser`，取得扫码链接；员工用企业微信扫码确认后命令结束。
+func (d *WeComConnectorDriver) StartAuth(ctx context.Context, in ConnectorAuthInput) (*ConnectorAuthPrompt, error) {
+	env := wecomEnv(d.s.connectorStateDir(ctx, in.UserID, in.Manifest.Name))
+	job, err := d.s.startConnectorLogin(ctx, in, []string{"auth", "init", "--noninteractive", "--no-browser"}, env, 10*time.Minute)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	d.mu.Lock()
-	d.cache[botID] = wecomToken{token: tok, at: d.now()}
-	d.mu.Unlock()
-	return tok, nil
+	out, ok := waitConnectorLoginPrompt(ctx, job, wecomAuthLinkRe.MatchString)
+	if !ok {
+		d.s.conn.logins.drop(in.UserID, in.Manifest.Name, job.State)
+		if containsAny(out, "network", "dial tcp", "timeout", "unreachable") {
+			return nil, connectorError(ConnectorReasonUnreachable, in.Manifest.Title)
+		}
+		return nil, contract.Errorf(contract.CodeUnavailable, "暂时没能拿到%s的扫码链接，请稍后重试", in.Manifest.Title)
+	}
+	return &ConnectorAuthPrompt{State: job.State, Kind: "qrcode", URL: wecomAuthLinkRe.FindStringSubmatch(out)[1], ExpiresAt: job.Expires}, nil
 }
 
-func (d *WeComConnectorDriver) dropTokens() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.cache = map[string]wecomToken{}
+// PollAuth：扫码命令结束即有结果。
+func (d *WeComConnectorDriver) PollAuth(_ context.Context, in ConnectorAuthInput, state string) (*ConnectorAuthOutcome, error) {
+	return pollConnectorLogin(d.s, in, state, func(exit int, out string) *ConnectorAuthOutcome {
+		switch {
+		case exit == 0:
+			return &ConnectorAuthOutcome{Status: ConnectorAuthDone, Token: connectorWorkspaceMarker}
+		case containsAny(out, "denied", "拒绝", "cancel"):
+			return &ConnectorAuthOutcome{Status: ConnectorAuthDenied, Message: "你在企业微信里取消了授权"}
+		case containsAny(out, "expired", "timed out", "timeout", "过期", "超时"):
+			return &ConnectorAuthOutcome{Status: ConnectorAuthExpired}
+		}
+		return &ConnectorAuthOutcome{Status: ConnectorAuthFailed, Message: "授权没有成功，请重试"}
+	})
+}
+
+// CancelAuth 结束后台扫码。
+func (d *WeComConnectorDriver) CancelAuth(_ context.Context, in ConnectorAuthInput, state string) error {
+	d.s.conn.logins.drop(in.UserID, in.Manifest.Name, state)
+	return nil
 }
 
 // ClassifyResult：企业微信错误也写在 stdout（`{"error":{"type","code","message"}}`），退出码 0 / 1 / 2；
-// 853004 是令牌过期；8931xx 是传输错误（连不上）。
+// 853004 是授权过期（转"需要重新授权"）；8931xx 是传输错误（连不上）。
 func (d *WeComConnectorDriver) ClassifyResult(_ string, exit int, stdout, stderr string) ConnectorRunVerdict {
 	var env struct {
 		Error *struct {
@@ -395,8 +448,7 @@ func (d *WeComConnectorDriver) ClassifyResult(_ string, exit int, stdout, stderr
 	code, _ := strconv.Atoi(strings.Trim(string(env.Error.Code), `"`))
 	switch {
 	case code == 853004 || env.Error.Type == "AuthError":
-		d.dropTokens()
-		return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: "企业微信机器人的凭据已失效，平台已重新获取，请再试一次；仍然失败时请员工联系管理员检查企业微信智能机器人的配置"}
+		return ConnectorRunVerdict{Status: ConnectorRunExpired, Message: "企业微信的授权已失效，需要员工重新扫码授权"}
 	case code >= 893100 && code <= 893199:
 		return ConnectorRunVerdict{Status: ConnectorRunUnreachable, Message: "暂时连不上企业微信"}
 	}

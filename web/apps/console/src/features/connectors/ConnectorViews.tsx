@@ -412,14 +412,22 @@ export function AuthPromptBody({
   }
   const left = authCountdown(prompt.expiresAt, now)
   const url = prompt.url ?? ''
+  // 关联应用（link）要在电脑浏览器里操作页面，不给二维码（ADR-493）
+  const link = prompt.kind === 'link'
   return (
     <div
       data-zk="connector-auth"
       data-status="pending"
+      data-step={prompt.step}
       style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[3] }}
     >
+      {prompt.step && (
+        <div data-zk="connector-auth-step" style={{ fontWeight: tokens.font.weight.semibold }}>
+          {t(prompt.step === 'link_app' ? `${P}.auth.stepLinkApp` : `${P}.auth.stepSignIn`, { title })}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: tokens.space[4], alignItems: 'center', flexWrap: 'wrap' }}>
-        {!mobile && (prompt.qrData || url) && (
+        {!mobile && !link && (prompt.qrData || url) && (
           <div data-zk="connector-auth-qr" style={{ flex: 'none' }}>
             {prompt.qrData?.startsWith('data:image/') ? (
               <img src={prompt.qrData} alt="" width={148} height={148} />
@@ -438,7 +446,12 @@ export function AuthPromptBody({
             minWidth: 180,
           }}
         >
-          {mobile ? (
+          {link ? (
+            <>
+              <li>{t(`${P}.auth.linkApp1`)}</li>
+              <li>{t(`${P}.auth.linkApp2`)}</li>
+            </>
+          ) : mobile ? (
             <li>{t(`${P}.auth.mobileStep`)}</li>
           ) : (
             <>
@@ -501,7 +514,7 @@ export function CatalogItemView({
 }: {
   item: CatalogItem
   onGrant: () => void
-  onOptions: (patch: { allowPersonalAuth?: boolean; allowSessionRule?: boolean }) => void
+  onOptions: (patch: { enabled?: boolean; allowPersonalAuth?: boolean; allowSessionRule?: boolean }) => void
   onCheck: () => void
   check?: ReachCheck | undefined
   checking?: boolean
@@ -536,7 +549,11 @@ export function CatalogItemView({
         <div style={cell}>
           <span style={head}>{t(`${C}.cols.status`)}</span>
           <span>
-            <StatusTag tone="success">{t(`${C}.imported`)}</StatusTag>
+            {item.options.enabled === false ? (
+              <StatusTag tone="neutral">{t(`${C}.closed`)}</StatusTag>
+            ) : (
+              <StatusTag tone="success">{t(`${C}.imported`)}</StatusTag>
+            )}
             {item.versions.length > 1 && (
               <span style={muted}> {t(`${C}.versions`, { count: item.versions.length })}</span>
             )}
@@ -568,26 +585,27 @@ export function CatalogItemView({
             </span>
           )}
         </div>
-        <div style={cell}>
-          <span style={head}>{t(`${C}.cols.app`)}</span>
-          {item.enterpriseApp ? (
-            <span data-zk="catalog-app">
-              {/* 飞书 / 钉钉 / 企业微信：用登录方式里的应用凭据；智能机器人、服务号：在企业机器人渠道里填（用户追加 3） */}
-              {appCredentialFromLogin(item.enterpriseApp.kind)
-                ? t(`${C}.appFromLogin`, { title: item.enterpriseApp.title })
-                : item.enterpriseApp.title}{' '}
-              {item.enterpriseApp.configured ? (
-                <StatusTag tone="success">{t(`${C}.appConfigured`)}</StatusTag>
-              ) : (
-                <Link to={appCredentialPath(item.enterpriseApp.kind)} data-action="catalog-app-configure">
-                  {t(appCredentialFromLogin(item.enterpriseApp.kind) ? `${C}.appMissing` : `${C}.appMissingBot`)}
-                </Link>
-              )}
-            </span>
-          ) : (
-            <span style={muted}>{t(`${C}.appNone`)}</span>
-          )}
-        </div>
+        {/* 员工各自用官方命令行授权的连接器不需要任何企业应用凭据，不显示这一列（ADR-493） */}
+        {item.enterpriseApp && (
+          <div style={cell}>
+            <span style={head}>{t(`${C}.cols.app`)}</span>
+            {item.enterpriseApp ? (
+              <span data-zk="catalog-app">
+                {/* 飞书 / 钉钉 / 企业微信：用登录方式里的应用凭据；智能机器人、服务号：在企业机器人渠道里填（用户追加 3） */}
+                {appCredentialFromLogin(item.enterpriseApp.kind)
+                  ? t(`${C}.appFromLogin`, { title: item.enterpriseApp.title })
+                  : item.enterpriseApp.title}{' '}
+                {item.enterpriseApp.configured ? (
+                  <StatusTag tone="success">{t(`${C}.appConfigured`)}</StatusTag>
+                ) : (
+                  <Link to={appCredentialPath(item.enterpriseApp.kind)} data-action="catalog-app-configure">
+                    {t(appCredentialFromLogin(item.enterpriseApp.kind) ? `${C}.appMissing` : `${C}.appMissingBot`)}
+                  </Link>
+                )}
+              </span>
+            ) : null}
+          </div>
+        )}
         <div style={cell}>
           <span style={head}>{t(`${C}.cols.grants`)}</span>
           <span data-zk="catalog-grants" data-mode={mode}>
@@ -603,6 +621,19 @@ export function CatalogItemView({
         </div>
         <div style={cell}>
           <span style={head}>{t(`${C}.cols.options`)}</span>
+          <span
+            style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center', fontSize: tokens.font.size.base }}
+          >
+            <Switch
+              size="small"
+              aria-label={t(`${C}.enabled`)}
+              data-action="connector-admin-enabled"
+              checked={item.options.enabled !== false}
+              disabled={busy}
+              onChange={(v) => onOptions({ enabled: v })}
+            />
+            {item.supportsOrg ? t(`${C}.enabled`) : t(`${C}.enabledPersonal`)}
+          </span>
           {item.supportsPersonal && item.supportsOrg && (
             <span
               style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center', fontSize: tokens.font.size.base }}

@@ -3,6 +3,24 @@
 # 个人授权的登录状态写在 $HOME（平台指向员工工作区的专用目录）；测试在宿主上写 $HOME/fake-approve（ok / deny / expire）模拟员工的选择。
 args="$*"
 case "$args" in
+"auth status --json")
+  if [ -f "$HOME/.lark-config" ]; then echo '{"appId":"cli_mine","identities":{"user":{"status":"ok","available":true}}}'; exit 0; fi
+  echo '{"ok":false,"error":{"type":"config","subtype":"not_configured","message":"not configured"}}' >&2; exit 1 ;;
+"config init --new")
+  # 第一步关联应用：单独一行打印配置页面；测试写 $HOME/fake-config（ok / deny）模拟员工在页面上的操作。
+  echo "打开以下链接新建或选择应用：" >&2
+  echo "https://open.feishu.cn/page/cli?code=CFG-1" >&2
+  i=0
+  while [ $i -lt 100 ]; do
+    if [ -f "$HOME/fake-config" ]; then
+      case "$(cat "$HOME/fake-config")" in
+      ok) touch "$HOME/.lark-config"; echo '{"ok":true,"appId":"cli_mine"}'; exit 0 ;;
+      *) echo '{"ok":false,"error":{"type":"config","message":"canceled"}}' >&2; exit 1 ;;
+      esac
+    fi
+    i=$((i+1)); sleep 0.1
+  done
+  echo '{"ok":false,"error":{"type":"config","message":"timed out"}}' >&2; exit 1 ;;
 "auth login --no-wait --json --recommend")
   echo '{"verification_url":"https://accounts.feishu.cn/oauth/v1/device/verify?user_code=LKAB-1234","device_code":"dev-123","expires_in":600,"hint":"请在浏览器打开链接完成授权"}'
   exit 0 ;;

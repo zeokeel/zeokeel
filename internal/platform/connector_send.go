@@ -352,13 +352,13 @@ func connectorSendTitle(conn string, titles []string) (string, string) {
 func connectorBotName(name, title string) string {
 	switch name {
 	case "lark":
-		return "公司飞书应用"
+		return "你关联的飞书应用"
 	case "wecom":
-		return "公司企业微信机器人"
+		return "你授权的企业微信机器人"
 	case "dingtalk":
-		return "公司钉钉机器人"
+		return "钉钉机器人"
 	}
-	return "公司" + title + "应用"
+	return title + "应用"
 }
 
 // connectorSendIdentity 生成身份一行与卡片底部提示（钉钉本人身份发出的消息不能撤回）。
@@ -379,7 +379,7 @@ func connectorSendIdentity(name, title, action string, idents []string) (string,
 	return id, note
 }
 
-// connectorDefaultIdentity：没有写 --as 时的身份。飞书通过公司应用时是应用、个人授权时是本人；钉钉默认本人；企业微信只有机器人。
+// connectorDefaultIdentity：没有写 --as 时的身份。飞书个人授权时是本人；钉钉默认本人；企业微信是员工扫码授权的机器人（ADR-493）。
 func connectorDefaultIdentity(name, mode string) string {
 	switch name {
 	case "lark":

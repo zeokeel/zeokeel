@@ -36,18 +36,14 @@ func wireConnectors(p *platform.Service, env *serveEnv) {
 	if c != nil {
 		p.SetEnterpriseAppProber(enterpriseAppProber{c: c})
 	}
-	registerCLIConnectorDrivers(p, c)
+	registerCLIConnectorDrivers(p)
 }
 
-// registerCLIConnectorDrivers 登记三个命令行连接器的驱动；c 为空（没有出站客户端）时企业微信换不到令牌，调用时提示连不上。
-func registerCLIConnectorDrivers(p *platform.Service, c *imapi.Clients) {
+// registerCLIConnectorDrivers 登记三个命令行连接器的驱动：员工各自用官方命令行授权，不用公司凭据（ADR-493）。
+func registerCLIConnectorDrivers(p *platform.Service) {
 	p.RegisterConnectorDriver("lark", platform.NewLarkConnectorDriver(p))
 	p.RegisterConnectorDriver("dingtalk", platform.NewDingTalkConnectorDriver(p))
-	var tokens platform.WeComBotTokenSource
-	if c != nil {
-		tokens = c.WeCom
-	}
-	p.RegisterConnectorDriver("wecom", platform.NewWeComConnectorDriver(tokens, time.Hour))
+	p.RegisterConnectorDriver("wecom", platform.NewWeComConnectorDriver(p))
 	p.EnableConnectorSend() // 对外发送闸门 connector_send 与批量确认执行器（第 23.5.4 节，ADR-405～408）
 }
 

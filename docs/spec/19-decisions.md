@@ -4136,6 +4136,18 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-493 连接器只是官方命令行工具：员工各自授权，不再依赖登录方式与企业机器人的凭据；默认对全员开放（已接受，2026-12-20；修订第 23.5.1.1、23.5.2 节，修订 ADR-383、402）
+
+- **背景**：v1.0.5 把三个连接器打进镜像后，员工仍然用不上。飞书默认用 "登录方式" 里扫码登录的应用凭据、以应用身份工作；企业微信用 "企业机器人" 里问答机器人的智能机器人凭据；三家都要等管理员设置开放范围。这把三项不同的功能混在了一起：连接器（官方命令行工具，给 AI 用）、服务号 / 企业应用（扫码登录）、企业机器人（问答）。用户指出应按 WorkBuddy、DeepSeek dsh 的做法分开。dsh 的 `@deepseek-ai/dsh-feishu` / `-wecom` / `-dingtalk`（0.3.0-rc.4）都只包装官方命令行，由员工在连接器页用命令行自带的流程授权：飞书 `config init --new` 关联员工自己新建或选择的应用，再 `auth login`；企业微信 `auth init --noninteractive --no-browser` 扫码；钉钉 `auth login`（组织管理员需在钉钉后台开启 CLI 访问）。
+- **决策**：
+  1. 三个连接器的 `identity.modes` 都只有 `personal`，去掉 `enterprise_app`；执行时不注入任何公司凭据（飞书只有 `LARKSUITE_CLI_DEFAULT_AS=user` 与 `HOME`，企业微信只有 `WECOM_CLI_CONFIG_DIR` 与 `HOME`）。连接器框架仍支持 `org` 方式与 `enterprise_app`，供以后的连接器使用。
+  2. 飞书分两步授权：`auth status --json` 报 `not_configured` 时先运行 `config init --new`，弹窗给出飞书的应用设置页面（`kind = link`，`step = link_app`，不显示二维码）；命令成功结束后 `auth.poll` 自动开始登录，返回 `status = pending` 与 `next`（新的 state、设备码链接，`step = sign_in`），弹窗换成第二步。已关联应用时直接登录。
+  3. 企业微信改为员工扫码授权：`auth init --noninteractive --no-browser`，只接受 `work.weixin.qq.com` 上的 HTTPS 链接；853004 判为授权失效（转 "需要重新授权"）。分类表屏蔽 `auth`、`init`。
+  4. 默认对全员开放：`connector_grant` 没有任何一行 = 全员；有行 = 只开放给这些对象。新增 `connector_option.enabled`（默认 true，迁移 0071），管理员可关闭；`platform.connector.options.set` 增加 `enabled`，`platform.connector.grant.set` 的空列表表示全员。员工卡片文案区分 "管理员已关闭" 与 "没有开放给你"。
+  5. 对外发送的确认卡身份改为 "以你本人的名义发送"（飞书）/ "以你授权的企业微信机器人的名义发送"。对外动作仍需员工确认（dsh 只靠普通命令审批，这里保留更严的 `connector_send`）。
+  6. 已有的 `org` 方式账号记录不再生效，员工需要自己授权一次；不做数据迁移。
+- **后果**：员工打开 "我的连接器" 即可授权，不需要管理员先配置企业应用或开放范围。"登录方式" 与 "企业机器人" 页不受影响。连接器目录不再显示 "需要的应用凭据"，选项里多了 "启用"。回归用例：`internal/platform` 的 `TestConnectorOpenByDefaultAndDisable`、`TestAgentConnectorLarkPersonalAuth`、`TestAgentConnectorWeCom` 及其余连接器集成测试；console `connectors.test.ts`、`views.test.tsx`；mock `122-connectors.spec.ts`（含两步授权）、`129-connector-skills.spec.ts`。
+
 ## ADR-492 飞书、钉钉、企业微信连接器包随本体镜像内置，启动时自动导入（已接受，2026-12-20；修订第 2.1.4 节、第 23.5.1 节、ADR-382）
 
 - **背景**：ADR-382 把连接器包定为独立发布物，需要部署者另行 `zeokeel connector import`。实际上发布流程从没产出过这个包，Release 只有 `docker-compose.yaml`，新安装的连接器目录是空的，"连接器" 页里看不到飞书、钉钉、企业微信。用户要求开箱即用：编译出来的版本就带这三个连接器。

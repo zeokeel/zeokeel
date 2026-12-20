@@ -4,7 +4,8 @@
 # 命令形式：wecom-cli <服务> [资源…] <方法> [--参数 值 …] [--json '<JSON>']。企业微信错误也写在 stdout。
 
 # ---- 平台统一管理 ----
-- {match: [auth], kind: blocked, reason: 企业微信机器人的凭据由管理员在平台统一配置}
+- {match: [auth], kind: blocked, reason: 企业微信的扫码授权由平台统一管理，请让员工在「连接器」页授权}
+- {match: [init], kind: blocked, reason: 企业微信的扫码授权由平台统一管理，请让员工在「连接器」页授权}
 - {match: [cache], kind: blocked, reason: 命令行缓存由平台统一管理}
 - {match: [doctor], kind: read, title: 检查企业微信连接}
 - {match: [schema], kind: read, title: 查看命令参数}

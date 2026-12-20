@@ -89,7 +89,9 @@ export type AuthStatus = 'pending' | 'done' | 'expired' | 'denied' | 'failed' | 
 export interface AuthPrompt {
   state: string
   status: 'pending' | 'done'
-  kind: 'device' | 'qrcode' | 'none'
+  kind: 'device' | 'qrcode' | 'link' | 'none'
+  /** 分步授权的当前步骤（飞书：先关联应用再登录，ADR-493）；单步时没有。 */
+  step?: 'link_app' | 'sign_in'
   url?: string
   qrData?: string
   userCode?: string
@@ -101,6 +103,8 @@ export interface AuthPoll {
   status: AuthStatus
   message?: string
   card?: ConnectorCard
+  /** 进入下一步时的新提示（之后用它的 state 查询）。 */
+  next?: AuthPrompt
 }
 
 export type GrantSubject = 'all' | 'department' | 'group'
@@ -127,7 +131,8 @@ export interface CatalogItem {
   supportsPersonal: boolean
   supportsOrg: boolean
   grants: Grant[]
-  options: { allowPersonalAuth: boolean; allowSessionRule: boolean }
+  /** enabled：管理员没有关闭（旧后端没有这一项时视为启用，ADR-493）。 */
+  options: { enabled?: boolean; allowPersonalAuth: boolean; allowSessionRule: boolean }
   usage: { connected: number; calls7d: number; outbound7d: number }
   skills?: ConnectorSkillItem[]
 }
@@ -248,10 +253,10 @@ export function authCountdown(
 export const isAuthFinal = (s: AuthStatus) => s !== 'pending'
 export const isAuthDone = (s: AuthStatus) => s === 'done'
 
-/** 开放范围：全员 / 部分（部门、用户组）/ 未开放。 */
+/** 开放范围：全员 / 部分（部门、用户组）。没有设置 = 全员（ADR-493）；停用连接器用 "启用" 开关。 */
 export function grantMode(grants: readonly Grant[]): 'all' | 'some' | 'none' {
-  if (grants.some((g) => g.subjectType === 'all')) return 'all'
-  return grants.length > 0 ? 'some' : 'none'
+  if (grants.length === 0 || grants.some((g) => g.subjectType === 'all')) return 'all'
+  return 'some'
 }
 
 /** platform.connector.grant.set 的参数：全员只传一项；否则去掉重复、没选对象与 all 项。 */

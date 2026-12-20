@@ -88,7 +88,8 @@ describe('连接器目录：开放范围', () => {
   it('全员优先；否则部门与用户组；空为不开放', () => {
     expect(grantMode([{ subjectType: 'all', label: '全员' }])).toBe('all')
     expect(grantMode([{ subjectType: 'department', subjectId: 'd1', label: '销售部' }])).toBe('some')
-    expect(grantMode([])).toBe('none')
+    // 没有设置开放范围 = 全员（ADR-493）
+    expect(grantMode([])).toBe('all')
   })
   it('提交参数：全员只传一项 all；否则去掉重复与没选对象的项', () => {
     expect(grantArgs('demo', true, [{ subjectType: 'group', subjectId: 'g1', label: 'x' }])).toEqual({

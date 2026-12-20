@@ -13,8 +13,12 @@ ON CONFLICT (name, version) DO UPDATE SET sha256 = EXCLUDED.sha256, license = EX
 -- 磁盘上已不存在的版本（$1 为仍存在的 name@version 列表）。
 DELETE FROM platform.connector_package WHERE NOT (name || '@' || version = ANY ($1::text[]))
 
+-- name: granted_connectors
+-- 设置了开放范围的连接器（没有出现的 = 全员可用，ADR-493）。
+SELECT DISTINCT connector FROM platform.connector_grant
+
 -- name: open_for_user
--- 开放给该员工的连接器名称（全员 / 用户组 / 部门含下级）。
+-- 开放范围包含该员工的连接器名称（全员 / 用户组 / 部门含下级）。
 SELECT DISTINCT g.connector FROM platform.connector_grant g WHERE
      g.subject_type = 'all'
   OR (g.subject_type = 'group' AND g.subject_id IN (SELECT gm.group_id FROM platform.group_member gm WHERE gm.user_id = $1))
@@ -44,13 +48,14 @@ SELECT CASE $1::text
   ELSE false END
 
 -- name: options_all
-SELECT connector, allow_personal_auth, allow_session_rule FROM platform.connector_option
+SELECT connector, allow_personal_auth, allow_session_rule, enabled FROM platform.connector_option
 
 -- name: option_upsert
-INSERT INTO platform.connector_option (connector, allow_personal_auth, allow_session_rule, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO platform.connector_option (connector, allow_personal_auth, allow_session_rule, updated_by, updated_at, enabled)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (connector) DO UPDATE SET allow_personal_auth = EXCLUDED.allow_personal_auth,
-  allow_session_rule = EXCLUDED.allow_session_rule, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
+  allow_session_rule = EXCLUDED.allow_session_rule, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at,
+  enabled = EXCLUDED.enabled
 
 -- name: accounts_of_user
 SELECT connector, mode, status, expires_at, coalesce(last_error, ''), enabled, last_used_at, token_cipher IS NOT NULL

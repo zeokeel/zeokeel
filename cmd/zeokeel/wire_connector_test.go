@@ -15,11 +15,11 @@ import (
 	"github.com/zeokeel/zeokeel/internal/platform"
 )
 
-// 三个命令行连接器的驱动在装配时登记（第 23.5.2 节，ADR-402）；企业微信没有 IM 客户端时也登记（调用时报"连不上"）。
+// 三个命令行连接器的驱动在装配时登记（第 23.5.2 节，ADR-402、493）。
 func TestRegisterCLIConnectorDrivers(t *testing.T) {
 	svc, err := platform.New(platform.Deps{DB: browserFailDB{}})
 	require.NoError(t, err)
-	registerCLIConnectorDrivers(svc, nil)
+	registerCLIConnectorDrivers(svc)
 	for _, n := range []string{"lark", "dingtalk", "wecom"} {
 		assert.True(t, svc.HasConnectorDriver(n), n)
 	}

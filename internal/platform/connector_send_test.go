@@ -120,12 +120,12 @@ func TestConnectorSendTitle(t *testing.T) {
 
 func TestConnectorSendIdentity(t *testing.T) {
 	id, note := connectorSendIdentity("lark", "飞书", "发送", []string{"bot", "bot"})
-	assert.Equal(t, "以公司飞书应用的名义发送", id)
+	assert.Equal(t, "以你关联的飞书应用的名义发送", id)
 	assert.Empty(t, note)
 	id, _ = connectorSendIdentity("lark", "飞书", "发送", []string{"user"})
 	assert.Equal(t, "以你本人的名义发送", id)
 	id, _ = connectorSendIdentity("lark", "飞书", "执行", []string{"user", "bot"})
-	assert.Equal(t, "部分以你本人、部分以公司飞书应用的名义执行", id)
+	assert.Equal(t, "部分以你本人、部分以你关联的飞书应用的名义执行", id)
 	// 钉钉本人身份发出的消息不能撤回：固定一行提示
 	id, note = connectorSendIdentity("dingtalk", "钉钉", "发送", []string{"user"})
 	assert.Equal(t, "以你本人的名义发送", id)
@@ -133,7 +133,7 @@ func TestConnectorSendIdentity(t *testing.T) {
 	_, note = connectorSendIdentity("dingtalk", "钉钉", "发送", []string{"bot"})
 	assert.Empty(t, note)
 	id, _ = connectorSendIdentity("wecom", "企业微信", "发送", []string{"bot"})
-	assert.Equal(t, "以公司企业微信机器人的名义发送", id)
+	assert.Equal(t, "以你授权的企业微信机器人的名义发送", id)
 }
 
 // 会话内免确认：键 = 连接器 + 排序去重后的目标集合；之后发给已允许目标的子集直接执行，有新目标仍要确认。

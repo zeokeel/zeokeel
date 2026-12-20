@@ -4,7 +4,7 @@
 #   打开 http://localhost ；管理员 admin，初始密码在首次启动日志与 ./data/secrets/platform_admin_password
 #
 # 镜像来源（版本全部固定；不随 Release 分发镜像 tar）：
-#   - ghcr.io/zeokeel/zeokeel:v1.0.5     本体（含 sandbox.img 沙箱环境；GHCR 公开）
+#   - ghcr.io/zeokeel/zeokeel:v1.0.6     本体（含 sandbox.img 沙箱环境；GHCR 公开）
 #   - postgres:19.0                     官方数据库镜像
 #   - caddy:2.11.9-alpine               官方 Caddy 镜像（唯一对外入口）
 #
@@ -44,7 +44,7 @@ services:
     networks: [internal]
 
   zeokeel:
-    image: ghcr.io/zeokeel/zeokeel:v1.0.5
+    image: ghcr.io/zeokeel/zeokeel:v1.0.6
     restart: unless-stopped
     user: "0:0"
     # 沙箱在本体容器内执行：root + 最小 capability；禁止 privileged。根文件系统只读，/tmp /run 为 tmpfs。

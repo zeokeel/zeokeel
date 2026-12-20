@@ -37,6 +37,8 @@ interface Pending {
   name: string
   status: 'pending' | 'done' | 'expired' | 'denied'
   expiresAt: string
+  /** 两步授权的第一步（关联应用，ADR-493）。 */
+  link?: boolean
 }
 
 export interface MockGrant {
@@ -60,7 +62,7 @@ export interface MockEnterpriseApp {
 export interface ConnectorsMock {
   packages: MockConnectorPkg[]
   grants: Map<string, MockGrant[]>
-  options: Map<string, { allowPersonalAuth: boolean; allowSessionRule: boolean }>
+  options: Map<string, { enabled?: boolean; allowPersonalAuth: boolean; allowSessionRule: boolean }>
   accounts: Map<string, Account>
   /** 员工关掉的（"让助理使用"开关）。 */
   disabled: Set<string>
@@ -85,6 +87,9 @@ export interface ConnectorsMock {
   markError(userId: string, name: string, reason: string): void
   /** 公司在厂商后台还没有开通（ADR-404）：开始授权即返回 connector_org_disabled。 */
   orgDisabled: Set<string>
+  /** 两步授权的连接器（像飞书：先关联应用再登录，ADR-493）与已关联应用的 userId:name。 */
+  twoStep: Set<string>
+  linked: Set<string>
   /** 员工点"通知管理员"的记录。 */
   notified: Array<{ userId: string; name: string }>
 }
@@ -194,6 +199,8 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
       m.packages = [...DEMO_PKGS]
     },
     orgDisabled: new Set(),
+    twoStep: new Set(),
+    linked: new Set(),
     notified: [],
     approve(userId, name) {
       for (const p of m.pending.values())
@@ -219,11 +226,19 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
     const a = m.apps.find((x) => x.kind === k)
     return !!a?.appId && a.hasSecret
   }
-  const opts = (n: string) => m.options.get(n) ?? { allowPersonalAuth: false, allowSessionRule: true }
-  const granted = (userId: string, n: string) =>
-    (m.grants.get(n) ?? []).some(
-      (g) => g.subjectType === 'all' || (g.subjectId && (m.memberOf.get(userId)?.has(g.subjectId) ?? false)),
+  const opts = (n: string) => ({
+    enabled: true,
+    ...(m.options.get(n) ?? { allowPersonalAuth: false, allowSessionRule: true }),
+  })
+  // 默认对全员开放：没有开放范围 = 全员；管理员可以关闭（ADR-493）
+  const granted = (userId: string, n: string) => {
+    if (opts(n).enabled === false) return false
+    const gs = m.grants.get(n) ?? []
+    return (
+      gs.length === 0 ||
+      gs.some((g) => g.subjectType === 'all' || (g.subjectId && (m.memberOf.get(userId)?.has(g.subjectId) ?? false)))
     )
+  }
   const pkg = (n: unknown) => {
     const p = m.packages.find((x) => x.name === n)
     if (!p) throw notFound('连接器不存在')
@@ -241,7 +256,14 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
     else if (mode === 'org') status = acct?.status === 'error' ? 'error' : 'available'
     else if (!acct) status = 'not_connected'
     else status = acct.status === 'connected' ? 'available' : acct.status === 'expired' ? 'expired' : 'error'
-    const text = status === 'available' && mode === 'personal' ? '已连接' : STATUS_TEXT[status]
+    const closedText =
+      opts(p.name).enabled === false ? '管理员已关闭' : !granted(userId, p.name) ? '没有开放给你' : STATUS_TEXT[status]
+    const text =
+      status === 'available' && mode === 'personal'
+        ? '已连接'
+        : status === 'not_enabled'
+          ? closedText
+          : STATUS_TEXT[status]
     const modeText = mode === 'org' ? `通过公司${p.vendor}` : `用你的${p.vendor}账号`
     const hint =
       status === 'not_connected'
@@ -334,24 +356,48 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
       m.accounts.set(key(ctx.user.id, p.name), { status: 'connected', mode: 'org' })
       return { state: '', status: 'done', kind: 'none', card: card(p, ctx.user.id) }
     }
+    if (m.twoStep.has(p.name) && !m.linked.has(key(ctx.user.id, p.name))) {
+      seq += 1
+      const state = `st-${seq}`
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
+      m.pending.set(state, { state, userId: ctx.user.id, name: p.name, status: 'pending', expiresAt, link: true })
+      return {
+        state,
+        status: 'pending',
+        kind: 'link',
+        step: 'link_app',
+        url: `https://open.demo.example/app?code=${seq}`,
+        expiresAt,
+      }
+    }
+    return signIn(ctx.user.id, p.name, m.twoStep.has(p.name))
+  })
+  const signIn = (userId: string, name: string, step: boolean) => {
     seq += 1
     const state = `st-${seq}`
     const code = `DEMO-${1000 + seq}`
     const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString()
-    m.pending.set(state, { state, userId: ctx.user.id, name: p.name, status: 'pending', expiresAt })
+    m.pending.set(state, { state, userId, name, status: 'pending', expiresAt })
     return {
       state,
-      status: 'pending',
-      kind: 'device',
+      status: 'pending' as const,
+      kind: 'device' as const,
+      ...(step ? { step: 'sign_in' as const } : {}),
       url: `https://auth.demo.example/device?code=${code}`,
       userCode: code,
       expiresAt,
     }
-  })
+  }
   b.on('platform.connector.auth.poll', (a: Args, ctx) => {
     const p = pkg(a.name)
     const s = m.pending.get(String(a.state))
     if (!s || s.userId !== ctx.user.id) return { status: 'expired' }
+    if (s.status === 'done' && s.link) {
+      // 关联应用完成：进入第二步登录，换成新的 state
+      m.pending.delete(s.state)
+      m.linked.add(key(ctx.user.id, p.name))
+      return { status: 'pending', next: signIn(ctx.user.id, p.name, true) }
+    }
     if (s.status === 'done') {
       m.pending.delete(s.state)
       m.accounts.set(key(ctx.user.id, p.name), { status: 'connected', mode: 'personal' })
@@ -403,9 +449,15 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
     const p = m.packages.find((x) => x.name === conn)
     const sk = p?.skills?.find((x) => x.name === name)
     if (!p || !sk) throw notFound('技能不存在')
-    if (ctx.user.role !== 'admin' && card(p, ctx.user.id).status === 'not_enabled')
-      throw notFound('技能不存在')
-    return { key: a.key, title: sk.title, connector: p.name, connectorTitle: p.title, content: sk.content, license: p.license }
+    if (ctx.user.role !== 'admin' && card(p, ctx.user.id).status === 'not_enabled') throw notFound('技能不存在')
+    return {
+      key: a.key,
+      title: sk.title,
+      connector: p.name,
+      connectorTitle: p.title,
+      content: sk.content,
+      license: p.license,
+    }
   })
   b.on('platform.connector.catalog', {
     ...admin,
@@ -432,6 +484,7 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
     handler: (a: Args) => {
       const p = pkg(a.name)
       const o = { ...opts(p.name) }
+      if (typeof a.enabled === 'boolean') o.enabled = a.enabled
       if (typeof a.allowPersonalAuth === 'boolean') o.allowPersonalAuth = a.allowPersonalAuth
       if (typeof a.allowSessionRule === 'boolean') o.allowSessionRule = a.allowSessionRule
       m.options.set(p.name, o)
@@ -501,7 +554,13 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
                 detail: usesConnector ? '' : '没有连接器使用',
                 link: '/admin/integrations/connectors',
               },
-              { key: 'bot', label: '企业机器人', state: 'off', detail: '没有机器人使用', link: '/admin/integrations/bots' },
+              {
+                key: 'bot',
+                label: '企业机器人',
+                state: 'off',
+                detail: '没有机器人使用',
+                link: '/admin/integrations/bots',
+              },
             ],
     }
   }
@@ -539,7 +598,12 @@ export function installConnectors(b: MockBackend, init: { imported?: boolean } =
           kind: a.kind,
           name: `${a.title}登录`,
           enabled: a.login || a.directory || a.notify,
-          config: { clientId: a.appId, ...(a.agentId ? { agentId: a.agentId } : {}), qrLogin: a.login, inAppLogin: a.login },
+          config: {
+            clientId: a.appId,
+            ...(a.agentId ? { agentId: a.agentId } : {}),
+            qrLogin: a.login,
+            inAppLogin: a.login,
+          },
           hasSecret: true,
           sync: null,
           linkedUsers: 0,

@@ -65,7 +65,8 @@ type ConnectorAuthInput struct {
 // ConnectorAuthPrompt 是授权开始后展示给员工的内容（设备码链接 / 二维码）。
 type ConnectorAuthPrompt struct {
 	State     string
-	Kind      string // device | qrcode
+	Kind      string // device | qrcode | link（打开厂商页面完成设置，如飞书关联应用）
+	Step      string // 分步授权时的当前步骤：link_app（关联应用）| sign_in（登录授权）；单步为空
 	URL       string
 	QRData    string // data:image/png;base64,…（可空）
 	UserCode  string
@@ -85,6 +86,7 @@ const (
 type ConnectorAuthOutcome struct {
 	Status    string
 	Message   string
+	Next      *ConnectorAuthPrompt // pending 且进入下一步时的新提示（飞书：关联应用完成后登录，ADR-493）
 	Token     string
 	ExpiresAt *time.Time
 }
@@ -158,13 +160,15 @@ func (s *Service) currentConnectors() (map[string]ConnectorPackage, error) {
 // ---------- 读取一个员工的连接器上下文 ----------
 
 type connectorOptions struct {
+	Enabled           bool // 管理员没有关闭（默认 true，ADR-493）
 	AllowPersonalAuth bool
 	AllowSessionRule  bool
 }
 
 type connectorUserCtx struct {
 	pkgs  map[string]ConnectorPackage
-	open  map[string]bool
+	open  map[string]bool // 开放范围包含本人
+	limit map[string]bool // 设置了开放范围（没有 = 全员，ADR-493）
 	apps  map[string]bool
 	opts  map[string]connectorOptions
 	accts map[string]*connectorAccountRow
@@ -182,7 +186,7 @@ func loadConnectorOptions(ctx context.Context, tx pgx.Tx) (map[string]connectorO
 	for rows.Next() {
 		var n string
 		var o connectorOptions
-		if err := rows.Scan(&n, &o.AllowPersonalAuth, &o.AllowSessionRule); err != nil {
+		if err := rows.Scan(&n, &o.AllowPersonalAuth, &o.AllowSessionRule, &o.Enabled); err != nil {
 			return nil, err
 		}
 		out[n] = o
@@ -194,7 +198,7 @@ func optionsOf(m map[string]connectorOptions, name string) connectorOptions {
 	if o, ok := m[name]; ok {
 		return o
 	}
-	return connectorOptions{AllowPersonalAuth: false, AllowSessionRule: true}
+	return connectorOptions{Enabled: true, AllowPersonalAuth: false, AllowSessionRule: true}
 }
 
 func (s *Service) loadConnectorUserCtx(ctx context.Context, tx pgx.Tx, user uuid.UUID, conv *uuid.UUID) (*connectorUserCtx, error) {
@@ -202,7 +206,7 @@ func (s *Service) loadConnectorUserCtx(ctx context.Context, tx pgx.Tx, user uuid
 	if err != nil {
 		return nil, err
 	}
-	cc := &connectorUserCtx{pkgs: pkgs, open: map[string]bool{}, accts: map[string]*connectorAccountRow{}, off: map[string]bool{}}
+	cc := &connectorUserCtx{pkgs: pkgs, open: map[string]bool{}, limit: map[string]bool{}, accts: map[string]*connectorAccountRow{}, off: map[string]bool{}}
 	if len(pkgs) == 0 {
 		return cc, nil
 	}
@@ -220,6 +224,9 @@ func (s *Service) loadConnectorUserCtx(ctx context.Context, tx pgx.Tx, user uuid
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := scanConnectorNames(ctx, tx, "granted_connectors", cc.limit); err != nil {
 		return nil, err
 	}
 	if cc.apps, err = s.enterpriseAppConfiguredTx(ctx, tx); err != nil {
@@ -267,13 +274,25 @@ func (s *Service) loadConnectorUserCtx(ctx context.Context, tx pgx.Tx, user uuid
 	return cc, nil
 }
 
-// isOpen：已导入当前版本、开放给本人、所需企业应用已配置。
+// isOpen：已导入当前版本、管理员没有关闭、开放给本人（没有设置开放范围 = 全员，ADR-493）、所需企业应用已配置。
 func (cc *connectorUserCtx) isOpen(name string) bool {
+	return cc.closedText(name) == ""
+}
+
+// closedText 返回员工不能使用的原因（卡片的 statusText）；可以使用时为空。
+func (cc *connectorUserCtx) closedText(name string) string {
 	p, ok := cc.pkgs[name]
-	if !ok || !cc.open[name] {
-		return false
+	switch {
+	case !ok:
+		return "管理员还没有开通"
+	case !optionsOf(cc.opts, name).Enabled:
+		return "管理员已关闭"
+	case cc.limit[name] && !cc.open[name]:
+		return "没有开放给你"
+	case p.Manifest.EnterpriseApp != "" && !cc.apps[p.Manifest.EnterpriseApp]:
+		return "管理员还没有开通"
 	}
-	return p.Manifest.EnterpriseApp == "" || cc.apps[p.Manifest.EnterpriseApp]
+	return ""
 }
 
 func connectorAbilityNames(m *ConnectorManifest) []string {
@@ -317,6 +336,9 @@ func (cc *connectorUserCtx) card(name string, now time.Time) map[string]any {
 	open := cc.isOpen(name)
 	mode := effectiveConnectorMode(m, opt.AllowPersonalAuth, acct)
 	st := deriveConnectorStatus(connectorStatusInput{Open: open, Mode: mode, Title: m.Title, Account: acct, Now: now})
+	if !open {
+		st.Text = cc.closedText(name)
+	}
 	if st.Status == ConnectorStatusNotConnected {
 		st.Hint = "需要你用" + m.Title + "账号授权一次"
 	}
@@ -618,17 +640,19 @@ func (s *Service) connectorSpecs() []contract.CapabilitySpec {
 		"断开本人的连接并清除平台保存的个人凭据；之后助理不能再用你的账号操作。企业凭据方式的连接器断开后恢复为默认状态。", contract.RiskLow, true,
 		connectorNameIn, connectorCardSchema, []string{"name"}, s.connectorDisconnect, ex("断开演示连接器", `{"name":"demo"}`, ""))
 	uiOnly(&disconnect)
-	authOut := outSchema(`"state":{"type":"string"},"status":{"type":"string","enum":["pending","done"]},"kind":{"type":"string","enum":["device","qrcode","none"]},`+
-		`"url":{"type":"string"},"qrData":{"type":"string"},"userCode":{"type":"string"},"expiresAt":`+nullDateStr+`,"card":`+connectorCardSchema, "state", "status", "kind")
+	promptProps := `"state":{"type":"string"},"status":{"type":"string","enum":["pending","done"]},"kind":{"type":"string","enum":["device","qrcode","link","none"]},` +
+		`"step":{"type":"string","enum":["link_app","sign_in"]},"url":{"type":"string"},"qrData":{"type":"string"},"userCode":{"type":"string"},"expiresAt":` + nullDateStr
+	authOut := outSchema(promptProps+`,"card":`+connectorCardSchema, "state", "status", "kind")
 	start := mutationSpec("platform.connector.auth.start", "开始授权连接器",
 		"开始用本人账号授权（设备码 / 扫码，由连接器实现）或选择通过公司凭据使用（mode = org，立即完成）。", contract.RiskLow, false,
 		connectorNameIn+","+prop("mode", `{"type":"string","enum":["org","personal"]}`), authOut, []string{"name"}, s.connectorAuthStart,
 		ex("授权演示连接器", `{"name":"demo","mode":"personal"}`, ""))
 	uiOnly(&start)
-	pollOut := outSchema(`"status":{"type":"string","enum":["pending","done","expired","denied","failed","org_disabled"]},"message":{"type":"string"},"card":`+connectorCardSchema, "status")
+	pollOut := outSchema(`"status":{"type":"string","enum":["pending","done","expired","denied","failed","org_disabled"]},"message":{"type":"string"},"card":`+connectorCardSchema+
+		`,"next":{"type":"object","properties":{`+promptProps+`},"required":["state","status","kind"]}`, "status")
 	stateIn := connectorNameIn + "," + prop("state", `{"type":"string","minLength":1,"maxLength":512}`)
 	poll := querySpec("platform.connector.auth.poll", "查询授权结果",
-		"查询一次授权是否完成；完成时保存个人凭据并返回新的卡片。", stateIn, pollOut, s.connectorAuthPoll, ex("查询授权", `{"name":"demo","state":"s1"}`, ""))
+		"查询一次授权是否完成；完成时保存个人凭据并返回新的卡片；分步授权进入下一步时 status 仍为 pending，并在 next 里给出新的 state 与链接（之后用新的 state 查询）。", stateIn, pollOut, s.connectorAuthPoll, ex("查询授权", `{"name":"demo","state":"s1"}`, ""))
 	poll.Input = json.RawMessage(objSchema(stateIn, "name", "state"))
 	uiOnly(&poll)
 	cancel := mutationSpec("platform.connector.auth.cancel", "取消授权",
@@ -891,11 +915,19 @@ func (s *Service) connectorAuthStart(ctx context.Context, c *contract.Call) (*co
 		s.d.Logger.Warn("开始连接器授权失败", "connector", in.Name, "err", err)
 		return nil, connectorError(ConnectorReasonUnreachable, m.Title)
 	}
+	return result(connectorPromptView(p)), nil
+}
+
+// connectorPromptView 是授权提示的输出（auth.start 与 auth.poll 的 next）。
+func connectorPromptView(p *ConnectorAuthPrompt) map[string]any {
 	out := map[string]any{"state": p.State, "status": ConnectorAuthPending, "kind": orDefault(p.Kind, "device"), "url": p.URL, "qrData": p.QRData, "userCode": p.UserCode, "expiresAt": nil}
+	if p.Step != "" {
+		out["step"] = p.Step
+	}
 	if !p.ExpiresAt.IsZero() {
 		out["expiresAt"] = p.ExpiresAt.UTC().Format(time.RFC3339)
 	}
-	return result(out), nil
+	return out
 }
 
 func (s *Service) connectorAuthPoll(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -953,6 +985,9 @@ func (s *Service) connectorAuthPoll(ctx context.Context, c *contract.Call) (*con
 	case ConnectorAuthFailed:
 		out["message"] = orDefault(o.Message, "授权没有成功，请重试")
 	case ConnectorAuthPending:
+		if o.Next != nil {
+			out["next"] = connectorPromptView(o.Next)
+		}
 	default:
 		return nil, fmt.Errorf("连接器 %s 的授权驱动返回了未知状态 %q", in.Name, o.Status)
 	}
@@ -1005,4 +1040,21 @@ func (s *Service) connectorSessionSet(ctx context.Context, c *contract.Call) (*c
 		v := map[string]any{"name": in.Name, "sessionEnabled": in.Enabled}
 		return &outcome{Value: v, Ident: v, Summary: v}, nil
 	})
+}
+
+// scanConnectorNames 执行只返回连接器名称的查询，把结果记入 into。
+func scanConnectorNames(ctx context.Context, tx pgx.Tx, query string, into map[string]bool) error {
+	rows, err := tx.Query(ctx, connQ(query))
+	if err != nil {
+		return fmt.Errorf("读取连接器开放范围: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return err
+		}
+		into[n] = true
+	}
+	return rows.Err()
 }

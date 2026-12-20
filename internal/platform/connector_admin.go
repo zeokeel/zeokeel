@@ -183,7 +183,7 @@ func (s *Service) catalogItemsTx(ctx context.Context, tx pgx.Tx, all []Connector
 			"name": m.Name, "title": m.Title, "vendor": m.Vendor, "description": m.Description, "version": m.Version, "license": m.License,
 			"iconData": p.IconData, "versions": versions[m.Name], "problems": probs, "enterpriseApp": app,
 			"supportsPersonal": m.SupportsPersonal(), "supportsOrg": m.SupportsOrg(), "grants": gs,
-			"options": map[string]any{"allowPersonalAuth": o.AllowPersonalAuth, "allowSessionRule": o.AllowSessionRule},
+			"options": map[string]any{"enabled": o.Enabled, "allowPersonalAuth": o.AllowPersonalAuth, "allowSessionRule": o.AllowSessionRule},
 			"usage":   map[string]any{"connected": u[0], "calls7d": u[1], "outbound7d": u[2]},
 			"skills":  connectorSkillItems(p), // 随连接器提供的技能（ADR-419）
 		})
@@ -211,15 +211,15 @@ func (s *Service) connectorAdminSpecs() []contract.CapabilitySpec {
 	uiOnly(&catalog)
 	grantItem := `{"type":"object","properties":{"subjectType":{"type":"string","enum":["all","department","group"]},"subjectId":` + uuidType + `},"required":["subjectType"],"additionalProperties":false}`
 	grant := mutationSpec("platform.connector.grant.set", "设置连接器开放范围",
-		"整体替换一个连接器的开放范围：全员、部门（含下级部门）或用户组；空列表表示不开放（员工看到\"管理员还没有开通\"）。",
+		"整体替换一个连接器的开放范围：全员、部门（含下级部门）或用户组；空列表表示全员（默认，ADR-493）。要停用连接器用 platform.connector.options.set 的 enabled。",
 		contract.RiskMedium, true, connectorNameIn+","+prop("grants", `{"type":"array","maxItems":200,"items":`+grantItem+`}`),
 		connectorCatalogItemSchema, []string{"name", "grants"}, s.connectorGrantSet,
 		ex("开放给全员", `{"name":"demo","grants":[{"subjectType":"all"}]}`, ""))
 	grant.Confirm = contract.ConfirmNone
 	uiOnly(&grant)
 	options := mutationSpec("platform.connector.options.set", "设置连接器选项",
-		"是否允许员工用个人账号授权（默认不允许，只对同时支持公司凭据与个人授权的连接器有意义）、是否允许\"这次对话里不用再问\"。",
-		contract.RiskMedium, false, connectorNameIn+","+prop("allowPersonalAuth", `{"type":"boolean"}`)+","+prop("allowSessionRule", `{"type":"boolean"}`),
+		"是否启用（默认启用；关闭后员工不能授权和使用，ADR-493）、是否允许员工用个人账号授权（默认不允许，只对同时支持公司凭据与个人授权的连接器有意义）、是否允许\"这次对话里不用再问\"。",
+		contract.RiskMedium, false, connectorNameIn+","+prop("enabled", `{"type":"boolean"}`)+","+prop("allowPersonalAuth", `{"type":"boolean"}`)+","+prop("allowSessionRule", `{"type":"boolean"}`),
 		connectorCatalogItemSchema, []string{"name"}, s.connectorOptionsSet, ex("允许员工个人授权", `{"name":"demo","allowPersonalAuth":true}`, ""))
 	options.Confirm = contract.ConfirmNone
 	uiOnly(&options)
@@ -333,6 +333,7 @@ func (s *Service) connectorGrantSet(ctx context.Context, c *contract.Call) (*con
 func (s *Service) connectorOptionsSet(ctx context.Context, c *contract.Call) (*contract.Result, error) {
 	var in struct {
 		Name              string `json:"name"`
+		Enabled           *bool  `json:"enabled"`
 		AllowPersonalAuth *bool  `json:"allowPersonalAuth"`
 		AllowSessionRule  *bool  `json:"allowSessionRule"`
 	}
@@ -348,20 +349,23 @@ func (s *Service) connectorOptionsSet(ctx context.Context, c *contract.Call) (*c
 			return nil, err
 		}
 		o := optionsOf(opts, in.Name)
+		if in.Enabled != nil {
+			o.Enabled = *in.Enabled
+		}
 		if in.AllowPersonalAuth != nil {
 			o.AllowPersonalAuth = *in.AllowPersonalAuth
 		}
 		if in.AllowSessionRule != nil {
 			o.AllowSessionRule = *in.AllowSessionRule
 		}
-		if _, err := tx.Exec(ctx, connQ("option_upsert"), in.Name, o.AllowPersonalAuth, o.AllowSessionRule, c.Principal.UserID, s.d.Now()); err != nil {
+		if _, err := tx.Exec(ctx, connQ("option_upsert"), in.Name, o.AllowPersonalAuth, o.AllowSessionRule, c.Principal.UserID, s.d.Now(), o.Enabled); err != nil {
 			return nil, fmt.Errorf("保存连接器选项: %w", err)
 		}
 		item, err := s.catalogItemOf(ctx, tx, in.Name)
 		if err != nil {
 			return nil, err
 		}
-		sum := map[string]any{"name": in.Name, "allowPersonalAuth": o.AllowPersonalAuth, "allowSessionRule": o.AllowSessionRule}
+		sum := map[string]any{"name": in.Name, "enabled": o.Enabled, "allowPersonalAuth": o.AllowPersonalAuth, "allowSessionRule": o.AllowSessionRule}
 		return &outcome{Value: item, Ident: sum, Summary: sum}, nil
 	})
 }

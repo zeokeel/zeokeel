@@ -69,18 +69,19 @@ func TestAgentConnectorSkillsInjection(t *testing.T) {
 		},
 	}}
 	task := connTask(t, f, model)
+	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "wecom", "enabled": false})
 	res, err := e.svc.RunTask(ctx, task.ID)
 	require.NoError(t, err)
 	require.Equal(t, TaskDone, res.Task.State)
 
-	// 系统提示：飞书可用 → 每个技能一行；钉钉未授权、企业微信公司没开通 → 不注入技能
+	// 系统提示：飞书可用 → 每个技能一行；钉钉未授权、企业微信被管理员关闭 → 不注入技能
 	req0 := model.request(t, 0)
 	assert.Contains(t, req0.System, "【连接器技能】")
 	assert.Contains(t, req0.System, "lark/overview：飞书使用总览")
 	assert.Contains(t, req0.System, "lark/im：")
 	assert.Contains(t, req0.System, "lark/calendar：")
 	assert.NotContains(t, req0.System, "dingtalk/chat", "钉钉还没授权，不注入技能")
-	assert.NotContains(t, req0.System, "wecom/message", "企业微信公司没开通，不注入技能")
+	assert.NotContains(t, req0.System, "wecom/message", "企业微信被管理员关闭，不注入技能")
 	assert.NotContains(t, req0.System, "connector_send 整批提交，员工确认一次后由平台发送。\n- connector_guide", "")
 	assert.Contains(t, req0.System, "load_skill(<连接器>/overview)")
 	assert.NotContains(t, req0.System, "# 飞书消息", "技能全文按需加载，不进系统提示")
@@ -162,6 +163,8 @@ func TestConnectorSkillsOnCardsAndCatalog(t *testing.T) {
 	addConnectorFixtureSkills(t, f)
 	e := f.e
 	staff := e.seedUser(t, uniq("skillstaff"))
+	f.authorize(t, staff, "lark")
+	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "wecom", "enabled": false})
 	mine := e.mustInvoke(t, principal(staff), "platform.connector.mine", map[string]any{})
 	items := mine["items"].([]any)
 	lark := cardByName(items, "lark")
@@ -178,7 +181,7 @@ func TestConnectorSkillsOnCardsAndCatalog(t *testing.T) {
 	assert.Contains(t, skillKeys(ding["skills"]), "dingtalk/chat")
 	assert.Contains(t, ding["skillsHint"], "授权")
 	we := cardByName(items, "wecom")
-	assert.Empty(t, skillKeys(we["skills"]), "公司没开通：员工看不到技能")
+	assert.Empty(t, skillKeys(we["skills"]), "管理员关闭：员工看不到技能")
 	assert.Equal(t, false, we["skillsActive"])
 
 	// 员工查看技能全文：开放给本人的可以看；没开通的不行

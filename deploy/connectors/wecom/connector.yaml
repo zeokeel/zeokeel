@@ -4,13 +4,13 @@ title: 企业微信
 version: 0.0.0-placeholder
 license: MIT
 vendor: 企业微信（wecom-cli）
-description: 用公司的企业微信智能机器人查看和处理消息、日程、会议、待办和文档
+description: 查看和处理你在企业微信里的消息、日程、会议、待办和文档
 identity:
-  modes: [org]
-# 只有"智能机器人"身份：平台用管理员配置的 BotID / Secret 换取访问令牌后注入，员工不需要授权。
-enterprise_app: wecom_bot
-env: [WECOM_CLI_ACCESS_TOKEN, WECOM_CLI_CONFIG_DIR]
-domains: [qyapi.weixin.qq.com]
+  modes: [personal]
+# 员工自己扫码授权（ADR-493）：`auth init --noninteractive --no-browser` 打印扫码链接，员工用企业微信扫码确认；
+# 授权由 wecom-cli 保存在 WECOM_CLI_CONFIG_DIR（员工工作区的专用目录），不使用 "企业机器人" 里的问答机器人凭据。
+env: [WECOM_CLI_CONFIG_DIR, HOME]
+domains: [qyapi.weixin.qq.com, work.weixin.qq.com]
 bin: wecom-cli
 abilities:
   - {name: 查看机器人最近的会话, kind: read}

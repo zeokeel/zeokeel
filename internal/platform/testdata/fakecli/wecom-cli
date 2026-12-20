@@ -2,16 +2,31 @@
 # 假的企业微信 wecom-cli（测试用）：错误也写在 stdout（{"error":{"type","code","message"}}），退出码 0 / 1 / 2；853004 为令牌过期。
 args="$*"
 case "$args" in
+"auth init --noninteractive --no-browser")
+  # 扫码授权：单独一行打印链接；测试写 $WECOM_CLI_CONFIG_DIR/fake-approve（ok / expire）模拟员工扫码。
+  echo "请用企业微信扫码："
+  echo "https://work.weixin.qq.com/ai/qc/scan?code=WC-1"
+  i=0
+  while [ $i -lt 100 ]; do
+    if [ -f "$WECOM_CLI_CONFIG_DIR/fake-approve" ]; then
+      case "$(cat "$WECOM_CLI_CONFIG_DIR/fake-approve")" in
+      ok) echo "wtok-mine" > "$WECOM_CLI_CONFIG_DIR/token"; echo "授权成功"; exit 0 ;;
+      *) echo "二维码已过期 expired"; exit 1 ;;
+      esac
+    fi
+    i=$((i+1)); sleep 0.1
+  done
+  echo "timed out"; exit 1 ;;
 *__token_expired*) echo '{"error":{"type":"AuthError","code":853004,"message":"token expired"}}'; exit 1 ;;
 *__offline*) echo '{"error":{"type":"TransportError","code":893101,"message":"network unreachable"}}'; exit 1 ;;
 esac
 # 对外发送闸门（r7gate）：会话列表（会话 ID → 名称）与 --dry-run。
 case "$args" in
 "message aibot sessions list")
-  printf '{"errcode":0,"token":"%s","sessions":[{"chat_id":"wc_zs","chat_name":"张三","chat_type":"single"},{"chat_id":"wc_g1","chat_name":"项目群","chat_type":"group"}]}\n' "$WECOM_CLI_ACCESS_TOKEN"
+  printf '{"errcode":0,"token":"%s","sessions":[{"chat_id":"wc_zs","chat_name":"张三","chat_type":"single"},{"chat_id":"wc_g1","chat_name":"项目群","chat_type":"group"}]}\n' "$(cat "$WECOM_CLI_CONFIG_DIR/token" 2>/dev/null)"
   exit 0 ;;
 esac
 case " $args " in
 *" --dry-run "*) echo '{"dry_run":true,"request":{"method":"POST"}}'; exit 0 ;;
 esac
-printf '{"errcode":0,"argv":"%s","token":"%s"}\n' "$args" "$WECOM_CLI_ACCESS_TOKEN"
+printf '{"errcode":0,"argv":"%s","token":"%s"}\n' "$args" "$(cat "$WECOM_CLI_CONFIG_DIR/token" 2>/dev/null)"

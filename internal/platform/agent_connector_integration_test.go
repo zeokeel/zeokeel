@@ -24,29 +24,11 @@ import (
 // 助理调用命令行连接器（第 23.5.3 节，ADR-401～404）：用假 CLI（testdata/fakecli，模拟三家的输出、退出码、错误格式）
 // 走 connector_run 的全部分支与平台内授权流程。不联网、不运行任何第三方程序。
 
-// fakeWeComTokens 是假的企业微信令牌服务。
-type fakeWeComTokens struct {
-	mu    sync.Mutex
-	calls int
-	err   error
-}
-
-func (f *fakeWeComTokens) BotCLIToken(_ context.Context, botID, secret string) (string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls++
-	if f.err != nil {
-		return "", f.err
-	}
-	return "wtok-" + botID + "-" + string(rune('0'+f.calls)), nil
-}
-
 type cliConnFixture struct {
 	e      *testEnv
 	eng    *fakeRuntimeEngine
 	dir    string
 	users  string
-	wecom  *fakeWeComTokens
 	hostEx []string // 实际在宿主上执行的命令（已映射路径）
 	mu     sync.Mutex
 }
@@ -89,7 +71,7 @@ func newCLIConnFixture(t *testing.T) *cliConnFixture {
 func attachCLIConnectors(t *testing.T, e *testEnv) *cliConnFixture {
 	t.Helper()
 	isolateConnectorTables(t, e)
-	f := &cliConnFixture{e: e, eng: newRuntimeFakeEngine(), dir: filepath.Join(t.TempDir(), "connectors"), users: t.TempDir(), wecom: &fakeWeComTokens{}}
+	f := &cliConnFixture{e: e, eng: newRuntimeFakeEngine(), dir: filepath.Join(t.TempDir(), "connectors"), users: t.TempDir()}
 	f.eng.withSettings(func(s *RuntimeSettings) { s.UsersDir = f.users })
 	files := map[string]string{}
 	for name, bin := range map[string]string{"lark": "lark-cli", "dingtalk": "dws", "wecom": "wecom-cli"} {
@@ -103,7 +85,7 @@ func attachCLIConnectors(t *testing.T, e *testEnv) *cliConnFixture {
 	e.svc.SetRuntimeEngine(f.eng)
 	e.svc.RegisterConnectorDriver("lark", NewLarkConnectorDriver(e.svc))
 	e.svc.RegisterConnectorDriver("dingtalk", NewDingTalkConnectorDriver(e.svc))
-	e.svc.RegisterConnectorDriver("wecom", NewWeComConnectorDriver(f.wecom, time.Hour))
+	e.svc.RegisterConnectorDriver("wecom", NewWeComConnectorDriver(e.svc))
 	// 假沙箱：在宿主上执行，把沙箱内路径（连接器挂载、员工工作区）映射回宿主路径。
 	f.eng.setExec(func(ctx context.Context, req sandbox.ExecRequest) (*sandbox.ExecResult, error) {
 		paths, err := sandbox.Layout{RootfsDir: "/rootfs", UsersDir: f.users}.SessionPaths(req.Session)
@@ -146,17 +128,21 @@ func attachCLIConnectors(t *testing.T, e *testEnv) *cliConnFixture {
 			StdoutHead: []byte(so.String()), StdoutTail: []byte(so.String()), StdoutBytes: int64(so.Len()),
 			StderrHead: []byte(se.String()), StderrTail: []byte(se.String()), StderrBytes: int64(se.Len())}, nil
 	})
-	// 全员开放三个连接器；飞书、企业微信配置企业应用。
-	for _, n := range []string{"lark", "dingtalk", "wecom"} {
-		e.mustInvoke(t, e.admin, "platform.connector.grant.set", map[string]any{"name": n, "grants": []any{map[string]any{"subjectType": "all"}}})
-	}
-	e.mustInvoke(t, e.admin, "platform.enterprise_app.save", map[string]any{"kind": "feishu", "appId": "cli_lark", "secret": "lark-s3cret"})
+	// 默认对全员开放（ADR-493），不需要任何企业应用凭据。
 	return f
 }
 
-func (f *cliConnFixture) configureWeCom(t *testing.T) {
+// authorize 让员工已用自己的账号授权这些连接器（相当于在 "我的连接器" 里授权过）；企业微信同时写入假 CLI 读取的令牌。
+func (f *cliConnFixture) authorize(t *testing.T, user uuid.UUID, names ...string) {
 	t.Helper()
-	f.e.mustInvoke(t, f.e.admin, "platform.enterprise_app.save", map[string]any{"kind": "wecom", "appId": "ww1", "secret": "app-s", "agentId": "1000002", "botId": "aibot1", "botSecret": "bot-s"})
+	for _, n := range names {
+		require.NoError(t, f.e.svc.ConnectorAccountEvent(context.Background(), user, n, ConnectorEvent{Kind: ConnectorAuthorized, Mode: ConnectorModePersonal, Token: connectorWorkspaceMarker}))
+		if ws, ok, err := f.e.svc.assistantWorkspaceDir(user); n == "wecom" && err == nil && ok {
+			dir := filepath.Join(ws, ".zeokeel", "connectors", n)
+			require.NoError(t, os.MkdirAll(dir, 0o755))
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "token"), []byte("wtok-mine\n"), 0o644))
+		}
+	}
 }
 
 // stateHost 返回员工工作区里某连接器专用目录的宿主路径。
@@ -216,6 +202,7 @@ func connToolResultText(t *testing.T, req AgentModelRequest, callID string) (str
 func connTask(t *testing.T, f *cliConnFixture, model *agentFakeModel) *Task {
 	t.Helper()
 	task, _ := agentRuntimeSetup(t, f.e, nil, model, &agentFakeInvoker{})
+	f.authorize(t, task.UserID, "lark", "wecom")
 	return task
 }
 
@@ -231,7 +218,7 @@ func pollConnectorAuth(t *testing.T, e *testEnv, user uuid.UUID, name, state str
 	}
 }
 
-// ---- 飞书（企业凭据）：提示与工具、读、对外、未知、屏蔽、使用说明 ----
+// ---- 飞书（员工已授权）：提示与工具、读、对外、未知、屏蔽、使用说明 ----
 
 func TestAgentConnectorRunBranches(t *testing.T) {
 	f := newCLIConnFixture(t)
@@ -280,14 +267,14 @@ func TestAgentConnectorRunBranches(t *testing.T) {
 	txt, isErr := connToolResultText(t, req1, "g1")
 	assert.False(t, isErr)
 	assert.Contains(t, txt, "connector_send")
-	// 读：沙箱里执行，返回 JSON；企业凭据注入（bot 身份）
+	// 读：沙箱里执行，返回 JSON；以员工本人身份，不注入任何公司凭据（ADR-493）
 	txt, isErr = connToolResultText(t, req1, "r1")
 	require.False(t, isErr, txt)
 	var out map[string]any
 	require.NoError(t, json.Unmarshal([]byte(txt), &out))
 	data := out["data"].(map[string]any)
-	assert.Equal(t, "bot", data["as"])
-	assert.Equal(t, true, data["has_secret"])
+	assert.Equal(t, "user", data["as"])
+	assert.Equal(t, false, data["has_secret"])
 	assert.Contains(t, data["home"], filepath.Join(".zeokeel", "connectors", "lark"))
 	// 对外：不执行，提示改用 connector_send（没有闸门时请员工自己发）
 	txt, isErr = connToolResultText(t, req1, "o1")
@@ -328,7 +315,10 @@ func TestAgentConnectorRunBranches(t *testing.T) {
 		}
 	}
 	require.NotNil(t, connReq)
-	assert.Contains(t, connReq.Env, "LARKSUITE_CLI_APP_SECRET=lark-s3cret")
+	assert.Contains(t, connReq.Env, "LARKSUITE_CLI_DEFAULT_AS=user")
+	for _, kv := range connReq.Env {
+		assert.NotContains(t, kv, "LARKSUITE_CLI_APP_SECRET", "不注入公司凭据（ADR-493）")
+	}
 	var targets []string
 	for _, m := range connReq.ReadOnlyMounts {
 		targets = append(targets, m.Target)
@@ -535,19 +525,35 @@ func TestAgentConnectorLarkPersonalAuth(t *testing.T) {
 	f := newCLIConnFixture(t)
 	e := f.e
 	ctx := context.Background()
-	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "lark", "allowPersonalAuth": true})
 	user := e.seedUser(t, uniq("lark_u"))
 	staff := principal(user)
-	st := e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "lark", "mode": "personal"})
-	assert.Equal(t, "https://accounts.feishu.cn/oauth/v1/device/verify?user_code=LKAB-1234", st["url"])
+	assert.Equal(t, "not_connected", e.mustInvoke(t, staff, "platform.connector.get", map[string]any{"name": "lark"})["status"], "不需要管理员配置，员工直接授权")
+
+	// 第一步：还没关联应用 → 打开飞书的应用设置页面（员工新建或选择自己的应用）
+	st := e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "lark"})
+	assert.Equal(t, "link_app", st["step"])
+	assert.Equal(t, "link", st["kind"])
+	assert.Equal(t, "https://open.feishu.cn/page/cli?code=CFG-1", st["url"])
+	assert.Equal(t, "pending", e.mustInvoke(t, staff, "platform.connector.auth.poll", map[string]any{"name": "lark", "state": st["state"]})["status"])
+	require.NoError(t, os.WriteFile(filepath.Join(f.stateHost(t, user, "lark"), "fake-config"), []byte("ok"), 0o644))
+	p := pollConnectorAuthStep(t, e, user, "lark", st["state"].(string))
+	require.Equal(t, "pending", p["status"], p)
+	next := p["next"].(map[string]any)
+	assert.Equal(t, "sign_in", next["step"])
+	assert.Equal(t, "https://accounts.feishu.cn/oauth/v1/device/verify?user_code=LKAB-1234", next["url"])
+
+	// 第二步：登录授权
 	require.NoError(t, os.WriteFile(filepath.Join(f.stateHost(t, user, "lark"), "fake-approve"), []byte("ok"), 0o644))
-	p := pollConnectorAuth(t, e, user, "lark", st["state"].(string))
+	p = pollConnectorAuth(t, e, user, "lark", next["state"].(string))
 	require.Equal(t, "done", p["status"], p)
 	assert.Equal(t, "personal", p["card"].(map[string]any)["mode"])
 	ex, err := e.svc.ConnectorExec(ctx, user, uuid.Nil, "lark")
 	require.NoError(t, err)
 	assert.Contains(t, ex.Env, "LARKSUITE_CLI_DEFAULT_AS=user")
 	assert.Contains(t, ex.Env, "HOME="+agentSandboxWorkspace+"/.zeokeel/connectors/lark")
+	for _, kv := range ex.Env {
+		assert.NotContains(t, kv, "APP_SECRET", "不注入公司凭据")
+	}
 	// 执行时飞书报授权失效（退出码 3）→ 账号转"需要重新授权"
 	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
 		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
@@ -565,87 +571,79 @@ func TestAgentConnectorLarkPersonalAuth(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, TaskWaitingUser, res.Task.State)
 	assert.Equal(t, "expired", e.mustInvoke(t, staff, "platform.connector.get", map[string]any{"name": "lark"})["status"])
-	// 再授权（过期场景：员工在飞书里没处理，链接过期）
-	st = e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "lark", "mode": "personal"})
+	// 再授权：应用已关联，直接登录（过期场景：员工没处理，链接过期）
+	require.NoError(t, os.Remove(filepath.Join(f.stateHost(t, user, "lark"), "fake-approve")))
+	st = e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "lark"})
+	assert.Equal(t, "sign_in", st["step"])
 	require.NoError(t, os.WriteFile(filepath.Join(f.stateHost(t, user, "lark"), "fake-approve"), []byte("expire"), 0o644))
 	assert.Equal(t, "expired", pollConnectorAuth(t, e, user, "lark", st["state"].(string))["status"])
 }
 
-// ---- 企业微信（企业凭据）：平台换取令牌后注入，Secret 不进沙箱；853004 丢弃缓存重新换取；未配置 → 公司没开通（无按钮）----
+// pollConnectorAuthStep 轮询到授权结束或进入下一步（返回带 next 的 pending）。
+func pollConnectorAuthStep(t *testing.T, e *testEnv, user uuid.UUID, name, state string) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		p := e.mustInvoke(t, principal(user), "platform.connector.auth.poll", map[string]any{"name": name, "state": state})
+		if p["status"] != ConnectorAuthPending || p["next"] != nil || time.Now().After(deadline) {
+			return p
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// ---- 企业微信：员工自己扫码授权（ADR-493）；授权失效（853004）→ 需要重新授权 ----
 
 func TestAgentConnectorWeCom(t *testing.T) {
 	f := newCLIConnFixture(t)
 	e := f.e
 	ctx := context.Background()
+	user := e.seedUser(t, uniq("wecom_u"))
+	staff := principal(user)
+	assert.Equal(t, "not_connected", e.mustInvoke(t, staff, "platform.connector.get", map[string]any{"name": "wecom"})["status"])
+	_, err := e.svc.ConnectorExec(ctx, user, uuid.Nil, "wecom")
+	assert.Equal(t, ConnectorReasonNotConnected, connReason(err))
+
+	st := e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "wecom"})
+	assert.Equal(t, "qrcode", st["kind"])
+	assert.Equal(t, "https://work.weixin.qq.com/ai/qc/scan?code=WC-1", st["url"])
+	require.NoError(t, os.WriteFile(filepath.Join(f.stateHost(t, user, "wecom"), "fake-approve"), []byte("ok"), 0o644))
+	p := pollConnectorAuth(t, e, user, "wecom", st["state"].(string))
+	require.Equal(t, "done", p["status"], p)
+	ex, err := e.svc.ConnectorExec(ctx, user, uuid.Nil, "wecom")
+	require.NoError(t, err)
+	assert.Contains(t, ex.Env, "WECOM_CLI_CONFIG_DIR="+agentSandboxWorkspace+"/.zeokeel/connectors/wecom")
+	for _, kv := range ex.Env {
+		assert.NotContains(t, kv, "ACCESS_TOKEN", "不注入公司凭据")
+	}
+
 	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
 		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
 			return agentToolResponse(AgentUsage{InputTokens: 1, OutputTokens: 1},
-				agentToolUseBlock("w0", AgentToolConnectorRun, `{"connector":"wecom","argv":["identity","whoami"]}`)), nil
-		},
-		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
-			return agentTextResponse("公司还没开通"), nil
-		},
-	}}
-	task := connTask(t, f, model)
-	res, err := e.svc.RunTask(ctx, task.ID)
-	require.NoError(t, err)
-	assert.Equal(t, TaskDone, res.Task.State, "公司没开通：不等待、没有按钮")
-	r := connToolResults(t, e, task.ID)["w0"]
-	assert.Equal(t, "not_enabled", r["connector"].(map[string]any)["status"])
-	assert.Equal(t, ConnectorReasonNotEnabled, r["code"])
-	assert.Nil(t, r["questions"])
-
-	f.configureWeCom(t)
-	ex, err := e.svc.ConnectorExec(ctx, task.UserID, uuid.Nil, "wecom")
-	require.NoError(t, err)
-	assert.Contains(t, ex.Env, "WECOM_CLI_ACCESS_TOKEN=wtok-aibot1-1")
-	for _, kv := range ex.Env {
-		assert.NotContains(t, kv, "bot-s", "机器人 Secret 不进沙箱")
-	}
-	_, err = e.svc.ConnectorExec(ctx, task.UserID, uuid.Nil, "wecom")
-	require.NoError(t, err)
-	assert.Equal(t, 1, f.wecom.calls, "令牌在平台缓存")
-
-	model2 := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
-		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
-			return agentToolResponse(AgentUsage{InputTokens: 1, OutputTokens: 1},
 				agentToolUseBlock("w1", AgentToolConnectorRun, `{"connector":"wecom","argv":["message","aibot","sessions","list"]}`),
-				agentToolUseBlock("w2", AgentToolConnectorRun, `{"connector":"wecom","argv":["mail","search","--query","__token_expired"]}`),
-				agentToolUseBlock("w3", AgentToolConnectorRun, `{"connector":"wecom","argv":["mail","search","--query","x"]}`),
 				agentToolUseBlock("w4", AgentToolConnectorRun, `{"connector":"wecom","argv":["mail","search","--query","__offline"]}`)), nil
 		},
 		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
 			return agentTextResponse("好了"), nil
 		},
 	}}
-	f.e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: model2, Invoker: &agentFakeInvoker{}, Tools: &agentFakeCatalog{}})
-	conv := e.seedAgentConversation(t, task.UserID)
-	t2 := e.createAgentTask(t, task.UserID, conv)
+	f.e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: model, Invoker: &agentFakeInvoker{}, Tools: &agentFakeCatalog{}})
+	conv := e.seedAgentConversation(t, user)
+	task := e.createAgentTask(t, user, conv)
 	lease := e.svc.d.Now().Add(2 * time.Minute)
-	_, err = e.svc.TransitionTask(ctx, TransitionTaskInput{TaskID: t2.ID, To: TaskRunning, Trigger: TriggerClaim, LeaseUntil: &lease})
+	_, err = e.svc.TransitionTask(ctx, TransitionTaskInput{TaskID: task.ID, To: TaskRunning, Trigger: TriggerClaim, LeaseUntil: &lease})
 	require.NoError(t, err)
-	res, err = e.svc.RunTask(ctx, t2.ID)
+	_, err = e.svc.RunTask(ctx, task.ID)
 	require.NoError(t, err)
-	require.Equal(t, TaskDone, res.Task.State)
-	req := model2.request(t, 1)
-	txt, isErr := connToolResultText(t, req, "w1")
+	txt, isErr := connToolResultText(t, model.request(t, 1), "w1")
 	require.False(t, isErr, txt)
-	assert.Contains(t, txt, `"token":"wtok-aibot1-1"`)
-	txt, isErr = connToolResultText(t, req, "w2")
-	assert.True(t, isErr)
-	assert.Contains(t, txt, "凭据已失效")
-	txt, _ = connToolResultText(t, req, "w3")
-	assert.Contains(t, txt, `"token":"wtok-aibot1-2"`, "过期后重新换取令牌")
-	txt, isErr = connToolResultText(t, req, "w4")
+	assert.Contains(t, txt, `"token":"wtok-mine"`, "用员工自己扫码得到的授权")
+	txt, isErr = connToolResultText(t, model.request(t, 1), "w4")
 	assert.True(t, isErr)
 	assert.Contains(t, txt, "暂时连不上企业微信")
-
-	// 令牌服务失败 → 对方服务连不上
-	f.wecom.err = errors.New("dial tcp: timeout")
-	drv := NewWeComConnectorDriver(f.wecom, time.Hour)
-	e.svc.RegisterConnectorDriver("wecom", drv)
-	_, err = e.svc.ConnectorExec(ctx, task.UserID, uuid.Nil, "wecom")
-	assert.Equal(t, ConnectorReasonUnreachable, connReason(err))
+	// 授权失效（853004）→ 需要重新授权
+	v := NewWeComConnectorDriver(e.svc).ClassifyResult(ConnectorModePersonal, 1, `{"error":{"type":"AuthError","code":853004,"message":"token expired"}}`, "")
+	assert.Equal(t, ConnectorRunExpired, v.Status)
 }
 
 // ---- 微信里的任务：不能完成第三方授权，不等待，只提示 ----

@@ -142,7 +142,7 @@ func TestConnectorSendLarkBatch(t *testing.T) {
 	assert.Equal(t, []string{"张三", "李四", "产品评审群"}, batchTargets(b))
 	assert.Equal(t, same, b["mainContent"])
 	assert.Equal(t, float64(1), b["differCount"])
-	assert.Equal(t, "以公司飞书应用的名义发送", b["identity"])
+	assert.Equal(t, "以你本人的名义发送", b["identity"])
 	assert.Equal(t, "发送", b["action"])
 	assert.Equal(t, true, b["ruleAvailable"])
 	assert.Nil(t, b["note"], "飞书没有不能撤回的提示")
@@ -437,7 +437,6 @@ func TestConnectorSendPartialFailureRetry(t *testing.T) {
 
 func TestConnectorSendWeComSessions(t *testing.T) {
 	f := newGateFixture(t)
-	f.configureWeCom(t)
 	e := f.e
 	ctx := context.Background()
 	wx := func(chat string) map[string]any {
@@ -457,7 +456,7 @@ func TestConnectorSendWeComSessions(t *testing.T) {
 	_, b := batchViewOf(t, e, task.UserID, res.Task.WaitingFor.ID)
 	assert.Equal(t, []string{"张三", "项目群"}, batchTargets(b))
 	assert.Equal(t, "明早九点开会", b["mainContent"])
-	assert.Equal(t, "以公司企业微信机器人的名义发送", b["identity"])
+	assert.Equal(t, "以你授权的企业微信机器人的名义发送", b["identity"])
 }
 
 // ---- 微信里确认：摘要只发要点和数量；"同意 2" 指定、"同意" 处理最近一项；过期回复提示 ----
@@ -465,6 +464,7 @@ func TestConnectorSendWeComSessions(t *testing.T) {
 func TestConnectorSendWechatConfirm(t *testing.T) {
 	w := newWxConfirmEnv(t)
 	f := attachCLIConnectors(t, w.testEnv)
+	f.authorize(t, w.user, "lark")
 	w.svc.EnableConnectorSend()
 	model := &agentFakeModel{steps: []modelStep{
 		sendStep("a", sendInput(t, "lark", larkSendItem("ou_1", "甲的通知"), larkSendItem("ou_2", "甲的通知"))),
@@ -486,7 +486,7 @@ func TestConnectorSendWechatConfirm(t *testing.T) {
 	ta := run("通知甲")
 	pushed := w.deliver(t)
 	require.Len(t, pushed, 1)
-	for _, want := range []string{"通过飞书发送 2 条消息", "发给：张三、李四", "内容：甲的通知", "以公司飞书应用的名义发送", `回复"同意"发送`} {
+	for _, want := range []string{"通过飞书发送 2 条消息", "发给：张三、李四", "内容：甲的通知", "以你本人的名义发送", `回复"同意"发送`} {
 		assert.Contains(t, pushed[0], want)
 	}
 	for _, leak := range []string{"ou_1", "+messages-send", "--text", "connector"} {

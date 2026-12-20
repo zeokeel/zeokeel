@@ -185,6 +185,40 @@ describe('授权弹窗内容', () => {
     expect(await one('飞书')).toContain('用手机飞书扫码')
     expect(await one('企业微信')).toContain('用手机企业微信扫码')
   })
+  it('飞书两步授权（ADR-493）：第一步打开应用设置页面（不显示二维码），第二步登录', async () => {
+    const link = await renderHtml(
+      <AuthPromptBody
+        title="飞书"
+        prompt={{
+          state: 's1',
+          status: 'pending',
+          kind: 'link',
+          step: 'link_app',
+          url: 'https://open.feishu.cn/page/cli?code=1',
+        }}
+        status="pending"
+        now={now}
+        mobile={false}
+        onRetry={() => {}}
+      />,
+    )
+    expect(link).toContain('第 1 步（共 2 步）')
+    expect(link).toContain('新建或选择一个应用')
+    expect(link).not.toContain('data-zk="connector-auth-qr"')
+    expect(link).toContain('data-action="connector-auth-open"')
+    const sign = await renderHtml(
+      <AuthPromptBody
+        title="飞书"
+        prompt={{ ...prompt, step: 'sign_in' }}
+        status="pending"
+        now={now}
+        mobile={false}
+        onRetry={() => {}}
+      />,
+    )
+    expect(sign).toContain('第 2 步（共 2 步）')
+    expect(sign).toContain('data-zk="connector-auth-qr"')
+  })
   it('手机：不显示二维码，只给打开按钮', async () => {
     const html = await renderHtml(
       <AuthPromptBody title="演示连接器" prompt={prompt} status="pending" now={now} mobile onRetry={() => {}} />,
@@ -238,7 +272,7 @@ const item = (over: Partial<CatalogItem> = {}): CatalogItem => ({
   supportsPersonal: true,
   supportsOrg: true,
   grants: [],
-  options: { allowPersonalAuth: true, allowSessionRule: true },
+  options: { enabled: true, allowPersonalAuth: true, allowSessionRule: true },
   usage: { connected: 3, calls7d: 42, outbound7d: 5 },
   ...over,
 })
@@ -266,7 +300,7 @@ describe('连接器目录', () => {
     expect(html).toContain('使用飞书登录的应用凭据')
     expect(html).toContain('去登录方式配置')
     expect(html).toContain('href="/admin/login-methods"')
-    expect(html).toContain('未开放')
+    expect(html).toContain('全员')
     expect(html).toContain('允许员工用自己的账号授权')
     expect(html).toContain('允许“这次对话不用再问”')
     expect(html).toContain('3 人已连接')
@@ -308,6 +342,33 @@ describe('连接器目录', () => {
     )
     expect(html).toContain('能连上钉钉的服务器')
     expect(html).not.toContain('CLI')
+  })
+  it('员工自己授权的连接器（ADR-493）：没有企业应用一行；启用开关；关闭后标出已关闭', async () => {
+    const on = await renderHtml(
+      <CatalogItemView
+        item={item({ enterpriseApp: null, supportsOrg: false })}
+        onGrant={() => {}}
+        onOptions={() => {}}
+        onCheck={() => {}}
+      />,
+    )
+    expect(on).not.toContain('去登录方式配置')
+    expect(on).not.toContain('登录的应用凭据')
+    expect(on).toContain('data-action="connector-admin-enabled"')
+    expect(on).toContain('员工用自己的账号授权')
+    const off = await renderHtml(
+      <CatalogItemView
+        item={item({
+          enterpriseApp: null,
+          supportsOrg: false,
+          options: { enabled: false, allowPersonalAuth: false, allowSessionRule: true },
+        })}
+        onGrant={() => {}}
+        onOptions={() => {}}
+        onCheck={() => {}}
+      />,
+    )
+    expect(off).toContain('已关闭')
   })
   it('空目录：说明 + 导入命令可复制', async () => {
     const html = await renderHtml(<CatalogEmpty command="zeokeel connector import zeokeel-connectors-20261216.tar" />)

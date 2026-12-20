@@ -257,8 +257,8 @@
 | 表 | 说明 |
 |---|---|
 | `connector_package` | name、version、sha256、license、manifest（解析后的 JSON）、current、imported_at；主键 (name, version) |
-| `connector_grant` | connector、subject_type（`all` / `department` / `group`）、subject_id；没有任何一行 = 管理员未开通 |
-| `connector_option` | connector 主键；allow_personal_auth（默认关，D5）、allow_session_rule（默认开） |
+| `connector_grant` | connector、subject_type（`all` / `department` / `group`）、subject_id；没有任何一行 = 全员可用（ADR-493，迁移 0071；此前为"未开通"） |
+| `connector_option` | connector 主键；enabled（默认开，关闭后员工不能授权和使用，迁移 0071，ADR-493）、allow_personal_auth（默认关，D5；只对同时支持两种方式的连接器有意义）、allow_session_rule（默认开） |
 | `connector_account` | (user_id, connector) 主键；mode（org / personal）、status（connected / expired / error）、token_cipher（个人凭据密文）、expires_at、last_error、enabled（员工开关）、last_used_at |
 | `connector_session_off` | 本次对话关掉的连接器 (conversation_id, connector) |
 | `connector_call` | 使用记录：user_id、connector、kind（read / self_write / outbound）、summary、ok、task_id、created_at；详情抽屉"最近 10 次"与目录页"近 7 天调用 / 对外发送次数"的来源 |
@@ -269,7 +269,9 @@
 
 | 条件（自上而下取第一条） | status | statusText | 主按钮 |
 |---|---|---|---|
-| 未导入、未开放给本人、或所需企业应用未配置 | `not_enabled` | 管理员还没有开通 | 无 |
+| 未导入，或所需企业应用未配置 | `not_enabled` | 管理员还没有开通 | 无 |
+| 管理员关闭（`connector_option.enabled = false`，ADR-493） | `not_enabled` | 管理员已关闭 | 无 |
+| 设置了开放范围但不包含本人 | `not_enabled` | 没有开放给你 | 无 |
 | 方式 org，账号 status = error | `error` | 连接出错 | 重试 |
 | 方式 org | `available` | 可用 | 详情 |
 | 方式 personal，无账号 | `not_connected` | 未连接 | 授权 |
@@ -289,12 +291,13 @@
 
 | 连接器 | 员工看到的连接方式 | 凭据来源 | 存放 |
 |---|---|---|---|
-| 飞书 | "通过公司飞书"（默认）；管理员允许时多一个"用我的飞书账号授权" | 企业应用 App ID / Secret；或员工设备码授权得到的 user token | 企业凭据复用企业应用；个人授权的登录状态由 lark-cli 保存在员工工作区专用目录（`HOME` 指向它，ADR-402；平台只记"已授权"标记） |
+| 飞书 | "用我的飞书账号授权"（唯一方式，ADR-493）：第一步关联应用（`config init --new`，员工在飞书页面新建或选择自己的应用），第二步登录（`auth login`，设备码） | 员工自己关联的应用与登录得到的 user token | lark-cli 把配置与登录状态保存在员工工作区专用目录（`HOME` 指向它，ADR-402；平台只记"已授权"标记）；不使用 "登录方式" 里的应用凭据 |
 | 钉钉 | "用钉钉账号授权"（唯一方式）；管理员未在钉钉后台开通时提示找管理员 | 员工设备码授权 | CLI 的配置和凭据目录放在员工工作区的专用目录（`DWS_CONFIG_DIR` + `DWS_KEYCHAIN_DIR`） |
-| 企业微信 | 管理员配好即可用，员工不需要授权 | 管理员配置的智能机器人 BotID / Secret | 企业应用；平台用它签名换取命令行令牌后注入 `WECOM_CLI_ACCESS_TOKEN`，Secret 不进沙箱（ADR-402） |
+| 企业微信 | "扫码授权"（唯一方式，ADR-493）：`auth init --noninteractive --no-browser` 打印 `work.weixin.qq.com` 上的扫码链接，员工用企业微信扫码绑定一个智能机器人 | 员工扫码得到的授权 | wecom-cli 把授权保存在员工工作区专用目录（`WECOM_CLI_CONFIG_DIR`）；不使用 "企业机器人" 里的问答机器人凭据 |
 
 - 设备码 / 扫码授权由平台代为展示：助理或连接器页触发登录命令，平台把链接或二维码显示在卡片上，员工完成后平台轮询到结果自动完成（不需要点"我已授权"，ADR-404）。
-- 专用目录：员工工作区 `.zeokeel/connectors/<名称>/`。飞书、钉钉的个人凭据由厂商工具保存和续期，平台的 `connector_account` 只记状态与标记（与原设计"个人 token 加密存平台"不同：飞书刷新令牌一次性，平台另存一份会与工具冲突，ADR-402）。
+- 三项功能互不依赖（ADR-493）：**连接器**是厂商官方命令行工具，员工各自授权后给助理用；**登录方式**（企业应用 / 服务号）用于扫码登录、通讯录同步与消息通知；**企业机器人**是问答机器人。连接器不读取后两者的任何凭据。
+- 专用目录：员工工作区 `.zeokeel/connectors/<名称>/`。飞书、钉钉、企业微信的个人凭据由厂商工具保存和续期，平台的 `connector_account` 只记状态与标记（与原设计"个人 token 加密存平台"不同：飞书刷新令牌一次性，平台另存一份会与工具冲突，ADR-402）。
 - 凭据只在执行连接器命令时注入（第 5.3 节的专用工具），普通 `bash` 工具的环境里没有。这样平台能可靠地看到每一次连接器调用，不靠解析任意 shell 脚本。
 - 钉钉 token 绑定 MAC 地址：第 2 期开头实测；若沙箱重建后失效，给每个员工的沙箱固定网卡地址。
 

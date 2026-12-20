@@ -6,12 +6,10 @@ license: MIT
 vendor: 飞书（Lark Technologies，lark-cli）
 description: 查看和处理你在飞书里的消息、邮件、日程、审批、文档和任务
 identity:
-  modes: [org, personal]
-  default: org
-enterprise_app: feishu
-# 企业凭据（方式 A）：LARKSUITE_CLI_APP_ID / _APP_SECRET，_DEFAULT_AS=bot；
-# 个人授权（方式 B）：同时注入 _DEFAULT_AS=user 与 HOME（员工工作区专用目录，lark-cli 的登录状态与刷新令牌放在这里）。
-env: [LARKSUITE_CLI_APP_ID, LARKSUITE_CLI_APP_SECRET, LARKSUITE_CLI_DEFAULT_AS, HOME]
+  modes: [personal]
+# 员工用自己的飞书账号授权（ADR-493）：第一步 `config init --new` 关联员工自己新建或选择的应用，第二步 `auth login` 登录；
+# 配置与登录状态由 lark-cli 保存在 HOME（员工工作区的专用目录），不使用公司在 "登录方式" 里的应用凭据。
+env: [LARKSUITE_CLI_DEFAULT_AS, HOME]
 domains: [open.feishu.cn, accounts.feishu.cn]
 bin: lark-cli
 abilities:
