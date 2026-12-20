@@ -285,7 +285,7 @@ func Defaults() Config {
 			TraceSampleRatio: 0.05,
 		},
 		Runtime:    DefaultRuntimeConfig(),
-		Connectors: Connectors{Dir: DefaultConnectorsDir},
+		Connectors: Connectors{Dir: DefaultConnectorsDir, Bundle: DefaultConnectorsBundle},
 	}
 }
 

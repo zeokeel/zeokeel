@@ -4136,6 +4136,16 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-492 飞书、钉钉、企业微信连接器包随本体镜像内置，启动时自动导入（已接受，2026-12-20；修订第 2.1.4 节、第 23.5.1 节、ADR-382）
+
+- **背景**：ADR-382 把连接器包定为独立发布物，需要部署者另行 `zeokeel connector import`。实际上发布流程从没产出过这个包，Release 只有 `docker-compose.yaml`，新安装的连接器目录是空的，"连接器" 页里看不到飞书、钉钉、企业微信。用户要求开箱即用：编译出来的版本就带这三个连接器。
+- **决策**：
+  1. 发布流程在构建本体镜像前运行 `deploy/connectors/build-connectors.sh --arch amd64`（按 `sources.lock` 下载并校验），作为 named build context `connectors` 传入，镜像内为 `/app/connectors.tar`。
+  2. 新配置 `connectors.bundle`（默认 `/app/connectors.tar`，环境变量 `ZEOKEEL_CONNECTORS__BUNDLE`；文件不存在时不导入）。`serve` 启动时把它导入 `connectors.dir`：同一个包（按 sha256，记在 `.imports/bundle.sha256`）只导入一次；已有更新的当前版本（管理员另行导入的）时只解压、不切换当前版本。导入失败只记警告，不影响启动。
+  3. 连接器程序**不放进 sandbox.img**：员工的个人授权保存在工作区 `.zeokeel/connectors/`，程序若在 rootfs 里，普通 `bash` 就能带着授权直接调用厂商程序，绕过分类表与对外发送确认。仍按 ADR-403，只在 `connector_run` 与平台内授权时只读挂载。
+  4. `zeokeel connector import` 保留，用于离线升级连接器而不升级本体。
+- **后果**：本体镜像增大约 133 MB（只打 amd64）；首次启动解压到 `./data/connectors`。连接器跟随本体版本升级。员工要用上仍需管理员在 "登录方式" 配置对应企业应用凭据，并在连接器目录设置开放范围。回归用例：`internal/platform` 的 `TestImportBundledConnectors`、`TestCompareConnectorVersions`；`internal/config` 的 `TestConnectorsBundleDefaultEnvAndValidate`；`cmd/zeokeel` 的 `TestImportBundledConnectorsAtStartup`；`deploy` 的 `TestDockerfileSingleImage`、`TestReleasePublishesOnlyCompose`。
+
 ## ADR-491 模型按 "渠道 → 模型 → 价目" 组织（已接受，2026-12-20；修订第 21.15 节，补充 ADR-279、280）
 
 - **背景**：每个模型各自填一遍服务地址和 API Key，同一个服务商的几个模型要重复填，换密钥要逐个改；价目只按模型名挂，和配置里的模型对不上，管理员看不出 "配了哪些服务商、各有哪些模型、各多少钱"。用户要求参照其他 agent 平台（New API 的渠道与模型价目分开管理、LobeHub 的服务商下拉取并勾选模型），做成 "渠道 → 渠道的模型 → 模型价目" 的闭环。

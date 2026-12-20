@@ -57,8 +57,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if got := svc("db")["image"]; got != "postgres:19.0" {
 		t.Errorf("db 镜像应为官方 postgres:19.0，实际 %v", got)
 	}
-	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.4" {
-		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.4，实际 %v", got)
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.5" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.5，实际 %v", got)
 	}
 	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
 		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)
@@ -150,6 +150,7 @@ func TestDockerfileSingleImage(t *testing.T) {
 	for _, want := range []string{
 		"FROM debian:trixie-slim AS runtime",
 		"COPY --from=sandbox-img sandbox.img /app/sandbox.img",
+		"COPY --from=connectors connectors.tar /app/connectors.tar", // 内置连接器包（ADR-492）
 		"ENTRYPOINT [\"/app/zeokeel-entrypoint\"]",
 		"CMD [\"serve\"]",
 		"iproute2 nftables e2fsprogs", "curl", "openssl",
@@ -191,6 +192,8 @@ func TestReleasePublishesOnlyCompose(t *testing.T) {
 	s := readText(t, "../.github/workflows/release.yml")
 	for _, want := range []string{
 		"--build-context sandbox-img=sandbox-img",
+		"--build-context connectors=connectors", // 内置连接器包（ADR-492）
+		"deploy/connectors/build-connectors.sh --arch amd64 --out \"$PWD/connectors/connectors.tar\"",
 		"ghcr.io/",
 		"out/docker-compose.yaml",
 		"gh release create \"$GITHUB_REF_NAME\" out/docker-compose.yaml",

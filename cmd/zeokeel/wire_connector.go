@@ -13,6 +13,23 @@ import (
 	"github.com/zeokeel/zeokeel/internal/platform"
 )
 
+// importBundledConnectors 把镜像内置的连接器包导入 connectors.dir（ADR-492）：没有内置包或已导入过时跳过；
+// 失败只记警告（连接器目录页仍可离线导入），不影响启动。
+func importBundledConnectors(ctx context.Context, env *serveEnv) {
+	c := env.cfg.Connectors
+	res, err := platform.ImportBundledConnectors(ctx, c.Dir, c.Bundle, time.Now)
+	if err != nil {
+		env.log.Warn("内置连接器包导入失败", "bundle", c.Bundle, "dir", c.Dir, "err", err)
+		return
+	}
+	if res.Skipped {
+		return
+	}
+	for _, it := range res.Items {
+		env.log.Info("已导入内置连接器", "connector", it.Name, "version", it.Version, "already", it.AlreadyImported)
+	}
+}
+
 func wireConnectors(p *platform.Service, env *serveEnv) {
 	p.SetConnectorsDir(env.cfg.Connectors.Dir)
 	c := newIMClients(env)

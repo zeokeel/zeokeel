@@ -24,3 +24,18 @@ func TestConnectorsDirValidate(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "connectors.dir")
 }
+
+// connectors.bundle：镜像内置的连接器包（ADR-492），默认 /app/connectors.tar；文件不存在时启动不导入。
+func TestConnectorsBundleDefaultEnvAndValidate(t *testing.T) {
+	c, err := Load(Options{Environ: minimalEnv(), DefaultPath: filepath.Join(t.TempDir(), "missing.yaml")})
+	require.NoError(t, err)
+	assert.Equal(t, "/app/connectors.tar", c.Connectors.Bundle)
+
+	c, err = Load(Options{Environ: append(minimalEnv(), "ZEOKEEL_CONNECTORS__BUNDLE=/srv/c.tar"), DefaultPath: filepath.Join(t.TempDir(), "missing.yaml")})
+	require.NoError(t, err)
+	assert.Equal(t, "/srv/c.tar", c.Connectors.Bundle)
+
+	_, err = Load(Options{Environ: append(minimalEnv(), "ZEOKEEL_CONNECTORS__BUNDLE=c.tar"), DefaultPath: filepath.Join(t.TempDir(), "missing.yaml")})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "connectors.bundle")
+}

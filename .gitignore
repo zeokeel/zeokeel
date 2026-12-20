@@ -38,6 +38,7 @@ web/packages/brand/src/brand.gen.json
 *.log
 tmp/
 sandbox-img/
+/connectors/
 deploy/rootfs/*.img
 scratchpad/
 

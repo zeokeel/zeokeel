@@ -22,8 +22,11 @@ add_dependencies(notices web-install)
 add_custom_target(image
   COMMAND "${BASH_EXECUTABLE}" -c
     "test -f '${CMAKE_SOURCE_DIR}/sandbox-img/sandbox.img' || { echo '缺少 sandbox-img/sandbox.img：先运行 sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img'; exit 1; }"
+  COMMAND "${BASH_EXECUTABLE}" -c
+    "test -f '${CMAKE_SOURCE_DIR}/connectors/connectors.tar' || deploy/connectors/build-connectors.sh --arch amd64 --out '${CMAKE_SOURCE_DIR}/connectors/connectors.tar'"
   COMMAND "${DOCKER_EXECUTABLE}" buildx build -f "${CMAKE_SOURCE_DIR}/deploy/Dockerfile" --load
     --build-context "sandbox-img=${CMAKE_SOURCE_DIR}/sandbox-img"
+    --build-context "connectors=${CMAKE_SOURCE_DIR}/connectors"
     -t "${ZEOKEEL_IMAGE}"
     --build-arg "VERSION=${ZEOKEEL_VERSION}"
     --build-arg "COMMIT=${ZEOKEEL_COMMIT}"

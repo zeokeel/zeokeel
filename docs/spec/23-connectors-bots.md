@@ -196,7 +196,7 @@
 
 ### 5.1 连接器包与分发
 
-- 发行物新增 `zeokeel-connectors-<日期>.tar`，作为独立连接器包分发（不随 Release 的单一 compose 附件发布）：`zeokeel connector import <tar>` 导入，落到 `connectors.dir/<名称>/<版本>/`；`zeokeel connector list` 查看；`zeokeel runtime doctor` 增加"连接器"检查项。
+- 连接器包 `zeokeel-connectors-<日期>.tar` 随本体镜像内置（`/app/connectors.tar`，ADR-492），`serve` 启动时自动导入；也可离线导入其他版本：`zeokeel connector import <tar>` 导入，落到 `connectors.dir/<名称>/<版本>/`；`zeokeel connector list` 查看；`zeokeel runtime doctor` 增加"连接器"检查项。
 - 包内每个连接器一个目录：
 
   ```
@@ -214,13 +214,13 @@
   ```
 
 - 企业微信 CLI 是 npm 包：构建连接器包时把包和依赖一起打入，sandbox.img 已有 Node。
-- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。升级连接器不需要重建 sandbox.img 或本体镜像。
+- 沙箱增加可配置的只读挂载（现状挂载点写死）：连接器目录以只读方式挂到 `/opt/zeokeel/connectors/`。连接器程序不进 sandbox.img（ADR-492）；离线升级连接器不需要重建 sandbox.img 或本体镜像。
 - 构建脚本 `deploy/connectors/build-connectors.sh`：按固定版本和校验值下载官方发布物，构建时校验，缺一项即失败（与 rootfs 构建同一做法）。
 - 第三方程序在规格第 2 章登记（名称、版本、许可证、来源）。
 
 #### 5.1.1 连接器框架的实现（r7connfw，ADR-382～385，迁移 0051）
 
-**目录与配置**：`connectors.dir`（默认 `/var/lib/zeokeel/connectors`，环境变量 `ZEOKEEL_CONNECTORS__DIR`）。布局：
+**目录与配置**：`connectors.dir`（默认 `/var/lib/zeokeel/connectors`，环境变量 `ZEOKEEL_CONNECTORS__DIR`）；`connectors.bundle`（默认 `/app/connectors.tar`，环境变量 `ZEOKEEL_CONNECTORS__BUNDLE`）是镜像内置的连接器包，`serve` 启动时导入 `connectors.dir`：同一个包（sha256 记在 `.imports/bundle.sha256`）只导入一次，已有更新的当前版本时不切换，文件不存在时跳过，失败只记警告（ADR-492）。布局：
 
 ```
 <connectors.dir>/

@@ -330,6 +330,8 @@ type ConnectorImportOptions struct {
 	Dir     string           // connectors.dir（绝对路径）
 	TarPath string           // zeokeel-connectors-<日期>.tar（或 .tar.gz）
 	Now     func() time.Time // 测试注入
+	// KeepNewer：已有更新的当前版本时不切换（镜像内置包不覆盖管理员另行导入的新版本，ADR-492）。
+	KeepNewer bool
 }
 
 // ConnectorImported 是导入结果中的一个连接器。
@@ -426,6 +428,10 @@ func ImportConnectors(ctx context.Context, opts ConnectorImportOptions) (Connect
 			if err := os.Rename(p.Dir, final); err != nil {
 				return res, fmt.Errorf("启用连接器 %s %s 失败: %w", m.Name, m.Version, err)
 			}
+		}
+		if cur := readConnectorCurrent(nameDir); opts.KeepNewer && cur != "" && compareConnectorVersions(cur, m.Version) >= 0 {
+			res.Items = append(res.Items, item)
+			continue
 		}
 		if err := writeFileAtomic(filepath.Join(nameDir, connectorCurrentFile), []byte(m.Version+"\n")); err != nil {
 			return res, fmt.Errorf("切换 %s 的当前版本失败: %w", m.Name, err)

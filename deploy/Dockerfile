@@ -2,9 +2,11 @@
 # ZeoKeel 容器镜像（规格第 2.1 节、第 15.3 节、第 17.5 节）。在仓库根目录构建：
 #
 #   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+#   deploy/connectors/build-connectors.sh --arch amd64 --out connectors/connectors.tar
 #   docker buildx build -f deploy/Dockerfile \
 #     --platform linux/amd64 \
 #     --build-context sandbox-img=sandbox-img \
+#     --build-context connectors=connectors \
 #     --build-arg VERSION=v1.0.0 --build-arg COMMIT=$(git rev-parse --short HEAD) \
 #     --build-arg SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) -t zeokeel:v1.0.1 .
 #
@@ -102,9 +104,10 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     cp dict/dict.txt dict/LICENSE /out/app/dict/ && cp LICENSE /out/app/LICENSE
 
 # ---- 唯一运行时镜像：Debian + 本体二进制 + 启动代码 + sandbox.img（沙箱全功能）----
-# 构建前先产出 sandbox.img：
+# 构建前先产出 sandbox.img 与连接器包：
 #   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
-#   docker buildx build --build-context sandbox-img=sandbox-img -f deploy/Dockerfile -t zeokeel:v1.2.3 .
+#   deploy/connectors/build-connectors.sh --arch amd64 --out connectors/connectors.tar
+#   docker buildx build --build-context sandbox-img=sandbox-img --build-context connectors=connectors -f deploy/Dockerfile -t zeokeel:v1.2.3 .
 # sandbox.img 通过 named build context 注入，不进入主构建上下文（避免 COPY . . 重复拷贝与缓存失效）。
 # rootfs 不在构建期解压，也不落宿主机；启动代码只读 loop 挂载 /app/sandbox.img 到 /run/zeokeel/sandbox/<sha>。
 # 沙箱需要 root + 最小 capability（compose 授予），镜像默认 root；禁止 privileged；根文件系统由 compose 置 read_only。
@@ -122,6 +125,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=go /out/app/ /app/
 COPY --from=go /out/var/lib/zeokeel/ /var/lib/zeokeel/
 COPY --from=sandbox-img sandbox.img /app/sandbox.img
+# 内置连接器包（飞书、钉钉、企业微信，ADR-492）：serve 启动时导入 /var/lib/zeokeel/connectors；不进 sandbox.img，
+# 连接器程序只在 connector_run 与平台内授权时只读挂载进沙箱（ADR-403）。
+COPY --from=connectors connectors.tar /app/connectors.tar
 COPY deploy/entrypoint.sh /app/zeokeel-entrypoint
 RUN chmod 0755 /app/zeokeel-entrypoint && \
     mkdir -p /var/lib/zeokeel/files /var/lib/zeokeel/users /var/lib/zeokeel/connectors /var/lib/zeokeel/secrets && \

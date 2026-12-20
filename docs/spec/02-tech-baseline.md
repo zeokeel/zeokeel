@@ -61,7 +61,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 
 ### 2.1.4 连接器包内的第三方程序
 
-连接器包（第 23.5.1 节）作为独立构建/分发物，里面是厂商官方的命令行工具（不随 Release 的单一 compose 附件发布）。它们不进 rootfs、不链接进平台主程序，只在员工沙箱里由 `connector_run` 和平台内授权作为独立进程执行（连接器目录只读挂载，ADR-403）。来源地址与 sha256 锁定在 `deploy/connectors/sources.lock`，由 `deploy/connectors/build-connectors.sh` 下载、校验，并把许可证原文（Apache-2.0 另附 NOTICE）放进每个连接器目录（ADR-402）。
+连接器包（第 23.5.1 节）里是厂商官方的命令行工具，发布时单独构建，随本体镜像内置为 `/app/connectors.tar`，启动时自动导入（ADR-492）。它们不进 rootfs、不链接进平台主程序，只在员工沙箱里由 `connector_run` 和平台内授权作为独立进程执行（连接器目录只读挂载，ADR-403）。来源地址与 sha256 锁定在 `deploy/connectors/sources.lock`，由 `deploy/connectors/build-connectors.sh` 下载、校验，并把许可证原文（Apache-2.0 另附 NOTICE）放进每个连接器目录（ADR-402）。
 
 | 程序 | 连接器 | 版本 | 许可证 | 来源 | 用途 |
 |---|---|---|---|---|---|

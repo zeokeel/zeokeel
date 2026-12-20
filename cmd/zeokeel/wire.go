@@ -269,6 +269,7 @@ func (w *wiring) registerInstance(ctx context.Context, env *serveEnv) error {
 	w.states = platform.NewAppStates(w.platform)
 	w.platform.SetKBExtractor(kbExtractText) // 知识库资料文字抽取（wire_kb.go）
 	wireBot(w.platform)                      // 企业机器人（wire_bot.go）
+	importBundledConnectors(ctx, env)        // 镜像内置的连接器包（ADR-492）
 	wireConnectors(w.platform, env)          // 企业应用与连接器框架（wire_connector.go，ADR-381～385）
 	host, _ := os.Hostname()
 	in := store.Instance{ID: w.instanceID.String(), Hostname: host, Version: readBuildInfo().Version, Roles: cfg.Server.Roles,
