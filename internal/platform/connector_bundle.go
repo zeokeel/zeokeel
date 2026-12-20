@@ -45,7 +45,7 @@ func ImportBundledConnectors(ctx context.Context, dir, tarPath string, now func(
 	if b, err := os.ReadFile(marker); err == nil && strings.TrimSpace(string(b)) == sum {
 		return BundledConnectorsResult{Skipped: true}, nil
 	}
-	res, err := ImportConnectors(ctx, ConnectorImportOptions{Dir: dir, TarPath: tarPath, Now: now, KeepNewer: true})
+	res, err := ImportConnectors(ctx, ConnectorImportOptions{Dir: dir, TarPath: tarPath, Now: now, KeepNewer: true, RefreshSameSource: true})
 	if err != nil {
 		return BundledConnectorsResult{}, err
 	}

@@ -220,7 +220,7 @@
 
 #### 5.1.1 连接器框架的实现（r7connfw，ADR-382～385，迁移 0051）
 
-**目录与配置**：`connectors.dir`（默认 `/var/lib/zeokeel/connectors`，环境变量 `ZEOKEEL_CONNECTORS__DIR`）；`connectors.bundle`（默认 `/app/connectors.tar`，环境变量 `ZEOKEEL_CONNECTORS__BUNDLE`）是镜像内置的连接器包，`serve` 启动时导入 `connectors.dir`：同一个包（sha256 记在 `.imports/bundle.sha256`）只导入一次，已有更新的当前版本时不切换，文件不存在时跳过，失败只记警告（ADR-492）。布局：
+**目录与配置**：`connectors.dir`（默认 `/var/lib/zeokeel/connectors`，环境变量 `ZEOKEEL_CONNECTORS__DIR`）；`connectors.bundle`（默认 `/app/connectors.tar`，环境变量 `ZEOKEEL_CONNECTORS__BUNDLE`）是镜像内置的连接器包，`serve` 启动时导入 `connectors.dir`：同一个包（sha256 记在 `.imports/bundle.sha256`）只导入一次，已有更新的当前版本时不切换；同版本目录若由同名包文件（`connectors.tar`）导入而 sha256 不同（CLI 版本不变、平台侧文件变了），换成新内容，管理员用其他包文件导入的同版本不覆盖（ADR-495）；文件不存在时跳过，失败只记警告（ADR-492）。布局：
 
 ```
 <connectors.dir>/

@@ -65,6 +65,44 @@ func TestImportBundledConnectors(t *testing.T) {
 	assert.Len(t, pkgs, 4, "标记文件不影响清点")
 }
 
+// 升级后的镜像内置包里 CLI 版本没变、但平台侧文件（connector.yaml、说明等）变了：同版本目录换成新内容（ADR-495）；
+// 管理员另行导入的同版本不被内置包覆盖。
+func TestImportBundledConnectorsRefreshesSameVersion(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "connectors")
+	now := func() time.Time { return time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC) }
+	guide := func() string {
+		b, err := os.ReadFile(filepath.Join(dir, "demo", "1.0.0", "guide.md"))
+		require.NoError(t, err)
+		return string(b)
+	}
+
+	_, err := ImportBundledConnectors(ctx, dir, writeConnectorTar(t, demoConnectorFiles("demo", "1.0.0")), now)
+	require.NoError(t, err)
+	f := demoConnectorFiles("demo", "1.0.0")
+	f["demo/guide.md"] = "# 新说明\n"
+	res, err := ImportBundledConnectors(ctx, dir, writeConnectorTar(t, f), now)
+	require.NoError(t, err)
+	require.Len(t, res.Items, 1)
+	assert.False(t, res.Items[0].AlreadyImported)
+	assert.Equal(t, "# 新说明\n", guide())
+	assert.Equal(t, "1.0.0", currentVersion(t, dir, "demo"))
+	pkgs, err := ListConnectors(dir)
+	require.NoError(t, err)
+	assert.Len(t, pkgs, 1, "旧内容不留在连接器目录里")
+
+	// 管理员另行导入（另一个包文件）的同版本：之后的内置包不覆盖
+	dir = filepath.Join(t.TempDir(), "connectors")
+	admin := filepath.Join(t.TempDir(), "zeokeel-connectors-admin.tar")
+	require.NoError(t, os.Rename(writeConnectorTar(t, demoConnectorFiles("demo", "1.0.0")), admin))
+	_, err = ImportConnectors(ctx, ConnectorImportOptions{Dir: dir, TarPath: admin, Now: now})
+	require.NoError(t, err)
+	res, err = ImportBundledConnectors(ctx, dir, writeConnectorTar(t, f), now)
+	require.NoError(t, err)
+	assert.True(t, res.Items[0].AlreadyImported)
+	assert.Equal(t, "# 演示连接器使用说明\n", guide())
+}
+
 func TestCompareConnectorVersions(t *testing.T) {
 	for _, c := range []struct {
 		a, b string

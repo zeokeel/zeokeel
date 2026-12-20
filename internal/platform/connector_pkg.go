@@ -332,6 +332,9 @@ type ConnectorImportOptions struct {
 	Now     func() time.Time // 测试注入
 	// KeepNewer：已有更新的当前版本时不切换（镜像内置包不覆盖管理员另行导入的新版本，ADR-492）。
 	KeepNewer bool
+	// RefreshSameSource：同版本目录若由同名包文件导入、内容不同（sha256 变了），换成新内容
+	//（镜像内置包升级时 CLI 版本不变但平台侧文件变了，ADR-495）。
+	RefreshSameSource bool
 }
 
 // ConnectorImported 是导入结果中的一个连接器。
@@ -411,7 +414,20 @@ func ImportConnectors(ctx context.Context, opts ConnectorImportOptions) (Connect
 		item := ConnectorImported{Name: m.Name, Title: m.Title, Version: m.Version, Problems: p.Problems}
 		nameDir := filepath.Join(opts.Dir, m.Name)
 		final := filepath.Join(nameDir, m.Version)
+		exists := false
 		if fi, err := os.Lstat(final); err == nil && fi.IsDir() {
+			exists = true
+			if opts.RefreshSameSource {
+				if rec, ok := readConnectorRecord(opts.Dir, m.Name, m.Version); ok && rec.Source == filepath.Base(opts.TarPath) && rec.SHA256 != sum {
+					// 旧内容移进临时目录，随导入结束一起清理
+					if err := os.Rename(final, filepath.Join(tmp, ".old-"+m.Name)); err != nil {
+						return res, fmt.Errorf("替换连接器 %s %s 失败: %w", m.Name, m.Version, err)
+					}
+					exists = false
+				}
+			}
+		}
+		if exists {
 			item.AlreadyImported = true
 		} else {
 			if err := ensureDir0755(nameDir); err != nil {
@@ -538,6 +554,15 @@ func writeFileAtomic(p string, b []byte) error {
 		return err
 	}
 	return os.Rename(p+".tmp", p)
+}
+
+func readConnectorRecord(dir, name, version string) (connectorImportRecord, bool) {
+	var rec connectorImportRecord
+	b, err := os.ReadFile(filepath.Join(dir, connectorImportsDir, name+"@"+version+".json"))
+	if err != nil || json.Unmarshal(b, &rec) != nil {
+		return rec, false
+	}
+	return rec, true
 }
 
 func writeConnectorRecord(dir string, rec connectorImportRecord) error {
