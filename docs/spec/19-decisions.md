@@ -4136,6 +4136,12 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-496 沙箱网卡改用 netlink 按进程号移入，不依赖 CAP_SYS_PTRACE（已接受，2026-12-21；修订第 20 章强制出网默认接入）
+
+- **背景**：演示环境里员工点开钉钉授权，弹窗还没出现就报错。`dws auth login --device` 在沙箱里连代理 `10.200.0.1:20000` 时报 `network is unreachable`。审计 `platform.runtime.exec` 的告警显示，所有沙箱执行（包括对话里的命令）的网络接入都失败了：`ip link set zeokeel-g0000 netns <pid>` 返回 `Invalid "netns" value`，平台回退为无网络，但仍按会话网关注入了 `HTTP(S)_PROXY`。在演示容器里复现：容器内 iproute2 6.15，目标进程属主是映射后的 uid 100000 时失败，属主是 root 时成功。Docker 默认不给容器 `CAP_SYS_PTRACE`，这个版本的 `ip` 先打开 `/proc/<pid>/ns/net`，跨属主打开需要这项能力。本机测试用宿主 root、能力齐全，没有暴露。
+- **决策**：把沙箱侧 veth 移入沙箱 netns 这一步改由平台进程直接发 netlink 请求（`RTM_SETLINK` + `IFLA_NET_NS_PID`，`NetCommand.Name = netlink`，`ExecNetRunner` 在进程内执行）。内核按进程号取命名空间，只检查目标 netns 所属 userns 内的 `CAP_NET_ADMIN`。其余步骤（创建 veth、宿主地址、nft）仍用 `ip`/`nft`。
+- **后果**：不需要给容器加 `CAP_SYS_PTRACE`，也不依赖 iproute2 版本。回归用例：`internal/sandbox` 的 `TestMoveGuestVethWithoutPtrace`（在去掉 `CAP_SYS_PTRACE` 的子进程里把 veth 移入属主为 uid 100000 的 netns）；`TestRuntimeRealSandboxNetworkRedirect` 增加不带任务的执行（连接器授权）经网关出网。`runtime doctor` 的 `egress-network` 只检查工具与能力，不实际移动网卡，没能发现这个问题，留作后续改进。
+
 ## ADR-495 镜像内置连接器包升级时刷新同版本目录（已接受，2026-12-20；修订第 23.5.1 节，修订 ADR-492）
 
 - **背景**：v1.0.6 部署到演示环境后，飞书、企业微信连接器仍是 v1.0.5 的 `connector.yaml`（`modes: [org, personal]`、读取企业凭据）。新的内置包里官方命令行的版本号没变（lark-cli 1.0.101、wecom-cli 1.3.6），导入时发现 `<名称>/<版本>/` 已存在，就当作已导入跳过了；ADR-493 对平台侧文件的修改因此没有生效。

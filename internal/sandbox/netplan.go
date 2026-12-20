@@ -330,7 +330,7 @@ func (a *NetworkAllocator) InUse() int {
 
 // NetCommand 是一条宿主侧网络接线命令（按顺序执行；Stdin 非空时以 stdin 传给命令，如 nft -f -）。
 type NetCommand struct {
-	Name  string   // 可执行文件：ip / nft / nsenter
+	Name  string   // 可执行文件：ip / nft / nsenter；netlink 表示平台进程内执行
 	Args  []string // 参数
 	Stdin string   // 可选标准输入
 	Desc  string   // 中文说明（日志/错误）
@@ -362,6 +362,9 @@ type ExecNetRunner struct {
 func (r *ExecNetRunner) Run(ctx context.Context, cmd NetCommand) error {
 	if cmd.Name == "" {
 		return fmt.Errorf("网络命令为空")
+	}
+	if cmd.Name == netlinkCommand {
+		return runNetlinkCommand(cmd)
 	}
 	timeout := r.Timeout
 	if timeout <= 0 {
@@ -422,14 +425,39 @@ func (p *NetPlan) NFTConfig() string {
 // 不依赖 rootfs 内的 ip/nsenter）；测试/诊断可用 GuestSetupIPCommands 经 nsenter 模拟。
 // sandboxPID 是沙箱 init 进程（新 netns 的 PID 1）的宿主 PID；必须在放行 init（写 fd3 同步字节）之前完成。
 func (p *NetPlan) HostSetupCommands(sandboxPID int) []NetCommand {
-	pid := strconv.Itoa(sandboxPID)
 	return []NetCommand{
 		{Name: "ip", Args: []string{"link", "add", p.HostVeth, "type", "veth", "peer", "name", p.GuestVeth}, Desc: "创建 veth 对"},
 		{Name: "ip", Args: []string{"addr", "add", p.HostIP + "/" + strconv.Itoa(p.PrefixLen), "dev", p.HostVeth}, Desc: "配置宿主侧 /30 地址"},
 		{Name: "ip", Args: []string{"link", "set", p.HostVeth, "up"}, Desc: "拉起宿主侧 veth"},
-		{Name: "ip", Args: []string{"link", "set", p.GuestVeth, "netns", pid}, Desc: "把沙箱侧 veth 移入沙箱 netns"},
+		p.moveGuestCommand(sandboxPID),
 		{Name: "nft", Args: []string{"-f", "-"}, Stdin: p.NFTConfig(), Desc: "安装 nftables 重定向/过滤规则"},
 	}
+}
+
+// moveGuestCommand 把沙箱侧 veth 移入 sandboxPID 的网络命名空间。由平台进程直接发 netlink 请求（Name = netlinkCommand），
+// 不用 `ip link set … netns <pid>`：部分 iproute2 版本会先打开 /proc/<pid>/ns/net，沙箱进程属主是映射后的 uid，
+// 容器没有 CAP_SYS_PTRACE 时被拒，所有沙箱都没有网络（ADR-496）。
+func (p *NetPlan) moveGuestCommand(sandboxPID int) NetCommand {
+	return NetCommand{Name: netlinkCommand, Args: []string{"link", "set", p.GuestVeth, "netns-pid", strconv.Itoa(sandboxPID)}, Desc: "把沙箱侧 veth 移入沙箱 netns"}
+}
+
+// netlinkCommand 表示由平台进程内的 netlink 实现执行、而不是调用外部程序的网络命令。
+const netlinkCommand = "netlink"
+
+// runNetlinkCommand 执行内置 netlink 命令（目前只有 link set <dev> netns-pid <pid>）。
+func runNetlinkCommand(cmd NetCommand) error {
+	a := cmd.Args
+	if len(a) == 5 && a[0] == "link" && a[1] == "set" && a[3] == "netns-pid" {
+		pid, err := strconv.Atoi(a[4])
+		if err != nil {
+			return fmt.Errorf("进程号非法: %q", a[4])
+		}
+		if err := nlMoveLinkToPID(a[2], pid); err != nil {
+			return fmt.Errorf("执行网络命令失败（%s）：%w", cmd.String(), err)
+		}
+		return nil
+	}
+	return fmt.Errorf("不支持的内置网络命令：%s", cmd.String())
 }
 
 // GuestSetupIPCommands 返回沙箱 netns 内的 guest 侧配置命令（与 init 的 netlink 配置等价；用于真实网络集成测试

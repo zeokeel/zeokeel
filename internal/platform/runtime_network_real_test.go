@@ -178,6 +178,13 @@ func TestRuntimeRealSandboxNetworkRedirect(t *testing.T) {
 	assert.Contains(t, string(res.StdoutHead), "NO_PROXY=127.0.0.1,localhost,::1")
 	assert.Empty(t, res.Warnings)
 
+	// 3.5) 不带任务的执行（连接器授权等平台自己发起的命令）同样经每会话网关出网。
+	resNoTask, xerr := e.svc.ExecRuntime(ctx, RuntimeExecInput{
+		UserID: user, RuntimeID: &rt.ID, Actor: &user, Command: []string{"/bin/helper", "httpget", "http://203.0.113.10:80/hello"}, Timeout: 40 * time.Second,
+	})
+	require.NoError(t, xerr)
+	assert.Equal(t, 0, resNoTask.ExitCode, "不带任务的执行也应能经显式代理出网: stderr=%q warnings=%v", resNoTask.StderrHead, resNoTask.Warnings)
+
 	// 4) StopRuntime：释放会话网络监听并 flush 聚合 → platform.sandbox_egress / platform.runtime.egress 计数。
 	_, err = e.svc.StopRuntime(ctx, rt.ID, &user)
 	require.NoError(t, err)

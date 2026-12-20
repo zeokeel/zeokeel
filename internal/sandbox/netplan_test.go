@@ -315,7 +315,7 @@ func TestNetPlanCommandsAndNFT(t *testing.T) {
 		"ip link add zeokeel-h0000 type veth peer name zeokeel-g0000",
 		"ip addr add 10.200.0.1/30 dev zeokeel-h0000",
 		"ip link set zeokeel-h0000 up",
-		"ip link set zeokeel-g0000 netns 4321",
+		"netlink link set zeokeel-g0000 netns-pid 4321",
 		"nft -f - <nft-config>",
 	}
 	for i := range want {
