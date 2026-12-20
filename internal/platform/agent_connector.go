@@ -80,6 +80,12 @@ type ConnectorResultClassifier interface {
 	ClassifyResult(mode string, exitCode int, stdout, stderr string) ConnectorRunVerdict
 }
 
+// ConnectorWithoutDryRun 由命令行没有 --dry-run 的连接器驱动实现（ADR-498）：connector_send 确认前不预演、不执行任何命令，
+// 只按分类表与参数生成确认卡；员工确认后才执行。
+type ConnectorWithoutDryRun interface {
+	WithoutDryRun() bool
+}
+
 // agentConnectorOutcome 是一次连接器工具调用的结果。
 type agentConnectorOutcome struct {
 	Raw        json.RawMessage

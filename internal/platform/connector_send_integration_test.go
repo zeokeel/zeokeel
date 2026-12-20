@@ -550,3 +550,30 @@ func TestConnectorSendWechatSummaryNote(t *testing.T) {
 		assert.Contains(t, pushed[0], want)
 	}
 }
+
+// ---- 腾讯会议（ADR-498）：tmeet 没有 --dry-run，确认前不执行任何命令，确认卡按参数生成；确认后执行一次 ----
+
+func TestConnectorSendTencentMeetingNoDryRun(t *testing.T) {
+	f := newGateFixture(t)
+	e := f.e
+	ctx := context.Background()
+	item := map[string]any{"argv": []string{"meeting", "create", "--subject", "周五评审", "--start", "2026-12-25T15:00+08:00", "--end", "2026-12-25T16:00+08:00"}, "note": "预约周五评审会"}
+	model := &agentFakeModel{steps: []modelStep{
+		sendStep("s1", sendInput(t, "tencent-meeting", item)),
+		textStep("会议约好了"),
+	}}
+	task := connTask(t, f, model)
+	f.authorize(t, task.UserID, "tencent-meeting")
+	user := task.UserID
+	res, err := e.svc.RunTask(ctx, task.ID)
+	require.NoError(t, err)
+	require.Equal(t, TaskWaitingApproval, res.Task.State, "应等待员工确认")
+	assert.Empty(t, f.commands("meeting create", true), "tmeet 不支持 --dry-run，不能带它预演")
+	assert.Empty(t, f.commands("meeting create", false), "确认前不能执行")
+	_, b := batchViewOf(t, e, user, res.Task.WaitingFor.ID)
+	assert.Equal(t, []string{"预约周五评审会"}, batchTargets(b))
+
+	e.mustInvoke(t, principal(user), "platform.confirmation.decide", map[string]any{"id": res.Task.WaitingFor.ID, "decision": "approve"})
+	continueTask(t, e, task.ID)
+	assert.Len(t, f.commands("meeting create --subject 周五评审", false), 1, "确认后执行一次")
+}

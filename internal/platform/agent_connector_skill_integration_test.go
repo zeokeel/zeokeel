@@ -20,7 +20,7 @@ import (
 // 与平台附加说明（deploy 里的真实 platform-overlay.md）。
 func addConnectorFixtureSkills(t *testing.T, f *cliConnFixture) {
 	t.Helper()
-	for _, n := range []string{"lark", "dingtalk", "wecom"} {
+	for _, n := range []string{"lark", "dingtalk", "wecom", "tencent-meeting"} {
 		src := filepath.Join("testdata", "connector-official-skills", n)
 		dst := filepath.Join(f.dir, n, "1.0.0")
 		require.NoError(t, os.CopyFS(dst, os.DirFS(src)))

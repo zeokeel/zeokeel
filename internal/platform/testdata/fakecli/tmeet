@@ -1,0 +1,23 @@
+#!/bin/sh
+# 假的腾讯会议 tmeet（测试用）：`auth login --no-browser` 打印 "authorize url: <链接>" 后等待；
+# 测试写 $TMEET_CLI_CONFIG_DIR/fake-approve（ok / expire）模拟员工在授权页确认。业务命令失败时错误写在 stderr、退出码非零。
+args="$*"
+case "$args" in
+"auth login --no-browser")
+  echo "authorize url: https://meeting.tencent.com/cli/authorize?code=TM-1"
+  i=0
+  while [ $i -lt 100 ]; do
+    if [ -f "$TMEET_CLI_CONFIG_DIR/fake-approve" ]; then
+      case "$(cat "$TMEET_CLI_CONFIG_DIR/fake-approve")" in
+      ok) echo "tm-mine" > "$TMEET_CLI_CONFIG_DIR/token"; echo "login success"; exit 0 ;;
+      *) echo "authorize timeout"; exit 1 ;;
+      esac
+    fi
+    i=$((i+1)); sleep 0.1
+  done
+  echo "authorize timeout"; exit 1 ;;
+*__expired*) echo '{"error":{"code":"AUTH","message":"user identity expired, please login again"}}' >&2; exit 1 ;;
+*__empty*) echo '{"error":{"code":"AUTH","message":"user config is empty"}}' >&2; exit 1 ;;
+*__offline*) echo '{"error":{"code":"NETWORK","message":"dial tcp: network is unreachable"}}' >&2; exit 1 ;;
+esac
+printf '{"argv":"%s","token":"%s"}\n' "$args" "$(cat "$TMEET_CLI_CONFIG_DIR/token" 2>/dev/null)"

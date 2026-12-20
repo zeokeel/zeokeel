@@ -455,6 +455,106 @@ func (d *WeComConnectorDriver) ClassifyResult(_ string, exit int, stdout, stderr
 	return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: env.Error.Message}
 }
 
+// ---------------- 腾讯会议 tmeet ----------------
+
+// TencentMeetingConnectorDriver：员工用自己的腾讯会议账号授权（`auth login --no-browser` 打印授权链接，ADR-498），
+// tmeet 把加密后的凭据保存在 TMEET_CLI_CONFIG_DIR / TMEET_CLI_DATA_DIR（员工工作区的专用目录）。
+type TencentMeetingConnectorDriver struct{ s *Service }
+
+// NewTencentMeetingConnectorDriver 创建腾讯会议驱动。
+func NewTencentMeetingConnectorDriver(s *Service) *TencentMeetingConnectorDriver {
+	return &TencentMeetingConnectorDriver{s: s}
+}
+
+var _ ConnectorAuthDriver = (*TencentMeetingConnectorDriver)(nil)
+var _ ConnectorResultClassifier = (*TencentMeetingConnectorDriver)(nil)
+var _ ConnectorWithoutDryRun = (*TencentMeetingConnectorDriver)(nil)
+
+// WithoutDryRun：tmeet 1.1.5 没有 --dry-run 参数，对外命令确认前不预演。
+func (d *TencentMeetingConnectorDriver) WithoutDryRun() bool { return true }
+
+func tmeetEnv(stateDir string) []string {
+	if stateDir == "" {
+		return nil
+	}
+	return []string{"TMEET_CLI_CONFIG_DIR=" + stateDir, "TMEET_CLI_DATA_DIR=" + stateDir + "/data", "HOME=" + stateDir}
+}
+
+// Env 实现 ConnectorDriver。
+func (d *TencentMeetingConnectorDriver) Env(_ context.Context, in ConnectorEnvInput) ([]string, error) {
+	return tmeetEnv(in.StateDir), nil
+}
+
+// tmeetAuthLinkRe 匹配 `auth login` 打印的 "authorize url: <链接>"（只接受腾讯会议域名上的 HTTPS 地址）。
+var tmeetAuthLinkRe = regexp.MustCompile(`(?m)^authorize url: (https://(?:[a-z0-9-]+\.)*(?:meeting\.tencent\.com|meeting\.qq\.com)/\S*)\s*$`)
+
+// tmeetAuthExpired 识别授权失效的提示（官方技能 "常见错误" 列出的三种）。
+func tmeetAuthExpired(out string) bool {
+	return containsAny(out, "user config is empty", "user identity expired", "refresh token failed")
+}
+
+// StartAuth：后台执行 `auth login --no-browser`，取得授权链接；员工在授权页登录确认后命令结束（最多等 5 分钟）。
+func (d *TencentMeetingConnectorDriver) StartAuth(ctx context.Context, in ConnectorAuthInput) (*ConnectorAuthPrompt, error) {
+	env := tmeetEnv(d.s.connectorStateDir(ctx, in.UserID, in.Manifest.Name))
+	job, err := d.s.startConnectorLogin(ctx, in, []string{"auth", "login", "--no-browser"}, env, 6*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	out, ok := waitConnectorLoginPrompt(ctx, job, tmeetAuthLinkRe.MatchString)
+	if !ok {
+		d.s.conn.logins.drop(in.UserID, in.Manifest.Name, job.State)
+		if containsAny(out, "network", "dial tcp", "timeout", "unreachable") {
+			return nil, connectorError(ConnectorReasonUnreachable, in.Manifest.Title)
+		}
+		return nil, contract.Errorf(contract.CodeUnavailable, "暂时没能拿到%s的授权链接，请稍后重试", in.Manifest.Title)
+	}
+	return &ConnectorAuthPrompt{State: job.State, Kind: "device", URL: tmeetAuthLinkRe.FindStringSubmatch(out)[1], ExpiresAt: job.Expires}, nil
+}
+
+// PollAuth：登录命令结束即有结果。
+func (d *TencentMeetingConnectorDriver) PollAuth(_ context.Context, in ConnectorAuthInput, state string) (*ConnectorAuthOutcome, error) {
+	return pollConnectorLogin(d.s, in, state, func(exit int, out string) *ConnectorAuthOutcome {
+		switch {
+		case exit == 0:
+			return &ConnectorAuthOutcome{Status: ConnectorAuthDone, Token: connectorWorkspaceMarker}
+		case containsAny(out, "denied", "拒绝", "cancel"):
+			return &ConnectorAuthOutcome{Status: ConnectorAuthDenied, Message: "你在腾讯会议里取消了授权"}
+		case containsAny(out, "expired", "timeout", "timed out", "过期", "超时"):
+			return &ConnectorAuthOutcome{Status: ConnectorAuthExpired}
+		}
+		return &ConnectorAuthOutcome{Status: ConnectorAuthFailed, Message: "授权没有成功，请重试"}
+	})
+}
+
+// CancelAuth 结束后台登录。
+func (d *TencentMeetingConnectorDriver) CancelAuth(_ context.Context, in ConnectorAuthInput, state string) error {
+	d.s.conn.logins.drop(in.UserID, in.Manifest.Name, state)
+	return nil
+}
+
+// ClassifyResult：tmeet 成功时 stdout 是 JSON、退出码 0；失败时错误写在 stderr（`{"error":{"code","message"}}` 或纯文本）、退出码非零。
+func (d *TencentMeetingConnectorDriver) ClassifyResult(_ string, exit int, stdout, stderr string) ConnectorRunVerdict {
+	if exit == 0 {
+		return ConnectorRunVerdict{Status: ConnectorRunOK}
+	}
+	out := stdout + "\n" + stderr
+	switch {
+	case tmeetAuthExpired(out):
+		return ConnectorRunVerdict{Status: ConnectorRunExpired, Message: "腾讯会议的授权已失效，需要员工重新授权"}
+	case containsAny(out, "network is unreachable", "dial tcp", "connection refused", "i/o timeout", "no such host"):
+		return ConnectorRunVerdict{Status: ConnectorRunUnreachable, Message: "暂时连不上腾讯会议"}
+	}
+	var env struct {
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(firstJSONObject(stderr)), &env) == nil && env.Error != nil && env.Error.Message != "" {
+		return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: env.Error.Message}
+	}
+	return ConnectorRunVerdict{Status: ConnectorRunFailed, Message: truncateAgentRunes(strings.TrimSpace(out), 300)}
+}
+
 // ---------------- 公共 ----------------
 
 // pollConnectorLogin：登录还在进行 → pending（过了有效期 → expired）；已结束 → 由 judge 按退出码与输出判定。

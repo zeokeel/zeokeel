@@ -1,4 +1,4 @@
-# 官方技能快照：<连接器> <官方目录> <SKILL.md 的 sha256>（r7pack 于 2026-12-16 从 sources.lock 登记的官方归档解出；飞书 v1.0.101、钉钉 v1.0.72、企业微信提交 e65c6a0）
+# 官方技能快照：<连接器> <官方目录> <SKILL.md 的 sha256>（r7pack 于 2026-12-16 从 sources.lock 登记的官方归档解出；飞书 v1.0.101、钉钉 v1.0.72、企业微信提交 e65c6a0；腾讯会议 v1.1.5 于 2026-12-21 补登）
 lark lark-approval 2ac464c970291bf38e9a5ce7e2fb013c13abaf03d736ad75f64dd93a635aa5f7
 lark lark-apps 406015cebbe6372e2c05b6303ece615ce8bc16478101267fb43a9191ec9aac94
 lark lark-attendance a0ea5f3fa176496dda31d912f7e55ad7cfed5243b30567d16e7f9dc96eebbe8b
@@ -55,3 +55,4 @@ wecom wecomcli-sheet 00590381b58f30a9ea617bce5f2b47a010d35b84b8502a64b271354f348
 wecom wecomcli-smartpage 3407f2d05b488239930dc12101435ae316b754d0cdc483892c82a4ef9c6a35f1
 wecom wecomcli-smartsheet e803285270f310517aee9db1ec3b0f534ff78f55d348870a60ebe87bda962d26
 wecom wecomcli-todo 170ba50f1afad46cf948020baf29310f1732f9ce60450f77341da471fefe4f02
+tencent-meeting tmeet-skill 8d7a9608e1c35b3e3aa6cf0245f69b86d735949cb8fc70ebbea4f96094a34093

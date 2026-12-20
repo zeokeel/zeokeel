@@ -1,0 +1,24 @@
+# 腾讯会议连接器（第 23.5.1、23.5.2 节，ADR-498）。version 由 build-connectors.sh 按 sources.lock 写入。
+name: tencent-meeting
+title: 腾讯会议
+version: 0.0.0-placeholder
+license: MIT
+vendor: 腾讯会议（tmeet）
+description: 查看和处理你在腾讯会议里的会议、录制、纪要和参会记录
+identity:
+  modes: [personal]
+# 员工用自己的腾讯会议账号授权：`auth login --no-browser` 打印授权链接，员工打开链接登录确认；
+# 凭据由 tmeet 加密保存在 TMEET_CLI_CONFIG_DIR / TMEET_CLI_DATA_DIR（员工工作区的专用目录）。
+env: [TMEET_CLI_CONFIG_DIR, TMEET_CLI_DATA_DIR, HOME]
+domains: [api.meeting.qq.com, meeting.tencent.com]
+bin: tmeet
+abilities:
+  - {name: 查看我的会议, kind: read}
+  - {name: 查找录制、读纪要和逐字稿, kind: read}
+  - {name: 查看参会记录, kind: read}
+  - {name: 查看元宝笔记, kind: read}
+  - {name: 把会议加入我的列表, kind: self_write}
+  - {name: 预约、修改、取消会议, kind: outbound}
+  - {name: 邀请参会人, kind: outbound}
+  - {name: 会中呼叫、移出成员, kind: outbound}
+  - {name: 改录制的分享和权限, kind: outbound}

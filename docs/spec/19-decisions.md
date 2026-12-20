@@ -4136,6 +4136,16 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-498 腾讯会议连接器：官方命令行 tmeet，员工各自授权；没有 --dry-run 的连接器确认前不预演（已接受，2026-12-21；修订第 2.1.4、23.5.2 节）
+
+- **背景**：DeepSeek dsh 0.3.0-rc.4 的腾讯会议连接器（`@deepseek-ai/dsh-tencent-meeting`）包装腾讯官方命令行 `tmeet`（`@tencentcloud/tmeet`，MIT，仓库 TencentCloud/tencentmeeting-cli）：`auth login --no-browser` 打印授权链接，员工登录确认；官方技能 `tmeet-skill` 在仓库的 `skills/` 下。用户要求 dsh 里的连接器都默认放上。
+- **决策**：
+  1. 新增命令行连接器 `tencent-meeting`，随本体镜像内置（ADR-492）。程序取 npm 包 `@tencentcloud/tmeet` 1.1.5 的 `dist/tmeet-Linux-x86_64` / `-ARM64`，官方技能取同一标签源码归档的 `skills/`，sha256 锁定在 `sources.lock`。
+  2. 驱动 `TencentMeetingConnectorDriver`：凭据目录 `TMEET_CLI_CONFIG_DIR` / `TMEET_CLI_DATA_DIR` / `HOME` 都指向员工工作区专用目录（tmeet 在 Linux 上用文件保存主密钥并加密凭据）；授权链接只接受腾讯会议域名上的 HTTPS 地址；三种授权失效提示转 "需要重新授权"。
+  3. 分类表按官方技能的命令总览人工维护：查看类为 read；预约、修改、取消会议，邀请或移除参会人，会中控制，改录制分享为 outbound；`auth`、`update`、`app set`、`event`、`tshoot` 屏蔽。
+  4. tmeet 没有 `--dry-run`。新增可选接口 `ConnectorWithoutDryRun`：驱动声明后，`connector_send` 确认前不预演、不执行任何命令，只按分类表与参数生成确认卡，员工确认后执行一次。其他三家照旧预演。
+- **后果**：员工在 "我的连接器" 里多一个腾讯会议，授权后助理能查会议、录制、纪要。没有预演意味着参数错误要到执行时才暴露，确认卡上只显示助理写的说明（`note`）而不是解析出的姓名。回归用例：`TestAgentConnectorTencentMeeting`、`TestConnectorSendTencentMeetingNoDryRun`，以及 `deploy` 的分类表、技能与打包测试（官方技能里出现的 202 条命令写法逐条核对）。真实授权流程没有用真实腾讯会议账号测过。
+
 ## ADR-497 内置推荐连接：Notion、腾讯文档、Linear 的官方 MCP 一键连接（已接受，2026-12-21；新增第 23.5.6.3 节）
 
 - **背景**：用户要求把 DeepSeek dsh 里的其他连接器也默认放上、所有员工可用。dsh 0.3.0-rc.4 除飞书、钉钉、企业微信外还有四个：Notion、腾讯文档、Linear 只注册厂商托管的 MCP 地址，由 MCP 管理器负责 OAuth；腾讯会议是命令行工具 `tmeet`。平台的个人 MCP 连接已支持自动发现与动态注册（第 23.5.6.1 节），员工只要知道地址就能连，但大多数人不知道这些地址。

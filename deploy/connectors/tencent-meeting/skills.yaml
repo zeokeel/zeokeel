@@ -1,0 +1,6 @@
+# 平台选用的腾讯会议官方技能（第 23.5.3.2 节，ADR-419、ADR-498）。官方原文由构建脚本按 sources.lock 原样下载到包内 skills/<dir>/，平台不改；
+# load_skill 时平台附加说明 platform-overlay.md 拼在官方正文之前。官方只有一个技能 tmeet-skill，内含 references/ 与 scenes/。
+source: https://github.com/TencentCloud/tencentmeeting-cli/tree/v1.1.5/skills
+license: MIT
+skills:
+  - {name: meeting, dir: tmeet-skill, title: 腾讯会议}

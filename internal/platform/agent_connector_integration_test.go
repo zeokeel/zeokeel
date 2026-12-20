@@ -74,7 +74,7 @@ func attachCLIConnectors(t *testing.T, e *testEnv) *cliConnFixture {
 	f := &cliConnFixture{e: e, eng: newRuntimeFakeEngine(), dir: filepath.Join(t.TempDir(), "connectors"), users: t.TempDir()}
 	f.eng.withSettings(func(s *RuntimeSettings) { s.UsersDir = f.users })
 	files := map[string]string{}
-	for name, bin := range map[string]string{"lark": "lark-cli", "dingtalk": "dws", "wecom": "wecom-cli"} {
+	for name, bin := range map[string]string{"lark": "lark-cli", "dingtalk": "dws", "wecom": "wecom-cli", "tencent-meeting": "tmeet"} {
 		for k, v := range cliConnectorFiles(t, name, bin) {
 			files[k] = v
 		}
@@ -86,6 +86,7 @@ func attachCLIConnectors(t *testing.T, e *testEnv) *cliConnFixture {
 	e.svc.RegisterConnectorDriver("lark", NewLarkConnectorDriver(e.svc))
 	e.svc.RegisterConnectorDriver("dingtalk", NewDingTalkConnectorDriver(e.svc))
 	e.svc.RegisterConnectorDriver("wecom", NewWeComConnectorDriver(e.svc))
+	e.svc.RegisterConnectorDriver("tencent-meeting", NewTencentMeetingConnectorDriver(e.svc))
 	// 假沙箱：在宿主上执行，把沙箱内路径（连接器挂载、员工工作区）映射回宿主路径。
 	f.eng.setExec(func(ctx context.Context, req sandbox.ExecRequest) (*sandbox.ExecResult, error) {
 		paths, err := sandbox.Layout{RootfsDir: "/rootfs", UsersDir: f.users}.SessionPaths(req.Session)
@@ -644,6 +645,60 @@ func TestAgentConnectorWeCom(t *testing.T) {
 	// 授权失效（853004）→ 需要重新授权
 	v := NewWeComConnectorDriver(e.svc).ClassifyResult(ConnectorModePersonal, 1, `{"error":{"type":"AuthError","code":853004,"message":"token expired"}}`, "")
 	assert.Equal(t, ConnectorRunExpired, v.Status)
+}
+
+// 腾讯会议 tmeet（ADR-498）：员工在授权页登录确认；凭据保存在员工工作区的专用目录；身份过期转 "需要重新授权"。
+func TestAgentConnectorTencentMeeting(t *testing.T) {
+	f := newCLIConnFixture(t)
+	e := f.e
+	ctx := context.Background()
+	user := e.seedUser(t, uniq("tmeet_u"))
+	staff := principal(user)
+	assert.Equal(t, "not_connected", e.mustInvoke(t, staff, "platform.connector.get", map[string]any{"name": "tencent-meeting"})["status"])
+
+	st := e.mustInvoke(t, staff, "platform.connector.auth.start", map[string]any{"name": "tencent-meeting"})
+	assert.Equal(t, "device", st["kind"])
+	assert.Equal(t, "https://meeting.tencent.com/cli/authorize?code=TM-1", st["url"])
+	require.NoError(t, os.WriteFile(filepath.Join(f.stateHost(t, user, "tencent-meeting"), "fake-approve"), []byte("ok"), 0o644))
+	p := pollConnectorAuth(t, e, user, "tencent-meeting", st["state"].(string))
+	require.Equal(t, "done", p["status"], p)
+
+	ex, err := e.svc.ConnectorExec(ctx, user, uuid.Nil, "tencent-meeting")
+	require.NoError(t, err)
+	dir := agentSandboxWorkspace + "/.zeokeel/connectors/tencent-meeting"
+	assert.Contains(t, ex.Env, "TMEET_CLI_CONFIG_DIR="+dir)
+	assert.Contains(t, ex.Env, "HOME="+dir)
+
+	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentToolResponse(AgentUsage{InputTokens: 1, OutputTokens: 1},
+				agentToolUseBlock("m1", AgentToolConnectorRun, `{"connector":"tencent-meeting","argv":["meeting","list"]}`),
+				agentToolUseBlock("m2", AgentToolConnectorRun, `{"connector":"tencent-meeting","argv":["auth","logout"]}`)), nil
+		},
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentTextResponse("好了"), nil
+		},
+	}}
+	f.e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: model, Invoker: &agentFakeInvoker{}, Tools: &agentFakeCatalog{}})
+	conv := e.seedAgentConversation(t, user)
+	task := e.createAgentTask(t, user, conv)
+	lease := e.svc.d.Now().Add(2 * time.Minute)
+	_, err = e.svc.TransitionTask(ctx, TransitionTaskInput{TaskID: task.ID, To: TaskRunning, Trigger: TriggerClaim, LeaseUntil: &lease})
+	require.NoError(t, err)
+	_, err = e.svc.RunTask(ctx, task.ID)
+	require.NoError(t, err)
+	txt, isErr := connToolResultText(t, model.request(t, 1), "m1")
+	require.False(t, isErr, txt)
+	assert.Contains(t, txt, `"token":"tm-mine"`, "用员工自己登录得到的凭据")
+	txt, isErr = connToolResultText(t, model.request(t, 1), "m2")
+	assert.True(t, isErr, "登录授权由平台统一管理")
+	assert.Contains(t, txt, "连接器")
+
+	d := NewTencentMeetingConnectorDriver(e.svc)
+	assert.Equal(t, ConnectorRunExpired, d.ClassifyResult(ConnectorModePersonal, 1, "", `{"error":{"message":"user identity expired, please login again"}}`).Status)
+	assert.Equal(t, ConnectorRunExpired, d.ClassifyResult(ConnectorModePersonal, 1, "", `user config is empty`).Status)
+	assert.Equal(t, ConnectorRunUnreachable, d.ClassifyResult(ConnectorModePersonal, 1, "", `dial tcp: network is unreachable`).Status)
+	assert.Equal(t, ConnectorRunOK, d.ClassifyResult(ConnectorModePersonal, 0, `{"meetings":[]}`, "").Status)
 }
 
 // ---- 微信里的任务：不能完成第三方授权，不等待，只提示 ----

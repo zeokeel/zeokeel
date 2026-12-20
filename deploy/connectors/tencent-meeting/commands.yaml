@@ -1,0 +1,55 @@
+# 腾讯会议 tmeet 命令分类表（第 23.3.2.3、23.4.2 节；平台人工维护，ADR-498）。
+# 按官方技能 tmeet-skill（tmeet 1.1.5）的命令总览核对。表里没有的命令按对外处理（定案 D3）。
+# 命令形式：tmeet <模块> <命令> [--参数 值 …]。失败时错误写在 stderr、退出码非零。
+
+# ---- 平台统一管理 ----
+- {match: [auth], kind: blocked, reason: 腾讯会议的登录授权由平台统一管理，请让员工在「连接器」页授权}
+- {match: [update], kind: blocked, reason: 连接器程序由管理员统一升级}
+- {match: [app, set], kind: blocked, reason: 腾讯会议命令行的应用配置由平台统一管理}
+- {match: [app, get], kind: read, title: 查看命令行应用信息}
+- {match: [event], kind: blocked, reason: 事件订阅需要常驻进程，暂未开放给助理}
+- {match: [tshoot], kind: blocked, reason: 问题排查与反馈请员工自己在腾讯会议里提交}
+
+# ---- 通用接口：tmeet 1.1.5 没有 api 命令，这条保证以后的版本加上后也按对外处理 ----
+- {match: [api], kind: outbound, title: 直接调用腾讯会议接口}
+
+# ---- 会议 meeting ----
+- {match: [meeting, get], kind: read, title: 查看会议详情}
+- {match: [meeting, list], kind: read, title: 查看待开始和进行中的会议}
+- {match: [meeting, list-ended], kind: read, title: 查看已结束的会议}
+- {match: [meeting, search], kind: read, title: 搜索会议}
+- {match: [meeting, invitees-list], kind: read, title: 查看受邀成员}
+- {match: [meeting, list-add], kind: self_write, title: 把会议加入我的列表}
+- {match: [meeting, attachment-download], kind: self_write, title: 下载会议附件}
+- {match: [meeting, create], kind: outbound, title: 预约会议}
+- {match: [meeting, update], kind: outbound, title: 修改会议}
+- {match: [meeting, cancel], kind: outbound, title: 取消会议}
+- {match: [meeting, invitees-add], kind: outbound, title: 邀请参会人}
+- {match: [meeting, invitees-remove], kind: outbound, title: 移除受邀成员}
+- {match: [meeting, invitees-replace], kind: outbound, title: 替换受邀成员}
+
+# ---- 录制 record ----
+- {match: [record, search], kind: read, title: 查找录制}
+- {match: [record, content], kind: read, title: 读纪要、待办和逐字稿}
+- {match: [record, access], kind: read, title: 查看录制的地址和权限}
+- {match: [record, share-set], kind: outbound, title: 修改录制分享}
+- {match: [record, settings-set], kind: outbound, title: 修改智能录制设置}
+- {match: [record, permission-apply], kind: outbound, title: 申请录制权限}
+
+# ---- 报告 report ----
+- {match: [report, participants], kind: read, title: 查看参会人}
+- {match: [report, participants-export], kind: read, title: 导出参会明细}
+- {match: [report, waiting-room-log], kind: read, title: 查看等候室记录}
+- {match: [report, job-result], kind: read, title: 查看导出结果}
+
+# ---- 会中控制 control ----
+- {match: [control, call], kind: outbound, title: 呼叫成员入会}
+- {match: [control, kick], kind: outbound, title: 移出会议成员}
+- {match: [control, waiting-room], kind: outbound, title: 管理等候室}
+
+# ---- 元宝笔记 minutes、通讯录 contact ----
+- {match: [minutes, search], kind: read, title: 搜索元宝笔记}
+- {match: [minutes, get], kind: read, title: 查看元宝笔记}
+- {match: [contact, search], kind: read, title: 查找参会人}
+- {match: [contact, lookup-by-email], kind: read, title: 按邮箱查找参会人}
+- {match: [contact, lookup-by-phone], kind: read, title: 按手机号查找参会人}

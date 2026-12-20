@@ -34,3 +34,12 @@ wecom     license   https://registry.npmjs.org/@wecom/cli-linux-x64/-/cli-linux-
 # 官方技能：npm 包不带 skills，取官方仓库 WecomTeam/wecom-cli 的源码归档。仓库没有打标签，固定到 1.3.6 的构建提交 e65c6a0
 # （程序 --version 输出的提交号；该提交的 package.json、Cargo.toml 版本均为 1.3.6，LICENSE 与 npm 包内一致，MIT）。
 wecom     skills    https://github.com/WecomTeam/wecom-cli/archive/e65c6a09421a5c24d6d539f104c5ea08c229d44f.tar.gz c14bc302f879ab28383e071b0ed08e03ad7b602026b18dbab638e380476fe8d7 wecom-cli-e65c6a09421a5c24d6d539f104c5ea08c229d44f/skills
+
+# 腾讯会议 tmeet（MIT，ADR-498）：npm 包 @tencentcloud/tmeet 1.1.5 的 dist/ 下带各平台单文件程序（主包的 scripts/tmeet.js 只是 Node 启动器，平台直接执行程序）；
+# sha256 与 npm registry 的 integrity（sha512）核对过（2026-12-21）。LICENSE 取包内 package/LICENSE。
+tencent-meeting version   1.1.5
+tencent-meeting bin-amd64 https://registry.npmjs.org/@tencentcloud/tmeet/-/tmeet-1.1.5.tgz a3ef5707424d51965877980706ea6d6780cb154eab418fb072ab94d39587a66f package/dist/tmeet-Linux-x86_64
+tencent-meeting bin-arm64 https://registry.npmjs.org/@tencentcloud/tmeet/-/tmeet-1.1.5.tgz a3ef5707424d51965877980706ea6d6780cb154eab418fb072ab94d39587a66f package/dist/tmeet-Linux-ARM64
+tencent-meeting license   https://registry.npmjs.org/@tencentcloud/tmeet/-/tmeet-1.1.5.tgz a3ef5707424d51965877980706ea6d6780cb154eab418fb072ab94d39587a66f package/LICENSE
+# 官方技能：同一版本 v1.1.5 的源码归档里的 skills/（只有 tmeet-skill 一个，含 references/ 与 scenes/），原样使用（MIT）。
+tencent-meeting skills    https://github.com/TencentCloud/tencentmeeting-cli/archive/refs/tags/v1.1.5.tar.gz fc985c8cc2a41731829d1b5c3c16620201a3173f248ffe1601f1fed4e8638a89 tencentmeeting-cli-1.1.5/skills

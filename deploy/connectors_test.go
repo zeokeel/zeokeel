@@ -23,7 +23,7 @@ import (
 // 不下载、不运行任何第三方程序：用假的发布物（file:// 地址）跑完整构建，检查目录结构、校验失败与缺项失败；
 // 产物再用平台的导入逻辑（platform.ImportConnectors）验证可以离线导入。
 
-var connectorNames = []string{"dingtalk", "lark", "wecom"}
+var connectorNames = []string{"dingtalk", "lark", "tencent-meeting", "wecom"}
 
 // ---- 静态检查：定义文件 ----
 
@@ -165,6 +165,16 @@ func TestConnectorClassificationTable(t *testing.T) {
 		{"wecom", []string{"meeting", "create"}, "outbound"},
 		{"wecom", []string{"doc", "permission", "set"}, "outbound"},
 		{"wecom", []string{"identity", "whoami"}, "read"},
+		// 腾讯会议（ADR-498）
+		{"tencent-meeting", []string{"meeting", "list"}, "read"},
+		{"tencent-meeting", []string{"record", "content", "--action", "minutes"}, "read"},
+		{"tencent-meeting", []string{"meeting", "list-add"}, "self_write"},
+		{"tencent-meeting", []string{"meeting", "create", "--subject", "周会"}, "outbound"},
+		{"tencent-meeting", []string{"meeting", "invitees-add"}, "outbound"},
+		{"tencent-meeting", []string{"control", "kick"}, "outbound"},
+		{"tencent-meeting", []string{"auth", "login", "--no-browser"}, "blocked"},
+		{"tencent-meeting", []string{"event", "consume"}, "blocked"},
+		{"tencent-meeting", []string{"update", "run"}, "blocked"},
 	}
 	rules := map[string][]platform.ConnectorCommandRule{}
 	for _, c := range cases {
@@ -277,6 +287,8 @@ func fakeRelease(t *testing.T, drop ...string) (lock string, dir string) {
 	writeTarGz(t, filepath.Join(dir, "lark-src.tar.gz"), fakeOfficialSkills(t, "lark", "cli-1.0.9/skills"))
 	writeTarGz(t, filepath.Join(dir, "dws-src.tar.gz"), fakeOfficialSkills(t, "dingtalk", "dws-2.3.4/skills/multi"))
 	writeTarGz(t, filepath.Join(dir, "wecom-src.tar.gz"), fakeOfficialSkills(t, "wecom", "wecom-cli-abc/skills"))
+	writeTarGz(t, filepath.Join(dir, "tmeet.tgz"), map[string]string{"package/dist/tmeet-Linux-x86_64": cli("tmeet"), "package/dist/tmeet-Linux-ARM64": cli("tmeet-arm"), "package/LICENSE": "MIT (fake tmeet)\n"})
+	writeTarGz(t, filepath.Join(dir, "tmeet-src.tar.gz"), fakeOfficialSkills(t, "tencent-meeting", "tencentmeeting-cli-0.9.0/skills"))
 	for name, body := range map[string]string{"dws-LICENSE": "Apache License 2.0 (fake)\n", "dws-NOTICE": "NOTICE (fake)\n", "wecom-LICENSE": "MIT (fake wecom)\n"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
@@ -303,6 +315,11 @@ func fakeRelease(t *testing.T, drop ...string) (lock string, dir string) {
 		"wecom bin-arm64 " + u("wecom-arm64.tgz") + " package/bin/wecom-cli",
 		"wecom license " + u("wecom-LICENSE"),
 		"wecom skills " + u("wecom-src.tar.gz") + " wecom-cli-abc/skills",
+		"tencent-meeting version 0.9.0",
+		"tencent-meeting bin-amd64 " + u("tmeet.tgz") + " package/dist/tmeet-Linux-x86_64",
+		"tencent-meeting bin-arm64 " + u("tmeet.tgz") + " package/dist/tmeet-Linux-ARM64",
+		"tencent-meeting license " + u("tmeet.tgz") + " package/LICENSE",
+		"tencent-meeting skills " + u("tmeet-src.tar.gz") + " tencentmeeting-cli-0.9.0/skills",
 	}
 	var kept []string
 	for _, l := range lines {
@@ -363,6 +380,8 @@ func TestConnectorBuildWithFakeReleases(t *testing.T) {
 		"lark/bin/linux-amd64/lark-cli", "lark/bin/linux-arm64/lark-cli",
 		"dingtalk/bin/linux-amd64/dws", "dingtalk/bin/linux-arm64/dws", "dingtalk/LICENSE", "dingtalk/NOTICE",
 		"wecom/bin/linux-amd64/wecom-cli", "wecom/bin/linux-arm64/wecom-cli", "wecom/LICENSE",
+		"tencent-meeting/bin/linux-amd64/tmeet", "tencent-meeting/bin/linux-arm64/tmeet", "tencent-meeting/LICENSE",
+		"tencent-meeting/skills/tmeet-skill/SKILL.md",
 	} {
 		h, ok := got[want]
 		if !ok {
@@ -388,7 +407,7 @@ func TestConnectorBuildWithFakeReleases(t *testing.T) {
 	for _, it := range res.Items {
 		vers[it.Name] = it.Version
 	}
-	if fmt.Sprint(vers) != fmt.Sprint(map[string]string{"dingtalk": "2.3.4", "lark": "1.0.9", "wecom": "0.5.0"}) {
+	if fmt.Sprint(vers) != fmt.Sprint(map[string]string{"dingtalk": "2.3.4", "lark": "1.0.9", "tencent-meeting": "0.9.0", "wecom": "0.5.0"}) {
 		t.Errorf("版本 = %v", vers)
 	}
 	// 可复现：同样的输入再构建一次，产物完全相同
@@ -403,7 +422,7 @@ func TestConnectorBuildWithFakeReleases(t *testing.T) {
 
 func TestConnectorBuildOnlyAmd64(t *testing.T) {
 	bash := requireBashLinux(t)
-	lock, _ := fakeRelease(t, "lark bin-arm64", "dingtalk bin-arm64", "wecom bin-arm64")
+	lock, _ := fakeRelease(t, "lark bin-arm64", "dingtalk bin-arm64", "wecom bin-arm64", "tencent-meeting bin-arm64")
 	if _, log, err := runConnectorBuild(t, bash, lock, "--arch", "amd64"); err != nil {
 		t.Fatalf("只构建 amd64 应成功: %v\n%s", err, log)
 	}

@@ -1,0 +1,4 @@
+source: https://example.invalid/tencent-meeting/skills
+license: MIT
+skills:
+  - {name: meeting, dir: tmeet-skill, title: 腾讯会议}

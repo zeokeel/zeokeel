@@ -628,16 +628,22 @@ func (g *connectorGate) Send(ctx context.Context, task *Task, call agentToolCall
 		}
 		sp := connectorSendSpecOf(v.Rule)
 		sp.ConfirmFlag = v.ConfirmFlag
-		// 预演：不执行，只校验参数与目标（钉钉在这里解析姓名 / 群名，零命中、多候选会失败）
-		res, err := s.execConnectorCommand(ctx, task, exec, append(slices.Clone(argv), connectorSendDryRunFlag))
-		if err != nil {
-			msg := "暂时没能在沙箱里预演" + title + "命令，请稍后再试"
-			if ce := contract.AsError(err); ce != nil && ce.Message != "" {
-				msg = ce.Message
+		// 预演：不执行，只校验参数与目标（钉钉在这里解析姓名 / 群名，零命中、多候选会失败）。
+		// 命令行没有 --dry-run 的连接器不预演（ADR-498）：带上它会报错甚至被当作普通参数执行。
+		res := &AgentShellResult{}
+		verdict := ConnectorRunVerdict{Status: ConnectorRunOK}
+		if nd, ok := s.connectorDriver(name).(ConnectorWithoutDryRun); !ok || !nd.WithoutDryRun() {
+			var err error
+			res, err = s.execConnectorCommand(ctx, task, exec, append(slices.Clone(argv), connectorSendDryRunFlag))
+			if err != nil {
+				msg := "暂时没能在沙箱里预演" + title + "命令，请稍后再试"
+				if ce := contract.AsError(err); ce != nil && ce.Message != "" {
+					msg = ce.Message
+				}
+				return agentConnectorErr("connector_exec_failed", msg, map[string]any{"connector": card})
 			}
-			return agentConnectorErr("connector_exec_failed", msg, map[string]any{"connector": card})
+			verdict = classifyConnectorResult(s.connectorDriver(name), exec.Mode, res)
 		}
-		verdict := classifyConnectorResult(s.connectorDriver(name), exec.Mode, res)
 		switch verdict.Status {
 		case ConnectorRunExpired:
 			s.advanceConnectorAccount(ctx, task.UserID, name, exec, verdict)

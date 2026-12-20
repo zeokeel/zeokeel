@@ -294,10 +294,11 @@
 | 飞书 | "用我的飞书账号授权"（唯一方式，ADR-493）：第一步关联应用（`config init --new`，员工在飞书页面新建或选择自己的应用），第二步登录（`auth login`，设备码） | 员工自己关联的应用与登录得到的 user token | lark-cli 把配置与登录状态保存在员工工作区专用目录（`HOME` 指向它，ADR-402；平台只记"已授权"标记）；不使用 "登录方式" 里的应用凭据 |
 | 钉钉 | "用钉钉账号授权"（唯一方式）；管理员未在钉钉后台开通时提示找管理员 | 员工设备码授权 | CLI 的配置和凭据目录放在员工工作区的专用目录（`DWS_CONFIG_DIR` + `DWS_KEYCHAIN_DIR`） |
 | 企业微信 | "扫码授权"（唯一方式，ADR-493）：`auth init --noninteractive --no-browser` 打印 `work.weixin.qq.com` 上的扫码链接，员工用企业微信扫码绑定一个智能机器人 | 员工扫码得到的授权 | wecom-cli 把授权保存在员工工作区专用目录（`WECOM_CLI_CONFIG_DIR`）；不使用 "企业机器人" 里的问答机器人凭据 |
+| 腾讯会议 | "用我的腾讯会议账号授权"（唯一方式，ADR-498）：`auth login --no-browser` 打印 `authorize url: <meeting.tencent.com 上的链接>`，员工打开链接登录确认（命令最多等 5 分钟） | 员工登录得到的凭据 | tmeet 把加密后的凭据保存在员工工作区专用目录（`TMEET_CLI_CONFIG_DIR`、`TMEET_CLI_DATA_DIR`，`HOME` 也指向它）；授权失效提示 `user config is empty` / `user identity expired` / `refresh token failed` 转 "需要重新授权"。tmeet 没有 `--dry-run`，驱动实现 `ConnectorWithoutDryRun`：`connector_send` 确认前不预演、不执行，只按分类表与参数生成确认卡 |
 
 - 设备码 / 扫码授权由平台代为展示：助理或连接器页触发登录命令，平台把链接或二维码显示在卡片上，员工完成后平台轮询到结果自动完成（不需要点"我已授权"，ADR-404）。
 - 三项功能互不依赖（ADR-493）：**连接器**是厂商官方命令行工具，员工各自授权后给助理用；**登录方式**（企业应用 / 服务号）用于扫码登录、通讯录同步与消息通知；**企业机器人**是问答机器人。连接器不读取后两者的任何凭据。
-- 专用目录：员工工作区 `.zeokeel/connectors/<名称>/`。飞书、钉钉、企业微信的个人凭据由厂商工具保存和续期，平台的 `connector_account` 只记状态与标记（与原设计"个人 token 加密存平台"不同：飞书刷新令牌一次性，平台另存一份会与工具冲突，ADR-402）。
+- 专用目录：员工工作区 `.zeokeel/connectors/<名称>/`。飞书、钉钉、企业微信、腾讯会议的个人凭据由厂商工具保存和续期，平台的 `connector_account` 只记状态与标记（与原设计"个人 token 加密存平台"不同：飞书刷新令牌一次性，平台另存一份会与工具冲突，ADR-402）。
 - 凭据只在执行连接器命令时注入（第 5.3 节的专用工具），普通 `bash` 工具的环境里没有。这样平台能可靠地看到每一次连接器调用，不靠解析任意 shell 脚本。
 - 钉钉 token 绑定 MAC 地址：第 2 期开头实测；若沙箱重建后失效，给每个员工的沙箱固定网卡地址。
 
@@ -564,7 +565,7 @@
 
 - 列表来自 `internal/federation/presets.go`（`MCPPresets`），由 `platform.federation.mine.list` 的 `presets` 返回；员工已有同地址（忽略大小写与末尾 `/`）的连接时，界面不再推荐这一项。
 - 点 "连接" 打开添加向导，名称与地址已填好；之后与员工自己添加的连接完全一样：`mine.connect` 探测 → 自动发现授权服务器、动态注册客户端 → 员工用自己的账号授权 → 创建个人连接（第 5.6.1 节）。三家都返回 401 + `resource_metadata`，都支持动态注册与 PKCE S256（2026-12-21 从演示服务器实测）。
-- 来源：DeepSeek dsh 0.3.0-rc.4 内置连接器 `@deepseek-ai/dsh-notion`、`-tencent-docs`、`-linear`（同样只注册托管 MCP 地址，由 MCP 管理器负责 OAuth）。dsh 的另一个连接器腾讯会议是命令行工具（`@tencentcloud/tmeet`），按第 5.1.1 节的命令行连接器另行接入。
+- 来源：DeepSeek dsh 0.3.0-rc.4 内置连接器 `@deepseek-ai/dsh-notion`、`-tencent-docs`、`-linear`（同样只注册托管 MCP 地址，由 MCP 管理器负责 OAuth）。dsh 的另一个连接器腾讯会议是命令行工具（`@tencentcloud/tmeet`），按命令行连接器接入（第 5.2 节，ADR-498）。
 
 #### 5.6.2 命令型自定义连接：在员工电脑环境里按需启动（r7stdio，ADR-413～416，迁移 0058）
 

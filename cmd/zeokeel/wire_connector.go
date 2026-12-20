@@ -39,11 +39,12 @@ func wireConnectors(p *platform.Service, env *serveEnv) {
 	registerCLIConnectorDrivers(p)
 }
 
-// registerCLIConnectorDrivers 登记三个命令行连接器的驱动：员工各自用官方命令行授权，不用公司凭据（ADR-493）。
+// registerCLIConnectorDrivers 登记四个命令行连接器的驱动：员工各自用官方命令行授权，不用公司凭据（ADR-493）。
 func registerCLIConnectorDrivers(p *platform.Service) {
 	p.RegisterConnectorDriver("lark", platform.NewLarkConnectorDriver(p))
 	p.RegisterConnectorDriver("dingtalk", platform.NewDingTalkConnectorDriver(p))
 	p.RegisterConnectorDriver("wecom", platform.NewWeComConnectorDriver(p))
+	p.RegisterConnectorDriver("tencent-meeting", platform.NewTencentMeetingConnectorDriver(p))
 	p.EnableConnectorSend() // 对外发送闸门 connector_send 与批量确认执行器（第 23.5.4 节，ADR-405～408）
 }
 

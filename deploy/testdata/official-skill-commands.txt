@@ -1,4 +1,4 @@
-# 官方技能原文（skills.yaml 选用的目录，含 references/）里出现的命令写法（程序名之后的部分），r7pack 于 2026-12-16 从真实官方归档提取。
+# 官方技能原文（skills.yaml 选用的目录，含 references/）里出现的命令写法（程序名之后的部分），r7pack 于 2026-12-16 从真实官方归档提取（腾讯会议 tmeet 1.1.5 于 2026-12-21 补登，ADR-498）。
 # 用于证明：照官方原文调用时，对外动作必然被拦截或改走确认（ADR-419）。格式：<连接器>\t<官方目录>\t<命令>
 dingtalk	dingtalk-aitable	aisearch person
 dingtalk	dingtalk-aitable	aisearch person --query "<姓名>" --dimension name
@@ -4249,3 +4249,205 @@ wecom	wecomcli-todo	todo list
 wecom	wecomcli-todo	todo list --json '<JSON 参数>' [--page-count N]
 wecom	wecomcli-todo	todo update
 wecom	wecomcli-todo	todo update --json '<JSON 参数>'
+tencent-meeting	tmeet-skill	auth login
+tencent-meeting	tmeet-skill	auth logout
+tencent-meeting	tmeet-skill	auth status
+tencent-meeting	tmeet-skill	meeting create
+tencent-meeting	tmeet-skill	meeting update
+tencent-meeting	tmeet-skill	meeting cancel
+tencent-meeting	tmeet-skill	meeting get
+tencent-meeting	tmeet-skill	meeting list
+tencent-meeting	tmeet-skill	meeting list-ended
+tencent-meeting	tmeet-skill	meeting list-add
+tencent-meeting	tmeet-skill	meeting search
+tencent-meeting	tmeet-skill	meeting invitees-list
+tencent-meeting	tmeet-skill	meeting invitees-add
+tencent-meeting	tmeet-skill	meeting invitees-remove
+tencent-meeting	tmeet-skill	meeting invitees-replace
+tencent-meeting	tmeet-skill	meeting attachment-download
+tencent-meeting	tmeet-skill	record search
+tencent-meeting	tmeet-skill	record content
+tencent-meeting	tmeet-skill	record access
+tencent-meeting	tmeet-skill	record share-set
+tencent-meeting	tmeet-skill	record settings-set
+tencent-meeting	tmeet-skill	record permission-apply
+tencent-meeting	tmeet-skill	report participants
+tencent-meeting	tmeet-skill	report participants-export
+tencent-meeting	tmeet-skill	report waiting-room-log
+tencent-meeting	tmeet-skill	report job-result
+tencent-meeting	tmeet-skill	control call
+tencent-meeting	tmeet-skill	control kick
+tencent-meeting	tmeet-skill	control waiting-room
+tencent-meeting	tmeet-skill	minutes search
+tencent-meeting	tmeet-skill	minutes get
+tencent-meeting	tmeet-skill	contact search
+tencent-meeting	tmeet-skill	contact lookup-by-phone
+tencent-meeting	tmeet-skill	contact lookup-by-email
+tencent-meeting	tmeet-skill	app get
+tencent-meeting	tmeet-skill	app set
+tencent-meeting	tmeet-skill	tshoot log
+tencent-meeting	tmeet-skill	tshoot feedback
+tencent-meeting	tmeet-skill	event list
+tencent-meeting	tmeet-skill	event schema
+tencent-meeting	tmeet-skill	event consume
+tencent-meeting	tmeet-skill	event status
+tencent-meeting	tmeet-skill	event stop
+tencent-meeting	tmeet-skill	meeting list-ended --start <ISO> --end <ISO>
+tencent-meeting	tmeet-skill	record content --action minutes --record-file-id <id>
+tencent-meeting	tmeet-skill	minutes get --meeting-id <meeting_id>
+tencent-meeting	tmeet-skill	record search --start <ISO> --end <ISO>
+tencent-meeting	tmeet-skill	record search --query <人名/数值/议题> --query-field transcript_content
+tencent-meeting	tmeet-skill	record search --query <主题/创建人> --query-field subject/creator
+tencent-meeting	tmeet-skill	record search --query <人名/数值/议题> --query-field transcript_content --meeting-code <code> / --meeting-id <id>
+tencent-meeting	tmeet-skill	record search --query <kw> --query-field transcript_content
+tencent-meeting	tmeet-skill	record search --query <kw> --query-field smart_minutes
+tencent-meeting	tmeet-skill	record search --query <kw> --query-field subject
+tencent-meeting	tmeet-skill	minutes search --query <kw>
+tencent-meeting	tmeet-skill	minutes search --query <发言人姓名>
+tencent-meeting	tmeet-skill	record search --start <ISO> --end <ISO> --query-field todo
+tencent-meeting	tmeet-skill	record search --query <kw> --query-field todo
+tencent-meeting	tmeet-skill	record content --action todos --record-file-id <id>
+tencent-meeting	tmeet-skill	record content --action transcript --record-file-id <id>
+tencent-meeting	tmeet-skill	record content --action transcript --record-file-id <id> --text <kw>
+tencent-meeting	tmeet-skill	record content --action paragraphs --record-file-id <id>
+tencent-meeting	tmeet-skill	record content --action timeline --record-file-id <id>
+tencent-meeting	tmeet-skill	meeting get --meeting-code <code>
+tencent-meeting	tmeet-skill	meeting get --meeting-link <link>
+tencent-meeting	tmeet-skill	meeting search --query <kw> --query-field subject/creator/note
+tencent-meeting	tmeet-skill	record access --action address --meeting-record-id <id>
+tencent-meeting	tmeet-skill	record access --action sharing --meeting-record-id <id>
+tencent-meeting	tmeet-skill	record access --action members --meeting-record-id <id>
+tencent-meeting	tmeet-skill	record access --action participant-permission --meeting-record-id <id>
+tencent-meeting	tmeet-skill	record access --action settings --record-file-id <id>
+tencent-meeting	tmeet-skill	record share-set --action sharing
+tencent-meeting	tmeet-skill	record share-set --action participant-permission --participant-perm <1~5>
+tencent-meeting	tmeet-skill	record settings-set --record-file-id <id> --subtitle-switch <1-2> / --enable-ai-switch <1-2>
+tencent-meeting	tmeet-skill	meeting list --start <ISO> --end <ISO> --page-token "<上次响应的 next_page_token>"
+tencent-meeting	tmeet-skill	meeting list-ended --start <ISO> --end <ISO> --page-token "<上次响应的 next_page_token>"
+tencent-meeting	tmeet-skill	meeting search --start <ISO> --end <ISO> --page-token "<上次响应的 next_page_token>"
+tencent-meeting	tmeet-skill	app get — 获取当前 CLI 应用配置
+tencent-meeting	tmeet-skill	app set — 设置 CLI 应用配置
+tencent-meeting	tmeet-skill	app set --homepage "https://example.com/app"
+tencent-meeting	tmeet-skill	app set --homepage ""
+tencent-meeting	tmeet-skill	app set --sdk-name "我的 CLI 助手"
+tencent-meeting	tmeet-skill	app set --layout-style popout
+tencent-meeting	tmeet-skill	app set --homepage "https://example.com/app" --sdk-name "我的 CLI 助手" --layout-style wide_sidebar
+tencent-meeting	tmeet-skill	auth login — 登录
+tencent-meeting	tmeet-skill	auth login --no-browser
+tencent-meeting	tmeet-skill	auth logout — 登出
+tencent-meeting	tmeet-skill	auth status — 查看登录状态
+tencent-meeting	tmeet-skill	contact lookup-by-email — 按邮箱查找用户
+tencent-meeting	tmeet-skill	contact lookup-by-email --emails "zhangsan@example.com"
+tencent-meeting	tmeet-skill	contact lookup-by-email --emails "zhangsan@example.com,lisi@example.com,wangwu@example.com"
+tencent-meeting	tmeet-skill	contact lookup-by-email --emails "zhangsan@example.com" --compact
+tencent-meeting	tmeet-skill	contact lookup-by-email --emails "zhangsan@example.com" --format json-pretty
+tencent-meeting	tmeet-skill	contact lookup-by-phone — 按手机号查找用户
+tencent-meeting	tmeet-skill	contact lookup-by-phone --phones "13800138000"
+tencent-meeting	tmeet-skill	contact lookup-by-phone --phones "13800138000,13900139000,13700137000"
+tencent-meeting	tmeet-skill	contact lookup-by-phone --phones "13800138000" --compact
+tencent-meeting	tmeet-skill	contact lookup-by-phone --phones "13800138000" --format json-pretty
+tencent-meeting	tmeet-skill	contact search — 搜索企业通讯录成员
+tencent-meeting	tmeet-skill	contact search --username "张三"
+tencent-meeting	tmeet-skill	control call — 呼叫成员入会
+tencent-meeting	tmeet-skill	control kick — 踢出会议成员
+tencent-meeting	tmeet-skill	control waiting-room — 等候室管理
+tencent-meeting	tmeet-skill	event consume — 订阅事件（NDJSON 流）
+tencent-meeting	tmeet-skill	event schema <key>
+tencent-meeting	tmeet-skill	event consume --event-id meeting.started --max-events 1 --quiet
+tencent-meeting	tmeet-skill	event consume --event-id meeting.end --max-events 3 --timeout 30s
+tencent-meeting	tmeet-skill	event consume --event-id meeting.started --param meeting_id=<meeting_id>
+tencent-meeting	tmeet-skill	event consume --event-id <key> --output-dir ./meeting_events --quiet
+tencent-meeting	tmeet-skill	event stop --force
+tencent-meeting	tmeet-skill	event list — 列出可订阅的 EventKey
+tencent-meeting	tmeet-skill	event list --domain meeting --format json-pretty
+tencent-meeting	tmeet-skill	event schema — 查看 EventKey 的完整契约
+tencent-meeting	tmeet-skill	event schema <EventKey>
+tencent-meeting	tmeet-skill	event schema meeting.started --format json-pretty
+tencent-meeting	tmeet-skill	event status — 查看本机 bus 守护进程状态
+tencent-meeting	tmeet-skill	event status --format json-pretty
+tencent-meeting	tmeet-skill	event status --fail-on-orphan
+tencent-meeting	tmeet-skill	event stop — 停止本机 bus 守护进程
+tencent-meeting	tmeet-skill	event stop --timeout 5s
+tencent-meeting	tmeet-skill	meeting attachment-download — 下载会议附件
+tencent-meeting	tmeet-skill	meeting cancel — 取消会议
+tencent-meeting	tmeet-skill	meeting cancel --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	meeting create — 创建会议
+tencent-meeting	tmeet-skill	meeting get — 获取会议详情
+tencent-meeting	tmeet-skill	meeting get --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	meeting get --meeting-code "123456789"
+tencent-meeting	tmeet-skill	meeting get --meeting-link "https://meeting.tencent.com/dm/xxxxxxxx"
+tencent-meeting	tmeet-skill	meeting get --meeting-id "6953553464429888300" --sub-meeting-id "6953553464429888301"
+tencent-meeting	tmeet-skill	meeting invitees-add — 添加受邀成员
+tencent-meeting	tmeet-skill	meeting invitees-list — 获取会议受邀者
+tencent-meeting	tmeet-skill	meeting invitees-list --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	meeting invitees-remove — 移除受邀成员
+tencent-meeting	tmeet-skill	meeting invitees-replace — 替换受邀成员列表
+tencent-meeting	tmeet-skill	meeting list-add — 把会议加入我的会议列表
+tencent-meeting	tmeet-skill	meeting list-add --meeting-code "123456789"
+tencent-meeting	tmeet-skill	meeting list-ended — 获取已结束会议列表
+tencent-meeting	tmeet-skill	meeting list — 获取待开始/进行中的会议列表
+tencent-meeting	tmeet-skill	meeting list --show-all-sub 1
+tencent-meeting	tmeet-skill	meeting list --page-token "<next_page_token>" --page-size 20
+tencent-meeting	tmeet-skill	meeting search — 搜索会议
+tencent-meeting	tmeet-skill	meeting search --query "周例会" --query-field subject
+tencent-meeting	tmeet-skill	meeting search --query "张三" --query-field creator
+tencent-meeting	tmeet-skill	meeting search --meeting-code "931945029"
+tencent-meeting	tmeet-skill	meeting update — 更新会议
+tencent-meeting	tmeet-skill	meeting update --meeting-id "6953553464429888300" --subject "新主题"
+tencent-meeting	tmeet-skill	minutes get — 查询元宝笔记详情
+tencent-meeting	tmeet-skill	minutes get --help
+tencent-meeting	tmeet-skill	minutes get --minute-id "minute_abc123"
+tencent-meeting	tmeet-skill	minutes get --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	minutes get --meeting-code "295150176"
+tencent-meeting	tmeet-skill	minutes get --short-summary --minute-id "minute_abc123"
+tencent-meeting	tmeet-skill	minutes get --short-summary --minute-id "minute_abc123" --page-size 200
+tencent-meeting	tmeet-skill	minutes get --short-summary --minute-id "<①返回的 minutes[].minute_id>"
+tencent-meeting	tmeet-skill	minutes search — 搜索元宝笔记
+tencent-meeting	tmeet-skill	minutes search --query "季度目标"
+tencent-meeting	tmeet-skill	record access — 查访问信息与配置
+tencent-meeting	tmeet-skill	record access --action address --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record access --action sharing --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record access --action members --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record access --action settings --record-file-id "file_abc123"
+tencent-meeting	tmeet-skill	record access --action participant-permission --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record content — 读录制内容
+tencent-meeting	tmeet-skill	record content --action minutes --record-file-id "file_abc123"
+tencent-meeting	tmeet-skill	record content --action minutes --share-url "https://meeting.tencent.com/recording/xxxxx" --page-size 5
+tencent-meeting	tmeet-skill	record content --action todos --record-file-id "file_abc123"
+tencent-meeting	tmeet-skill	record content --action transcript --record-file-id "file_abc123" --pid "<paragraph_id>" --limit 10
+tencent-meeting	tmeet-skill	record content --action transcript --record-file-id "file_abc123" --text "季度目标"
+tencent-meeting	tmeet-skill	record content --action transcript --share-url "https://meeting.tencent.com/recording/xxxxx" --page-size 2
+tencent-meeting	tmeet-skill	record content --action paragraphs --record-file-id "file_abc123"
+tencent-meeting	tmeet-skill	record content --action timeline --record-file-id "file_abc123" --lang zh
+tencent-meeting	tmeet-skill	record permission-apply — 预览与提交权限申请
+tencent-meeting	tmeet-skill	record permission-apply --action prepare --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record permission-apply --action commit --meeting-record-id "record_abc123"
+tencent-meeting	tmeet-skill	record search — 找/搜录制
+tencent-meeting	tmeet-skill	record search --query "季度目标" --query-field transcript_content
+tencent-meeting	tmeet-skill	record search --start "2026-07-01T00:00+08:00" --end "2026-07-31T23:59:59+08:00" --file-type video
+tencent-meeting	tmeet-skill	record search --query "季度目标" --query-field transcript_content --page-size 30 --page-token "<next_page_token>"
+tencent-meeting	tmeet-skill	record search --meeting-id "6953553464429888300" --sub-meeting-id "1796860800"
+tencent-meeting	tmeet-skill	record settings-set — 修改智能录制配置
+tencent-meeting	tmeet-skill	record settings-set --record-file-id "file_abc123" --subtitle-switch 2 --enable-ai-switch 2
+tencent-meeting	tmeet-skill	record share-set — 修改分享、授权成员与查看权限
+tencent-meeting	tmeet-skill	record share-set --meeting-record-id "record_abc123" --permission-point-id 2 --pwd "ab1234"
+tencent-meeting	tmeet-skill	record share-set --meeting-record-id "record_abc123" --switch-state=false
+tencent-meeting	tmeet-skill	record share-set --meeting-record-id "record_abc123" --expired-time-type 3
+tencent-meeting	tmeet-skill	record share-set --meeting-record-id "record_abc123" --expired-time-type 4 --expired-time "2026-12-31T23:59+08:00"
+tencent-meeting	tmeet-skill	record share-set --meeting-record-id "record_abc123" --permission-point-id 4 --add-members "openid_a:0" --remove-members "openid_b"
+tencent-meeting	tmeet-skill	record share-set --action participant-permission --meeting-record-id "1234567890" --participant-perm 4
+tencent-meeting	tmeet-skill	record share-set --action participant-permission --meeting-record-id "1234567890" --participant-perm 3
+tencent-meeting	tmeet-skill	report job-result — 获取异步任务结果
+tencent-meeting	tmeet-skill	report job-result --job-id "e1234567-f123-4d12-123a-12346192e332"
+tencent-meeting	tmeet-skill	report participants-export — 导出参会成员明细
+tencent-meeting	tmeet-skill	report participants-export --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	report job-result --job-id <job_id>
+tencent-meeting	tmeet-skill	report participants — 获取参会人列表
+tencent-meeting	tmeet-skill	report participants --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	report waiting-room-log — 获取等候室成员列表
+tencent-meeting	tmeet-skill	report waiting-room-log --meeting-id "6953553464429888300"
+tencent-meeting	tmeet-skill	tshoot feedback — 上报问题排查反馈
+tencent-meeting	tmeet-skill	tshoot feedback --category <分类> --intent <原始意图> [选项]
+tencent-meeting	tmeet-skill	record access --action address …
+tencent-meeting	tmeet-skill	tshoot log — 导出本地日志
+tencent-meeting	tmeet-skill	tshoot log --upload

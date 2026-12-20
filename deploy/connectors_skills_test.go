@@ -19,14 +19,15 @@ import (
 // 官方技能原样使用：仓库里只有平台的 skills.yaml（选用哪些、中文名）与 platform-overlay.md（附加说明），
 // 官方原文由构建脚本按 sources.lock 下载；testdata/official-skills.txt 是真实官方归档里的技能清单快照。
 
-// 有官方技能的连接器（三家都有）。
-var connectorsWithOfficialSkills = []string{"lark", "dingtalk", "wecom"}
+// 有官方技能的连接器（四家都有）。
+var connectorsWithOfficialSkills = []string{"lark", "dingtalk", "wecom", "tencent-meeting"}
 
 // 每个连接器至少要选用的业务域技能。
 var connectorRequiredSkills = map[string][]string{
-	"lark":     {"im", "mail", "calendar", "approval", "doc", "task", "contact"},
-	"dingtalk": {"chat", "calendar", "todo", "doc", "contact", "mail", "misc"},
-	"wecom":    {"message", "mail", "calendar", "meeting", "todo", "doc", "contact"},
+	"lark":            {"im", "mail", "calendar", "approval", "doc", "task", "contact"},
+	"dingtalk":        {"chat", "calendar", "todo", "doc", "contact", "mail", "misc"},
+	"wecom":           {"message", "mail", "calendar", "meeting", "todo", "doc", "contact"},
+	"tencent-meeting": {"meeting"},
 }
 
 // 附加说明必须写到的平台规则（ADR-419）。
@@ -250,7 +251,7 @@ func TestConnectorBuildIncludesSkills(t *testing.T) {
 		b, _ := io.ReadAll(tr)
 		body[name] = string(b)
 	}
-	prefix := map[string]string{"lark": "cli-1.0.9/skills", "dingtalk": "dws-2.3.4/skills/multi", "wecom": "wecom-cli-abc/skills"}
+	prefix := map[string]string{"lark": "cli-1.0.9/skills", "dingtalk": "dws-2.3.4/skills/multi", "wecom": "wecom-cli-abc/skills", "tencent-meeting": "tencentmeeting-cli-0.9.0/skills"}
 	for _, n := range connectorsWithOfficialSkills {
 		fake := fakeOfficialSkills(t, n, prefix[n])
 		for k, want := range fake {
@@ -339,7 +340,9 @@ func TestConnectorSourcesLockPinned(t *testing.T) {
 				strings.HasPrefix(u, "https://registry.npmjs.org/@wecom/") ||
 				strings.HasPrefix(u, "https://github.com/larksuite/cli/archive/refs/tags/") ||
 				strings.HasPrefix(u, "https://github.com/DingTalk-Real-AI/dingtalk-workspace-cli/archive/refs/tags/") ||
-				strings.HasPrefix(u, "https://github.com/WecomTeam/wecom-cli/archive/")
+				strings.HasPrefix(u, "https://github.com/WecomTeam/wecom-cli/archive/") ||
+				strings.HasPrefix(u, "https://registry.npmjs.org/@tencentcloud/tmeet/") ||
+				strings.HasPrefix(u, "https://github.com/TencentCloud/tencentmeeting-cli/archive/refs/tags/")
 			if !ok {
 				t.Errorf("只能用官方来源：%s", u)
 			}

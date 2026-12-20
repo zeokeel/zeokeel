@@ -20,7 +20,7 @@ func TestRegisterCLIConnectorDrivers(t *testing.T) {
 	svc, err := platform.New(platform.Deps{DB: browserFailDB{}})
 	require.NoError(t, err)
 	registerCLIConnectorDrivers(svc)
-	for _, n := range []string{"lark", "dingtalk", "wecom"} {
+	for _, n := range []string{"lark", "dingtalk", "wecom", "tencent-meeting"} {
 		assert.True(t, svc.HasConnectorDriver(n), n)
 	}
 	assert.False(t, svc.HasConnectorDriver("demo"))

@@ -18,7 +18,7 @@ usage() {
   cat <<'USAGE'
 用法: deploy/connectors/build-connectors.sh [选项]
 
-构建连接器发布物 zeokeel-connectors-<YYYYMMDD>.tar（飞书 lark-cli、钉钉 dws、企业微信 wecom-cli），并输出 sha256。
+构建连接器发布物 zeokeel-connectors-<YYYYMMDD>.tar（飞书 lark-cli、钉钉 dws、企业微信 wecom-cli、腾讯会议 tmeet），并输出 sha256。
 第三方程序按 sources.lock 的固定版本和校验值下载，构建时逐个校验，缺一项即失败；包内带各自的 LICENSE / NOTICE。
 构建机需要 bash、curl、tar、gzip、sha256sum；客户机只需导入：zeokeel connector import <tar>（不需要网络）。
 
