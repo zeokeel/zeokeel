@@ -206,7 +206,8 @@ export const messages = {
       },
       catalog: {
         empty: '还没有导入连接器',
-        emptyDesc: '平台镜像自带飞书、钉钉、企业微信连接器，启动时自动导入。如果这里还是空的，在服务器上运行下面的命令导入，然后刷新本页：',
+        emptyDesc:
+          '平台镜像自带飞书、钉钉、企业微信连接器，启动时自动导入。如果这里还是空的，在服务器上运行下面的命令导入，然后刷新本页：',
         copy: '复制命令',
         refresh: '刷新',
         cols: {
@@ -470,7 +471,8 @@ export const messages = {
       },
       catalog: {
         empty: 'No connectors imported yet',
-        emptyDesc: 'The platform image ships the Feishu, DingTalk and WeCom connectors and imports them at startup. If this list is still empty, run this on the server, then refresh:',
+        emptyDesc:
+          'The platform image ships the Feishu, DingTalk and WeCom connectors and imports them at startup. If this list is still empty, run this on the server, then refresh:',
         copy: 'Copy command',
         refresh: 'Refresh',
         cols: {

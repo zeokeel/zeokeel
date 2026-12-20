@@ -119,6 +119,9 @@ func splitDocuments(src string) []chunk {
 // Parse 解析多文档 YAML（或 JSON）输入（第 5.16 节第 1 步）。返回全部非空文档；语法错误作为诊断返回，
 // 出错的文档不出现在结果中。
 func Parse(src []byte) ([]*Document, Diagnostics) {
+	if d, ok := bareCRDiag(src); ok {
+		return nil, Diagnostics{d}
+	}
 	var docs []*Document
 	var ds Diagnostics
 	idx := 0
@@ -398,6 +401,23 @@ func (c *converter) keyString(k ast.MapKeyNode) (string, error) {
 }
 
 // byteOffset 把（行, 字符列）转换为 text 中的字节偏移，用于基于原始文本的改写。
+// bareCRDiag：单独的回车符（不是 CRLF 的一部分）在 YAML 里算换行，而平台的行列与改写偏移都按 LF 计算，
+// 两者对不上会让位置错位、改写越界；直接作为语法错误返回（行列按 LF 计算，列从 1 开始）。
+func bareCRDiag(src []byte) (Diagnostic, bool) {
+	line, lineStart := 1, 0
+	for i, b := range src {
+		switch {
+		case b == '\n':
+			line, lineStart = line+1, i+1
+		case b == '\r' && (i+1 >= len(src) || src[i+1] != '\n'):
+			col := utf8.RuneCount(src[lineStart:i]) + 1
+			return Diagnostic{Severity: SeverityError, Step: 1, Code: CodeSyntax, Line: line, Column: col,
+				Message: "不支持单独的回车符（CR）换行，请改用 LF 或 CRLF 换行"}, true
+		}
+	}
+	return Diagnostic{}, false
+}
+
 func byteOffset(text string, line, col int) int {
 	off := 0
 	for i := 1; i < line; i++ {

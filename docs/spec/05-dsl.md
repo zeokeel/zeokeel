@@ -1381,7 +1381,7 @@ spec:
 
 保存草稿和发布前，平台按以下顺序校验，任何一步失败都返回全部错误（带资源、路径、行号）：
 
-1. YAML/JSON 语法。`apiVersion` 的组名在此之前已按第 5.2.4 节改写为 `zeokeel.com`（保存草稿时）；之后各步只接受 `zeokeel.com`。
+1. YAML/JSON 语法。换行只接受 LF 或 CRLF，单独的回车符（CR）报语法错误（行列定位按 LF 计算，ADR-494）。`apiVersion` 的组名在此之前已按第 5.2.4 节改写为 `zeokeel.com`（保存草稿时）；之后各步只接受 `zeokeel.com`。
 2. 每个资源的结构：用平台为每个 `kind` 发布的 JSON Schema（可通过 `zeokeel dsl schema` 导出，也是编辑器补全的来源）校验。已废弃的键（`Application.spec.mcp.enabled`、`Object.spec.mcp.hidden`）在此报错。
 3. 内嵌标准的校验：JSON Schema 元模式校验（并检查 5.5.2 的允许 / 禁止关键字）；Open Workflow 文档用官方 Go SDK v4.1.0 解析校验（SDK 按 jq 校验运行时表达式，校验前把每个 `${ … }` 替换为 jq 合法的占位符，CEL 在第 6 步检查；SDK 的错误定位到最内层出错的任务或字段），并检查 5.7.1 的子集（含 `schedule` 只支持 `on` 与 `cron`、cron 恰好 5 个字段、单个流程文档的任务数含嵌套不超过 200（第 11.4.3 节））与 5.7 的约定；JSON Forms UI Schema 结构校验；`Script` 源码用 goja 编译（语法错误、使用 `import` / `export`、缺少顶层 `main` 均报错）。
 4. 命名：api_name 规则（第 00 章）；**保留名**（第 00 章 "保留名" 表：应用 key、对象名与应用级 `Action` 名、流转名与对象级 `Action` 名）；角色名 `admin`、`Approval` 名前缀 `capability_`（5.6、5.8）；物理名重用（第 6.5 节）；BI 中间表视图名 `<对象 api_name>__<字段 api_name>` ≤ 63 字节（第 6.18 节）；MCP 工具名长度和冲突（第 10.2 节）；inputSchema 序列化后 ≤ 8 KB（第 10.4.3 节）；`core` 层工具数 > 30 时警告（第 10.9.1 节）。

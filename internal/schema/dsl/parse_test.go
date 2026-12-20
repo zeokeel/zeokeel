@@ -207,3 +207,22 @@ func TestViewColumnJSON(t *testing.T) {
 		t.Fatal("非法列")
 	}
 }
+
+// 单独的回车符（CR，不是 CRLF 的一部分）：YAML 把它当换行，平台按 LF 计算位置会错位（模糊测试发现 AssignIDs 越界），
+// 直接报语法错误；CRLF 照常解析。
+func TestParseRejectsBareCR(t *testing.T) {
+	docs, ds := Parse([]byte("kind: Role\rmetadata: {0}"))
+	if len(docs) != 0 || !ds.HasErrors() {
+		t.Fatalf("应报错：docs=%d diags=%v", len(docs), ds)
+	}
+	d := ds.Errors()[0]
+	if d.Code != CodeSyntax || d.Line != 1 || d.Column != 11 || !strings.Contains(d.Message, "回车") {
+		t.Fatalf("诊断 = %+v", d)
+	}
+	if _, _, ds := AssignIDs([]byte("kind: Role\rmetadata: {0}")); !ds.HasErrors() {
+		t.Fatal("AssignIDs 应返回诊断而不是崩溃")
+	}
+	if _, ds := Parse([]byte("kind: Role\r\nmetadata:\r\n  name: r\r\n")); ds.HasErrors() {
+		t.Fatalf("CRLF 应能解析：%v", ds)
+	}
+}

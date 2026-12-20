@@ -4136,6 +4136,12 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-494 DSL 源码里单独的回车符报语法错误（已接受，2026-12-20；修订第 5.16 节）
+
+- **背景**：夜间模糊测试 `FuzzDSLParse` 发现 `AssignIDs` 越界崩溃，输入为 `"kind: Role\rmetadata: {0}"`。YAML 解析器把单独的回车符（CR）当作换行，平台计算行列与改写偏移时只认 LF，两边的行号对不上，插入 ID 的偏移越过了文本末尾。
+- **决策**：`dsl.Parse` 先检查源码，遇到不属于 CRLF 的 CR 时直接返回语法错误（`syntax`，行列按 LF 计算），提示改用 LF 或 CRLF。CRLF 照常解析。
+- **后果**：老式 Mac 换行的文件需要先转换换行符；实际编辑器与平台导出都不会产生这种文件。回归用例：`internal/schema/dsl` 的 `TestParseRejectsBareCR`，以及 `test/fuzz/testdata/fuzz/FuzzDSLParse/036372b300c3b6b6`。
+
 ## ADR-493 连接器只是官方命令行工具：员工各自授权，不再依赖登录方式与企业机器人的凭据；默认对全员开放（已接受，2026-12-20；修订第 23.5.1.1、23.5.2 节，修订 ADR-383、402）
 
 - **背景**：v1.0.5 把三个连接器打进镜像后，员工仍然用不上。飞书默认用 "登录方式" 里扫码登录的应用凭据、以应用身份工作；企业微信用 "企业机器人" 里问答机器人的智能机器人凭据；三家都要等管理员设置开放范围。这把三项不同的功能混在了一起：连接器（官方命令行工具，给 AI 用）、服务号 / 企业应用（扫码登录）、企业机器人（问答）。用户指出应按 WorkBuddy、DeepSeek dsh 的做法分开。dsh 的 `@deepseek-ai/dsh-feishu` / `-wecom` / `-dingtalk`（0.3.0-rc.4）都只包装官方命令行，由员工在连接器页用命令行自带的流程授权：飞书 `config init --new` 关联员工自己新建或选择的应用，再 `auth login`；企业微信 `auth init --noninteractive --no-browser` 扫码；钉钉 `auth login`（组织管理员需在钉钉后台开启 CLI 访问）。
