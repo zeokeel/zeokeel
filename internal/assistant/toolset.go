@@ -44,11 +44,16 @@ var fixedTools = map[string]contract.Kind{
 	"dsl.draft.get":      contract.KindQuery,
 	"dsl.draft.validate": contract.KindQuery,
 	"dsl.draft.plan":     contract.KindQuery,
-	"migration.get":      contract.KindQuery,
-	"migration.list":     contract.KindQuery,
-	"ui.manifest":        contract.KindQuery,
-	"testenv.get":        contract.KindQuery,
-	"testenv.sync":       contract.KindJob, // 窄例外：重试测试版同步（见上）
+	// 大应用的按需读取（ADR-511）
+	"dsl.outline":    contract.KindQuery,
+	"dsl.read":       contract.KindQuery,
+	"dsl.search":     contract.KindQuery,
+	"dsl.refs":       contract.KindQuery,
+	"migration.get":  contract.KindQuery,
+	"migration.list": contract.KindQuery,
+	"ui.manifest":    contract.KindQuery,
+	"testenv.get":    contract.KindQuery,
+	"testenv.sync":   contract.KindJob, // 窄例外：重试测试版同步（见上）
 	// 读取失败原因（ADR-468）：能力加载状态（被丢弃的能力及原因）与结构漂移检测
 	"dsl.load_status":       contract.KindQuery,
 	"migration.drift_check": contract.KindQuery,

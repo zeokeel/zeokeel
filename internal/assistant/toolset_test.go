@@ -29,7 +29,8 @@ func TestInToolsetAllowsOnlySpecListedCapabilities(t *testing.T) {
 		"crm.migration.get", "crm.migration.list", "crm.ui.manifest",
 		"crm.customer.query", "crm.customer.aggregate",
 	}
-	allowed = append(allowed, "crm.testenv.get", "crm.migration.drift_check", "crm.dsl.load_status")
+	allowed = append(allowed, "crm.testenv.get", "crm.migration.drift_check", "crm.dsl.load_status",
+		"crm.dsl.outline", "crm.dsl.read", "crm.dsl.search", "crm.dsl.refs")
 	for _, id := range allowed {
 		assert.True(t, InToolset("crm", id, contract.KindQuery, ToolsetOptions{AllowData: true}), id)
 	}

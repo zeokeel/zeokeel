@@ -1411,8 +1411,17 @@ spec:
 | `<app>.dsl.draft.validate` | 执行 5.16 校验。v2：可选输入 `sources`（与 `draft.save` 相同的资源文本集合，表示**候选**：当前草稿（无草稿时为发布版本）叠加这些资源、去掉 `remove` 列出的资源）——只校验，不保存；此时另输出 `candidate`：基线与候选的 `contentHash` 及相对基线的资源级变更（`before` / `after` 完整文本、`afterHash`、`requires`，细节见第 19 章） |
 | `<app>.dsl.draft.plan` | 返回与当前发布版本的资源级差异，以及迁移计划与风险等级；输入 `rehearse: true` 时另返回预演报告（第 6.6.5 节）。v2：可选输入 `sources` / `remove`，对候选而不是已保存的草稿生成差异与计划（不允许与 `rehearse` 同时使用） |
 | `<app>.dsl.draft.revert`（v2） | 把草稿中的指定资源恢复为当前发布版本的内容（发布版本中不存在的资源从草稿中删除）。输入 `{resources: [<资源稳定 ID 或 Kind/name>], ifContentHash?}`，输出与 `draft.save` 相同。草稿因此与发布版本完全相同时，草稿置为 `discarded`。构建工作室 "变更" 面板的逐项撤销使用它（第 14.3.4 节） |
+| `<app>.dsl.outline`（ADR-511） | 大纲：当前草稿（无草稿时为发布版本）每个资源一行 `{id, kind, name, title, startLine, endLine, bytes, hash, summary}`，`kind` 过滤，`offset` / `limit`（≤ 1000）分页。`hash` 为资源文本的 SHA-256，供 `patches[].ifHash` 使用 |
+| `<app>.dsl.read`（ADR-511） | 读取一个资源（`<Kind>/<name>` 或稳定 ID）或其中一个 JSON Pointer 路径的原文，含资源内起止行号与 `hash`；超过 16 KB 时按行分页（`fromLine` / `nextLine`）。`deps: true` 时附带它引用的资源的签名（对象：字段名、类型、标题、必填、枚举、引用目标、计算 / 只读；关系；状态机），不用读完整依赖就能写对引用 |
+| `<app>.dsl.search`（ADR-511） | 在全部资源中按文本或正则（`regexp`）搜索，`keys: true` 只匹配映射键；返回资源、行号与所在路径，`limit` ≤ 200 |
+| `<app>.dsl.refs`（ADR-511） | 查找资源或对象字段（`Object/<对象>#<字段>`）的全部引用处：`sites` 为检查器能定位的引用（资源、JSON Pointer、行号），`mentions` 为文本中出现但检查器不依赖的位置（标题、说明等），供人工判断 |
 | `<app>.dsl.publish` | 发布（触发迁移）。确认要求按迁移计划风险（第 6.15 节、第 10.1.2 节） |
 | `<app>.dsl.rollback`（ADR-097） | 回滚到历史版本：把版本 `toVersion` 保存时的原文存为草稿（保留稳定 ID）并返回计划；之后新增的字段与对象发布时进入回收站。不发布（第 6.21 节） |
+
+**按路径修改与改名（ADR-511）**：`draft.save`、`draft.validate` 与 `draft.plan` 的候选输入另接受：
+
+- `patches: [{resource, ifHash?, ops: [{op, path, value?}]}]`（≤ 500 项，每项 ≤ 200 个操作）：按 JSON Pointer 修改基线中的资源（也可以是本次 `sources` 新增的资源），`op` 为 `set`（键不存在时新增，数组末段 `-` 为追加）、`add`（在数组下标前插入）、`remove`、`rename`（映射键改名为 `value`，位置不变）。只改写涉及的节点，其余文本、注释与键顺序保持不变；每个操作改写后重新解析，与按 JSON 计算的结果核对，不一致时依次重写父节点、祖先、整个资源。不能修改 `kind`、`metadata.name`、`metadata.id`（改名用 `renames`）。`ifHash` 与资源当前文本的哈希不一致时返回 `conflict`（`details: {resource, hash}`）。`patches` 在 `sources` / `remove` 之后按顺序应用。
+- `renames: [{target, to}]`（≤ 20 项）：把资源或对象字段改名，并改写全部引用处。引用处由检查器确定：把目标改成一个不存在的名字后重新校验，新出现的错误就是引用处；按 "值中的标识符 → 映射键 → 两者 → 表达式的错误列 → 单个出现处" 依次尝试改写，直到这些错误消失（至多 8 轮）。随名字派生的名称（流程的 `document.name`、能力审批名 `capability_<对象>_<动作>`）一并改写。稳定 ID 不变，因此发布时是改名而不是删除重建。改不干净的引用处作为错误返回，不保存。
 
 导出不是独立能力：CLI `zeokeel dsl export`（第 15.2 节）通过 `<app>.dsl.get` 取得 `sources` 后写出 5.3.3 的目录结构。
 

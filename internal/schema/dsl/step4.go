@@ -267,26 +267,37 @@ func (v *validator) checkInputSizes() {
 			v.errorf(CodeSchemaSize, d, ptr, "%s 的 inputSchema 去掉字段描述后仍超过 8 KB，请减少字段或缩短标题", what)
 		}
 	}
+	tooLarge := func(_ any, err error) bool { return errors.Is(err, ErrInputSchemaTooLarge) }
 	for _, o := range v.app.Objects {
 		d := v.doc(o)
 		n := o.Metadata.Name
-		if _, err := CreateInputSchema(o, nil); err != nil {
-			report(d, "/spec/schema", n+".create", err)
+		big := inputMemo.get(v.cache, "obj\x00"+d.Source, func() []bool {
+			out := []bool{tooLarge(CreateInputSchema(o, nil)), tooLarge(UpdateInputSchema(o, nil))}
+			if sm := o.Spec.StateMachine; sm != nil {
+				for i := range sm.Transitions {
+					out = append(out, tooLarge(TransitionInputSchema(o, &sm.Transitions[i], nil)))
+				}
+			}
+			return out
+		})
+		if big[0] {
+			report(d, "/spec/schema", n+".create", ErrInputSchemaTooLarge)
 		}
-		if _, err := UpdateInputSchema(o, nil); err != nil {
-			report(d, "/spec/schema", n+".update", err)
+		if big[1] {
+			report(d, "/spec/schema", n+".update", ErrInputSchemaTooLarge)
 		}
 		if sm := o.Spec.StateMachine; sm != nil {
 			for i := range sm.Transitions {
-				if _, err := TransitionInputSchema(o, &sm.Transitions[i], nil); err != nil {
-					report(d, fmt.Sprintf("/spec/stateMachine/transitions/%d", i), n+"."+sm.Transitions[i].Name, err)
+				if 2+i < len(big) && big[2+i] {
+					report(d, fmt.Sprintf("/spec/stateMachine/transitions/%d", i), n+"."+sm.Transitions[i].Name, ErrInputSchemaTooLarge)
 				}
 			}
 		}
 	}
 	for _, ac := range v.app.Actions {
-		if _, err := ActionInputSchema(ac); err != nil {
-			report(v.doc(ac), "/spec/input", ac.Metadata.Name, err)
+		d := v.doc(ac)
+		if inputMemo.get(v.cache, "act\x00"+d.Source, func() []bool { return []bool{tooLarge(ActionInputSchema(ac))} })[0] {
+			report(d, "/spec/input", ac.Metadata.Name, ErrInputSchemaTooLarge)
 		}
 	}
 }

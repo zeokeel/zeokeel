@@ -325,3 +325,63 @@ func TestCandidateRequiresModifiedOnlyThroughObjects(t *testing.T) {
 		t.Fatalf("修改的审批应依赖修改的对象：%+v", ch)
 	}
 }
+
+// 按路径修改（ADR-511）：patches 对基线中的资源文本按 JSON Pointer 改写，保留其余文本；ifHash 为该资源文本的哈希。
+func TestDraftPatches(t *testing.T) {
+	a := newSvcApp(t)
+	ctx := context.Background()
+	a.publish(st.Join(st.Application, st.Customer), schema.PublishOptions{})
+	pub, err := a.svc.GetDSL(ctx, a.key, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := pub.Sources[st.CustomerID]
+	patch := func(ifHash string, ops ...map[string]any) map[string]any {
+		return map[string]any{"resource": "Object/customer", "ifHash": ifHash, "ops": ops}
+	}
+	setTitle := map[string]any{"op": "set", "path": "/spec/schema/properties/name/title", "value": "客户全称"}
+	v, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"patches": []any{patch(sha(before), setTitle)}}))
+	if err != nil || v["valid"] != true {
+		t.Fatalf("按路径修改的候选：%v %v", v, err)
+	}
+	chs := v["candidate"].(map[string]any)["changes"].([]any)
+	after := chs[0].(map[string]any)["after"].(string)
+	if len(chs) != 1 || !strings.Contains(after, "title: 客户全称") || strings.Contains(after, "客户名称") {
+		t.Fatalf("变更：%v\n%s", chs, after)
+	}
+	// 其余行不变。
+	if strings.Count(after, "\n") != strings.Count(before, "\n") {
+		t.Fatalf("应只改一处：\n%s\n----\n%s", before, after)
+	}
+	if _, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"patches": []any{patch("deadbeef", setTitle)}})); !isCode(err, contract.CodeConflict) {
+		t.Fatalf("ifHash 不一致应 conflict：%v", err)
+	}
+	bad := map[string]any{"op": "remove", "path": "/spec/nope"}
+	if _, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"patches": []any{patch("", bad)}})); !isCode(err, contract.CodeInvalidInput) {
+		t.Fatalf("路径不存在应 invalid_input：%v", err)
+	}
+	if _, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"patches": []any{map[string]any{"resource": "Object/nope", "ops": []any{setTitle}}}})); !isCode(err, contract.CodeInvalidInput) {
+		t.Fatalf("资源不存在应 invalid_input：%v", err)
+	}
+	if _, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"patches": []any{patch("", setTitle)}, "remove": []string{"Object/customer"}})); !isCode(err, contract.CodeInvalidInput) {
+		t.Fatalf("改已删除的资源应 invalid_input：%v", err)
+	}
+	// 同一次修改中新增的资源也能按路径改（patches 在 sources 之后执行）。
+	v2, err := a.invoke("dsl.draft.validate", jsonArgs(map[string]any{"sources": []string{contactSrc},
+		"patches": []any{map[string]any{"resource": "Object/contact", "ops": []any{map[string]any{"op": "set", "path": "/metadata/title", "value": "联络人"}}}}}))
+	if err != nil || v2["valid"] != true || !strings.Contains(jsonArgs(v2), "联络人") {
+		t.Fatalf("改本次新增的资源：%v %v", v2, err)
+	}
+	s, err := a.invoke("dsl.draft.save", jsonArgs(map[string]any{"patches": []any{patch(sha(before), setTitle)}}))
+	if err != nil || s["valid"] != true || s["contentHash"] != v["candidate"].(map[string]any)["contentHash"] {
+		t.Fatalf("按路径保存：%v %v", s, err)
+	}
+	d, err := a.svc.GetDraft(ctx, a.key)
+	if err != nil || d.Sources[st.CustomerID] != after {
+		t.Fatalf("草稿中的资源文本应与候选 after 相同：%v", err)
+	}
+	// 基于旧哈希再改：资源已变，conflict。
+	if _, err := a.invoke("dsl.draft.save", jsonArgs(map[string]any{"patches": []any{patch(sha(before), setTitle)}})); !isCode(err, contract.CodeConflict) {
+		t.Fatalf("资源已变应 conflict：%v", err)
+	}
+}

@@ -195,7 +195,7 @@ MCP 规范对未提供的注解取默认值 `readOnlyHint=false`、`destructiveH
 | `<app>.job.cancel` | mutation | core |
 | `<app>.catalog.search` / `describe` | query | core（`exposure: progressive` 时） |
 | `<app>.catalog.invoke` | 视被调用能力而定（scope 映射见 10.5 ③） | core（同上） |
-| `<app>.dsl.get` / `schema` / `versions` / `draft.get` / `draft.validate` / `draft.plan` | query | extended |
+| `<app>.dsl.get` / `schema` / `versions` / `draft.get` / `draft.validate` / `draft.plan` / `outline` / `read` / `search` / `refs`（后四个 ADR-511） | query | extended |
 | `<app>.dsl.draft.save` / `draft.revert`（v2） / `publish` | mutation | extended |
 | `<app>.dsl.rollback`（ADR-097；risk medium，无需人工确认，只保存草稿；admin scope，需要应用管理员）：输入 `{toVersion, replaceDraft?, dryRun?}`，输出 `{draft: {contentHash, valid, diagnostics}, plan?: <同 draft.plan>, trashDays, replacesDraft?}`；`dryRun` 只预览、不写草稿（第 6.21 节，ADR-104） | mutation | extended |
 | `<app>.testenv.get` / `effects`（v2，第 6.20.9 节；只在正式版注册） | query | extended |

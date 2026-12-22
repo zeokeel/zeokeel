@@ -100,6 +100,15 @@ func (a *testApp) current() (*physical.Model, *dsl.App) {
 				return err
 			}
 			app = st.AppKey(a.t, joinSources(v), a.key)
+			// 发布写出的版本，逐资源行与 sources 一致（ADR-511）。
+			var fresh bool
+			if err := tx.QueryRow(ctx, `SELECT coalesce(resources_hash = md5(sources::text), false) FROM `+a.names.SysSchema+`.dsl_version WHERE id = $1`,
+				v.ID).Scan(&fresh); err != nil {
+				return err
+			}
+			if !fresh {
+				a.t.Errorf("版本 %d 的逐资源行未同步", *v.VersionNo)
+			}
 		}
 		return nil
 	})

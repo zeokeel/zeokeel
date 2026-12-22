@@ -33,7 +33,7 @@ func TestParseParallelMatchesSequential(t *testing.T) {
 	var wantDiag Diagnostics
 	idx := 0
 	for _, ch := range chunks {
-		pc := parseChunk(ch)
+		pc := parseChunk(ch, false)
 		switch {
 		case pc.diag != nil:
 			d := *pc.diag

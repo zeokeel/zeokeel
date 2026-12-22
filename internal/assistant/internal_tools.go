@@ -13,7 +13,8 @@ import (
 // 内部工具 propose_changes 与 ask_user（第 14.3.1 节）：由助手适配层执行，不经能力注册表。
 
 const proposeChangesDesc = `提出对应用 DSL 的资源级变更（不保存）。changes 中每项为一个资源：op=upsert 时 yaml 为该资源的完整 YAML（新增或整体替换），` +
-	`op=delete 时删除该资源。平台把变更叠加到当前草稿（无草稿时为发布版本）上形成候选，执行完整校验与迁移计划，结果作为工具结果返回。` +
+	`op=delete 时删除该资源，op=patch 时按 JSON Pointer 只改资源中的几处（ops：set / add / remove / rename，保留其余文本与注释；大资源优先用它，` +
+	`ifHash 填 dsl_read 返回的 hash）。renames 把资源或对象字段改名（target 写 Kind/name 或 Object/<对象>#<字段>），平台找出并改写全部引用处。平台把变更叠加到当前草稿（无草稿时为发布版本）上形成候选，执行完整校验与迁移计划，结果作为工具结果返回。` +
 	`变更较大（例如整套应用）时分多次调用、每次提交一部分资源：同一轮内的多次调用在同一候选上叠加，累积为一个提议；` +
 	`中间批次中引用尚未提交的资源列在 pending（待定，不计为错误），最后一批设 final: true（之后待定引用即为错误）。` +
 	`errors 中的错误按 hint / right / context 修改出错的资源（可与下一批一起提交）；修改出错的资源计为一轮自动修复。用户会在界面上逐项接受这些变更。`
@@ -22,11 +23,16 @@ var proposeChangesSchema = `{"type":"object","properties":{` +
 	`"summary":{"type":"string","maxLength":2000,"description":"本次变更的中文说明"},` +
 	`"final":{"type":"boolean","description":"本批是本轮最后一批（全部变更已提交）；分批提交的中间批次省略或为 false"},` +
 	`"changes":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{` +
-	`"op":{"type":"string","enum":["upsert","delete"]},` +
+	`"op":{"type":"string","enum":["upsert","delete","patch"]},` +
 	`"kind":{"type":"string","enum":["Application","Object","Role","Workflow","Approval","Action","Script","Form","View","Navigation","Prompt","Connector","Posting","Conversion","Inbound","PublicForm","PrintTemplate"]},` +
 	`"name":{"type":"string","description":"metadata.name"},` +
-	`"yaml":{"type":"string","description":"op=upsert 时为资源的完整 YAML"}},` +
-	`"required":["op","kind","name"]}}},"required":["summary","changes"]}`
+	`"yaml":{"type":"string","description":"op=upsert 时为资源的完整 YAML"},` +
+	`"ifHash":{"type":"string","description":"op=patch 时可选：dsl_read 返回的资源 hash，资源已被别人改过时返回冲突"},` +
+	`"ops":{"type":"array","minItems":1,"maxItems":200,"description":"op=patch 时的操作","items":{"type":"object","properties":{` +
+	`"op":{"type":"string","enum":["set","add","remove","rename"]},"path":{"type":"string","description":"JSON Pointer，相对资源根"},"value":{}},"required":["op","path"]}}},` +
+	`"required":["op","kind","name"]}},` +
+	`"renames":{"type":"array","maxItems":20,"description":"改名重构：平台按检查器找出并改写全部引用处，稳定 ID 不变","items":{"type":"object","properties":{` +
+	`"target":{"type":"string"},"to":{"type":"string"}},"required":["target","to"]}}},"required":["summary"]}`
 
 const askUserDesc = `需求信息不足时向用户提出结构化问题（每次至多 3 个问题、每题至多 8 个选项）。调用后本轮结束，等待用户回答；` +
 	`能做出合理假设时不要提问。`
@@ -55,6 +61,20 @@ type candidate struct {
 	lastErrs    []fixError
 	lastPending []fixError
 	errRes      map[string]bool
+	// 本次提交中待平台执行的按路径修改与改名（ADR-511）；校验成功后被改的资源换成全文叠加到 upserts，二者清空。
+	patches []patchInput
+	renames []renameInput
+}
+
+type patchInput struct {
+	Resource string          `json:"resource"`
+	IfHash   string          `json:"ifHash,omitempty"`
+	Ops      json.RawMessage `json:"ops"`
+}
+
+type renameInput struct {
+	Target string `json:"target"`
+	To     string `json:"to"`
 }
 
 func newCandidate() *candidate {
@@ -62,15 +82,25 @@ func newCandidate() *candidate {
 }
 
 type changeInput struct {
-	Op   string `json:"op"`
-	Kind string `json:"kind"`
-	Name string `json:"name"`
-	YAML string `json:"yaml"`
+	Op     string          `json:"op"`
+	Kind   string          `json:"kind"`
+	Name   string          `json:"name"`
+	YAML   string          `json:"yaml"`
+	IfHash string          `json:"ifHash"`
+	Ops    json.RawMessage `json:"ops"`
 }
 
 func (c *candidate) apply(changes []changeInput) {
 	for _, ch := range changes {
 		k := ch.Kind + "/" + ch.Name
+		if ch.Op == "patch" {
+			p := patchInput{Resource: k, IfHash: ch.IfHash, Ops: ch.Ops}
+			if _, ok := c.upserts[k]; ok {
+				p.IfHash = "" // 资源已在候选中换成全文，dsl_read 的哈希是基线的
+			}
+			c.patches = append(c.patches, p)
+			continue
+		}
 		c.removes = without(c.removes, k)
 		if ch.Op == "upsert" {
 			if _, ok := c.upserts[k]; !ok {
@@ -104,7 +134,14 @@ func (c *candidate) args() json.RawMessage {
 	for _, k := range c.order {
 		srcs = append(srcs, c.upserts[k])
 	}
-	b, _ := json.Marshal(map[string]any{"sources": srcs, "remove": append([]string{}, c.removes...)})
+	in := map[string]any{"sources": srcs, "remove": append([]string{}, c.removes...)}
+	if len(c.patches) > 0 {
+		in["patches"] = c.patches
+	}
+	if len(c.renames) > 0 {
+		in["renames"] = c.renames
+	}
+	b, _ := json.Marshal(in)
 	return b
 }
 
@@ -203,17 +240,25 @@ func (t *turn) proposeChanges(ctx context.Context, args json.RawMessage) (any, *
 		Summary string        `json:"summary"`
 		Final   bool          `json:"final"`
 		Changes []changeInput `json:"changes"`
+		Renames []renameInput `json:"renames"`
 	}
 	if err := json.Unmarshal(args, &in); err != nil {
 		return nil, contract.Errorf(contract.CodeInvalidInput, "propose_changes 参数无效：%v", err)
 	}
-	if len(in.Changes) == 0 {
-		return nil, contract.Errorf(contract.CodeInvalidInput, "changes 不能为空")
+	if len(in.Changes) == 0 && len(in.Renames) == 0 {
+		return nil, contract.Errorf(contract.CodeInvalidInput, "changes 与 renames 不能都为空")
+	}
+	for i, r := range in.Renames {
+		if strings.TrimSpace(r.Target) == "" || strings.TrimSpace(r.To) == "" {
+			return nil, contract.Errorf(contract.CodeInvalidInput, "renames[%d] 缺少 target 或 to", i)
+		}
 	}
 	for i, ch := range in.Changes {
 		switch {
-		case ch.Op != "upsert" && ch.Op != "delete":
-			return nil, contract.Errorf(contract.CodeInvalidInput, "changes[%d].op 应为 upsert 或 delete", i)
+		case ch.Op != "upsert" && ch.Op != "delete" && ch.Op != "patch":
+			return nil, contract.Errorf(contract.CodeInvalidInput, "changes[%d].op 应为 upsert、delete 或 patch", i)
+		case ch.Op == "patch" && (len(ch.Ops) == 0 || string(ch.Ops) == "null" || string(ch.Ops) == "[]"):
+			return nil, contract.Errorf(contract.CodeInvalidInput, "changes[%d] 为 patch，必须给出 ops", i)
 		case ch.Kind == "" || ch.Name == "":
 			return nil, contract.Errorf(contract.CodeInvalidInput, "changes[%d] 缺少 kind 或 name", i)
 		case ch.Op == "upsert" && strings.TrimSpace(ch.YAML) == "":
@@ -237,11 +282,13 @@ func (t *turn) proposeChanges(ctx context.Context, args json.RawMessage) (any, *
 		return nil, contract.Errorf(contract.CodeForbidden, "当前用户无权校验 DSL 草稿，无法生成提议")
 	}
 	c.apply(in.Changes)
+	c.renames = in.Renames
 	if strings.TrimSpace(in.Summary) != "" {
 		c.summary = in.Summary
 	}
 	res, err := t.s.opts.Invoker.Invoke(ctx, t.p, validateID, c.args())
 	if err != nil {
+		c.patches, c.renames = nil, nil // 按路径修改或改名本身出错（路径不存在、哈希冲突等）：不留在候选中
 		return nil, contract.AsError(err)
 	}
 	content, _ := json.Marshal(res.Value)
@@ -259,15 +306,21 @@ func (t *turn) proposeChanges(ctx context.Context, args json.RawMessage) (any, *
 	}
 	// 候选中的资源替换为规范化文本：稳定 ID 在后续修复轮次与计划中保持不变（第 14.3.2 节 "在同一候选上叠加"）
 	c.added = map[string]bool{}
+	materialize := len(c.patches) > 0 || len(c.renames) > 0
 	for _, ch := range v.Candidate.Changes {
 		k := ch.Kind + "/" + ch.Name
 		if _, ok := c.upserts[k]; ok && ch.After != nil {
 			c.upserts[k] = *ch.After
+		} else if materialize && ch.After != nil && ch.Change != "removed" {
+			// 按路径修改或改名改动的资源：换成全文叠加，之后的批次与计划不再重复执行这些操作。
+			c.upserts[k] = *ch.After
+			c.order = append(c.order, k)
 		}
 		if ch.Change == "added" {
 			c.added[k] = true
 		}
 	}
+	c.patches, c.renames = nil, nil
 	c.batches++
 	cur := t.resources()
 	errs, pending := annotate(fullDiagnostics(content), cur, signatures(c.lastErrs), in.Final)

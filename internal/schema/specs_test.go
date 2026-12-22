@@ -41,7 +41,7 @@ func TestAppSpecsContract(t *testing.T) {
 	}
 	specs := svc.AppSpecs(key)
 	want := []string{"dsl.get", "dsl.schema", "dsl.versions", "dsl.draft.save", "dsl.draft.revert", "dsl.draft.get", "dsl.draft.validate", "dsl.draft.plan",
-		"dsl.publish", "dsl.rollback", "migration.list", "migration.get", "migration.resume", "migration.abort", "migration.drift_check",
+		"dsl.publish", "dsl.rollback", "migration.list", "migration.get", "dsl.outline", "dsl.read", "dsl.search", "dsl.refs", "migration.resume", "migration.abort", "migration.drift_check",
 		"migration.drift_accept", "migration.drift_repair", "dsl.alias.expire", "trash.list", "trash.restore", "trash.purge", "dsl.load_status"}
 	if len(specs) != len(want) {
 		t.Fatalf("能力数 = %d", len(specs))
@@ -53,6 +53,19 @@ func TestAppSpecsContract(t *testing.T) {
 		}
 		if s.Authorize == nil {
 			t.Fatalf("%s 必须校验应用管理员", s.ID)
+		}
+		if s.ID == key+".dsl.refs" {
+			// 查引用示例：草稿中要有客户对象。
+			cur, _ := svc.GetDSL(ctx, key, 0)
+			obj := "---\napiVersion: zeokeel.com/v1\nkind: Object\nmetadata:\n  name: customer\n  title: 客户\nspec:\n  titleField: name\n  schema:\n    type: object\n" +
+				"    properties:\n      name: {type: string, title: 客户名称}\n"
+			src := cur.Source
+			if !strings.Contains(src, "name: customer\n") {
+				src += obj
+			}
+			if saved, err := svc.SaveDraft(ctx, key, creator, []byte(src)); err != nil || !saved.Valid {
+				t.Fatal(err, saved.Diagnostics)
+			}
 		}
 		if s.ID == key+".migration.abort" {
 			// 中止示例：先发布一个新草稿（迁移 ID 为 ExampleAbortMigrationID）但不执行。

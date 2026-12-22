@@ -106,23 +106,32 @@ func (s *Service) SaveDraft(ctx context.Context, key string, actor uuid.UUID, sr
 
 // validateDocs 执行第 5.16 节第 1–6 步：要求全部稳定 ID、与已发布版本的 ID 一致。
 func (s *Service) validateDocs(ctx context.Context, tx pgx.Tx, n store.AppNames, key string, docs []*dsl.Document, ds dsl.Diagnostics) (*dsl.Result, error) {
+	opts, err := s.validateOptions(ctx, tx, n, key)
+	if err != nil {
+		return nil, err
+	}
+	return dsl.ValidateDocuments(docs, ds, opts), nil
+}
+
+// validateOptions 返回保存草稿时的校验选项（含上一发布版本的稳定 ID 与名字保留期）。
+func (s *Service) validateOptions(ctx context.Context, tx pgx.Tx, n store.AppNames, key string) (dsl.Options, error) {
 	opts := s.options(key)
 	opts.RequireIDs = true
 	st, err := sysdb.GetState(ctx, tx, n)
 	if err != nil {
-		return nil, err
+		return opts, err
 	}
 	if st.PublishedVersionNo != nil {
 		v, err := sysdb.GetVersion(ctx, tx, n, *st.PublishedVersionNo)
 		if err != nil {
-			return nil, err
+			return opts, err
 		}
 		opts.PreviousIDs = previousIDs(v.Content)
 	}
 	if opts.NameHolds, err = nameHolds(ctx, tx, n, opts.Now); err != nil {
-		return nil, err
+		return opts, err
 	}
-	return dsl.ValidateDocuments(docs, ds, opts), nil
+	return opts, nil
 }
 
 func diagError(msg string, ds dsl.Diagnostics) error {

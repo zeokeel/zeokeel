@@ -84,6 +84,35 @@ func (f *fakeDSL) candidate(t *testing.T, args map[string]any) map[string]any {
 				"before": f.base[k], "requires": f.requires[k]})
 		}
 	}
+	// 按路径修改与改名（ADR-511）：被改的资源记为 modified，after 为 "patched:<资源>"。
+	patched := map[string]bool{}
+	for _, c := range changes {
+		m := c.(map[string]any)
+		patched[m["kind"].(string)+"/"+m["name"].(string)] = true
+	}
+	var touched []string
+	if ps, ok := args["patches"].([]any); ok {
+		for _, p := range ps {
+			touched = append(touched, p.(map[string]any)["resource"].(string))
+		}
+	}
+	if rs, ok := args["renames"].([]any); ok {
+		for _, r := range rs {
+			ref, _, _ := strings.Cut(r.(map[string]any)["target"].(string), "#")
+			touched = append(touched, ref)
+		}
+	}
+	for _, k := range touched {
+		if patched[k] {
+			continue
+		}
+		patched[k] = true
+		keys = append(keys, k)
+		kind, name, _ := strings.Cut(k, "/")
+		after := patchedYAML(kind, name)
+		changes = append(changes, map[string]any{"change": "modified", "kind": kind, "name": name, "id": "id_" + name, "title": "T-" + name,
+			"before": f.base[k], "after": after, "afterHash": shaHex(after), "requires": []string{}})
+	}
 	return map[string]any{"baseContentHash": "base1", "contentHash": "cand:" + strings.Join(keys, ","), "changes": changes}
 }
 
@@ -441,4 +470,39 @@ func TestSystemPromptForNewApp(t *testing.T) {
 	sys = h.model.request(1)["system"].(string)
 	assert.NotContains(t, sys, "TEMPLATE_CATALOG_MARKER")
 	assert.Contains(t, sys, "name: customer")
+}
+
+func patchedYAML(kind, name string) string {
+	return fmt.Sprintf("apiVersion: zeokeel.com/v1\nkind: %s\nmetadata:\n  name: %s\n  title: patched\nspec: {}\n", kind, name)
+}
+
+// 大应用（ADR-511）：propose_changes 可按路径修改（op=patch）与改名（renames），只把改动交给平台；
+// 校验后被改的资源换成规范化全文叠加到候选上，之后的批次与计划不再重复执行这些操作。
+func TestProposeChangesPatchesAndRenames(t *testing.T) {
+	ops := []any{map[string]any{"op": "set", "path": "/metadata/title", "value": "客户"}}
+	first, _ := json.Marshal(map[string]any{"summary": "改标题并改名",
+		"changes": []any{map[string]any{"op": "patch", "kind": "Object", "name": "customer", "ifHash": "h1", "ops": ops}},
+		"renames": []any{map[string]any{"target": "Object/deal#amout", "to": "amount"}}})
+	second, _ := json.Marshal(map[string]any{"summary": "再改一处", "final": true,
+		"changes": []any{map[string]any{"op": "patch", "kind": "Object", "name": "customer", "ifHash": "h1", "ops": ops}}})
+	h := newHarness(t, toolReply("propose_changes", string(first)), toolReply("propose_changes", string(second)), textReply("好了"))
+	f := &fakeDSL{base: map[string]string{"Object/customer": "OLD", "Object/deal": "OLD_DEAL"}}
+	f.install(t, h)
+	out, err := h.chat(t, ChatInput{Message: "改"})
+	require.NoError(t, err)
+	require.Len(t, f.validates, 2)
+	v0 := f.validates[0]
+	assert.Equal(t, []any{map[string]any{"resource": "Object/customer", "ifHash": "h1", "ops": ops}}, v0["patches"])
+	assert.Equal(t, []any{map[string]any{"target": "Object/deal#amout", "to": "amount"}}, v0["renames"])
+	assert.Empty(t, v0["sources"])
+	// 第二批：上一批改过的资源已换成全文，按路径修改作用于全文（ifHash 是基线的，去掉）；改名不再重复。
+	v1 := f.validates[1]
+	assert.ElementsMatch(t, []any{patchedYAML("Object", "customer"), patchedYAML("Object", "deal")}, v1["sources"])
+	assert.Equal(t, []any{map[string]any{"resource": "Object/customer", "ops": ops}}, v1["patches"])
+	assert.Nil(t, v1["renames"])
+	require.NotEmpty(t, f.plans)
+	last := f.plans[len(f.plans)-1]
+	assert.Nil(t, last["patches"], "计划用规范化全文，不重复按路径修改")
+	require.NotNil(t, out.Proposal)
+	assert.Len(t, out.Proposal.Items, 2)
 }

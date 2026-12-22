@@ -26,6 +26,11 @@ type diagnostic struct {
 	Line     int    `json:"line"`
 	Column   int    `json:"column"`
 	Message  string `json:"message"`
+	// 结构化字段（ADR-510），平台较旧时为空。
+	ResourceLine int             `json:"resourceLine"`
+	Allowed      []string        `json:"allowed"`
+	Suggestion   string          `json:"suggestion"`
+	Fix          json.RawMessage `json:"fix"`
 }
 
 func (d diagnostic) resource() string {
@@ -60,6 +65,10 @@ type fixError struct {
 	Suggestion string `json:"suggestion,omitempty"` // 按当前值给出的具体替换建议
 	Repeated   bool   `json:"repeated,omitempty"`   // 与上一次校验中的错误原样相同
 	Escalation string `json:"escalation,omitempty"` // 重复时的升级说明
+	// 检查器给出的结构化信息（ADR-510）：资源内行号、可选值、可直接套用的修复操作（JSON Patch，路径相对资源）。
+	ResourceLine int             `json:"resourceLine,omitempty"`
+	Allowed      []string        `json:"allowed,omitempty"`
+	Fix          json.RawMessage `json:"fix,omitempty"`
 }
 
 // signature 标识 "同一个错误"：资源、错误码、路径与消息相同（行号随批次变化，不计入）。
@@ -231,7 +240,8 @@ func annotate(ds []diagnostic, res Resources, prev map[string]bool, final bool) 
 		if d.Severity != "" && d.Severity != "error" {
 			continue
 		}
-		e := fixError{Resource: d.resource(), Line: d.Line, Column: d.Column, Path: d.Path, Code: d.Code, Message: d.Message}
+		e := fixError{Resource: d.resource(), Line: d.Line, Column: d.Column, Path: d.Path, Code: d.Code, Message: d.Message,
+			ResourceLine: d.ResourceLine, Allowed: d.Allowed, Fix: d.Fix}
 		hc := hintContext{res: res, d: d}
 		if r := res[e.Resource]; r != nil && d.Path != "" {
 			if node, parent, ok := pointer(r, d.Path); ok {
@@ -252,6 +262,9 @@ func annotate(ds []diagnostic, res Resources, prev map[string]bool, final bool) 
 			if h.suggest != nil {
 				e.Suggestion = h.suggest(hc, m)
 			}
+		}
+		if e.Suggestion == "" {
+			e.Suggestion = d.Suggestion
 		}
 		if prev[e.signature()] {
 			e.Repeated = true
@@ -285,7 +298,7 @@ func escalation(e fixError) string {
 	default:
 		b.WriteString("请在提交的资源中直接改写这个位置，或删除这一项。")
 	}
-	b.WriteString("重新提交时给出该资源的完整 YAML。")
+	b.WriteString("重新提交时给出该资源的完整 YAML，或用 op=patch 只改这一处。")
 	return b.String()
 }
 

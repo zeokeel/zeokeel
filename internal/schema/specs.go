@@ -228,6 +228,18 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 	resourcesProp := `{"type":"array","maxItems":500,"items":{"type":"string","minLength":1,"maxLength":1048576},` +
 		`"description":"资源文本（YAML 或 JSON，每项一个或多个资源）：与基线中稳定 ID（无 ID 时 kind 与 name）相同的资源被替换，其余追加；缺少的稳定 ID 沿用基线或新分配"}`
 	removeProp := `{"type":"array","maxItems":500,"items":{"type":"string","minLength":1},"description":"要删除的资源：稳定 ID 或 <Kind>/<name>"}`
+	// patches：按路径修改（ADR-511）。
+	patchesProp := `{"type":"array","maxItems":500,"description":"按路径修改基线中的资源，只改动涉及的节点，保留其余文本与注释","items":{"type":"object","additionalProperties":false,"required":["resource","ops"],"properties":{` +
+		`"resource":{"type":"string","minLength":1,"description":"稳定 ID 或 <Kind>/<name>"},` +
+		`"ifHash":{"type":"string","description":"该资源当前文本的哈希（dsl.read 返回的 hash）；不一致时返回 conflict"},` +
+		`"ops":{"type":"array","minItems":1,"maxItems":200,"items":{"type":"object","additionalProperties":false,"required":["op","path"],"properties":{` +
+		`"op":{"type":"string","enum":["set","add","remove","rename"],"description":"set 设值（键不存在时新增，数组末段 - 为追加）；add 在数组下标前插入；remove 删除；rename 把映射键改名为 value（位置不变）"},` +
+		`"path":{"type":"string","pattern":"^/","description":"JSON Pointer，相对资源根，例如 /spec/schema/properties/amount/title"},` +
+		`"value":{"description":"新值（JSON），remove 时省略"}}}}}}}`
+	// renames：重构操作（ADR-511）。
+	renamesProp := `{"type":"array","maxItems":20,"description":"把资源或对象字段改名，并由平台按检查器找出并改写全部引用处；稳定 ID 不变，发布时为改名而不是删了重建","items":{"type":"object","additionalProperties":false,"required":["target","to"],"properties":{` +
+		`"target":{"type":"string","minLength":1,"description":"<Kind>/<name> 或稳定 ID；对象字段写 Object/<对象>#<字段>"},` +
+		`"to":{"type":"string","minLength":1,"maxLength":48,"description":"新名字"}}}}`
 	saveOut := outSchema(`"id":{"type":"string"},"contentHash":{"type":"string"},"valid":{"type":"boolean"},`+diagOut+`,"assignedIds":{"type":"array"},"testEnvSyncQueued":{"type":"boolean"}`,
 		"id", "contentHash", "valid", "diagnostics")
 	saveResult := func(r *SaveResult, err error) (*contract.Result, error) {
@@ -237,12 +249,12 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 		return value(r, err)
 	}
 	save := s.mutation(key, "dsl.draft.save", "保存 DSL 草稿",
-		"保存草稿：整份（source，多文档 YAML）或按资源（resources 新增或替换、remove 删除，基线为当前草稿，无草稿时为发布版本）。"+
+		"保存草稿：整份（source，多文档 YAML）或按资源（resources 新增或替换、remove 删除、patches 按路径修改、renames 改名并改写引用，基线为当前草稿，无草稿时为发布版本）。"+
 			"组名改写为本部署组名，为缺少稳定 ID 的元素分配 ID。ifContentHash 与当前草稿（无草稿时为发布版本）的 contentHash 不一致时返回 conflict 且不保存。"+
 			"语法错误不保存；语义错误随结果返回（valid=false），草稿仍保存。",
 		contract.RiskMedium, contract.ConfirmNone,
 		inSchema(true, `"source":{"type":"string","minLength":1,"maxLength":4194304,"description":"完整的多文档 YAML（或 JSON）DSL"},`+
-			`"resources":`+resourcesProp+`,"remove":`+removeProp+`,`+
+			`"resources":`+resourcesProp+`,"remove":`+removeProp+`,"patches":`+patchesProp+`,"renames":`+renamesProp+`,`+
 			`"ifContentHash":{"type":"string","description":"期望的当前草稿（无草稿时为发布版本）contentHash","x-zeokeel-internal":true}`),
 		saveOut,
 		func(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -277,7 +289,7 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 			return value(s.GetDraft(ctx, key))
 		}, ex("当前草稿", `{}`))
 
-	candidateIn := `"sources":` + resourcesProp + `,"remove":` + removeProp
+	candidateIn := `"sources":` + resourcesProp + `,"remove":` + removeProp + `,"patches":` + patchesProp + `,"renames":` + renamesProp
 	validate := s.query(key, "dsl.draft.validate", "校验 DSL 草稿",
 		"对当前草稿执行完整校验（第 5.16 节第 1–6 步），返回全部诊断。给出 sources / remove 时校验候选（当前草稿——无草稿时为发布版本——"+
 			"叠加 sources、去掉 remove），不保存；另返回 candidate：基线与候选的 contentHash、相对基线的资源级变更（before / after 完整文本、afterHash、requires）。",
@@ -478,6 +490,71 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 			}
 			return value(s.PurgeTrash(ctx, key, actor(c), in.IDs))
 		}, ex("清理已到期的项", `{}`))
+	outline, read, search, refs := s.readSpecs(key)
 	return []contract.CapabilitySpec{get, sch, versions, save, revert, draftGet, validate, planSpec, publish, rollback, migList, migGet,
+		outline, read, search, refs,
 		resume, abort, driftCheck, driftAccept, driftRepair, aliasExpire, trashList, trashRestore, trashPurge, s.loadStatusSpec(key)}
+}
+
+// readSpecs 是大应用的按需读取能力（ADR-511）：读当前草稿，无草稿时为当前发布版本。
+func (s *Service) readSpecs(key string) (outline, read, search, refs contract.CapabilitySpec) {
+	outline = s.query(key, "dsl.outline", "DSL 大纲",
+		"列出全部资源：kind、name、稳定 ID、标题、资源文本哈希（按路径修改时的 ifHash）、起始行与行数、一行摘要（对象的字段、视图的对象与类型等）。"+
+			"大应用先看大纲，再用 dsl.read 只读要改的资源。单次结果不超过 16 KB，nextOffset 非空时用它取下一页。",
+		inSchema(false, `"kind":{"type":"string","description":"只列该 kind，例如 Object"},`+
+			`"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":1000}`),
+		outSchema(`"source":{"type":"string","enum":["draft","published"]},"contentHash":{"type":"string"},"total":{"type":"integer"},`+
+			`"items":{"type":"array","items":{"type":"object"}},"nextOffset":{"type":"integer"}`, "source", "total", "items"),
+		func(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+			in, err := decode[OutlineInput](c)
+			if err != nil {
+				return nil, err
+			}
+			return value(s.Outline(ctx, key, in))
+		}, ex("全部资源", `{}`), ex("只看对象", `{"kind":"Object"}`))
+	read = s.query(key, "dsl.read", "读取 DSL 资源",
+		"读取一个资源的原文，或其中一个 JSON Pointer 路径的原文（含键所在行、缩进与注释），带资源哈希与在整份 DSL 中的行号。"+
+			"deps 为 true 时附带它引用的其他资源的签名（对象的字段、类型、可选值、引用目标、状态机），不必再读那些资源。"+
+			"资源文本超过 16 KB 时截断，用返回的 nextLine 作为 fromLine 继续读。",
+		inSchema(false, `"resource":{"type":"string","minLength":1,"description":"<Kind>/<name> 或稳定 ID"},`+
+			`"path":{"type":"string","description":"JSON Pointer，例如 /spec/stateMachine；省略时读整个资源"},`+
+			`"deps":{"type":"boolean","description":"附带依赖资源的签名"},"fromLine":{"type":"integer","minimum":1}`, "resource"),
+		outSchema(`"kind":{"type":"string"},"name":{"type":"string"},"id":{"type":"string"},"hash":{"type":"string"},"path":{"type":"string"},`+
+			`"text":{"type":"string"},"startLine":{"type":"integer"},"endLine":{"type":"integer"},"nextLine":{"type":"integer"},"deps":{"type":"array"}`,
+			"kind", "name", "hash", "text"),
+		func(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+			in, err := decode[ReadInput](c)
+			if err != nil {
+				return nil, err
+			}
+			return value(s.Read(ctx, key, in))
+		}, ex("读应用的时区设置", `{"resource":"`+ExampleAppID+`","path":"/spec/timezone"}`))
+	search = s.query(key, "dsl.search", "搜索 DSL",
+		"在资源的字符串值（keys 为 true 时也匹配键名）中查找：默认不区分大小写的子串，regexp 为 true 时为 RE2 正则。返回资源、JSON Pointer 路径、行号与命中的值。",
+		inSchema(false, `"query":{"type":"string","minLength":1},"kind":{"type":"string"},"regexp":{"type":"boolean"},"keys":{"type":"boolean"},`+
+			`"limit":{"type":"integer","minimum":1,"maximum":200}`, "query"),
+		outSchema(`"hits":{"type":"array","items":{"type":"object"}}`, "hits"),
+		func(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+			in, err := decode[SearchInput](c)
+			if err != nil {
+				return nil, err
+			}
+			hits, err := s.Search(ctx, key, in)
+			return value(map[string]any{"hits": hits}, err)
+		}, ex("搜索字段标题", `{"query":"客户名称"}`))
+	refs = s.query(key, "dsl.refs", "查找引用",
+		"找出引用某个资源或对象字段的全部位置（改名、删除前的影响分析）：由检查器判定——把目标换成不存在的名字后检查器报错的位置就是引用处，"+
+			"覆盖字段列表、表达式、权限、流程参数、事件过滤、脚本 ctx.call 等全部引用。mentions 是文本中出现该名字但不是引用的位置（说明、提示词等），供人判断。",
+		inSchema(false, `"target":{"type":"string","minLength":1,"description":"<Kind>/<name> 或稳定 ID；对象字段写 Object/<对象>#<字段>"}`, "target"),
+		outSchema(`"target":{"type":"string"},"sites":{"type":"array","items":{"type":"object"}},"mentions":{"type":"array","items":{"type":"object"}}`, "target", "sites", "mentions"),
+		func(ctx context.Context, c *contract.Call) (*contract.Result, error) {
+			in, err := decode[struct {
+				Target string `json:"target"`
+			}](c)
+			if err != nil {
+				return nil, err
+			}
+			return value(s.References(ctx, key, in.Target))
+		}, ex("字段被哪里用到", `{"target":"Object/customer#name"}`))
+	return
 }

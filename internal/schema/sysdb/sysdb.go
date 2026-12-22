@@ -24,7 +24,7 @@ var sysSQL string
 // Tables 是第 4.6 节 "应用系统表索引" 中的全部表。
 var Tables = []string{"dsl_version", "schema_snapshot", "current_state", "migration", "migration_step", "trash", "role_binding",
 	"record_share", "files", "file_link", "search_doc", "record_history", "counter", "comment", "idempotency", "outbox",
-	"flow_instance", "flow_step", "approval_instance", "approval_task", "saved_view", "webhook_state", "audit", "intercepted_effect", "secret", "posting_entry", "inbound_log", "sla_clock"}
+	"flow_instance", "flow_step", "approval_instance", "approval_task", "saved_view", "webhook_state", "audit", "intercepted_effect", "secret", "posting_entry", "inbound_log", "sla_clock", "dsl_resource"}
 
 // 预建分区的月数（当前月与未来 3 个月，第 6.19.1 节第 4 步）。
 const partitionMonthsAhead = 3
@@ -213,43 +213,97 @@ type Version struct {
 }
 
 const versionCols = `id, version_no, parent_no, status, content, sources, content_hash, migration_id, created_by, created_at,
-       updated_by, updated_at, published_by, published_at`
+       updated_by, updated_at, published_by, published_at, ` + resourcesFresh
 
-func scanVersion(row pgx.Row) (*Version, error) {
+// resourcesFresh 判断 dsl_resource 的行与整份 sources 是否一致（ADR-511）：写行时记下 sources 的 md5；
+// 旧版本程序（回退后）只改 sources、不动这一列，于是不一致，读取回到整份 sources。
+const resourcesFresh = `coalesce(resources_hash = md5(sources::text), false)`
+
+func scanVersion(row pgx.Row) (*Version, bool, error) {
 	var v Version
+	var fresh bool
 	err := row.Scan(&v.ID, &v.VersionNo, &v.ParentNo, &v.Status, &v.Content, &v.Sources, &v.ContentHash, &v.MigrationID,
-		&v.CreatedBy, &v.CreatedAt, &v.UpdatedBy, &v.UpdatedAt, &v.PublishedBy, &v.PublishedAt)
+		&v.CreatedBy, &v.CreatedAt, &v.UpdatedBy, &v.UpdatedAt, &v.PublishedBy, &v.PublishedAt, &fresh)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return &v, nil
+	return &v, fresh, nil
+}
+
+// readVersion 读一个版本；逐资源行与 sources 一致时以逐资源行为准（ADR-511）。
+func readVersion(ctx context.Context, q store.DBTX, n store.AppNames, what, where string, args ...any) (*Version, error) {
+	v, fresh, err := scanVersion(q.QueryRow(ctx, `SELECT `+versionCols+` FROM `+tbl(n, "dsl_version")+` WHERE `+where, args...))
+	if err != nil {
+		return nil, notFound(err, what)
+	}
+	if !fresh {
+		return v, nil
+	}
+	rows, err := q.Query(ctx, `SELECT resource_id, source FROM `+tbl(n, "dsl_resource")+` WHERE version_id = $1`, v.ID)
+	if err != nil {
+		return nil, fmt.Errorf("%s: 读取逐资源文本: %w", what, err)
+	}
+	defer rows.Close()
+	src := map[string]string{}
+	for rows.Next() {
+		var id, text string
+		if err := rows.Scan(&id, &text); err != nil {
+			return nil, fmt.Errorf("%s: 读取逐资源文本: %w", what, err)
+		}
+		src[id] = text
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: 读取逐资源文本: %w", what, err)
+	}
+	v.Sources = src
+	return v, nil
+}
+
+// GetDraftResource 读取草稿中一个资源的原始文本（ADR-511）；没有草稿或草稿中没有这个资源时返回 store.ErrNotFound。
+func GetDraftResource(ctx context.Context, q store.DBTX, n store.AppNames, resourceID string) (string, error) {
+	var src *string
+	err := q.QueryRow(ctx, `SELECT CASE WHEN `+resourcesFresh+` THEN r.source ELSE v.sources ->> $1 END
+  FROM `+tbl(n, "dsl_version")+` v LEFT JOIN `+tbl(n, "dsl_resource")+` r ON r.version_id = v.id AND r.resource_id = $1
+ WHERE v.status = 'draft'`, resourceID).Scan(&src)
+	if err != nil {
+		return "", notFound(err, "读取草稿资源")
+	}
+	if src == nil {
+		return "", fmt.Errorf("草稿中没有资源 %s: %w", resourceID, store.ErrNotFound)
+	}
+	return *src, nil
+}
+
+// SyncResources 把版本 id 的整份 sources 同步到 dsl_resource（ADR-511）：删去已不存在的资源，只重写文本变了的资源，
+// 并记下 sources 的 md5 表示两者一致。直接写 dsl_version 的地方（发布、存储转换）写完后调用它。
+func SyncResources(ctx context.Context, q store.DBTX, n store.AppNames, id uuid.UUID) error {
+	t := tbl(n, "dsl_resource")
+	_, err := q.Exec(ctx, `WITH v AS (SELECT sources FROM `+tbl(n, "dsl_version")+` WHERE id = $1),
+src AS (SELECT key AS resource_id, value AS source, encode(sha256(convert_to(value, 'UTF8')), 'hex') AS source_hash FROM v, jsonb_each_text(v.sources)),
+del AS (DELETE FROM `+t+` r WHERE r.version_id = $1 AND NOT EXISTS (SELECT 1 FROM src WHERE src.resource_id = r.resource_id)),
+up AS (INSERT INTO `+t+` AS r (version_id, resource_id, source, source_hash) SELECT $1, resource_id, source, source_hash FROM src
+  ON CONFLICT (version_id, resource_id) DO UPDATE SET source = EXCLUDED.source, source_hash = EXCLUDED.source_hash
+  WHERE r.source_hash <> EXCLUDED.source_hash)
+UPDATE `+tbl(n, "dsl_version")+` SET resources_hash = md5(sources::text) WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("同步逐资源文本: %w", err)
+	}
+	return nil
 }
 
 // GetDraft 读取当前草稿；没有时返回 store.ErrNotFound。
 func GetDraft(ctx context.Context, q store.DBTX, n store.AppNames) (*Version, error) {
-	v, err := scanVersion(q.QueryRow(ctx, `SELECT `+versionCols+` FROM `+tbl(n, "dsl_version")+` WHERE status = 'draft'`))
-	if err != nil {
-		return nil, notFound(err, "读取草稿")
-	}
-	return v, nil
+	return readVersion(ctx, q, n, "读取草稿", "status = 'draft'")
 }
 
 // GetVersion 按版本号读取已发布（或已被取代）的版本。
 func GetVersion(ctx context.Context, q store.DBTX, n store.AppNames, no int) (*Version, error) {
-	v, err := scanVersion(q.QueryRow(ctx, `SELECT `+versionCols+` FROM `+tbl(n, "dsl_version")+` WHERE version_no = $1`, no))
-	if err != nil {
-		return nil, notFound(err, "读取 DSL 版本")
-	}
-	return v, nil
+	return readVersion(ctx, q, n, "读取 DSL 版本", "version_no = $1", no)
 }
 
 // GetVersionByID 按 ID 读取版本。
 func GetVersionByID(ctx context.Context, q store.DBTX, n store.AppNames, id uuid.UUID) (*Version, error) {
-	v, err := scanVersion(q.QueryRow(ctx, `SELECT `+versionCols+` FROM `+tbl(n, "dsl_version")+` WHERE id = $1`, id))
-	if err != nil {
-		return nil, notFound(err, "读取 DSL 版本")
-	}
-	return v, nil
+	return readVersion(ctx, q, n, "读取 DSL 版本", "id = $1", id)
 }
 
 // ListVersions 返回已发布的版本（不含内容），版本号降序。
@@ -284,6 +338,9 @@ ON CONFLICT (status) WHERE status = 'draft' DO UPDATE
 RETURNING d.id, d.created_by, d.created_at`, id, v.ParentNo, v.Content, v.Sources, v.ContentHash, v.UpdatedBy, v.UpdatedAt).
 		Scan(&v.ID, &v.CreatedBy, &v.CreatedAt)
 	if err != nil {
+		return fmt.Errorf("保存草稿: %w", err)
+	}
+	if err := SyncResources(ctx, q, n, v.ID); err != nil {
 		return fmt.Errorf("保存草稿: %w", err)
 	}
 	v.Status = "draft"

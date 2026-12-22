@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 	"unsafe"
@@ -71,10 +72,11 @@ func (d *Document) str(k string) string {
 	return s
 }
 
-// Pos 返回 JSON Pointer 对应的位置；该路径不存在时返回最近的祖先的位置。
+// Pos 返回 JSON Pointer 对应的位置（整个输入中的行号）；该路径不存在时返回最近的祖先的位置。
 func (d *Document) Pos(ptr string) Pos {
 	for {
 		if p, ok := d.pos[ptr]; ok {
+			p.Line += d.StartLine - 1 // pos 中的行号相对文档（解析缓存按文本共享）
 			return p
 		}
 		if ptr == "" {
@@ -135,7 +137,7 @@ func Parse(src []byte) ([]*Document, Diagnostics) {
 		}
 	}
 	parsed := make([]parsedChunk, len(chunks))
-	parseChunks(chunks, parsed)
+	parseChunks(chunks, parsed, len(src) >= cacheMinBytes)
 	var docs []*Document
 	var ds Diagnostics
 	idx := 0
@@ -166,11 +168,11 @@ type parsedChunk struct {
 const parallelParseMin = 64
 
 // parseChunks 逐个解析文档（大应用，ADR-504）：文档之间互不依赖，数量多时按 CPU 数并行，结果按原顺序写回。
-func parseChunks(chunks []chunk, out []parsedChunk) {
+func parseChunks(chunks []chunk, out []parsedChunk, cache bool) {
 	workers := min(runtime.GOMAXPROCS(0), len(chunks)/parallelParseMin+1)
 	if workers <= 1 {
 		for i, ch := range chunks {
-			out[i] = parseChunk(ch)
+			out[i] = parseChunk(ch, cache)
 		}
 		return
 	}
@@ -183,20 +185,64 @@ func parseChunks(chunks []chunk, out []parsedChunk) {
 				if i >= len(chunks) || ctx.Err() != nil {
 					return nil
 				}
-				out[i] = parseChunk(chunks[i])
+				out[i] = parseChunk(chunks[i], cache)
 			}
 		})
 	}
 	if err := g.Wait(); err != nil {
 		// 解析过程 panic（不应发生）时退回顺序解析，让错误在调用方的 goroutine 中照常暴露。
 		for i, ch := range chunks {
-			out[i] = parseChunk(ch)
+			out[i] = parseChunk(ch, cache)
 		}
 	}
 }
 
+// parsed 是一个文档与位置无关的解析结果（AST、等价 JSON、通用值、相对文档的位置），按文本缓存、只读共享。
+type parsed struct {
+	json  []byte
+	value any
+	ast   *ast.DocumentNode
+	pos   map[string]Pos
+}
+
+// parseCache 按文档文本缓存解析结果（大应用，ADR-511）：保存一个资源时其余资源的文本不变，不必重新解析 YAML。
+// 超过 maxParseCacheBytes 时整体清空。
+var parseCache struct {
+	sync.Mutex
+	m     map[string]*parsed
+	bytes int
+}
+
+var maxParseCacheBytes = 512 << 20
+
+func cachedParse(text string) *parsed {
+	parseCache.Lock()
+	defer parseCache.Unlock()
+	return parseCache.m[text]
+}
+
+func storeParse(text string, p *parsed) {
+	parseCache.Lock()
+	defer parseCache.Unlock()
+	// AST、通用值与位置表实测约为文本的 80 倍（kitchen 用例 8 KB 文本占 630 KB 堆）。
+	size := 96*len(text) + 3*len(p.json)
+	if parseCache.m == nil || parseCache.bytes+size > maxParseCacheBytes {
+		parseCache.m, parseCache.bytes = map[string]*parsed{}, 0
+	}
+	if _, ok := parseCache.m[text]; !ok {
+		parseCache.m[text] = p
+		parseCache.bytes += size
+	}
+}
+
 // parseChunk 解析一个文档；Index 由 Parse 按顺序填写。
-func parseChunk(ch chunk) parsedChunk {
+// cache 为 false（小应用）时不查也不写解析缓存。
+func parseChunk(ch chunk, cache bool) parsedChunk {
+	if cache {
+		if p := cachedParse(ch.text); p != nil {
+			return parsedChunk{doc: newDocument(ch, p)}
+		}
+	}
 	f, err := parser.ParseBytes([]byte(ch.text), parser.ParseComments)
 	if err != nil {
 		d := syntaxDiag(0, ch, err)
@@ -213,28 +259,47 @@ func parseChunk(ch chunk) parsedChunk {
 	if body == nil {
 		return parsedChunk{}
 	}
-	c := &converter{start: ch.startLine, lines: strings.Split(ch.text, "\n"), pos: map[string]Pos{}, anchors: map[string]ast.Node{}}
+	c := &converter{start: 1, lines: strings.Split(ch.text, "\n"), pos: map[string]Pos{}, anchors: map[string]ast.Node{}}
 	var buf bytes.Buffer
 	if err := c.convert(body, "", &buf); err != nil {
 		d := Diagnostic{Severity: SeverityError, Step: 1, Code: CodeSyntax, Message: err.Error()}
 		var ce *convError
 		if errors.As(err, &ce) {
-			d.Line, d.Column, d.Path, d.Message = ce.pos.Line, ce.pos.Column, ce.ptr, ce.msg
+			d.Line, d.Column, d.Path, d.Message = ce.pos.Line+ch.startLine-1, ce.pos.Column, ce.ptr, ce.msg
 		}
 		return parsedChunk{diag: &d}
 	}
-	doc := &Document{Source: ch.text, StartLine: ch.startLine, JSON: buf.Bytes(), ast: dn, pos: c.pos}
-	_ = decodeJSON(doc.JSON, &doc.Value)
-	if _, ok := doc.Value.(map[string]any); ok {
-		if r := newResource(doc.Kind()); r != nil {
-			if err := decodeJSON(doc.JSON, r); err != nil {
-				doc.DecodeErr = err
-			} else {
-				doc.Resource = r
-			}
-		}
+	p := &parsed{json: buf.Bytes(), ast: dn, pos: c.pos}
+	_ = decodeJSON(p.json, &p.value)
+	if cache {
+		storeParse(ch.text, p)
 	}
-	return parsedChunk{doc: doc}
+	return parsedChunk{doc: newDocument(ch, p)}
+}
+
+// newDocument 由共享的解析结果生成本次的文档：类型化资源每次重新解码（调用方可能改写它）；
+// 通用值只读共享（TestCompileDoesNotMutateResources 守住）。
+func newDocument(ch chunk, p *parsed) *Document {
+	doc := &Document{Source: ch.text, StartLine: ch.startLine, JSON: p.json, Value: p.value, ast: p.ast, pos: p.pos}
+	doc.Resource, doc.DecodeErr = decodeResource(p)
+	return doc
+}
+
+// decodeResource 解码类型化资源（kind 未知时为 nil）。
+func decodeResource(p *parsed) (Resource, error) {
+	m, ok := p.value.(map[string]any)
+	if !ok {
+		return nil, nil
+	}
+	k, _ := m["kind"].(string)
+	r := newResource(Kind(k))
+	if r == nil {
+		return nil, nil
+	}
+	if err := decodeJSON(p.json, r); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 func syntaxDiag(idx int, ch chunk, err error) Diagnostic {
@@ -519,4 +584,17 @@ func lineStartsOf(text string) []int {
 	}
 	lastLines.Store(&lineTable{data: p, n: len(text), starts: starts})
 	return starts
+}
+
+// setParseCacheLimit 供测试调整解析缓存上限，返回恢复函数。
+func setParseCacheLimit(n int) func() {
+	parseCache.Lock()
+	old := maxParseCacheBytes
+	maxParseCacheBytes, parseCache.m, parseCache.bytes = n, nil, 0
+	parseCache.Unlock()
+	return func() {
+		parseCache.Lock()
+		maxParseCacheBytes, parseCache.m, parseCache.bytes = old, nil, 0
+		parseCache.Unlock()
+	}
 }

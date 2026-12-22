@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -131,4 +132,17 @@ func annotateOne(t *testing.T, res Resources, d diagnostic) fixError {
 	errs, _ := annotate([]diagnostic{d}, res, nil, true)
 	require.Len(t, errs, 1)
 	return errs[0]
+}
+
+// 结构化诊断（ADR-510）：资源内行号、可选值、建议与修复操作原样交给模型。
+func TestAnnotatePassesStructuredFields(t *testing.T) {
+	var d diagnostic
+	require.NoError(t, json.Unmarshal([]byte(`{"severity":"error","code":"reference","kind":"View","name":"v","path":"/spec/sort/0/field","line":40,
+		"resourceLine":7,"message":"对象 deal 没有字段 \"updatd_at\"","allowed":["name","updated_at"],"suggestion":"updated_at",
+		"fix":[{"op":"replace","path":"/spec/sort/0/field","value":"updated_at"}]}`), &d))
+	e := annotateOne(t, Resources{}, d)
+	assert.Equal(t, 7, e.ResourceLine)
+	assert.Equal(t, []string{"name", "updated_at"}, e.Allowed)
+	assert.Equal(t, "updated_at", e.Suggestion)
+	assert.JSONEq(t, `[{"op":"replace","path":"/spec/sort/0/field","value":"updated_at"}]`, string(e.Fix))
 }

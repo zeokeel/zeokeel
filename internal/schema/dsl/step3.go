@@ -158,7 +158,7 @@ func (v *validator) checkObjectSchema(o *Object) {
 		v.checkField(d, fp, p.Schema)
 	}
 	if len(v.ds.Errors()) == before {
-		v.compileEmbedded(d, root, raw, sp.Schema)
+		v.replay(&embedDiagMemo, root+"\x00"+d.Source, d, func(sub *validator) { sub.compileEmbedded(d, root, raw, sp.Schema) })
 	}
 	if sp.StateMachine != nil {
 		for i, tr := range sp.StateMachine.Transitions {
@@ -559,7 +559,7 @@ func (v *validator) checkParamSchema(d *Document, root string) {
 	}
 	v.checkRequired(d, root, &s)
 	if len(v.ds.Errors()) == before {
-		v.compileEmbedded(d, root, raw, &Schema{})
+		v.replay(&embedDiagMemo, root+"\x00"+d.Source, d, func(sub *validator) { sub.compileEmbedded(d, root, raw, &Schema{}) })
 	}
 }
 

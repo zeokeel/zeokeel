@@ -38,6 +38,7 @@ type promptInput struct {
 	AllowTestWrites  bool
 	ClarifyExhausted bool
 	CurrentDSL       string // 当前草稿（无草稿时为发布版本）
+	Outline          string // CurrentDSL 过大时的资源大纲（dsl.outline，ADR-511）
 	NewApp           bool   // 只有 Application 的新应用
 	Description      string // 应用描述
 	MaxFixRounds     int
@@ -164,6 +165,12 @@ func buildSystemPrompt(in promptInput) string {
 	}
 	switch {
 	case in.CurrentDSL == "":
+	case len(in.CurrentDSL) > maxPromptDSLBytes && in.Outline != "":
+		fmt.Fprintf(&b, "\n## 当前 DSL 大纲\n当前 DSL 共 %d 字节，只附大纲（每行：资源、标题、摘要）。这是大应用，按下面的方式工作，不要整份读取：\n"+
+			"- 用 dsl_read 读要改的资源或其中一个路径（deps: true 同时给出它引用的资源的签名：字段、类型、可选值、状态机），不必读被引用的资源全文；\n"+
+			"- 用 dsl_search 按文字或键名查找，用 dsl_refs 在改名、删除、改类型前查出全部引用处；\n"+
+			"- 改大资源时用 propose_changes 的 op=patch 只改几处（路径为 JSON Pointer，ifHash 填 dsl_read 返回的 hash）；改名用 renames，平台改写全部引用；\n"+
+			"- 诊断带 resourceLine（资源内行号）、allowed（可选值）与 suggestion / fix（可直接套用的修改）。\n%s\n", len(in.CurrentDSL), in.Outline)
 	case len(in.CurrentDSL) > maxPromptDSLBytes:
 		fmt.Fprintf(&b, "\n## 当前 DSL\n（共 %d 字节，过大未附上：请用 dsl_draft_get / dsl_get 读取。）\n", len(in.CurrentDSL))
 	default:

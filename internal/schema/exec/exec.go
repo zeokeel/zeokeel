@@ -586,12 +586,16 @@ func (r *run) publish(ctx context.Context, tx pgx.Tx, now time.Time) error {
 		if _, err := tx.Exec(ctx, `UPDATE `+r.tbl("dsl_version")+` SET status = 'superseded' WHERE status = 'published'`); err != nil {
 			return err
 		}
+		vid := uuid.Must(uuid.NewV7())
 		_, err := tx.Exec(ctx, `INSERT INTO `+r.tbl("dsl_version")+` (id, version_no, parent_no, status, content, sources, content_hash, migration_id,
        created_by, created_at, updated_by, updated_at, published_by, published_at)
-VALUES ($1, $2, $3, 'published', $4, $5, $6, $7, $8, $9, $8, $9, $8, $9)`, uuid.Must(uuid.NewV7()), ver, st.PublishedVersionNo, pc.Content, pc.Sources,
+VALUES ($1, $2, $3, 'published', $4, $5, $6, $7, $8, $9, $8, $9, $8, $9)`, vid, ver, st.PublishedVersionNo, pc.Content, pc.Sources,
 			pc.ContentHash, r.id, r.mig.CreatedBy, now)
 		if err != nil {
 			return fmt.Errorf("写入 DSL 版本: %w", err)
+		}
+		if err := sysdb.SyncResources(ctx, tx, r.names, vid); err != nil {
+			return err
 		}
 	} else if r.mig.DraftID != nil {
 		publisher := r.mig.CreatedBy

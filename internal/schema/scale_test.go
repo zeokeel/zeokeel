@@ -3,6 +3,7 @@ package schema_test
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -126,5 +127,37 @@ func TestLargeAppAssignIDsBudget(t *testing.T) {
 	}
 	if best > 3*time.Second && !raceEnabled {
 		t.Fatalf("约 5 MB 应用分配稳定 ID 用时（3 次最小值）%v，超过 3 秒", best)
+	}
+}
+
+// TestLargeAppEditBudget：约 5 MB 应用改一个资源后的保存前处理（组名改写、分配 ID、解析、第 1–7 步校验）。
+// 未改动的资源命中解析缓存与按原文的检查缓存（ADR-511），实测约 1.2 秒（48 核）；预算 2 秒。
+func TestLargeAppEditBudget(t *testing.T) {
+	if testing.Short() {
+		t.Skip("规模预算测试较慢，-short 时跳过")
+	}
+	src := richApp(2000)
+	opts := dsl.Options{APIGroup: dsl.ExampleAPIGroup, Features: dsl.FeaturesAll}
+	docs, pd := dsl.Parse([]byte(src))
+	if r := dsl.ValidateDocuments(docs, pd, opts); !r.OK() {
+		t.Fatal(r.Diagnostics.Errors()[0])
+	}
+	best := time.Duration(1<<63 - 1)
+	for i := 0; i < 3; i++ {
+		edited := strings.Replace(src, "title: ", "title: 改"+strconv.Itoa(i), 1)
+		start := time.Now()
+		b, _ := dsl.RewriteAPIGroup([]byte(edited), dsl.ExampleAPIGroup)
+		b, _, _ = dsl.AssignIDs(b)
+		docs, pd := dsl.Parse(b)
+		r := dsl.ValidateDocuments(docs, pd, opts)
+		took := time.Since(start)
+		if !r.OK() {
+			t.Fatal(r.Diagnostics.Errors()[0])
+		}
+		t.Logf("第 %d 次：改一个资源后处理加校验用时 %v", i+1, took)
+		best = min(best, took)
+	}
+	if best > 2*time.Second && !raceEnabled {
+		t.Fatalf("改一个资源后处理加校验用时（3 次最小值）%v，超过 2 秒", best)
 	}
 }

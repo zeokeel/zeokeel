@@ -489,10 +489,14 @@ func (s *Service) buildTurn(ctx context.Context, newTurn func(*Toolset, *capInde
 	schemas := t.schemas(ctx)
 	cur := t.currentDSL(ctx)
 	t.baseSrc, t.newApp = cur, isNewApp(cur)
+	var outline string
+	if len(cur) > maxPromptDSLBytes {
+		outline = t.outline(ctx)
+	}
 	system := buildSystemPrompt(promptInput{
 		App: app, Knowledge: o.Knowledge, Schemas: schemas, CapIndex: capIdx.prompt(), Channels: s.channels(ctx), Objects: objectOverview(app, caps),
 		AllowData: in.AllowDataQuery && !in.AllowTestWrites, AllowTestWrites: in.AllowTestWrites, ClarifyExhausted: clarifyExhausted,
-		CurrentDSL: cur, NewApp: t.newApp, Description: t.description(ctx), MaxFixRounds: t.maxFix,
+		CurrentDSL: cur, Outline: outline, NewApp: t.newApp, Description: t.description(ctx), MaxFixRounds: t.maxFix,
 		MaxOutputTokens: t.maxOut,
 	})
 	return t, system
@@ -551,6 +555,52 @@ func (t *turn) currentDSL(ctx context.Context) string {
 		}
 	}
 	return ""
+}
+
+// maxPromptOutlineBytes 是系统提示中大纲的上限；更多资源由模型用 dsl_outline 分页读取。
+const maxPromptOutlineBytes = 48 << 10
+
+// outline 经 <app>.dsl.outline 读取资源大纲并排成每行一个资源（ADR-511）；无权或失败时返回空。
+func (t *turn) outline(ctx context.Context) string {
+	id, ok := t.capability("dsl.outline")
+	if !ok {
+		return ""
+	}
+	var b strings.Builder
+	offset, total := 0, 0
+	for page := 0; page < 50; page++ {
+		args, _ := json.Marshal(map[string]int{"offset": offset})
+		res, err := t.s.opts.Invoker.Invoke(ctx, t.p, id, args)
+		if err != nil || res == nil {
+			break
+		}
+		raw, _ := json.Marshal(res.Value)
+		var v struct {
+			Total int `json:"total"`
+			Items []struct {
+				Kind, Name, Title, Summary string
+			} `json:"items"`
+			NextOffset int `json:"nextOffset"`
+		}
+		if json.Unmarshal(raw, &v) != nil {
+			break
+		}
+		total = v.Total
+		for _, it := range v.Items {
+			line := fmt.Sprintf("- %s/%s「%s」 %s\n", it.Kind, it.Name, it.Title, it.Summary)
+			if b.Len()+len(line) > maxPromptOutlineBytes {
+				fmt.Fprintf(&b, "（共 %d 个资源，以下省略：用 dsl_outline 从 offset %d 继续读取。）\n", total, offset)
+				return b.String()
+			}
+			b.WriteString(line)
+			offset++
+		}
+		if v.NextOffset == 0 {
+			break
+		}
+		offset = v.NextOffset
+	}
+	return b.String()
 }
 
 // description 经 platform.app.get 读取应用描述（第 14.3 节第 ① 步）；失败时返回空。

@@ -72,6 +72,7 @@
 |---|---|
 | `<app>.dsl.get` / `schema` / `versions` / `draft.get` | 读取 DSL、各 kind 的 JSON Schema、版本 |
 | `<app>.dsl.draft.validate` / `draft.plan`（带候选 `sources`） | 校验候选、生成迁移计划（不保存） |
+| `<app>.dsl.outline` / `read` / `search` / `refs`（ADR-511） | 大应用分段读取：大纲、按资源或路径读取（`deps` 附依赖签名）、搜索、查引用 |
 | `<app>.migration.get` / `list` / `drift_check` | 查看迁移状态与错误、检测结构漂移（ADR-468 起含 `drift_check`） |
 | `<app>.dsl.load_status` | 读取能力加载状态：被丢弃的能力及原因、整体注册失败的原因（第 10.3 节，ADR-468） |
 | `<app>.ui.manifest` | 了解界面结构 |
@@ -79,7 +80,7 @@
 | `<app>.testenv.sync`（job，窄例外，ADR-468） | 用户接受修复后、或失败原因是临时故障时，重试测试版同步（只把当前草稿同步到测试版，数据可丢弃、不影响正式版；以 `unique_key` 去重）。数据问答（14.10）不含 |
 | `<app>.<obj>.query` / `aggregate` | 仅在用户开启 "允许查询数据"（`allowDataQuery`）时；查询**正式版** |
 | `<app>.<obj>.create`（`Principal.Env = test`） | 仅在 `allowTestWrites` 时：在测试版写入 AI 生成的示例数据（14.9） |
-| `propose_changes`（内部） | 输入 `{summary, final?: bool, changes: [{op: upsert\|delete, kind, name, yaml?}]}`；由助手适配层组装候选并执行 ④–⑥，把校验结果作为工具结果返回给模型：`{valid, batch, final, errors: [修正错误], pending: [修正错误], warnings, changes, incomplete?, instruction, plan?}`（14.3.2）；`plan` 只含 `{risk, summary, executable, blocked}`——业务语言摘要，不含计划说明 `text`、步骤与 SQL（ADR-040；完整计划在提议的 `plan` 中供界面的技术详情使用）。同一轮内可多次调用（分批提交或修复），每次叠加在本轮的同一候选上，本轮只输出一个提议（`summary` 取最后一次非空的值）。`final = true` 是完成信号：本批是本轮最后一批（ADR-035） |
+| `propose_changes`（内部） | 输入 `{summary, final?: bool, changes: [{op: upsert\|delete\|patch, kind, name, yaml?, ifHash?, ops?}], renames?: [{target, to}]}`（`patch` 与 `renames` 见第 5.17 节，ADR-511；校验后变更的资源以完整文本进入提议）；由助手适配层组装候选并执行 ④–⑥，把校验结果作为工具结果返回给模型：`{valid, batch, final, errors: [修正错误], pending: [修正错误], warnings, changes, incomplete?, instruction, plan?}`（14.3.2）；`plan` 只含 `{risk, summary, executable, blocked}`——业务语言摘要，不含计划说明 `text`、步骤与 SQL（ADR-040；完整计划在提议的 `plan` 中供界面的技术详情使用）。同一轮内可多次调用（分批提交或修复），每次叠加在本轮的同一候选上，本轮只输出一个提议（`summary` 取最后一次非空的值）。`final = true` 是完成信号：本批是本轮最后一批（ADR-035） |
 | `ask_user`（内部） | 输入 `{questions: [{id, text, options?: [string], multiple?: bool, allowOther?: bool}]}`（≤ 3 个问题、每题 ≤ 8 个选项）；本轮以 `question` 片段结束，等待用户回答 |
 | `capability_describe`（内部） | 输入 `{ids?: [能力 ID]（1–10 个）, prefix?: string}`（给出其一）。`ids`：返回 `{tools: [{id, title, description, kind, risk, confirm, idempotent, workflowCallable, inputSchema, outputSchema, examples?}], notFound?: [能力 ID]}`；`prefix`：返回该前缀下能力的紧凑索引 `{index, count, truncated}`（至多 100 个，每行格式同下文的可调用能力索引）。数据只来自本轮可调用能力索引的来源（以助手调用者身份 `Catalog.ListFor` 列出、已按暴露与能力级授权裁剪的能力，另加 system 流程可调用的平台能力，见下），因此只含当前用户有权调用（或其流程可调用）的能力；不存在或无权的 ID 列在 `notFound`。只读，不调用被描述的能力。可调用能力索引可用时（列出成功）才在工具集中 |
 
@@ -104,7 +105,7 @@
 | DSL 规范摘要 + 工作流与脚本 + CEL 函数库 | 44 KiB（`cmd/zeokeel` 测试检查；分项：DSL 摘要 28 KiB、CEL 7 KiB，ADR-089） | ≈ 27 KB + 7 KB + 6.5 KB，合计 ≈ 11.5k tokens |
 | 各 kind 的 JSON Schema | 随 DSL 结构变化 | ≈ 42 KB（≈ 11k tokens） |
 | 可调用能力索引 | 16 KiB（`DefaultCapIndexBudget`）：超出时依次把其他应用、外部工具、平台能力整节折叠为一行摘要（提示用 `capability_describe {prefix}` 列出），仍超出时截断本应用能力 | 随部署变化，≤ 约 5k tokens |
-| 当前 DSL | 96 KiB（超出时不附，由模型用 `dsl_draft_get` / `dsl_get` 读取） | 随应用变化 |
+| 当前 DSL | 96 KiB（超出时改附大纲，≤ 48 KiB，每个资源一行；模型用 `dsl_read` / `dsl_search` / `dsl_refs` 按需读取，ADR-511） | 随应用变化 |
 
   静态部分（第 1–5 部分）约 20k tokens，同一部署、同一应用的所有轮次相同。
 

@@ -1067,6 +1067,7 @@ CREATE TABLE platform.calendar_day (
 | 表 | rw 权限 | 用途 | 定义位置 |
 |---|---|---|---|
 | `dsl_version` | SELECT, INSERT, UPDATE | DSL 版本（规范化 JSON 与原始 YAML）；`<app>.dsl.draft.save` 写草稿 | 第 6.17 节 |
+| `dsl_resource` | SELECT, INSERT, UPDATE, DELETE | 版本的逐资源原始 YAML，与 `dsl_version.sources` 双写；`dsl_version.resources_hash` 与当前 `sources` 一致时读取优先用它（ADR-511） | 第 5.17 节 |
 | `schema_snapshot` | SELECT | 物理结构快照 | 第 6.17 节 |
 | `current_state` | SELECT | 当前快照号、发布版本号、迁移权 | 第 6.17 节 |
 | `migration` | SELECT, INSERT, UPDATE | 迁移（`publish` 写计划，`migration.resume` / `abort` 改状态，第 6.6.1 节第 7 步） | 第 6.17 节 |

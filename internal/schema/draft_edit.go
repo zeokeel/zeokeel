@@ -25,15 +25,33 @@ type DraftEdit struct {
 	Sources []string `json:"sources,omitempty"`
 	// Remove 是要删除的资源：稳定 ID 或 "<Kind>/<name>"。
 	Remove []string `json:"remove,omitempty"`
+	// Patches 按路径修改基线中的资源（ADR-511）。
+	Patches []ResourcePatch `json:"patches,omitempty"`
+	// Renames 是重构操作，在叠加 Sources / Remove / Patches 之后依次执行（ADR-511）。
+	Renames []RenameOp `json:"renames,omitempty"`
 }
 
-func (e DraftEdit) empty() bool { return len(e.Sources) == 0 && len(e.Remove) == 0 }
+// ResourcePatch 是对基线中一个资源的按路径修改（ADR-511）：只改动 ops 涉及的节点，保留其余文本与注释。
+type ResourcePatch struct {
+	Resource string `json:"resource"` // 稳定 ID 或 "<Kind>/<name>"
+	// IfHash 非空时必须等于该资源当前文本的哈希（TextHash，即 dsl.read 返回的 hash），否则返回 conflict。
+	IfHash string        `json:"ifHash,omitempty"`
+	Ops    []dsl.PatchOp `json:"ops"`
+}
+
+func (e DraftEdit) empty() bool {
+	return len(e.Sources) == 0 && len(e.Remove) == 0 && len(e.Patches) == 0 && len(e.Renames) == 0
+}
 
 // SaveInput 是 dsl.draft.save 的输入：Source（整份）与 Resources / Remove（按资源）二选一。
 type SaveInput struct {
 	Source    string   `json:"source,omitempty"`
 	Resources []string `json:"resources,omitempty"`
 	Remove    []string `json:"remove,omitempty"`
+	// Patches 按路径修改资源（ADR-511），可与 Resources / Remove 同时使用。
+	Patches []ResourcePatch `json:"patches,omitempty"`
+	// Renames 是重构操作（ADR-511），在其余修改之后执行。
+	Renames []RenameOp `json:"renames,omitempty"`
 	// IfContentHash 非空时必须等于当前草稿（无草稿时为当前发布版本）的 content_hash，否则返回 conflict 且不保存。
 	IfContentHash string `json:"ifContentHash,omitempty"`
 }
@@ -192,13 +210,16 @@ func joinItems(items []*resItem) string {
 }
 
 // applyEdit 在基线文本上叠加资源文本、去掉删除的资源，返回候选的多文档 YAML。
-func (s *Service) applyEdit(baseSrc string, resources, remove []string) (string, error) {
+func (s *Service) applyEdit(baseSrc string, resources, remove []string, patches []ResourcePatch) (string, error) {
 	items := itemsOf(baseSrc)
 	touched := map[string]bool{}
 	for _, ref := range remove {
 		i := find(items, ref)
 		if i < 0 {
 			return "", contract.Errorf(contract.CodeInvalidInput, "要删除的资源 %s 不在草稿中", ref)
+		}
+		if touched[items[i].key()] {
+			return "", contract.Errorf(contract.CodeInvalidInput, "资源 %s 在本次修改中出现多次", items[i].key())
 		}
 		touched[items[i].key()] = true
 		items = append(items[:i], items[i+1:]...)
@@ -243,6 +264,31 @@ func (s *Service) applyEdit(baseSrc string, resources, remove []string) (string,
 			items[i] = it
 		}
 	}
+	// 按路径修改在叠加与删除之后执行：可以改本次新增或替换的资源；同一资源的多项依次执行（ADR-511）。
+	for _, p := range patches {
+		i := find(items, p.Resource)
+		if i < 0 {
+			return "", contract.Errorf(contract.CodeInvalidInput, "要修改的资源 %s 不在草稿中（或已在本次修改中删除）", p.Resource)
+		}
+		it := items[i]
+		if h := TextHash(it.text); p.IfHash != "" && p.IfHash != h {
+			e := contract.Errorf(contract.CodeConflict, "资源 %s 已被修改（当前哈希 %s），请重新读取后再改", it.key(), h)
+			e.Details = map[string]any{"resource": it.key(), "hash": h}
+			return "", e
+		}
+		if len(p.Ops) == 0 {
+			return "", contract.Errorf(contract.CodeInvalidInput, "资源 %s 的 ops 不能为空", it.key())
+		}
+		out, err := dsl.PatchResource(it.text, p.Ops)
+		if err != nil {
+			return "", contract.Errorf(contract.CodeInvalidInput, "修改资源 %s：%s", it.key(), err.Error())
+		}
+		docs, ds := dsl.Parse([]byte(out))
+		if ds.HasErrors() || len(docs) != 1 {
+			return "", contract.Errorf(contract.CodeInvalidInput, "修改资源 %s 后无法解析", it.key())
+		}
+		items[i] = &resItem{kind: it.kind, name: it.name, id: it.id, text: withNewline(docs[0].Source), doc: docs[0]}
+	}
 	return joinItems(items), nil
 }
 
@@ -252,8 +298,11 @@ func (s *Service) candidate(ctx context.Context, tx pgx.Tx, n store.AppNames, e 
 	if err != nil {
 		return nil, nil, err
 	}
-	src, err := s.applyEdit(sourceOf(base), e.Sources, e.Remove)
+	src, err := s.applyEdit(sourceOf(base), e.Sources, e.Remove, e.Patches)
 	if err != nil {
+		return nil, nil, err
+	}
+	if src, err = s.applyRenames(ctx, tx, n, n.Key, src, e.Renames); err != nil {
 		return nil, nil, err
 	}
 	pr, err := s.prepare([]byte(src))
@@ -391,12 +440,12 @@ func containsStr(list []string, s string) bool {
 // SaveDraftWith 保存草稿（第 5.17 节）：整份（Source）或按资源（Resources / Remove，基线为当前草稿，无草稿时为发布版本）；
 // IfContentHash 与基线哈希不一致时返回 conflict，不保存。语法错误不保存；语义错误随结果返回（Valid = false）。
 func (s *Service) SaveDraftWith(ctx context.Context, key string, actor uuid.UUID, in SaveInput) (*SaveResult, error) {
-	byResource := len(in.Resources) > 0 || len(in.Remove) > 0
+	byResource := len(in.Resources) > 0 || len(in.Remove) > 0 || len(in.Patches) > 0 || len(in.Renames) > 0
 	switch {
 	case in.Source != "" && byResource:
-		return nil, contract.Errorf(contract.CodeInvalidInput, "source 与 resources / remove 不能同时提供")
+		return nil, contract.Errorf(contract.CodeInvalidInput, "source 与 resources / remove / patches 不能同时提供")
 	case in.Source == "" && !byResource:
-		return nil, contract.Errorf(contract.CodeInvalidInput, "必须提供 source 或 resources / remove")
+		return nil, contract.Errorf(contract.CodeInvalidInput, "必须提供 source 或 resources / remove / patches")
 	}
 	var res *SaveResult
 	err := s.rw(ctx, key, actor, func(ctx context.Context, tx pgx.Tx, n store.AppNames) error {
@@ -412,7 +461,10 @@ func (s *Service) SaveDraftWith(ctx context.Context, key string, actor uuid.UUID
 		}
 		src := in.Source
 		if byResource {
-			if src, err = s.applyEdit(sourceOf(base), in.Resources, in.Remove); err != nil {
+			if src, err = s.applyEdit(sourceOf(base), in.Resources, in.Remove, in.Patches); err != nil {
+				return err
+			}
+			if src, err = s.applyRenames(ctx, tx, n, key, src, in.Renames); err != nil {
 				return err
 			}
 		}

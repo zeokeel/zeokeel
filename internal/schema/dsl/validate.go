@@ -207,7 +207,7 @@ func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
 	}
-	v := &validator{opts: opts, feat: opts.Features, docs: docs}
+	v := &validator{opts: opts, feat: opts.Features, docs: docs, cache: cacheable(docs)}
 	v.ds = append(v.ds, parseDiags...)
 	res := &Result{Docs: docs}
 	steps := []func(){v.step1, v.step2, v.step3, v.step4, v.step5, v.step6, v.step7}
@@ -320,6 +320,8 @@ type validator struct {
 	ownInputs map[string]json.RawMessage
 	// excluded 是前两步出错、没有放进应用的资源名（ADR-510）。
 	excluded []string
+	// cache 为 true（大应用）时按资源原文缓存只取决于单个资源的检查（ADR-511）。
+	cache bool
 }
 
 // ownTools 返回本应用的能力层级表；App.Tools 要遍历全部资源，不能按每个流程 / 入站接口重复生成。
@@ -429,7 +431,7 @@ func (v *validator) step2() {
 			continue
 		}
 		v.checkDeprecated(d)
-		if err := vals[k].Validate(d.Value); err != nil {
+		if err := structMemo.get(v.cache, v.group+"\x00"+d.Source, func() error { return vals[k].Validate(d.Value) }); err != nil {
 			for _, ve := range leafErrors(err) {
 				ptr := pointerOf(ve.InstanceLocation)
 				msg := translate(ve)

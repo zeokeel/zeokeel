@@ -110,3 +110,14 @@ CREATE TABLE IF NOT EXISTS {{sys}}.sla_clock (
 CREATE INDEX IF NOT EXISTS ix_sla_due ON {{sys}}.sla_clock (due_at) WHERE status = 'running';
 CREATE INDEX IF NOT EXISTS ix_sla_warn ON {{sys}}.sla_clock (warn_at) WHERE status = 'running' AND NOT warned;
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.sla_clock TO {{rw}};
+
+-- ADR-511：草稿按资源双写
+ALTER TABLE {{sys}}.dsl_version ADD COLUMN IF NOT EXISTS resources_hash text;
+CREATE TABLE IF NOT EXISTS {{sys}}.dsl_resource (
+  version_id    uuid NOT NULL REFERENCES {{sys}}.dsl_version (id) ON DELETE CASCADE,
+  resource_id   text NOT NULL,
+  source        text NOT NULL,
+  source_hash   text NOT NULL,
+  PRIMARY KEY (version_id, resource_id)
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.dsl_resource TO {{rw}};

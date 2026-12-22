@@ -109,6 +109,11 @@ func TestConvertStoredDSL(t *testing.T) {
 			assert.False(t, strings.Contains(string(v.Content), "v1alpha1"))
 			assert.Len(t, v.ContentHash, 64)
 		}
+		// 逐资源行随转换同步（ADR-511）。
+		var stale int
+		require.NoError(t, tx.QueryRow(ctx, `SELECT count(*) FROM `+n.SysSchema+`.dsl_version
+  WHERE status IN ('draft', 'published') AND resources_hash IS DISTINCT FROM md5(sources::text)`).Scan(&stale))
+		assert.Equal(t, 0, stale, "转换后逐资源行应与 sources 一致")
 		pub := must(sysdb.GetVersion(ctx, tx, n, 2))
 		assert.Equal(t, "published", pub.Status)
 		assert.Equal(t, 1, *pub.ParentNo)

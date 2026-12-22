@@ -33,6 +33,7 @@ var appDomainTools = []struct {
 	{"file.upload", TierCore}, {"file.extract_text", TierCore}, {"file.get", TierCore},
 	{"job.get", TierCore}, {"job.cancel", TierCore},
 	{"dsl.get", TierExtended}, {"dsl.schema", TierExtended}, {"dsl.versions", TierExtended},
+	{"dsl.outline", TierExtended}, {"dsl.read", TierExtended}, {"dsl.search", TierExtended}, {"dsl.refs", TierExtended},
 	{"dsl.draft.get", TierExtended}, {"dsl.draft.validate", TierExtended}, {"dsl.draft.plan", TierExtended},
 	{"dsl.draft.save", TierExtended}, {"dsl.draft.revert", TierExtended}, {"dsl.publish", TierExtended}, {"dsl.rollback", TierExtended},
 	{"dsl.adopt", TierExtended}, {"dsl.alias.expire", TierExtended}, {"dsl.load_status", TierExtended},

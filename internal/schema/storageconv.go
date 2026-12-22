@@ -88,11 +88,15 @@ func ConvertStoredDSL(ctx context.Context, tx pgx.Tx, key string, dryRun bool, n
 			return nil, err
 		}
 		sysUser := uuid.MustParse(store.SystemUserID)
+		vid := uuid.Must(uuid.NewV7())
 		if _, err := tx.Exec(ctx, `INSERT INTO `+sys+`.dsl_version (id, version_no, parent_no, status, content, sources, content_hash,
   created_by, created_at, updated_by, updated_at, published_by, published_at)
-VALUES ($1, $2, $3, 'published', $4, $5, $6, $7, $8, $7, $8, $7, $8)`, uuid.Must(uuid.NewV7()), res.VersionNo, *st.PublishedVersionNo,
+VALUES ($1, $2, $3, 'published', $4, $5, $6, $7, $8, $7, $8, $7, $8)`, vid, res.VersionNo, *st.PublishedVersionNo,
 			pubConv.content, pubConv.sources, pubConv.hash, sysUser, now); err != nil {
 			return nil, fmt.Errorf("写入 DSL 版本: %w", err)
+		}
+		if err := sysdb.SyncResources(ctx, tx, n, vid); err != nil {
+			return nil, err
 		}
 		if err := sysdb.InsertSnapshot(ctx, tx, n, &sysdb.Snapshot{No: res.SnapshotNo, DSLVersionNo: &res.VersionNo, Reason: "publish",
 			Model: snap.Model, CreatedAt: now}); err != nil {
@@ -109,9 +113,13 @@ VALUES ($1, $2, $3, 'published', $4, $5, $6, $7, $8, $7, $8, $7, $8)`, uuid.Must
 		}
 	}
 	if draftConv != nil {
-		if _, err := tx.Exec(ctx, `UPDATE `+sys+`.dsl_version SET content = $1, sources = $2, content_hash = $3 WHERE status = 'draft'`,
-			draftConv.content, draftConv.sources, draftConv.hash); err != nil {
+		var did uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE `+sys+`.dsl_version SET content = $1, sources = $2, content_hash = $3 WHERE status = 'draft' RETURNING id`,
+			draftConv.content, draftConv.sources, draftConv.hash).Scan(&did); err != nil {
 			return nil, fmt.Errorf("转换草稿: %w", err)
+		}
+		if err := sysdb.SyncResources(ctx, tx, n, did); err != nil {
+			return nil, err
 		}
 	}
 	if pubConv != nil {

@@ -50,7 +50,7 @@ func TestCreateSystemTables(t *testing.T) {
 	var n int
 	err := env.Migrator.QueryRow(ctx, `SELECT count(*) FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
 		WHERE s.nspname = $1 AND c.relkind IN ('r','p') AND c.relname = ANY ($2)`, names.SysSchema, sysdb.Tables).Scan(&n)
-	if err != nil || n != len(sysdb.Tables) || len(sysdb.Tables) != 28 {
+	if err != nil || n != len(sysdb.Tables) || len(sysdb.Tables) != 29 {
 		t.Fatalf("系统表 %d / %d: %v", n, len(sysdb.Tables), err)
 	}
 	for _, p := range []string{"audit_202612", "audit_202703", "record_history_202612", "record_history_202703"} {
@@ -288,4 +288,106 @@ func TestPostingEntry(t *testing.T) {
 		}
 	}
 	check()
+}
+
+// 草稿按资源双写（ADR-511）：整份 sources 照旧写，另把每个资源写进 dsl_resource；读取时两者一致才用逐资源行，
+// 旧版本程序只改了 sources（回退场景）时自动回到整份 sources。旧应用经 UpgradeSystemTables 补表与列（可重复执行）。
+func TestDraftResourceRows(t *testing.T) {
+	env, names := provision(t)
+	ctx := context.Background()
+	if !slices.Contains(sysdb.Tables, "dsl_resource") {
+		t.Fatal("Tables 应包含 dsl_resource")
+	}
+	actor := uuid.Must(uuid.NewV7())
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	rows := func(tx pgx.Tx) map[string]string {
+		t.Helper()
+		r, err := tx.Query(ctx, `SELECT resource_id, source FROM `+names.SysSchema+`.dsl_resource`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := pgx.CollectRows(r, func(row pgx.CollectableRow) (kv [2]string, err error) {
+			err = row.Scan(&kv[0], &kv[1])
+			return kv, err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, kv := range m {
+			out[kv[0]] = kv[1]
+		}
+		return out
+	}
+	run := func() {
+		t.Helper()
+		err := rwTx(t, env, names, func(ctx context.Context, tx pgx.Tx) error {
+			v := &sysdb.Version{Content: json.RawMessage(`{}`), Sources: map[string]string{"app_1": "a: 1\n", "obj_1": "o: 1\n", "obj_2": "o: 2\n"},
+				ContentHash: "h1", UpdatedBy: actor, UpdatedAt: now}
+			if err := sysdb.SaveDraft(ctx, tx, names, v); err != nil {
+				return err
+			}
+			v.Sources = map[string]string{"app_1": "a: 1\n", "obj_1": "o: 1 # 改\n", "obj_3": "o: 3\n"}
+			if err := sysdb.SaveDraft(ctx, tx, names, v); err != nil {
+				return err
+			}
+			if got := rows(tx); fmt.Sprint(got) != fmt.Sprint(v.Sources) {
+				t.Errorf("dsl_resource = %v，应为 %v", got, v.Sources)
+			}
+			src, err := sysdb.GetDraftResource(ctx, tx, names, "obj_1")
+			if err != nil || src != "o: 1 # 改\n" {
+				t.Errorf("GetDraftResource = %q, %v", src, err)
+			}
+			if _, err := sysdb.GetDraftResource(ctx, tx, names, "obj_2"); !errors.Is(err, store.ErrNotFound) {
+				t.Errorf("已删除的资源应返回 ErrNotFound: %v", err)
+			}
+			// 逐资源行与整份 sources 一致时读逐资源行：改行内容（模拟）应被读到。
+			if _, err := tx.Exec(ctx, `UPDATE `+names.SysSchema+`.dsl_resource SET source = E'o: 1 # 行\n' WHERE resource_id = 'obj_1'`); err != nil {
+				return err
+			}
+			d, err := sysdb.GetDraft(ctx, tx, names)
+			if err != nil {
+				return err
+			}
+			if d.Sources["obj_1"] != "o: 1 # 行\n" || len(d.Sources) != 3 {
+				t.Errorf("一致时应读逐资源行: %v", d.Sources)
+			}
+			// 回退场景：旧程序只改整份 sources，逐资源行过期，读取回到整份 sources。
+			if _, err := tx.Exec(ctx, `UPDATE `+names.SysSchema+`.dsl_version SET sources = '{"app_1":"old\n"}' WHERE status = 'draft'`); err != nil {
+				return err
+			}
+			d, err = sysdb.GetDraft(ctx, tx, names)
+			if err != nil {
+				return err
+			}
+			if fmt.Sprint(d.Sources) != "map[app_1:old\n]" {
+				t.Errorf("逐资源行过期时应读整份 sources: %v", d.Sources)
+			}
+			if _, err := sysdb.GetDraftResource(ctx, tx, names, "obj_1"); !errors.Is(err, store.ErrNotFound) {
+				t.Errorf("过期时单个资源也应按整份 sources 读: %v", err)
+			}
+			return sysdb.DiscardDraft(ctx, tx, names, actor, now)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	run()
+	// 模拟旧应用：删表与列后升级两次，再跑一遍。
+	err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DROP TABLE `+names.SysSchema+`.dsl_resource; ALTER TABLE `+names.SysSchema+`.dsl_version DROP COLUMN resources_hash`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		err = store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: store.RoleMigrator}, func(ctx context.Context, tx pgx.Tx) error {
+			return sysdb.UpgradeSystemTables(ctx, tx, names.Ref)
+		})
+		if err != nil {
+			t.Fatalf("第 %d 次升级: %v", i+1, err)
+		}
+	}
+	run()
 }

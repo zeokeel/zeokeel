@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -95,4 +96,31 @@ func TestSystemPromptTestEnvRepairLoop(t *testing.T) {
 	assert.Contains(t, sys, "测试版同步失败时")
 	assert.Contains(t, sys, "crm.dsl.publish")
 	assert.NotContains(t, sys, "重置测试版：这些只能由用户")
+}
+
+// 大应用（ADR-511）：当前 DSL 超过上限时系统提示只给大纲，并说明按需读取与按路径修改的工具。
+func TestSystemPromptLargeAppOutline(t *testing.T) {
+	big := strings.Repeat("# x\n", maxPromptDSLBytes)
+	out := buildSystemPrompt(promptInput{App: "crm", CurrentDSL: big, Outline: "- Object/customer「客户」 2 个字段：name, level"})
+	assert.Contains(t, out, "Object/customer「客户」")
+	for _, tool := range []string{"dsl_read", "dsl_search", "dsl_refs", "op=patch", "renames"} {
+		assert.Contains(t, out, tool)
+	}
+	assert.NotContains(t, out, big[:1000])
+}
+
+// 对话中：当前 DSL 超过上限时经 dsl.outline 取大纲放进系统提示（ADR-511）。
+func TestChatLargeAppUsesOutline(t *testing.T) {
+	h := newHarness(t, textReply("好"))
+	big := draftYAML + strings.Repeat("# 注释\n", maxPromptDSLBytes/4)
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"id": "v1", "status": "published", "source": big})
+	h.inv.handlers["crm.dsl.outline"] = value(map[string]any{"total": 1, "items": []any{
+		map[string]any{"kind": "Object", "name": "customer", "title": "客户", "summary": "OUTLINE_MARKER"}}})
+	_, err := h.chat(t, ChatInput{Message: "看看"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys := fmt.Sprint(h.model.request(0)["system"])
+	assert.Contains(t, sys, "Object/customer「客户」 OUTLINE_MARKER")
+	assert.NotContains(t, sys, "# 注释\n# 注释")
 }

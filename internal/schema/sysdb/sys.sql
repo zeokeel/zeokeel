@@ -18,12 +18,25 @@ CREATE TABLE {{sys}}.dsl_version (
   updated_at    timestamptz NOT NULL,
   published_by  uuid,
   published_at  timestamptz,
+  resources_hash text,                     -- 写 dsl_resource 时 sources 的 md5（ADR-511）；与当前 sources 不符时逐资源行已过期
   CHECK (status IN ('draft', 'published', 'superseded', 'discarded')),
   CHECK ((status = 'draft') = (version_no IS NULL) OR status = 'discarded')
 );
 -- 每个应用同时最多一个草稿
 CREATE UNIQUE INDEX ux_dsl_version_draft ON {{sys}}.dsl_version (status) WHERE status = 'draft';
 GRANT SELECT, INSERT, UPDATE ON {{sys}}.dsl_version TO {{rw}};
+
+-- dsl_resource
+-- 版本的逐资源原始文本（ADR-511）：与 dsl_version.sources 双写；dsl_version.resources_hash = md5(sources::text) 时两者一致，
+-- 读取优先用这里的行，否则（旧程序只改了 sources）回到整份 sources
+CREATE TABLE {{sys}}.dsl_resource (
+  version_id    uuid NOT NULL REFERENCES {{sys}}.dsl_version (id) ON DELETE CASCADE,
+  resource_id   text NOT NULL,             -- 资源稳定 ID（sources 的键）
+  source        text NOT NULL,             -- 原始 YAML 文本
+  source_hash   text NOT NULL,             -- source 的 SHA-256（只重写变了的资源）
+  PRIMARY KEY (version_id, resource_id)
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.dsl_resource TO {{rw}};
 
 -- schema_snapshot
 -- 物理结构快照

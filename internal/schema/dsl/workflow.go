@@ -101,12 +101,14 @@ func sdkPointer(spec map[string]any, ns string) string {
 // 结构校验错误按命名空间定位；解析错误定位到最内层解析失败的任务，其次是出错的顶层键。
 // skip 为 true 的位置已由平台规则报告，不再重复。
 func (v *validator) checkWorkflowSDK(d *Document, spec map[string]any, skip func(ptr string) bool) {
-	doc := withJQPlaceholders(spec).(map[string]any)
-	b, err := json.Marshal(doc)
-	if err != nil {
-		return
-	}
-	_, err = parser.FromJSONSource(b)
+	err := sdkMemo.get(v.cache, d.Source, func() error {
+		b, err := json.Marshal(withJQPlaceholders(spec).(map[string]any))
+		if err != nil {
+			return nil
+		}
+		_, err = parser.FromJSONSource(b)
+		return err
+	})
 	if err == nil {
 		return
 	}
@@ -134,6 +136,7 @@ func (v *validator) checkWorkflowSDK(d *Document, spec map[string]any, skip func
 		return
 	}
 	// 解析错误：逐个任务解析，取最内层失败的任务
+	doc := withJQPlaceholders(spec).(map[string]any)
 	var failed []string
 	msgs := map[string]string{}
 	walkTaskDefs(doc["do"], "/spec/do", func(ptr, name string, def any) {
