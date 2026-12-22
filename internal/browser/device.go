@@ -577,6 +577,7 @@ func (b *Bridge) simpleCallID(ctx context.Context, userID uuid.UUID, sessionID, 
 		b.mu.Lock()
 		if s.simple[reqID] == sr {
 			delete(s.simple, reqID)
+			s.abandonLocked(reqID, time.Now())
 		}
 		b.mu.Unlock()
 	}()
@@ -722,6 +723,11 @@ func (b *Bridge) handleSimpleReply(c *connState, raw []byte, kind string) bool {
 	}
 	sr := s.simple[msg.RequestID]
 	want := map[string]string{"tabsResult": "listTabs", "tabOpened": "openTab", "pageActionResult": "pageAction"}[kind]
+	if sr == nil && s.takeAbandonedLocked(msg.RequestID) {
+		b.mu.Unlock()
+		b.logger.Info("丢弃浏览器插件晚到的结果（平台已放弃该请求）", "kind", kind)
+		return true
+	}
 	if sr == nil || sr.kind != want {
 		b.mu.Unlock()
 		return b.protocolViolation(c, kind+" 对应的 requestId 不存在")
@@ -737,6 +743,45 @@ func (b *Bridge) handleSimpleReply(c *connState, raw []byte, kind string) bool {
 }
 
 // takeSimpleErrorLocked 若 error 帧属于简单请求则取出等待者。调用方须持有 b.mu。
+// 晚到结果的记录上限与保留时间（ADR-499）。
+const (
+	abandonedMax = 256
+	abandonedTTL = 10 * time.Minute
+)
+
+// abandonLocked 记录平台已放弃的请求；超过上限时先清理过期的，仍满则丢掉最早的一条。调用方须持有 b.mu。
+func (s *session) abandonLocked(requestID string, now time.Time) {
+	if s.abandoned == nil {
+		s.abandoned = make(map[string]time.Time)
+	}
+	if len(s.abandoned) >= abandonedMax {
+		oldestID, oldest := "", now
+		for id, at := range s.abandoned {
+			if now.Sub(at) > abandonedTTL {
+				delete(s.abandoned, id)
+				continue
+			}
+			if at.Before(oldest) {
+				oldestID, oldest = id, at
+			}
+		}
+		if len(s.abandoned) >= abandonedMax && oldestID != "" {
+			delete(s.abandoned, oldestID)
+		}
+	}
+	s.abandoned[requestID] = now
+}
+
+// takeAbandonedLocked 报告 requestId 是否为平台已放弃的请求（并移除记录）。调用方须持有 b.mu。
+func (s *session) takeAbandonedLocked(requestID string) bool {
+	at, ok := s.abandoned[requestID]
+	if !ok {
+		return false
+	}
+	delete(s.abandoned, requestID)
+	return time.Since(at) <= abandonedTTL
+}
+
 func (s *session) takeSimpleLocked(requestID string) *simpleRequest {
 	sr := s.simple[requestID]
 	if sr != nil {

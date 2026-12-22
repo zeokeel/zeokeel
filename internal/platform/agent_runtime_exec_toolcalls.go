@@ -190,6 +190,9 @@ func agentBashAllowedForTask(task *Task, opts AgentRuntimeOptions) bool {
 	if isAgentSubtask(task) { // 子任务只读，不执行命令（ADR-469）
 		return false
 	}
+	if opts.Shell != nil && opts.AutoApprove && agentAutoApproveTaskApplies(task) { // 助理免确认（ADR-500）
+		return true
+	}
 	return agentBashModeFor(task, opts.Shell != nil, false) != agentBashDenied
 }
 

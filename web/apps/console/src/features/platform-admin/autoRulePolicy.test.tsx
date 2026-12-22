@@ -17,4 +17,16 @@ describe('管理员：助理自动执行规则（ADR-265）', () => {
     expect(html).toContain('只显示数量，不显示规则内容')
     expect(html).toContain('data-action="auto-rule-policy-enabled"')
   })
+
+  it('助理免确认开关（ADR-500）：默认开启，说明仍会确认的情形', async () => {
+    const html = await renderHtml(
+      <AutoRulePolicyView
+        policy={{ enabled: true, maxRisk: 'medium', autoApprove: true, activeRules: 0, users: 0 }}
+        onChange={() => {}}
+      />,
+    )
+    expect(html).toContain('data-action="auto-rule-policy-auto-approve"')
+    expect(html).toContain('助理免确认')
+    expect(html).toContain('外部系统委托的任务')
+  })
 })

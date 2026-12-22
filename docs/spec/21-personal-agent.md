@@ -923,6 +923,8 @@ CREATE INDEX ix_agent_activity_user ON platform.agent_activity (user_id, at DESC
 
 ### 21.8.5 "总是允许" 规则（已实现，ADR-264～266）
 
+> **ADR-500 助理免确认：** 管理员设置 `agent.auto_approve.enabled`（缺省开启，`auto_rule.policy.set` 的 `autoApprove`）开启时，员工自己的助理任务不再询问站点授权、命令审批、能力写操作确认、连接器发送确认与网页内逐次确认，"总是允许" 规则因此不再需要；来源含 `mcp_inbound` / `inbound_webhook` 的任务、应用要求的人工确认（删除、高风险、`Confirm = human`）与审批流照旧。关闭后恢复本节与第 20.6.5 节的逐项确认。
+
 **员工视角。** 助理读过外部内容后要新建一位客户，对话里弹出确认卡。卡片除 "允许执行 / 不执行" 外有 "总是允许…"：
 
 1. 点开后选择范围（单选，默认第一项）：
@@ -1195,6 +1197,8 @@ type Box interface {
 > - 不做 `agent.browser.extension_ids` 与扩展 Origin 校验（ADR-191 已定：认证凭设备令牌，Origin 不作授权依据）。
 
 ### 21.10.2 结构化动作（新增，`evaluate` 降为高级）
+
+> **ADR-499（插件 0.4.1）：** 每个页面动作在插件端有总时限（比平台等待上限短 5 秒），页面没有回应时返回 `timeout` 并解除调试、释放标签页；动作前唤醒被浏览器丢弃（`tab.discarded`，重新加载）或冻结（`tab.frozen`，`Page.setWebLifecycleState active`）的后台标签页，不切换员工当前的标签页。
 
 > **已实现（2026-12-19，ADR-471）：** 作为任意 JS 的补充，不降级 `evaluate`（实现名 `browser_run_script`）。实现要点（以 ADR-471 为准，与下表不同处以此为准）：
 > - 协议用 v1 帧 `pageAction {requestId, tabId, expectedOrigin, action, args, digest?}` → `pageActionResult {requestId, ok, action, tabId, url, title, data, durationMs}`，失败为 `error` 帧；`action` 为 `read / screenshot / wait / click / type / select / press / scroll / back / close`。

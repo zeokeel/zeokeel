@@ -24,6 +24,10 @@
   const IDLE_DETACH_MS = 60000; // 只读动作结束后空闲多久解除调试（提示条随之消失）
   const ACTION_SETTLE_MS = 300; // 点击/按键后等待页面响应（发出请求、开始导航）的时间
   const NAV_LOAD_TIMEOUT_MS = 10000;
+  // 页面动作在插件端的总时限（比平台等待上限短 5 秒，ADR-499）：页面没有回应（如后台标签页被浏览器休眠）时
+  // 按时限报错并释放标签页，避免平台已放弃而插件仍占着标签页，之后的动作一直 tab_busy。
+  const PAGE_ACTION_DEADLINE_MS = { read: 25000, screenshot: 65000, wait: 40000, scroll: 25000, back: 25000, click: 55000, type: 55000, select: 55000, press: 55000 };
+  const UNRESPONSIVE_MESSAGE = "页面没有响应（后台标签页可能被浏览器休眠了）：请让员工在浏览器里切换到这个标签页，再重试。";
   const BANNER_LINGER_MS = 1500; // 动作结束后横幅再停留多久（连续动作之间不闪烁）
   const SELF_CLOSE_GRACE_MS = 2000; // 助理自己关闭最后一个标签页导致标签组消失，不算员工叫停
   const MAX_ASSISTANT_NAME = 40;
@@ -943,6 +947,21 @@
       throw actionError("action_failed", "页面操作失败：" + String(v.error));
     }
 
+    // wakeTab 唤醒被浏览器丢弃或冻结的后台标签页（ADR-499）：丢弃的重新加载，冻结的经调试协议恢复为活动状态。
+    // 都不切换员工当前看的标签页。
+    async function wakeTab(tab) {
+      if (tab.discarded) {
+        try { await cb((done) => chrome.tabs.reload(tab.id, {}, done)); } catch (_) { return; }
+        await sleep(ACTION_SETTLE_MS);
+        await waitTabComplete(tab.id, NAV_LOAD_TIMEOUT_MS);
+        return;
+      }
+      if (tab.frozen) {
+        await attachDebugger(tab.id);
+        await sendCommand(tab.id, "Page.setWebLifecycleState", { state: "active" }).catch(() => { /* 不支持时照常执行 */ });
+      }
+    }
+
     async function waitTabComplete(tabId, ms) {
       const deadline = now() + ms;
       for (;;) {
@@ -1124,8 +1143,10 @@
       busy.set(tab.id, st);
       updateBadge();
       let ctl = null;
-      try {
+      // run 执行动作主体，返回结果数据。
+      const run = async () => {
         let data;
+        await wakeTab(tab);
         if (action === "back") {
           try { await cb((done) => chrome.tabs.goBack(tab.id, done)); } catch (err) {
             throw actionError("navigation_failed", "没有可以后退的页面：" + err.message);
@@ -1165,6 +1186,18 @@
           if (st.aborted) throw actionError(st.aborted.code, st.aborted.message);
           data = await runAction(st, tab, action, args);
         }
+        return data;
+      };
+      try {
+        let timer;
+        const deadline = new Promise((_, reject) => {
+          timer = setT(() => {
+            if (!st.aborted) st.aborted = { code: "timeout", message: UNRESPONSIVE_MESSAGE };
+            reject(actionError("timeout", UNRESPONSIVE_MESSAGE));
+          }, PAGE_ACTION_DEADLINE_MS[action] || 25000);
+        });
+        let data;
+        try { data = await Promise.race([run(), deadline]); } finally { clearT(timer); }
         if (st.aborted) throw actionError(st.aborted.code, st.aborted.message);
         let latest = tab;
         try { latest = await getTab(tab.id); } catch (_) { /* 用动作前的信息 */ }
@@ -1176,6 +1209,11 @@
         let message = e.message;
         if (/not attached/i.test(message) && !st.aborted) { code = "debugger_detached"; message = "调试连接已断开，本次操作已停止，请重试。"; }
         fail(code, message, { url: tab.url || "" });
+        // 页面没有回应：解除调试，让卡住的调试命令结束；下次动作重新附加（ADR-499）。
+        if (code === "timeout" && st.aborted && st.aborted.message === UNRESPONSIVE_MESSAGE) {
+          if (ctl) ctl.ended = true;
+          await withTimeout(hostDetach(tab.id), DETACH_TIMEOUT_MS, "detach").catch(() => {});
+        }
       } finally {
         if (busy.get(tab.id) === st) busy.delete(tab.id);
         updateBadge();

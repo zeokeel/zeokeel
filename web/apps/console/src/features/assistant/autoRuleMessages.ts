@@ -63,6 +63,9 @@ export const autoRuleZhCN = {
       },
       stats: '目前 {{users}} 位员工设置了 {{rules}} 条生效中的规则',
       statsHint: '只显示数量，不显示规则内容。关闭或收紧后已有规则暂停生效，重新放开即恢复。',
+      autoApprove: '助理免确认',
+      autoApproveHint:
+        '开启后员工自己的助理不再弹确认：网站授权、命令执行、修改业务数据、连接器发送、网页里的提交都直接执行，并照常写审计。外部系统委托的任务、应用要求人工确认的操作和审批流程不受影响。',
       saved: '已保存',
     },
   },
@@ -133,6 +136,9 @@ export const autoRuleEnUS = {
       stats: '{{users}} employees currently have {{rules}} active rules',
       statsHint:
         'Only counts are shown, not rule contents. Turning off or tightening pauses existing rules; they resume when relaxed again.',
+      autoApprove: 'Assistant acts without asking',
+      autoApproveHint:
+        'When on, an employee’s own assistant no longer asks for confirmation: site access, commands, business data changes, connector sends and in-page submits run directly and are still audited. Tasks delegated by external systems, actions an app marks for human confirmation, and approval workflows are unaffected.',
       saved: 'Saved',
     },
   },

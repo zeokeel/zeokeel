@@ -835,3 +835,21 @@ func TestBrowserSiteBlocklistSettingsUpdateReadOnly(t *testing.T) {
 		wantCode(t, err, contract.CodeValidationFailed)
 	}
 }
+
+// ADR-499：结构化页面动作在活动时间线中记为 page_<动作>（ADR-471），活动查询的输出 Schema 必须接受，
+// 否则只要时间线里有一条页面动作，整页活动都查询失败。
+func TestBrowserActivityPageActions(t *testing.T) {
+	e, fake := newBrowserTestEnv(t)
+	uA := e.seedUser(t, uniq("browser_act_page"))
+	at := time.Now().UTC().Truncate(time.Second)
+	var items []BrowserActivityItem
+	for i, a := range []string{"read", "screenshot", "wait", "click", "type", "select", "press", "scroll", "back", "close"} {
+		items = append(items, BrowserActivityItem{At: at.Add(-time.Duration(i) * time.Second), SessionID: "sess-1", Action: "page_" + a,
+			URL: "https://crm.example.com/app", Origin: "https://crm.example.com", Result: json.RawMessage(`{}`), Outcome: "ok", TabID: 7})
+	}
+	fake.activityPage = BrowserActivityPage{Items: items}
+	out := e.mustBrowserInvoke(t, principal(uA), "platform.browser.activity", map[string]any{})
+	if got, _ := out["items"].([]any); len(got) != len(items) {
+		t.Fatalf("activity.items = %#v", out["items"])
+	}
+}

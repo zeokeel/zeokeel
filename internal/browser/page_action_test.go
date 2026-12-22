@@ -162,3 +162,39 @@ func TestPageActionValidationBusyAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// ADR-499：平台已放弃（超时 / 取消）的请求，插件晚到的结果与错误直接丢弃，不算协议违规、不吊销会话。
+func TestPageActionLateReplyAfterGiveUp(t *testing.T) {
+	env := newBridgeEnv(t, nil)
+	info, ext := env.connect()
+	for _, late := range []string{"pageActionResult", "error"} {
+		ctx, cancel := context.WithCancel(context.Background())
+		c := &pageActionCall{ch: make(chan pageActionOut, 1)}
+		run.Go(context.Background(), "test-page-action-cancel", func(context.Context) error {
+			res, err := env.bridge.PageAction(ctx, PageActionRequest{UserID: env.user, SessionID: info.SessionID, TaskID: "task-1",
+				TabID: testTabID, ExpectedOrigin: testOrigin + "/", Action: "read", Args: json.RawMessage(`{}`)})
+			c.ch <- pageActionOut{res, err}
+			return nil
+		}, nil)
+		m := ext.expectType("pageAction", 2*time.Second)
+		cancel()
+		if _, err := c.wait(t); err == nil {
+			t.Fatal("取消后应返回错误")
+		}
+		if late == "error" {
+			ext.send(map[string]any{"type": "error", "requestId": m["requestId"], "code": "timeout", "message": "页面没有响应", "tabId": testTabID})
+		} else {
+			ext.send(map[string]any{"type": "pageActionResult", "requestId": m["requestId"], "ok": true, "action": "read", "tabId": testTabID,
+				"url": testPageURL, "title": "CRM", "data": map[string]any{}})
+		}
+		// 会话仍在：下一次动作照常完成
+		next := startPageAction(t, env.bridge, PageActionRequest{UserID: env.user, SessionID: info.SessionID, TaskID: "task-1",
+			TabID: testTabID, ExpectedOrigin: testOrigin + "/", Action: "read", Args: json.RawMessage(`{}`)})
+		m2 := ext.expectType("pageAction", 2*time.Second)
+		ext.send(map[string]any{"type": "pageActionResult", "requestId": m2["requestId"], "ok": true, "action": "read", "tabId": testTabID,
+			"url": testPageURL, "title": "CRM", "data": map[string]any{}})
+		if _, err := next.wait(t); err != nil {
+			t.Fatalf("晚到的 %s 不应断开会话: %v", late, err)
+		}
+	}
+}

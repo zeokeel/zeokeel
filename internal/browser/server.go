@@ -432,6 +432,12 @@ func (b *Bridge) handleMessage(c *connState, raw []byte) bool {
 		Type string `json:"type"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil || env.Type == "" {
+		// 只记录长度与首尾字符（不记内容，可能含页面文字）便于排查：如大消息被分帧时只收到一段（ADR-499）。
+		first, last := "", ""
+		if len(raw) > 0 {
+			first, last = string(raw[0]), string(raw[len(raw)-1])
+		}
+		b.logger.Warn("浏览器插件消息无法解析", "bytes", len(raw), "first", first, "last", last)
 		return b.protocolViolation(c, "消息结构非法")
 	}
 	switch env.Type {
@@ -604,6 +610,11 @@ func (b *Bridge) handleExtensionError(c *connState, raw []byte) bool {
 		return true
 	}
 	req := s.requests[msg.RequestID]
+	if req == nil && s.takeAbandonedLocked(msg.RequestID) {
+		b.mu.Unlock()
+		b.logger.Info("丢弃浏览器插件晚到的错误（平台已放弃该请求）")
+		return true
+	}
 	if req == nil {
 		b.mu.Unlock()
 		return b.protocolViolation(c, "error 对应的 requestId 不存在")

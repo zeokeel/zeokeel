@@ -409,7 +409,8 @@ func (s *Service) browserSpecs() []contract.CapabilitySpec {
 
 	itemSchema := `{"type":"object","properties":{` +
 		`"at":` + dateTime + `,` +
-		`"action":{"type":"string","enum":["evaluate","confirm","grant","guard_request","open_tab","list_tabs","user_stop"]},` +
+		`"action":{"type":"string","enum":["evaluate","confirm","grant","guard_request","open_tab","list_tabs","user_stop",` +
+		`"page_read","page_screenshot","page_wait","page_click","page_type","page_select","page_press","page_scroll","page_back","page_close"]},` +
 		`"url":{"type":"string"},` +
 		`"result":{},` +
 		`"taskId":{"type":"string"},` +

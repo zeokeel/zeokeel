@@ -124,6 +124,8 @@ type session struct {
 	guards map[int]*tabGuard
 	// simple 是在途的简单请求（listTabs / openTab）：requestId → 等待者。
 	simple map[string]*simpleRequest
+	// abandoned 记录平台已放弃（超时 / 取消）的简单请求 ID 与放弃时间：插件晚到的结果直接丢弃，不算协议违规（ADR-499）。
+	abandoned map[string]time.Time
 	// lastTaskID 是最近一次使用浏览器的任务；stopped 是员工叫停的任务（ADR-475，user_stop.go）。
 	lastTaskID string
 	stopped    map[string]time.Time

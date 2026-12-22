@@ -715,7 +715,7 @@ func (g *connectorGate) submit(ctx context.Context, task *Task, exec *ConnectorE
 	batchTitle, action := connectorSendTitle(title, titles)
 	identity, note := connectorSendIdentity(name, title, action, idents)
 	in := BatchConfirmationInput{UserID: task.UserID, TaskID: task.ID, Executor: connectorSendExecutor, Title: batchTitle, Action: action,
-		Identity: identity, Note: note, Items: items}
+		Identity: identity, Note: note, Items: items, AutoApprove: s.agentAutoApprove(ctx, task)}
 	if ruleOK {
 		in.RuleKey, in.RuleLabel = connectorSendRuleKey(name, all), connectorSendRuleLabel(title, items)
 		if task.ConversationID != uuid.Nil {

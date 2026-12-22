@@ -20,7 +20,8 @@ type TaskDoc struct {
 // TaskDocs 列出执行器支持的全部任务类型（compile.go 中 walk 的各分支）。
 var TaskDocs = []TaskDoc{
 	{"call: zeokeel", "调用平台能力：`with.capability` 为能力 ID，`with.args` 为参数（值可含 ${ }）。保存时规范化为 `call: zeokeel:1.0.0@default`。" +
-		"被调用能力必须是 query 或幂等（Idempotent）的 mutation / job；需要人工确认的能力在流程中返回 confirmation_unavailable；Confirm = approval 的能力返回 pending_approval",
+		"被调用能力必须是 query 或幂等（Idempotent）的 mutation / job；需要人工确认的能力在流程中返回 confirmation_unavailable；Confirm = approval 的能力返回 pending_approval。" +
+		"参数必须符合能力的 inputSchema（保存时不检查，运行时不符合即 invalid_input）：查询能力的 limit 最大 200，需要更多时按 cursor 分页或缩小 filter",
 		"- notify:\n    call: zeokeel\n    with:\n      capability: platform.notification.send\n      args: {toRole: crm/finance, title: '${ \"赢单：\" + input.name }'}"},
 	{"set", "设置任务输出（对象，值可含 ${ }）",
 		"- init:\n    set: {total: '${ input.qty * 2 }', status: new}"},

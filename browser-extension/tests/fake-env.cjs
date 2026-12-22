@@ -83,6 +83,7 @@ function makeEnv(opts) {
           chrome.runtime.lastError = { message: "Debugger is not attached to the tab with id: " + t.tabId };
           cb(); chrome.runtime.lastError = null; return;
         }
+        if (o.hang && o.hang(t.tabId, method, params)) return; // 模拟休眠标签页：命令永远没有回应
         if (o.onCommand) {
           const r = o.onCommand(t.tabId, method, params);
           if (r !== undefined) return setImmediate(() => cb(r));

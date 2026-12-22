@@ -144,6 +144,8 @@ type Deps struct {
 // Service 实现平台领域能力（第 10.13 节）与 registry 需要的平台库存储。
 type Service struct {
 	d Deps
+	// autoApproveDefaultOff 为 true 时，未设置 agent.auto_approve.enabled 视为关闭（只供测试环境使用，ADR-500）。
+	autoApproveDefaultOff atomic.Bool
 	// assistantDisabled 由 cmd 按 assistant.enabled 设置（默认 false=启用）；仅用于 personal.chat 的显式降级（M6）。
 	assistantDisabled atomic.Bool
 	// batch 是批量确认执行器（ADR-387，RegisterBatchExecutor）。

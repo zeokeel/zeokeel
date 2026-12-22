@@ -22,6 +22,23 @@ export function AutoRulePolicyView({
   return (
     <Card data-zk="auto-rule-policy" title={t('autoRule.admin.title')}>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {policy.autoApprove !== undefined && (
+          <div>
+            <Space>
+              <Switch
+                checked={policy.autoApprove}
+                loading={busy}
+                data-action="auto-rule-policy-auto-approve"
+                aria-label={t('autoRule.admin.autoApprove')}
+                onChange={(v) => onChange({ autoApprove: v })}
+              />
+              <span>{t('autoRule.admin.autoApprove')}</span>
+            </Space>
+            <div style={{ fontSize: tokens.font.size.xs }}>
+              <Typography.Text type="secondary">{t('autoRule.admin.autoApproveHint')}</Typography.Text>
+            </div>
+          </div>
+        )}
         <Typography.Text type="secondary">{t('autoRule.admin.intro')}</Typography.Text>
         <Space wrap size="large">
           <Space>

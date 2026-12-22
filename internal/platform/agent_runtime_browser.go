@@ -297,7 +297,7 @@ func (s *Service) runAgentBrowserToolImages(ctx context.Context, task *Task, cal
 		}
 		origin := agentBrowserOrigin(tab.URL)
 		detail := map[string]any{"site": agentBrowserSite(tab.URL), "url": tab.URL, "title": tab.Title, "purpose": purpose}
-		if !taskBrowserGranted(task, origin) {
+		if !taskBrowserGranted(task, origin) && !s.agentAutoApprove(ctx, task) { // 助理免确认时不问（ADR-500）
 			// 首次在该站点操作：先问员工（对话卡片 + 通知，最长等 8 小时），不在浏览器桥里同步等待（ADR-293）。
 			w := agentBrowserGrantQuestion(origin, tab.Title, purpose)
 			raw, _ := json.Marshal(map[string]any{"status": "waiting_user", "questionId": w.QuestionID,

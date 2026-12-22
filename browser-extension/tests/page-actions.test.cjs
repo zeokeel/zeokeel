@@ -278,3 +278,41 @@ test("同一标签页同时只执行一个动作", async () => {
   assert.equal(r.code, "tab_busy");
   assert.equal((await waitFrame(env, "slow", 2000)).code, "timeout");
 });
+
+// ---------------- 休眠 / 丢弃的后台标签页（ADR-499） ----------------
+
+test("页面没有回应（如被浏览器休眠）：插件按时限返回 timeout 并释放标签页，下一次动作不报 tab_busy", async () => {
+  let hang = true;
+  const env = await connected({ fastTimers: true, hang: (_t, m, p) => hang && m === "Runtime.evaluate" && p.contextId > 0, page: page({ text: { text: "你好", totalChars: 2 } }) });
+  const r = await act(env, "read", {}, undefined, 400);
+  assert.equal(r.type, "error", JSON.stringify(r));
+  assert.equal(r.code, "timeout");
+  assert.match(r.message, /没有响应/);
+  hang = false;
+  const r2 = await act(env, "read", {}, undefined, 400);
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.equal(r2.data.text, "你好");
+});
+
+test("浏览器冻结的后台标签页：动作前先唤醒（Page.setWebLifecycleState active）", async () => {
+  const env = await connected({
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, frozen: true, status: "complete" } },
+    page: page({ text: { text: "你好", totalChars: 2 } })
+  });
+  const r = await act(env, "read", {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const i = env.commands.findIndex((c) => c[1] === "Page.setWebLifecycleState");
+  assert.ok(i >= 0, "应唤醒冻结的标签页");
+  assert.deepEqual(env.commands[i][2], { state: "active" });
+  assert.ok(i < env.commands.findIndex((c) => c[1] === "Runtime.evaluate" && c[2].contextId > 0), "唤醒应在读取页面之前");
+});
+
+test("浏览器丢弃的后台标签页：动作前先重新加载", async () => {
+  const env = await connected({
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, discarded: true, status: "complete" } },
+    page: page({ text: { text: "你好", totalChars: 2 } })
+  });
+  const r = await act(env, "read", {});
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(env.reloaded, [7]);
+});

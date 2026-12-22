@@ -4136,6 +4136,31 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-500 助理免确认：员工自己的助理任务默认不再弹授权与确认卡（已接受，2026-12-22；修订第 20.6.5、21.8.5 节）
+
+- **背景**：员工反馈助理 "干一点活就要允许一次"，要求默认全部放行、尽量少打扰。原有询问：站点授权（ADR-293，每个任务每个站点一次）、读过外部内容后的命令审批（ADR-242）、autonomous 任务的能力写操作确认（第 10.6.4 节）、连接器发送确认（ADR-387）、网页里提交 / 修改请求的逐次确认（第 20.6.5 节）。
+- **决策**：
+  1. 新增平台设置 `agent.auto_approve.enabled`（布尔，缺省为开启），放在管理员 "助理自动执行规则" 卡片里（`platform.assistant.auto_rule.policy.get/set` 增加 `autoApprove`）。
+  2. 开启时，员工自己的助理任务（对话、IM、定时任务）：站点授权不问；命令直接执行（含读过外部内容、粘贴内容的任务）；能力调用以 `user_directive` 身份发起；连接器发送不等确认直接执行（确认记录 `decided_via = rule`）；浏览器桥对该任务的逐次确认直接放行。
+  3. 不受影响：来源含 `mcp_inbound`、`inbound_webhook` 的任务（外部系统驱动）；应用声明 `Confirm = human`、删除类与高风险能力在 registry 的确认（第二道闸）；他人审批流；预算与沙箱边界。所有动作照常写审计。
+  4. 读取开关失败按关闭处理。
+- **后果**：默认情况下员工几乎不再被打断，代价是网页或外部内容里的诱导指令可以借员工身份执行命令、改数据、发消息，事后只能从审计与活动时间线追查。需要严格控制的部署由管理员关闭开关，恢复原有逐项确认。测试环境默认关闭（既有用例覆盖确认路径）。回归用例：`TestAgentAutoApprovePolicy`、`TestAgentAutoApproveCommands`、`TestAgentAutoApproveCapabilityWrites`、`TestAgentAutoApproveBrowserGrant`、`TestAgentAutoApproveConnectorSend`、`TestBrowserRuntimeConfirmAutoApprove`、`autoRulePolicy.test.tsx`。
+
+## ADR-499 浏览器操作修复：界面回答记录许可、活动时间线接受页面动作、插件端动作时限与唤醒休眠标签页（已接受，2026-12-22；修订第 20.6.5、21.10.2 节）
+
+- **背景**：demo 上员工让助理自测浏览器工具。只读类（看标签页、打开、读取、截图）可用，操作类（输入、点击、按键、滚动、后退、执行脚本）全部不能用：员工点了 "允许在这个网站操作"，助理重做时又弹同一张卡。排查发现三个问题：
+  1. 界面提交回答走 `platform.agent.task.answer` 的处理函数，它复制了 `AnswerAgentUserQuestion` 的逻辑，但漏了 `recordBashApprovalTx` 与 `recordBrowserGrantTx`，站点授权（ADR-293）和命令许可（ADR-242）都没有记入 `agent_task.used`。原有测试直接调内部函数，没有经过能力。
+  2. 结构化页面动作在活动时间线里记为 `page_<动作>`（ADR-471），但 `platform.browser.activity` 输出 Schema 的 `action` 枚举没有这些值，时间线里只要有一条页面动作，整个查询就报 "输出不符合 outputSchema"（demo 两天 54 次），"我的浏览器" 活动页打不开。
+  3. 员工开着 89 个标签页（Edge），读取后台的 GitHub、Docker Hub 页面时平台等满 30 秒超时；插件端的动作仍卡在调试命令上没有结束，标签页一直被占，之后的读取与截图都返回 `tab_busy`。推断是浏览器把后台标签页休眠（冻结）了，调试命令得不到回应，本地没有复现真实休眠。
+- **决策**：
+  1. `platform.agent.task.answer` 在顺延墙钟后、迁移前调用 `recordBashApprovalTx` 与 `recordBrowserGrantTx`，与 `AnswerAgentUserQuestion` 一致。
+  2. 活动输出 Schema 的 `action` 枚举加入 `page_read`、`page_screenshot`、`page_wait`、`page_click`、`page_type`、`page_select`、`page_press`、`page_scroll`、`page_back`、`page_close`；前端活动页给这些动作与 `user_stop` 中文名。
+  3. 插件 0.4.1：每个页面动作在插件端有总时限，比平台等待上限短 5 秒（读取 / 滚动 / 后退 25 秒、等待 40 秒、截图 65 秒、点击 / 输入 / 选择 / 按键 55 秒）。到时限返回 `timeout`（"页面没有响应（后台标签页可能被浏览器休眠了）……"），解除该标签页的调试并释放标签页，下次动作重新附加。
+  4. 动作开始前唤醒后台标签页，不切换员工当前看的标签页：`tab.discarded` 的先 `chrome.tabs.reload` 并等加载完成；`tab.frozen` 的附加调试后发 `Page.setWebLifecycleState {state: "active"}`，不支持时照常执行。
+  5. 浏览器桥记住本会话最近放弃（超时 / 取消）的简单请求 ID（最多 256 条、保留 10 分钟）：插件晚到的 `pageActionResult` / `tabsResult` / `tabOpened` / `error` 直接丢弃并记信息日志，不再按 "requestId 不存在" 判协议违规、吊销会话（demo 上两次 "插件中途断开" 即由此引起）。无法解析的入站消息只记长度与首尾字符，便于排查。
+  6. 搭建助手的流程写法说明补充：`call: zeokeel` 的参数必须符合能力 inputSchema（保存时不检查），查询能力 `limit` 最大 200。demo 上 CRM 的 `daily-stock-check` 每天 08:00 因 `limit: 500` 失败。
+- **后果**：员工点 "允许" 后助理能继续操作；命令审批点 "允许执行" 也不再重复询问。活动页恢复。休眠标签页最坏情况下返回明确原因而不是一直 "正忙"；唤醒是否对 Edge 睡眠标签页有效待真机验证。插件需要员工更新到 0.4.1 才有第 3、4 条；旧插件仍受第 1、2 条修复。回归用例：`TestAgentTaskAnswerCapabilityRecordsCommandApproval`、`TestAgentTaskAnswerCapabilityRecordsBrowserGrant`、`TestBrowserActivityPageActions`、`browserActivity.test.ts`、`page-actions.test.cjs` 的三个休眠 / 丢弃用例、`TestPageActionLateReplyAfterGiveUp`、`TestWorkflowKnowledgeText`。
+
 ## ADR-498 腾讯会议连接器：官方命令行 tmeet，员工各自授权；没有 --dry-run 的连接器确认前不预演（已接受，2026-12-21；修订第 2.1.4、23.5.2 节）
 
 - **背景**：DeepSeek dsh 0.3.0-rc.4 的腾讯会议连接器（`@deepseek-ai/dsh-tencent-meeting`）包装腾讯官方命令行 `tmeet`（`@tencentcloud/tmeet`，MIT，仓库 TencentCloud/tencentmeeting-cli）：`auth login --no-browser` 打印授权链接，员工登录确认；官方技能 `tmeet-skill` 在仓库的 `skills/` 下。用户要求 dsh 里的连接器都默认放上。

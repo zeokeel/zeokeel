@@ -64,7 +64,7 @@ func TestWorkflowKnowledgeText(t *testing.T) {
 		}
 	}
 	for _, s := range []string{"run-as", "schedule.cron", "schedule.on", "zeokeel:1.0.0@default", "Idempotent", "platform.notification.send",
-		"1000", "200", "ctx.call"} {
+		"1000", "200", "ctx.call", "limit 最大 200"} {
 		if !strings.Contains(txt, s) {
 			t.Errorf("缺少 %q", s)
 		}

@@ -41,6 +41,9 @@ type browserRuntime struct {
 	shared    browserSharedStore
 	instance  string
 	pollEvery time.Duration
+	// autoApprove 报告该任务是否助理免确认（ADR-500；由 wire 注入 platform.Service.AgentAutoApproveTask）：
+	// 是则网页里的提交 / 修改请求直接放行，不进确认中心。
+	autoApprove func(ctx context.Context, userID uuid.UUID, taskID string) bool
 	// localExec 仅测试注入：替代本实例执行中继动作。
 	localExec func(ctx context.Context, c browserRelayCall) (json.RawMessage, error)
 }
@@ -64,6 +67,9 @@ func (r *browserRuntime) confirmationQueue() *browser.ConfirmationQueue {
 
 // Confirm 实现 browser.Confirmer：登记待确认条目并阻塞等待用户 Decide、ctx 取消或到期（到期/取消返回 false，绝不自动放行）。
 func (r *browserRuntime) Confirm(ctx context.Context, req browser.ConfirmationRequest) (bool, error) {
+	if req.Kind == browser.ConfirmNetworkRequest && req.TaskID != "" && r.autoApprove != nil && r.autoApprove(ctx, req.UserID, req.TaskID) {
+		return true, nil
+	}
 	if r.shared != nil {
 		return r.sharedConfirm(ctx, req)
 	}

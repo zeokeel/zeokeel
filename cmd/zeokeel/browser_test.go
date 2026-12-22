@@ -582,3 +582,38 @@ func TestBrowserRuntimeDevicesAdapter(t *testing.T) {
 		t.Fatalf("错误映射: %v", err)
 	}
 }
+
+// 助理免确认（ADR-500）：任务允许免确认时，网页里的提交 / 修改请求直接放行，不进确认中心；其他请求照常等员工决定。
+func TestBrowserRuntimeConfirmAutoApprove(t *testing.T) {
+	ctx := context.Background()
+	u := uuid.Must(uuid.NewV7())
+	var asked []string
+	rt := &browserRuntime{autoApprove: func(_ context.Context, userID uuid.UUID, taskID string) bool {
+		asked = append(asked, taskID)
+		return userID == u && taskID == "task-2"
+	}}
+	req := browserTestNetworkReq(u, "sess-a", "r-9|1.1")
+	req.Deadline = time.Now().Add(2 * time.Second)
+	allow, err := rt.Confirm(ctx, req)
+	if !allow || err != nil {
+		t.Fatalf("免确认的任务应直接放行: (%v, %v)", allow, err)
+	}
+	if items, _ := rt.ListBrowserConfirmations(ctx, u); len(items) != 0 {
+		t.Fatalf("不应进入确认中心: %+v", items)
+	}
+	other := browserTestNetworkReq(u, "sess-a", "r-10|1.1")
+	other.TaskID = "task-3"
+	ch := browserStartConfirm(ctx, rt, other)
+	browserWaitFor(t, 2*time.Second, "task-3 pending", func() bool {
+		items, _ := rt.ListBrowserConfirmations(ctx, u)
+		return len(items) == 1
+	})
+	items, _ := rt.ListBrowserConfirmations(ctx, u)
+	_, _, _ = rt.DecideBrowserConfirmation(ctx, u, items[0].ID, false)
+	if r := browserWaitConfirm(t, ch, 2*time.Second); r.allow {
+		t.Fatal("不免确认的任务仍要员工决定")
+	}
+	if len(asked) != 2 {
+		t.Fatalf("应按任务判定: %v", asked)
+	}
+}

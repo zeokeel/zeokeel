@@ -740,7 +740,8 @@ callLoop:
 				// bash 可能有任意副作用：按 sideEffect 记录与恢复；不计入 maxWrites（ADR-307：maxWrites 只计业务写操作，命令由命令审批控制）。
 				// 读过外部内容的员工指令任务：执行命令前先问员工（审批卡，ADR-200/242）；已允许的同一命令消费一次许可后执行；
 				// 员工选过「本次对话内都允许」的会话直接执行；本地只读命令（看文件、查版本、检查包能否导入）不问（ADR-364）。
-				if agentBashModeFor(curTask, opts.Shell != nil, false) == agentBashApproval && !agentCommandLocalReadOnly(cmd) &&
+				if !(opts.AutoApprove && agentAutoApproveTaskApplies(curTask)) && // 助理免确认（ADR-500）
+					agentBashModeFor(curTask, opts.Shell != nil, false) == agentBashApproval && !agentCommandLocalReadOnly(cmd) &&
 					(isRoutineTask(curTask) || !s.conversationAllowsCommands(ctx, curTask.ConversationID)) {
 					approved, aerr := s.consumeApprovedCommand(ctx, taskID, cmd)
 					if aerr != nil {
@@ -1002,7 +1003,9 @@ callLoop:
 				callCtx, cancel = context.WithTimeout(ctx, opts.ToolTimeout)
 			}
 			principal := agentPrincipalOf(curTask)
-			if ruleHit = s.agentAutoRuleFor(ctx, curTask, info); ruleHit != nil {
+			if opts.AutoApprove && agentAutoApproveTaskApplies(curTask) {
+				principal.AgentOrigin = contract.AgentOriginUserDirective // 助理免确认：走员工指令的免确认路径（ADR-500）
+			} else if ruleHit = s.agentAutoRuleFor(ctx, curTask, info); ruleHit != nil {
 				principal.AgentOrigin = contract.AgentOriginUserDirective // "总是允许" 命中：走员工指令的免确认路径（ADR-264）
 			} else {
 				principal.AgentGrantExcluded = s.agentGrantExcluded(ctx, curTask, info) // GrantToken 不覆盖时改为确认（ADR-476）

@@ -44,6 +44,8 @@ export interface AutoRule {
 export interface AutoRulePolicy {
   enabled: boolean
   maxRisk: AutoRuleMaxRisk
+  /** 助理免确认（ADR-500）：员工自己的助理任务不再弹授权与确认卡；旧平台不返回。 */
+  autoApprove?: boolean
 }
 
 export interface AutoRuleHit {

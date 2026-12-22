@@ -349,6 +349,13 @@ func (s *Service) agentTaskAnswer(ctx context.Context, c *contract.Call) (*contr
 		if err := s.extendDefaultAgentDeadlineTx(ctx, tx, task, now); err != nil {
 			return nil, err
 		}
+		// 与 AnswerAgentUserQuestion 一致：记录命令许可与站点授权，否则重做时会再问一遍（ADR-499）。
+		if err := recordBashApprovalTx(ctx, tx, task, obj); err != nil {
+			return nil, err
+		}
+		if err := s.recordBrowserGrantTx(ctx, tx, task, obj); err != nil {
+			return nil, err
+		}
 		updated, err := s.transitionTaskTx(ctx, tx, task, TransitionTaskInput{
 			TaskID: task.ID, To: TaskRunning, Trigger: TriggerWaitResolved, Actor: &me,
 		}, nil)

@@ -218,6 +218,10 @@ func (w *wiring) registerInstance(ctx context.Context, env *serveEnv) error {
 	var err error
 	w.subjects = authz.NewSubjects(w.pools.Runtime, authz.SubjectsOptions{})
 	w.browser = &browserRuntime{}
+	// 助理免确认（ADR-500）：网页里的提交 / 修改请求按任务判定是否直接放行（w.platform 在下面创建，调用时已就绪）。
+	w.browser.autoApprove = func(ctx context.Context, userID uuid.UUID, taskID string) bool {
+		return w.platform != nil && w.platform.AgentAutoApproveTask(ctx, userID, taskID)
+	}
 	w.platform, err = platform.New(platform.Deps{
 		Roles: appRoles{w.subjects}, RoleAdmin: appRoleAdmin{roles: w.roleAdminSource} /* wire_perm.go */, Revoker: authRevoker{}, Version: readBuildInfo().Version, PublicURL: cfg.Server.PublicURL,
 		DB: w.pools.Runtime, Confirmed: lateConfirmed{w.registry}, Catalog: capabilityCatalog{w.registry},

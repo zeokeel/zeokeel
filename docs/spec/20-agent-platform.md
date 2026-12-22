@@ -1514,6 +1514,10 @@ type Card struct {
 >
 > **第五轮修订（ADR-293、294）：** 助理任务的站点授权不再在桥内同步等待：`browser_run_script` 遇到本任务未授权的站点时返回问题卡 `approve_browser_<站点哈希>`（`kind = browser_grant`），任务转 `waiting_user`（8 小时），同事务写 `agent_waiting` 通知（"助理想在 <站点> 上操作你的浏览器，需要你允许"）并按偏好推 IM / 邮件，链接直达卡片；员工选 "允许在这个网站操作" 后授权记入 `agent_task.used.browserGrants`，脚本执行时以 `Granted` 交给桥（桥写 `browser_grant` 审计，`reason = task_grant`）。无任务的临时会话仍为 2 分钟同步授权；逐次确认仍为 20 秒。连接码、在线状态、待确认与跨实例动作中继存平台库（`browser_pairing` / `browser_presence` / `browser_confirmation` / `browser_relay`，迁移 0031），多实例部署不再需要对 `/browser/bridge` 做会话粘滞；活动时间线仍为承接实例内存。
 >
+> **ADR-500：** 助理免确认开启（缺省）时，员工自己的助理任务不弹站点授权卡，浏览器桥对该任务的逐次确认直接放行（第 21.8.5 节）。
+>
+> **ADR-499：** 界面经 `platform.agent.task.answer` 回答站点授权卡与命令审批卡时，同样把授权记入 `used.browserGrants`、把命令许可记入 `used.approvedCommands`（与 `AnswerAgentUserQuestion` 一致）。活动时间线的 `action` 还包括结构化页面动作 `page_<动作>`（第 21.10.2 节）。
+>
 > **仍未实现**：结构化动作、专用标签组、任务等待浏览器上线、组策略推送与签名 `.crx`、Worker/弹出窗口/WebSocket 的请求拦截（见 ADR-192 残余风险）。（多实例共享连接已由 ADR-294 实现。）
 
 **代码位置**：扩展独立放在仓库根目录 `browser-extension/`（`manifest.json`、`src/`、`icons/`、`tests/`、`scripts/package.sh`）；`bash scripts/package.sh` 生成 `dist/zeokeel-agent-browser-<version>.zip`，`dist/` 不纳入版本控制。协议 v1 见该目录 README。**平台侧已实现（2026-12-14）**：`internal/browser`（协议 v1 WSS 桥、内存会话/token 哈希、域级授权、逐次确认、活动环形缓冲、审计、策略推送）与 `internal/platform/browser.go`（`platform.browser.policy.get/set`、`session.start/stop`、`activity`；`AppendBrowserAudit` 写 `platform.audit` 哈希链）；`cmd/zeokeel/browser.go` 提供 `browserRuntime` 适配与 `/browser/bridge` 挂载；`settings.go` 校验 `browser.site_blocklist`；`10.12` 路由白名单已登记。生产确认中心后端已实现（`ConfirmationQueue` + `platform.browser.confirmation.list/decide`，`setupBrowser` 注入 `Confirmer: rt`）：用户在 `/me/browser` 明确允许才放行，未决/到期/取消/拒绝一律拒绝（fail-closed）；`/admin/browser`、`/me/browser` 前端由本批一并实现。`evaluate` 目前只有 `internal/browser` 内部 API（`Bridge.Evaluate`），尚未接成 Agent 工具/能力（10.13 未定义 `platform.browser.evaluate`）。**2026-12-15 更新**：`Bridge.Evaluate` 已接成 Agent 运行时元工具 `browser_run_script`（另有 `browser_tabs`/`browser_open`/离线 `browser_connect`，ADR-193），仍不定义能力 `platform.browser.evaluate`。浏览器工具只用于平台之外的网站/系统；本平台内的应用与数据一律用能力工具（ADR-193 使用边界）。

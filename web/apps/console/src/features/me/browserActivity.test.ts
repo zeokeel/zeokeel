@@ -114,6 +114,12 @@ describe('活动时间线：业务化动作 / 结果 / 站点', () => {
     expect(activityActionKey('confirm')).toBe('confirm')
     expect(activityActionKey('grant')).toBe('grant')
     expect(activityActionKey('nope')).toBe('other')
+    // 结构化页面动作与员工中途停止（ADR-471、ADR-499）
+    expect(activityActionKey('page_read')).toBe('page_read')
+    expect(activityActionKey('page_click')).toBe('page_click')
+    expect(activityActionKey('page_close')).toBe('page_close')
+    expect(activityActionKey('user_stop')).toBe('user_stop')
+    expect(activityActionKey('page_nope')).toBe('other')
     expect(activityOutcomeKey('ok')).toBe('ok')
     expect(activityOutcomeKey('denied')).toBe('denied')
     expect(activityOutcomeKey('error')).toBe('error')

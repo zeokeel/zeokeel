@@ -43,6 +43,8 @@ func newTestEnv(t *testing.T, opts ...func(*Deps)) *testEnv {
 	}
 	// 默认注入 fake 运行时引擎，便于契约示例与 runtime.* 能力测试；真实 sandbox 测试可自行覆盖。
 	svc.SetRuntimeEngine(newRuntimeFakeEngine())
+	// 助理免确认（ADR-500）在测试环境默认关闭：既有用例覆盖确认路径，免确认用例自行打开。
+	svc.autoApproveDefaultOff.Store(true)
 	return &testEnv{env: env, svc: svc, admin: &contract.Principal{
 		UserID: uuid.MustParse(env.AdminUserID), ClientID: contract.ClientWebConsole, Channel: contract.ChannelUI, AuthTime: time.Now(),
 	}}

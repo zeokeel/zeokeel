@@ -29,7 +29,7 @@ func (s *Service) assistantAutoRuleSpecs() []contract.CapabilitySpec {
 	scopeOut := `{"type":"object","properties":{"scope":` + scopeEnum + `,"label":{"type":"string"},"covers":{"type":"array","items":{"type":"string"}}}}`
 	ruleOut := `"id":` + uuidType + `,"scope":` + scopeEnum + `,"label":{"type":"string"},"covers":{"type":"array","items":{"type":"string"}},` +
 		`"createdAt":` + dateTime + `,"expiresAt":` + nullDateStr + `,"expired":{"type":"boolean"},"lastUsedAt":` + nullDateStr + `,"useCount":{"type":"integer"}`
-	policyOut := `"enabled":{"type":"boolean"},"maxRisk":{"type":"string","enum":["low","medium"]}`
+	policyOut := `"enabled":{"type":"boolean"},"maxRisk":{"type":"string","enum":["low","medium"]},"autoApprove":{"type":"boolean"}`
 
 	options := querySpec("platform.assistant.auto_rule.options", "查看可设的总是允许范围",
 		"按助理写操作的确认卡给出能否设为 \"总是允许\"、可选范围（这类操作 / 仅这一个操作）与有效期。只看本人的助理确认。",
@@ -82,7 +82,8 @@ func (s *Service) assistantAutoRuleSpecs() []contract.CapabilitySpec {
 
 	pset := mutationSpec("platform.assistant.auto_rule.policy.set", "设置助理自动执行规则策略",
 		"开启或关闭员工的 \"总是允许\" 规则，或限制可自动执行的最高风险（low / medium）。关闭或收紧后已有规则保留但暂停生效。",
-		contract.RiskMedium, false, prop("enabled", `{"type":"boolean"}`)+","+prop("maxRisk", `{"type":"string","enum":["low","medium"]}`),
+		contract.RiskMedium, false, prop("enabled", `{"type":"boolean"}`)+","+prop("maxRisk", `{"type":"string","enum":["low","medium"]}`)+","+
+			prop("autoApprove", `{"type":"boolean","description":"助理免确认（ADR-500）：员工自己的助理任务不再弹授权与确认卡"}`),
 		outSchema(policyOut, "enabled", "maxRisk"), nil, s.autoRulePolicySet,
 		ex("只允许低风险操作自动执行", `{"maxRisk":"low"}`, ""))
 	uiOnly(&pset)
@@ -388,19 +389,21 @@ func (s *Service) autoRulePolicyGet(ctx context.Context, c *contract.Call) (*con
 	if err != nil {
 		return nil, fmt.Errorf("读取自动执行规则策略: %w", err)
 	}
-	return result(map[string]any{"enabled": pol.Enabled, "maxRisk": riskName(pol.MaxRisk), "activeRules": rules, "users": users}), nil
+	return result(map[string]any{"enabled": pol.Enabled, "maxRisk": riskName(pol.MaxRisk), "activeRules": rules, "users": users,
+		"autoApprove": s.agentAutoApproveEnabled(ctx)}), nil
 }
 
 func (s *Service) autoRulePolicySet(ctx context.Context, c *contract.Call) (*contract.Result, error) {
 	var in struct {
-		Enabled *bool   `json:"enabled"`
-		MaxRisk *string `json:"maxRisk"`
+		Enabled     *bool   `json:"enabled"`
+		MaxRisk     *string `json:"maxRisk"`
+		AutoApprove *bool   `json:"autoApprove"`
 	}
 	if err := decodeArgs(c, &in); err != nil {
 		return nil, err
 	}
-	if in.Enabled == nil && in.MaxRisk == nil {
-		return nil, validation("enabled", reasonRequired, "至少给出 enabled 或 maxRisk")
+	if in.Enabled == nil && in.MaxRisk == nil && in.AutoApprove == nil {
+		return nil, validation("enabled", reasonRequired, "至少给出 enabled、maxRisk 或 autoApprove")
 	}
 	out := map[string]any{}
 	res, err := s.mutate(ctx, c, func(ctx context.Context, tx pgx.Tx) (*outcome, error) {
@@ -415,11 +418,21 @@ func (s *Service) autoRulePolicySet(ctx context.Context, c *contract.Call) (*con
 				return nil, fmt.Errorf("写入设置 %s: %w", SettingAutoRuleMaxRisk, err)
 			}
 		}
+		if in.AutoApprove != nil {
+			if err := store.PutSetting(ctx, tx, SettingAgentAutoApprove, *in.AutoApprove, by, now); err != nil {
+				return nil, fmt.Errorf("写入设置 %s: %w", SettingAgentAutoApprove, err)
+			}
+		}
 		pol, err := autoRulePolicyTx(ctx, tx)
 		if err != nil {
 			return nil, err
 		}
 		out["enabled"], out["maxRisk"] = pol.Enabled, riskName(pol.MaxRisk)
+		auto := !s.autoApproveDefaultOff.Load()
+		if raw, gerr := store.GetSetting(ctx, tx, SettingAgentAutoApprove); gerr == nil {
+			_ = json.Unmarshal(raw, &auto)
+		}
+		out["autoApprove"] = auto
 		return &outcome{Value: out}, nil
 	})
 	if err != nil {

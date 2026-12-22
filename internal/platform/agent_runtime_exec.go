@@ -139,6 +139,7 @@ func (s *Service) RunTask(ctx context.Context, taskID uuid.UUID) (*AgentRunResul
 
 func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdvanceResult, error) {
 	opts := s.agentRuntimeOptions()
+	opts.AutoApprove = s.agentAutoApproveEnabled(ctx)
 	taskID := task.ID
 	now := s.d.Now()
 

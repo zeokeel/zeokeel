@@ -166,6 +166,8 @@ const (
 
 // AgentRuntimeOptions 是执行内核的依赖注入（cmd 的 setupAgentRuntime 调用 SetAgentRuntime）。
 type AgentRuntimeOptions struct {
+	// AutoApprove 是本回合读取的助理免确认开关（ADR-500；由 advanceRunningTask 设置，不由 cmd 注入）。
+	AutoApprove bool
 	// Model 是模型适配器（cmd：assistant.NewProvider；测试：fake）。
 	Model AgentModel
 	// Invoker 执行工具调用（cmd：lateInvoker{w.registry}，经 registry ChannelAgent 管道；测试：fake）。

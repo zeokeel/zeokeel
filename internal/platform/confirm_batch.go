@@ -90,7 +90,9 @@ type BatchConfirmationInput struct {
 	// RuleKey 非空时确认卡提供 "这次对话里，再发给这些人不用问我"；键由执行器一方计算（连接器 + 目标集合）。
 	RuleKey   string
 	RuleLabel string
-	Items     []BatchItem
+	// AutoApprove 为 true 时不等员工确认，直接按规则执行（助理免确认，ADR-500；记为 decided_via = rule）。
+	AutoApprove bool
+	Items       []BatchItem
 }
 
 // BatchCreated 是创建结果：Ruled 时已按会话规则直接执行，Status 为逐项结果。
@@ -286,6 +288,9 @@ func (s *Service) CreateBatchConfirmation(ctx context.Context, in BatchConfirmat
 				return fmt.Errorf("读取会话规则: %w", err)
 			}
 			ruled = batchRulesHave(raw, a.RuleKey)
+		}
+		if in.AutoApprove {
+			ruled = true // 助理免确认（ADR-500）
 		}
 		status, via, decided := ConfirmationPending, any(nil), any(nil)
 		if ruled {

@@ -127,7 +127,21 @@ export function pendingKind(kind: string | undefined): 'domain_grant' | 'network
 
 // ---------- 活动时间线 ----------
 
-export type ActivityActionKey = 'evaluate' | 'confirm' | 'grant' | 'guard_request' | 'open_tab' | 'list_tabs' | 'other'
+/** 结构化页面动作在时间线中记为 page_<动作>（ADR-471）。 */
+export const PAGE_ACTIONS = ['read', 'screenshot', 'wait', 'click', 'type', 'select', 'press', 'scroll', 'back', 'close'] as const
+export type PageActionKey = `page_${(typeof PAGE_ACTIONS)[number]}`
+export type ActivityActionKey =
+  | 'evaluate'
+  | 'confirm'
+  | 'grant'
+  | 'guard_request'
+  | 'open_tab'
+  | 'list_tabs'
+  | 'user_stop'
+  | PageActionKey
+  | 'other'
+
+const PAGE_ACTION_KEYS: ReadonlySet<string> = new Set(PAGE_ACTIONS.map((a) => `page_${a}`))
 export type ActivityOutcomeKey = 'ok' | 'denied' | 'error' | 'unknown'
 
 export function activityActionKey(action: string | undefined): ActivityActionKey {
@@ -138,9 +152,10 @@ export function activityActionKey(action: string | undefined): ActivityActionKey
     case 'guard_request':
     case 'open_tab':
     case 'list_tabs':
+    case 'user_stop':
       return action
   }
-  return 'other'
+  return action !== undefined && PAGE_ACTION_KEYS.has(action) ? (action as PageActionKey) : 'other'
 }
 
 export function activityOutcomeKey(outcome: string | undefined): ActivityOutcomeKey {

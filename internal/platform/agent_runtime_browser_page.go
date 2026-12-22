@@ -239,7 +239,7 @@ func (s *Service) runAgentBrowserPageTool(ctx context.Context, task *Task, call 
 	if purpose != "" {
 		detail["purpose"] = purpose
 	}
-	if spec.write && !taskBrowserGranted(task, origin) {
+	if spec.write && !taskBrowserGranted(task, origin) && !s.agentAutoApprove(ctx, task) { // 助理免确认时不问（ADR-500）
 		// 首次在该站点操作：与 browser_run_script 共用站点授权（ADR-293），先问员工，动作未执行。
 		w := agentBrowserGrantQuestion(origin, tab.Title, purpose)
 		raw, _ := json.Marshal(map[string]any{"status": "waiting_user", "questionId": w.QuestionID,

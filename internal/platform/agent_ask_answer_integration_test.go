@@ -63,7 +63,7 @@ func TestAgentAskUserAnswerResumesTask(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM platform.audit WHERE capability_id = 'platform.agent.task.answer' AND args::text LIKE '%Q4%'`); n != 0 {
 		t.Fatalf("审计不得包含回答正文: %d", n)
 	}
-	if n := e.count(t, `SELECT count(*) FROM platform.audit WHERE capability_id = 'platform.agent.task.answer' AND args ? 'answerKeys' AND args ? 'answerBytes'`); n != 1 {
+	if n := e.count(t, `SELECT count(*) FROM platform.audit WHERE capability_id = 'platform.agent.task.answer' AND args ? 'answerKeys' AND args ? 'answerBytes' AND args->>'taskId' = $1`, task.ID.String()); n != 1 {
 		t.Fatalf("审计应记录回答摘要: %d", n)
 	}
 	if out["state"] != "running" {
