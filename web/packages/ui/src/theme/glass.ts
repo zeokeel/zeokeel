@@ -262,7 +262,8 @@ ${on} .ant-popover{--antd-arrow-background-color:${mix('bg-elevated', 'menu')};}
 ${on} :is(.ant-popover .ant-popover-container,.ant-dropdown-menu,.ant-select-dropdown,.ant-picker-dropdown .ant-picker-panel-container){border-radius:var(--zk-radius-panel);}
 ${on} .zk-glass[aria-busy="true"]{animation:zk-glass-flow 1.8s linear infinite;}
 @keyframes zk-glass-flow{0%{--zk-glass-angle:-38deg}100%{--zk-glass-angle:322deg}}
-${on} ${enter}{animation:zk-glass-condense .34s ease-out both,zk-glass-pop .46s ${ease} both !important;opacity:1 !important;}
+${on} ${enter}{animation:zk-glass-condense .34s ease-out both !important;opacity:1 !important;transform:none !important;}
+${on} ${enter} ${overlayKids}{animation:zk-glass-pop .46s ${ease} both;}
 ${on} ${leave}{animation:zk-glass-dissolve .18s ease-in both !important;opacity:1 !important;pointer-events:none;}
 ${on} ${enter} ${overlayKids}>*,${on} .ant-select-dropdown:is([class*="-enter"],[class*="-appear"])>*{animation:zk-glass-content .3s ease-out both;}
 ${on} ${leave} ${overlayKids}>*,${on} .ant-select-dropdown[class*="-leave"]>*{animation:zk-glass-content .14s ease-in reverse both;}

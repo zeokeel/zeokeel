@@ -4159,8 +4159,9 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   4. 动作开始前唤醒后台标签页，不切换员工当前看的标签页：`tab.discarded` 的先 `chrome.tabs.reload` 并等加载完成；`tab.frozen` 的附加调试后发 `Page.setWebLifecycleState {state: "active"}`，不支持时照常执行。
   5. 浏览器桥记住本会话最近放弃（超时 / 取消）的简单请求 ID（最多 256 条、保留 10 分钟）：插件晚到的 `pageActionResult` / `tabsResult` / `tabOpened` / `error` 直接丢弃并记信息日志，不再按 "requestId 不存在" 判协议违规、吊销会话（demo 上两次 "插件中途断开" 即由此引起）。无法解析的入站消息只记长度与首尾字符，便于排查。
   6. 模型调用失败时平台日志记录原因（任务、回合、错误码与上游错误；员工只看到业务化说明）。demo 上 22 个任务里有 4 个在 0.5 秒内连续三次模型失败、没有留下原因。
-  7. 搭建助手的流程写法说明补充：`call: zeokeel` 的参数必须符合能力 inputSchema（保存时不检查），查询能力 `limit` 最大 200。demo 上 CRM 的 `daily-stock-check` 每天 08:00 因 `limit: 500` 失败。
-- **后果**：员工点 "允许" 后助理能继续操作；命令审批点 "允许执行" 也不再重复询问。活动页恢复。休眠标签页最坏情况下返回明确原因而不是一直 "正忙"；唤醒是否对 Edge 睡眠标签页有效待真机验证。插件需要员工更新到 0.4.1 才有第 3、4 条；旧插件仍受第 1、2 条修复。回归用例：`TestAgentTaskAnswerCapabilityRecordsCommandApproval`、`TestAgentTaskAnswerCapabilityRecordsBrowserGrant`、`TestBrowserActivityPageActions`、`browserActivity.test.ts`、`page-actions.test.cjs` 的三个休眠 / 丢弃用例、`TestPageActionLateReplyAfterGiveUp`、`TestAgentRuntimeModelErrorLogged`、`TestWorkflowKnowledgeText`。
+  7. 液态玻璃弹层进场（ADR-472）：回弹缩放从弹层外层移到内层面板，外层进场时 `transform: none`。外层是组件库定位时测量的元素，带缩放时测出的尺寸不对，弹层先停在偏上偏右约 24 像素处、动画结束后再跳回（员工反馈 "弹窗会漂移一下"）。
+  8. 搭建助手的流程写法说明补充：`call: zeokeel` 的参数必须符合能力 inputSchema（保存时不检查），查询能力 `limit` 最大 200。demo 上 CRM 的 `daily-stock-check` 每天 08:00 因 `limit: 500` 失败。
+- **后果**：员工点 "允许" 后助理能继续操作；命令审批点 "允许执行" 也不再重复询问。活动页恢复。休眠标签页最坏情况下返回明确原因而不是一直 "正忙"；唤醒是否对 Edge 睡眠标签页有效待真机验证。插件需要员工更新到 0.4.1 才有第 3、4 条；旧插件仍受第 1、2 条修复。回归用例：`TestAgentTaskAnswerCapabilityRecordsCommandApproval`、`TestAgentTaskAnswerCapabilityRecordsBrowserGrant`、`TestBrowserActivityPageActions`、`browserActivity.test.ts`、`page-actions.test.cjs` 的三个休眠 / 丢弃用例、`TestPageActionLateReplyAfterGiveUp`、`TestAgentRuntimeModelErrorLogged`、`TestWorkflowKnowledgeText`、`glass.test.ts`、`154-composer-popover-stable.spec.ts`。
 
 ## ADR-498 腾讯会议连接器：官方命令行 tmeet，员工各自授权；没有 --dry-run 的连接器确认前不预演（已接受，2026-12-21；修订第 2.1.4、23.5.2 节）
 

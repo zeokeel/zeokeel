@@ -260,6 +260,11 @@ describe('glassCss', () => {
     const frames = css.slice(css.indexOf('@keyframes zk-glass-condense{'))
     expect(frames.slice(0, frames.indexOf('}}') + 2)).not.toMatch(/opacity/)
     expect(css).toMatch(/blur\(calc\(var\(--zk-glass-blur-\w+\) \* var\(--zk-glass-k\)\)\)/)
+    // 弹层外层不做缩放：定位按外层的实际尺寸计算，缩放会让弹层先停在别处、动画结束后再跳回（漂移）
+    const enterRule = css.split('\n').find((l) => l.includes('-enter') && l.includes('zk-glass-condense')) ?? ''
+    expect(enterRule).not.toContain('zk-glass-pop')
+    expect(enterRule).toContain('transform:none !important')
+    expect(css).toMatch(/-enter[^{]*ant-popover-container[^{]*\)\{animation:zk-glass-pop/)
   })
   it('焦点光感：窗口失焦时玻璃退后（边缘光变暗），元素聚焦时边缘光加亮并带主题色光晕', () => {
     expect(css).toMatch(/html\[data-zk-window="blur"\][^{]*\{[^}]*--zk-glass-rim:0\.\d+/)
