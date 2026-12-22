@@ -402,14 +402,34 @@ func removedEnum(in Input, objectID, fieldID string) []string {
 // 使建表时被引用的表已经存在；明细最多两层，一次后移即可。
 func policyOrdered(tables []*physical.Table, cur *physical.Model) []*physical.Table {
 	isNew := func(t *physical.Table) bool { return cur == nil || cur.Tables[t.ObjectID] == nil }
+	// 新表的表名（大应用：逐个策略扫描其中引用的表名，不再对每对表做子串查找）
+	newNames := map[string]int{}
+	for _, o := range tables {
+		if isNew(o) {
+			newNames[o.Name]++
+		}
+	}
 	refsNew := func(t *physical.Table) bool {
-		for _, o := range tables {
-			if o == t || !isNew(o) {
-				continue
-			}
-			for _, p := range t.Policies {
-				if strings.Contains(p.Using, `."`+o.Name+`" `) {
-					return true
+		for _, p := range t.Policies {
+			for u := p.Using; ; {
+				i := strings.Index(u, `."`)
+				if i < 0 {
+					break
+				}
+				u = u[i+2:]
+				j := strings.IndexByte(u, '"')
+				if j < 0 {
+					break
+				}
+				name := u[:j]
+				if j+1 < len(u) && u[j+1] == ' ' {
+					n := newNames[name]
+					if isNew(t) && name == t.Name {
+						n-- // 不算自己
+					}
+					if n > 0 {
+						return true
+					}
 				}
 			}
 		}

@@ -298,10 +298,13 @@ func (s *Service) plan(ctx context.Context, key string) (*PlanResult, error) {
 func (s *Service) planDraft(ctx context.Context, tx pgx.Tx, n store.AppNames, key string, d *sysdb.Version, po PublishOptions,
 	migrationID string) (*PlanResult, *sysdb.State, error) {
 	docs, ds := dsl.Parse([]byte(JoinSources(d.Content, d.Sources)))
-	r, err := s.validateDocs(ctx, tx, n, key, docs, ds)
+	opts, err := s.validateOptions(ctx, tx, n, key)
 	if err != nil {
 		return nil, nil, err
 	}
+	// 发布（migrationID 非空）时完整检查，不用保存草稿时的增量缓存（ADR-512）。
+	opts.NoIncremental = migrationID != ""
+	r := dsl.ValidateDocuments(docs, ds, opts)
 	if !r.OK() {
 		return nil, nil, diagError("草稿校验失败", r.Diagnostics)
 	}

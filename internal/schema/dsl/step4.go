@@ -271,7 +271,7 @@ func (v *validator) checkInputSizes() {
 	for _, o := range v.app.Objects {
 		d := v.doc(o)
 		n := o.Metadata.Name
-		big := inputMemo.get(v.cache, "obj\x00"+d.Source, func() []bool {
+		big := inputMemo.get(v.cache, "obj\x00"+srcKey(d), func() []bool {
 			out := []bool{tooLarge(CreateInputSchema(o, nil)), tooLarge(UpdateInputSchema(o, nil))}
 			if sm := o.Spec.StateMachine; sm != nil {
 				for i := range sm.Transitions {
@@ -296,7 +296,7 @@ func (v *validator) checkInputSizes() {
 	}
 	for _, ac := range v.app.Actions {
 		d := v.doc(ac)
-		if inputMemo.get(v.cache, "act\x00"+d.Source, func() []bool { return []bool{tooLarge(ActionInputSchema(ac))} })[0] {
+		if inputMemo.get(v.cache, "act\x00"+srcKey(d), func() []bool { return []bool{tooLarge(ActionInputSchema(ac))} })[0] {
 			report(d, "/spec/input", ac.Metadata.Name, ErrInputSchemaTooLarge)
 		}
 	}

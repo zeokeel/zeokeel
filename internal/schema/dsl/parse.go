@@ -40,8 +40,9 @@ type Document struct {
 	Resource  Resource // 类型化资源；kind 未知或结构不符时为 nil
 	DecodeErr error    // 类型化解码失败的原因
 
-	ast *ast.DocumentNode
-	pos map[string]Pos // JSON Pointer → 位置
+	ast  *ast.DocumentNode
+	pos  map[string]Pos // JSON Pointer → 位置
+	hash *[32]byte      // Source 的 SHA-256（增量检查用，首次用到时计算）
 }
 
 // Kind 返回文档的 kind（取自原始值，可能是未知 kind）。
@@ -137,7 +138,7 @@ func Parse(src []byte) ([]*Document, Diagnostics) {
 		}
 	}
 	parsed := make([]parsedChunk, len(chunks))
-	parseChunks(chunks, parsed, len(src) >= cacheMinBytes)
+	parseChunks(chunks, parsed, int64(len(src)) >= cacheMinBytes.Load())
 	var docs []*Document
 	var ds Diagnostics
 	idx := 0
@@ -203,6 +204,8 @@ type parsed struct {
 	value any
 	ast   *ast.DocumentNode
 	pos   map[string]Pos
+	res   Resource // 类型化资源，只读共享（TestCompileDoesNotMutateResources 守住）
+	err   error
 }
 
 // parseCache 按文档文本缓存解析结果（大应用，ADR-511）：保存一个资源时其余资源的文本不变，不必重新解析 YAML。
@@ -271,18 +274,18 @@ func parseChunk(ch chunk, cache bool) parsedChunk {
 	}
 	p := &parsed{json: buf.Bytes(), ast: dn, pos: c.pos}
 	_ = decodeJSON(p.json, &p.value)
+	p.res, p.err = decodeResource(p)
 	if cache {
 		storeParse(ch.text, p)
 	}
 	return parsedChunk{doc: newDocument(ch, p)}
 }
 
-// newDocument 由共享的解析结果生成本次的文档：类型化资源每次重新解码（调用方可能改写它）；
-// 通用值只读共享（TestCompileDoesNotMutateResources 守住）。
+// newDocument 由解析结果生成本次的文档。大应用的解析结果按文本缓存，类型化资源与通用值在多次解析之间只读共享：
+// 校验、编译与保存都不得改写它们（TestCompileDoesNotMutateResources 守住；要改的测试先 Clone）。
 func newDocument(ch chunk, p *parsed) *Document {
-	doc := &Document{Source: ch.text, StartLine: ch.startLine, JSON: p.json, Value: p.value, ast: p.ast, pos: p.pos}
-	doc.Resource, doc.DecodeErr = decodeResource(p)
-	return doc
+	return &Document{Source: ch.text, StartLine: ch.startLine, JSON: p.json, Value: p.value, ast: p.ast, pos: p.pos,
+		Resource: p.res, DecodeErr: p.err}
 }
 
 // decodeResource 解码类型化资源（kind 未知时为 nil）。

@@ -3,7 +3,9 @@ package dsl
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,16 +50,20 @@ func (v *validator) step5() {
 		v.checkApplicationCalendar(app) // validate_sla.go
 	}
 	for _, o := range a.Objects {
-		v.checkObjectRefs(o)
-		v.checkPatternExamples(o)
-		v.checkCompanyRefs(o)
-		v.checkSLARefs(o) // validate_sla.go
+		v.each(v.doc(o), "s5.object", "", func() {
+			v.checkObjectRefs(o)
+			v.checkPatternExamples(o)
+			v.checkCompanyRefs(o)
+			v.checkSLARefs(o) // validate_sla.go
+		})
 	}
 	defaults := 0
 	for _, r := range a.Roles {
-		v.checkRoleRefs(r)
-		v.checkRoleCompanyRefs(r)
-		v.checkEncryptedRoleRefs(r)
+		v.each(v.doc(r), "s5.role", "", func() {
+			v.checkRoleRefs(r)
+			v.checkRoleCompanyRefs(r)
+			v.checkEncryptedRoleRefs(r)
+		})
 		if r.Spec.Default {
 			if defaults++; defaults > 1 {
 				v.errorf(CodeDuplicateDefaultRole, v.doc(r), "/spec/default", "至多一个角色可以标记为默认角色（spec.default）")
@@ -65,21 +71,25 @@ func (v *validator) step5() {
 		}
 	}
 	for _, ap := range a.Approvals {
-		v.checkApprovalRefs(ap)
-		v.checkEncryptedApprovalRefs(ap)
+		v.each(v.doc(ap), "s5.approval", "", func() {
+			v.checkApprovalRefs(ap)
+			v.checkEncryptedApprovalRefs(ap)
+		})
 	}
 	for _, ac := range a.Actions {
-		v.checkActionRefs(ac)
-		v.checkActionPatternExamples(ac)
+		v.each(v.doc(ac), "s5.action", "", func() {
+			v.checkActionRefs(ac)
+			v.checkActionPatternExamples(ac)
+		})
 	}
 	for _, f := range a.Forms {
-		v.checkFormRefs(f)
+		v.each(v.doc(f), "s5.form", "", func() { v.checkFormRefs(f) })
 	}
 	for _, vw := range a.Views {
-		v.checkViewRefs(vw)
+		v.each(v.doc(vw), "s5.view", "", func() { v.checkViewRefs(vw) })
 	}
 	for _, pt := range a.PrintTemplates {
-		v.checkPrintRefs(pt) // validate_print.go
+		v.each(v.doc(pt), "s5.print", "", func() { v.checkPrintRefs(pt) }) // validate_print.go
 	}
 	if n := a.Navigation; n != nil {
 		v.checkNavItems(v.doc(n), "/spec/items", n.Spec.Items)
@@ -88,12 +98,15 @@ func (v *validator) step5() {
 		v.checkConnector(c)
 	}
 	for _, sc := range a.Scripts {
-		v.checkScriptCalls(sc)
+		v.each(v.doc(sc), "s5.script", "", func() { v.checkScriptCalls(sc) })
 	}
 	emitted := v.emittedTypes()
+	emittedKey := strings.Join(slices.Sorted(maps.Keys(emitted)), ",")
 	for _, w := range a.Workflows {
-		v.checkWorkflowCalls(w)
-		v.checkEventSemantics(w, emitted)
+		v.each(v.doc(w), "s5.workflow", emittedKey, func() {
+			v.checkWorkflowCalls(w)
+			v.checkEventSemantics(w, emitted)
+		})
 	}
 	v.checkExternal()
 	v.checkDocumentRefs()
@@ -122,7 +135,6 @@ func (w *Workflow) RunAs(group string) string {
 func (v *validator) checkWorkflowCalls(w *Workflow) {
 	d := v.doc(w)
 	system := w.RunAs(v.group) == "system"
-	own := v.ownTools()
 	raw, _ := lookup(d.Value, "/spec").(map[string]any)
 	walkTasks(raw["do"], "/spec/do", func(ptr string, task map[string]any) {
 		call, _ := task["call"].(string)
@@ -140,14 +152,14 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 		}
 		cp := ptr + "/with/capability"
 		if v.app.Key != "" && strings.HasPrefix(id, v.app.Key+".") {
-			tier, ok := own[id]
+			tier, ok := v.ownTool(id)
 			switch {
 			case !ok:
 				v.refErr(d, cp, "流程调用的能力 %s 不存在", id)
 			case tier == TierHidden:
 				v.refErr(d, cp, "流程只能调用通过 MCP 暴露的能力，%s 的层级为 hidden", id)
 			default:
-				v.checkCallArgs(d, ptr, with, id, v.ownInputSchemas()[id])
+				v.checkCallArgs(d, ptr, with, id, v.ownInput(id))
 			}
 			return // 本应用的能力都是 query 或 Idempotent（第 10.1.1 节）
 		}
@@ -159,7 +171,7 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 		if v.opts.Capabilities == nil {
 			return
 		}
-		info, ok := v.opts.Capabilities.CapabilityInfo(id)
+		info, ok := v.capabilityInfo(id)
 		switch {
 		case !ok:
 			v.refErr(d, cp, "流程调用的能力 %s 不存在", id)
@@ -233,7 +245,7 @@ func (v *validator) checkObjectRefs(o *Object) {
 		if r := f.XRef; r != nil {
 			switch {
 			case r.App != "" && r.App != a.Key:
-				if v.opts.Apps != nil && !v.opts.Apps.ObjectExists(r.App, r.Object) {
+				if v.opts.Apps != nil && !v.objectExists(r.App, r.Object) {
 					v.refErr(d, fp+"/x-zeokeel-ref", "应用 %s 中不存在对象 %q", r.App, r.Object)
 				}
 			case a.Object(r.Object) == nil:
@@ -465,6 +477,7 @@ func CheckAutonumberFormat(format, reset string) error {
 // objectsOf 返回条目中列出的对象（"*" 表示全部）。
 func (v *validator) objectsOf(names []string) []*Object {
 	if contains(names, "*") {
+		v.allOf("kindsrc", KindObject)
 		return v.app.Objects
 	}
 	var out []*Object

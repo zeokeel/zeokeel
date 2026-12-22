@@ -239,7 +239,7 @@ func (v *validator) checkWidgetAggregate(d *Document, o *Object, ap string, agg 
 	v.checkMetrics(d, o, ap+"/metrics", aggMetrics(agg), seen)
 	if v.app.Key != "" {
 		capID := v.app.Key + "." + o.Metadata.Name + ".aggregate"
-		v.checkArgsSchema(d, ap, agg, capID, v.ownInputSchemas()[capID])
+		v.checkArgsSchema(d, ap, agg, capID, v.ownInput(capID))
 	}
 }
 

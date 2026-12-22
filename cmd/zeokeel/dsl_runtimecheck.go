@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 	"github.com/zeokeel/zeokeel/internal/data/model"
 	"github.com/zeokeel/zeokeel/internal/expr"
 	"github.com/zeokeel/zeokeel/internal/registry"
+	"github.com/zeokeel/zeokeel/internal/run"
 	"github.com/zeokeel/zeokeel/internal/schema/bi"
 	"github.com/zeokeel/zeokeel/internal/schema/diff"
 	"github.com/zeokeel/zeokeel/internal/schema/dsl"
@@ -68,19 +71,46 @@ func compileDraft(eng *expr.Engine, app *dsl.App, content []byte) (out []dsl.Run
 	if key == "" {
 		key = "app"
 	}
-	now := time.Now()
-	target, err := physical.Compile(app, physical.Options{Key: key, Content: content, Policies: &adapt.PolicyCompiler{Engine: eng}, Expr: eng, Now: now})
+	tz := ""
+	trash := 0
+	if a := app.Application; a != nil {
+		tz, trash = a.Spec.Timezone, a.Spec.TrashDaysOrDefault()
+	}
+	var loc *time.Location
+	if tz != "" {
+		loc, _ = time.LoadLocation(tz)
+	}
+	external := hasExternalObject(app)
+	// 与物理模型无关的两部分（流程与审批定义、按对象增量的能力检查）与物理模型并行编译（大应用，ADR-512）；
+	// 问题按串行时的顺序合并。
+	var wfIssues []dsl.RuntimeIssue
+	var sums []registry.Summary // 按对象缓存、已通过 Check 的对象能力
+	incremental := false
+	g, _ := run.WithContext(context.Background())
+	g.Go("dsl-step8-workflows", func(context.Context) error {
+		wfIssues = workflowIssues(eng, app, key, content, loc)
+		return nil
+	})
+	if !external {
+		g.Go("dsl-step8-objects", func(context.Context) error {
+			sums, incremental = objectSummaries(app)
+			return nil
+		})
+	}
+	target, err := physical.Compile(app, physical.Options{Key: key, Content: content, Policies: &adapt.PolicyCompiler{Engine: eng, App: app}, Expr: eng, Now: time.Now()})
+	if werr := g.Wait(); werr != nil {
+		var pe *run.PanicError
+		if errors.As(werr, &pe) {
+			panic(pe.Value)
+		}
+		panic(werr)
+	}
 	if err != nil {
 		issue("", "", "编译物理模型：%v", err)
 		return out
 	}
 	if _, err := bi.Views(app, target); err != nil {
 		issue("", "", "生成 BI 视图：%v", err)
-	}
-	tz := ""
-	trash := 0
-	if a := app.Application; a != nil {
-		tz, trash = a.Spec.Timezone, a.Spec.TrashDaysOrDefault()
 	}
 	p, err := plan.Build(diff.Diff(diff.Input{Cur: physical.Empty(key), Target: target, TargetApp: app}), target,
 		plan.Options{Key: key, Timezone: tz, TrashDays: trash})
@@ -91,7 +121,16 @@ func compileDraft(eng *expr.Engine, app *dsl.App, content []byte) (out []dsl.Run
 		issue("", "", "建表计划不可执行：%s", strings.Join(p.Blocked, "；"))
 	}
 	var specs []contract.CapabilitySpec
-	if !hasExternalObject(app) {
+	switch {
+	case external:
+	case incremental:
+		stub := &model.App{Key: app.Key}
+		for _, o := range app.Objects {
+			stub.Objects = append(stub.Objects, &model.Object{Name: o.Metadata.Name})
+		}
+		specs = append(specs, data.New(data.Deps{}).CommentCapabilities(stub)...)
+	default:
+		sums = nil
 		dm, err := adapt.BuildDataModel(context.Background(), app, target, adapt.DataModelOptions{APIGroup: app.Group(),
 			Crypto: func(string) (model.FieldCrypto, error) { return adapt.NoFieldCrypto{}, nil }})
 		if err != nil {
@@ -105,47 +144,155 @@ func compileDraft(eng *expr.Engine, app *dsl.App, content []byte) (out []dsl.Run
 		}
 		specs = append(specs, objSpecs...)
 	}
-	var loc *time.Location
-	if tz != "" {
-		loc, _ = time.LoadLocation(tz)
-	}
-	wfBad := false
-	var doc struct {
-		Resources []workflow.Resource `json:"resources"`
-	}
-	_ = json.Unmarshal(content, &doc)
-	for _, r := range doc.Resources {
-		if r.Kind != string(dsl.KindWorkflow) {
-			continue
-		}
-		if _, err := workflow.CompileWorkflow(workflow.WorkflowResource{ID: r.Metadata.ID, Name: r.Metadata.Name, Annotations: r.Metadata.Annotations, Spec: r.Spec},
-			eng, loc, app.Group()); err != nil {
-			issue(dsl.KindWorkflow, r.Metadata.Name, "%v", err)
-			wfBad = true
-		}
-	}
-	if !wfBad {
-		if _, err := workflow.BuildAppDefs(key, 1, content, eng, app.Group()); err != nil {
-			issue("", "", "流程与审批定义：%v", err)
-		}
-	}
+	out = append(out, wfIssues...)
 	specs = append(specs, actionSpecs(app, nil, func(id string, err error) {
 		issue(dsl.KindAction, actionName(app, id), "动作能力 %s 无效：%v", id, err)
 	})...)
 	bad := false
 	for _, s := range specs {
-		if _, err := registry.Build(s); err != nil {
+		if err := registry.Check(s); err != nil {
 			kind, name := specResource(app, s.ID)
 			issue(kind, name, "能力 %s 无效：%v", s.ID, err)
 			bad = true
 		}
 	}
 	if !bad {
-		if _, err := registry.BuildAppSet(registry.AppCapabilities{App: key, SnapshotNo: 1, Specs: specs}); err != nil {
+		if err := registry.CheckAppSetSummaries(registry.AppCapabilities{App: key, SnapshotNo: 1, Specs: specs}, sums); err != nil {
 			issue("", "", "能力集合：%v", err)
 		}
 	}
 	return out
+}
+
+// workflowIssues 编译草稿中的每个流程（按 "定义 JSON、时区、API 组" 缓存结论），全部通过时再生成整应用的流程与审批定义。
+func workflowIssues(eng *expr.Engine, app *dsl.App, key string, content []byte, loc *time.Location) (out []dsl.RuntimeIssue) {
+	var doc struct {
+		Resources []json.RawMessage `json:"resources"`
+	}
+	_ = json.Unmarshal(content, &doc)
+	wfBad := false
+	for _, raw := range doc.Resources {
+		if !bytes.Contains(raw, []byte(`"Workflow"`)) {
+			continue
+		}
+		var r workflow.Resource
+		if json.Unmarshal(raw, &r) != nil || r.Kind != string(dsl.KindWorkflow) {
+			continue
+		}
+		wr := workflow.WorkflowResource{ID: r.Metadata.ID, Name: r.Metadata.Name, Annotations: r.Metadata.Annotations, Spec: r.Spec}
+		if _, err := compileWorkflowCached(eng, wr, loc, app.Group()); err != nil {
+			out = append(out, dsl.RuntimeIssue{Kind: dsl.KindWorkflow, Name: r.Metadata.Name, Message: err.Error()})
+			wfBad = true
+		}
+	}
+	if !wfBad {
+		if _, err := workflow.BuildAppDefsWith(key, 1, content, eng, app.Group(), workflow.BuildOptions{
+			CompileWorkflow: func(r workflow.WorkflowResource, loc *time.Location) (*workflow.Workflow, error) {
+				return compileWorkflowCached(eng, r, loc, app.Group())
+			}}); err != nil {
+			out = append(out, dsl.RuntimeIssue{Message: fmt.Sprintf("流程与审批定义：%v", err)})
+		}
+	}
+	return out
+}
+
+// compileWorkflowCached 按 "引擎、时区、API 组与流程定义" 缓存 workflow.CompileWorkflow 的结果（第 8 步只读不改）。
+func compileWorkflowCached(eng *expr.Engine, r workflow.WorkflowResource, loc *time.Location, group string) (*workflow.Workflow, error) {
+	locName := "<nil>"
+	if loc != nil {
+		locName = loc.String()
+	}
+	ann, _ := json.Marshal(r.Annotations)
+	k := sha256.Sum256([]byte(fmt.Sprintf("%p\x00%s\x00%s\x00%s\x00%s\x00%s\x00", eng, locName, group, r.ID, r.Name, ann) + string(r.Spec)))
+	if e, ok := workflowCompiles.get(k); ok {
+		return e.w, e.err
+	}
+	w, err := workflow.CompileWorkflow(r, eng, loc, group)
+	workflowCompiles.put(k, compiledWorkflow{w, err})
+	return w, err
+}
+
+type compiledWorkflow struct {
+	w   *workflow.Workflow
+	err error
+}
+
+// workflowCompiles 缓存流程的编译结果。
+// bounded: 条目数上限 maxWorkflowEntries，超过时整体清空。
+var workflowCompiles = &resultMemo[compiledWorkflow]{max: maxWorkflowEntries}
+
+const maxWorkflowEntries = 20000
+
+// objectSummaries 是第 8 步按对象增量的部分（ADR-512）：dsl 在大应用增量检查时给出每个对象生成能力的输入指纹
+// （App.CapabilityFingerprint），按指纹缓存 "该对象的能力（DraftObjectSpecs）逐个通过 registry.Check" 的结论与集合级摘要，
+// 只为指纹变了的对象重新生成与检查。拿不到指纹（小应用、全量校验）、生成失败或有能力不通过时返回 ok=false，
+// 由整应用链路生成并报告（错误文本与全量一致）。整应用的物理模型、建表计划、BI 视图、流程定义与集合级检查照常执行。
+func objectSummaries(app *dsl.App) (out []registry.Summary, ok bool) {
+	for _, o := range app.Objects {
+		fp, ok := app.CapabilityFingerprint(o.Metadata.Name)
+		if !ok {
+			return nil, false
+		}
+		e, hit := objectSpecCache.get(fp)
+		if !hit {
+			e = objectSpecEntry{ok: true}
+			specs, err := adapt.DraftObjectSpecs(app, []string{o.Metadata.Name})
+			if err != nil {
+				e.ok = false
+			}
+			for _, sp := range specs {
+				if registry.Check(sp) != nil {
+					e.ok = false
+					break
+				}
+				e.sums = append(e.sums, registry.Summarize(sp))
+			}
+			objectSpecCache.put(fp, e)
+		}
+		if !e.ok {
+			return nil, false
+		}
+		out = append(out, e.sums...)
+	}
+	return out, true
+}
+
+type objectSpecEntry struct {
+	ok   bool
+	sums []registry.Summary
+}
+
+// objectSpecCache 缓存 objectSummaries 每个对象的结论。
+// bounded: 条目数上限 maxObjectSpecEntries，超过时整体清空（每条只有能力 ID 与暴露方式）。
+var objectSpecCache = &resultMemo[objectSpecEntry]{}
+
+const maxObjectSpecEntries = 100000
+
+// resultMemo 是按输入哈希缓存的结论，条目数上限 max。
+type resultMemo[V any] struct {
+	mu  sync.Mutex
+	m   map[[sha256.Size]byte]V
+	max int // 0 时为 maxObjectSpecEntries
+}
+
+func (c *resultMemo[V]) get(k [sha256.Size]byte) (V, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[k]
+	return e, ok
+}
+
+func (c *resultMemo[V]) put(k [sha256.Size]byte, e V) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := c.max
+	if n == 0 {
+		n = maxObjectSpecEntries
+	}
+	if c.m == nil || len(c.m) >= n {
+		c.m = map[[sha256.Size]byte]V{}
+	}
+	c.m[k] = e
 }
 
 func hasExternalObject(app *dsl.App) bool {

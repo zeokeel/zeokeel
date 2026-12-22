@@ -127,3 +127,29 @@ func TestPolicyCompilerTestEnv(t *testing.T) {
 		t.Fatal("两环境的策略除 schema 名外应相同")
 	}
 }
+
+// PolicyCompiler.App：草稿第 8 步直接用已校验的 DSL 编译（按 content 的资源顺序排列），不再从 content 还原，
+// 结果与从 content 还原相同（ADR-512）。
+func TestPolicyCompilerWithApp(t *testing.T) {
+	eng := newChecker().Engine
+	content := fixtureContent(t)
+	r := dsl.ValidateSource([]byte(fixtureSrc), dsl.Options{AppKey: fixtureKey, Features: dsl.FeaturesAll})
+	if !r.OK() {
+		t.Fatal(r.Diagnostics.Error())
+	}
+	from := &PolicyCompiler{Engine: eng}
+	with := &PolicyCompiler{Engine: eng, App: r.App}
+	for _, obj := range []string{"customer", "opportunity"} {
+		a, err := from.RowPolicyUsing(fixtureKey, content, obj)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := with.RowPolicyUsing(fixtureKey, content, obj)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a != b {
+			t.Fatalf("%s：\n%s\n从 content 还原\n%s", obj, b, a)
+		}
+	}
+}

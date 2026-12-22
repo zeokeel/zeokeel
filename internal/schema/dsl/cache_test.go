@@ -50,3 +50,24 @@ func TestCachesSkipSmallApps(t *testing.T) {
 		}
 	}
 }
+
+// Options.NoIncremental（发布时完整检查，ADR-512）：大应用也不读写增量检查的缓存。
+func TestNoIncrementalSkipsCaches(t *testing.T) {
+	src, err := os.ReadFile("../../../cmd/zeokeel/testdata/dslcorpus/valid/kitchen.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer setCacheMinBytes(0)()
+	resetMemos()
+	r := ValidateSource(src, Options{APIGroup: ExampleAPIGroup, Features: FeaturesAll, NoIncremental: true})
+	if !r.OK() {
+		t.Fatal(r.Diagnostics.Error())
+	}
+	if n := checkMemo.len() + structMemo.len() + mentionMemo.len(); n != 0 {
+		t.Fatalf("NoIncremental 时不应写缓存：%d 条", n)
+	}
+	ValidateSource(src, Options{APIGroup: ExampleAPIGroup, Features: FeaturesAll})
+	if checkMemo.len() == 0 {
+		t.Fatal("默认应写增量缓存")
+	}
+}

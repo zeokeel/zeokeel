@@ -335,12 +335,13 @@ func (w *wiring) loadSnapshots(ctx context.Context, env *serveEnv) error {
 		Expr: adapt.NewExprChecker(w.engine), Policies: &adapt.PolicyCompiler{Engine: w.engine}, Timezone: cfg.Server.Timezone,
 		Features: dslFeatures, DataKeys: appDataKeys{w}, BlindIndexer: blindIndexer{w}, // wire_ext_setup.go
 		Capabilities: dslCatalog{w.registry}, Apps: dslApps{w.registry}, // wire_schema.go
-		OwnCapabilities:   adapt.DraftInputSchemas,        // 草稿中本应用能力的参数定义（ADR-505）
-		RuntimeCheck:      runtimeCheck(w.engine),         // 第 8 步：按运行时链路编译草稿（ADR-508）
-		Calendars:         w.calendars,                    // 工作日历是否存在（wire_calendar.go）
-		AfterSystemTables: w.provisionSemanticTable,       // 语义检索向量表（wire_search.go）
-		StartTestEnv:      w.startTestEnv,                 // 测试环境创建（wire_testenv.go）
-		LoadStatus:        loadStatusSource{w.loadBook()}, // 能力加载记录（wire_loadstatus.go，ADR-468）
+		OwnCapabilities:       adapt.DraftInputSchemas,        // 草稿中本应用能力的参数定义（ADR-505）
+		OwnObjectCapabilities: adapt.DraftObjectInputSchemas,  // 按对象生成，大应用只为受影响的对象重新生成（ADR-512）
+		RuntimeCheck:          runtimeCheck(w.engine),         // 第 8 步：按运行时链路编译草稿（ADR-508）
+		Calendars:             w.calendars,                    // 工作日历是否存在（wire_calendar.go）
+		AfterSystemTables:     w.provisionSemanticTable,       // 语义检索向量表（wire_search.go）
+		StartTestEnv:          w.startTestEnv,                 // 测试环境创建（wire_testenv.go）
+		LoadStatus:            loadStatusSource{w.loadBook()}, // 能力加载记录（wire_loadstatus.go，ADR-468）
 	})
 	compilers := append(w.schema.Compilers(),
 		adapt.AuthzCompiler{Engine: w.engine},

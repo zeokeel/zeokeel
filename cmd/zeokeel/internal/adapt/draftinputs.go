@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 
+	"github.com/zeokeel/zeokeel/internal/contract"
 	"github.com/zeokeel/zeokeel/internal/data"
 	"github.com/zeokeel/zeokeel/internal/data/model"
 	"github.com/zeokeel/zeokeel/internal/schema/dsl"
@@ -146,4 +149,96 @@ func DraftContent(app *dsl.App) (*dsl.App, []byte, bool) {
 		return app, dsl.Content(docs), true
 	}
 	return withTempIDs(app)
+}
+
+// draftInputSchemasUncached 是不经缓存的整应用生成（测试比较用）。
+func draftInputSchemasUncached(app *dsl.App) map[string]json.RawMessage {
+	var docs []*dsl.Document
+	for _, r := range app.Resources() {
+		if d := app.Doc(r); d != nil {
+			docs = append(docs, d)
+		}
+	}
+	return draftInputSchemas(app, dsl.Content(docs))
+}
+
+// DraftObjectInputSchemas 实现 dsl.Options.OwnObjectCapabilities（ADR-512）：只为 objects 中的对象生成数据能力的
+// inputSchema（objects 为 nil 时生成应用级能力，即评论）。与 DraftInputSchemas 同源（physical → 数据模型 → data），
+// 只是在 dsl.App.Restrict 得到的视图上编译：视图含这些对象及其组成明细、主对象与转换目标，按名字查找仍在完整应用中进行。
+// 视图编译不了（如离线校验的文件还没有稳定 ID）时退回整应用生成再取出这些对象的能力。含外部对象时返回 nil（同 DraftInputSchemas）。
+func DraftObjectInputSchemas(app *dsl.App, objects []string) map[string]json.RawMessage {
+	for _, o := range app.Objects {
+		if _, ok, _ := dsl.ExternalOf(o, app.Group()); ok {
+			return nil
+		}
+	}
+	svc := data.New(data.Deps{})
+	out := map[string]json.RawMessage{}
+	if objects == nil {
+		stub := &model.App{Key: app.Key}
+		for _, o := range app.Objects {
+			stub.Objects = append(stub.Objects, &model.Object{Name: o.Metadata.Name})
+		}
+		addInputs(out, svc.CommentCapabilities(stub))
+		return out
+	}
+	specs, err := DraftObjectSpecs(app, objects)
+	if err == nil {
+		addInputs(out, specs)
+	}
+	if err != nil {
+		draftObjectFallbacks.Add(1)
+		out = map[string]json.RawMessage{}
+		all := DraftInputSchemas(app)
+		for _, n := range objects {
+			prefix := app.Key + "." + n + "."
+			for id, s := range all {
+				if strings.HasPrefix(id, prefix) && !strings.Contains(id[len(prefix):], ".") {
+					out[id] = s
+				}
+			}
+		}
+	}
+	return out
+}
+
+// DraftObjectSpecs 按对象生成数据能力定义（ADR-512）：在 dsl.App.Restrict(app.CapabilityClosure(objects)) 的视图上
+// 编译物理模型（不编译行级策略）与数据模型，返回 objects 中各对象的 data.ObjectCapabilities（按 objects 的顺序）。
+// 结果与整应用生成（data.AppCapabilities）中这些对象的能力相同（处理函数绑定的是视图的数据模型）。
+func DraftObjectSpecs(app *dsl.App, objects []string) ([]contract.CapabilitySpec, error) {
+	sub := app.Restrict(app.CapabilityClosure(objects))
+	m, err := physical.Compile(sub, physical.Options{Key: app.Key, Policies: allowAllPolicies{}})
+	if err != nil {
+		return nil, fmt.Errorf("编译物理模型: %w", err)
+	}
+	dm, err := BuildDataModel(context.Background(), sub, m, DataModelOptions{APIGroup: app.Group(),
+		Crypto: func(string) (model.FieldCrypto, error) { return noFieldCrypto{}, nil }})
+	if err != nil {
+		return nil, fmt.Errorf("生成数据模型: %w", err)
+	}
+	svc := data.New(data.Deps{})
+	var out []contract.CapabilitySpec
+	for _, n := range objects {
+		mo := dm.Object(n)
+		if mo == nil {
+			continue
+		}
+		specs, err := svc.ObjectCapabilities(dm, mo)
+		if err != nil {
+			return nil, fmt.Errorf("对象 %s 的能力: %w", n, err)
+		}
+		out = append(out, specs...)
+	}
+	return out, nil
+}
+
+// draftObjectFallbacks 计数退回整应用生成的次数（测试确认比较的确是按对象生成的结果）。
+var draftObjectFallbacks atomic.Int64
+
+func addInputs(out map[string]json.RawMessage, specs []contract.CapabilitySpec) {
+	for _, sp := range specs {
+		if len(sp.Input) > 0 {
+			out[sp.ID] = sp.Input
+		}
+	}
 }

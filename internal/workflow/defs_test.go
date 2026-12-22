@@ -86,3 +86,24 @@ func TestBuildAppDefsApprovalTimeout(t *testing.T) {
 		t.Fatal("未知 action 应报错")
 	}
 }
+
+// BuildAppDefsWith 的 CompileWorkflow 代替逐个编译流程（草稿第 8 步按流程缓存，ADR-512）：每个流程调用一次，
+// 拿到的参数与内置编译相同，结果原样登记。
+func TestBuildAppDefsWithCompileHook(t *testing.T) {
+	content := testContent(t, wfResource("on_opportunity_won", "flw_1", wonFlow))
+	var calls int
+	d, err := BuildAppDefsWith("crm", 1, content, testEngine, "zeokeel.com", BuildOptions{
+		CompileWorkflow: func(r WorkflowResource, loc *time.Location) (*Workflow, error) {
+			calls++
+			if r.ID != "flw_1" || r.Name != "on_opportunity_won" || loc.String() != "Asia/Shanghai" {
+				t.Fatalf("参数 %+v %v", r, loc)
+			}
+			return CompileWorkflow(r, testEngine, loc, "zeokeel.com")
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 || d.WorkflowByName("on_opportunity_won") == nil {
+		t.Fatalf("calls = %d", calls)
+	}
+}

@@ -467,9 +467,29 @@ func (c *compiler) deriveChildGrants() {
 	}
 }
 
+// objectEnvs 是对象的 CEL 环境（rows.filter、when），首次用到时创建：多数对象没有角色写过滤或条件，
+// 大应用每次编译都为每个对象建两个环境会挤掉引擎的环境缓存（ADR-512）。
 type objectEnvs struct {
+	eng        *expr.Engine
+	rec        *expr.Record
+	loc        *time.Location
+	name       string
 	rows, when *expr.Env
 }
+
+func (e *objectEnvs) env(dst **expr.Env, decls expr.Decls) (*expr.Env, error) {
+	if *dst == nil {
+		env, err := e.eng.Env(decls, e.loc)
+		if err != nil {
+			return nil, fmt.Errorf("权限编译：对象 %s 的 CEL 环境：%w", e.name, err)
+		}
+		*dst = env
+	}
+	return *dst, nil
+}
+
+func (e *objectEnvs) rowsEnv() (*expr.Env, error) { return e.env(&e.rows, expr.FormulaDecls(e.rec)) }
+func (e *objectEnvs) whenEnv() (*expr.Env, error) { return e.env(&e.when, expr.ConditionDecls(e.rec)) }
 
 func (c *compiler) object(d ObjectInput) error {
 	name := d.Name
@@ -504,15 +524,7 @@ func (c *compiler) object(d ObjectInput) error {
 		o.transitions[t.Name] = slices.Clone(t.Roles)
 	}
 	o.record = rec
-	rows, err := c.in.Engine.Env(expr.FormulaDecls(rec), c.p.loc)
-	if err != nil {
-		return fmt.Errorf("权限编译：对象 %s 的 CEL 环境：%w", name, err)
-	}
-	when, err := c.in.Engine.Env(expr.ConditionDecls(rec), c.p.loc)
-	if err != nil {
-		return fmt.Errorf("权限编译：对象 %s 的 CEL 环境：%w", name, err)
-	}
-	c.envs[name] = &objectEnvs{rows: rows, when: when}
+	c.envs[name] = &objectEnvs{eng: c.in.Engine, rec: rec, loc: c.p.loc, name: name}
 	c.p.objects[name] = o
 	c.p.objNames = append(c.p.objNames, name)
 	return nil
@@ -611,7 +623,11 @@ func (c *compiler) entry(role *Role, idx int, perm PermissionInput) error {
 			}
 		}
 		if perm.When != "" {
-			prog, err := envs.when.Compile(perm.When, expr.BoolResult)
+			env, err := envs.whenEnv()
+			if err != nil {
+				return err
+			}
+			prog, err := env.Compile(perm.When, expr.BoolResult)
 			if err != nil {
 				return fmt.Errorf("对象 %s 的 when：%w", name, err)
 			}
@@ -663,7 +679,11 @@ func (c *compiler) row(o *Object, envs *objectEnvs, rs RowInput) (Row, error) {
 		if rs.Scope != "" {
 			return Row{}, errors.New("scope 与 filter 只能二选一")
 		}
-		prog, err := envs.rows.Compile(rs.Filter, expr.BoolResult)
+		env, err := envs.rowsEnv()
+		if err != nil {
+			return Row{}, err
+		}
+		prog, err := env.Compile(rs.Filter, expr.BoolResult)
 		if err != nil {
 			return Row{}, fmt.Errorf("filter：%w", err)
 		}

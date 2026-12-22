@@ -3,6 +3,7 @@ package dsl
 import (
 	"crypto/sha256"
 	"sync"
+	"sync/atomic"
 )
 
 // 增量校验（大应用，ADR-511）：只取决于单个资源原文的检查（结构 JSON Schema、Open Workflow SDK 解析、
@@ -10,12 +11,40 @@ import (
 // 这些检查直接取缓存；跨资源的检查（引用、表达式、依赖）每次全量执行，保证与全量校验结果相同。
 
 type memo[V any] struct {
-	mu sync.Mutex
-	m  map[string]V
+	mu  sync.Mutex
+	m   map[string]V
+	max int // 条目上限，0 时取 maxMemoEntries
+}
+
+func (c *memo[V]) full() bool {
+	n := c.max
+	if n == 0 {
+		n = maxMemoEntries
+	}
+	return c.m == nil || len(c.m) >= n
 }
 
 // maxMemoEntries 是每类缓存的条目上限，超过时整体清空。
 const maxMemoEntries = 50000
+
+// peek 返回缓存的值（没有时为零值）。
+func (c *memo[V]) peek(key string) V {
+	key = memoKey(key)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.m[key]
+}
+
+// put 写入缓存。
+func (c *memo[V]) put(key string, v V) {
+	key = memoKey(key)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.full() {
+		c.m = map[string]V{}
+	}
+	c.m[key] = v
+}
 
 // get 在 on 为 false 时（小应用）直接计算、不进缓存。
 func (c *memo[V]) get(on bool, key string, f func() V) V {
@@ -31,7 +60,7 @@ func (c *memo[V]) get(on bool, key string, f func() V) V {
 	c.mu.Unlock()
 	v := f()
 	c.mu.Lock()
-	if c.m == nil || len(c.m) >= maxMemoEntries {
+	if c.full() {
 		c.m = map[string]V{}
 	}
 	c.m[key] = v
@@ -86,7 +115,7 @@ func (c *memo[V]) len() int {
 
 // resetMemos 清空全部检查缓存（测试用）。
 func resetMemos() {
-	for _, f := range []func(){structMemo.reset, sdkMemo.reset, inputMemo.reset, embedDiagMemo.reset} {
+	for _, f := range []func(){structMemo.reset, sdkMemo.reset, inputMemo.reset, embedDiagMemo.reset, checkMemo.reset, mentionMemo.reset, ownMemo.reset} {
 		f()
 	}
 }
@@ -98,7 +127,9 @@ func (c *memo[V]) reset() {
 }
 
 // cacheMinBytes：输入至少这么大时才使用解析缓存与检查缓存（ADR-511）。
-var cacheMinBytes = 256 << 10
+var cacheMinBytes atomic.Int64
+
+func init() { cacheMinBytes.Store(256 << 10) }
 
 // cacheable 报告这些文档合起来是否达到缓存门槛。
 func cacheable(docs []*Document) bool {
@@ -106,12 +137,13 @@ func cacheable(docs []*Document) bool {
 	for _, d := range docs {
 		n += len(d.Source)
 	}
-	return n >= cacheMinBytes
+	return int64(n) >= cacheMinBytes.Load()
 }
 
-// setCacheMinBytes 供测试调整缓存门槛，返回恢复函数。
-func setCacheMinBytes(n int) func() {
-	old := cacheMinBytes
-	cacheMinBytes = n
-	return func() { cacheMinBytes = old }
+// SetCacheMinBytes 调整缓存门槛并返回恢复函数，只供测试使用（让小用例也走缓存路径；设得很大即关闭缓存）。
+func SetCacheMinBytes(n int64) func() { return setCacheMinBytes(n) }
+
+func setCacheMinBytes(n int64) func() {
+	old := cacheMinBytes.Swap(n)
+	return func() { cacheMinBytes.Store(old) }
 }

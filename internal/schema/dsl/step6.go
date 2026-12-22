@@ -76,9 +76,50 @@ func (v *validator) step6() {
 		}
 		return info, true
 	}
-	recVars := []string{"self", "user", "now"}
+	// 未注入 ExprChecker 时要统计跳过的表达式个数（全局警告），不走缓存。
+	each := func(d *Document, name string, fn func()) {
+		if v.opts.Expr == nil {
+			fn()
+			return
+		}
+		v.each(d, name, "", fn)
+	}
 	for _, o := range a.Objects {
 		d := v.doc(o)
+		each(d, "s6.object", func() { v.objectExprs(d, o, check) })
+	}
+	for _, r := range a.Roles {
+		d := v.doc(r)
+		each(d, "s6.role", func() { n += v.roleExprs(d, r, check) })
+	}
+	for _, ap := range a.Approvals {
+		d := v.doc(ap)
+		each(d, "s6.approval", func() { v.approvalExprs(d, ap, check) })
+	}
+	for _, f := range a.Forms {
+		d := v.doc(f)
+		each(d, "s6.form", func() { v.formExprs(d, f, check) })
+	}
+	v.checkDocumentExprs(check)
+	for _, w := range a.Workflows {
+		d := v.doc(w)
+		each(d, "s6.workflow", func() { v.workflowExprs(d, w, check) })
+	}
+	v.checkIntegrationExprs(check) // 入站接口与公开表单（validate_integration.go）
+	v.checkComputed(check)         // 多来源仪表盘部件的计算列（validate_views_m4.go）
+	v.checkSLAExprs(check)         // 对象服务时限（validate_sla.go）
+	if n > 0 && v.opts.Expr == nil {
+		v.warnf(CodeExprUnchecked, nil, "", "未注入 ExprChecker，跳过了 %d 个 CEL 表达式的编译与类型检查", n)
+	}
+}
+
+type exprCheck = func(d *Document, ptr string, req ExprRequest) (ExprInfo, bool)
+
+var recVars = []string{"self", "user", "now"}
+
+func (v *validator) objectExprs(d *Document, o *Object, check exprCheck) {
+	a := v.app
+	{
 		self := RecordFields(o)
 		cross := v.crossOf(o)
 		// 校验规则可用 ref、parent（明细中）、children（单据中），第 5.15.1 节表
@@ -121,8 +162,12 @@ func (v *validator) step6() {
 			}
 		}
 	}
-	for _, r := range a.Roles {
-		d := v.doc(r)
+}
+
+// roleExprs 检查角色的行级 filter 与 when；返回在 check 之外直接编译的表达式个数（逐对象检查时）。
+func (v *validator) roleExprs(d *Document, r *Role, check exprCheck) (n int) {
+	a := v.app
+	{
 		for i, p := range r.Spec.Permissions {
 			pp := fmt.Sprintf("/spec/permissions/%d", i)
 			var self map[string]Field
@@ -182,8 +227,12 @@ func (v *validator) step6() {
 			}
 		}
 	}
-	for _, ap := range a.Approvals {
-		d := v.doc(ap)
+	return n
+}
+
+func (v *validator) approvalExprs(d *Document, ap *Approval, check exprCheck) {
+	a := v.app
+	{
 		vars := []string{"user", "now"}
 		var self map[string]Field
 		var cross *crossFields
@@ -228,8 +277,11 @@ func (v *validator) step6() {
 			}
 		}
 	}
-	for _, f := range a.Forms {
-		d := v.doc(f)
+}
+
+func (v *validator) formExprs(d *Document, f *Form, check exprCheck) {
+	a := v.app
+	{
 		var self map[string]Field
 		if o := a.Object(f.Spec.Object); o != nil {
 			self = RecordFields(o)
@@ -255,12 +307,13 @@ func (v *validator) step6() {
 		}
 		walk("/spec/uischema", &f.Spec.UISchema)
 	}
-	v.checkDocumentExprs(check)
-	for _, w := range a.Workflows {
-		d := v.doc(w)
+}
+
+func (v *validator) workflowExprs(d *Document, w *Workflow, check exprCheck) {
+	{
 		spec, _ := lookup(d.Value, "/spec").(map[string]any)
 		if spec == nil || w.Spec.Evaluate == nil || w.Spec.Evaluate.Language != "cel" {
-			continue
+			return
 		}
 		bools := workflowBoolExprs(spec)
 		hasEvent := eventTriggered(spec)
@@ -282,12 +335,6 @@ func (v *validator) step6() {
 				v.checkEventPaths(d, ptr, scope, info.Paths)
 			}
 		})
-	}
-	v.checkIntegrationExprs(check) // 入站接口与公开表单（validate_integration.go）
-	v.checkComputed(check)         // 多来源仪表盘部件的计算列（validate_views_m4.go）
-	v.checkSLAExprs(check)         // 对象服务时限（validate_sla.go）
-	if n > 0 && v.opts.Expr == nil {
-		v.warnf(CodeExprUnchecked, nil, "", "未注入 ExprChecker，跳过了 %d 个 CEL 表达式的编译与类型检查", n)
 	}
 }
 

@@ -385,6 +385,18 @@ func (d *AppDefs) SortedWorkflows() []*Workflow {
 
 // BuildAppDefs 从 dsl_version.content（{"resources": [...]}）构建定义并编译流程。
 func BuildAppDefs(app string, version int64, content json.RawMessage, eng *expr.Engine, apiGroup string) (*AppDefs, error) {
+	return BuildAppDefsWith(app, version, content, eng, apiGroup, BuildOptions{})
+}
+
+// BuildOptions 是 BuildAppDefsWith 的可选项。
+type BuildOptions struct {
+	// CompileWorkflow 非 nil 时代替 CompileWorkflow(r, eng, loc, apiGroup) 编译每个流程，结果必须相同
+	// （草稿第 8 步按流程缓存编译结果，ADR-512）。
+	CompileWorkflow func(r WorkflowResource, loc *time.Location) (*Workflow, error)
+}
+
+// BuildAppDefsWith 同 BuildAppDefs，可替换流程的编译。
+func BuildAppDefsWith(app string, version int64, content json.RawMessage, eng *expr.Engine, apiGroup string, o BuildOptions) (*AppDefs, error) {
 	var doc struct {
 		Resources []Resource `json:"resources"`
 	}
@@ -416,8 +428,14 @@ func BuildAppDefs(app string, version int64, content json.RawMessage, eng *expr.
 		ir.add(r)
 		switch r.Kind {
 		case "Workflow":
-			w, err := CompileWorkflow(WorkflowResource{ID: r.Metadata.ID, Name: r.Metadata.Name, Annotations: r.Metadata.Annotations, Spec: r.Spec},
-				eng, d.Loc, apiGroup)
+			wr := WorkflowResource{ID: r.Metadata.ID, Name: r.Metadata.Name, Annotations: r.Metadata.Annotations, Spec: r.Spec}
+			var w *Workflow
+			var err error
+			if o.CompileWorkflow != nil {
+				w, err = o.CompileWorkflow(wr, d.Loc)
+			} else {
+				w, err = CompileWorkflow(wr, eng, d.Loc, apiGroup)
+			}
 			if err != nil {
 				return nil, err
 			}

@@ -23,7 +23,7 @@ func actionSpecs(a *dsl.App, run actionRunner, onInvalid func(id string, err err
 	for _, ac := range a.Actions {
 		s, err := actionSpec(a, ac, run)
 		if err == nil {
-			_, err = registry.Build(s)
+			err = registry.Check(s) // 与 Build 规则相同，按定义内容缓存
 		}
 		if err != nil {
 			if onInvalid != nil {

@@ -57,6 +57,7 @@ func (v *validator) attachCandidates(format string, args []any) {
 	case fmtNoRole:
 		got, _ = args[0].(string)
 		rule = "ref.role"
+		v.allOf("names", KindRole)
 		cands = []string{naming.ReservedRoleName}
 		for _, r := range v.app.Roles {
 			cands = append(cands, r.Metadata.Name)
@@ -64,6 +65,7 @@ func (v *validator) attachCandidates(format string, args []any) {
 	case fmtNoObject:
 		got, _ = args[0].(string)
 		rule = "ref.object"
+		v.allOf("names", KindObject)
 		for _, o := range v.app.Objects {
 			cands = append(cands, o.Metadata.Name)
 		}

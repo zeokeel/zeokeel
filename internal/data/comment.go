@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -287,7 +288,15 @@ func (s *Service) handleCommentList(app *model.App) handler {
 	}
 }
 
+// maxEnumBytes 是生成能力参数中按名字列出 enum 的上限（字节）；超过时改用命名规则约束。
+const maxEnumBytes = 2048
+
 // commentCapabilities 返回 <app>.comment.list / create / delete（第 10.4.2 节，tier extended）。
+// CommentCapabilities 返回应用级评论能力（只读 app.Key 与对象名；按对象生成能力参数时单独生成，ADR-512）。
+func (s *Service) CommentCapabilities(app *model.App) []contract.CapabilitySpec {
+	return s.commentCapabilities(app)
+}
+
 func (s *Service) commentCapabilities(app *model.App) []contract.CapabilitySpec {
 	var names []string
 	for _, o := range app.Objects {
@@ -296,7 +305,12 @@ func (s *Service) commentCapabilities(app *model.App) []contract.CapabilitySpec 
 	if len(names) == 0 {
 		return nil
 	}
-	target := obj{"object": obj{"type": "string", "enum": names, "title": "对象"}, "record_id": obj{"type": "string", "format": "uuid", "title": "记录 ID"}}
+	// 对象多时 enum 会让 inputSchema 超过 8 KB（第 10.4.3 节）：改为按命名规则约束，对象是否存在由处理函数检查（ADR-511）。
+	objSchema := obj{"type": "string", "enum": names, "title": "对象"}
+	if size := len(strings.Join(names, `","`)); size > maxEnumBytes {
+		objSchema = obj{"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "title": "对象", "description": "本应用对象的 API 名"}
+	}
+	target := obj{"object": objSchema, "record_id": obj{"type": "string", "format": "uuid", "title": "记录 ID"}}
 	with := func(extra obj) obj {
 		out := obj{}
 		for k, v := range target {

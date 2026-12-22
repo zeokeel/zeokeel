@@ -222,6 +222,7 @@ func compileSchema(name string, raw json.RawMessage) (json.RawMessage, *jsonsche
 	if err != nil {
 		return nil, nil, err
 	}
+	schemaCompiles.Add(1)
 	comp := jsonfmt.NewCompiler()
 	url := "urn:zeokeel:capability:" + name
 	if err := comp.AddResource(url, doc); err != nil {

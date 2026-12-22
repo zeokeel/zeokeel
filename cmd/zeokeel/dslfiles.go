@@ -323,7 +323,7 @@ func runDSLValidate(w io.Writer, path, apiGroup string) error {
 	// 其他应用与平台能力需要连接平台，离线时不检查；第 8 步按运行时链路编译（ADR-508）。
 	eng := expr.NewEngine(expr.EngineOptions{})
 	res := dsl.ValidateSource(in.src, dsl.Options{APIGroup: apiGroup, Features: dsl.FeaturesAll,
-		Expr: adapt.NewExprChecker(eng), OwnCapabilities: adapt.DraftInputSchemas, Runtime: runtimeCheck(eng)})
+		Expr: adapt.NewExprChecker(eng), OwnCapabilities: adapt.DraftInputSchemas, OwnObjectCapabilities: adapt.DraftObjectInputSchemas, Runtime: runtimeCheck(eng)})
 	nerr, nwarn := 0, 0
 	for _, d := range res.Diagnostics {
 		line, col := d.Line, d.Column

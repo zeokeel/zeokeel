@@ -21,6 +21,9 @@ type ownerRef struct {
 type appIndexCache struct{ p atomic.Pointer[appIndex] }
 
 func (a *App) index() *appIndex {
+	if a.base != nil {
+		return a.base.index()
+	}
 	if ix := a.ix.p.Load(); ix != nil && ix.nObjects == len(a.Objects) && ix.nRoles == len(a.Roles) && ix.nActions == len(a.Actions) {
 		return ix
 	}

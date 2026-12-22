@@ -34,7 +34,7 @@ func (v *validator) checkCalendarRef(d *Document, ptr, name string) {
 		v.errorf(CodeName, d, ptr, "日历名 %q 不合规：小写字母开头，只含小写字母、数字、下划线，最长 40", name)
 		return
 	}
-	if v.opts.Calendars != nil && !v.opts.Calendars.CalendarExists(name) {
+	if v.opts.Calendars != nil && !v.calendarExists(name) {
 		v.errorf(CodeReference, d, ptr, "工作日历 %q 不存在（平台管理员在 平台管理 → 工作日历 中创建）", name)
 	}
 }
@@ -139,6 +139,7 @@ func (v *validator) checkSLAField(o *Object, d *Document, ptr, name, sla string,
 
 // roleWriting 返回能新建或修改对象且未把字段列为只读或拒绝的第一个角色名；没有时返回空串。
 func (v *validator) roleWriting(o *Object, field string) string {
+	v.allOf("kindsrc", KindRole)
 	for _, r := range v.app.Roles {
 		for _, p := range r.Spec.Permissions {
 			if !slices.Contains(p.Objects, o.Metadata.Name) && !slices.Contains(p.Objects, "*") {

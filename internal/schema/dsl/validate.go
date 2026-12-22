@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"runtime/debug"
@@ -40,6 +41,12 @@ type Options struct {
 	// OwnCapabilities 按草稿给出本应用能力的 inputSchema（能力 ID → JSON Schema），用于检查流程调用本应用能力的参数
 	// （ADR-505）；与运行时注册的定义同源。nil 时不检查本应用能力的参数。
 	OwnCapabilities func(app *App) map[string]json.RawMessage
+	// OwnObjectCapabilities 只为对象 objects 生成本应用数据能力的 inputSchema（objects 为 nil 时生成应用级能力，如评论）；
+	// 设置时代替 OwnCapabilities，大应用增量检查只为受影响的对象重新生成（ADR-512）。结果必须与 OwnCapabilities 中
+	// 这些对象的部分相同，且只取决于这些对象、它们的组成明细（向下）、主对象（向上）、转换目标与它们提到的资源。
+	OwnObjectCapabilities func(app *App, objects []string) map[string]json.RawMessage
+	// NoIncremental 为 true 时不使用增量检查的缓存，每项检查都对整个应用重新执行（发布时，ADR-512）。
+	NoIncremental bool
 	// Calendars 查询平台工作日历是否存在（Application.spec.calendar 与对象 sla 的 calendar，ADR-090）；nil 时跳过。
 	Calendars CalendarLookup
 	// Runtime 在前 7 步全部通过后，用服务端运行时的编译器编译草稿（第 8 步，ADR-508）：物理模型、迁移计划、
@@ -99,6 +106,8 @@ type App struct {
 	docs  map[Resource]*Document
 	group string
 	ix    appIndexCache
+	base  *App // Restrict 得到的视图：按名字查找在完整应用中进行
+	fp    func(object string) ([sha256.Size]byte, bool)
 }
 
 // Object 返回名为 name 的对象；不存在时返回 nil。
@@ -207,7 +216,7 @@ func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *
 	if opts.Now.IsZero() {
 		opts.Now = time.Now()
 	}
-	v := &validator{opts: opts, feat: opts.Features, docs: docs, cache: cacheable(docs)}
+	v := &validator{opts: opts, feat: opts.Features, docs: docs, cache: !opts.NoIncremental && cacheable(docs)}
 	v.ds = append(v.ds, parseDiags...)
 	res := &Result{Docs: docs}
 	steps := []func(){v.step1, v.step2, v.step3, v.step4, v.step5, v.step6, v.step7}
@@ -318,10 +327,15 @@ type validator struct {
 	tools map[string]Tier // 本应用能力 ID → 层级，首次用到时生成一次（大应用，ADR-504）
 	// ownInputs 是本应用能力的 inputSchema，首次用到时由 Options.OwnCapabilities 生成一次（ADR-505）。
 	ownInputs map[string]json.RawMessage
+	// ownObj 是按对象生成的本应用能力 inputSchema（Options.OwnObjectCapabilities；"" 为应用级能力），本次校验内生成一次。
+	ownObj map[string]map[string]json.RawMessage
 	// excluded 是前两步出错、没有放进应用的资源名（ADR-510）。
 	excluded []string
 	// cache 为 true（大应用）时按资源原文缓存只取决于单个资源的检查（ADR-511）。
 	cache bool
+	// incs 是增量检查的索引，rec 是正在缓存的检查记下的外部查询（ADR-512）。
+	incs *incState
+	rec  *[]extRead
 }
 
 // ownTools 返回本应用的能力层级表；App.Tools 要遍历全部资源，不能按每个流程 / 入站接口重复生成。
@@ -431,7 +445,7 @@ func (v *validator) step2() {
 			continue
 		}
 		v.checkDeprecated(d)
-		if err := structMemo.get(v.cache, v.group+"\x00"+d.Source, func() error { return vals[k].Validate(d.Value) }); err != nil {
+		if err := structMemo.get(v.cache, v.group+"\x00"+srcKey(d), func() error { return vals[k].Validate(d.Value) }); err != nil {
 			for _, ve := range leafErrors(err) {
 				ptr := pointerOf(ve.InstanceLocation)
 				msg := translate(ve)
@@ -599,6 +613,17 @@ func (v *validator) step8() {
 	v.step = 8
 	if v.opts.Runtime == nil || v.app == nil {
 		return
+	}
+	if v.cache {
+		v.app.fp = func(n string) ([sha256.Size]byte, bool) {
+			if v.app.Object(n) == nil {
+				return [sha256.Size]byte{}, false
+			}
+			var out [sha256.Size]byte
+			copy(out[:], v.ownKey(n))
+			return out, true
+		}
+		defer func() { v.app.fp = nil }()
 	}
 	for _, is := range v.opts.Runtime(v.app) {
 		var d *Document

@@ -23,6 +23,9 @@ const policyCacheSize = 16
 // 按 (应用 key, content 哈希) 缓存编译结果。可并发使用。
 type PolicyCompiler struct {
 	Engine *expr.Engine
+	// App 非 nil 时是 content 对应的已校验 DSL（草稿第 8 步，ADR-512）：按 content 的资源顺序直接编译，
+	// 不再从 content 还原（大应用还原一次要重新解析、校验整份 content）。只用于键为 App.Key 的调用。
+	App *dsl.App
 
 	mu    sync.Mutex
 	cache map[string]*authz.Policy
@@ -82,9 +85,14 @@ func (c *PolicyCompiler) policy(appKey string, content []byte) (*authz.Policy, e
 	}
 	// appKey 可以是测试环境的应用引用 "<key>@test"（第 3.9 节）：策略引用测试环境的 schema 与角色。
 	k, env := store.SplitAppRef(appKey)
-	app, err := AppFromContent(k, content)
-	if err != nil {
-		return nil, err
+	var app *dsl.App
+	var err error
+	if c.App != nil && c.App.Key == k {
+		app = c.App.ContentOrder()
+	} else {
+		if app, err = AppFromContent(k, content); err != nil {
+			return nil, err
+		}
 	}
 	in := AuthzInput(app)
 	in.Env = env

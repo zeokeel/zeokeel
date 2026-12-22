@@ -207,6 +207,7 @@ func sortedBoolKeys(m map[string]bool) []string {
 }
 
 func (v *validator) objectNames() []string {
+	v.allOf("names", KindObject)
 	out := make([]string, 0, len(v.app.Objects))
 	for _, o := range v.app.Objects {
 		out = append(out, o.Metadata.Name)

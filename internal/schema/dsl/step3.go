@@ -52,35 +52,39 @@ func (v *validator) step3() {
 		}
 	}
 	for _, o := range a.Objects {
-		v.checkObjectSchema(o)
+		v.each(v.doc(o), "s3.object", "", func() { v.checkObjectSchema(o) })
 	}
 	for _, r := range a.Roles {
-		v.checkRoleShape(r)
+		v.each(v.doc(r), "s3.role", "", func() { v.checkRoleShape(r) })
 	}
 	for _, ac := range a.Actions {
 		d := v.doc(ac)
-		if ac.Spec.Input != nil {
-			v.checkParamSchema(d, "/spec/input")
-		}
-		if ac.Spec.Output != nil {
-			v.checkParamSchema(d, "/spec/output")
-		}
+		v.each(d, "s3.action", "", func() {
+			if ac.Spec.Input != nil {
+				v.checkParamSchema(d, "/spec/input")
+			}
+			if ac.Spec.Output != nil {
+				v.checkParamSchema(d, "/spec/output")
+			}
+		})
 	}
 	for _, s := range a.Scripts {
-		v.checkScript(s)
+		v.each(v.doc(s), "s3.script", "", func() { v.checkScript(s) })
 	}
 	for _, f := range a.Forms {
 		d := v.doc(f)
-		v.checkUIElement(d, "/spec/uischema", &f.Spec.UISchema, "")
+		v.each(d, "s3.form", "", func() { v.checkUIElement(d, "/spec/uischema", &f.Spec.UISchema, "") })
 	}
 	for _, w := range a.Workflows {
-		v.checkWorkflow(w)
+		v.each(v.doc(w), "s3.workflow", "", func() { v.checkWorkflow(w) })
 	}
 	for _, ap := range a.Approvals {
-		if ap.Spec.Timeout != nil {
-			v.unsupported(FeatureApprovalTimeout, v.doc(ap), "/spec/timeout")
-		}
-		v.checkApprovalOrgFeature(ap)
+		v.each(v.doc(ap), "s3.approval", "", func() {
+			if ap.Spec.Timeout != nil {
+				v.unsupported(FeatureApprovalTimeout, v.doc(ap), "/spec/timeout")
+			}
+			v.checkApprovalOrgFeature(ap)
+		})
 	}
 	for _, vw := range a.Views {
 		if t := vw.Spec.Type; t != "table" && t != "detail" {

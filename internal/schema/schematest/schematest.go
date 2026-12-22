@@ -201,3 +201,64 @@ func (RolePolicies) RowPolicyUsing(_ string, content json.RawMessage, _ string) 
 	}
 	return "true", nil
 }
+
+// RichApp 生成 n 组 "对象 + 表格视图 + 表单 + 定时流程" 的应用（每组约 2.5 KB），用于大应用规模预算。
+func RichApp(n int) string {
+	docs := []string{Application}
+	for i := 0; i < n; i++ {
+		var b strings.Builder
+		fmt.Fprintf(&b, "apiVersion: zeokeel.com/v1\nkind: Object\nmetadata: {name: o%d, id: obj_01JF8Z6X3T8ZK4MNT9Q2W%05d, title: 对象%d}\n", i, i, i)
+		b.WriteString("spec:\n  titleField: name\n  schema:\n    type: object\n    required: [name]\n    properties:\n")
+		fmt.Fprintf(&b, "      name: {type: string, title: 名称, maxLength: 200, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q%05d00}\n", i)
+		for f := 1; f < 10; f++ {
+			fmt.Fprintf(&b, "      f%d: {type: integer, title: 字段%d, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q%05d%02d}\n", f, f, i, f)
+		}
+		if i > 0 {
+			fmt.Fprintf(&b, "      parent: {type: string, format: uuid, title: 上级, x-zeokeel-ref: {object: o%d}, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q%05d99}\n", i-1, i)
+		}
+		docs = append(docs, b.String())
+		docs = append(docs, fmt.Sprintf(`apiVersion: zeokeel.com/v1
+kind: View
+metadata: {name: o%[1]d_table, title: 对象%[1]d}
+spec:
+  object: o%[1]d
+  type: table
+  table:
+    columns: [name, f1, f2, f3, f4, f5]
+    quickFilters: [f1]
+  sort:
+    - {field: created_at, dir: desc}
+`, i))
+		docs = append(docs, fmt.Sprintf(`apiVersion: zeokeel.com/v1
+kind: Form
+metadata: {name: o%[1]d_default, title: 对象%[1]d表单}
+spec:
+  object: o%[1]d
+  purpose: [create, edit]
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/name"}
+      - {type: Control, scope: "#/properties/f1"}
+      - {type: Control, scope: "#/properties/f2"}
+`, i))
+		docs = append(docs, fmt.Sprintf(`apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: o%[1]d_daily, title: 对象%[1]d日检}
+spec:
+  document: {dsl: '1.1.0', namespace: %[2]s, name: o%[1]d-daily, version: '1.0.0'}
+  evaluate: {language: cel}
+  schedule: {cron: '0 2 * * *'}
+  do:
+    - find:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: %[2]s.o%[1]d.query
+          args:
+            filter: {field: f1, op: gt, value: 0}
+            fields: [id]
+            limit: 100
+`, i, Key))
+	}
+	return Join(docs...)
+}

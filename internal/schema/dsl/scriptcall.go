@@ -22,7 +22,6 @@ func (v *validator) checkScriptCalls(s *Script) {
 		return // 语法错误已在第 3 步报告
 	}
 	d := v.doc(s)
-	own := v.ownTools()
 	at := func(idx int) (int, int) {
 		p := prog.File.Position(idx)
 		return v.scriptLine(d, p.Line), p.Column
@@ -48,13 +47,13 @@ func (v *validator) checkScriptCalls(s *Script) {
 		var schema []byte
 		known := false
 		if v.app.Key != "" && strings.HasPrefix(capID, v.app.Key+".") {
-			if _, known = own[capID]; !known {
+			if _, known = v.ownTool(capID); !known {
 				v.errorAt(CodeReference, d, "/spec/source", line, col, "第 %d 行：ctx.call 调用的能力 %s 不存在", rel, capID)
 				return
 			}
-			schema = v.ownInputSchemas()[capID]
+			schema = v.ownInput(capID)
 		} else if v.opts.Capabilities != nil {
-			info, ok := v.opts.Capabilities.CapabilityInfo(capID)
+			info, ok := v.capabilityInfo(capID)
 			if !ok {
 				v.errorAt(CodeReference, d, "/spec/source", line, col, "第 %d 行：ctx.call 调用的能力 %s 不存在", rel, capID)
 				return

@@ -80,11 +80,39 @@ func TestEnvAllowed(app, id string) bool {
 // BuildAppSet 组装一个应用（某个环境）的能力并生成工具名映射。工具名重复、超长或非法时返回错误（规格第 10.2 节）。
 // 测试环境先按 TestEnvAllowed 过滤能力，被去掉的能力的 mcp.names 与别名一并去掉。
 func BuildAppSet(ac AppCapabilities) (*CapabilitySet, error) {
+	specs, names, aliases, err := appSetInputs(ac)
+	if err != nil {
+		return nil, err
+	}
+	set, err := buildSet(contract.ScopeApp, ac.App, ac.SnapshotNo, specs, names, aliases, Build)
+	if err != nil {
+		return nil, err
+	}
+	set.env = ac.Env
+	for _, c := range set.caps {
+		c.Env = ac.Env
+	}
+	return set, nil
+}
+
+// CheckAppSet 按 BuildAppSet 的规则检查一个应用的能力集合，不保留编译结果；单个能力的检查按定义内容缓存（Check）。
+// 草稿校验第 8 步用它（ADR-511）：大应用每次保存只有改动的能力需要重新编译 schema。
+func CheckAppSet(ac AppCapabilities) error {
+	specs, names, aliases, err := appSetInputs(ac)
+	if err != nil {
+		return err
+	}
+	_, err = buildSet(contract.ScopeApp, ac.App, ac.SnapshotNo, specs, names, aliases, checked)
+	return err
+}
+
+// appSetInputs 检查应用与环境，测试环境按 TestEnvAllowed 过滤能力、mcp.names 与别名。
+func appSetInputs(ac AppCapabilities) ([]contract.CapabilitySpec, map[string]string, map[string]map[string]string, error) {
 	if ac.App == "" || ac.App == "platform" || strings.Contains(ac.App, "@") {
-		return nil, fmt.Errorf("应用 key %q 无效", ac.App)
+		return nil, nil, nil, fmt.Errorf("应用 key %q 无效", ac.App)
 	}
 	if ac.Env != contract.EnvProd && ac.Env != contract.EnvTest {
-		return nil, fmt.Errorf("未知的环境 %q", ac.Env)
+		return nil, nil, nil, fmt.Errorf("未知的环境 %q", ac.Env)
 	}
 	specs, names, aliases := ac.Specs, ac.ToolNames, ac.Aliases
 	if ac.Env.IsTest() {
@@ -105,24 +133,16 @@ func BuildAppSet(ac AppCapabilities) (*CapabilitySet, error) {
 			}
 		}
 	}
-	set, err := buildSet(contract.ScopeApp, ac.App, ac.SnapshotNo, specs, names, aliases)
-	if err != nil {
-		return nil, err
-	}
-	set.env = ac.Env
-	for _, c := range set.caps {
-		c.Env = ac.Env
-	}
-	return set, nil
+	return specs, names, aliases, nil
 }
 
 // BuildPlatformSet 组装平台能力。
 func BuildPlatformSet(specs []contract.CapabilitySpec) (*CapabilitySet, error) {
-	return buildSet(contract.ScopePlatform, "", 0, specs, nil, nil)
+	return buildSet(contract.ScopePlatform, "", 0, specs, nil, nil, Build)
 }
 
 func buildSet(scope contract.Scope, app string, no int64, specs []contract.CapabilitySpec,
-	names map[string]string, aliases map[string]map[string]string) (*CapabilitySet, error) {
+	names map[string]string, aliases map[string]map[string]string, build func(contract.CapabilitySpec) (*Capability, error)) (*CapabilitySet, error) {
 	set := &CapabilitySet{
 		app: app, snapshotNo: no,
 		byID: map[string]*Capability{}, toolToID: map[string]string{}, idToTool: map[string]string{},
@@ -134,7 +154,7 @@ func buildSet(scope contract.Scope, app string, no int64, specs []contract.Capab
 			errs = append(errs, fmt.Errorf("能力 %s 不属于 %s", sp.ID, endpointName(app)))
 			continue
 		}
-		c, err := Build(sp)
+		c, err := build(sp)
 		if err != nil {
 			errs = append(errs, err)
 			continue
