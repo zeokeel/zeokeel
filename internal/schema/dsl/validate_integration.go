@@ -96,13 +96,11 @@ func (v *validator) checkOwnCapability(d *Document, ptr, id string) {
 		v.refErr(d, ptr, "入站接口只能调用本应用（%s.*）的能力，不能调用 %s", v.app.Key, id)
 		return
 	}
-	for _, t := range v.app.Tools() {
-		if t.Capability == id {
-			if t.Tier == TierHidden {
-				v.refErr(d, ptr, "入站接口只能调用通过 MCP 暴露的能力，%s 的层级为 hidden", id)
-			}
-			return
+	if tier, ok := v.ownTools()[id]; ok {
+		if tier == TierHidden {
+			v.refErr(d, ptr, "入站接口只能调用通过 MCP 暴露的能力，%s 的层级为 hidden", id)
 		}
+		return
 	}
 	v.refErr(d, ptr, "入站接口调用的能力 %s 不存在", id)
 }

@@ -13,14 +13,8 @@ import (
 // Owner 返回拥有明细对象 child 的组成关系：父对象与关系名；child 不是任何组成关系的明细时返回 nil。
 // 一个明细只能属于一个组成关系（重复时取第一个，校验第 5 步报错）。
 func (a *App) Owner(child string) (*Object, string) {
-	for _, o := range a.Objects {
-		for _, rn := range sortedRelationNames(o) {
-			if rel := o.Spec.Relations[rn]; rel.Composition && rel.Object == child {
-				return o, rn
-			}
-		}
-	}
-	return nil, ""
+	r := a.index().owners[child]
+	return r.obj, r.rel
 }
 
 // Compositions 返回对象 o 的组成关系名（排序）。

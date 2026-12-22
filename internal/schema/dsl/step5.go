@@ -117,10 +117,7 @@ func (w *Workflow) RunAs(group string) string {
 func (v *validator) checkWorkflowCalls(w *Workflow) {
 	d := v.doc(w)
 	system := w.RunAs(v.group) == "system"
-	own := map[string]Tier{}
-	for _, t := range v.app.Tools() {
-		own[t.Capability] = t.Tier
-	}
+	own := v.ownTools()
 	raw, _ := lookup(d.Value, "/spec").(map[string]any)
 	walkTasks(raw["do"], "/spec/do", func(ptr string, task map[string]any) {
 		call, _ := task["call"].(string)

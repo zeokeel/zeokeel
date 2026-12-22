@@ -2,19 +2,24 @@ package dsl
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/parser"
 	"github.com/goccy/go-yaml/token"
+
+	"github.com/zeokeel/zeokeel/internal/run"
 )
 
 // Pos 是输入文本中的位置（行、列均从 1 开始，列按字符计）。
@@ -122,57 +127,113 @@ func Parse(src []byte) ([]*Document, Diagnostics) {
 	if d, ok := bareCRDiag(src); ok {
 		return nil, Diagnostics{d}
 	}
+	var chunks []chunk
+	for _, ch := range splitDocuments(string(src)) {
+		if strings.TrimSpace(ch.text) != "" {
+			chunks = append(chunks, ch)
+		}
+	}
+	parsed := make([]parsedChunk, len(chunks))
+	parseChunks(chunks, parsed)
 	var docs []*Document
 	var ds Diagnostics
 	idx := 0
-	for _, ch := range splitDocuments(string(src)) {
-		if strings.TrimSpace(ch.text) == "" {
-			continue
-		}
-		f, err := parser.ParseBytes([]byte(ch.text), parser.ParseComments)
-		if err != nil {
-			ds = append(ds, syntaxDiag(idx, ch, err))
-			idx++
-			continue
-		}
-		var body ast.Node
-		var dn *ast.DocumentNode
-		for _, d := range f.Docs {
-			if d.Body != nil && d.Body.Type() != ast.CommentType {
-				body, dn = d.Body, d
-				break
-			}
-		}
-		if body == nil {
-			continue
-		}
-		c := &converter{start: ch.startLine, lines: strings.Split(ch.text, "\n"), pos: map[string]Pos{}, anchors: map[string]ast.Node{}}
-		var buf bytes.Buffer
-		if err := c.convert(body, "", &buf); err != nil {
-			d := Diagnostic{Severity: SeverityError, Step: 1, Code: CodeSyntax, Doc: idx, Message: err.Error()}
-			var ce *convError
-			if errors.As(err, &ce) {
-				d.Line, d.Column, d.Path, d.Message = ce.pos.Line, ce.pos.Column, ce.ptr, ce.msg
-			}
+	for _, pc := range parsed {
+		switch {
+		case pc.diag != nil:
+			d := *pc.diag
+			d.Doc = idx
 			ds = append(ds, d)
-			idx++
-			continue
+		case pc.doc != nil:
+			pc.doc.Index = idx
+			docs = append(docs, pc.doc)
+		default:
+			continue // 只有注释的文档不占序号
 		}
-		doc := &Document{Index: idx, Source: ch.text, StartLine: ch.startLine, JSON: buf.Bytes(), ast: dn, pos: c.pos}
-		_ = decodeJSON(doc.JSON, &doc.Value)
-		if _, ok := doc.Value.(map[string]any); ok {
-			if r := newResource(doc.Kind()); r != nil {
-				if err := decodeJSON(doc.JSON, r); err != nil {
-					doc.DecodeErr = err
-				} else {
-					doc.Resource = r
-				}
-			}
-		}
-		docs = append(docs, doc)
 		idx++
 	}
 	return docs, ds
+}
+
+// parsedChunk 是单个文档的解析结果：doc 与 diag 至多一个非空；都为空表示只有注释。
+type parsedChunk struct {
+	doc  *Document
+	diag *Diagnostic
+}
+
+// parallelParseMin 是并行解析的最少文档数；文档少时并行的调度开销大于收益。
+const parallelParseMin = 64
+
+// parseChunks 逐个解析文档（大应用，ADR-504）：文档之间互不依赖，数量多时按 CPU 数并行，结果按原顺序写回。
+func parseChunks(chunks []chunk, out []parsedChunk) {
+	workers := min(runtime.GOMAXPROCS(0), len(chunks)/parallelParseMin+1)
+	if workers <= 1 {
+		for i, ch := range chunks {
+			out[i] = parseChunk(ch)
+		}
+		return
+	}
+	var next atomic.Int64
+	g, ctx := run.WithContext(context.Background())
+	for w := 0; w < workers; w++ {
+		g.Go("dsl.parse", func(context.Context) error {
+			for {
+				i := int(next.Add(1) - 1)
+				if i >= len(chunks) || ctx.Err() != nil {
+					return nil
+				}
+				out[i] = parseChunk(chunks[i])
+			}
+		})
+	}
+	if err := g.Wait(); err != nil {
+		// 解析过程 panic（不应发生）时退回顺序解析，让错误在调用方的 goroutine 中照常暴露。
+		for i, ch := range chunks {
+			out[i] = parseChunk(ch)
+		}
+	}
+}
+
+// parseChunk 解析一个文档；Index 由 Parse 按顺序填写。
+func parseChunk(ch chunk) parsedChunk {
+	f, err := parser.ParseBytes([]byte(ch.text), parser.ParseComments)
+	if err != nil {
+		d := syntaxDiag(0, ch, err)
+		return parsedChunk{diag: &d}
+	}
+	var body ast.Node
+	var dn *ast.DocumentNode
+	for _, d := range f.Docs {
+		if d.Body != nil && d.Body.Type() != ast.CommentType {
+			body, dn = d.Body, d
+			break
+		}
+	}
+	if body == nil {
+		return parsedChunk{}
+	}
+	c := &converter{start: ch.startLine, lines: strings.Split(ch.text, "\n"), pos: map[string]Pos{}, anchors: map[string]ast.Node{}}
+	var buf bytes.Buffer
+	if err := c.convert(body, "", &buf); err != nil {
+		d := Diagnostic{Severity: SeverityError, Step: 1, Code: CodeSyntax, Message: err.Error()}
+		var ce *convError
+		if errors.As(err, &ce) {
+			d.Line, d.Column, d.Path, d.Message = ce.pos.Line, ce.pos.Column, ce.ptr, ce.msg
+		}
+		return parsedChunk{diag: &d}
+	}
+	doc := &Document{Source: ch.text, StartLine: ch.startLine, JSON: buf.Bytes(), ast: dn, pos: c.pos}
+	_ = decodeJSON(doc.JSON, &doc.Value)
+	if _, ok := doc.Value.(map[string]any); ok {
+		if r := newResource(doc.Kind()); r != nil {
+			if err := decodeJSON(doc.JSON, r); err != nil {
+				doc.DecodeErr = err
+			} else {
+				doc.Resource = r
+			}
+		}
+	}
+	return parsedChunk{doc: doc}
 }
 
 func syntaxDiag(idx int, ch chunk, err error) Diagnostic {

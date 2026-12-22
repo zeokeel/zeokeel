@@ -79,37 +79,22 @@ type App struct {
 
 	docs  map[Resource]*Document
 	group string
+	ix    appIndexCache
 }
 
 // Object 返回名为 name 的对象；不存在时返回 nil。
 func (a *App) Object(name string) *Object {
-	for _, o := range a.Objects {
-		if o.Metadata.Name == name {
-			return o
-		}
-	}
-	return nil
+	return a.index().objects[name]
 }
 
 // Role 返回名为 name 的角色。
 func (a *App) Role(name string) *Role {
-	for _, r := range a.Roles {
-		if r.Metadata.Name == name {
-			return r
-		}
-	}
-	return nil
+	return a.index().roles[name]
 }
 
 // ObjectActions 返回对象 obj 的对象级 Action。
 func (a *App) ObjectActions(obj string) []*Action {
-	var out []*Action
-	for _, ac := range a.Actions {
-		if ac.Spec.Object == obj {
-			out = append(out, ac)
-		}
-	}
-	return out
+	return append([]*Action(nil), a.index().actions[obj]...)
 }
 
 // AppActions 返回应用级 Action。
@@ -230,6 +215,20 @@ type validator struct {
 	ds    Diagnostics
 	group string
 	step  int
+	tools map[string]Tier // 本应用能力 ID → 层级，首次用到时生成一次（大应用，ADR-504）
+}
+
+// ownTools 返回本应用的能力层级表；App.Tools 要遍历全部资源，不能按每个流程 / 入站接口重复生成。
+func (v *validator) ownTools() map[string]Tier {
+	if v.tools == nil {
+		v.tools = map[string]Tier{}
+		for _, t := range v.app.Tools() {
+			if _, dup := v.tools[t.Capability]; !dup {
+				v.tools[t.Capability] = t.Tier
+			}
+		}
+	}
+	return v.tools
 }
 
 // report 追加一条诊断。doc 可为 nil。
