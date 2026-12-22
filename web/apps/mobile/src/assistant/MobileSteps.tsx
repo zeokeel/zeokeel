@@ -5,10 +5,20 @@ import { useTranslation } from '@zeokeel/i18n'
 import { useState } from 'react'
 import { useApps } from '../pages/AppsPage.tsx'
 import { MobileFileDetail, MobileFileStepTitle } from './FileStep.tsx'
+import { useLocalizedToolEntry } from './localizeTool.ts'
 
 type ChatEntry = assistantThread.ChatEntry
 type ThreadPlan = assistantThread.ThreadPlan
-const { mergeSteps, outputLines, planProgress, stepGroupSummary, stepLabel, stepState, withAppName } = assistantThread
+const {
+  localizeToolEntry,
+  mergeSteps,
+  outputLines,
+  planProgress,
+  stepGroupSummary,
+  stepLabel,
+  stepState,
+  withAppName,
+} = assistantThread
 
 const HEAD_LINES = 8
 const ICON: Record<string, string> = {
@@ -25,9 +35,14 @@ const ICON: Record<string, string> = {
 }
 
 export function useTitle(): (e: ChatEntry) => string {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const apps = useApps()
-  return (e) => {
+  const zh = (i18n.language ?? '').startsWith('zh')
+  const toolName = (id: string) =>
+    i18n.exists(`assistantSteps.tool.${id}`) ? t(`assistantSteps.tool.${id}`) : undefined
+  return (raw) => {
+    // 工具名按界面语言显示（ADR-503）
+    const e = localizeToolEntry(raw, zh, toolName)
     const l = stepLabel(e)
     const name = l.app ? ((apps.data ?? []) as AppItemV2[]).find((a) => a.key === l.app)?.name : undefined
     const r = withAppName(l, name)

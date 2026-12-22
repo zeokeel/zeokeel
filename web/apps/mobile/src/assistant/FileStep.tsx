@@ -2,12 +2,14 @@
 // 可展开查看改动差异或命中的文件（单列、等宽小字）。
 import { assistantThread } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
+import { useLocalizedToolEntry } from './localizeTool.ts'
 
 type ChatEntry = assistantThread.ChatEntry
 const { fileToolTitle } = assistantThread
 
-export function MobileFileStepTitle({ entry }: { entry: ChatEntry }) {
+export function MobileFileStepTitle({ entry: raw }: { entry: ChatEntry }) {
   const { t } = useTranslation()
+  const entry = useLocalizedToolEntry()(raw)
   const k = fileToolTitle(entry.file)
   return <span>{k ? t(k.key, k.params) : (entry.title ?? '')}</span>
 }

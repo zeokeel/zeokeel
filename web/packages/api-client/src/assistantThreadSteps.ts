@@ -178,6 +178,24 @@ export interface StepLabel {
   app?: string
 }
 
+const RAW_TOOL_NAME_RE = /^[a-z0-9_]+$/
+const CJK_RE = /[\u3400-\u9fff]/
+
+/**
+ * 工具名按界面语言显示（ADR-503）：平台工具（write_file、browser_open……）的标题缺失、就是工具名本身，
+ * 或界面不是中文而后端给的是中文标题时，换成 assistantSteps.tool.<工具> 的业务名（toolName 返回 undefined 表示没有这个工具的业务名）；
+ * 应用能力（带 "." 的 ID）的业务名与模型写的说明不动。桌面与手机共用。
+ */
+export function localizeToolEntry(e: ChatEntry, zh: boolean, toolName: (id: string) => string | undefined): ChatEntry {
+  const id = e.capabilityId
+  if (e.kind !== 'tool' || !id || id.includes('.')) return e
+  const name = toolName(id)
+  if (!name) return e
+  const title = e.title?.trim()
+  const replace = !title || RAW_TOOL_NAME_RE.test(title) || (!zh && CJK_RE.test(title))
+  return replace ? { ...e, title: name } : e
+}
+
 /** 单步业务标题：内部能力（界面元数据、查找操作）换成业务话术，命令附第一行，应用能力附应用。 */
 export function stepLabel(e: ChatEntry): StepLabel {
   switch (stepKind(e)) {

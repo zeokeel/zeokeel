@@ -69,9 +69,14 @@ export function MobileProcessGroup({
     case 'thinking':
       label = t('assistantProcess.title.thinking')
       break
-    case 'working':
-      label = t('assistantProcess.title.working')
+    case 'working': {
+      // 两步之间：写出刚完成的步骤（ADR-503）
+      const last = group.steps.at(-1)
+      label = last
+        ? t('assistantProcess.title.workingAfter', { title: title(last) })
+        : t('assistantProcess.title.working')
       break
+    }
     case 'waiting':
       label = t('assistantProcess.title.waiting', { count: sum.steps })
       break

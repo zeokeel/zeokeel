@@ -35,6 +35,7 @@ const {
   elapsedText,
   mergeSteps,
   outputLines,
+  localizeToolEntry,
   planProgress,
   stepElapsedMs,
   stepGroupSummary,
@@ -58,10 +59,23 @@ function useAppName(): (key: string | undefined) => string | undefined {
 export function useStepTitleString(): (entry: ChatEntry) => string {
   const { t } = useTranslation()
   const titleOf = useStepTitleText()
-  return (entry) => {
+  const localize = useLocalizedToolEntry()
+  return (raw) => {
+    const entry = localize(raw)
     const l = titleOf(entry)
     return l.text ?? (l.key ? t(l.key, l.params) : (entry.title ?? t('assistantSteps.label.generic')))
   }
+}
+
+/** 工具名按界面语言显示（ADR-503，规则见 api-client 的 localizeToolEntry）。 */
+export function useLocalizedToolEntry(): (entry: ChatEntry) => ChatEntry {
+  const { t, i18n } = useTranslation()
+  const zh = (i18n.language ?? '').startsWith('zh')
+  const toolName = (id: string) => {
+    const key = `assistantSteps.tool.${id}`
+    return i18n.exists(key) ? t(key) : undefined
+  }
+  return (entry) => localizeToolEntry(entry, zh, toolName)
 }
 
 /** 单步标题的文字（摘要行 "正在〈步骤〉" 也用它）。 */
@@ -98,8 +112,9 @@ export function StepIcon({ state }: { state: StepState | 'pending' | 'in_progres
 }
 
 /** 单步业务标题（文件 / 联网沿用各自的业务化标题，内部能力换成业务话术）。 */
-export function StepTitle({ entry }: { entry: ChatEntry }) {
+export function StepTitle({ entry: raw }: { entry: ChatEntry }) {
   const { t } = useTranslation()
+  const entry = useLocalizedToolEntry()(raw)
   const l = useStepTitleText()(entry)
   const fallback = entry.title ?? t('assistantSteps.label.generic')
   const main = l.text ? (
