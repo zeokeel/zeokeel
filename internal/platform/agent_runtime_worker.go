@@ -177,6 +177,11 @@ func (w *AgentWorker) maintain(ctx context.Context, res *AgentWorkerTickResult) 
 	}
 	recs, err := w.svc.RecoverOrphanTasks(ctx, limit)
 	warn("恢复孤儿任务", err)
+	if ctx.Err() != nil {
+		return
+	}
+	_, err = w.svc.SweepLostShellJobs(ctx, limit) // 实例重启后丢失的后台命令（ADR-507）
+	warn("判定丢失的后台命令", err)
 	if res != nil {
 		res.Recovered = len(recs)
 	}

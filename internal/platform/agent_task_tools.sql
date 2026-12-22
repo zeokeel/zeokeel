@@ -30,8 +30,26 @@ SELECT id, goal, state FROM platform.agent_task
 SELECT count(*)::int FROM platform.agent_shell_job WHERE task_id = $1 AND status = 'running';
 
 -- name: shell_job_insert
-INSERT INTO platform.agent_shell_job (id, task_id, user_id, command, description, wait, status, started_at, deadline_at)
-VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, 'running', $7, $8);
+INSERT INTO platform.agent_shell_job (id, task_id, user_id, command, description, wait, status, started_at, deadline_at, heartbeat_at)
+VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, 'running', $7, $8, $7);
+
+-- name: shell_job_beat
+-- 存活心跳（ADR-507）：所在实例定时更新，并取回命令状态与任务状态——别的实例记了 killed、或任务已结束时终止本地进程。
+UPDATE platform.agent_shell_job j SET heartbeat_at = $2 WHERE id = $1
+RETURNING j.status, COALESCE((SELECT t.state FROM platform.agent_task t WHERE t.id = j.task_id), 'cancelled');
+
+-- name: shell_job_stale
+-- 判定丢失的 running 命令（ADR-507）：心跳早于 $1；旧版本启动、没有心跳的命令按截止时间早于 $2。$3 为本实例正在运行的命令（不判定）；
+-- $4 为空时不限任务。
+SELECT id, task_id FROM platform.agent_shell_job
+ WHERE status = 'running' AND id <> ALL($3::uuid[]) AND ($4::uuid IS NULL OR task_id = $4)
+   AND ((heartbeat_at IS NOT NULL AND heartbeat_at < $1) OR (heartbeat_at IS NULL AND deadline_at < $2))
+ ORDER BY heartbeat_at NULLS FIRST, id LIMIT $5;
+
+-- name: shell_job_lost
+-- 判定丢失：running → lost，写入说明（不覆盖已结束的命令）。
+UPDATE platform.agent_shell_job SET status = 'lost', ended_at = $2, result = $3::jsonb
+ WHERE id = $1 AND status = 'running';
 
 -- name: shell_job_finish
 -- 命令结束：running 前进为 $2；已先记为 killed 的只补输出（判定 lost 的不覆盖）。

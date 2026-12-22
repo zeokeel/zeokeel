@@ -40,7 +40,7 @@ RETURNING *;
 ```
 
 - 唤醒：新任务入队时 `NOTIFY zeokeel_jobs, '<queue>'`；另每 1 秒轮询一次。
-- 租约：所有处理中的任务自取得租约起每 20 秒续约（`UPDATE … SET locked_until = now() + interval '60 seconds' WHERE id = $id AND locked_by = $instance AND status = 'running'`）；续约影响 0 行时，处理器必须立即停止（租约已丢失或任务已取消）。实例崩溃时，租约过期的任务由清理器改回 `queued`（`attempts` 已达上限时改为 `failed`）。
+- 租约：所有处理中的任务自取得租约起每 20 秒续约（`UPDATE … SET locked_until = now() + interval '60 seconds' WHERE id = $id AND locked_by = $instance AND status = 'running'`）；续约影响 0 行时，处理器必须立即停止（租约已丢失或任务已取消）。续约持续出错（数据库不可用）、到下一次续约前租约就会过期时，同样按失去租约停止处理器（ADR-507）。续推进（11.4.2）的新去重键已被另一条排队中或运行中的任务占用时，本任务直接标记成功，不停在 `running` 等租约过期重跑（ADR-507）。实例崩溃时，租约过期的任务由清理器改回 `queued`（`attempts` 已达上限时改为 `failed`）。
 - 重试：指数退避 `min(2^attempts 秒, 1 小时)` + 0–20% 随机抖动；`webhook` 队列的上限为 6 小时。达到 `max_attempts` 后为 `failed`，用户任务通知 `created_by`，系统任务通知平台管理员。通知用业务语言（ADR-102）：标题 "后台任务执行失败：<任务业务名>"，正文写所属应用的名称（不写标识，测试版注明 "（测试版）"，ADR-141）与任务编号前 8 位；错误原文只进日志与任务记录（"审计与任务" 中查看），提交人只看到业务错误（`contract.Error` 且非 `internal`）的原因。测试版任务的失败通知按正式版应用发送，不按测试环境通知拦截。
 - 归还（ADR-474）：worker 优雅退出时把未完成的任务改回 `queued`，前 3 次（`queue.MaxFreeReleases`）本次尝试不计数；之后的归还计入 `attempts`，已达 `max_attempts` 时改为 `failed`（`last_error` = "多次在实例退出时仍未完成，已停止重试"）并按失败通知，防止每次都跑到实例退出的任务无限循环。续推进（11.4.2）是真实进展，`releases` 清零。
 - 错误分类：处理器只对确定不会因重试而成功的错误（参数无法解析、业务本身已判定失败并写回业务状态）返回 `queue.Permanent`；数据库连接、事务冲突等暂时错误必须交给队列重试，不得一律包成永久失败（ADR-474）。

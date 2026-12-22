@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/zeokeel/zeokeel/internal/contract"
@@ -300,8 +302,15 @@ func (d *DB) FailNow(ctx context.Context, id, instance uuid.UUID, msg string) (b
 }
 
 // Continue 把当前任务行改回 queued 以续推进（第 11.4.2 节）：payload.seq = nextSeq，unique_key 换为新键。
+// 新键已被另一条排队中或运行中的任务占用（同一步已有人入队）时，本任务直接完成（ADR-507）：否则 UPDATE 失败、
+// 任务停在 running，要等租约过期被回收后重跑一遍。
 func (d *DB) Continue(ctx context.Context, id, instance uuid.UUID, runAt time.Time, nextSeq int, uniqueKey string) (bool, error) {
-	return d.exec(ctx, sq.Q("continue"), id, instance, runAt, nextSeq, uniqueKey)
+	ok, err := d.exec(ctx, sq.Q("continue"), id, instance, runAt, nextSeq, uniqueKey)
+	var pe *pgconn.PgError
+	if err != nil && errors.As(err, &pe) && pe.Code == pgerrcode.UniqueViolation && pe.ConstraintName == "ux_job_unique" {
+		return d.Complete(ctx, id, instance, json.RawMessage(`{"continuedBy":"existing"}`))
+	}
+	return ok, err
 }
 
 // MaxFreeReleases 是归还不计入尝试次数的上限（ADR-474）：超过后归还也计数，达到 max_attempts 时改为 failed。

@@ -178,14 +178,20 @@ func (s *Service) agentSpawnSubtasks(ctx context.Context, parent *Task, specs []
 	}
 	out := make([]*Task, 0, len(specs))
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		// 阻塞的子任务没有人会去继续，已按结束交回过（agentSubtaskSettled）：不挡下一轮，派下一轮时取消（ADR-507）。
 		var running int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.agent_task WHERE parent_task_id = $1
-AND state NOT IN ('done','failed','cancelled')`, parent.ID).Scan(&running); err != nil {
+AND state NOT IN ('done','failed','cancelled','blocked')`, parent.ID).Scan(&running); err != nil {
 			return fmt.Errorf("统计未结束的子任务: %w", err)
 		}
 		if running > 0 {
 			return contract.Errorf(contract.CodeConflict, "还有 %d 个子任务没有结束，不能再派", running)
 		}
+		if err := s.cancelChildrenTx(ctx, tx, parent.ID, `state = 'blocked'`, "已派出下一轮子任务"); err != nil {
+			return err
+		}
+		round := s.d.Now() // 同一轮的子任务 created_at 相同：交回结论时只看最新一轮（ADR-507）
+		var ids []uuid.UUID
 		for _, sp := range specs {
 			pid := parent.ID
 			t, err := s.CreateTaskTx(ctx, tx, CreateTaskInput{
@@ -197,6 +203,13 @@ AND state NOT IN ('done','failed','cancelled')`, parent.ID).Scan(&running); err 
 				return fmt.Errorf("创建子任务: %w", err)
 			}
 			out = append(out, t)
+			ids = append(ids, t.ID)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE platform.agent_task SET created_at = $2 WHERE id = ANY($1)`, ids, round); err != nil {
+			return fmt.Errorf("标记子任务轮次: %w", err)
+		}
+		for _, t := range out {
+			t.CreatedAt = round
 		}
 		return nil
 	})
@@ -234,9 +247,26 @@ func agentSubtaskSettled(st TaskState) bool {
 	return st.IsTerminal() || st == TaskBlocked
 }
 
-// afterSubtaskStateTx 在子任务状态变化的同一事务内：结束时把结论写入主任务黑板；全部结束且主任务在等时唤醒主任务。
+// afterSubtaskStateTx 在子任务状态变化的同一事务内：结束时把结论写入主任务黑板；本轮全部结束且主任务在等时唤醒主任务。
+// 主任务已结束或阻塞而子任务还没结束时（取消主任务时子任务行正被别的事务锁着而跳过，ADR-507），取消子任务自己。
 func (s *Service) afterSubtaskStateTx(ctx context.Context, tx pgx.Tx, child *Task) error {
-	if !isAgentSubtask(child) || !agentSubtaskSettled(child.State) {
+	if !isAgentSubtask(child) {
+		return nil
+	}
+	if !agentSubtaskSettled(child.State) {
+		var pst TaskState
+		err := tx.QueryRow(ctx, `SELECT state FROM platform.agent_task WHERE id = $1`, *child.ParentTaskID).Scan(&pst)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("读取主任务状态: %w", err)
+		}
+		if pst.IsTerminal() || pst == TaskBlocked {
+			_, err := s.transitionTaskTx(ctx, tx, child, TransitionTaskInput{TaskID: child.ID, To: TaskCancelled, Trigger: TriggerCancel,
+				Reason: "主任务已结束"}, nil)
+			return err
+		}
 		return nil
 	}
 	parent, err := s.loadTaskTx(ctx, tx, *child.ParentTaskID, true)
@@ -254,10 +284,29 @@ func (s *Service) afterSubtaskStateTx(ctx context.Context, tx pgx.Tx, child *Tas
 		Kind: agentSubtaskBlackboardK, Value: val, CreatedByTaskID: &cid}); err != nil {
 		return fmt.Errorf("写子任务结论: %w", err)
 	}
+	return s.deliverSubtaskResultsTx(ctx, tx, parent)
+}
+
+// agentSubtasksAfterWait 在主任务因派出子任务转入等待之后补查（ADR-507）：子任务在独立事务里创建，可能在主任务
+// 进入等待之前就全部结束（同一回合里还有较慢的工具调用），那时没有人唤醒主任务。
+func (s *Service) agentSubtasksAfterWait(ctx context.Context, taskID uuid.UUID) error {
+	return s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		parent, err := s.loadTaskTx(ctx, tx, taskID, true)
+		if err != nil {
+			return err
+		}
+		return s.deliverSubtaskResultsTx(ctx, tx, parent)
+	})
+}
+
+// deliverSubtaskResultsTx 在已锁定主任务行的事务内：主任务正在等子任务、且最新一轮子任务都已结束时，
+// 把本轮结论作为【子任务结果】交给主任务并唤醒它。只交回最新一轮（同一轮 created_at 相同），旧轮次的结论已经交回过。
+func (s *Service) deliverSubtaskResultsTx(ctx context.Context, tx pgx.Tx, parent *Task) error {
 	if parent.State != TaskWaitingExternal || parent.WaitingFor == nil || parent.WaitingFor.ID != agentSubtasksWaitID {
 		return nil
 	}
-	rows, err := tx.Query(ctx, `SELECT `+taskCols+` FROM platform.agent_task WHERE parent_task_id = $1 ORDER BY created_at, id`, parent.ID)
+	rows, err := tx.Query(ctx, `SELECT `+taskCols+` FROM platform.agent_task WHERE parent_task_id = $1
+AND created_at = (SELECT max(created_at) FROM platform.agent_task WHERE parent_task_id = $1) ORDER BY id`, parent.ID)
 	if err != nil {
 		return fmt.Errorf("读取子任务: %w", err)
 	}
@@ -274,12 +323,12 @@ func (s *Service) afterSubtaskStateTx(ctx context.Context, tx pgx.Tx, child *Tas
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	if len(kids) == 0 {
+		return nil
+	}
 	var b strings.Builder
 	b.WriteString(agentSubtaskResult + "全部子任务已结束，结论如下（子任务只做了查询；需要修改数据请你自己完成）：\n")
 	for i, k := range kids {
-		if k.ID == child.ID {
-			k = child
-		}
 		if !agentSubtaskSettled(k.State) {
 			return nil // 还有子任务在跑
 		}
@@ -309,24 +358,36 @@ func (s *Service) afterSubtaskStateTx(ctx context.Context, tx pgx.Tx, child *Tas
 	return err
 }
 
-// cancelSubtasksTx 在主任务进入终态的同一事务内取消未结束的子任务。
+// cancelSubtasksTx 在主任务进入终态或阻塞的同一事务内取消未结束的子任务（阻塞：主任务不会再收子任务结论，
+// 子任务继续跑只会消耗额度，ADR-507）。
 func (s *Service) cancelSubtasksTx(ctx context.Context, tx pgx.Tx, parent *Task) error {
+	reason := "主任务已结束"
+	if parent.State == TaskBlocked {
+		reason = "主任务已停下"
+	}
+	return s.cancelChildrenTx(ctx, tx, parent.ID, `state NOT IN ('done','failed','cancelled')`, reason)
+}
+
+// cancelChildrenTx 取消符合条件的子任务。子任务行用 SKIP LOCKED 加锁（ADR-507）：本事务已锁着主任务，子任务结束时
+// 先锁子任务再锁主任务，等子任务的锁会互相等待而死锁；被跳过的子任务在它自己的流转里发现主任务已结束而取消自己
+// （afterSubtaskStateTx）。
+func (s *Service) cancelChildrenTx(ctx context.Context, tx pgx.Tx, parentID uuid.UUID, cond, reason string) error {
 	rows, err := tx.Query(ctx, `SELECT id FROM platform.agent_task WHERE parent_task_id = $1
-AND state NOT IN ('done','failed','cancelled') ORDER BY id FOR UPDATE`, parent.ID)
+AND `+cond+` ORDER BY id FOR UPDATE SKIP LOCKED`, parentID)
 	if err != nil {
-		return fmt.Errorf("查找未结束的子任务: %w", err)
+		return fmt.Errorf("查找要取消的子任务: %w", err)
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	if err != nil {
-		return fmt.Errorf("读取未结束的子任务: %w", err)
+		return fmt.Errorf("读取要取消的子任务: %w", err)
 	}
 	for _, id := range ids {
-		k, err := s.loadTaskTx(ctx, tx, id, true)
+		k, err := s.loadTaskTx(ctx, tx, id, false)
 		if err != nil {
 			return err
 		}
 		if _, err := s.transitionTaskTx(ctx, tx, k, TransitionTaskInput{TaskID: id, To: TaskCancelled, Trigger: TriggerCancel,
-			Reason: "主任务已结束"}, nil); err != nil {
+			Reason: reason}, nil); err != nil {
 			return fmt.Errorf("取消子任务: %w", err)
 		}
 		// 子任务不执行命令，没有需要在提交后终止的进程（afterTaskCancelled 不必调用）。

@@ -227,6 +227,7 @@ func (w *Worker) process(ctx context.Context, j *Job) {
 		defer close(renewDone)
 		t := time.NewTicker(w.cfg.RenewEvery)
 		defer t.Stop()
+		lastOK := time.Now()
 		for {
 			select {
 			case <-stopRenew:
@@ -237,7 +238,13 @@ func (w *Worker) process(ctx context.Context, j *Job) {
 				ok, err := w.db.Renew(bg, j.ID, inst)
 				if err != nil {
 					w.cfg.Logger.Warn("续约失败", "job", j.ID, "err", err)
-					continue
+					if !leaseLikelyExpired(lastOK, time.Now(), w.cfg.RenewEvery) {
+						continue
+					}
+					ok = false // 续约一直失败：下一次续约前租约就会过期，按失去租约停止（ADR-507）
+				}
+				if ok {
+					lastOK = time.Now()
 				}
 				if !ok {
 					lostMu.Lock()
@@ -364,4 +371,10 @@ func (w *Worker) reapOnce(ctx context.Context) {
 		h, _ := w.handler(j.Kind)
 		w.finalFailure(ctx, h, j, errors.New(j.LastError))
 	}
+}
+
+// leaseLikelyExpired 报告续约一直失败时，到下一次续约前租约是否会过期（ADR-507）：过期后任务会被回收、由别的实例
+// 重跑，本实例的处理器必须先停下，避免同一任务同时执行两遍。
+func leaseLikelyExpired(lastOK, now time.Time, renewEvery time.Duration) bool {
+	return now.Sub(lastOK)+renewEvery >= Lease
 }

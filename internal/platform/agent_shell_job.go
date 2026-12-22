@@ -33,8 +33,11 @@ const (
 	AgentToolShellOutput = "shell_output"
 	AgentToolShellKill   = "shell_kill"
 
-	agentShellWaitPrefix        = "shell:"
-	agentShellWaitGrace         = 2 * time.Minute
+	agentShellWaitPrefix = "shell:"
+	agentShellWaitGrace  = 2 * time.Minute
+	// 后台命令存活心跳（ADR-507）：所在实例每 agentShellBeatEvery 更新一次；超过 agentShellLostAfter 未更新判定丢失。
+	agentShellBeatEvery         = 20 * time.Second
+	agentShellLostAfter         = 90 * time.Second
 	agentShellJobDefaultTimeout = 30 * time.Minute
 	agentShellJobMaxTimeout     = 2 * time.Hour
 	maxAgentShellJobs           = 3
@@ -199,6 +202,10 @@ func (s *Service) agentStartShellJob(ctx context.Context, task *Task, shell Agen
 	id := s.d.NewID()
 	now := s.d.Now()
 	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		// 心跳过期的命令（实例重启后丢失）先判定丢失，不占名额（ADR-507）。
+		if _, err := s.markStaleShellJobsTx(ctx, tx, &task.ID, 10); err != nil {
+			return err
+		}
 		var n int
 		if err := tx.QueryRow(ctx, taskToolsQ("shell_job_running_count"), task.ID).Scan(&n); err != nil {
 			return fmt.Errorf("统计运行中的后台命令: %w", err)
@@ -219,6 +226,12 @@ func (s *Service) agentStartShellJob(ctx context.Context, task *Task, shell Agen
 	h := &agentShellJobHandle{cancel: cancel}
 	agentShellJobs.Store(id, h)
 	snapshot := *task
+	run.Go(jobCtx, "agent-shell-beat", func(c context.Context) error {
+		s.agentShellBeat(c, id, h)
+		return nil
+	}, func(name string, err error) {
+		s.logWarn("后台命令心跳异常", "execId", id.String(), "error", err)
+	})
 	run.Go(jobCtx, "agent-shell-job", func(c context.Context) error {
 		defer agentShellJobs.Delete(id)
 		defer cancel()
@@ -352,15 +365,15 @@ func (s *Service) agentShellJobForTask(ctx context.Context, task *Task, raw json
 	if job.TaskID != task.ID {
 		return nil, notFound("后台命令")
 	}
-	// 超过截止时间仍是 running、且不在本实例运行：进程已丢失（实例重启等）。
-	if _, local := agentShellJobs.Load(job.ID); job.Status == "running" && !local && s.d.Now().After(job.DeadlineAt.Add(agentShellWaitGrace)) {
-		if err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, taskToolsQ("shell_job_mark"), job.ID, "lost", s.d.Now())
-			return err
-		}); err != nil {
-			return nil, fmt.Errorf("记录后台命令丢失: %w", err)
+	// 心跳过期仍是 running、且不在本实例运行：进程已丢失（实例重启等，ADR-507）。
+	if job.Status == "running" {
+		if lost, err := s.sweepLostShellJob(ctx, job.ID); err != nil {
+			return nil, err
+		} else if lost {
+			if job, err = s.reloadShellJob(ctx, job.ID); err != nil {
+				return nil, err
+			}
 		}
-		job.Status = "lost"
 	}
 	return job, nil
 }
@@ -460,4 +473,165 @@ func (s *Service) agentRunShellReadTool(ctx context.Context, task *Task, call ag
 	}
 	raw, _ := json.Marshal(out)
 	return raw, false, nil
+}
+
+// shellBeatEvery 返回心跳间隔（测试可调短）。
+func (s *Service) shellBeatEvery() time.Duration {
+	if s.shellBeat > 0 {
+		return s.shellBeat
+	}
+	return agentShellBeatEvery
+}
+
+// agentShellBeat 在命令运行期间定时写心跳（ADR-507）：命令被别的实例记为结束（shell_kill、取消落到另一个实例）
+// 或任务已结束（done / failed / cancelled，wait=false 的命令不再有人读取）时终止本地进程。jobCtx 结束即退出。
+func (s *Service) agentShellBeat(ctx context.Context, id uuid.UUID, h *agentShellJobHandle) {
+	t := time.NewTicker(s.shellBeatEvery())
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		var status string
+		var taskState TaskState
+		err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, taskToolsQ("shell_job_beat"), id, s.d.Now()).Scan(&status, &taskState)
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return // 命令行已随任务删除
+		}
+		if err != nil {
+			if ctx.Err() == nil {
+				s.logWarn("写后台命令心跳失败", "execId", id.String(), "error", err)
+			}
+			continue
+		}
+		switch {
+		case status != "running":
+			h.mu.Lock()
+			h.killed = status == "killed"
+			h.mu.Unlock()
+			h.cancel()
+			return
+		case taskState.IsTerminal():
+			s.killAgentShellJob(context.WithoutCancel(ctx), id, "任务已结束")
+			return
+		}
+	}
+}
+
+// localShellJobIDs 返回本实例正在运行的命令。
+func localShellJobIDs() []uuid.UUID {
+	ids := []uuid.UUID{}
+	agentShellJobs.Range(func(k, _ any) bool {
+		ids = append(ids, k.(uuid.UUID))
+		return true
+	})
+	return ids
+}
+
+var agentShellLostResult = `{"error":{"code":"unavailable","message":"命令所在的服务实例已重启或停止，命令没有运行完；需要时请重新执行"}}`
+
+// markStaleShellJobsTx 在事务内把心跳过期的 running 命令判定为丢失（不含本实例正在运行的），返回判定的命令。
+// taskID 为空时不限任务。
+func (s *Service) markStaleShellJobsTx(ctx context.Context, tx pgx.Tx, taskID *uuid.UUID, limit int) ([][2]uuid.UUID, error) {
+	now := s.d.Now()
+	rows, err := tx.Query(ctx, taskToolsQ("shell_job_stale"), now.Add(-agentShellLostAfter), now.Add(-agentShellWaitGrace), localShellJobIDs(), taskID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("查找丢失的后台命令: %w", err)
+	}
+	var out [][2]uuid.UUID
+	for rows.Next() {
+		var p [2]uuid.UUID
+		if err := rows.Scan(&p[0], &p[1]); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, p := range out {
+		if _, err := tx.Exec(ctx, taskToolsQ("shell_job_lost"), p[0], now, agentShellLostResult); err != nil {
+			return nil, fmt.Errorf("记录后台命令丢失: %w", err)
+		}
+	}
+	return out, nil
+}
+
+// SweepLostShellJobs 是维护扫描的一步（ADR-507）：心跳过期的后台命令判定丢失，等它的任务立即唤醒（不必等满命令超时）。
+// 每条命令一个事务，先锁任务再改命令（与 finishAgentShellJob 的加锁顺序相同）。
+func (s *Service) SweepLostShellJobs(ctx context.Context, limit int) (int, error) {
+	var stale [][2]uuid.UUID
+	now := s.d.Now()
+	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, taskToolsQ("shell_job_stale"), now.Add(-agentShellLostAfter), now.Add(-agentShellWaitGrace), localShellJobIDs(), nil, limit)
+		if err != nil {
+			return fmt.Errorf("查找丢失的后台命令: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var p [2]uuid.UUID
+			if err := rows.Scan(&p[0], &p[1]); err != nil {
+				return err
+			}
+			stale = append(stale, p)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range stale {
+		if lost, err := s.sweepLostShellJob(ctx, p[0]); err != nil {
+			s.logWarn("判定后台命令丢失失败", "execId", p[0].String(), "error", err)
+		} else if lost {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// sweepLostShellJob 命令心跳过期时判定丢失并唤醒等它的任务；返回是否判定。
+func (s *Service) sweepLostShellJob(ctx context.Context, jobID uuid.UUID) (bool, error) {
+	lost := false
+	err := s.platformWrite(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		job, err := s.getAgentShellJob(ctx, tx, jobID)
+		if err != nil {
+			return err
+		}
+		task, err := s.loadTaskTx(ctx, tx, job.TaskID, true)
+		if err != nil {
+			return err
+		}
+		marked, err := s.markStaleShellJobsTx(ctx, tx, &job.TaskID, 50)
+		if err != nil {
+			return err
+		}
+		for _, p := range marked {
+			if p[0] == jobID {
+				lost = true
+			}
+		}
+		if !lost {
+			return nil
+		}
+		return s.wakeShellWaitTx(ctx, tx, task, jobID)
+	})
+	return lost, err
+}
+
+func (s *Service) reloadShellJob(ctx context.Context, id uuid.UUID) (*agentShellJob, error) {
+	var job *agentShellJob
+	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		job, err = s.getAgentShellJob(ctx, tx, id)
+		return err
+	})
+	return job, err
 }

@@ -203,12 +203,12 @@ WHERE client_id = $1 AND status = 'pending'`, "agent:"+task.ID.String()); err !=
 			return nil, err
 		}
 	}
-	// 多智能体（agent_subtask.go）：子任务结束时把结论交回主任务；主任务进入终态时取消未结束的子任务。
+	// 多智能体（agent_subtask.go）：子任务结束时把结论交回主任务；主任务进入终态或阻塞时取消未结束的子任务（ADR-507）。
 	if isAgentSubtask(updated) {
 		if err := s.afterSubtaskStateTx(ctx, tx, updated); err != nil {
 			return nil, err
 		}
-	} else if in.To.IsTerminal() {
+	} else if in.To.IsTerminal() || in.To == TaskBlocked {
 		if err := s.cancelSubtasksTx(ctx, tx, updated); err != nil {
 			return nil, err
 		}

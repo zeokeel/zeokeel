@@ -1253,6 +1253,13 @@ callLoop:
 			if terr != nil {
 				return nil, terr
 			}
+			// 子任务可能在进入等待之前就全部结束：补查并立即唤醒（ADR-507，与后台命令的等待相同）。
+			if werr := s.agentSubtasksAfterWait(ctx, taskID); werr != nil {
+				return nil, werr
+			}
+			if cur, gerr := s.GetTask(context.WithoutCancel(ctx), taskID); gerr == nil {
+				updated = cur
+			}
 			return &AgentAdvanceResult{Task: updated, Turn: completed, ToolCalls: recorded, Finished: true}, nil
 		case "budget":
 			// 显式写操作上限到达（ADR-308）：记下停止标记，下一回合调用前做收尾调用并 blocked（不直接失败）。

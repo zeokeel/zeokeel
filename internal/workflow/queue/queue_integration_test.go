@@ -504,3 +504,27 @@ func TestHealthStats(t *testing.T) {
 		t.Fatalf("最老排队等待: %v", h.OldestQueuedWait)
 	}
 }
+
+// ADR-507：续推进的新键已被另一条排队中的任务占用（同一步已有人入队）：本任务直接完成，不卡在 running 等租约过期重跑。
+func TestContinueDuplicateKeyCompletes(t *testing.T) {
+	db := newDB(t)
+	ctx := context.Background()
+	q := testQueue()
+	inst := uuid.New()
+	instanceID := uuid.New()
+	id := mustEnqueue(t, db, NewJob{Queue: q, Kind: "workflow.step", Payload: json.RawMessage(`{"instance_id":"` + instanceID.String() + `","seq":1}`),
+		UniqueKey: instanceID.String() + ":1"})
+	db.Claim(ctx, q, inst, 1)
+	other := mustEnqueue(t, db, NewJob{Queue: q, Kind: "workflow.step", Payload: json.RawMessage(`{"instance_id":"` + instanceID.String() + `","seq":4}`),
+		UniqueKey: instanceID.String() + ":4"})
+	ok, err := db.Continue(ctx, id, inst, time.Now(), 4, instanceID.String()+":4")
+	if err != nil || !ok {
+		t.Fatalf("键冲突时应直接完成本任务: %v %v", ok, err)
+	}
+	if got, _ := db.Get(ctx, id); got.Status != StatusSucceeded {
+		t.Fatalf("本任务应完成: %s", got.Status)
+	}
+	if got, _ := db.Get(ctx, other); got.Status != StatusQueued {
+		t.Fatalf("已排队的同一步任务不受影响: %s", got.Status)
+	}
+}
