@@ -36,7 +36,8 @@ test('欢迎页打开连接器菜单：弹层从第一帧起贴着入口，位�
     return out
   })
   expect(samples.length).toBeGreaterThan(5)
-  const last = samples[samples.length - 1]
+  const last = samples.at(-1)
+  if (!last) throw new Error('没有采到弹层位置')
   expect(last.bottom).toBeLessThanOrEqual(last.entryTop)
   expect(last.entryTop - last.bottom).toBeLessThan(24)
   for (const s of samples) {
