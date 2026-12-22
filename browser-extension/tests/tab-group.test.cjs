@@ -27,7 +27,8 @@ async function openTab(env, url) {
 }
 
 function bannerOps(env, tabId) {
-  return env.commands.filter((c) => c[0] === (tabId || 7) && c[1] === "Runtime.evaluate" && c[2].contextId)
+  // 只看页面库操作（跳过动作前的唤醒探测 "1"，ADR-506）。
+  return env.commands.filter((c) => c[0] === (tabId || 7) && c[1] === "Runtime.evaluate" && c[2].contextId && c[2].expression.includes(ZKPage.OP_MARK))
     .map((c) => JSON.parse(c[2].expression.slice(c[2].expression.lastIndexOf(ZKPage.OP_MARK) + ZKPage.OP_MARK.length, -1)))
     .filter((op) => /^banner/.test(op.op));
 }
@@ -172,7 +173,7 @@ test("点击时临时隐藏横幅，避免挡住页面顶部的元素", async ()
   const env = await connected({ authExtra: AUTH, page: (op) => (op.op === "resolve" ? { x: 10, y: 5, role: "button", name: "菜单" } : {}) });
   const r = await act(env, "click", { ref: "e1" }, { digest: "a".repeat(64) }).done;
   assert.equal(r.ok, true, JSON.stringify(r));
-  const ops = env.commands.filter((c) => c[1] === "Runtime.evaluate" && c[2].contextId).map((c) => JSON.parse(c[2].expression.slice(c[2].expression.lastIndexOf(ZKPage.OP_MARK) + ZKPage.OP_MARK.length, -1)).op);
+  const ops = env.commands.filter((c) => c[1] === "Runtime.evaluate" && c[2].contextId && c[2].expression.includes(ZKPage.OP_MARK)).map((c) => JSON.parse(c[2].expression.slice(c[2].expression.lastIndexOf(ZKPage.OP_MARK) + ZKPage.OP_MARK.length, -1)).op);
   const iResolve = ops.indexOf("resolve");
   const iResume = ops.indexOf("bannerResume");
   const iMouse = env.commands.findIndex((c) => c[1] === "Input.dispatchMouseEvent");

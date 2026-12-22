@@ -60,7 +60,14 @@ function makeEnv(opts) {
         for (const id of opts.tabIds) { const t = tabs.get(id); if (t) t.groupId = gid; }
         cb(gid);
       },
-      reload: (id, _p, cb) => { reloaded.push(id); cb && cb(); },
+      reload: (id, _p, cb) => {
+        reloaded.push(id);
+        const t = tabs.get(id);
+        if (t) { t.discarded = false; if (o.reloadUrl) t.url = o.reloadUrl; } // 重新加载后可能跳到别的网站（如会话过期转到登录页）
+        if (o.onReload) o.onReload(id);
+        cb && cb();
+      },
+      update: (id, props, cb) => { const t = tabs.get(id); if (t) Object.assign(t, props); cb && cb(t); },
       remove: (id, cb) => { removed.push(id); tabs.delete(id); cb && cb(); },
       goBack: (id, cb) => {
         wentBack.push(id);
@@ -90,6 +97,7 @@ function makeEnv(opts) {
         }
         if (method === "Runtime.evaluate" && params.contextId) {
           const op = pageOp(params.expression);
+          if (!op) return setImmediate(() => cb({ result: { type: "number", value: 1 } })); // 唤醒探测（ADR-506）
           const value = o.page ? o.page(op, t.tabId) : {};
           return setImmediate(() => cb({ result: { type: "object", value } }));
         }
@@ -119,7 +127,7 @@ function makeEnv(opts) {
     sha256Hex: async (t) => crypto.createHash("sha256").update(t).digest("hex"),
     deviceInfo: () => ({ name: "Chrome · Linux", browser: "chrome" }),
     sleep: o.sleep || (() => new Promise((r) => setImmediate(r))),
-    setTimeout: (fn, ms) => { const t = setTimeout(fn, o.fastTimers ? Math.min(ms, 5) : ms); t.unref(); timers.push(t); return t; },
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, typeof o.fastTimers === "function" ? o.fastTimers(ms) : o.fastTimers ? Math.min(ms, 5) : ms); t.unref(); timers.push(t); return t; },
     setInterval: (fn, ms) => { const t = setInterval(fn, ms); t.unref(); return t; }
   });
   return { core, chrome, store, tabs, commands, attached, attachCalls, reloaded, removed, wentBack, sockets, badges, groups, groupCalls, created };

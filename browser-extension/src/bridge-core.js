@@ -27,6 +27,8 @@
   // 页面动作在插件端的总时限（比平台等待上限短 5 秒，ADR-499）：页面没有回应（如后台标签页被浏览器休眠）时
   // 按时限报错并释放标签页，避免平台已放弃而插件仍占着标签页，之后的动作一直 tab_busy。
   const PAGE_ACTION_DEADLINE_MS = { read: 25000, screenshot: 65000, wait: 40000, scroll: 25000, back: 25000, click: 55000, type: 55000, select: 55000, press: 55000 };
+  const WAKE_PROBE_MS = 3000; // 动作前探测页面是否响应的时限（ADR-506）
+  const WAKE_PROBE_TIMEOUT = "wake_probe_timeout";
   const UNRESPONSIVE_MESSAGE = "页面没有响应（后台标签页可能被浏览器休眠了）：请让员工在浏览器里切换到这个标签页，再重试。";
   const BANNER_LINGER_MS = 1500; // 动作结束后横幅再停留多久（连续动作之间不闪烁）
   const SELF_CLOSE_GRACE_MS = 2000; // 助理自己关闭最后一个标签页导致标签组消失，不算员工叫停
@@ -471,6 +473,10 @@
       }
       assistantTabs.add(tab.id);
       persistAssistantTabs();
+      // 助理正在用的标签页不让浏览器自动丢弃（ADR-506）；Edge 的睡眠标签页另由动作前的唤醒探测处理。
+      if (chrome.tabs.update) {
+        try { await cb((done) => chrome.tabs.update(tab.id, { autoDiscardable: false }, done)); } catch (_) { /* 旧浏览器不支持时照常 */ }
+      }
       await addToGroup(tab);
       const loaded = new Promise((resolve) => openWaiters.set(tab.id, resolve));
       await withTimeout(loaded, OPEN_TAB_TIMEOUT_MS, "timeout").catch(() => {});
@@ -731,6 +737,13 @@
       try {
         st.digest = await sha256Hex(msg.script);
         sendMessage({ type: "activity", phase: "start", requestId, tabId: tab.id, url: tab.url || "", title: tab.title || "", scriptSha256: st.digest, at: started });
+        try {
+          await wakeTab(tab); // 重新加载过时，下面照常重新检查来源（ADR-506）
+        } catch (err) {
+          if (err && err.code === "attach_failed") { ctl.ended = true; return fail("attach_failed", err.message); }
+          if (err && err.code) return fail(err.code, err.message);
+          throw err;
+        }
         if (fresh) {
           try {
             await attachDebugger(tab.id);
@@ -947,19 +960,58 @@
       throw actionError("action_failed", "页面操作失败：" + String(v.error));
     }
 
-    // wakeTab 唤醒被浏览器丢弃或冻结的后台标签页（ADR-499）：丢弃的重新加载，冻结的经调试协议恢复为活动状态。
-    // 都不切换员工当前看的标签页。
+    // wakeTab 在动作前确保页面能响应（ADR-499、ADR-506）：丢弃的标签页重新加载；其余先用一条轻量命令探测，
+    // 没有回应就经调试协议恢复为活动状态再探测。Edge 的 "睡眠标签页" 不报 discarded / frozen，发给页面的命令一直挂起，
+    // 只能靠探测发现。唤醒后仍没有回应时：助理打开的标签页重新加载；员工自己的标签页不重新加载（可能丢失员工填写的内容），
+    // 直接报 timeout，不再等满动作时限。都不切换员工当前看的标签页。返回是否重新加载过（调用方据此重新检查来源）。
     async function wakeTab(tab) {
       if (tab.discarded) {
-        try { await cb((done) => chrome.tabs.reload(tab.id, {}, done)); } catch (_) { return; }
-        await sleep(ACTION_SETTLE_MS);
-        await waitTabComplete(tab.id, NAV_LOAD_TIMEOUT_MS);
-        return;
+        await reloadTab(tab.id);
+        return true;
       }
-      if (tab.frozen) {
-        await attachDebugger(tab.id);
-        await sendCommand(tab.id, "Page.setWebLifecycleState", { state: "active" }).catch(() => { /* 不支持时照常执行 */ });
+      await attachDebugger(tab.id);
+      if (tab.frozen) await setActive(tab.id);
+      if (await responsive(tab.id)) return false;
+      await setActive(tab.id);
+      if (await responsive(tab.id)) return false;
+      if (assistantTabs.has(tab.id)) {
+        await reloadTab(tab.id);
+        return true;
       }
+      throw actionError("timeout", UNRESPONSIVE_MESSAGE);
+    }
+
+    async function reloadTab(tabId) {
+      try { await cb((done) => chrome.tabs.reload(tabId, {}, done)); } catch (_) { return; }
+      await sleep(ACTION_SETTLE_MS);
+      await waitTabComplete(tabId, NAV_LOAD_TIMEOUT_MS);
+    }
+
+    async function setActive(tabId) {
+      await withTimeout(sendCommand(tabId, "Page.setWebLifecycleState", { state: "active" }), WAKE_PROBE_MS, "timeout").catch(() => { /* 不支持或没有回应时照常探测 */ });
+    }
+
+    // responsive 报告页面能否在 WAKE_PROBE_MS 内于隔离环境中执行一条最简单的表达式（不在页面主环境执行任何代码）。
+    async function responsive(tabId) {
+      try {
+        const probe = (async () => {
+          const ctxId = await ensureWorld(tabId);
+          await sendCommand(tabId, "Runtime.evaluate", { expression: "1", contextId: ctxId, returnByValue: true });
+        })();
+        await withTimeout(probe, WAKE_PROBE_MS, WAKE_PROBE_TIMEOUT);
+        return true;
+      } catch (err) {
+        // 只有超时说明页面没有回应；其他错误（如隔离环境创建失败）交给动作本身报告。
+        return !(err && err.message === WAKE_PROBE_TIMEOUT);
+      }
+    }
+
+    // rechecked 在标签页重新加载后重新读取并检查来源：会话过期等原因可能跳到别的网站，不能对它执行动作。
+    async function rechecked(tab, expectedOrigin) {
+      const latest = await getTab(tab.id);
+      const err = tabUrlError(latest, expectedOrigin);
+      if (err) throw actionError(err.startsWith("当前页面不在允许范围") ? "site_forbidden" : "origin_mismatch", err);
+      return latest;
     }
 
     async function waitTabComplete(tabId, ms) {
@@ -1146,7 +1198,7 @@
       // run 执行动作主体，返回结果数据。
       const run = async () => {
         let data;
-        await wakeTab(tab);
+        if (await wakeTab(tab)) tab = await rechecked(tab, expectedOrigin);
         if (action === "back") {
           try { await cb((done) => chrome.tabs.goBack(tab.id, done)); } catch (err) {
             throw actionError("navigation_failed", "没有可以后退的页面：" + err.message);

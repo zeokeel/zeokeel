@@ -307,6 +307,75 @@ test("浏览器冻结的后台标签页：动作前先唤醒（Page.setWebLifecy
   assert.ok(i < env.commands.findIndex((c) => c[1] === "Runtime.evaluate" && c[2].contextId > 0), "唤醒应在读取页面之前");
 });
 
+// 探测时限（3 秒）缩成 5 毫秒，动作总时限缩成 300 毫秒：验证是探测发现无响应，而不是等到动作时限。
+const probeTimers = (ms) => (ms === 3000 ? 5 : ms >= 20000 ? 300 : Math.min(ms, 5));
+
+test("Edge 睡眠标签页（不报 discarded / frozen，页面命令一直没有回应）：探测到无响应后主动唤醒再执行", async () => {
+  let asleep = true;
+  const env = await connected({
+    fastTimers: probeTimers,
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, status: "complete" } },
+    hang: (_t, m) => asleep && m === "Runtime.evaluate",
+    onCommand: (_t, m, p) => { if (m === "Page.setWebLifecycleState" && p.state === "active") { asleep = false; return {}; } },
+    page: page({ text: { text: "你好", totalChars: 2 } })
+  });
+  const r = await act(env, "read", {}, undefined, 400);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.data.text, "你好");
+  assert.ok(cmds(env, "Page.setWebLifecycleState").length >= 1, "应主动唤醒");
+  assert.deepEqual(env.reloaded, [], "员工自己的标签页不重新加载");
+});
+
+test("唤醒后仍没有回应的员工标签页：不重新加载（可能丢失员工填写的内容），尽快报 timeout", async () => {
+  const startedAt = Date.now();
+  const env = await connected({
+    fastTimers: probeTimers,
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, status: "complete" } },
+    hang: (_t, m) => m === "Runtime.evaluate",
+    page: page({ text: { text: "你好", totalChars: 2 } })
+  });
+  const r = await act(env, "read", {}, undefined, 400);
+  assert.equal(r.type, "error", JSON.stringify(r));
+  assert.equal(r.code, "timeout");
+  assert.match(r.message, /没有响应/);
+  assert.deepEqual(env.reloaded, []);
+  assert.equal(cmds(env, "Runtime.evaluate").filter((c) => c[2].expression.includes(ZKPage.OP_MARK)).length, 0, "无响应时不再发页面动作");
+  assert.ok(Date.now() - startedAt < 250, "探测失败即报错，不等到动作时限");
+});
+
+test("丢弃的标签页重新加载后跳到了别的网站：不读取，报 origin_mismatch", async () => {
+  const env = await connected({
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, discarded: true, status: "complete" } },
+    reloadUrl: "https://sso.example.org/login",
+    page: page({ text: { text: "登录页", totalChars: 3 } })
+  });
+  const r = await act(env, "read", {});
+  assert.equal(r.type, "error", JSON.stringify(r));
+  assert.equal(r.code, "origin_mismatch");
+  assert.equal(cmds(env, "Runtime.evaluate").filter((c) => c[2].expression.includes(ZKPage.OP_MARK)).length, 0, "不应读取跳转后的页面");
+});
+
+test("执行脚本前同样唤醒睡眠标签页", async () => {
+  let asleep = true;
+  const env = await connected({
+    fastTimers: probeTimers,
+    tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, status: "complete" } },
+    hang: (_t, m, p) => asleep && m === "Runtime.evaluate" && p.expression === "1", // 只有探测挂起：说明唤醒发生在执行脚本之前
+    onCommand: (_t, m, p) => { if (m === "Page.setWebLifecycleState" && p.state === "active") { asleep = false; return {}; } }
+  });
+  env.ws.deliver({ type: "evaluate", requestId: "s1", tabId: 7, expectedOrigin: ORIGIN, script: "return document.title" });
+  let f;
+  for (let i = 0; i < 400 && !f; i++) {
+    f = env.ws.sent.find((m) => m.requestId === "s1" && (m.type === "result" || m.type === "error"));
+    if (!f) await new Promise((r) => setTimeout(r, 1));
+  }
+  assert.ok(f, "应有脚本结果");
+  assert.equal(f.type, "result", JSON.stringify(f));
+  const wake = env.commands.findIndex((c) => c[1] === "Page.setWebLifecycleState");
+  const script = env.commands.findIndex((c) => c[1] === "Runtime.evaluate" && c[2].expression === "return document.title");
+  assert.ok(wake >= 0 && wake < script, "唤醒应在执行脚本之前");
+});
+
 test("浏览器丢弃的后台标签页：动作前先重新加载", async () => {
   const env = await connected({
     tabs: { 7: { id: 7, url: "https://crm.example.com/list", title: "客户列表", active: false, discarded: true, status: "complete" } },

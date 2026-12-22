@@ -28,7 +28,8 @@ function makeEnv(opts) {
       get: (id, cb) => { const t = tabs.get(id); chrome.runtime.lastError = t ? null : { message: "No tab with id" }; cb(t); chrome.runtime.lastError = null; },
       query: (_q, cb) => cb(Array.from(tabs.values())),
       create: (p, cb) => { const t = { id: nextTabId++, url: p.url, title: "新页面" }; tabs.set(t.id, t); cb(t); },
-      reload: (id, _p, cb) => { reloaded.push(id); cb && cb(); }
+      reload: (id, _p, cb) => { reloaded.push(id); cb && cb(); },
+      update: (id, props, cb) => { const t = tabs.get(id); if (t) Object.assign(t, props); cb && cb(t); }
     },
     debugger: {
       attach: (t, _v, cb) => { attached.add(t.tabId); cb(); },
@@ -267,6 +268,7 @@ test("listTabs 只返回允许的网页；openTab 在后台打开并等待加载
   await settle();
   const opened = env.ws.frames("tabOpened")[0];
   assert.equal(opened.tab.tabId, 100);
+  assert.equal(env.tabs.get(100).autoDiscardable, false, "助理打开的标签页不让浏览器自动丢弃（ADR-506）");
   env.ws.deliver({ type: "openTab", requestId: "o2", url: "https://bank.example.com/" });
   await settle();
   assert.equal(env.ws.frames("error").at(-1).code, "site_forbidden");

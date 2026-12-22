@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ZeoKeel 浏览器助手",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "ZeoKeel 浏览器助手：让你的个人助理在你允许的网站上读取网页、帮你操作；每个网站首次使用、每次提交数据都会先问你。",
   "minimum_chrome_version": "120",
   "permissions": [

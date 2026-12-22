@@ -2,7 +2,7 @@
 
 ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网站上读取网页、帮员工操作（第 20.6.5 节，ADR-191～194）。
 
-> **状态（2026-12-19）**：长期配对、保护期拦截、listTabs/openTab、结构化页面动作（pageAction，ADR-471）与 Agent 浏览器工具已实现并有单测（`node --test browser-extension/tests/*.test.cjs`、`go test ./internal/browser/`）；`tests/cdp-e2e.test.cjs` 用 Playwright 驱动的真实 Chromium 跑插件核心（CDP 会话替代 `chrome.debugger`，未安装 Playwright 时跳过）；**Chrome/Edge 真机加载扩展的端到端尚未验收**。
+> **状态（2026-12-19）**：长期配对、保护期拦截、listTabs/openTab、结构化页面动作（pageAction，ADR-471）与 Agent 浏览器工具已实现并有单测（`node --test browser-extension/tests/*.test.cjs`、`go test ./internal/browser/`）；`tests/cdp-e2e.test.cjs` 用 Playwright 驱动的真实 Chromium 跑插件核心（CDP 会话替代 `chrome.debugger`，未安装 Playwright 时跳过）；**Chrome/Edge 真机加载扩展的端到端尚未验收**。0.4.2（ADR-506）：动作与脚本执行前探测页面是否响应并主动唤醒（Edge 睡眠标签页不报休眠标志），真实 Edge 睡眠标签页仍待验证。
 
 ## 员工旅程
 
