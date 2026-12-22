@@ -15,10 +15,6 @@ export const messages = {
         view: '去查看',
         fresh: '开始对话后，可以只对这次对话关闭某个连接器',
         chipLabel: '本次对话使用的连接器：{{names}}',
-        pendingAuth: '待授权',
-        authorizeTitle: '需要你授权',
-        authorize: '去授权',
-        reauthorize: '重新授权',
       },
       thread: {
         connectTitle: '需要连接{{title}}',
@@ -267,10 +263,6 @@ export const messages = {
         view: 'View',
         fresh: 'Once the chat starts, you can turn a connector off for this chat only',
         chipLabel: 'Connectors in this chat: {{names}}',
-        pendingAuth: 'Needs sign-in',
-        authorizeTitle: 'Needs your authorization',
-        authorize: 'Authorize',
-        reauthorize: 'Authorize again',
       },
       thread: {
         connectTitle: 'Connect {{title}}',

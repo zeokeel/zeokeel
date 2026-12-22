@@ -88,9 +88,13 @@ func (s *Service) agentPersonaTurn(ctx context.Context, task *Task) (string, []A
 	var p agentPersona
 	var st agentMemoryStats
 	var highlights []agentMemoryItem
+	var vars agentPromptVars
 	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
 		if p, err = loadAgentPersonaTx(ctx, tx, task.UserID); err != nil {
+			return err
+		}
+		if vars, err = s.loadAgentPromptVarsTx(ctx, tx, task); err != nil {
 			return err
 		}
 		if !p.MemoryEnabled {
@@ -130,7 +134,8 @@ func (s *Service) agentPersonaTurn(ctx context.Context, task *Task) (string, []A
 		}
 		return "", nil, nil
 	}
-	sys := buildAgentPersonaPrompt(p)
+	vars.Roles = s.agentRoleSummary(ctx, task.UserID)
+	sys := buildAgentPersonaPrompt(p, vars)
 	if !p.MemoryEnabled {
 		return sys, nil, nil
 	}

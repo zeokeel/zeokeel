@@ -162,7 +162,7 @@ describe('输入框 "本次对话使用的连接器"', () => {
     expect(m.off).toBe(2)
     expect(m.empty).toBe(false)
   })
-  it('ADR-444：工具行小图标取本对话在用的（没关掉、没失败）；公司已开通但你还没授权 / 已过期的列为 "去授权"', () => {
+  it('ADR-502：工具行小图标只取已授权、本对话在用的；没授权 / 过期 / 没开通的连接器与授权过期的自定义连接都不列', () => {
     const m = sessionMenu(
       [
         card({ name: 'a' }),
@@ -178,15 +178,18 @@ describe('输入框 "本次对话使用的连接器"', () => {
           { id: 's1', title: '工单', enabled: true },
           { id: 's2', title: '关掉的', enabled: true, sessionEnabled: false },
           { id: 's3', title: '坏的', enabled: true, stdio: { installState: 'failed', needsInstall: true } },
+          { id: 's4', title: '过期的', enabled: true, needsReauth: true },
         ],
       },
     )
     expect(m.active.map((x) => x.key)).toEqual(['a', 's1'])
     expect(m.active[0]).toMatchObject({ kind: 'connector', title: '演示连接器' })
     expect(m.active[1]).toMatchObject({ kind: 'custom', title: '工单', iconData: '' })
-    expect(m.authorize.map((c) => c.name)).toEqual(['c', 'e'])
-    // 只有待授权的也算有内容（工具行仍给入口）
-    expect(sessionMenu([card({ name: 'c', status: 'not_connected' })], undefined).empty).toBe(false)
+    expect(m.connectors.map((c) => c.name)).toEqual(['a', 'b'])
+    expect(m.custom.map((s) => s.id)).toEqual(['s1', 's2', 's3'])
+    expect('authorize' in m).toBe(false)
+    // 只有没授权的连接器：工具行不给入口
+    expect(sessionMenu([card({ name: 'c', status: 'not_connected' })], undefined).empty).toBe(true)
   })
   it('管理员关闭自定义连接时不列；全空时 empty', () => {
     const m = sessionMenu([], { allowed: false, servers: [{ id: 's1', title: 'x', enabled: true }] })

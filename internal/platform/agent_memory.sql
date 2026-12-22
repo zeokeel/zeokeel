@@ -86,3 +86,22 @@ UPDATE platform.agent_memory m
   FROM (SELECT id, content FROM platform.agent_memory WHERE id = $1 AND user_id = $2 AND kind <> 'daily' FOR UPDATE) old
  WHERE m.id = old.id
 RETURNING old.content, m.created_at;
+
+-- name: agent_prompt_user
+-- 【当前信息】（ADR-502）：员工姓名、主部门名与公司名称。公司 = 主部门往上的根部门；
+-- 没有主部门时，组织架构只有一个根部门就用它。
+WITH RECURSIVE me AS (
+  SELECT u.id, coalesce(nullif(u.display_name, ''), u.username) AS name,
+         (SELECT ud.dept_id FROM platform.user_department ud WHERE ud.user_id = u.id AND ud.is_primary LIMIT 1) AS dept
+    FROM platform.users u WHERE u.id = $1
+), up AS (
+  SELECT d.id, d.parent_id, d.name, 0 AS lvl FROM platform.department d JOIN me ON d.id = me.dept
+  UNION ALL
+  SELECT p.id, p.parent_id, p.name, up.lvl + 1 FROM platform.department p JOIN up ON p.id = up.parent_id WHERE up.lvl < 32
+)
+SELECT me.name,
+       coalesce((SELECT name FROM up WHERE lvl = 0), ''),
+       coalesce((SELECT name FROM up WHERE parent_id IS NULL ORDER BY lvl DESC LIMIT 1),
+                (SELECT min(d.name) FROM platform.department d WHERE d.parent_id IS NULL AND d.status = 'active'
+                  HAVING count(*) = 1 AND me.dept IS NULL), '')
+  FROM me;

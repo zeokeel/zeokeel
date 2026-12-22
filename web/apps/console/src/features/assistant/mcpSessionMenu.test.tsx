@@ -89,7 +89,7 @@ describe('输入框工具行的连接器入口（ADR-444，WorkBuddy 方式）',
     expect(h).toContain('+2')
     expect(h).toContain('aria-label="本次对话使用的连接器：飞书、钉钉、企业微信、演示、工单"')
   })
-  it('待授权用警示色（多个带数量，无障碍名称也带上）；都关掉时为连接器图标 + 小红点；只有待授权时也给入口', async () => {
+  it('ADR-502：只显示已授权的连接器，不再提示待授权；都关掉时为连接器图标 + 小红点', async () => {
     const mixed = await renderHtml(
       <ConnectorChip
         menu={sessionMenu(
@@ -103,21 +103,15 @@ describe('输入框工具行的连接器入口（ADR-444，WorkBuddy 方式）',
       />,
     )
     expect((mixed.match(/data-zk="connector-chip-icon"/g) ?? []).length).toBe(1)
-    expect(mixed).toMatch(/data-zk="connector-chip-authorize"[^>]*>待授权 2</)
-    expect(mixed).toContain('aria-label="本次对话使用的连接器：飞书 · 待授权 2"')
+    expect(mixed).not.toContain('待授权')
+    expect(mixed).not.toContain('connector-chip-authorize')
+    expect(mixed).toContain('aria-label="本次对话使用的连接器：飞书"')
     const off = await renderHtml(
       <ConnectorChip menu={sessionMenu([card('a', '飞书', { sessionEnabled: false })], undefined)} />,
     )
     expect(off).toContain('data-state="off"')
     expect(off).not.toContain('data-zk="connector-chip-icon"')
     expect(off).toContain('ant-badge-dot')
-    const authOnly = await renderHtml(
-      <ConnectorChip menu={sessionMenu([card('a', '飞书', { status: 'not_connected' })], undefined)} />,
-    )
-    expect(authOnly).toContain('data-state="auth"')
-    expect(authOnly).toContain('data-zk="connector-chip-authorize"')
-    expect(authOnly).toContain('待授权')
-    expect(authOnly).not.toContain('data-zk="connector-chip-icon"')
   })
   it('菜单行：图标 + 名称 + 开关（系统身份在菜单里，标签左、开关右）；自定义连接没有包内图标时用首字', async () => {
     const m = sessionMenu([card('a', '飞书', { iconData: 'data:image/svg+xml;base64,PHN2Zy8+' })], {
@@ -136,7 +130,7 @@ describe('输入框工具行的连接器入口（ADR-444，WorkBuddy 方式）',
     expect(customRow).not.toContain('<img')
     expect(customRow).toContain('data-action="mcp-session-toggle"')
   })
-  it('菜单：待授权的连接器给 "去授权"；还没开始对话时开关不可用并说明', async () => {
+  it('菜单：只列已授权的连接器，不列待授权的；还没开始对话时开关不可用并说明', async () => {
     const m = sessionMenu(
       [card('a', '飞书'), card('b', '钉钉', { status: 'not_connected', action: 'authorize' })],
       undefined,
@@ -145,9 +139,8 @@ describe('输入框工具行的连接器入口（ADR-444，WorkBuddy 方式）',
       <SessionMenuContent menu={m} busy={false} noConversation onConnector={() => {}} onCustom={() => {}} />,
     )
     expect(h).toContain('开始对话后，可以只对这次对话关闭某个连接器')
-    expect(h).toContain('需要你授权')
-    expect(h).toContain('data-action="connector-session-authorize"')
-    expect(h).toContain('去授权')
+    expect(h).not.toContain('钉钉')
+    expect(h).not.toContain('去授权')
     expect(h).toContain('ant-switch-disabled')
     expect(h).toContain('管理连接器')
   })

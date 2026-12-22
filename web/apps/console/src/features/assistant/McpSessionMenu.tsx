@@ -15,14 +15,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import {
   CONNECTORS_PATH,
-  type ConnectorCard,
   type ConnectorMine,
   customConnectionPath,
   type SessionMcpItem,
   sessionMenu,
 } from '../../shared/connectors.ts'
 import { idem, useAction } from '../../shared/useAction.ts'
-import { ConnectorAuthModal } from '../connectors/ConnectorAuthModal.tsx'
 import { ConnectorIcon } from '../connectors/ConnectorViews.tsx'
 import type { PersonalMcpList } from '../federation/myMcp.ts'
 
@@ -94,14 +92,13 @@ function FailedRow({ s }: { s: SessionMcpItem }) {
 
 type SessionMenu = ReturnType<typeof sessionMenu<SessionMcpItem>>
 
-/** 菜单内容：可用的连接器 + 自定义连接（失败的单独显示）+ 需要你授权的 + 管理入口。 */
+/** 菜单内容：已授权的连接器 + 自定义连接（失败的单独显示）+ 管理入口（ADR-502：待授权的不在这里列）。 */
 export function SessionMenuContent({
   menu: m,
   busy,
   noConversation = false,
   onConnector,
   onCustom,
-  onAuthorize,
 }: {
   menu: SessionMenu
   busy: boolean
@@ -109,7 +106,6 @@ export function SessionMenuContent({
   noConversation?: boolean
   onConnector: (name: string, on: boolean) => void
   onCustom: (id: string, on: boolean) => void
-  onAuthorize?: (card: ConnectorCard) => void
 }) {
   const { t } = useTranslation()
   const locked = busy || noConversation
@@ -151,32 +147,6 @@ export function SessionMenuContent({
           />
         ),
       )}
-      {m.authorize.length > 0 && (
-        <div data-zk="mcp-session-authorize" style={{ display: 'grid', gap: tokens.space[2] }}>
-          <Typography.Text type="secondary" style={{ fontSize: tokens.font.size.xs, marginTop: tokens.space[1] }}>
-            {t('connectors.session.authorizeTitle')}
-          </Typography.Text>
-          {m.authorize.map((c) => (
-            <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: tokens.space[2] }}>
-              <ConnectorIcon title={c.title} iconData={c.iconData} size={22} />
-              <span
-                style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >
-                {c.title}
-              </span>
-              <Button
-                size="small"
-                type="link"
-                data-action="connector-session-authorize"
-                onClick={() => onAuthorize?.(c)}
-                style={{ paddingInline: 0 }}
-              >
-                {t(c.status === 'expired' ? 'connectors.session.reauthorize' : 'connectors.session.authorize')}
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
       <Link to={CONNECTORS_PATH} style={{ fontSize: tokens.font.size.xs }}>
         {t('connectors.session.manage')}
       </Link>
@@ -186,30 +156,22 @@ export function SessionMenuContent({
 
 /**
  * 输入框工具行里的连接器入口（ADR-444，WorkBuddy 方式）：在用的系统小图标（最多 3 个，4px 间距、不叠放），
- * 多出 "+N"；有待授权的连接器时在图标后警示色提示 "待授权"（多个带数量）；都关掉时为连接器图标 + 小红点。
- * 无障碍名称列出全部在用的连接器（有待授权时追加 "· 待授权 N"）。
+ * 多出 "+N"；都关掉时为连接器图标 + 小红点。只显示已授权的连接器，不提示待授权（ADR-502）。
+ * 无障碍名称列出全部在用的连接器。
  */
 export function ConnectorChip({ menu: m, onClick }: { menu: SessionMenu; onClick?: () => void }) {
   const { t } = useTranslation()
   const shown = m.active.slice(0, 3)
   const more = m.active.length - shown.length
   const names = m.active.map((a) => a.title).join('、')
-  const authCount = m.authorize.length
-  const pending =
-    authCount === 0
-      ? ''
-      : authCount === 1
-        ? t('connectors.session.pendingAuth')
-        : `${t('connectors.session.pendingAuth')} ${authCount}`
-  const base = names ? t('connectors.session.chipLabel', { names }) : t('connectors.session.title')
-  const label = pending ? `${base} · ${pending}` : base
+  const label = names ? t('connectors.session.chipLabel', { names }) : t('connectors.session.title')
   return (
     <Badge dot={m.off > 0 && m.active.length === 0} offset={[-2, 2]}>
       <Button
         type="text"
         size="small"
         data-action="mcp-session-open"
-        data-state={m.active.length > 0 ? 'active' : authCount > 0 ? 'auth' : 'off'}
+        data-state={m.active.length > 0 ? 'active' : 'off'}
         aria-label={label}
         title={label}
         onClick={onClick}
@@ -241,27 +203,18 @@ export function ConnectorChip({ menu: m, onClick }: { menu: SessionMenu; onClick
             {`+${more}`}
           </span>
         )}
-        {authCount > 0 && (
-          <span
-            data-zk="connector-chip-authorize"
-            style={{ fontSize: tokens.font.size.xs, color: cssVar('color.warning'), whiteSpace: 'nowrap' }}
-          >
-            {pending}
-          </span>
-        )}
       </Button>
     </Badge>
   )
 }
 
-/** 输入框工具行里的连接器入口（ADR-444，WorkBuddy 方式）：点开按本对话开关、去授权。 */
+/** 输入框工具行里的连接器入口（ADR-444，WorkBuddy 方式）：点开按本对话开关；授权在连接器页（ADR-502）。 */
 export function ConversationConnectors({ conversationId }: { conversationId?: string | undefined }) {
   const { t } = useTranslation()
   const client = useApiClient()
   const qc = useQueryClient()
   const { busy, run, message } = useAction()
   const [open, setOpen] = useState(false)
-  const [authFor, setAuthFor] = useState<ConnectorCard | undefined>()
   // 非 UUID 的对话地址不查询连接器（服务端会 400）；首页（还没有对话）照常读本人连接器
   const askable = conversationId === undefined || isUuid(conversationId)
   const mcp = useQuery({
@@ -299,37 +252,21 @@ export function ConversationConnectors({ conversationId }: { conversationId?: st
           await qc.invalidateQueries({ queryKey: ['platform.federation.mine.list'] })
         })
       }
-      onAuthorize={(c) => {
-        setOpen(false)
-        setAuthFor(c)
-      }}
     />
   )
   return (
-    <>
-      <Popover
-        trigger="click"
-        placement="topLeft"
-        open={open}
-        onOpenChange={setOpen}
-        title={t('connectors.session.title')}
-        content={content}
-      >
-        {/* 弹层要拿到真实 DOM 节点定位（React 19 没有 findDOMNode）：包一层原生元素 */}
-        <span style={{ display: 'inline-flex' }}>
-          <ConnectorChip menu={m} />
-        </span>
-      </Popover>
-      {authFor && (
-        <ConnectorAuthModal
-          card={authFor}
-          onClose={() => setAuthFor(undefined)}
-          onConnected={() => {
-            setAuthFor(undefined)
-            void qc.invalidateQueries({ queryKey: ['platform.connector.mine'] })
-          }}
-        />
-      )}
-    </>
+    <Popover
+      trigger="click"
+      placement="topLeft"
+      open={open}
+      onOpenChange={setOpen}
+      title={t('connectors.session.title')}
+      content={content}
+    >
+      {/* 弹层要拿到真实 DOM 节点定位（React 19 没有 findDOMNode）：包一层原生元素 */}
+      <span style={{ display: 'inline-flex' }}>
+        <ConnectorChip menu={m} />
+      </span>
+    </Popover>
   )
 }

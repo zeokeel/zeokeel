@@ -282,6 +282,11 @@ func TestPersonalOAuthRefreshFailsNeedsReauth(t *testing.T) {
 	if s := l["servers"].([]any)[0].(map[string]any); s["needsReauth"] != true {
 		t.Fatalf("卡片应显示需要重新授权：%v", s)
 	}
+	// 授权过期的连接不把工具给助理（ADR-502）：重新授权后恢复
+	conv := uuid.Must(uuid.NewV7())
+	if tl, err := f.svc.PersonalToolsFor(context.Background(), alice.UserID, conv); err != nil || len(tl) != 0 {
+		t.Fatalf("需要重新授权的连接不应提供工具：%d %v", len(tl), err)
+	}
 	// 再次调用不再请求令牌地址，直接返回需要重新授权
 	n := len(as.tokForms)
 	if _, err := callIssue(f, alice, id); contract.AsError(err).Details["reauthorize"] != true || len(as.tokForms) != n {
@@ -296,6 +301,9 @@ func TestPersonalOAuthRefreshFailsNeedsReauth(t *testing.T) {
 	done := f.authorizeAndFinish(alice, as, ra["authorizeUrl"].(string))
 	if c := done["connection"].(map[string]any); c["id"] != id || c["needsReauth"] != false {
 		t.Fatalf("重新授权应更新原连接：%v", done)
+	}
+	if tl, _ := f.svc.PersonalToolsFor(context.Background(), alice.UserID, conv); len(tl) == 0 {
+		t.Fatal("重新授权后应恢复提供工具")
 	}
 	if out, err := callIssue(f, alice, id); err != nil || out.IsError {
 		t.Fatalf("重新授权后调用失败：%v", err)

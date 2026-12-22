@@ -914,7 +914,7 @@ type PersonalRuntimeTool struct {
 	Stdio bool
 }
 
-// PersonalToolsFor 返回本人启用、本会话未关闭的连接的工具；管理员关闭时返回空。
+// PersonalToolsFor 返回本人启用、本会话未关闭、授权未过期的连接的工具；管理员关闭时返回空。
 func (s *Service) PersonalToolsFor(ctx context.Context, userID, conversationID uuid.UUID) ([]PersonalRuntimeTool, error) {
 	var out []PersonalRuntimeTool
 	err := store.InTx(ctx, s.d.DB, store.TxOptions{Role: store.RolePlatformRW, Session: store.Session{UserID: userID.String()}, ReadOnly: true},
@@ -941,6 +941,9 @@ func (s *Service) PersonalToolsFor(ctx context.Context, userID, conversationID u
 				isStdio := r.Transport == TransportStdio
 				if isStdio && (!stdioOK || r.InstallState != "ready") {
 					continue // 电脑环境没启用或还没装好：不给模型
+				}
+				if r.NeedsReauth {
+					continue // 授权过期：重新授权前不给模型（ADR-502）
 				}
 				for _, t := range r.Tools {
 					name := PersonalToolName(r.Slug, t.Name)

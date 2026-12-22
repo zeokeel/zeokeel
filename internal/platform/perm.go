@@ -215,7 +215,6 @@ func (s *Service) mePermissions(ctx context.Context, c *contract.Call) (*contrac
 	}
 	view := PermissionViewFor(roles)
 	scope := []idName{}
-	var apps []*AppRecord
 	err = s.read(ctx, c, func(ctx context.Context, tx pgx.Tx) error {
 		sc, _, err := loadAdminScope(ctx, tx, me)
 		if err != nil {
@@ -230,6 +229,25 @@ func (s *Service) mePermissions(ctx context.Context, c *contract.Call) (*contrac
 				return err
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.myPermApps(ctx, me)
+	if err != nil {
+		return nil, err
+	}
+	return result(map[string]any{
+		"platformRoles": roles, "abilities": view.Abilities, "orgScope": scope,
+		"billing": view.Billing, "mcpAccess": view.MCPAccess, "apps": out,
+	}), nil
+}
+
+// myPermApps 返回本人有正式版或测试版权限的应用及其角色（"我的权限" 与助理的【当前信息】共用）。
+func (s *Service) myPermApps(ctx context.Context, me uuid.UUID) ([]permApp, error) {
+	var apps []*AppRecord
+	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT `+appCols+` FROM platform.app WHERE status = 'active' ORDER BY key`)
 		if err != nil {
 			return err
@@ -263,10 +281,7 @@ func (s *Service) mePermissions(ctx context.Context, c *contract.Call) (*contrac
 		out = append(out, permApp{Key: a.Key, Name: a.Name, Roles: briefs, Use: acc.Prod, Test: acc.Test,
 			Owner: acc.Owner, Develop: acc.Develop, Manage: acc.Manage, AllData: acc.Manage})
 	}
-	return result(map[string]any{
-		"platformRoles": roles, "abilities": view.Abilities, "orgScope": scope,
-		"billing": view.Billing, "mcpAccess": view.MCPAccess, "apps": out,
-	}), nil
+	return out, nil
 }
 
 // roleBriefs 返回用户在应用正式版中的角色摘要：有 RoleAdmin 时取 Explain（含业务角色名称），否则只给内置角色。

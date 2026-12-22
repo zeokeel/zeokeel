@@ -152,7 +152,8 @@ type agentConnectorEntry struct {
 	Skills []ConnectorSkill
 }
 
-// agentConnectorEntries 返回本次对话里助理看得到的连接器：已导入的全部，标出状态；员工关掉的（全局或本次对话）不列出。
+// agentConnectorEntries 返回本次对话里助理看得到的连接器：只列员工已授权（可用或上次出错）的；没授权、授权过期、
+// 公司没开通的不列出，员工关掉的（全局或本次对话）也不列出（ADR-502）。
 func (s *Service) agentConnectorEntries(ctx context.Context, task *Task) ([]agentConnectorEntry, error) {
 	var out []agentConnectorEntry
 	err := store.InTx(ctx, s.d.DB, store.TxOptions{Role: store.RolePlatformRW, ReadOnly: true}, func(ctx context.Context, tx pgx.Tx) error {
@@ -173,6 +174,9 @@ func (s *Service) agentConnectorEntries(ctx context.Context, task *Task) ([]agen
 			if se, ok := card["sessionEnabled"].(bool); ok && !se {
 				continue
 			}
+			if st, _ := card["status"].(string); !connectorSkillActive(st) {
+				continue // 没授权的连接器不进系统提示、不下发工具（ADR-502）
+			}
 			m := cc.pkgs[n].Manifest
 			out = append(out, agentConnectorEntry{Name: n, Title: m.Title, Desc: m.Description, Status: card["status"].(string), Skills: cc.pkgs[n].SkillIndex()})
 		}
@@ -182,15 +186,8 @@ func (s *Service) agentConnectorEntries(ctx context.Context, task *Task) ([]agen
 }
 
 func agentConnectorStatusNote(status string) string {
-	switch status {
-	case ConnectorStatusNotConnected:
-		return "员工还没有授权，用到时平台会请员工授权"
-	case ConnectorStatusExpired:
-		return "授权已过期，用到时平台会请员工重新授权"
-	case ConnectorStatusError:
+	if status == ConnectorStatusError {
 		return "上次连接出错"
-	case ConnectorStatusNotEnabled:
-		return "公司还没有开通"
 	}
 	return ""
 }
@@ -216,7 +213,11 @@ func (s *Service) agentConnectorTurn(ctx context.Context, task *Task) (string, [
 	}
 	sender := s.connectorSender()
 	var b strings.Builder
-	b.WriteString(agentIndexSection("连接器", "用法见下面【连接器技能】（load_skill 按需读取），再用 connector_run 执行命令", items, 0))
+	hint := "用 connector_run 执行命令"
+	if agentConnectorHasSkills(entries) {
+		hint = "用法见下面【连接器技能】（load_skill 按需读取），再用 connector_run 执行命令"
+	}
+	b.WriteString(agentIndexSection("连接器", hint, items, 0))
 	b.WriteString("- 查看、只改员工自己东西的命令用 connector_run；发消息、发邮件、邀请别人等对外动作")
 	if sender != nil {
 		b.WriteString("用 connector_send 提交，员工确认一次后由平台发送。\n")
@@ -229,12 +230,30 @@ func (s *Service) agentConnectorTurn(ctx context.Context, task *Task) (string, [
 	// 随连接器提供的技能（ADR-419）：技能生效的连接器每个技能一行；connector_guide 已并入 load_skill（ADR-420），不再下发。
 	b.WriteString(agentConnectorSkillSection(entries))
 	defs := []AgentToolDef{
-		{Name: AgentToolConnectorRun, Title: "使用连接器", Description: "在员工的飞书、钉钉、企业微信等连接器上执行一条命令（只读或只改员工自己的东西），返回 JSON。对外动作不会执行。员工还没授权时平台会请员工授权，授权后自动继续。", InputSchema: json.RawMessage(agentConnectorRunSchema)},
+		{Name: AgentToolConnectorRun, Title: "使用连接器", Description: "在员工已授权的连接器（" + agentConnectorTitles(entries) + "）上执行一条命令（只读或只改员工自己的东西），返回 JSON。对外动作不会执行。", InputSchema: json.RawMessage(agentConnectorRunSchema)},
 	}
 	if sender != nil {
 		defs = append(defs, sender.Def())
 	}
 	return b.String(), defs
+}
+
+func agentConnectorHasSkills(entries []agentConnectorEntry) bool {
+	for _, en := range entries {
+		if len(en.Skills) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// agentConnectorTitles 是可用连接器的显示名（"飞书、企业微信"），写进 connector_run 的说明。
+func agentConnectorTitles(entries []agentConnectorEntry) string {
+	names := make([]string, 0, len(entries))
+	for _, en := range entries {
+		names = append(names, en.Title)
+	}
+	return strings.Join(names, "、")
 }
 
 // ---- 步骤标题 ----

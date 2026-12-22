@@ -347,6 +347,8 @@ export interface SessionMcpServer {
   lastError?: string | null
   /** 在电脑环境里运行的连接：安装状态（ADR-413）。 */
   stdio?: { installState: 'installing' | 'ready' | 'failed'; needsInstall: boolean } | null
+  /** 登录授权已过期、需要重新授权（ADR-380）：不在对话里列出（ADR-502）。 */
+  needsReauth?: boolean
 }
 
 /** 菜单里的自定义连接：failed 为在电脑环境里运行的连接没装好（install）或没能启动（start），不能在对话里用。 */
@@ -366,18 +368,20 @@ function stdioFailure(s: SessionMcpServer): 'install' | 'start' | undefined {
 
 /**
  * "本次对话使用的连接器"（第 23.5.7.1 节，ADR-386；入口在输入框工具行、附件按钮旁边，ADR-444）：
- * 可用且员工没关掉的连接器 + 已启用的自定义连接；off 为本次对话里关掉的数量；active 为工具行显示的小图标；
- * authorize 为需要你授权的连接器。
+ * 已授权、员工没关掉的连接器 + 已启用且授权未过期的自定义连接；off 为本次对话里关掉的数量；active 为工具行显示的小图标。
+ * 没授权、授权过期、公司没开通的连接器不在这里出现（授权了才显示，ADR-502），到连接器页授权。
  */
 export function sessionMenu<S extends SessionMcpServer>(
   connectors: readonly ConnectorCard[],
   mcp: { allowed: boolean; servers: readonly S[] } | undefined,
 ) {
   const cs = connectors.filter((c) => c.status === 'available' && c.enabled)
-  const custom: SessionMcpItem<S>[] = (mcp?.allowed ? mcp.servers.filter((s) => s.enabled) : []).map((s) => {
-    const failed = stdioFailure(s)
-    return failed ? { ...s, failed } : s
-  })
+  const custom: SessionMcpItem<S>[] = (mcp?.allowed ? mcp.servers.filter((s) => s.enabled && !s.needsReauth) : []).map(
+    (s) => {
+      const failed = stdioFailure(s)
+      return failed ? { ...s, failed } : s
+    },
+  )
   const off =
     cs.filter((c) => c.sessionEnabled === false).length +
     custom.filter((s) => !s.failed && s.sessionEnabled === false).length
@@ -389,16 +393,7 @@ export function sessionMenu<S extends SessionMcpServer>(
       .filter((s) => !s.failed && s.sessionEnabled !== false)
       .map((s) => ({ key: s.id, kind: 'custom' as const, title: s.title, iconData: '' })),
   ]
-  // 公司已开通、你还没授权或授权已过期的连接器：菜单里给 "去授权"
-  const authorize = connectors.filter((c) => c.enabled && (c.status === 'not_connected' || c.status === 'expired'))
-  return {
-    connectors: cs,
-    custom,
-    off,
-    active,
-    authorize,
-    empty: cs.length === 0 && custom.length === 0 && authorize.length === 0,
-  }
+  return { connectors: cs, custom, off, active, empty: cs.length === 0 && custom.length === 0 }
 }
 
 export interface SessionActiveItem {

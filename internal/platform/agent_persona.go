@@ -128,7 +128,8 @@ func (s *Service) loadAgentPersona(ctx context.Context, userID uuid.UUID) (agent
 }
 
 // buildAgentPersonaPrompt 生成系统提示的人设段（ADR-256）。记忆改为【记忆】索引小节，由 agentPersonaTurn 追加（ADR-343）。
-func buildAgentPersonaPrompt(p agentPersona) string {
+// 段末自动附【当前信息】（ADR-502）。
+func buildAgentPersonaPrompt(p agentPersona, vars agentPromptVars) string {
 	var b strings.Builder
 	org, guide := strings.TrimSpace(p.OrgGuidelines), p.EffectiveGuidelines()
 	if org != "" || guide != "" {
@@ -145,6 +146,7 @@ func buildAgentPersonaPrompt(p agentPersona) string {
 		b.WriteString(guide)
 		b.WriteString("\n")
 	}
+	b.WriteString(agentCurrentInfo(vars))
 	return b.String()
 }
 

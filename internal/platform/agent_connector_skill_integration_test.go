@@ -252,3 +252,45 @@ func TestAgentConnectorOfficialSkillCannotBypassConfirm(t *testing.T) {
 		assert.NotContains(t, ex, "auth login")
 	}
 }
+
+// 连接器只有授权了才进系统提示与工具（ADR-502）：没授权、授权过期、公司没开通的连接器不出现在【连接器】小节里；
+// 一个可用的都没有时不下发 connector_run / connector_send。
+func TestAgentConnectorPromptOnlyAuthorized(t *testing.T) {
+	f := newCLIConnFixture(t)
+	e := f.e
+	ctx := context.Background()
+	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentTextResponse("好的"), nil
+		},
+	}}
+	task := connTask(t, f, model) // 飞书、企业微信已授权；钉钉、腾讯会议没授权
+	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "wecom", "enabled": false})
+	_, err := e.svc.RunTask(ctx, task.ID)
+	require.NoError(t, err)
+	sys := model.request(t, 0).System
+	assert.Contains(t, sys, "【连接器】")
+	assert.Contains(t, sys, "飞书")
+	for _, hidden := range []string{"dingtalk", "钉钉", "tencent-meeting", "wecom", "还没有授权", "公司还没有开通"} {
+		assert.NotContains(t, sys, hidden, "未授权 / 未开通的连接器不进系统提示")
+	}
+	assert.NotContains(t, sys, "飞书、钉钉、企业微信")
+
+	// 管理员再关掉飞书：一个可用的都没有，不注入【连接器】、不下发连接器工具
+	e.mustInvoke(t, e.admin, "platform.connector.options.set", map[string]any{"name": "lark", "enabled": false})
+	model2 := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentTextResponse("好的"), nil
+		},
+	}}
+	task2, _ := agentRuntimeSetup(t, e, nil, model2, &agentFakeInvoker{})
+	f.authorize(t, task2.UserID, "lark")
+	_, err = e.svc.RunTask(ctx, task2.ID)
+	require.NoError(t, err)
+	req := model2.request(t, 0)
+	assert.NotContains(t, req.System, "【连接器】")
+	for _, d := range req.Tools {
+		assert.NotEqual(t, AgentToolConnectorRun, d.Name)
+		assert.NotEqual(t, AgentToolConnectorSend, d.Name)
+	}
+}
