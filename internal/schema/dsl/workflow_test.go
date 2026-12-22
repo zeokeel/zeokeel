@@ -23,9 +23,9 @@ const wfValid = `  schedule:
     on:
       one:
         with:
-          type: com.zeokeel.record.transitioned
+          type: com.zeokeel.record.updated
           subject: crm/opportunity
-          data: {transition: win}
+          data: {record: {stage: won}}
   do:
     - pick:
         switch:

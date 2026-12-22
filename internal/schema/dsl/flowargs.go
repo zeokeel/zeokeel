@@ -30,6 +30,14 @@ func (v *validator) checkCallArgs(d *Document, taskPtr string, with map[string]a
 		v.errorf(CodeCallArgs, d, base, "调用 %s 的 args 必须是对象（键值对）", capID)
 		return
 	}
+	v.checkArgsSchema(d, base, raw, capID, schema)
+}
+
+// checkArgsSchema 按能力的 inputSchema 检查一组参数（流程调用、仪表盘部件的 aggregate 等）；整值为 ${ … } 的位置跳过。
+func (v *validator) checkArgsSchema(d *Document, base string, raw any, capID string, schema json.RawMessage) {
+	if len(schema) == 0 {
+		return
+	}
 	sch, err := CompileJSONSchema(schema)
 	if err != nil {
 		return // 能力定义本身无法编译：不是 DSL 作者的问题，由注册表报告

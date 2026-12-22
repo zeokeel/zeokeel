@@ -79,7 +79,9 @@ type Info struct {
 	// Vars 是表达式实际引用的已声明变量名（排序）。
 	Vars []string
 	// RefPaths / ChildPaths 见 expr.Program.RefPaths / ChildPaths。
-	RefPaths   map[string][]string
+	RefPaths map[string][]string
+	// Paths 见 expr.Program.Paths（ADR-509）。
+	Paths      [][]string
 	ChildPaths map[string][]string
 }
 
@@ -127,7 +129,7 @@ func (c *Checker) Check(r Request) (Info, error) {
 			}
 		}
 	}
-	return Info{Vars: p.Vars(), RefPaths: p.RefPaths(), ChildPaths: p.ChildPaths()}, nil
+	return Info{Vars: p.Vars(), RefPaths: p.RefPaths(), ChildPaths: p.ChildPaths(), Paths: p.Paths()}, nil
 }
 
 func decls(r Request) (expr.Decls, error) {

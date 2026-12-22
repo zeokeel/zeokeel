@@ -87,8 +87,13 @@ func (v *validator) step5() {
 	for _, c := range a.Connectors {
 		v.checkConnector(c)
 	}
+	for _, sc := range a.Scripts {
+		v.checkScriptCalls(sc)
+	}
+	emitted := v.emittedTypes()
 	for _, w := range a.Workflows {
 		v.checkWorkflowCalls(w)
+		v.checkEventSemantics(w, emitted)
 	}
 	v.checkExternal()
 	v.checkDocumentRefs()
@@ -953,6 +958,8 @@ func (v *validator) checkFilter(d *Document, o *Object, ptr string, f *FilterNod
 		}
 		if !ok {
 			v.refErr(d, ptr+"/field", "过滤字段 %q 不存在（可用本对象字段、系统列或 <ref 字段>.<目标字段>）", name)
+		} else if fs := v.filterFieldSchema(o, name); fs != nil {
+			v.checkFilterValue(d, ptr, fs, f)
 		}
 	}
 	for i := range f.And {
@@ -1071,6 +1078,50 @@ func (v *validator) checkRefMatch(d *Document, o *Object, self, ptr string, r *R
 			v.refErr(d, kp, "级联选择两侧字段的类型不同：%s.%s 为 %s，%s.%s 为 %s", target.Metadata.Name, tf, tt, o.Metadata.Name, sf, st)
 		case tt == TypeRef && ts.XRef != nil && ss.XRef != nil && (ts.XRef.Object != ss.XRef.Object || ts.XRef.CrossApp(v.app.Key) || ss.XRef.CrossApp(v.app.Key)):
 			v.refErr(d, kp, "级联选择两侧的引用字段必须引用同一个对象（%s 与 %s）", ts.XRef.Object, ss.XRef.Object)
+		}
+	}
+}
+
+// filterFieldSchema 返回过滤字段（本对象字段或 <ref 字段>.<目标字段>）的 Schema；系统列返回 nil。
+func (v *validator) filterFieldSchema(o *Object, name string) *Schema {
+	if i := strings.IndexByte(name, '.'); i > 0 {
+		if rf := o.Field(name[:i]); rf != nil && rf.XRef != nil {
+			if t := v.app.Object(rf.XRef.Object); t != nil {
+				return t.Field(name[i+1:])
+			}
+		}
+		return nil
+	}
+	return o.Field(name)
+}
+
+// checkFilterValue 检查 eq / ne / in / nin 的字面量能是该字段的值（类型与枚举，ADR-509）：
+// 写错的值不会报错，只是永远筛不出记录。$me 等占位符与表达式不检查。
+func (v *validator) checkFilterValue(d *Document, ptr string, fs *Schema, f *FilterNode) {
+	check := func(p string, x any) {
+		if s, ok := x.(string); ok && (strings.HasPrefix(s, "$") || strings.Contains(s, "${")) {
+			return
+		}
+		if x == nil {
+			return
+		}
+		if msg, ok := literalFits(fs, x); !ok {
+			v.refErr(d, p, "过滤值 %s 对字段 %s 不成立：%s，这个条件永远筛不出记录", showValue(x), f.Field, msg)
+		}
+	}
+	switch f.Op {
+	case "eq", "ne":
+		check(ptr+"/value", f.Value)
+	case "in", "nin":
+		list, ok := f.Value.([]any)
+		if !ok {
+			if f.Value != nil {
+				v.refErr(d, ptr+"/value", "%s 的 value 必须是列表", f.Op)
+			}
+			return
+		}
+		for i, x := range list {
+			check(fmt.Sprintf("%s/value/%d", ptr, i), x)
 		}
 	}
 }

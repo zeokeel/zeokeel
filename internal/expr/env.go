@@ -3,6 +3,7 @@ package expr
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -365,6 +366,8 @@ type Program struct {
 	prg  cel.Program
 	vars map[string]bool
 	self []string
+	// paths 是以顶层变量开头的字段访问链（ADR-509）
+	paths [][]string
 	// 跨对象引用（ADR-062）
 	refPaths   map[string][]string
 	childPaths map[string][]string
@@ -404,6 +407,10 @@ func (p *Program) RefPaths() map[string][]string { return p.refPaths }
 // ChildPaths 返回表达式用到的 children.<关系名> 及其元素字段：关系名 → 字段名（排序、去重；
 // 宏中通过迭代变量访问的字段一并收集，无法静态确定时为空列表，表示需要全部字段）。
 func (p *Program) ChildPaths() map[string][]string { return p.childPaths }
+
+// Paths 返回以顶层变量开头的字段访问链（如 event.data.record.amount，含各级前缀；排序、去重；
+// 宏的迭代变量开头的不算），供检查器核对 dyn 变量（event 等）的字段（ADR-509）。
+func (p *Program) Paths() [][]string { return p.paths }
 
 // SelfFields 返回引用的 self.<字段>（排序、去重），用于公式依赖图（第 7.6 节）。
 func (p *Program) SelfFields() []string { return p.self }
@@ -483,6 +490,39 @@ func (p *Program) collectRefs() {
 		p.self = append(p.self, f)
 	}
 	sort.Strings(p.self)
+	p.collectPaths(nav)
+}
+
+// collectPaths 收集字段访问链（Paths）。
+func (p *Program) collectPaths(nav ast.NavigableExpr) {
+	iter := map[string]bool{}
+	for _, e := range ast.MatchDescendants(nav, func(e ast.NavigableExpr) bool { return e.Kind() == ast.ComprehensionKind }) {
+		c := e.AsComprehension()
+		iter[c.IterVar()], iter[c.AccuVar()] = true, true
+		if v2 := c.IterVar2(); v2 != "" {
+			iter[v2] = true
+		}
+	}
+	seen := map[string]bool{}
+	for _, e := range ast.MatchDescendants(nav, func(e ast.NavigableExpr) bool { return e.Kind() == ast.SelectKind }) {
+		var chain []string
+		x := ast.Expr(e)
+		for x.Kind() == ast.SelectKind {
+			s := x.AsSelect()
+			chain = append(chain, s.FieldName())
+			x = s.Operand()
+		}
+		if x.Kind() != ast.IdentKind || iter[x.AsIdent()] {
+			continue
+		}
+		chain = append(chain, x.AsIdent())
+		slices.Reverse(chain)
+		if k := strings.Join(chain, "."); !seen[k] {
+			seen[k] = true
+			p.paths = append(p.paths, chain)
+		}
+	}
+	slices.SortFunc(p.paths, func(a, b []string) int { return strings.Compare(strings.Join(a, "."), strings.Join(b, ".")) })
 }
 
 // estimator 以字段的 maxLength / maxItems 作为尺寸上界（第 5.15.3 节）。

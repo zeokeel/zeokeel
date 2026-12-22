@@ -226,6 +226,20 @@ func (v *validator) checkWidget(d *Document, view *Object, ptr string, w *Widget
 		if w.Join != "" || len(w.Computed) > 0 {
 			v.refErr(d, ptr, "join 与 computed 只用于多来源部件（sources）")
 		}
+		v.checkWidgetAggregate(d, o, ptr+"/aggregate", w.Aggregate, map[string]bool{})
+	}
+}
+
+// checkWidgetAggregate 检查部件的一组 aggregate 参数：分组与指标字段（与多来源一致），
+// 以及按该对象 aggregate 能力的 inputSchema 检查（未知参数、类型、范围，ADR-509）。
+func (v *validator) checkWidgetAggregate(d *Document, o *Object, ap string, agg map[string]any, seen map[string]bool) {
+	for j, g := range aggGroups(agg) {
+		v.checkGroup(d, o, fmt.Sprintf("%s/groupBy/%d", ap, j), g)
+	}
+	v.checkMetrics(d, o, ap+"/metrics", aggMetrics(agg), seen)
+	if v.app.Key != "" {
+		capID := v.app.Key + "." + o.Metadata.Name + ".aggregate"
+		v.checkArgsSchema(d, ap, agg, capID, v.ownInputSchemas()[capID])
 	}
 }
 
@@ -254,10 +268,7 @@ func (v *validator) checkSources(d *Document, ptr string, w *Widget) {
 			continue
 		}
 		gs := aggGroups(s.Aggregate)
-		for j, g := range gs {
-			v.checkGroup(d, o, fmt.Sprintf("%s/aggregate/groupBy/%d", sp, j), g)
-		}
-		v.checkMetrics(d, o, sp+"/aggregate/metrics", aggMetrics(s.Aggregate), seen)
+		v.checkWidgetAggregate(d, o, sp+"/aggregate", s.Aggregate, seen)
 		if i == 0 {
 			groups = gs
 		} else if !reflect.DeepEqual(groups, gs) {

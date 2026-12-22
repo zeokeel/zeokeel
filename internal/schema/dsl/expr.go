@@ -87,6 +87,8 @@ type ExprInfo struct {
 	// children.<关系名> → 明细字段（ADR-062）。
 	RefPaths   map[string][]string
 	ChildPaths map[string][]string
+	// Paths 是以顶层变量开头的字段访问链（含各级前缀），用于核对 dyn 变量（流程的 event）的字段（ADR-509）。
+	Paths [][]string
 }
 
 // ExprChecker 编译、类型检查并估算 CEL 表达式的成本（第 5.16 节第 6 步），由 internal/expr 实现、

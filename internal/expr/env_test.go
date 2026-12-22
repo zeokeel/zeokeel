@@ -294,3 +294,23 @@ func TestCompileCostDynList(t *testing.T) {
 		t.Fatal(ce)
 	}
 }
+
+// Paths 返回以顶层变量开头的字段访问链（含中间前缀、宏内部的访问），供检查器核对动态变量的字段（ADR-509）。
+func TestProgramPaths(t *testing.T) {
+	env, err := NewEngine(EngineOptions{}).Env(WorkflowDecls(), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := env.Compile(`event.data.record.amount > 1.0 && context.items.exists(i, i.qty > 0) && event.subject == "x"`, AnyResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, ps := range p.Paths() {
+		got = append(got, strings.Join(ps, "."))
+	}
+	want := "context.items,event.data,event.data.record,event.data.record.amount,event.subject"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("Paths = %v，期望 %s", got, want)
+	}
+}

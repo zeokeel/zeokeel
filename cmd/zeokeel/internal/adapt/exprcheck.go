@@ -33,7 +33,7 @@ func (c ExprChecker) CheckExpr(req dsl.ExprRequest) (dsl.ExprInfo, error) {
 	if err != nil {
 		return dsl.ExprInfo{}, err
 	}
-	return dsl.ExprInfo{Vars: info.Vars, RefPaths: info.RefPaths, ChildPaths: info.ChildPaths}, nil
+	return dsl.ExprInfo{Vars: info.Vars, RefPaths: info.RefPaths, ChildPaths: info.ChildPaths, Paths: info.Paths}, nil
 }
 
 func toCheckerRequest(r dsl.ExprRequest) checker.Request {

@@ -91,6 +91,14 @@ var invalidCorpus = []invalidCase{
 	{"明细关系指向非引用字段", "lines: {object: line, field: opportunity, title: 明细}", "lines: {object: line, field: product, title: 明细}", dsl.KindObject, "/spec/relations/lines", "product"},
 	{"看板分组不是枚举", "groupBy: stage", "groupBy: name", dsl.KindView, "/spec/kanban/groupBy", ""},
 	{"表单绑定的对象不存在", "kind: Form\nmetadata: {name: opp_form, title: 表单}\nspec:\n  object: opportunity", "kind: Form\nmetadata: {name: opp_form, title: 表单}\nspec:\n  object: deal", dsl.KindForm, "/spec/object", "deal"},
+	// —— 事件、过滤值与脚本调用（ADR-509） ——
+	{"事件类型拼错", "with: {type: com.zeokeel.record.created, subject: crm/opportunity}", "with: {type: com.zeokeel.record.create, subject: crm/opportunity}", dsl.KindWorkflow, "/spec/schedule/on/one/with/type", "record.created"},
+	{"事件主体对象不存在", "with: {type: com.zeokeel.record.created, subject: crm/opportunity}", "with: {type: com.zeokeel.record.created, subject: crm/deal}", dsl.KindWorkflow, "/spec/schedule/on/one/with/subject", "deal"},
+	{"事件 data 键不存在", "with: {type: com.zeokeel.record.created, subject: crm/opportunity}", "with: {type: com.zeokeel.record.created, subject: crm/opportunity, data: {transition: win}}", dsl.KindWorkflow, "/spec/schedule/on/one/with/data/transition", "record.created"},
+	{"表达式中事件记录字段拼错", "'${ event.data.record.id }'", "'${ event.data.record.amout }'", dsl.KindWorkflow, "", "amout"},
+	{"视图过滤值不在枚举中", "{field: stage, op: nin, value: [won]}", "{field: stage, op: nin, value: [closed]}", dsl.KindView, "/spec/filter/and/0/value/0", "closed"},
+	{"脚本调用不存在的能力", `ctx.call("crm.customer.query", {limit: 10})`, `ctx.call("crm.client.query", {limit: 10})`, dsl.KindScript, "/spec/source", "crm.client.query"},
+	{"脚本调用参数超出定义", `ctx.call("crm.customer.query", {limit: 10})`, `ctx.call("crm.customer.query", {limit: 5000})`, dsl.KindScript, "/spec/source", "limit"},
 	// —— 权限 ——
 	{"未知的权限动作", "      actions: [read, create, update]", "      actions: [read, fly]", dsl.KindRole, "/spec/permissions/0/actions/1", "fly"},
 	{"审批人字段不存在", "{field: sales}", "{field: seller}", dsl.KindApproval, "/spec/steps/0/assignees/1", "seller"},

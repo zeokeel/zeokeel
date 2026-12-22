@@ -14,6 +14,9 @@ type fakeExpr struct {
 
 var identRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 
+// pathRe 粗略识别字段访问链（a.b.c），模拟 ExprInfo.Paths。
+var pathRe = regexp.MustCompile(`\b[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+`)
+
 func (f fakeExpr) CheckExpr(req ExprRequest) (ExprInfo, error) {
 	if f.calls != nil {
 		*f.calls = append(*f.calls, req)
@@ -37,5 +40,12 @@ func (f fakeExpr) CheckExpr(req ExprRequest) (ExprInfo, error) {
 			}
 		}
 	}
-	return ExprInfo{Vars: vars}, nil
+	var paths [][]string
+	for _, m := range pathRe.FindAllString(req.Expr, -1) {
+		parts := strings.Split(m, ".")
+		for i := 2; i <= len(parts); i++ {
+			paths = append(paths, parts[:i])
+		}
+	}
+	return ExprInfo{Vars: vars, Paths: paths}, nil
 }

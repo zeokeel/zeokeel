@@ -264,6 +264,7 @@ func (v *validator) step6() {
 		}
 		bools := workflowBoolExprs(spec)
 		hasEvent := eventTriggered(spec)
+		scope := v.triggerScope(spec)
 		walkStrings(spec, "/spec", func(ptr, s string) {
 			src, ok := workflowExpr(s)
 			if !ok {
@@ -276,6 +277,9 @@ func (v *validator) step6() {
 			info, ok := check(d, ptr, ExprRequest{Expr: src, Kind: ExprWorkflow, Result: res, Vars: workflowVars})
 			if ok && !hasEvent && contains(info.Vars, "event") {
 				v.errorf(CodeExpr, d, ptr, "流程不是事件触发（没有 schedule.on），表达式中不存在变量 event（第 5.7 节）")
+			}
+			if ok && hasEvent {
+				v.checkEventPaths(d, ptr, scope, info.Paths)
 			}
 		})
 	}
