@@ -243,19 +243,18 @@ func (e *Engine) invokeForFlow(ctx context.Context, p *contract.Principal, capab
 	if e.d.Invoker == nil {
 		return nil, contract.Errorf(contract.CodeUnavailable, "能力调用不可用")
 	}
+	raw, err := json.Marshal(cp)
+	if err != nil {
+		return nil, contract.Errorf(contract.CodeInvalidInput, "参数无法序列化")
+	}
 	if p.Env.IsTest() { // 测试环境：跨应用与平台调用（第 6.20.4 节）
 		var intercepted bool
-		var err error
-		if p, intercepted, err = e.testEnvCall(ctx, p, capability); intercepted || err != nil {
+		if p, intercepted, err = e.testEnvCall(ctx, p, capability, raw); intercepted || err != nil {
 			if err != nil {
 				return nil, err
 			}
 			return interceptedResult(), nil
 		}
-	}
-	raw, err := json.Marshal(cp)
-	if err != nil {
-		return nil, contract.Errorf(contract.CodeInvalidInput, "参数无法序列化")
 	}
 	res, err := e.d.Invoker.Invoke(ctx, p, capability, raw)
 	if err != nil {

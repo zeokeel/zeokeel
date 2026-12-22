@@ -47,6 +47,12 @@ type CapabilityInfo interface {
 	CapabilityKind(id string) (kind contract.Kind, idempotent bool, ok bool)
 }
 
+// ArgsValidator 是 CapabilityInfo 的可选扩展（ADR-505）：按能力的 inputSchema 校验参数而不执行。
+// 测试版拦截跨应用与平台 mutation 前用它校验，使测试版能跑的流程在正式版不会因参数失败；未实现时不校验。
+type ArgsValidator interface {
+	ValidateArgs(id string, raw json.RawMessage) error
+}
+
 // Directory 提供组织与角色信息（由 platform / authz 实现、cmd/zeokeel 注入）。
 type Directory interface {
 	// UserInfo 返回 CEL / 脚本中的 user（第 5.15.1 节）；system 用户返回本应用的 admin 角色。

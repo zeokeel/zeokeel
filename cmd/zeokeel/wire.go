@@ -335,6 +335,7 @@ func (w *wiring) loadSnapshots(ctx context.Context, env *serveEnv) error {
 		Expr: adapt.NewExprChecker(w.engine), Policies: &adapt.PolicyCompiler{Engine: w.engine}, Timezone: cfg.Server.Timezone,
 		Features: dslFeatures, DataKeys: appDataKeys{w}, BlindIndexer: blindIndexer{w}, // wire_ext_setup.go
 		Capabilities: dslCatalog{w.registry}, Apps: dslApps{w.registry}, // wire_schema.go
+		OwnCapabilities:   adapt.DraftInputSchemas,        // 草稿中本应用能力的参数定义（ADR-505）
 		Calendars:         w.calendars,                    // 工作日历是否存在（wire_calendar.go）
 		AfterSystemTables: w.provisionSemanticTable,       // 语义检索向量表（wire_search.go）
 		StartTestEnv:      w.startTestEnv,                 // 测试环境创建（wire_testenv.go）

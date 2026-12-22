@@ -197,7 +197,7 @@ CREATE TABLE app_<key>_sys.flow_step (
   - 调用需要人工确认的能力（`Confirm = human`，或按第 10.6.2 节需要确认）返回 `confirmation_unavailable`，步骤失败。`Confirm = approval` 的能力创建审批实例，返回 `pending_approval`，作为步骤的正常输出。
   - 能力调用与流程状态保存**不在同一事务**中，因此每次调用都带
     `idempotency_key = hex(sha256(<实例 ID> ":" <position> ":" <for 迭代下标路径> ":" <该任务第几次执行>))`
-    其中 "for 迭代下标路径" 为从外到内各层 `for` 的当前下标，用 `/` 连接（不在 `for` 中时为空串）；"第几次执行" 为 `try` / `retry` 造成的第 n 次执行（从 1 开始）。任务重放时得到相同的键，保证不重复执行。
+    其中 "for 迭代下标路径" 为从外到内各层 `for` 的当前下标，用 `/` 连接（不在 `for` 中时为空串）；某层任务列表被 `then` 跳回同一或更早的任务后（如分页查询跳回查询步骤），该层再加一段 `r<跳回次数>`（ADR-505：否则重跑的调用复用幂等键，被当作重复调用而不执行；从未跳回的流程键不变）；"第几次执行" 为 `try` / `retry` 造成的第 n 次执行（从 1 开始）。任务重放时得到相同的键，保证不重复执行。
   - 被 Action 同步调用的流程，其实例 ID 取 `UUIDv5(<外层调用 ID>)`（命名空间为固定的平台 UUID；外层调用 ID 的定义见第 10.7 节），上式中的实例 ID 即为它，因此外层重放得到相同的内部键；实例已存在且已结束时直接返回其保存的输出。
   - 被流程调用的能力必须是 `Kind = query`，或 `Idempotent = true`（`mutation` / `job`），否则 DSL 校验失败；`query` 能力调用时不带幂等键。
 - **表达式**：CEL（`evaluate.language: cel`）。CEL 标识符不能含 `$`，规范的运行时参数映射为同名无 `$` 的变量：`input`（实例输入）、`context`（`$context`）、`output`（上一个任务的输出）、`workflow`、`task`、`runtime`；平台扩展 `event`（触发事件的完整信封，等价于 `schedule.read: envelope` 时的 `workflow.input[0]`）、`user`（`run_as` 对应的用户）、`now`。Open Workflow 的 `${ … }` 内写 CEL。与第 5.15.1 节一致。

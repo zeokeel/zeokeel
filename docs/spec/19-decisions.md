@@ -4136,6 +4136,20 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-505 流程参数保存时按能力定义检查；then 跳回重跑的调用不再被幂等键去重（已接受，2026-12-22，用户要求；修订第 5.7、5.16、11.4.2 节与 ADR-499 第 8 条）
+
+**背景**：v1.0.10 已知问题：已生成的流程参数不符合能力定义时，保存、发布都成功，每次运行才失败，要人工修改（demo 上 CRM `daily-stock-check` 的 `limit: 500`；内置模板 `asset/refresh_depreciation`、`inspection/generate_daily_tasks`、`generate_weekly_tasks` 同样写了 `limit: 500`）。用户要求 DSL 检查器像编译器一样：过了检查就能运行。排查中还发现：用 `then` 跳回前面任务实现的循环（分页的唯一写法，执行器不支持 while），重跑的 `call: zeokeel` 与第一次的幂等键相同，平台当作重复调用直接返回第一次的结果，第二页起的写入悄悄不执行。
+
+**决定**：
+1. 保存时检查（第 5.16 节第 5 步）：`dsl.CapabilityInfo` 增加 `Input`（inputSchema），`dsl.Options` 增加 `OwnCapabilities`（按草稿生成本应用能力的 inputSchema）。`cmd/zeokeel` 的 `adapt.DraftInputSchemas` 走与运行时注册相同的路径（physical → 数据模型 → `data.AppCapabilities`），同一份草稿只生成一次；文件没有稳定 ID 时补临时 ID。新诊断码 `call_args`，路径定位到参数（如 `/spec/do/0/find/with/args/limit`），消息带能力 ID 与期望值（"500 大于最大值 200"）。规则：字面量按类型、范围、枚举、格式、未知参数、必填检查；整值为 `${ … }` 的节点及其子节点、整个 args 为表达式、能力 ID 为表达式时跳过；拿不到定义时不检查（兼容没有提供 `Input` 的目录）。
+2. 离线 `zeokeel dsl validate` 注入 CEL 检查与本应用能力定义，与服务端保存时结论一致（其他应用与平台能力离线不检查）。
+3. 运行时：流程错误保留能力返回的字段级错误（`FlowError.fields`，`detail` 列出 "字段：原因"）；测试版拦截跨应用与平台 mutation 前按注册表快照校验参数（`workflow.ArgsValidator`，`registry.Snapshot.ValidateArgs`），测试版能跑的流程正式版不会因参数失败。
+4. 幂等键：任务列表被 `then` 跳回同一或更早的任务时，该层计数加一，键的 "for 迭代下标路径" 追加 `r<次数>`；从未跳回的流程键与旧版本相同，进行中的实例升级后不受影响。
+5. 内置模板 3 处 `limit: 500` 改为每页 200 条分页（cursor + hasMore + switch 跳回）；不能只改数字，否则超过 200 条的记录被漏掉。新增回归测试：每个内置模板按自身能力定义检查参数都通过；执行器分页写法的运行测试（两页都处理、游标正确、幂等键不重复）。
+6. 搭建助手的流程写法说明改为 "保存时检查"，并给出分页写法；ADR-499 第 8 条 "保存时不检查" 作废。
+
+**后果**：demo 上已生成的 CRM `daily-stock-check` 升级后再次保存即报 `call_args`，搭建助手可按诊断修正；不改已发布版本。脚本内 `ctx.call` 的参数、`call: mcp` 的参数仍只在运行时检查（属于后续 "检查器补齐" 一步）。
+
 ## ADR-504 大应用（1–5 MB DSL）的路线；校验去掉平方级查找、文档并行解析（已接受，2026-12-22，用户要求；修订第 5.16、14.3 节）
 
 **背景**：用户预计会有 1–5 MB 的超大应用。实测（合成应用：2000 组 "对象 + 表格视图 + 表单 + 定时流程"，4.6 MB）解析加保存时校验用时 54 秒：`checkWorkflowCalls` 每个流程都重新生成全应用能力表，`App.Object` / `App.Owner` / `App.ObjectActions` 每次线性扫描，校验随资源数平方增长。另外，`/api/call` 请求体上限 4 MB，一次整份保存发不上来；读取 DSL 的工具不能过滤、单次结果截断在 64 KB；修改只能整资源替换；乐观锁是整份草稿的哈希。
@@ -4207,7 +4221,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   5. 浏览器桥记住本会话最近放弃（超时 / 取消）的简单请求 ID（最多 256 条、保留 10 分钟）：插件晚到的 `pageActionResult` / `tabsResult` / `tabOpened` / `error` 直接丢弃并记信息日志，不再按 "requestId 不存在" 判协议违规、吊销会话（demo 上两次 "插件中途断开" 即由此引起）。无法解析的入站消息只记长度与首尾字符，便于排查。
   6. 模型调用失败时平台日志记录原因（任务、回合、错误码与上游错误；员工只看到业务化说明）。demo 上 22 个任务里有 4 个在 0.5 秒内连续三次模型失败、没有留下原因。
   7. 液态玻璃弹层进场（ADR-472）：回弹缩放从弹层外层移到内层面板，外层进场时 `transform: none`。外层是组件库定位时测量的元素，带缩放时测出的尺寸不对，弹层先停在偏上偏右约 24 像素处、动画结束后再跳回（员工反馈 "弹窗会漂移一下"）。
-  8. 搭建助手的流程写法说明补充：`call: zeokeel` 的参数必须符合能力 inputSchema（保存时不检查），查询能力 `limit` 最大 200。demo 上 CRM 的 `daily-stock-check` 每天 08:00 因 `limit: 500` 失败。
+  8. 搭建助手的流程写法说明补充：`call: zeokeel` 的参数必须符合能力 inputSchema（保存时不检查；ADR-505 修订为保存时检查），查询能力 `limit` 最大 200。demo 上 CRM 的 `daily-stock-check` 每天 08:00 因 `limit: 500` 失败。
 - **后果**：员工点 "允许" 后助理能继续操作；命令审批点 "允许执行" 也不再重复询问。活动页恢复。休眠标签页最坏情况下返回明确原因而不是一直 "正忙"；唤醒是否对 Edge 睡眠标签页有效待真机验证。插件需要员工更新到 0.4.1 才有第 3、4 条；旧插件仍受第 1、2 条修复。回归用例：`TestAgentTaskAnswerCapabilityRecordsCommandApproval`、`TestAgentTaskAnswerCapabilityRecordsBrowserGrant`、`TestBrowserActivityPageActions`、`browserActivity.test.ts`、`page-actions.test.cjs` 的三个休眠 / 丢弃用例、`TestPageActionLateReplyAfterGiveUp`、`TestAgentRuntimeModelErrorLogged`、`TestWorkflowKnowledgeText`、`glass.test.ts`、`154-composer-popover-stable.spec.ts`。
 
 ## ADR-498 腾讯会议连接器：官方命令行 tmeet，员工各自授权；没有 --dry-run 的连接器确认前不预演（已接受，2026-12-21；修订第 2.1.4、23.5.2 节）

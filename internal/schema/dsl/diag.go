@@ -68,6 +68,7 @@ const (
 	CodeID            = "stable_id"       // 稳定 ID
 	CodeReference     = "reference"       // 第 5 步：引用
 	CodeSemantic      = "semantic"        // 第 5 步：其他语义规则
+	CodeCallArgs      = "call_args"       // 第 5 步：流程调用的参数不符合能力的 inputSchema（ADR-505）
 	CodeAutonumber    = "autonumber"      // 第 5 步：自动编号格式
 	CodeExpr          = "expr"            // 第 6 步：CEL
 	CodeExprCombo     = "expr_old_self"   // 第 6 步：optionalOldSelf 与 when 的组合

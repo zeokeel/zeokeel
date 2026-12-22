@@ -19,7 +19,7 @@ func (c dslCatalog) CapabilityInfo(id string) (dsl.CapabilityInfo, bool) {
 		return dsl.CapabilityInfo{}, false
 	}
 	s := cp.Spec()
-	return dsl.CapabilityInfo{Kind: string(s.Kind), Idempotent: s.Idempotent, MCP: s.Expose.MCP}, true
+	return dsl.CapabilityInfo{Kind: string(s.Kind), Idempotent: s.Idempotent, MCP: s.Expose.MCP, Input: s.Input}, true // Input：保存时检查流程参数（ADR-505）
 }
 
 // dslApps 实现 dsl.AppLookup（schema.Deps.Apps，按当前注册表快照）：跨应用引用 x-zeokeel-ref.app 的目标应用已加载

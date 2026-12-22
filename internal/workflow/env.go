@@ -126,7 +126,8 @@ func eventRecordIDs(ev *CloudEvent) []uuid.UUID {
 // 读取对方正式版（返回 Env = prod 的调用者）；platform.notification.send 照常（站内通知带测试环境标记）；
 // 其他应用或平台的非 query 能力不执行，记 intercepted_effect 并返回 intercepted = true。
 // 判断依据只有调用者的环境与 CapabilityInfo 给出的目标能力 Kind（不新增注入边）。
-func (e *Engine) testEnvCall(ctx context.Context, p *contract.Principal, capability string) (*contract.Principal, bool, error) {
+// 拦截前按能力定义校验参数（ADR-505），参数错误照常作为调用错误返回。
+func (e *Engine) testEnvCall(ctx context.Context, p *contract.Principal, capability string, raw json.RawMessage) (*contract.Principal, bool, error) {
 	target, _, _ := strings.Cut(capability, ".")
 	if target == p.App {
 		return p, false, nil
@@ -142,6 +143,11 @@ func (e *Engine) testEnvCall(ctx context.Context, p *contract.Principal, capabil
 			cp := *p
 			cp.Env = contract.EnvProd // 跨应用 query 读取对方正式版
 			return &cp, false, nil
+		}
+	}
+	if av, ok := e.d.Capabilities.(ArgsValidator); ok {
+		if err := av.ValidateArgs(capability, raw); err != nil {
+			return p, false, err
 		}
 	}
 	kind := EffectCrossAppCall

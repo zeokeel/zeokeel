@@ -41,6 +41,8 @@ type FlowError struct {
 	Detail   string `json:"detail,omitempty"`
 	Instance string `json:"instance,omitempty"`
 	Code     string `json:"code,omitempty"`
+	// Fields 是能力返回的字段级错误（ADR-505）：流程运行页据此显示是哪个参数不对。
+	Fields []contract.FieldError `json:"fields,omitempty"`
 }
 
 func (e *FlowError) Error() string { return fmt.Sprintf("%s: %s", e.Title, e.Detail) }
@@ -68,7 +70,16 @@ func errorFromCall(err error) *FlowError {
 	case contract.CodeUnavailable, contract.CodeRateLimited:
 		typ = model.ErrorTypeCommunication
 	}
-	return &FlowError{Type: typ, Status: ce.Code.HTTPStatus(), Title: string(ce.Code), Detail: ce.Message, Code: string(ce.Code)}
+	detail := ce.Message
+	if len(ce.FieldErrors) > 0 {
+		parts := make([]string, len(ce.FieldErrors))
+		for i, fe := range ce.FieldErrors {
+			parts[i] = fe.Field + "：" + fe.Message
+		}
+		detail += "：" + strings.Join(parts, "；")
+	}
+	return &FlowError{Type: typ, Status: ce.Code.HTTPStatus(), Title: string(ce.Code), Detail: detail, Code: string(ce.Code),
+		Fields: ce.FieldErrors}
 }
 
 func exprError(err error) *FlowError {
@@ -85,6 +96,7 @@ type frame struct {
 	Items   []any          `json:"items,omitempty"`   // for：集合
 	I       int            `json:"i,omitempty"`       // for：当前下标
 	Attempt int            `json:"attempt,omitempty"` // try：第几次执行（从 1 开始）
+	Pass    int            `json:"pass,omitempty"`    // then 跳回本列表同一或更早任务的次数（ADR-505）：参与幂等键，重跑的调用不被去重
 	Vars    map[string]any `json:"vars,omitempty"`    // 暴露在 task 中的变量（for 的 each/at、catch 的 as）
 }
 
@@ -326,6 +338,10 @@ func (m *machine) forPath() string {
 	for _, f := range m.st.Frames {
 		if f.Kind == "for" {
 			parts = append(parts, strconv.Itoa(f.I))
+		}
+		if f.Pass > 0 {
+			// 往回跳过的列表再执行同一任务是新的一次执行（如分页查询跳回查询步骤）；从未往回跳时不出现，键与旧版本相同。
+			parts = append(parts, "r"+strconv.Itoa(f.Pass))
 		}
 	}
 	return strings.Join(parts, "/")
@@ -740,6 +756,9 @@ func (m *machine) directive(ctx context.Context, then *model.FlowDirective) (run
 		idx, _ := list.KeyAndIndex(d)
 		if idx < 0 {
 			return m.fault(ctx, flowErr(model.ErrorTypeConfiguration, 400, "configuration", "then 指向不存在的任务 "+d), m.position, "flow", nil, m.now())
+		}
+		if idx <= f.Idx {
+			f.Pass++
 		}
 		f.Idx = idx
 	}

@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -169,5 +170,32 @@ func TestNewSnapshotRejectsDuplicateApps(t *testing.T) {
 	}
 	if _, err := NewSnapshot(nil); err != nil {
 		t.Fatal("空平台集合应当允许")
+	}
+}
+
+// ADR-505：Snapshot.ValidateArgs 按能力的 inputSchema 校验参数而不执行（含别名映射），返回带字段错误的 invalid_input。
+func TestSnapshotValidateArgs(t *testing.T) {
+	crm, err := BuildAppSet(AppCapabilities{App: "crm", Specs: crmSpecs(),
+		Aliases: map[string]map[string]string{"crm.opportunity.create": {"title": "name"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, err := NewSnapshot(nil, crm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := snap.ValidateArgs("crm.opportunity.create", json.RawMessage(`{"name":"甲"}`)); err != nil {
+		t.Fatalf("合法参数：%v", err)
+	}
+	if err := snap.ValidateArgs("crm.opportunity.create", json.RawMessage(`{"title":"甲"}`)); err != nil {
+		t.Fatalf("别名期旧名应接受：%v", err)
+	}
+	err = snap.ValidateArgs("crm.opportunity.create", json.RawMessage(`{"bogus":1}`))
+	ce := contract.AsError(err)
+	if err == nil || ce.Code != contract.CodeInvalidInput || len(ce.FieldErrors) == 0 {
+		t.Fatalf("应报字段错误：%v", err)
+	}
+	if err := snap.ValidateArgs("crm.nope", nil); contract.AsError(err).Code != contract.CodeNotFound {
+		t.Fatalf("不存在的能力：%v", err)
 	}
 }

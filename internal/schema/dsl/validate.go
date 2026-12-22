@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -34,6 +35,9 @@ type Options struct {
 	// Capabilities 查询本应用以外的能力（流程 call: zeokeel 的检查，第 5.16 节第 5 步）；nil 时跳过对其他能力的
 	// 存在性、暴露与幂等检查（本应用的能力由 DSL 自身推出，run-as: system 的应用边界始终检查）。
 	Capabilities CapabilityCatalog
+	// OwnCapabilities 按草稿给出本应用能力的 inputSchema（能力 ID → JSON Schema），用于检查流程调用本应用能力的参数
+	// （ADR-505）；与运行时注册的定义同源。nil 时不检查本应用能力的参数。
+	OwnCapabilities func(app *App) map[string]json.RawMessage
 	// Calendars 查询平台工作日历是否存在（Application.spec.calendar 与对象 sla 的 calendar，ADR-090）；nil 时跳过。
 	Calendars CalendarLookup
 }
@@ -43,6 +47,8 @@ type CapabilityInfo struct {
 	Kind       string // query | mutation | job
 	Idempotent bool
 	MCP        bool // Expose.MCP（Tier = hidden 的能力为 false）
+	// Input 是能力的 inputSchema（ADR-505）；为空时不检查流程调用的参数。
+	Input json.RawMessage
 }
 
 // CapabilityCatalog 按当前注册表快照查询能力（由 registry 或 cmd/zeokeel 适配实现）。
@@ -216,6 +222,8 @@ type validator struct {
 	group string
 	step  int
 	tools map[string]Tier // 本应用能力 ID → 层级，首次用到时生成一次（大应用，ADR-504）
+	// ownInputs 是本应用能力的 inputSchema，首次用到时由 Options.OwnCapabilities 生成一次（ADR-505）。
+	ownInputs map[string]json.RawMessage
 }
 
 // ownTools 返回本应用的能力层级表；App.Tools 要遍历全部资源，不能按每个流程 / 入站接口重复生成。

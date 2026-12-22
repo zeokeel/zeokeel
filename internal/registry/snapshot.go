@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -386,4 +387,17 @@ func (s *Snapshot) withApp(app string, set *CapabilitySet) (*Snapshot, error) {
 		apps = append(apps, set)
 	}
 	return NewSnapshot(s.platform, apps...)
+}
+
+// ValidateArgs 按调用管道第 ④ 步校验参数而不执行（含别名映射，ADR-505）：测试版拦截跨应用与平台 mutation 前
+// 用它保证参数与正式版执行时一样合法。能力不存在时返回 not_found，参数不合法时返回带 FieldErrors 的 invalid_input。
+func (s *Snapshot) ValidateArgs(id string, raw json.RawMessage) error {
+	c, ok := s.Capability(id)
+	if !ok {
+		return contract.Errorf(contract.CodeNotFound, "能力 %s 不存在", id)
+	}
+	if _, err := prepareArgs(c, s.aliasesFor(c), raw); err != nil {
+		return err
+	}
+	return nil
 }

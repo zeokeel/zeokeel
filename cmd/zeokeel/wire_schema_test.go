@@ -28,10 +28,10 @@ func TestDSLCapabilityCatalog(t *testing.T) {
 	var cat dsl.CapabilityCatalog = dslCatalog{func() *registry.Registry { return reg }}
 	info, ok := cat.CapabilityInfo("platform.user.me")
 	assert.True(t, ok)
-	assert.Equal(t, dsl.CapabilityInfo{Kind: "query", MCP: true}, info)
+	assert.Equal(t, dsl.CapabilityInfo{Kind: "query", MCP: true, Input: q.Input}, info)
 	info, ok = cat.CapabilityInfo("platform.user.create")
 	assert.True(t, ok)
-	assert.Equal(t, dsl.CapabilityInfo{Kind: "mutation", Idempotent: true}, info)
+	assert.Equal(t, dsl.CapabilityInfo{Kind: "mutation", Idempotent: true, Input: m.Input}, info, "带上 inputSchema，保存时检查流程参数（ADR-505）")
 	_, ok = cat.CapabilityInfo("x.y")
 	assert.False(t, ok)
 	_, ok = dslCatalog{func() *registry.Registry { return nil }}.CapabilityInfo("platform.user.me")

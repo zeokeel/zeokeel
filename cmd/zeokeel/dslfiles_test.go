@@ -203,3 +203,30 @@ func TestWriteSchemaFiles(t *testing.T) {
 	assert.Len(t, ents, len(dsl.AllKinds))
 	assert.Contains(t, out.String(), "object.schema.json")
 }
+
+// ADR-505：离线校验同样按本应用能力的定义检查流程参数（与服务端保存时的结论一致）。
+func TestDSLValidateFlowArgs(t *testing.T) {
+	dir := t.TempDir()
+	_, err := writeDSLDir(filepath.Join(dir, "ok"), crmSource(t, "zeokeel.com"))
+	require.NoError(t, err)
+	flow := `apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: zz_scan, title: 扫描客户}
+spec:
+  document: {dsl: '1.1.0', namespace: crm, name: zz-scan, version: '1.0.0'}
+  evaluate: {language: cel}
+  schedule: {cron: '0 2 * * *'}
+  do:
+    - find:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: crm.customer.query
+          args: {limit: 500}
+`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ok", "workflows", "zz_scan.yaml"), []byte(flow), 0o600))
+	var out bytes.Buffer
+	err = runDSLValidate(&out, filepath.Join(dir, "ok"), "")
+	require.Error(t, err, out.String())
+	assert.Contains(t, out.String(), filepath.FromSlash("workflows/zz_scan.yaml")+":", out.String())
+	assert.Contains(t, out.String(), "200", out.String())
+}

@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/zeokeel/zeokeel/cmd/zeokeel/internal/adapt"
+	"github.com/zeokeel/zeokeel/internal/expr"
 	"github.com/zeokeel/zeokeel/internal/schema/dsl"
 )
 
@@ -317,7 +319,10 @@ func runDSLValidate(w io.Writer, path, apiGroup string) error {
 	if len(in.files) == 0 {
 		return fmt.Errorf("%s 中没有 DSL 文件（*.yaml、*.yml）", path)
 	}
-	res := dsl.ValidateSource(in.src, dsl.Options{APIGroup: apiGroup, Features: dsl.FeaturesAll})
+	// 与服务端保存时一致：检查 CEL 表达式，并按草稿生成的本应用能力定义检查流程参数（ADR-505）；
+	// 其他应用与平台能力需要连接平台，离线时不检查。
+	res := dsl.ValidateSource(in.src, dsl.Options{APIGroup: apiGroup, Features: dsl.FeaturesAll,
+		Expr: adapt.NewExprChecker(expr.NewEngine(expr.EngineOptions{})), OwnCapabilities: adapt.DraftInputSchemas})
 	nerr, nwarn := 0, 0
 	for _, d := range res.Diagnostics {
 		line, col := d.Line, d.Column

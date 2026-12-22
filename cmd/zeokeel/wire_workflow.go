@@ -396,6 +396,17 @@ func (c regCapInfo) CapabilityKind(id string) (contract.Kind, bool, bool) {
 	return s.Kind, s.Idempotent, true
 }
 
+// ValidateArgs 实现 workflow.ArgsValidator（ADR-505）：测试版拦截跨应用与平台 mutation 前按当前注册表快照校验参数。
+func (c regCapInfo) ValidateArgs(id string, raw json.RawMessage) error {
+	r := c.reg()
+	if r == nil {
+		return nil // 注册表未就绪：不校验，与拦截前的行为相同
+	}
+	return r.Snapshot().ValidateArgs(id, raw)
+}
+
+var _ workflow.ArgsValidator = regCapInfo{}
+
 // transitionApprovals 是 workflow.Engine 中写入管道需要的部分。
 type transitionApprovals interface {
 	RecordLocked(ctx context.Context, tx pgx.Tx, app, objectID string, recordID uuid.UUID) (bool, error)

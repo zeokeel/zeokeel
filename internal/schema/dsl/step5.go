@@ -137,6 +137,8 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 				v.refErr(d, cp, "流程调用的能力 %s 不存在", id)
 			case tier == TierHidden:
 				v.refErr(d, cp, "流程只能调用通过 MCP 暴露的能力，%s 的层级为 hidden", id)
+			default:
+				v.checkCallArgs(d, ptr, with, id, v.ownInputSchemas()[id])
 			}
 			return // 本应用的能力都是 query 或 Idempotent（第 10.1.1 节）
 		}
@@ -156,6 +158,8 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 			v.refErr(d, cp, "流程只能调用通过 MCP 暴露的能力，%s 未暴露", id)
 		case info.Kind != "query" && !info.Idempotent:
 			v.refErr(d, cp, "流程调用的能力 %s 必须是 Kind = query 或 Idempotent = true", id)
+		default:
+			v.checkCallArgs(d, ptr, with, id, info.Input)
 		}
 	})
 }

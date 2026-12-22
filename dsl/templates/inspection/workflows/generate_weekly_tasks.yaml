@@ -25,9 +25,10 @@ spec:
                 - {field: status, op: eq, value: active}
                 - {field: frequency, op: eq, value: weekly}
             fields: [id, name, inspector]
-            limit: 500
+            limit: 200
+            cursor: '${ has(context.cursor) ? context.cursor : null }'
         export:
-          as: '${ {"plans": output.items} }'
+          as: '${ {"plans": output.items, "cursor": output.hasMore ? output.nextCursor : null, "more": output.hasMore} }'
     - createTasks:
         for:
           each: item
@@ -40,3 +41,10 @@ spec:
                 args:
                   plan: ${ task.item.id }
                   inspector: ${ task.item.inspector }
+    - nextPage:
+        switch:
+          - more:
+              when: ${ context.more }
+              then: findPlans
+          - done:
+              then: end
