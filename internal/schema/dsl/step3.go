@@ -11,6 +11,8 @@ import (
 	"github.com/dop251/goja/ast"
 	"github.com/dop251/goja/parser"
 	jsv "github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/zeokeel/zeokeel/internal/brand"
 )
 
 // JSONSchemaDialect 是内嵌 JSON Schema 的版本。
@@ -275,6 +277,7 @@ func (v *validator) checkField(d *Document, fp string, s *Schema) {
 	applicable(stringKeywords, []string{"string"}, "字符串")
 	applicable(numberKeywords, []string{"number", "integer"}, "数值")
 	applicable(arrayKeywords, []string{"array"}, "数组")
+	v.checkFieldBounds(d, fp, s)
 	// 枚举
 	hasEnum := len(s.Enum) > 0 || len(s.OneOf) > 0
 	switch lt {
@@ -675,6 +678,8 @@ var semverRe = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-
 var (
 	unsupportedCalls = boolSet("grpc", "openapi", "asyncapi", "a2a")
 	unsupportedRuns  = boolSet("container", "shell")
+	// supportedCalls 是运行时编译器接受的 call 取值（internal/workflow compile.go）。
+	supportedCalls = boolSet(brand.ID, brand.CallDefault, "http", "mcp")
 )
 
 // checkWorkflow 检查第 5.7 节的约定与第 5.7.1 节的子集，并用 Open Workflow 官方 Go SDK v4.1.0
@@ -698,9 +703,14 @@ func (v *validator) checkWorkflow(w *Workflow) {
 	// 已由平台规则报告的位置：document 标识、使用不支持的调用或运行方式的任务
 	covered := []string{"/spec/document"}
 	walkTasks(raw["do"], "/spec/do", func(ptr string, task map[string]any) {
-		if call, ok := task["call"].(string); ok && unsupportedCalls[call] {
+		call, isCall := task["call"].(string)
+		if isCall && unsupportedCalls[call] {
 			covered = append(covered, ptr)
 			v.errorf(CodeEmbedded, d, ptr+"/call", "不支持的调用 call: %s（第 5.7.1 节）", call)
+		} else if isCall && !supportedCalls[call] {
+			// 其余取值在 Open Workflow 中是自定义函数，运行时只认平台能力调用（ADR-508）
+			covered = append(covered, ptr)
+			v.errorf(CodeEmbedded, d, ptr+"/call", "不支持的调用 call: %q：只能是 %s（调用平台能力）、http 或 mcp（第 5.7.1 节）", call, brand.CallDefault)
 		} else if call == "http" {
 			v.unsupported(FeatureWorkflowHTTP, d, ptr+"/call")
 		} else if call == "mcp" {
@@ -732,6 +742,7 @@ func (v *validator) checkWorkflow(w *Workflow) {
 		return
 	}
 	v.checkEventFilters(d, raw)
+	v.checkFlowDirectives(d, raw["do"], "/spec/do")
 	v.checkWorkflowConventions(d, raw)
 	v.checkWorkflowSDK(d, raw, func(ptr string) bool {
 		for _, c := range covered {

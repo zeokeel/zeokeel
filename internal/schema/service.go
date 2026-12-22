@@ -57,6 +57,8 @@ type Deps struct {
 	// OwnCapabilities 按草稿生成本应用能力的 inputSchema，草稿校验据此检查流程调用本应用能力的参数（ADR-505；
 	// 注入边 schema → data，由 cmd/zeokeel 的 adapt.DraftInputSchemas 实现）；可为空（不检查）。
 	OwnCapabilities func(app *dsl.App) map[string]json.RawMessage
+	// RuntimeCheck 是校验第 8 步：按服务端运行时链路编译草稿（ADR-508）；nil 时跳过。
+	RuntimeCheck func(app *dsl.App) []dsl.RuntimeIssue
 	// Apps 查询其他应用的对象：草稿校验与发布时检查跨应用引用 x-zeokeel-ref.app 的目标应用与对象存在（第 5.5.3 节）。
 	// 由 cmd/zeokeel 注入；nil 时跳过该检查。
 	Apps dsl.AppLookup
@@ -132,7 +134,7 @@ func (s *Service) RunMigration(ctx context.Context, key, id string) error {
 // options 返回 DSL 校验选项；key 可以是测试环境的应用引用 "<key>@test"，DSL 中的应用名仍是应用 key（第 3.9 节）。
 func (s *Service) options(key string) dsl.Options {
 	appKey, _ := store.SplitAppRef(key)
-	return dsl.Options{APIGroup: s.d.APIGroup, AppKey: appKey, Features: s.d.Features, Expr: s.d.Expr, Capabilities: s.d.Capabilities, OwnCapabilities: s.d.OwnCapabilities, Apps: s.d.Apps, Now: s.d.Now(),
+	return dsl.Options{APIGroup: s.d.APIGroup, AppKey: appKey, Features: s.d.Features, Expr: s.d.Expr, Capabilities: s.d.Capabilities, OwnCapabilities: s.d.OwnCapabilities, Runtime: s.d.RuntimeCheck, Apps: s.d.Apps, Now: s.d.Now(),
 		Calendars: s.d.Calendars}
 }
 

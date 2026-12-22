@@ -1,0 +1,277 @@
+# 全类别的合法应用：Object（状态机、引用、明细）、Role、Approval、Action（脚本 / 流程）、Script（ctx.call）、Workflow（事件、
+# 定时、http、try、for、switch）、Form、View、Navigation、Connector、Prompt（ADR-508 正向用例库）。
+apiVersion: zeokeel.com/v1
+kind: Application
+metadata:
+  name: crm
+  id: app_01JF8Z6X3T8ZK4MNT9Q2W7E400
+  title: 客户关系管理
+spec:
+  timezone: Asia/Shanghai
+  mcp:
+    stage: readonly
+---
+apiVersion: zeokeel.com/v1
+kind: Object
+metadata:
+  name: customer
+  id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E401
+  title: 客户
+  description: 购买产品的企业
+spec:
+  titleField: name
+  schema:
+    $schema: https://json-schema.org/draft/2020-12/schema
+    type: object
+    required: [name]
+    properties:
+      name: {type: string, title: 客户名称, maxLength: 200, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E402}
+      level:
+        type: string
+        title: 等级
+        oneOf:
+          - {const: A, title: 重点}
+          - {const: B, title: 普通}
+        x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E403
+---
+apiVersion: zeokeel.com/v1
+kind: Object
+metadata:
+  name: opportunity
+  id: obj_01JF8Z6X3T8ZK4MNT9Q2W7E410
+  title: 商机
+spec:
+  titleField: name
+  schema:
+    type: object
+    required: [name, customer]
+    properties:
+      name: {type: string, title: 商机名称, maxLength: 200, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E411}
+      customer:
+        type: string
+        format: uuid
+        title: 客户
+        x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E412
+        x-zeokeel-ref: {object: customer, onDelete: restrict}
+      amount: {type: string, title: 预计金额, x-zeokeel-type: money, x-zeokeel-precision: 18, x-zeokeel-scale: 2, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E413}
+      quantity: {type: integer, title: 数量, minimum: 0, default: 1, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E414}
+      rate: {type: number, title: 比率, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E415}
+      close_date: {type: string, format: date, title: 预计成交日期, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E416}
+      won: {type: boolean, title: 已赢单, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E417}
+      sales: {type: string, format: uuid, title: 销售, x-zeokeel-type: user, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E418}
+      stage: {type: string, title: 阶段, enum: [lead, won, lost], x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E419}
+
+  relations:
+    lines: {object: line, field: opportunity, title: 明细}
+  stateMachine:
+    field: stage
+    initial: lead
+    transitions:
+      - name: win
+        title: 赢单
+        from: [lead]
+        to: won
+        requiredFields: [close_date]
+        approval: {name: big_deal}
+        roles: [sales]
+      - name: lose
+        title: 输单
+        from: ["*"]
+        to: lost
+  search: {fields: [name]}
+  indexes:
+    - id: idx_01JF8Z6X3T8ZK4MNT9Q2W7E420
+      fields: [customer, stage]
+    - {id: idx_01JF8Z6X3T8ZK4MNT9Q2W7E421, fields: [name], unique: true}
+  capabilities:
+    disabled: [bulk_delete]
+  mcp:
+    tier: core
+    descriptions:
+      query: 查询商机
+---
+apiVersion: zeokeel.com/v1
+kind: Role
+metadata:
+  name: sales
+  id: rol_01JF8Z6X3T8ZK4MNT9Q2W7E430
+  title: 销售
+spec:
+  permissions:
+    - objects: [customer, opportunity]
+      actions: [read, create, update]
+      rows:
+        - scope: owner
+    - objects: ["*"]
+      actions: [read]
+---
+apiVersion: zeokeel.com/v1
+kind: Object
+metadata: {name: line, title: 明细}
+spec:
+  titleField: product
+  schema:
+    type: object
+    properties:
+      product: {type: string, title: 产品}
+      subtotal: {type: string, title: 小计, x-zeokeel-type: money}
+      opportunity: {type: string, format: uuid, title: 商机, x-zeokeel-ref: {object: opportunity}}
+---
+apiVersion: zeokeel.com/v1
+kind: Approval
+metadata: {name: big_deal, title: 大额}
+spec:
+  object: opportunity
+  steps:
+    - {name: d, title: 总监, assignees: [{role: sales}, {field: sales}]}
+---
+apiVersion: zeokeel.com/v1
+kind: Action
+metadata: {name: calc, title: 计算}
+spec:
+  object: opportunity
+  kind: query
+  run: {script: pricing}
+---
+apiVersion: zeokeel.com/v1
+kind: Action
+metadata: {name: sync_all, title: 同步}
+spec:
+  kind: mutation
+  confirm: approval
+  run: {workflow: sync_flow}
+---
+apiVersion: zeokeel.com/v1
+kind: Approval
+metadata: {name: capability_sync_all, title: 能力审批}
+spec:
+  steps: [{name: a, title: 管理员, assignees: [{role: sales}]}]
+---
+apiVersion: zeokeel.com/v1
+kind: Script
+metadata: {name: pricing, title: 报价}
+spec: {language: javascript, source: "function main(ctx, input) { return {}; }"}
+---
+apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: sync_flow, title: 同步}
+spec:
+  document: {dsl: '1.1.0', namespace: crm, name: sync-flow, version: '1.0.0'}
+  evaluate: {language: cel}
+  do:
+    - step1:
+        set: {a: 1}
+---
+apiVersion: zeokeel.com/v1
+kind: Form
+metadata: {name: opp_form, title: 表单}
+spec:
+  object: opportunity
+  uischema:
+    type: VerticalLayout
+    elements:
+      - {type: Control, scope: "#/properties/name"}
+      - type: Control
+        scope: "#/properties/amount"
+        rule: {effect: SHOW, condition: {scope: "#/properties/won", schema: {const: true}}}
+---
+apiVersion: zeokeel.com/v1
+kind: View
+metadata: {name: pipeline, title: 看板}
+spec:
+  object: opportunity
+  type: kanban
+  kanban: {groupBy: stage, card: [name, amount, owner_id]}
+  filter: {and: [{field: stage, op: nin, value: [won]}, {field: customer.level, op: eq, value: A}]}
+  sort: [{field: updated_at, dir: desc}]
+  actions: [win, calc]
+---
+apiVersion: zeokeel.com/v1
+kind: Navigation
+metadata: {name: main, title: 主菜单}
+spec:
+  items:
+    - title: 销售
+      children: [{view: pipeline}, {object: customer}]
+    - {title: 待办, builtin: my_tasks}
+---
+apiVersion: zeokeel.com/v1
+kind: Connector
+metadata: {name: erp, title: ERP}
+spec:
+  baseUrl: https://erp.example.com/api
+  auth: {type: bearer, secretRef: erp_token}
+  allowedPaths: ["/orders/*"]
+---
+apiVersion: zeokeel.com/v1
+kind: Prompt
+metadata: {name: weekly, title: 周报}
+spec:
+  arguments: [{name: week, description: 第几周, required: true}]
+  messages: [{role: user, text: 写本周销售周报}]
+---
+apiVersion: zeokeel.com/v1
+kind: Script
+metadata: {name: lookup, title: 查客户}
+spec:
+  language: javascript
+  source: |
+    async function main(ctx, input) {
+      const r = await ctx.call("crm.customer.query", {limit: 10});
+      return {n: r.items.length};
+    }
+---
+apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: on_created, title: 新商机}
+spec:
+  document: {dsl: '1.1.0', namespace: crm, name: on-created, version: '1.0.0'}
+  evaluate: {language: cel}
+  schedule:
+    on:
+      one:
+        with: {type: com.zeokeel.record.created, subject: crm/opportunity}
+  do:
+    - find:
+        call: zeokeel
+        with:
+          capability: crm.customer.query
+          args: {limit: 50}
+        export: {as: '${ {"items": output.items} }'}
+    - each:
+        for: {each: c, at: i, in: '${ context.items }'}
+        do:
+          - mark: {set: {last: '${ task.c.id }'}}
+    - guard:
+        try:
+          - push:
+              call: http
+              with:
+                method: post
+                endpoint: {uri: 'https://erp.example.com/api/orders/new'}
+                body: {id: '${ event.data.record.id }'}
+        catch:
+          as: err
+          do:
+            - log: {set: {failed: true}}
+---
+apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: nightly, title: 夜间检查}
+spec:
+  document: {dsl: '1.1.0', namespace: crm, name: nightly, version: '1.0.0'}
+  evaluate: {language: cel}
+  schedule: {cron: '0 2 * * *'}
+  do:
+    - pick:
+        switch:
+          - none:
+              when: ${ now.getHours() > 100 }
+              then: end
+          - other:
+              then: continue
+    - notify:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: platform.notification.send
+          args: {toRole: crm/sales, title: 夜间检查完成, body: 无异常}

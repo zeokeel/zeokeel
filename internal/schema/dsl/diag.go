@@ -50,31 +50,33 @@ func (d Diagnostic) String() string {
 
 // 诊断错误码。
 const (
-	CodeSyntax        = "syntax"          // 第 1 步：YAML / JSON 语法
-	CodeAPIVersion    = "api_version"     // 第 1 步：apiVersion 组名或版本
-	CodeStructure     = "structure"       // 第 2 步：kind 的 JSON Schema
-	CodeDeprecated    = "deprecated"      // 第 2 步：已废弃的键
-	CodeUnsupported   = "unsupported"     // 尚未支持的功能
-	CodeEmbedded      = "embedded_schema" // 第 3 步：内嵌标准
-	CodeKeyword       = "keyword"         // 第 3 步：禁止或不允许的关键字
-	CodeFieldType     = "field_type"      // 第 3 步：字段类型与扩展关键字
-	CodeName          = "name"            // 第 4 步：命名规则
-	CodeReserved      = "reserved_name"   // 第 4 步：保留名
-	CodeDuplicate     = "duplicate"       // 第 4 步：重名
-	CodeNameReuse     = "name_reuse"      // 第 4 步：物理名重用
-	CodeToolName      = "tool_name"       // 第 4 步：MCP 工具名
-	CodeSchemaSize    = "schema_size"     // 第 4 步：inputSchema 大小
-	CodeCoreTools     = "core_tools"      // 第 4 步：core 层工具数（警告）
-	CodeID            = "stable_id"       // 稳定 ID
-	CodeReference     = "reference"       // 第 5 步：引用
-	CodeSemantic      = "semantic"        // 第 5 步：其他语义规则
-	CodeCallArgs      = "call_args"       // 第 5 步：流程调用的参数不符合能力的 inputSchema（ADR-505）
-	CodeAutonumber    = "autonumber"      // 第 5 步：自动编号格式
-	CodeExpr          = "expr"            // 第 6 步：CEL
-	CodeExprCombo     = "expr_old_self"   // 第 6 步：optionalOldSelf 与 when 的组合
-	CodeExprUnchecked = "expr_unchecked"  // 第 6 步：未注入 ExprChecker（警告）
-	CodeDependency    = "dependency"      // 第 7 步：公式 / 汇总依赖环、汇总层数
-	CodeReachability  = "reachability"    // 第 7 步：状态机不可达状态（警告）
+	CodeSyntax      = "syntax"          // 第 1 步：YAML / JSON 语法
+	CodeAPIVersion  = "api_version"     // 第 1 步：apiVersion 组名或版本
+	CodeStructure   = "structure"       // 第 2 步：kind 的 JSON Schema
+	CodeDeprecated  = "deprecated"      // 第 2 步：已废弃的键
+	CodeUnsupported = "unsupported"     // 尚未支持的功能
+	CodeEmbedded    = "embedded_schema" // 第 3 步：内嵌标准
+	CodeKeyword     = "keyword"         // 第 3 步：禁止或不允许的关键字
+	CodeFieldType   = "field_type"      // 第 3 步：字段类型与扩展关键字
+	CodeName        = "name"            // 第 4 步：命名规则
+	CodeReserved    = "reserved_name"   // 第 4 步：保留名
+	// CodeRuntimeCompile 是第 8 步：服务端运行时编译器报告的问题（ADR-508）。
+	CodeRuntimeCompile = "runtime_compile"
+	CodeDuplicate      = "duplicate"      // 第 4 步：重名
+	CodeNameReuse      = "name_reuse"     // 第 4 步：物理名重用
+	CodeToolName       = "tool_name"      // 第 4 步：MCP 工具名
+	CodeSchemaSize     = "schema_size"    // 第 4 步：inputSchema 大小
+	CodeCoreTools      = "core_tools"     // 第 4 步：core 层工具数（警告）
+	CodeID             = "stable_id"      // 稳定 ID
+	CodeReference      = "reference"      // 第 5 步：引用
+	CodeSemantic       = "semantic"       // 第 5 步：其他语义规则
+	CodeCallArgs       = "call_args"      // 第 5 步：流程调用的参数不符合能力的 inputSchema（ADR-505）
+	CodeAutonumber     = "autonumber"     // 第 5 步：自动编号格式
+	CodeExpr           = "expr"           // 第 6 步：CEL
+	CodeExprCombo      = "expr_old_self"  // 第 6 步：optionalOldSelf 与 when 的组合
+	CodeExprUnchecked  = "expr_unchecked" // 第 6 步：未注入 ExprChecker（警告）
+	CodeDependency     = "dependency"     // 第 7 步：公式 / 汇总依赖环、汇总层数
+	CodeReachability   = "reachability"   // 第 7 步：状态机不可达状态（警告）
 	// CodeReservedRoleName：第 4 步，DSL 角色与内置角色 developer / biz_admin 重名（警告，ADR-228）。
 	CodeReservedRoleName = "reserved_role_name"
 	// CodeDuplicateDefaultRole：第 5 步，多个角色声明 spec.default（ADR-231）。

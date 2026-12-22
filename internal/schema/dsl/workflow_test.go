@@ -252,3 +252,55 @@ func TestStep6WorkflowEventVar(t *testing.T) {
 	r = validate(t, wfApp("  do:\n    - a: {set: {x: '${ event.data }'}}\n"), Options{Features: FeaturesAll, Expr: fakeExpr{}})
 	expectDiag(t, r, 6, CodeExpr, "/spec/do/0/a/set/x", "event")
 }
+
+// call 只接受平台支持的取值（zeokeel 简写与规范形式、http、mcp）；其余取值运行时编译会失败，保存时就要拒绝（ADR-508）。
+func TestWorkflowCallAllowlist(t *testing.T) {
+	for _, call := range []string{"read", "zeokeel:2.0.0@default", "zeokeel:1.0.0@other", "Zeokeel", ""} {
+		r := validate(t, wfApp("  do:\n    - a: {call: '"+call+"', with: {capability: crm.customer.query}}\n"), Options{Features: FeaturesAll, Expr: fakeExpr{}})
+		expectDiag(t, r, 3, CodeEmbedded, "/spec/do/0/a/call", "不支持的调用")
+	}
+	for _, call := range []string{"zeokeel", "zeokeel:1.0.0@default"} {
+		r := validate(t, wfApp("  do:\n    - a: {call: '"+call+"', with: {capability: crm.customer.query, args: {}}}\n"), Options{Features: FeaturesAll, Expr: fakeExpr{}})
+		if !r.OK() {
+			t.Fatalf("%s 应通过：%s", call, r.Diagnostics.Error())
+		}
+	}
+}
+
+// call: zeokeel 必须给出 with.capability（字符串）；缺少时运行时编译失败，保存时就要拒绝（ADR-508）。
+func TestWorkflowCallNeedsCapability(t *testing.T) {
+	for _, task := range []string{"{call: zeokeel}", "{call: zeokeel, with: {}}", "{call: zeokeel, with: {args: {}}}", "{call: zeokeel, with: {capability: 3}}"} {
+		r := validate(t, wfApp("  do:\n    - a: "+task+"\n"), Options{Features: FeaturesAll, Expr: fakeExpr{}})
+		expectDiag(t, r, 5, CodeReference, "/spec/do/0/a/with/capability", "capability")
+	}
+}
+
+// schedule.on 与 listen.to 必须给出 one 或非空的 any；否则运行时编译失败（缺少事件过滤器，ADR-508）。
+func TestWorkflowEventStrategyNeedsFilter(t *testing.T) {
+	for _, c := range []struct{ body, path string }{
+		{"  schedule: {on: {}}\n  do:\n    - a: {set: {a: 1}}\n", "/spec/schedule/on"},
+		{"  schedule: {on: {any: []}}\n  do:\n    - a: {set: {a: 1}}\n", "/spec/schedule/on"},
+		{"  do:\n    - w: {listen: {to: {}}}\n", "/spec/do/0/w/listen/to"},
+	} {
+		r := validate(t, wfApp(c.body), Options{Features: FeaturesAll, Expr: fakeExpr{}})
+		expectDiagAny(t, r, 3, c.path, "事件过滤器")
+	}
+}
+
+// then 只能是 continue / exit / end 或同一任务列表中的任务名；指向别处时运行到这里才失败，保存时就要拒绝（ADR-508）。
+func TestWorkflowThenTarget(t *testing.T) {
+	cases := []struct{ body, path string }{
+		{"  do:\n    - a: {set: {x: 1}, then: nowhere}\n", "/spec/do/0/a/then"},
+		{"  do:\n    - a:\n        switch:\n          - x: {when: '${ true }', then: nowhere}\n    - b: {set: {x: 1}}\n", "/spec/do/0/a/switch/0/x/then"},
+		// 跳到外层列表的任务也不行：then 只在所在的任务列表中查找
+		{"  do:\n    - outer: {set: {x: 1}}\n    - loop:\n        for: {each: v, in: '${ [1] }'}\n        do:\n          - inner: {set: {y: 1}, then: outer}\n", "/spec/do/1/loop/do/0/inner/then"},
+	}
+	for _, c := range cases {
+		r := validate(t, wfApp(c.body), Options{Features: FeaturesAll, Expr: fakeExpr{}})
+		expectDiagAny(t, r, 3, c.path, "then")
+	}
+	ok := "  do:\n    - a: {set: {x: 1}, then: c}\n    - b:\n        switch:\n          - x: {when: '${ true }', then: a}\n          - y: {then: exit}\n    - c: {set: {x: 2}, then: end}\n"
+	if r := validate(t, wfApp(ok), Options{Features: FeaturesAll, Expr: fakeExpr{}}); !r.OK() {
+		t.Fatal(r.Diagnostics.Error())
+	}
+}

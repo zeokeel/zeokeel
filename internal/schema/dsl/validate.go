@@ -40,6 +40,17 @@ type Options struct {
 	OwnCapabilities func(app *App) map[string]json.RawMessage
 	// Calendars 查询平台工作日历是否存在（Application.spec.calendar 与对象 sla 的 calendar，ADR-090）；nil 时跳过。
 	Calendars CalendarLookup
+	// Runtime 在前 7 步全部通过后，用服务端运行时的编译器编译草稿（第 8 步，ADR-508）：物理模型、迁移计划、
+	// 数据模型与生成能力、能力注册、流程与审批定义。保证 "过了检查就能发布、能加载"：前 7 步漏掉的问题在保存时
+	// 报告，而不是发布或加载快照时才失败。nil 时跳过（单元测试、只做语法检查的场合）。
+	Runtime func(app *App) []RuntimeIssue
+}
+
+// RuntimeIssue 是第 8 步运行时编译器报告的一个问题；Kind、Name 为空时定位到 Application。
+type RuntimeIssue struct {
+	Kind    Kind
+	Name    string
+	Message string
 }
 
 // CapabilityInfo 是流程调用检查所需的能力属性（第 10.1.1 节）。
@@ -204,6 +215,10 @@ func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *
 		}
 		step()
 		res.LastStep = i + 1
+	}
+	if res.LastStep == 7 && !v.ds.HasErrors() && opts.Runtime != nil {
+		v.step8()
+		res.LastStep = 8
 	}
 	if res.LastStep >= 2 && v.app != nil {
 		res.App = v.app
@@ -471,4 +486,32 @@ func contains[T comparable](xs []T, x T) bool {
 		}
 	}
 	return false
+}
+
+// step8：用服务端运行时的编译器编译草稿（Options.Runtime，ADR-508）。
+func (v *validator) step8() {
+	v.step = 8
+	if v.opts.Runtime == nil || v.app == nil {
+		return
+	}
+	for _, is := range v.opts.Runtime(v.app) {
+		var d *Document
+		if is.Kind != "" {
+			d = v.app.DocOf(is.Kind, is.Name)
+		}
+		if d == nil && v.app.Application != nil {
+			d = v.doc(v.app.Application)
+		}
+		v.errorf(CodeRuntimeCompile, d, "", "运行时编译失败（检查器尚未覆盖的问题，请按说明修正）：%s", is.Message)
+	}
+}
+
+// DocOf 返回类别 kind、名为 name 的资源文档；没有时返回 nil。
+func (a *App) DocOf(kind Kind, name string) *Document {
+	for r, d := range a.docs {
+		if d != nil && d.Kind() == kind && d.Name() == name && r != nil {
+			return d
+		}
+	}
+	return nil
 }

@@ -246,8 +246,14 @@ func (v *validator) checkEventFilters(d *Document, spec map[string]any) {
 				v.errorf(CodeUnsupported, d, st.ptr+"/"+k, "事件消费策略 %s 尚未支持（只支持 one 与 any，第 5.7.1 节）", k)
 			}
 		}
-		if one, ok := m["one"]; ok {
+		one, hasOne := m["one"]
+		if hasOne {
 			filter(st.ptr+"/one", one)
+		}
+		if anyList, _ := m["any"].([]any); !hasOne && len(anyList) == 0 {
+			if _, hasAll := m["all"]; !hasAll {
+				v.errorf(CodeEmbedded, d, st.ptr, "缺少事件过滤器：给出 one（一个过滤器）或 any（过滤器列表，任一匹配即触发），例如 one: {with: {type: <事件类型>}}（第 11.3 节）")
+			}
 		}
 		for _, k := range []string{"any", "all"} {
 			list, _ := m[k].([]any)
@@ -391,6 +397,67 @@ func walkStrings(v any, ptr string, fn func(ptr, s string)) {
 	case []any:
 		for i, c := range x {
 			walkStrings(c, ptr+"/"+strconv.Itoa(i), fn)
+		}
+	}
+}
+
+// checkFlowDirectives 检查 then（任务上的与 switch 分支上的）：只能是 continue / exit / end 或同一任务列表中的任务名
+// （运行时只在所在列表中查找，第 11.4.2 节，ADR-508）。
+func (v *validator) checkFlowDirectives(d *Document, list any, ptr string) {
+	items, _ := list.([]any)
+	names := map[string]any{}
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		for name := range m {
+			names[name] = nil
+		}
+	}
+	check := func(p string, then any) {
+		s, ok := then.(string)
+		if !ok {
+			return // 类型错误由 SDK 报告
+		}
+		switch s {
+		case "continue", "exit", "end":
+			return
+		}
+		if _, ok := names[s]; !ok {
+			v.errorf(CodeEmbedded, d, p, "then: %q 不是同一任务列表中的任务名（可用：%s），也不是 continue / exit / end；then 只能跳到同一层的任务（第 11.4.2 节）",
+				s, strings.Join(sortedKeys(names), "、"))
+		}
+	}
+	for i, it := range items {
+		m, _ := it.(map[string]any)
+		for name, def := range m {
+			tp := fmt.Sprintf("%s/%d/%s", ptr, i, escapePtr(name))
+			task, ok := def.(map[string]any)
+			if !ok {
+				continue
+			}
+			if then, ok := task["then"]; ok {
+				check(tp+"/then", then)
+			}
+			cases, _ := task["switch"].([]any)
+			for ci, c := range cases {
+				cm, _ := c.(map[string]any)
+				for cn, cd := range cm {
+					if cdm, ok := cd.(map[string]any); ok {
+						if then, ok := cdm["then"]; ok {
+							check(fmt.Sprintf("%s/switch/%d/%s/then", tp, ci, escapePtr(cn)), then)
+						}
+					}
+				}
+			}
+			v.checkFlowDirectives(d, task["do"], tp+"/do")
+			if t, ok := task["try"]; ok {
+				v.checkFlowDirectives(d, t, tp+"/try")
+			}
+			if c, ok := task["catch"].(map[string]any); ok {
+				v.checkFlowDirectives(d, c["do"], tp+"/catch/do")
+			}
+			if f, ok := task["fork"].(map[string]any); ok {
+				v.checkFlowDirectives(d, f["branches"], tp+"/fork/branches")
+			}
 		}
 	}
 }

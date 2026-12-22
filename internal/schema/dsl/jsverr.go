@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 
 	jsv "github.com/santhosh-tekuri/jsonschema/v6"
@@ -100,6 +101,8 @@ func rat(r *big.Rat) string {
 }
 
 func quoteList(xs []string) string {
+	// 排序：jsonschema 给出的键来自 map 遍历，顺序不定；诊断必须确定（ADR-508）
+	xs = slices.Sorted(slices.Values(xs))
 	q := make([]string, len(xs))
 	for i, x := range xs {
 		q[i] = fmt.Sprintf("%q", x)

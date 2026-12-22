@@ -141,6 +141,13 @@ var fixHints = []*FixHint{
 	},
 	fieldAccessHint,
 	{
+		Key: "workflow_then_target", Code: "embedded_schema", Pattern: `^then: "([^"]*)" 不是同一任务列表中的任务名`,
+		Hint: "then 只能跳到同一层任务列表中的任务（或 continue / exit / end）：for / try 内部的任务不能跳到外层任务，" +
+			"外层也不能跳进内部。需要从循环里提前结束时用 exit，需要重复外层步骤时把 then 写在外层任务上（ADR-508）。",
+		Bad:  "- loop:\n    for: {each: c, in: '${ context.items }'}\n    do:\n      - next: {set: {x: 1}, then: fetch}   # fetch 在外层",
+		Good: "- loop:\n    for: {each: c, in: '${ context.items }'}\n    do:\n      - next: {set: {x: 1}}\n- more:\n    switch:\n      - again: {when: '${ context.hasMore }', then: fetch}",
+	},
+	{
 		Key: "form_scope_field", Code: "reference", Pattern: `^scope "([^"]*)" 应为 "#/properties/<字段名>" 且字段 "([^"]*)" 存在`,
 		Guide: "Form 的 scope",
 		Hint: "Form 的 Control.scope 必须是 '#/properties/<字段名>'，且字段在该对象的 spec.schema.properties 中声明；" +

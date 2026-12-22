@@ -220,6 +220,20 @@ spec:
         call: zeokeel
         with: {capability: crm.deal.query, args: {}}
 `),
+	"workflow_then_target": hintDocs(`apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: remind, title: 提醒}
+spec:
+  document: {dsl: 1.1.0, namespace: crm, name: remind, version: 1.0.0}
+  evaluate: {language: cel}
+  schedule: {cron: '0 9 * * *'}
+  do:
+    - fetch: {set: {n: 1}}
+    - loop:
+        for: {each: c, in: '${ [1, 2] }'}
+        do:
+          - next: {set: {x: 1}, then: fetch}
+`),
 	"missing_calendar": hintDocs(`apiVersion: zeokeel.com/v1
 kind: Object
 metadata: {name: ticket, title: 工单}

@@ -19,6 +19,7 @@
 - Go：单元/集成随包（`internal/**/*_test.go`、`cmd/zeokeel/*_test.go`）；共享测试辅助在 `test/pgtest`、各包 `*test` 子包；
 - 端到端：`test/e2e/`（Go e2e + `fakellm`/`fakeserve`/`extsink` 假服务）与 `test/e2e/playwright/`（独立 pnpm 包；CMake target `test-playwright` 或 CI `e2e` job）；
 - 一致性：`test/conformance`；跨语言/跨模块夹具：`test/fixtures`（例如 `notification_links.json`、`assistant/create/*.yaml`）；
+- DSL 检查器完备性（ADR-508，第 5.16 节）：正负用例库与语义变异测试在 `cmd/zeokeel`（`dsl_corpus*_test.go`、`dsl_fuzz*_test.go`），放行的变异在 PostgreSQL 临时 schema 中预演；
 - 性能/模糊/混沌：`test/perf`、`test/fuzz`、`test/chaos`、`test/fakemcp`（夜间 CI）；`test/assistant-eval/run.sh` → `tools/aieval`（AI 助手在线评测入口，需 `ZEOKEEL_EVAL_URL` 与 `ZEOKEEL_EVAL_PASSWORD`）；
 - 前端：各包/应用 `*.test.ts(x)`（vitest，`pnpm run test`）；浏览器扩展：`browser-extension/tests/*.test.cjs`（`node --test`）。
 

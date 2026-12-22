@@ -150,3 +150,20 @@ func TestShadowRewrite(t *testing.T) {
 		t.Fatalf("随机后缀 = %q", s)
 	}
 }
+
+// TestRehearseFileField：附件字段的外键引用系统 schema 的 files 表；临时系统 schema 中的副本要带主键，
+// 否则含附件字段的应用每次预演都在加外键时失败（ADR-508，由 DSL 变异测试发现）。
+func TestRehearseFileField(t *testing.T) {
+	a := newTestApp(t)
+	ctx := context.Background()
+	a.publish(st.Join(st.Application, st.Customer))
+	file := "      contract: {type: string, format: uuid, title: 合同, x-zeokeel-type: file, x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E4FF}\n"
+	v2 := st.Join(st.Application, st.Replace(st.Customer, "        x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E403\n", "        x-zeokeel-id: fld_01JF8Z6X3T8ZK4MNT9Q2W7E403\n"+file))
+	r, err := a.ex.Rehearse(ctx, a.rehearseInput(v2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.OK || len(r.Differences) != 0 {
+		t.Fatalf("含附件字段的预演应成功: %s %v", r.Error, r.Differences)
+	}
+}

@@ -15,6 +15,9 @@ func PatternExample(pattern string, minLen, maxLen int) (string, bool) {
 	return PatternString(rand.New(rand.NewPCG(1, 2)), pattern, minLen, maxLen)
 }
 
+// maxPatternLen 是按 pattern 生成的字符串的长度上限。
+const maxPatternLen = 4096
+
 // PatternString 生成匹配 JSON Schema pattern 的字符串（遍历 regexp/syntax 语法树），并满足 minLen / maxLen（按字符计，0 表示不限）。
 // 模式无法解析或多次尝试仍不满足时返回 false。
 func PatternString(r *rand.Rand, pattern string, minLen, maxLen int) (string, bool) {
@@ -28,6 +31,9 @@ func PatternString(r *rand.Rand, pattern string, minLen, maxLen int) (string, bo
 	}
 	tree = tree.Simplify()
 	// 无上限的重复（*、+、{n,}）最多多取 open 次；有长度下限时放宽，使较长的串也能生成。
+	if minLen > maxPatternLen {
+		return "", false // 不按声明分配内存（ADR-508）
+	}
 	open := 3
 	if minLen > 0 {
 		open = max(open, minLen+2)
@@ -35,6 +41,7 @@ func PatternString(r *rand.Rand, pattern string, minLen, maxLen int) (string, bo
 			open = max(3, maxLen)
 		}
 	}
+	open = min(open, maxPatternLen+2)
 	for range 20 {
 		var b strings.Builder
 		walk(r, tree, &b, open)

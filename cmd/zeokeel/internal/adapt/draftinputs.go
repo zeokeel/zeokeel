@@ -126,3 +126,24 @@ func withTempIDs(app *dsl.App) (*dsl.App, []byte, bool) {
 	}
 	return r.App, dsl.Content(docs), true
 }
+
+// NoFieldCrypto 是只用于离线编译（生成能力定义、第 8 步运行时检查）的加密字段编解码器：不加解密数据，被调用即报错。
+type NoFieldCrypto = noFieldCrypto
+
+// DraftContent 返回补上稳定 ID（已有的不变）的应用与其 content（离线校验的文件可能还没有稳定 ID，ADR-508）。
+func DraftContent(app *dsl.App) (*dsl.App, []byte, bool) {
+	var docs []*dsl.Document
+	missing := false
+	for _, r := range app.Resources() {
+		if d := app.Doc(r); d != nil {
+			docs = append(docs, d)
+			if d.ID() == "" {
+				missing = true
+			}
+		}
+	}
+	if !missing {
+		return app, dsl.Content(docs), true
+	}
+	return withTempIDs(app)
+}

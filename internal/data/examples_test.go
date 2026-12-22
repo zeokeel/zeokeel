@@ -35,3 +35,19 @@ func TestSchemaValueSatisfiesSchema(t *testing.T) {
 		}
 	}
 }
+
+// 超大的 minLength / minItems（检查器现在拒绝，已发布的旧版本里可能有）不生成示例，不按声明分配内存（ADR-508）。
+func TestSchemaValueHugeBounds(t *testing.T) {
+	for _, c := range []string{`{"type":"string","minLength":1099511627776}`, `{"type":"array","minItems":1099511627776,"items":{"type":"string"}}`,
+		`{"type":"string","pattern":"^a+$","minLength":1099511627776}`} {
+		var p obj
+		if err := json.Unmarshal([]byte(c), &p); err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := schemaValue(p); ok {
+			t.Errorf("%s：不应生成示例，得到长度 %d 的值", c, len(fmtAny(v)))
+		}
+	}
+}
+
+func fmtAny(v any) string { b, _ := json.Marshal(v); return string(b) }

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("apiVersion: 7.x/v1\nkind: Role\nspec:\n  permissions:\n    - XX: B002B\n      CB:")

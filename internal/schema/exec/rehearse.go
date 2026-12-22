@@ -249,7 +249,7 @@ func (e *Executor) shadowTx(ctx context.Context, sh *shadow, fn func(ctx context
 }
 
 // createShadow 以 zeokeel_migrator 创建四个临时 schema（AUTHORIZATION 应用 owner），授予与正式 schema 相同的
-// USAGE / CREATE（6.19.1 第 3 步，默认权限除外），并在临时系统 schema 中建系统表的空副本（计划中的回收站登记等写入它们）。
+// USAGE / CREATE（6.19.1 第 3 步，默认权限除外），并在临时系统 schema 中建系统表的空副本（带主键、约束与索引：附件字段的外键引用 files 的主键；计划中的回收站登记等写入它们）。
 func (e *Executor) createShadow(ctx context.Context, sh *shadow) error {
 	n, r := sh.names, sh.real
 	id := func(s string) string { return pgx.Identifier{s}.Sanitize() }
@@ -264,7 +264,7 @@ func (e *Executor) createShadow(ctx context.Context, sh *shadow) error {
 			fmt.Sprintf("GRANT CREATE ON SCHEMA %s TO %s", id(n.SysSchema), id(r.MigratorRole)),
 			fmt.Sprintf("GRANT USAGE ON SCHEMA %s TO %s", id(n.BISchema), id(r.BIRole)))
 		for _, t := range sysdb.Tables {
-			stmts = append(stmts, fmt.Sprintf("CREATE TABLE %s.%s (LIKE %s.%s INCLUDING DEFAULTS)", id(n.SysSchema), id(t), id(r.SysSchema), id(t)))
+			stmts = append(stmts, fmt.Sprintf("CREATE TABLE %s.%s (LIKE %s.%s INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)", id(n.SysSchema), id(t), id(r.SysSchema), id(t)))
 		}
 		for _, s := range stmts {
 			if _, err := tx.Exec(ctx, s); err != nil {

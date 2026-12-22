@@ -21,12 +21,25 @@ import (
 // maxExampleDepth 是嵌套对象 / 数组示例的最大深度。
 const maxExampleDepth = 4
 
+// maxExampleLen、maxExampleItems 是生成示例的字符串长度与数组元素数上限：下限超过它们的 Schema 不生成示例，
+// 不按声明分配内存（检查器拒绝这样的字段，已发布的旧版本里可能还有，ADR-508）。
+const (
+	maxExampleLen   = 4096
+	maxExampleItems = 100
+)
+
 // schemaValue 按属性 Schema p 确定地生成一个示例值；无法生成时 ok = false。
 func schemaValue(p obj) (any, bool) { return schemaValueN(p, 0, 0) }
 
 // schemaValueN 生成第 i 个候选值（数组的 uniqueItems 需要互不相同的元素）。
 func schemaValueN(p obj, i, depth int) (any, bool) {
 	if depth > maxExampleDepth {
+		return nil, false
+	}
+	if n, ok := intKey(p, "minLength"); ok && n > maxExampleLen {
+		return nil, false
+	}
+	if n, ok := intKey(p, "minItems"); ok && n > maxExampleItems {
 		return nil, false
 	}
 	if ex, _ := p["examples"].([]any); len(ex) > 0 && i < len(ex) {

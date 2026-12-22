@@ -125,8 +125,12 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 			return
 		}
 		with, _ := task["with"].(map[string]any)
-		id, _ := with["capability"].(string)
-		if id == "" || strings.Contains(id, "${") {
+		id, isStr := with["capability"].(string)
+		if !isStr || id == "" {
+			v.refErr(d, ptr+"/with/capability", "call: %s 必须在 with.capability 中给出要调用的能力 ID（字符串，例如 %s.<对象>.query）", brand.ID, v.app.Key)
+			return
+		}
+		if strings.Contains(id, "${") {
 			return
 		}
 		cp := ptr + "/with/capability"
@@ -196,7 +200,13 @@ func hasField(o *Object, name string) bool {
 }
 
 func (v *validator) fieldList(d *Document, o *Object, ptr string, names []string, allowSys bool) {
+	seen := make(map[string]int, len(names))
 	for i, n := range names {
+		if j, dup := seen[n]; dup {
+			v.refErr(d, ptr+"/"+strconv.Itoa(i), "字段 %q 与第 %d 项重复", n, j)
+			continue
+		}
+		seen[n] = i
 		ok := o.Field(n) != nil || (allowSys && hasField(o, n))
 		if !ok {
 			v.refErr(d, ptr+"/"+strconv.Itoa(i), "对象 %s 没有字段 %q", o.Metadata.Name, n)
@@ -380,8 +390,14 @@ func (v *validator) checkStateMachine(d *Document, o *Object, sm *StateMachine) 
 			v.errorf(CodeSemantic, d, tp, "有 guard 时必须提供 guardMessage")
 		}
 		v.fieldList(d, o, tp+"/requiredFields", t.RequiredFields, false)
-		if t.Approval != nil && v.approval(t.Approval.Name) == nil {
-			v.refErr(d, tp+"/approval/name", "Approval %q 不存在", t.Approval.Name)
+		if t.Approval != nil {
+			switch ap := v.approval(t.Approval.Name); {
+			case ap == nil:
+				v.refErr(d, tp+"/approval/name", "Approval %q 不存在", t.Approval.Name)
+			case ap.Spec.Object != o.Metadata.Name:
+				v.refErr(d, tp+"/approval/name", "Approval %q 属于对象 %q，流转只能使用本对象 %s 的审批（审批人字段与记录快照按审批所属对象解析）",
+					t.Approval.Name, ap.Spec.Object, o.Metadata.Name)
+			}
 		}
 		for j, r := range t.Roles {
 			if !roles[r] {

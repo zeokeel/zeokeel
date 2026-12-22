@@ -370,3 +370,14 @@ func TestRefSpecCrossApp(t *testing.T) {
 		}
 	}
 }
+
+// 字段列表中的重复项与属于别的对象的流转审批是冲突（ADR-508，由负向用例库发现）。
+func TestStep5ListConflicts(t *testing.T) {
+	r := validate(t, replace(m1App, "fields: [customer, stage]", "fields: [customer, customer]"), Options{Features: FeaturesAll})
+	expectDiag(t, r, 5, CodeReference, "/spec/indexes/0/fields/1", "重复")
+	full := fullApp()
+	src := replace(replace(full, "{role: sales}, {field: sales}]}", "{role: sales}]}"), "metadata: {name: big_deal, title: 大额}\nspec:\n  object: opportunity",
+		"metadata: {name: big_deal, title: 大额}\nspec:\n  object: customer")
+	r = validate(t, src, Options{Features: FeaturesAll})
+	expectDiag(t, r, 5, CodeReference, "/spec/stateMachine/transitions/0/approval/name", "customer")
+}
