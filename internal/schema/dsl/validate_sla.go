@@ -99,7 +99,7 @@ func (v *validator) checkSLARefs(o *Object) {
 				}
 			}
 			if r := act.Notify.ToRole; r != "" && v.app.Role(r) == nil {
-				v.errorf(CodeReference, d, np+"/toRole", "角色 %q 不存在", r)
+				v.refErr(d, np+"/toRole", "角色 %q 不存在", r)
 			}
 		}
 	}

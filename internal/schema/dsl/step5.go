@@ -175,6 +175,7 @@ func (v *validator) checkWorkflowCalls(w *Workflow) {
 
 func (v *validator) refErr(d *Document, ptr, format string, args ...any) {
 	v.errorf(CodeReference, d, ptr, format, args...)
+	v.attachCandidates(format, args)
 }
 
 func (v *validator) checkApplicationRefs(app *Application) {

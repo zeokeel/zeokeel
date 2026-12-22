@@ -2,6 +2,7 @@ package dsl
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 )
 
@@ -12,12 +13,18 @@ func FuzzValidateSource(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	opts := Options{Features: FeaturesAll, Expr: fakeExpr{}}
+	var last string
+	onGuardedPanic = func(p any, stack []byte) { last = fmt.Sprintf("%v\n%s", p, stack) }
 	f.Fuzz(func(t *testing.T, src []byte) {
 		if len(src) > 1<<16 {
 			return
 		}
+		before := guardedPanics.Load()
 		a := ValidateSource(src, opts)
 		b := ValidateSource(src, opts)
+		if guardedPanics.Load() != before {
+			t.Fatalf("前面有错误时后面的步骤崩溃（被兜底吞掉）：后面的步骤必须容忍出错资源之外的任何输入\n%s", last)
+		}
 		if a.Diagnostics.Error() != b.Diagnostics.Error() || a.OK() != b.OK() {
 			t.Fatalf("同一输入两次校验结果不同：\n%s\n----\n%s", a.Diagnostics.Error(), b.Diagnostics.Error())
 		}

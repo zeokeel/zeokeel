@@ -3,7 +3,9 @@ package dsl
 import (
 	"encoding/json"
 	"fmt"
+	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -209,11 +211,21 @@ func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *
 	v.ds = append(v.ds, parseDiags...)
 	res := &Result{Docs: docs}
 	steps := []func(){v.step1, v.step2, v.step3, v.step4, v.step5, v.step6, v.step7}
+	// 一次报出全部错误（ADR-510）：第 1、2 步之后，结构有错的资源不再参与后面各步的诊断，其余资源继续检查到第 7 步。
+	var bad map[int]bool
 	for i, step := range steps {
-		if i > 0 && v.ds.HasErrors() {
+		if i == 2 {
+			if v.app == nil {
+				break
+			}
+			bad = v.docsWithErrors()
+		}
+		if i < 2 || bad == nil {
+			step()
+		} else if !v.runGuarded(step, bad) {
+			res.LastStep = i + 1
 			break
 		}
-		step()
 		res.LastStep = i + 1
 	}
 	if res.LastStep == 7 && !v.ds.HasErrors() && opts.Runtime != nil {
@@ -228,6 +240,73 @@ func ValidateDocuments(docs []*Document, parseDiags Diagnostics, opts Options) *
 	return res
 }
 
+// guardedPanics 统计 runGuarded 吞掉的崩溃次数（fuzz 测试要求始终为 0：吞掉只是兜底，不是正常路径）。
+var guardedPanics atomic.Int64
+
+// onGuardedPanic 是测试钩子：报告被吞掉的崩溃与堆栈。
+var onGuardedPanic func(p any, stack []byte)
+
+// mentionsAny 报告消息是否以完整标识符的形式提到 names 中的某个名字。
+func mentionsAny(msg string, names []string) bool {
+	for _, n := range names {
+		for i := 0; ; {
+			j := strings.Index(msg[i:], n)
+			if j < 0 {
+				break
+			}
+			j += i
+			end := j + len(n)
+			if (j == 0 || !isIdentRune(msg[j-1])) && (end == len(msg) || !isIdentRune(msg[end])) {
+				return true
+			}
+			i = end
+		}
+	}
+	return false
+}
+
+func isIdentRune(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// docsWithErrors 返回已有错误的文档序号。
+func (v *validator) docsWithErrors() map[int]bool {
+	out := map[int]bool{}
+	for _, d := range v.ds {
+		if d.Severity == SeverityError && d.Doc >= 0 {
+			out[d.Doc] = true
+		}
+	}
+	return out
+}
+
+// runGuarded 执行第 3 步起的一步：丢弃已出错资源上的新诊断；前面已有错误时，这一步因不满足的前提而崩溃
+// 不再向外传播（已有错误会被报告，不影响结论），返回 false 停止后面的步骤。前面没有错误时照常传播。
+func (v *validator) runGuarded(step func(), bad map[int]bool) (ok bool) {
+	before := len(v.ds)
+	defer func() {
+		kept := v.ds[:before]
+		for _, d := range v.ds[before:] {
+			if (d.Doc < 0 || !bad[d.Doc]) && !mentionsAny(d.Message, v.excluded) {
+				kept = append(kept, d)
+			}
+		}
+		v.ds = kept
+		if p := recover(); p != nil {
+			if !v.ds.HasErrors() && len(bad) == 0 {
+				panic(p)
+			}
+			guardedPanics.Add(1)
+			if onGuardedPanic != nil {
+				onGuardedPanic(p, debug.Stack())
+			}
+			ok = false
+		}
+	}()
+	step()
+	return true
+}
+
 type validator struct {
 	opts  Options
 	feat  *Features
@@ -239,6 +318,8 @@ type validator struct {
 	tools map[string]Tier // 本应用能力 ID → 层级，首次用到时生成一次（大应用，ADR-504）
 	// ownInputs 是本应用能力的 inputSchema，首次用到时由 Options.OwnCapabilities 生成一次（ADR-505）。
 	ownInputs map[string]json.RawMessage
+	// excluded 是前两步出错、没有放进应用的资源名（ADR-510）。
+	excluded []string
 }
 
 // ownTools 返回本应用的能力层级表；App.Tools 要遍历全部资源，不能按每个流程 / 入站接口重复生成。
@@ -261,6 +342,11 @@ func (v *validator) report(sev Severity, code string, doc *Document, ptr string,
 		d.Doc, d.Kind, d.Name = doc.Index, doc.Kind(), doc.Name()
 		p := doc.Pos(ptr)
 		d.Line, d.Column = p.Line, p.Column
+		d.ResourceID = doc.ID()
+		if p.Line > 0 && doc.StartLine > 0 {
+			d.ResourceLine = p.Line - doc.StartLine + 1
+		}
+		d.Actual = actualJSON(lookup(doc.Value, ptr))
 	}
 	v.ds = append(v.ds, d)
 }
@@ -324,7 +410,11 @@ func (v *validator) step2() {
 		v.errorf(CodeStructure, nil, "", "内部错误：%v", err)
 		return
 	}
+	earlier := v.docsWithErrors() // 第 1 步已报错（语法、apiVersion）的资源不再按结构重复报告
 	for _, d := range v.docs {
+		if earlier[d.Index] {
+			continue
+		}
 		k := d.Kind()
 		if _, ok := d.Value.(map[string]any); !ok {
 			v.errorf(CodeStructure, d, "", "资源必须是映射（apiVersion、kind、metadata、spec）")
@@ -362,16 +452,30 @@ func (v *validator) step2() {
 			v.errorf(CodeStructure, d, "", "%s", msg)
 		}
 	}
-	if v.ds.HasErrors() {
-		return
+	// 一次报出全部错误（ADR-510）：前两步出错的资源不放进应用，后面各步只检查结构完好的资源（与 "全部通过才继续"
+	// 时的前提相同）；其他资源上提到这些资源名的后续诊断（多为连带的 "不存在"）由 ValidateDocuments 丢弃。
+	bad := v.docsWithErrors()
+	var usable []*Document
+	for _, d := range v.docs {
+		if d.Resource != nil && !bad[d.Index] {
+			usable = append(usable, d)
+		} else if n := d.Name(); n != "" {
+			v.excluded = append(v.excluded, n)
+		}
 	}
-	v.app = buildApp(v.docs, v.opts.AppKey)
+	v.app = buildApp(usable, v.opts.AppKey)
 	v.app.group = v.group
-	if v.app.Application == nil {
-		v.errorf(CodeStructure, nil, "", "缺少 Application 资源")
+	hasAppDoc := false
+	for _, d := range v.docs {
+		if d.Kind() == KindApplication {
+			hasAppDoc = true
+			if v.app.Key == "" && d.Name() != "" {
+				v.app.Key = d.Name() // Application 结构有错时仍以它的名字作为应用 key（ADR-510）
+			}
+		}
 	}
-	if v.app.Key == "" && v.app.Application != nil {
-		v.app.Key = v.app.Application.Metadata.Name
+	if !hasAppDoc {
+		v.errorf(CodeStructure, nil, "", "缺少 Application 资源")
 	}
 	if v.app.Application != nil {
 		v.checkBrandingStructure(v.app.Application)

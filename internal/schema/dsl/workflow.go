@@ -116,7 +116,7 @@ func (v *validator) checkWorkflowSDK(d *Document, spec map[string]any, skip func
 			return
 		}
 		seen[ptr+"\x00"+msg] = true
-		v.errorf(CodeEmbedded, d, ptr, "Open Workflow 校验失败：%s", msg)
+		v.errorf(CodeEmbedded, d, ptr, "Open Workflow 校验失败：%s", sortBracketLists(msg))
 	}
 	if fes := sdkFieldErrRe.FindAllStringSubmatch(err.Error(), -1); fes != nil {
 		for _, fe := range fes {
@@ -460,4 +460,15 @@ func (v *validator) checkFlowDirectives(d *Document, list any, ptr string) {
 			}
 		}
 	}
+}
+
+var bracketList = regexp.MustCompile(`\[([A-Za-z0-9_]+(?: [A-Za-z0-9_]+)+)\]`)
+
+// sortBracketLists 把 SDK 消息中 "[a b c]" 形式的列表排序：SDK 按 map 遍历生成，顺序不定，诊断必须确定（ADR-510）。
+func sortBracketLists(msg string) string {
+	return bracketList.ReplaceAllStringFunc(msg, func(m string) string {
+		parts := strings.Fields(m[1 : len(m)-1])
+		sort.Strings(parts)
+		return "[" + strings.Join(parts, " ") + "]"
+	})
 }

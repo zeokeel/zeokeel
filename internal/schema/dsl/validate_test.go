@@ -138,8 +138,11 @@ func TestValidM1App(t *testing.T) {
 func TestStep1(t *testing.T) {
 	r := validate(t, replace(m1App, "apiVersion: zeokeel.com/v1\nkind: Role", "apiVersion: corp.acme.io/v1\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "本部署的组名")
-	if r.LastStep != 1 || r.App != nil {
-		t.Fatal("第 1 步失败后不应继续")
+	// 一次报出全部错误（ADR-510）：其他资源继续检查，出错的资源在后面各步不再给出诊断。
+	for _, d := range r.Diagnostics {
+		if d.Kind == KindRole && d.Step > 1 {
+			t.Fatalf("出错资源在后面各步不应再有诊断：%s", d)
+		}
 	}
 	r = validate(t, replace(m1App, "zeokeel.com/v1\nkind: Role", "zeokeel.com/v2\nkind: Role"), Options{})
 	expectDiag(t, r, 1, CodeAPIVersion, "/apiVersion", "不支持的 DSL 版本")
@@ -165,7 +168,7 @@ func TestStep2Structure(t *testing.T) {
 	r := validate(t, replace(m1App, "  timezone: Asia/Shanghai\n", "  timezon: Asia/Shanghai\n"), Options{})
 	expectDiag(t, r, 2, CodeStructure, "/spec", "缺少必需的键 \"timezone\"")
 	expectDiag(t, r, 2, CodeStructure, "/spec", "不允许的键 \"timezon\"")
-	if r.LastStep != 2 {
+	if r.LastStep != 7 { // 其余资源继续检查（ADR-510）
 		t.Fatal(r.LastStep)
 	}
 	d := r.Diagnostics[0]

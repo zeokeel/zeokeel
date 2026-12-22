@@ -26,6 +26,22 @@ type Diagnostic struct {
 	Line     int      `json:"line,omitempty"` // 在输入文本中的行号（1 起）
 	Column   int      `json:"column,omitempty"`
 	Message  string   `json:"message"`
+
+	// 以下为结构化字段（ADR-510），只增不改，空值在 JSON 中省略。
+	ResourceID   string   `json:"resourceId,omitempty"`   // 资源稳定 ID（metadata.id）
+	ResourceLine int      `json:"resourceLine,omitempty"` // 在该资源文档内的行号（1 起），便于只读该资源时定位
+	Rule         string   `json:"rule,omitempty"`         // 细分规则，例如 ref.field、ref.role、ref.object
+	Actual       string   `json:"actual,omitempty"`       // 出错位置当前值的 JSON（过长时省略）
+	Allowed      []string `json:"allowed,omitempty"`      // 该位置可用的候选值（最多 maxAllowed 个）
+	Suggestion   string   `json:"suggestion,omitempty"`   // 与当前值最接近的候选
+	Fix          []FixOp  `json:"fix,omitempty"`          // 可直接套用的修复操作（JSON Patch 子集，路径相对资源根）
+}
+
+// FixOp 是一条修复操作（RFC 6902 子集：replace / remove / add）。
+type FixOp struct {
+	Op    string `json:"op"`
+	Path  string `json:"path"`
+	Value any    `json:"value,omitempty"`
 }
 
 // String 返回 "行:列 kind/name path: 消息" 形式的文本。

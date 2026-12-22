@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("apiVersion: 10.0/v1\nkind: Workflow\nmetadata: {name:A,title:A}\nspec:\n  document: {dsl: '1.0.0',namespace:A,name:09,version:A0}\n  do:\n  - 00:")
