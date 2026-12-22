@@ -10,6 +10,7 @@ import { skillEnUS, skillZhCN } from './skills/skillMessages.ts'
 import { taskCardEnUS, taskCardZhCN } from './taskCardMessages.ts'
 import { webToolEnUS, webToolZhCN } from './webToolMessages.ts'
 import { wechatEnUS, wechatZhCN } from './wechatMessages.ts'
+import { workDockEnUS, workDockZhCN } from './workDockMessages.ts'
 
 export const messages = {
   'zh-CN': {
@@ -24,6 +25,7 @@ export const messages = {
     ...attachmentZhCN,
     ...fileOrganizeZhCN,
     ...taskCardZhCN,
+    ...workDockZhCN,
     assistantLauncher: {
       examplesTitle: '试试这样说',
       examples: {
@@ -597,6 +599,7 @@ export const messages = {
     ...attachmentEnUS,
     ...fileOrganizeEnUS,
     ...taskCardEnUS,
+    ...workDockEnUS,
     assistantLauncher: {
       examplesTitle: 'Try asking',
       examples: {

@@ -15,7 +15,7 @@ import {
 import { type AppItemV2, assistantThread } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { cssVar, tokens, useNow } from '@zeokeel/ui'
-import { type ReactNode, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { useApps } from '../../shared/apps.ts'
 import { stepTargets } from './aiwork.ts'
 import { BrowserToolDetail } from './BrowserChatParts.tsx'
@@ -24,6 +24,10 @@ import { FullOutputLink } from './FullOutputLink.tsx'
 import { McpStepIcon, McpToolDetail } from './McpToolDetail.tsx'
 import type { ChatEntry } from './personalAssistant.ts'
 import './stepTimeline.css'
+
+// 派出子任务步骤下的子任务列表（ADR-501）：按需加载，避免与 WorkDock 互相引用
+const SubtaskStepDetail = lazy(() => import('./WorkDock.tsx').then((m) => ({ default: m.SubtaskStepDetail })))
+
 import { ConnectLink, TargetLink } from './ThreadView.tsx'
 import { WebToolDetail, WebToolTitle } from './WebToolDetail.tsx'
 
@@ -271,6 +275,13 @@ export function StepRow({
           <McpToolDetail entry={entry} />
         </div>
       )}
+      {entry.capabilityId === 'spawn_subtasks' && entry.toolStatus === 'ok' && (
+        <div className="zk-step-detail">
+          <Suspense fallback={null}>
+            <SubtaskStepDetail taskId={entry.taskId} />
+          </Suspense>
+        </div>
+      )}
       {hasInlineDetail(entry) && (
         <div className="zk-step-detail">
           <FileToolDetail entry={entry} />
@@ -461,13 +472,24 @@ export function StepGroup({
   )
 }
 
-/** 计划卡：每任务一张，"计划 · 已完成 x/y"，进行中默认展开、结束后默认折叠；空计划不显示。 */
-export function PlanCard({ plan, active }: { plan: ThreadPlan | undefined; active: boolean }) {
+/**
+ * 计划卡：每任务一张，"计划 · 已完成 x/y"，进行中默认展开、结束后默认折叠；空计划不显示。
+ * 对话里进行中的计划固定在输入框上方（WorkDock，ADR-501）；对话流只在任务结束后显示计划卡，传 defaultOpen=false 只留一行。
+ */
+export function PlanCard({
+  plan,
+  active,
+  defaultOpen,
+}: {
+  plan: ThreadPlan | undefined
+  active: boolean
+  defaultOpen?: boolean
+}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<boolean | undefined>(undefined)
   const p = planProgress(plan)
   if (!plan || p.total === 0) return null
-  const expanded = open ?? active
+  const expanded = open ?? defaultOpen ?? active
   return (
     <section className="zk-plan-card" data-zk="chat-plan" data-done={p.done} data-total={p.total}>
       <button

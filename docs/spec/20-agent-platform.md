@@ -860,6 +860,7 @@ func (s *Scheduler) Recover(ctx context.Context) error {
 > - 子任务 `parent_task_id` = 主任务，同会话、独立 `session_id`（彼此并行），goal 首行为 `【子任务】<标题>`，不继承主历史。子任务不占员工的并行名额（`MaxActiveTasksPerUser` 只计 `parent_task_id IS NULL` 的任务），不发站内通知 / 微信、不写会话消息与工作日志，不出现在任务列表（`ListTasks` 默认只列主任务，可按 `ParentTaskID` 列出）。
 > - 主任务派出后同回合其余调用跳过，进入 `waiting_external`（`waiting_for.id = "subtasks"`，12 小时）。子任务进入 done / failed / cancelled / blocked 时，同事务把 `{taskId, title, status, summary}` 写入主任务黑板（key `subtask:<子任务 ID>`，kind `subtask_result`）；全部结束时把【子任务结果】汇总消息追加到主任务最新检查点并 `waiting_external → running`（`wait_resolved`），等待 worker 领取。主任务进入终态时同事务取消未结束的子任务；还有未结束的子任务时不能再派。
 > - `platform.agent.task.get` 输出 `subtasks[{id, title, state, summary?}]`，任务详情页显示子任务卡片。
+> - **修订（2026-12-22，ADR-501）**：子任务不是会话的一轮，`platform.assistant.conversation.get` 的 `tasks`、会话列表的 `lastTask` 与 "继续" 都只看主任务。主任务 `allowed_caps` 含 `*` 时子任务也为 `["*"]`，子任务每回合的工具目录只含查询类能力（直接下发与能力目录三件套一致）。主任务的系统提示要求在有两件以上互不依赖的查询时主动派出子任务。
 
 
 ### 20.3.11 沙箱与能力的桥

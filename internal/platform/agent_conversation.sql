@@ -6,7 +6,7 @@ SELECT c.id, c.title, c.created_at, c.updated_at, t.id, t.state, t.goal, c.title
   FROM platform.assistant_conversation c
   LEFT JOIN LATERAL (
        SELECT id, state, goal, updated_at FROM platform.agent_task
-        WHERE conversation_id = c.id
+        WHERE conversation_id = c.id AND parent_task_id IS NULL -- 子任务不是会话的一轮（ADR-501）
         ORDER BY created_at DESC, id DESC
         LIMIT 1) t ON true
  WHERE c.user_id = $1 AND c.kind = 'personal'
@@ -36,6 +36,7 @@ SELECT id, goal, state, origin, created_at, updated_at, error, waiting_for FROM 
        SELECT id, goal, state, origin, created_at, updated_at, error, waiting_for
          FROM platform.agent_task
         WHERE conversation_id = $1
+          AND parent_task_id IS NULL -- 子任务不是会话的一轮，在主任务的“派出子任务”步骤下单独展示（ADR-501）
           -- 编辑重发 / 重新生成替换掉的轮次不返回（ADR-332）
           AND NOT EXISTS (SELECT 1 FROM platform.assistant_message m
                            WHERE m.conversation_id = $1 AND m.role = 'user' AND m.superseded_at IS NOT NULL

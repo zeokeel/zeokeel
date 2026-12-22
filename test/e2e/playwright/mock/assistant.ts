@@ -704,6 +704,7 @@ export async function installAssistant(
       turns: [],
       artifacts: t.files.map((f) => ({ kind: 'file', name: f.name, bytes: f.bytes, workspacePath: f.path })),
       egress: [],
+      ...((t as { subtasks?: unknown }).subtasks ? { subtasks: (t as { subtasks?: unknown }).subtasks } : {}),
       ...(t.state === 'blocked'
         ? {
             pendingEffects: [

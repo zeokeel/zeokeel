@@ -64,8 +64,9 @@ func agentSpawnSubtasksToolDef() AgentToolDef {
 	}
 }
 
-const agentSpawnSubtasksPrompt = "\n【并行调查】需要分别调查几件互不依赖的事时，可以用 spawn_subtasks 一次派出最多 5 个只读子任务并行执行，" +
-	"结论会自动交回给你；修改数据仍由你自己完成。\n"
+const agentSpawnSubtasksPrompt = "\n【并行调查】任务里有两件以上互不依赖的查询或阅读（例如分别查几家客户、几个系统、几份资料、网上几个来源）时，" +
+	"主动用 spawn_subtasks 一次派出最多 5 个只读子任务并行执行，不必等员工要求；每个子任务的 goal 写完整，并说明要用哪些工具。" +
+	"结论会自动交回给你；修改数据、执行命令和询问员工仍由你自己完成。只有一件事或步骤之间有先后依赖时不要派。\n"
 
 const agentSubtaskSystemPrompt = "\n" + agentSubtaskMarker + "你是主助理派出的子任务，只负责下面这一件调查：只能查询和阅读，不能修改数据、执行命令或询问员工。" +
 	"查清楚后调用 finish，summary 写结论（关键数字、来源、查不到的部分）；结论会交给主助理，不会直接发给员工。\n"
@@ -115,6 +116,18 @@ var agentSubtaskMetaTools = map[string]bool{
 	AgentToolBrowserTabs: true, AgentToolBrowserRead: true, AgentToolBrowserScreenshot: true, AgentToolBrowserWait: true,
 }
 
+// agentSubtaskQueryInfos 只保留查询类能力：子任务的工具目录（直接下发与 search_capabilities / invoke_capability）都从这里来，
+// 写操作因此既不可见也调不到（ADR-501）。
+func agentSubtaskQueryInfos(infos []AgentToolInfo) []AgentToolInfo {
+	out := make([]AgentToolInfo, 0, len(infos))
+	for _, info := range infos {
+		if info.Kind == contract.KindQuery {
+			out = append(out, info)
+		}
+	}
+	return out
+}
+
 // agentSubtaskToolAllowed 报告子任务能否调用该工具：只读元工具，或本回合可调用的能力（registry 再按 allowed_caps 校验）。
 func agentSubtaskToolAllowed(name string, known map[string]AgentToolInfo) bool {
 	if agentSubtaskMetaTools[name] {
@@ -154,6 +167,11 @@ func agentSubtaskTitle(goal string) string {
 func (s *Service) agentSpawnSubtasks(ctx context.Context, parent *Task, specs []agentSubtaskSpec, known map[string]AgentToolInfo) ([]*Task, error) {
 	caps := make([]string, 0, len(parent.AllowedCaps))
 	for _, id := range parent.AllowedCaps {
+		if id == "*" {
+			// 主任务不限定范围（ADR-195）：子任务也不限定，运行时只给查询类能力（agentSubtaskQueryInfos，ADR-501）
+			caps = []string{"*"}
+			break
+		}
 		if info, ok := known[id]; ok && info.Kind == contract.KindQuery {
 			caps = append(caps, id)
 		}

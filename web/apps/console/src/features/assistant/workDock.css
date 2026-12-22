@@ -1,0 +1,162 @@
+/* 输入框上方的固定栏（ADR-501）：比输入框略窄、居中，浮在输入框之上 */
+.zk-work-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-inline: var(--zk-space-3);
+}
+.zk-dock-panel {
+  border: 1px solid var(--zk-color-border-secondary, var(--zk-color-split));
+  border-radius: var(--zk-radius-lg, 12px);
+  background: color-mix(in srgb, var(--zk-color-bg-elevated, var(--zk-color-bg-container)) 88%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--zk-shadow-sm, 0 2px 8px rgb(0 0 0 / 0.06));
+  padding: 6px 12px;
+  font-size: var(--zk-font-size-sm, 13px);
+  min-width: 0;
+}
+.zk-dock-head {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  width: 100%;
+  min-height: 24px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--zk-color-text);
+  text-align: start;
+  cursor: pointer;
+  min-width: 0;
+}
+.zk-dock-head strong {
+  font-weight: var(--zk-font-weight-medium, 500);
+  flex: none;
+}
+.zk-dock-head .anticon-right {
+  margin-inline-start: auto;
+  font-size: var(--zk-font-size-xs);
+  color: var(--zk-color-text-tertiary);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.zk-dock-head[aria-expanded="true"] .anticon-right {
+  transform: rotate(-90deg);
+}
+.zk-dock-count {
+  flex: none;
+  color: var(--zk-color-text-tertiary);
+  font-size: var(--zk-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.zk-dock-sub,
+.zk-dock-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zk-dock-sub {
+  color: var(--zk-color-text-secondary);
+}
+.zk-dock-text {
+  flex: 1;
+}
+.zk-dock-list {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.zk-dock-item {
+  display: flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  min-width: 0;
+  line-height: 1.5;
+}
+.zk-dock-item[data-item-status="done"] {
+  color: var(--zk-color-text-tertiary);
+}
+.zk-dock-item[data-item-status="done"] .zk-step-icon {
+  color: var(--zk-color-success);
+}
+.zk-dock-item[data-item-status="in_progress"] .zk-step-icon {
+  color: var(--zk-color-primary);
+}
+.zk-dock-item code {
+  font-size: var(--zk-font-size-xs);
+}
+
+/* 子任务行：对话里 "派出子任务" 步骤下与固定栏共用 */
+.zk-subtask-list {
+  max-height: none;
+}
+.zk-subtask {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.zk-subtask[data-state="done"] .zk-step-icon {
+  color: var(--zk-color-success);
+}
+.zk-subtask[data-state="failed"] .zk-step-icon {
+  color: var(--zk-color-error);
+}
+.zk-subtask-link {
+  flex: none;
+  font-size: var(--zk-font-size-xs);
+}
+.zk-subtask-summary {
+  margin-inline-start: 22px;
+  color: var(--zk-color-text-secondary);
+  font-size: var(--zk-font-size-xs);
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 顶栏的子任务与后台命令按钮、右侧抽屉面板 */
+.zk-work-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zk-space-2);
+  height: 28px;
+  padding: 0 var(--zk-space-3);
+  border: 1px solid var(--zk-color-border-secondary, var(--zk-color-split));
+  border-radius: 999px;
+  background: var(--zk-color-bg-container);
+  color: var(--zk-color-text);
+  font: inherit;
+  font-size: var(--zk-font-size-sm, 13px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zk-work-chip:hover {
+  border-color: var(--zk-color-primary);
+}
+.zk-work-chip[data-active]:not([data-active="0"]) .zk-step-icon {
+  color: var(--zk-color-primary);
+}
+.zk-work-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zk-space-5);
+}
+.zk-work-section {
+  margin: 0 0 var(--zk-space-2);
+  font-size: var(--zk-font-size-sm, 13px);
+  font-weight: var(--zk-font-weight-medium, 500);
+  color: var(--zk-color-text-secondary);
+}
+.zk-work-panel .zk-dock-list {
+  max-height: none;
+  gap: var(--zk-space-3);
+}

@@ -260,6 +260,9 @@ func (s *Service) advanceRunningTask(ctx context.Context, task *Task) (*AgentAdv
 	if err != nil {
 		return nil, fmt.Errorf("读取可调用能力目录: %w", err)
 	}
+	if isAgentSubtask(task) {
+		infos = agentSubtaskQueryInfos(infos) // 子任务只读（ADR-469、501）
+	}
 	callable := make([]string, 0, len(infos))
 	for _, info := range infos {
 		callable = append(callable, info.ID)

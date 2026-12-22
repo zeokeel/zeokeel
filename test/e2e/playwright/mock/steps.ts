@@ -2,6 +2,7 @@
 // - 消息含 "巡检内存"：列计划 → 运行命令（带 12 行输出）→ 查看 3 个应用的页面结构 → 计划全部完成 → 回答；
 // - 消息含 "持续巡检"：列计划后命令仍在执行（任务保持运行中，不结束），用于检查 "任务没结束不显示已完成"；
 // - 消息含 "命令出错"：命令退出码 127（步骤失败、红字退出码），助理说明原因后结束。
+// - 消息含 "并行调研"：列计划 → 派出 2 个子任务（一个已完成、一个进行中），任务保持运行中（ADR-501 固定栏与子任务列表）。
 // 巡检命令带 bash 的 description（ADR-367），步骤标题用它；出错的命令不带，标题按主程序概括。
 type Push<T> = (t: T, type: string, payload?: Record<string, unknown>) => void
 type Finish<T> = (t: T, text: string) => void
@@ -23,6 +24,28 @@ const plan = (statuses: Array<'pending' | 'in_progress' | 'done'>) => ({
 
 export function stepsScript<T extends { id: string; goal: string }>(t: T, push: Push<T>, finish: Finish<T>): boolean {
   const g = t.goal
+  if (g.includes('并行调研')) {
+    push(t, 'tool_started', { turnSeq: 1, callId: 'p1', capabilityId: 'update_plan', title: '更新计划' })
+    push(t, 'tool_result', {
+      callId: 'p1',
+      capabilityId: 'update_plan',
+      ok: true,
+      plan: {
+        items: [
+          { title: '拆分调研方向', status: 'done' },
+          { title: '并行派出子任务收集信息', status: 'in_progress' },
+          { title: '汇总成简报', status: 'pending' },
+        ],
+      },
+    })
+    push(t, 'tool_started', { turnSeq: 1, callId: 'sp1', capabilityId: 'spawn_subtasks', title: '派出子任务' })
+    push(t, 'tool_result', { callId: 'sp1', capabilityId: 'spawn_subtasks', ok: true, subtasks: 2 })
+    ;(t as T & { subtasks?: unknown }).subtasks = [
+      { id: `${t.id}-s1`, title: '调研今日外部资讯', state: 'done', summary: '今日科技要闻 3 条：芯片出口、云厂商降价、开源大模型发布' },
+      { id: `${t.id}-s2`, title: '盘点平台可用业务应用', state: 'running' },
+    ]
+    return true // 子任务未全部结束：主任务保持运行中
+  }
   if (!g.includes('巡检内存') && !g.includes('持续巡检') && !g.includes('命令出错')) return false
   const planCall = (id: string, statuses: Array<'pending' | 'in_progress' | 'done'>) => {
     push(t, 'tool_started', { turnSeq: 1, callId: id, capabilityId: 'update_plan', title: '更新计划' })

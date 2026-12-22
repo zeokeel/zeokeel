@@ -332,3 +332,82 @@ func TestAgentSpawnSubtasksValidation(t *testing.T) {
 	}
 	_ = fmt.Sprint
 }
+
+// 子任务与主任务同属一个会话，但不是会话的一轮：会话详情的 tasks 与会话列表的 lastTask 都不含子任务，
+// 否则子任务的过程与“已暂停”卡片会混进主对话（demo 12-22 发现）。
+func TestAgentSubtasksHiddenFromConversation(t *testing.T) {
+	e := newTestEnv(t)
+	model := newSubtaskModel()
+	tools := []AgentToolInfo{agentToolInfo("crm.payment.query", "查询回款", contract.KindQuery)}
+	task, cat := agentRuntimeSetup(t, e, tools, &model.agentFakeModel, &agentFakeInvoker{}, func(in *CreateTaskInput) {
+		in.Goal = "对比 A、B 两家公司上季度回款"
+		in.AllowedCaps = []string{"crm.payment.query"}
+	})
+	pa := principal(task.UserID)
+	e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: &model.agentFakeModel, Invoker: &agentFakeInvoker{}, Tools: cat, Shell: &agentFakeShell{}})
+	e.runClaimed(t, task.ID)
+	if kids := e.subtaskIDs(t, task.ID); len(kids) != 2 {
+		t.Fatalf("应派出 2 个子任务: %d", len(kids))
+	}
+	got := e.mustInvoke(t, pa, "platform.assistant.conversation.get", map[string]any{"conversationId": task.ConversationID.String()})
+	tasks, _ := got["tasks"].([]any)
+	if len(tasks) != 1 || tasks[0].(map[string]any)["id"] != task.ID.String() {
+		t.Fatalf("会话 tasks 只应含主任务: %v", tasks)
+	}
+	list := e.mustInvoke(t, pa, "platform.assistant.conversation.list", map[string]any{})
+	for _, it := range list["items"].([]any) {
+		m := it.(map[string]any)
+		if m["id"] != task.ConversationID.String() {
+			continue
+		}
+		if last, _ := m["lastTask"].(map[string]any); last == nil || last["id"] != task.ID.String() {
+			t.Fatalf("lastTask 应为主任务: %v", m["lastTask"])
+		}
+	}
+}
+
+// 员工要求积极使用子代理（ADR-501）：主任务系统提示鼓励把两件以上互不依赖的调查主动拆给子任务，不必等员工开口。
+func TestAgentSubtaskPromptEncouragesSpawning(t *testing.T) {
+	for _, want := range []string{"主动", "两件以上", "不必等员工要求"} {
+		if !strings.Contains(agentSpawnSubtasksPrompt, want) {
+			t.Errorf("系统提示应包含 %q：%s", want, agentSpawnSubtasksPrompt)
+		}
+	}
+}
+
+// 主任务不限定操作范围（allowedCaps = ["*"]）时，子任务也应拿到全部查询类能力，而不是一个都没有（demo 12-22：
+// 子任务看不到任何业务操作，反复 load_skill 失败后被判为错误循环而暂停）。写操作仍然不给。
+func TestAgentSubtaskInheritsUnrestrictedQueries(t *testing.T) {
+	e := newTestEnv(t)
+	model := newSubtaskModel()
+	tools := []AgentToolInfo{
+		agentToolInfo("crm.payment.query", "查询回款", contract.KindQuery),
+		agentToolInfo("crm.payment.update", "修改回款", contract.KindMutation),
+	}
+	task, cat := agentRuntimeSetup(t, e, tools, &model.agentFakeModel, &agentFakeInvoker{}, func(in *CreateTaskInput) {
+		in.Goal = "对比 A、B 两家公司上季度回款"
+		in.AllowedCaps = []string{"*"}
+	})
+	e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: &model.agentFakeModel, Invoker: &agentFakeInvoker{}, Tools: cat, Shell: &agentFakeShell{}})
+	e.runClaimed(t, task.ID)
+	kids := e.subtaskIDs(t, task.ID)
+	if len(kids) != 2 {
+		t.Fatalf("应派出 2 个子任务: %d", len(kids))
+	}
+	e.runClaimed(t, kids[0])
+	if len(model.childReqs) == 0 {
+		t.Fatal("子任务应调用模型")
+	}
+	var hasQuery bool
+	for _, d := range model.childReqs[0].Tools {
+		if d.CapabilityID == "crm.payment.query" {
+			hasQuery = true
+		}
+		if d.CapabilityID == "crm.payment.update" {
+			t.Error("子任务不应有修改能力")
+		}
+	}
+	if !hasQuery {
+		t.Fatalf("不限定范围时子任务应有查询能力: %v", subtaskToolNames(model.childReqs[0]))
+	}
+}

@@ -36,6 +36,9 @@ const ConversationEntries = lazy(() =>
   import('./ConversationBody.tsx').then((m) => ({ default: m.ConversationEntries })),
 )
 const ContextPanel = lazy(() => import('./ConversationBody.tsx').then((m) => ({ default: m.ContextPanel })))
+// 输入框上方的计划栏与顶栏的子任务 / 后台命令按钮（ADR-501）
+const ConversationWorkDock = lazy(() => import('./WorkDock.tsx').then((m) => ({ default: m.ConversationWorkDock })))
+const ConversationWorkChip = lazy(() => import('./WorkDock.tsx').then((m) => ({ default: m.ConversationWorkChip })))
 
 const { attentionEntries, referencedTargets } = assistantThread
 
@@ -229,6 +232,11 @@ export function PersonalAssistantPage() {
     <div data-zk="assistant-page" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
       <h1 style={SR_ONLY}>{t('personalAssistant.title')}</h1>
       <TopbarSlot>
+        {!empty && thread.load.status !== 'loading' && thread.load.status !== 'error' && (
+          <Suspense fallback={null}>
+            <ConversationWorkChip entries={thread.chat.entries} narrow={narrow} />
+          </Suspense>
+        )}
         {/* 连接器不在对话里放入口/开关（工作台方式，ADR-444）：全局在侧栏「连接器」管理，需要授权时对话里出 "需要连接" 卡片 */}
         {ctx.visible && (
           <Button
@@ -327,6 +335,11 @@ export function PersonalAssistantPage() {
               <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: tokens.space[2] }}>
                 {/* 空间已满：在输入框上方提示（右侧面板收起时也能看到） */}
                 {usage?.kind === 'full' && <WorkspaceUsageView usage={usage} />}
+                {thread.load.status !== 'loading' && thread.load.status !== 'error' && (
+                  <Suspense fallback={null}>
+                    <ConversationWorkDock entries={thread.chat.entries} tasks={thread.chat.tasks} />
+                  </Suspense>
+                )}
                 {composer('dock')}
               </div>
             </div>

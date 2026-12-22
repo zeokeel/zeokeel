@@ -784,8 +784,9 @@ export function ThreadEntries({ chat, onAnswered, onRetry, onNavigate, messageAc
           return <MemorySavedNote entry={entry} {...(onNavigate ? { onNavigate } : {})} />
         return <StepRow entry={entry} taskState={taskState} now={Date.now()} onNavigate={onNavigate} />
       case 'plan':
-        // 计划卡（ADR-328）：任务进行中默认展开
-        return <PlanCard plan={entry.plan} active={!isTerminalTaskState(taskState)} />
+        // 计划卡（ADR-328）：进行中的计划固定在输入框上方（ADR-501），对话流里不重复；结束后留一行记录
+        if (!isTerminalTaskState(taskState)) return null
+        return <PlanCard plan={entry.plan} active={false} defaultOpen={false} />
       case 'question':
         // 嵌入表单（present_form，ADR-277）
         if (entry.form) return <FormChatCard entry={entry} onAnswered={onAnswered} />

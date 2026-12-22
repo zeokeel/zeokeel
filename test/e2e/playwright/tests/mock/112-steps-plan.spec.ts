@@ -96,9 +96,11 @@ test('员工：任务还在运行时处理过程显示当前动作，计划展�
   await expect(steps).toHaveAttribute('data-status', 'running', { timeout: 15_000 })
   await expect(steps.locator('[data-zk="chat-process-label"]')).toContainText('正在查看内存用量与占用最多的进程…')
   await expect(steps).not.toContainText('处理过程 ·')
-  const plan = chat.locator('[data-zk="chat-plan"]')
-  await expect(plan).toContainText('已完成 0/3')
-  await expect(plan.locator('[data-item-status="in_progress"]')).toContainText('查看内存与交换分区用量')
+  // 进行中的计划固定在输入框上方（ADR-501），一行显示当前步骤；对话流里不重复
+  await expect(chat.locator('[data-zk="chat-plan"]')).toHaveCount(0)
+  const dockPlan = page.locator('[data-zk="dock-plan"]')
+  await expect(dockPlan).toContainText('已完成 0/3')
+  await expect(dockPlan).toContainText('查看内存与交换分区用量')
   await shot(page, 'r6steps-03-running-1440')
 })
 
