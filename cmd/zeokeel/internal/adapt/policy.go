@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"unsafe"
 
 	"github.com/zeokeel/zeokeel/internal/authz"
 	"github.com/zeokeel/zeokeel/internal/expr"
@@ -26,6 +27,32 @@ type PolicyCompiler struct {
 	mu    sync.Mutex
 	cache map[string]*authz.Policy
 	order []string
+	// 最近一次 content 的哈希（大应用，ADR-504）：一次迁移对同一份 content 的每个对象各调用一次，
+	// 每次都对整份 content 求 SHA-256 会随 "对象数 × 应用大小" 增长。按底层数组与长度识别同一份 content
+	// （调用方在编译期间不修改 content）。
+	lastData *byte
+	lastLen  int
+	lastSum  [sha256.Size]byte
+}
+
+// contentSum 返回 content 的 SHA-256；与上一次是同一份 content 时直接复用。
+func (c *PolicyCompiler) contentSum(content []byte) [sha256.Size]byte {
+	var p *byte
+	if len(content) > 0 {
+		p = unsafe.SliceData(content)
+	}
+	c.mu.Lock()
+	if p != nil && p == c.lastData && len(content) == c.lastLen {
+		sum := c.lastSum
+		c.mu.Unlock()
+		return sum
+	}
+	c.mu.Unlock()
+	sum := sha256.Sum256(content)
+	c.mu.Lock()
+	c.lastData, c.lastLen, c.lastSum = p, len(content), sum
+	c.mu.Unlock()
+	return sum
 }
 
 // RowPolicyUsing 实现 physical.PolicyCompiler。
@@ -45,7 +72,7 @@ func (c *PolicyCompiler) RowPolicyUsing(appKey string, content json.RawMessage, 
 }
 
 func (c *PolicyCompiler) policy(appKey string, content []byte) (*authz.Policy, error) {
-	sum := sha256.Sum256(content)
+	sum := c.contentSum(content)
 	key := appKey + "|" + string(sum[:])
 	c.mu.Lock()
 	p, ok := c.cache[key]

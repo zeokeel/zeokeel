@@ -2,6 +2,7 @@ package schema_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -95,5 +96,35 @@ func TestLargeAppValidateBudget(t *testing.T) {
 	}
 	if best > 3*time.Second && !raceEnabled {
 		t.Fatalf("约 5 MB 应用解析加校验用时（3 次最小值）%v，超过 3 秒", best)
+	}
+}
+
+var stableIDRe = regexp.MustCompile(`, (x-zeokeel-)?id: (obj|fld|idx)_[0-9A-Z]+`)
+
+// TestLargeAppAssignIDsBudget：约 5 MB、全部缺少稳定 ID 的应用（如从外部导入）分配 ID 须在 3 秒内完成（ADR-504）。
+func TestLargeAppAssignIDsBudget(t *testing.T) {
+	if testing.Short() {
+		t.Skip("规模预算测试较慢，-short 时跳过")
+	}
+	src := []byte(stableIDRe.ReplaceAllString(richApp(2000), ""))
+	best := time.Duration(1<<63 - 1)
+	for attempt := 0; attempt < 3; attempt++ {
+		start := time.Now()
+		_, assigned, ds := dsl.AssignIDs(src)
+		took := time.Since(start)
+		if ds.HasErrors() {
+			t.Fatal(ds.Error())
+		}
+		if len(assigned) < 2000*11 {
+			t.Fatalf("分配了 %d 个 ID", len(assigned))
+		}
+		t.Logf("第 %d 次：%d 字节分配 %d 个 ID 用时 %v", attempt+1, len(src), len(assigned), took)
+		best = min(best, took)
+		if best <= 3*time.Second {
+			break
+		}
+	}
+	if best > 3*time.Second && !raceEnabled {
+		t.Fatalf("约 5 MB 应用分配稳定 ID 用时（3 次最小值）%v，超过 3 秒", best)
 	}
 }

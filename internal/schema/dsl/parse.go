@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
@@ -480,17 +481,42 @@ func bareCRDiag(src []byte) (Diagnostic, bool) {
 }
 
 func byteOffset(text string, line, col int) int {
-	off := 0
-	for i := 1; i < line; i++ {
-		j := strings.IndexByte(text[off:], '\n')
-		if j < 0 {
-			return len(text)
-		}
-		off += j + 1
+	starts := lineStartsOf(text)
+	if line < 1 {
+		line = 1
 	}
+	if line > len(starts) {
+		return len(text)
+	}
+	off := starts[line-1]
 	for c := 1; c < col && off < len(text) && text[off] != '\n'; c++ {
 		_, size := utf8.DecodeRuneInString(text[off:])
 		off += size
 	}
 	return off
+}
+
+// lineTable 缓存最近一段文本的行首偏移（大应用，ADR-504）：改写类函数对同一段文本反复按行列求偏移，
+// 原先每次从头数行，随文本长度与编辑数相乘。按字符串底层指针与长度识别同一段文本。
+type lineTable struct {
+	data   *byte
+	n      int
+	starts []int
+}
+
+var lastLines atomic.Pointer[lineTable]
+
+func lineStartsOf(text string) []int {
+	p := unsafe.StringData(text)
+	if t := lastLines.Load(); t != nil && t.data == p && t.n == len(text) {
+		return t.starts
+	}
+	starts := make([]int, 1, strings.Count(text, "\n")+1)
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\n' {
+			starts = append(starts, i+1)
+		}
+	}
+	lastLines.Store(&lineTable{data: p, n: len(text), starts: starts})
+	return starts
 }

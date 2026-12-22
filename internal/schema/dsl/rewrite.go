@@ -32,6 +32,37 @@ type edit struct {
 }
 
 func applyEdits(src string, edits []edit) string {
+	// 一次拼出结果（大应用，ADR-504）：原先每个编辑都复制整段文本，编辑数与文本长度相乘。
+	// 结果与 "按 off 从大到小依次替换" 相同：同一位置的多个编辑，后给出的排在前面。
+	order := make([]int, len(edits))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		ea, eb := edits[order[a]], edits[order[b]]
+		if ea.off != eb.off {
+			return ea.off < eb.off
+		}
+		return order[a] > order[b]
+	})
+	var b strings.Builder
+	b.Grow(len(src))
+	pos := 0
+	for _, i := range order {
+		e := edits[i]
+		if e.off < pos { // 编辑区间重叠（不应发生）：退回逐个替换
+			return applyEditsSequential(src, edits)
+		}
+		b.WriteString(src[pos:e.off])
+		b.WriteString(e.text)
+		pos = max(pos, e.end)
+	}
+	b.WriteString(src[pos:])
+	return b.String()
+}
+
+func applyEditsSequential(src string, edits []edit) string {
+	edits = append([]edit(nil), edits...)
 	sort.SliceStable(edits, func(i, j int) bool { return edits[i].off > edits[j].off })
 	for _, e := range edits {
 		src = src[:e.off] + e.text + src[e.end:]
