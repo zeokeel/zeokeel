@@ -795,6 +795,8 @@ func appendAgentNextMessages(base []AgentMessage, blocks, resultBlocks []AgentCo
 func (s *Service) handleAgentModelError(ctx context.Context, task *Task, turn *TurnRecord, opts AgentRuntimeOptions, budget agentBudgetSpec, modelErr error) (*AgentAdvanceResult, error) {
 	ce := contract.AsError(modelErr)
 	retryable := agentModelErrorRetryable(modelErr)
+	// 员工只看到业务化说明；原因记在平台日志里供排查（ADR-499）。
+	s.d.Logger.WarnContext(ctx, "助理模型调用失败", "task", task.ID, "turn", turn.Seq, "retryable", retryable, "code", ce.Code, "err", modelErr)
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	_, ferr := s.FailTurn(bg, FailTurnInput{TaskID: task.ID, Seq: turn.Seq, Response: json.RawMessage(`{"error":"模型调用失败"}`)})
 	cancel()

@@ -1,9 +1,11 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -1248,4 +1250,42 @@ func TestAgentRuntimeSkillRevoke(t *testing.T) {
 	if len(agentEventsOfType(evs, TaskEventSkillRevoked)) != 1 {
 		t.Fatalf("skill_revoked 事件数 = %d；事件 %v", len(agentEventsOfType(evs, TaskEventSkillRevoked)), taskEventTypes(evs))
 	}
+}
+
+// ADR-499：模型调用失败要在平台日志里留下原因（任务里只给员工业务化说明），否则无法排查。
+func TestAgentRuntimeModelErrorLogged(t *testing.T) {
+	var buf bytes.Buffer
+	var mu sync.Mutex
+	e := newTestEnv(t, func(d *Deps) {
+		d.Logger = slog.New(slog.NewTextHandler(&lockedWriter{w: &buf, mu: &mu}, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	})
+	bad := contract.Errorf(contract.CodeUnavailable, "上游返回 400：messages 格式不对")
+	bad.Retryable = true
+	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) { return nil, bad },
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentTextResponse("好"), nil
+		},
+	}}
+	task, _ := agentRuntimeSetup(t, e, nil, model, &agentFakeInvoker{})
+	if _, err := e.svc.RunTask(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	out := buf.String()
+	mu.Unlock()
+	if !strings.Contains(out, "助理模型调用失败") || !strings.Contains(out, "messages 格式不对") || !strings.Contains(out, task.ID.String()) {
+		t.Fatalf("日志应记录失败原因与任务: %s", out)
+	}
+}
+
+type lockedWriter struct {
+	w  *bytes.Buffer
+	mu *sync.Mutex
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }
