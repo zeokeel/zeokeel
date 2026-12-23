@@ -514,7 +514,8 @@ func checkPGUpgrade(ctx context.Context, q pgx.Tx, _ DoctorOptions) Check {
 func checkPartitions(ctx context.Context, q pgx.Tx, opts DoctorOptions) Check {
 	rows, err := q.Query(ctx, `SELECT n.nspname, c.relname FROM pg_partitioned_table p
 JOIN pg_class c ON c.oid = p.partrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = 'platform' OR n.nspname ~ '^app_[a-z][a-z0-9]*_sys$'`)
+WHERE p.partstrat = 'r' -- 只查按时间范围分区的表；哈希分区（ADR-531）的分区在迁移中一次建齐
+  AND (n.nspname = 'platform' OR n.nspname ~ '^app_[a-z][a-z0-9]*_sys$')`)
 	if err != nil {
 		return failed(err)
 	}

@@ -463,9 +463,12 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 | `platform.billing_ledger` | 按月 | 未来 3 个月 | 永久保留 |
 | `platform.notification`、`connector_call`、`sandbox_exec_result`、`user_runtime_event`、`agent_auto_rule_hit` | 按月（分区列依次为 `created_at`、`created_at`、`started_at`、`at`、`at`） | 未来 3 个月 | 超过 `retention.records_days`（默认 180 天，不少于 30 天，0 = 永久）的整月分区删除；不足整月的到期行与历史分区里的行由 `run_records_retention` 按行删除（第 15.10.1 节，ADR-530） |
 
+- **哈希分区（ADR-531）：** 按所属对象增长、不按时间过期的明细表（助理消息、任务事件、回合记录、检查点、后台命令、待办、知识页版本）按所属对象 ID `HASH` 分为 32 个分区，在迁移中一次建齐，不需要维护任务预建或删除，也不登记在 `store.PlatformPartitions`；`zeokeel doctor` 的分区检查只查按时间范围分区的表。按所属对象查询（`WHERE task_id = …`）只访问一个分区；只按 `id` 查询时访问每个分区的主键索引。
+
 - **网络日志的最短保留期（ADR-525）：** 平台与应用审计、调用日志、出网记录、助理行为记录属于网络日志，《网络安全法》第二十一条要求留存不少于六个月。这几项保留天数设置只接受 0（永久保留）或不小于 180 的整数（`platform.settings.update` 拒绝其他值）；库中已有的、或配置文件中更小的值按 180 天执行。
 - 平台分区表统一登记在 `store.PlatformPartitions`，应用分区表在 `store.AppPartitions`；初始化、`zeokeel upgrade`（平台库迁移同一事务内；应用系统表升级时）、`zeokeel serve` 启动（调度器启动时，只补建不删除）与每日维护都按清单补建分区（ADR-525）。
 - 所有分区表主键为 `PRIMARY KEY (id, <分区列>)`（分区键必须包含在唯一约束中）。因此不能再按 `id` 单列 `ON CONFLICT` 去重：确定 ID 的通知写入先按 ID 取事务级咨询锁，再以 `NOT EXISTS` 判断（ADR-530）。
+- **哈希分区的升级（ADR-531）：** 哈希分区不能把原表直接挂成分区，迁移 `0080_partition_hash_owner` 复制数据：原表改名为 `<表>_old`，建分区表并复制全部行，再批量建主键、唯一约束、索引与外键（外键一次性校验），最后删掉原表。耗时与这几张表的数据量成正比（复制加建索引，约每千万行数分钟），在升级停机窗口内完成；升级前必须备份。
 - **已有表改为分区表（ADR-528、ADR-530）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。
 - **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建分区在一个事务内进行：先以 `SHARE ROW EXCLUSIVE` 锁住兜底分区（只阻塞落进兜底分区的写入，防止搬行之后又有同范围的行落进来），除当前与预建周期外，兜底分区里出现的每个周期（包括维护停摆期间的过去周期）都补建分区：先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；过去周期的分区若已过保留期，随后按分区删除（ADR-529）。读取某张表的保留天数失败（数据库错误或值不是非负整数）时，该表本轮不删除任何分区并记录错误，不退回默认值（ADR-529）。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。

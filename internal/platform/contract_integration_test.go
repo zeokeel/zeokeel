@@ -73,7 +73,7 @@ SELECT $1, $2, 'crm', 'approval', '待审批', now() WHERE NOT EXISTS (SELECT 1 
 			// 外部待办示例（ADR-092）
 			{`INSERT INTO platform.todo (id, user_id, source, system, env, ref_id, title, url, status, created_at, updated_at)
  VALUES ($1, $2, 'external', 'erp', 'prod', 'PO-EXAMPLE', '采购订单待确认', 'https://erp.example.com/po/1', 'open', now(), now())
- ON CONFLICT (id) DO UPDATE SET status = 'open', done_at = NULL`, []any{exTodoExt, exAdminUser}},
+ ON CONFLICT (id, user_id) DO UPDATE SET status = 'open', done_at = NULL`, []any{exTodoExt, exAdminUser}}, // 待办按 user_id 哈希分区（ADR-531）
 			// 访问令牌示例（ADR-080）：服务账号与一个未吊销的个人令牌
 			{`INSERT INTO platform.users (id, username, display_name, status, is_service, created_at, updated_at) VALUES ($1, $2, 'ERP 同步', 'active', true, now(), now())
  ON CONFLICT (id) DO UPDATE SET status = 'active'`, []any{exSvcUser, exSvcClient}},

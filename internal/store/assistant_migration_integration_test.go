@@ -40,7 +40,8 @@ FROM pg_attribute WHERE attrelid = 'platform.assistant_message'::regclass AND at
 	if !slices.Equal(cols, want) {
 		t.Fatalf("assistant_message 列 = %v", cols)
 	}
-	idx := queryStrings(t, sdb, `SELECT indexname::text FROM pg_indexes WHERE schemaname = 'platform' AND tablename LIKE 'assistant\_%' ORDER BY 1`)
+	idx := queryStrings(t, sdb, `SELECT indexname::text FROM pg_indexes WHERE schemaname = 'platform' AND tablename LIKE 'assistant\_%'
+  AND tablename !~ '_p[0-9]{2}$' ORDER BY 1`) // 不含哈希分区上的索引（ADR-531）
 	if !slices.Equal(idx, []string{"assistant_conversation_pkey", "assistant_feedback_pkey", "assistant_message_pkey", "ix_assistant_conversation_user",
 		"ix_assistant_feedback_conversation", "ix_assistant_feedback_updated", "ux_assistant_message_idem"}) {
 		t.Fatalf("索引 = %v", idx)
