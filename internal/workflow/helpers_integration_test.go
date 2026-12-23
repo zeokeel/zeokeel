@@ -233,8 +233,11 @@ func newTestEnvIn(t *testing.T, envOf contract.Env, resources ...string) *testEn
 	ddl += ";\n" + strings.Join(chain.DDL(), ";\n")
 	ctx := context.Background()
 	if err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: n.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, ddl)
-		return err
+		if _, err := tx.Exec(ctx, ddl); err != nil {
+			return err
+		}
+		// 入站日志按月分区（ADR-532；正式环境由 sysdb 按 store.AppPartitions 补建）
+		return store.EnsureMonthlyPartitions(ctx, tx, n.SysSchema, "inbound_log", time.Now(), 3)
 	}); err != nil {
 		t.Fatalf("建系统表: %v", err)
 	}

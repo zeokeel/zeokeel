@@ -456,6 +456,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 | `platform.audit` | 按月 | 未来 3 个月 | 超过 `audit.retention_days`（默认 365 天）的整月分区删除 |
 | `app_<key>_sys.audit` | 按月 | 未来 3 个月 | 同上；测试环境固定 30 天（第 6.20.4 节） |
 | `app_<key>_sys.record_history` | 按月 | 未来 3 个月 | 不自动删除 |
+| `app_<key>_sys.inbound_log` | 按月 | 未来 3 个月 | 整月早于 30 天的分区删除；其余到期行由 `inbound_log_cleanup` 按行删除（ADR-532） |
 | `platform.call_log` | 按天 | 未来 7 天 | 超过 `call_log.retention_days`（默认 180 天）的分区删除 |
 | `platform.sandbox_egress` | 按月 | 未来 3 个月 | 超过配置 `runtime.egress.retention_days`（默认 180 天）的整月分区删除；保留期内不足整月的过期行由运行时 GC 按行删除（第 20.2.6 节） |
 | `platform.agent_activity` | 按月 | 未来 3 个月 | 超过 `agent.activity_retention_days`（默认 180 天）的整月分区删除 |

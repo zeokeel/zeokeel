@@ -50,6 +50,7 @@ func AppPartitions(sysSchema string) []PartitionTable {
 	return []PartitionTable{
 		{Schema: sysSchema, Table: "audit", Monthly: true, Ahead: 3},
 		{Schema: sysSchema, Table: "record_history", Monthly: true, Ahead: 3},
+		{Schema: sysSchema, Table: "inbound_log", Monthly: true, Ahead: 3}, // ADR-532
 	}
 }
 

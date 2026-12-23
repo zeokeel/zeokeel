@@ -238,6 +238,9 @@ func (e *Engine) maintainTable(ctx context.Context, s partitionSpec, now time.Ti
 const TestEnvRetention = 30 * 24 * time.Hour
 
 // appPartitionSpecs 返回应用审计与变更历史的分区维护规格；测试环境的审计保留 30 天（不取 audit.retention_days）。
+// inboundLogRetention 是入站日志的保留期（ADR-081 第 5 条）。
+const inboundLogRetention = 30 * 24 * time.Hour
+
 func appPartitionSpecs(n store.AppNames, audit time.Duration) []partitionSpec {
 	if n.Env.IsTest() {
 		audit = TestEnvRetention
@@ -245,6 +248,8 @@ func appPartitionSpecs(n store.AppNames, audit time.Duration) []partitionSpec {
 	return []partitionSpec{
 		{schema: n.SysSchema, table: "audit", monthly: true, ahead: 3, keep: audit, owner: n.OwnerRole},
 		{schema: n.SysSchema, table: "record_history", monthly: true, ahead: 3, owner: n.OwnerRole},
+		// 入站日志保留 30 天（ADR-081）：整月过期的分区删除，不足整月的由 inbound_log_cleanup 按行删除（ADR-532）
+		{schema: n.SysSchema, table: "inbound_log", monthly: true, ahead: 3, keep: inboundLogRetention, owner: n.OwnerRole},
 	}
 }
 

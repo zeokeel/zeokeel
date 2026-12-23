@@ -64,7 +64,7 @@ CREATE INDEX IF NOT EXISTS ix_approval_task_delegated ON {{sys}}.approval_task (
 
 -- M4：入站与公开表单的投递日志（第 11.10 节，ADR-081 第 5 条）：保留 30 天。
 CREATE TABLE IF NOT EXISTS {{sys}}.inbound_log (
-  id          uuid PRIMARY KEY,
+  id          uuid NOT NULL,
   kind        text NOT NULL,            -- inbound | public_form
   inbound_id  text NOT NULL,            -- 资源稳定 ID（inb_… / pbf_…）
   name        text NOT NULL,            -- 资源名
@@ -76,11 +76,41 @@ CREATE TABLE IF NOT EXISTS {{sys}}.inbound_log (
   event_id    uuid,
   record_id   uuid,
   error       text,
-  duration_ms int NOT NULL DEFAULT 0
-);
+  duration_ms int NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, at)
+) PARTITION BY RANGE (at);                 -- 按月分区（ADR-532），兜底分区与预建分区由 store.AppPartitions 补建
 CREATE INDEX IF NOT EXISTS ix_inbound_log_at ON {{sys}}.inbound_log (at DESC);
 CREATE INDEX IF NOT EXISTS ix_inbound_log_name ON {{sys}}.inbound_log (kind, name, at DESC);
 GRANT SELECT, INSERT, DELETE ON {{sys}}.inbound_log TO {{rw}};
+
+-- ADR-532：旧应用的 inbound_log 是普通表，改为按月分区：原表改名为 inbound_log_legacy 作为历史分区挂上（不复制数据），
+-- 上界为升级当月的下月初（UTC；有更晚的行时取其所在月的下月初）；表为空时直接删掉。已是分区表时跳过（可重复执行）。
+DO $do$
+DECLARE
+  upper timestamp;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_partitioned_table WHERE partrelid = to_regclass('{{sys}}.inbound_log')) THEN
+    RETURN;
+  END IF;
+  ALTER TABLE {{sys}}.inbound_log RENAME TO inbound_log_legacy;
+  ALTER INDEX {{sys}}.inbound_log_pkey RENAME TO inbound_log_pkey_legacy;
+  ALTER INDEX {{sys}}.ix_inbound_log_at RENAME TO ix_inbound_log_at_legacy;
+  ALTER INDEX {{sys}}.ix_inbound_log_name RENAME TO ix_inbound_log_name_legacy;
+  CREATE TABLE {{sys}}.inbound_log (LIKE {{sys}}.inbound_log_legacy INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING STORAGE,
+    PRIMARY KEY (id, at)) PARTITION BY RANGE (at);
+  CREATE INDEX ix_inbound_log_at ON {{sys}}.inbound_log (at DESC);
+  CREATE INDEX ix_inbound_log_name ON {{sys}}.inbound_log (kind, name, at DESC);
+  GRANT SELECT, INSERT, DELETE ON {{sys}}.inbound_log TO {{rw}};
+  IF NOT EXISTS (SELECT 1 FROM {{sys}}.inbound_log_legacy) THEN
+    DROP TABLE {{sys}}.inbound_log_legacy;
+    RETURN;
+  END IF;
+  ALTER TABLE {{sys}}.inbound_log_legacy DROP CONSTRAINT inbound_log_pkey_legacy;
+  SELECT greatest(date_trunc('month', now() AT TIME ZONE 'UTC'), coalesce(date_trunc('month', max(at) AT TIME ZONE 'UTC'), '-infinity'))
+         + interval '1 month' INTO upper FROM {{sys}}.inbound_log_legacy;
+  EXECUTE format('ALTER TABLE {{sys}}.inbound_log ATTACH PARTITION {{sys}}.inbound_log_legacy FOR VALUES FROM (MINVALUE) TO (%L)', upper::text || '+00');
+END
+$do$;
 
 -- M5：服务时限计时（第 11.12 节，ADR-091）：每条记录、每个 SLA 一行。elapsed_s 为已累计的工作秒数（不含当前运行段），
 -- segment_from 为当前运行段的起点（暂停或停止时为空）；row_version 为已处理的记录版本（丢弃更旧的事件）。

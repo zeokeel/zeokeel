@@ -330,3 +330,41 @@ func TestInboundCapabilities(t *testing.T) {
 		t.Fatalf("非管理员：%v", err)
 	}
 }
+
+// 入站日志按月分区（ADR-532）：整月早于 30 天的分区由每日分区维护删除，保留期内的分区保留。
+func TestInboundLogPartitionExpiry(t *testing.T) {
+	if testing.Short() {
+		t.Skip("集成测试")
+	}
+	te := newTestEnv(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old := time.Date(now.Year(), now.Month()-3, 1, 0, 0, 0, 0, time.UTC)
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: te.names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
+		return store.EnsureMonthlyPartitions(ctx, tx, te.names.SysSchema, "inbound_log", old, 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE platform.app SET status = 'active' WHERE key = $1`, te.key)
+		return err
+	})
+	if err := te.e.RunSystemTask(ctx, "partition_maintenance"); err != nil {
+		t.Fatal(err)
+	}
+	exists := func(name string) bool {
+		var ok bool
+		if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: te.names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if exists(te.names.SysSchema + ".inbound_log_" + old.Format("200601")) {
+		t.Error("30 天前的整月分区应删除")
+	}
+	if !exists(te.names.SysSchema + ".inbound_log_" + now.Format("200601")) {
+		t.Error("当月分区应保留")
+	}
+}

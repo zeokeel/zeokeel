@@ -487,7 +487,7 @@ GRANT SELECT, INSERT, UPDATE ON {{sys}}.posting_entry TO {{rw}};
 
 -- 入站与公开表单的投递日志（第 11.10 节，ADR-081 第 5 条）：保留 30 天。
 CREATE TABLE IF NOT EXISTS {{sys}}.inbound_log (
-  id          uuid PRIMARY KEY,
+  id          uuid NOT NULL,
   kind        text NOT NULL,            -- inbound | public_form
   inbound_id  text NOT NULL,            -- 资源稳定 ID（inb_… / pbf_…）
   name        text NOT NULL,            -- 资源名
@@ -499,8 +499,9 @@ CREATE TABLE IF NOT EXISTS {{sys}}.inbound_log (
   event_id    uuid,
   record_id   uuid,
   error       text,
-  duration_ms int NOT NULL DEFAULT 0
-);
+  duration_ms int NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, at)
+) PARTITION BY RANGE (at);                 -- 按月分区（ADR-532），兜底分区与预建分区由 store.AppPartitions 补建
 CREATE INDEX IF NOT EXISTS ix_inbound_log_at ON {{sys}}.inbound_log (at DESC);
 CREATE INDEX IF NOT EXISTS ix_inbound_log_name ON {{sys}}.inbound_log (kind, name, at DESC);
 GRANT SELECT, INSERT, DELETE ON {{sys}}.inbound_log TO {{rw}};

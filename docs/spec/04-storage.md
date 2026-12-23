@@ -1186,7 +1186,7 @@ CREATE TABLE app_<key>_sys.secret (
 
 ```sql
 CREATE TABLE app_<key>_sys.inbound_log (
-  id          uuid PRIMARY KEY,            -- UUIDv7
+  id          uuid NOT NULL,               -- UUIDv7
   kind        text NOT NULL,               -- inbound | public_form
   inbound_id  text NOT NULL,               -- 资源稳定 ID
   name        text NOT NULL,               -- 资源名
@@ -1198,8 +1198,9 @@ CREATE TABLE app_<key>_sys.inbound_log (
   event_id    uuid,                        -- emit 模式产生的事件
   record_id   uuid,                        -- 公开表单创建的记录
   error       text,                        -- 失败原因（不含请求体与密钥）
-  duration_ms int NOT NULL DEFAULT 0
-);
+  duration_ms int NOT NULL DEFAULT 0,
+  PRIMARY KEY (id, at)
+) PARTITION BY RANGE (at);                 -- 按月分区（ADR-532）
 CREATE INDEX ix_inbound_log_at ON app_<key>_sys.inbound_log (at DESC);
 CREATE INDEX ix_inbound_log_name ON app_<key>_sys.inbound_log (kind, name, at DESC);
 ```
@@ -1207,6 +1208,7 @@ CREATE INDEX ix_inbound_log_name ON app_<key>_sys.inbound_log (kind, name, at DE
 - 每次投递写一行；被拒绝的请求（鉴权失败、防刷未通过）按接口每秒最多记 1 条。不保存请求体。
 - 公开表单的 "每天总数" 限制按本表当天（应用时区）`outcome = accepted` 的行数计算。
 - 系统任务 `inbound_log_cleanup`（每天 04:15）删除 30 天前的行（正式版与测试版）。
+- 按月分区（ADR-532）：兜底分区与未来 3 个月的分区由 `store.AppPartitions` 在建表、升级、启动与每日分区维护时补建；整月早于 30 天的分区由分区维护（03:30）删除，剩下不足整月的到期行由 `inbound_log_cleanup` 删除。旧应用的普通表在 `zeokeel upgrade` 时改名为 `inbound_log_legacy` 挂成历史分区（不复制数据）。
 
 ### 4.6.4 服务时限计时（M5，ADR-091）
 
