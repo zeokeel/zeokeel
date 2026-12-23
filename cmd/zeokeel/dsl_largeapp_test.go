@@ -28,7 +28,11 @@ func TestLargeAppProdEditBudget(t *testing.T) {
 		t.Fatal(r.Diagnostics.Errors()[0])
 	}
 	best := time.Duration(1<<63 - 1)
-	for i := 0; i < 3; i++ {
+	rounds := 3
+	if raceEnabled && !fullTests() {
+		rounds = 1 // -race 下不检查用时预算，只验证结果；非夜间运行只做 1 次
+	}
+	for i := 0; i < rounds; i++ {
 		edited := strings.Replace(src, "title: 对象1000}", "title: 对象1000改"+strconv.Itoa(i)+"}", 1)
 		if edited == src {
 			t.Fatal("测试替换未命中")

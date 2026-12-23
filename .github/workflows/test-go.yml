@@ -62,6 +62,10 @@ jobs:
     name: Go（分片 ${{ matrix.shard }}）
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
     runs-on: ubuntu-24.04
+    env:
+      # 耗时测试的全量版本（DSL 改名完备性、增量检查一致性、变异预演等）只在夜间与手动触发时运行；
+      # 发布前（full: true）运行抽样版本，避免单个分片拖到半小时（规格第 17.4 节、ADR-522）。
+      ZK_TEST_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
     strategy:
       fail-fast: false
       matrix:

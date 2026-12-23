@@ -17,7 +17,7 @@ import (
 )
 
 // TestDSLMutationRehearse：检查器放行的模板与变异，首次发布的迁移计划在 PostgreSQL 19 临时 schema 中预演成功，
-// 预演后的结构与目标模型一致（ADR-508：过了检查器就能建表）。每个模板 ZK_DSL_FUZZ_DB_N（缺省 6）组变异。
+// 预演后的结构与目标模型一致（ADR-508：过了检查器就能建表）。每个模板 ZK_DSL_FUZZ_DB_N 组变异：夜间全量（ZK_TEST_FULL=1）缺省 6，其余缺省 2。
 func TestDSLMutationRehearse(t *testing.T) {
 	if testing.Short() {
 		t.Skip("集成测试")
@@ -33,7 +33,10 @@ func TestDSLMutationRehearse(t *testing.T) {
 	defer mig.Close()
 	ex := &exec.Executor{Pool: mig, LockConn: func(ctx context.Context) (*pgx.Conn, error) { return pgx.Connect(ctx, d.migratorDSN) },
 		LockBackoff: 5 * time.Millisecond}
-	n := 6
+	n := 2
+	if fullTests() {
+		n = 6
+	}
 	if v, err := strconv.Atoi(os.Getenv("ZK_DSL_FUZZ_DB_N")); err == nil {
 		n = v
 	}

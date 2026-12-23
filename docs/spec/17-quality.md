@@ -80,6 +80,8 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、核心 PG 集成白名单 `test-core`、前端逻辑单测 `test-web-pr`、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、完整前端 vitest（页面/样式/性能）、Playwright 浏览器端到端、amd64 本体镜像（含 sandbox.img）在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布（`release.yml` + `ci.yml` 的 `full: true`）运行完整检查，构建可复现的 `sandbox.img` 与本体镜像、推送 GHCR，并生成/发布唯一 `docker-compose.yaml`（ADR-454）；不再构建/保存 postgres、caddy 镜像或离线综合包。
 
+**耗时测试的抽样与全量（ADR-522）**：`cmd/zeokeel` 中按种子穷举的 DSL 测试有抽样与全量两档，由环境变量 `ZK_TEST_FULL=1` 选择全量；CI 只在夜间（schedule）与手动（workflow_dispatch）触发的完整 Go 分片中设置它，发布前的完整检查与本机 `test` 运行抽样版本。抽样版本仍覆盖全部种子类别，只减少规模：`TestRenameEverything` 只对正向用例库改名（全量另含全部官方模板）；`TestIncrementalMatchesFull` 每个种子 5 组修改（全量 30 组）；`TestDSLMutationRehearse` 每个模板 2 组变异（全量 6 组）；`TestLargeAppProdEditBudget` 在 `-race` 下只做 1 次（全量 3 次；`-race` 下本来就不检查用时预算）。`ZK_DSL_INC_N`、`ZK_DSL_FUZZ_DB_N` 显式设置时优先。
+
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
 | 检查 | gofmt、go vet、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章）；staticcheck 在夜间/手动全量运行 | 阻止合并 |

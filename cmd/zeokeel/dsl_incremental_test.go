@@ -12,11 +12,11 @@ import (
 
 // TestIncrementalMatchesFull：增量检查（按资源缓存诊断，ADR-512）必须与关闭缓存的全量检查逐条一致。
 // 每个种子先检查一次原样（预热缓存），再做 1–3 处随机语义修改后检查：开缓存与关缓存的诊断（含顺序、行号）完全相同。
-// 默认每个种子 ZK_DSL_INC_N（缺省 30，-short 时 5）组。
+// 每个种子 ZK_DSL_INC_N 组：夜间全量（ZK_TEST_FULL=1）缺省 30，其余缺省 5。
 func TestIncrementalMatchesFull(t *testing.T) {
-	n := 30
-	if testing.Short() {
-		n = 5
+	n := 5
+	if fullTests() && !testing.Short() {
+		n = 30
 	}
 	if v, err := strconv.Atoi(os.Getenv("ZK_DSL_INC_N")); err == nil {
 		n = v

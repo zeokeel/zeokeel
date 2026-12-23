@@ -18,8 +18,8 @@ var inherentConflict = regexp.MustCompile(`^/spec/permissions/\d+/when$|^/spec/d
 func TestRenameEverything(t *testing.T) {
 	const key = "rn"
 	for _, seed := range fuzzSeeds(t) {
-		if testing.Short() && !strings.HasPrefix(seed.name, "corpus/") {
-			continue // 短测试只跑正向用例库
+		if (testing.Short() || !fullTests()) && !strings.HasPrefix(seed.name, "corpus/") {
+			continue // 短测试与非夜间运行只跑正向用例库；官方模板的全量改名在夜间定时任务中运行（ZK_TEST_FULL=1）
 		}
 		t.Run(seed.name, func(t *testing.T) {
 			t.Parallel()
