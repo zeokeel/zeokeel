@@ -300,7 +300,9 @@ func (e *testEnv) billingEnsureAuditPartitions(t *testing.T, at time.Time) {
 		t.Fatalf("连接超级用户: %v", err)
 	}
 	defer conn.Close(ctx)
-	if err := store.EnsureMonthlyPartitions(ctx, conn, store.PlatformSchema, "audit", at, 1); err != nil {
+	if err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		return store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "audit", at, 1)
+	}); err != nil {
 		t.Fatalf("创建审计分区: %v", err)
 	}
 }

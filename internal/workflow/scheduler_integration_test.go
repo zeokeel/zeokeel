@@ -449,12 +449,13 @@ func TestPartitionMaintenanceKeepForever(t *testing.T) {
 	now := time.Now().UTC()
 	old := time.Date(now.Year()-2, now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
-		for _, k := range []string{"audit.retention_days", "call_log.retention_days"} {
-			if err := store.PutSetting(ctx, tx, k, 0, "", now); err != nil {
-				return err
-			}
+		if err := store.PutSetting(ctx, tx, "audit.retention_days", 0, "", now); err != nil {
+			return err
 		}
-		return nil
+		// 设置校验接受 0.0 这类整数值的小数写法，jsonb 原样保存：也按 0（永久）处理，不能回落到默认值
+		_, err := tx.Exec(ctx, `INSERT INTO platform.setting (key, value, updated_at) VALUES ('call_log.retention_days', '0.0'::jsonb, now())
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
+		return err
 	})
 	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
 		if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "audit", old, 0); err != nil {

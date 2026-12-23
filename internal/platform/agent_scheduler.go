@@ -418,12 +418,14 @@ func (s *Service) expireWaitingTask(ctx context.Context, id uuid.UUID, resumeApp
 			return nil
 		}
 		confirmDone, isConfirmation := false, false
+		var confID uuid.UUID // 等待的确认 ID（等待对象 ID 是合法 uuid 时）
 		if task.State == TaskWaitingApproval && (task.WaitingFor.Type == WaitingApproval || task.WaitingFor.Type == WaitingConfirmation) {
 			var status string
 			var expires time.Time
 			// 等待对象 ID 不是 uuid（例如审批实例以外的标识）时没有对应的确认；按主键查询（ADR-526）。
 			qerr := pgx.ErrNoRows
-			if confID, perr := uuid.Parse(task.WaitingFor.ID); perr == nil {
+			if id, perr := uuid.Parse(task.WaitingFor.ID); perr == nil {
+				confID = id
 				qerr = tx.QueryRow(ctx, `SELECT status, expires_at FROM platform.pending_confirmation WHERE id = $1`, confID).Scan(&status, &expires)
 			}
 			isConfirmation = qerr == nil || task.WaitingFor.Type == WaitingConfirmation
@@ -453,9 +455,9 @@ func (s *Service) expireWaitingTask(ctx context.Context, id uuid.UUID, resumeApp
 		}
 		if confirmDone {
 			// 同步把仍 pending 的确认置为 expired（确认列表/审计口径一致；已 rejected/failed 保持不变）。
-			// confirmDone 只在上面按 uuid 查到确认时为 true，这里的 ID 一定是合法 uuid。
+			// confirmDone 只在上面按 uuid 查到确认时为 true，confID 已解析
 			if _, uerr := tx.Exec(ctx, `UPDATE platform.pending_confirmation SET status = 'expired'
-WHERE id = $1::uuid AND status = 'pending'`, task.WaitingFor.ID); uerr != nil {
+WHERE id = $1 AND status = 'pending'`, confID); uerr != nil {
 				return fmt.Errorf("使过期确认失效: %w", uerr)
 			}
 		}

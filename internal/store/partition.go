@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -97,7 +98,7 @@ WHERE pt.partrelid = to_regclass($1)`, p.Qualified()).Scan(&col)
 
 // EnsurePartitions 创建兜底分区，以及 now 所在周期起之后 ahead 个周期的分区（可重复执行）。
 // 兜底分区里落在新分区范围内的行（维护任务曾长期未运行）在同一事务内搬进新分区后再挂上，不丢行（ADR-525）。
-// 调用方以表 owner 身份执行；表不存在或不是分区表时返回错误。
+// 调用方以表 owner 身份在事务中执行（搬行与挂分区要么都成功、要么都不生效）；表不存在或不是分区表时返回错误。
 func EnsurePartitions(ctx context.Context, q DBTX, p PartitionTable, now time.Time, ahead int) error {
 	def := pgx.Identifier{p.Schema, p.DefaultPartitionName()}.Sanitize()
 	if _, err := q.Exec(ctx, `CREATE TABLE IF NOT EXISTS `+def+` PARTITION OF `+p.ident()+` DEFAULT`); err != nil {
@@ -111,13 +112,42 @@ func EnsurePartitions(ctx context.Context, q DBTX, p PartitionTable, now time.Ti
 	if err != nil {
 		return err
 	}
+	// 先锁住兜底分区：否则把行搬走之后、挂上新分区之前，新写入的同范围的行又落进兜底分区，挂分区时报约束冲突。
+	// 只阻塞落进兜底分区的写入（正常写入落在各自的分区上），到事务结束释放。
+	if _, err := q.Exec(ctx, `LOCK TABLE `+def+` IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return fmt.Errorf("锁定兜底分区 %s: %w", def, err)
+	}
+	periods := map[time.Time]bool{}
 	start := PeriodStart(now, p.Monthly)
 	for k := 0; k <= ahead; k++ {
-		from, to := periodAdd(start, p.Monthly, k), periodAdd(start, p.Monthly, k+1)
+		periods[periodAdd(start, p.Monthly, k)] = true
+	}
+	// 维护停摆期间落进兜底分区的过去周期，也补建分区把行搬过去（过期的随后由维护删除）
+	unit := "day"
+	if p.Monthly {
+		unit = "month"
+	}
+	rows, err := q.Query(ctx, `SELECT DISTINCT date_trunc('`+unit+`', `+pgx.Identifier{key}.Sanitize()+` AT TIME ZONE 'UTC') FROM `+def)
+	if err != nil {
+		return fmt.Errorf("读取兜底分区 %s: %w", def, err)
+	}
+	stray, err := pgx.CollectRows(rows, pgx.RowTo[time.Time])
+	if err != nil {
+		return fmt.Errorf("读取兜底分区 %s: %w", def, err)
+	}
+	for _, t := range stray {
+		periods[time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)] = true
+	}
+	ordered := make([]time.Time, 0, len(periods))
+	for t := range periods {
+		ordered = append(ordered, t)
+	}
+	slices.SortFunc(ordered, func(a, b time.Time) int { return a.Compare(b) })
+	for _, from := range ordered {
 		if hasLegacy && from.Before(legacyUpper) {
 			continue // 历史分区已覆盖（ADR-528）
 		}
-		if err := ensurePartition(ctx, q, p, key, from, to); err != nil {
+		if err := ensurePartition(ctx, q, p, key, from, periodAdd(from, p.Monthly, 1)); err != nil {
 			return err
 		}
 	}
@@ -250,32 +280,4 @@ func DropPartition(ctx context.Context, q DBTX, p PartitionTable, name string) e
 		return fmt.Errorf("删除分区 %s: %w", part, err)
 	}
 	return nil
-}
-
-// PurgeDefaultPartition 按批删除兜底分区中早于 cutoff 的行（每批最多 batch 行），返回删除总行数。
-func PurgeDefaultPartition(ctx context.Context, q DBTX, p PartitionTable, cutoff time.Time, batch int) (int64, error) {
-	if batch <= 0 {
-		batch = 10000
-	}
-	key, err := partitionKey(ctx, q, p)
-	if err != nil {
-		return 0, err
-	}
-	def := pgx.Identifier{p.Schema, p.DefaultPartitionName()}.Sanitize()
-	col := pgx.Identifier{key}.Sanitize()
-	sql := `DELETE FROM ` + def + ` WHERE ctid = ANY (ARRAY(SELECT ctid FROM ` + def + ` WHERE ` + col + ` < $1 LIMIT $2))`
-	var total int64
-	for {
-		tag, err := q.Exec(ctx, sql, cutoff, batch)
-		if err != nil {
-			return total, fmt.Errorf("清理兜底分区 %s: %w", def, err)
-		}
-		total += tag.RowsAffected()
-		if tag.RowsAffected() < int64(batch) {
-			return total, nil
-		}
-		if err := ctx.Err(); err != nil {
-			return total, err
-		}
-	}
 }

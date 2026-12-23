@@ -467,7 +467,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 - 所有分区表主键为 `PRIMARY KEY (id, at)`（分区键必须包含在唯一约束中）。
 - **已有表改为分区表（ADR-528）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。
-- **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建某周期的分区时，如果兜底分区里已有落在该范围内的行，在同一事务内先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；兜底分区里早于保留期的行按批（每批 10,000 行）删除。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
+- **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建分区在一个事务内进行：先以 `SHARE ROW EXCLUSIVE` 锁住兜底分区（只阻塞落进兜底分区的写入，防止搬行之后又有同范围的行落进来），除当前与预建周期外，兜底分区里出现的每个周期（包括维护停摆期间的过去周期）都补建分区：先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；过去周期的分区若已过保留期，随后按分区删除（ADR-529）。读取某张表的保留天数失败（数据库错误或值不是非负整数）时，该表本轮不删除任何分区并记录错误，不退回默认值（ADR-529）。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
 - 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
 - 删除分区：每个过期分区一个短事务，`lock_timeout = 5s`，`ALTER TABLE <表> DETACH PARTITION <分区>` 后 `DROP TABLE <分区>`；拿不到锁时跳过，第二天再删。有兜底分区的表不允许 `DETACH … CONCURRENTLY`（PG 报 "cannot detach partitions concurrently when a default partition exists"），因此使用普通 `DETACH`，它只短暂持有父表锁。
 

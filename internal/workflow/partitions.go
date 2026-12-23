@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/jackc/pgerrcode"
@@ -36,28 +37,37 @@ const (
 	DefaultNetworkLogRetentionDays = 180
 )
 
-func (e *Engine) auditRetention(ctx context.Context) time.Duration {
+func (e *Engine) auditRetention(ctx context.Context) (time.Duration, error) {
 	return e.networkLogRetention(ctx, "audit.retention_days", defaultAuditRetentionDays)
 }
 
-// networkLogRetention 读取网络日志的保留天数设置：缺省或无法解析时取 def；0 表示永久保留（返回 0）；
-// 其他值不低于 MinNetworkLogRetentionDays（ADR-525）。
-func (e *Engine) networkLogRetention(ctx context.Context, key string, def int) time.Duration {
+// networkLogRetention 读取网络日志的保留天数设置：未设置时取 def；0 表示永久保留（返回 0）；
+// 其他值不低于 MinNetworkLogRetentionDays（ADR-525）。读取失败或值不是非负整数时返回错误：
+// 调用方据此不删除该表的分区，不能回落到默认值删掉管理员要保留的数据。
+func (e *Engine) networkLogRetention(ctx context.Context, key string, def int) (time.Duration, error) {
 	days := def
-	_ = e.q.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+	err := e.q.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		raw, err := store.GetSetting(ctx, tx, key)
-		if err == nil && len(raw) > 0 {
-			var d int
-			if json.Unmarshal(raw, &d) == nil && d >= 0 {
-				days = d
-			}
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
 		}
+		if err != nil {
+			return err
+		}
+		var f float64 // 设置校验接受 365.0 这类写法，jsonb 原样保存
+		if json.Unmarshal(raw, &f) != nil || f < 0 || f != math.Trunc(f) || f > 1e6 {
+			return fmt.Errorf("设置 %s 不是非负整数: %s", key, raw)
+		}
+		days = int(f)
 		return nil
 	})
-	if days == 0 {
-		return 0
+	if err != nil {
+		return 0, fmt.Errorf("读取保留天数 %s: %w", key, err)
 	}
-	return clampNetworkLog(time.Duration(days) * 24 * time.Hour)
+	if days == 0 {
+		return 0, nil
+	}
+	return clampNetworkLog(time.Duration(days) * 24 * time.Hour), nil
 }
 
 func clampNetworkLog(d time.Duration) time.Duration {
@@ -66,11 +76,11 @@ func clampNetworkLog(d time.Duration) time.Duration {
 
 // platformKeep 返回平台分区表的保留期（ADR-525）：审计取 audit.retention_days（默认 365），
 // 调用日志取 call_log.retention_days、助理行为记录取 agent.activity_retention_days（默认 180），
-// 出网记录取配置 runtime.egress.retention_days（默认 180）；都不低于 180 天。
-func (e *Engine) platformKeep(ctx context.Context, table string, audit time.Duration) time.Duration {
+// 出网记录取配置 runtime.egress.retention_days（默认 180）；都不低于 180 天。其他表（计费）不按分区删除。
+func (e *Engine) platformKeep(ctx context.Context, table string, audit time.Duration) (time.Duration, error) {
 	switch table {
 	case "audit":
-		return audit
+		return audit, nil
 	case "call_log":
 		return e.networkLogRetention(ctx, "call_log.retention_days", DefaultNetworkLogRetentionDays)
 	case "agent_activity":
@@ -80,24 +90,33 @@ func (e *Engine) platformKeep(ctx context.Context, table string, audit time.Dura
 		if days <= 0 {
 			days = DefaultNetworkLogRetentionDays
 		}
-		return clampNetworkLog(time.Duration(days) * 24 * time.Hour)
+		return clampNetworkLog(time.Duration(days) * 24 * time.Hour), nil
 	}
-	return 0
+	return 0, nil
 }
 
 // partitionSpecs 返回平台（store.PlatformPartitions，ADR-525）与全部 active 应用的分区维护规格，以及测试环境应用。
-func (e *Engine) partitionSpecs(ctx context.Context) ([]partitionSpec, []store.AppNames, error) {
-	audit := e.auditRetention(ctx)
-	var specs []partitionSpec
-	for _, p := range store.PlatformPartitions {
-		specs = append(specs, partitionSpec{schema: p.Schema, table: p.Table, monthly: p.Monthly, ahead: p.Ahead,
-			keep: e.platformKeep(ctx, p.Table, audit), owner: store.RolePlatformOwner})
+// 保留天数读取失败的表只补建分区、不删除，错误随 readErr 返回。
+func (e *Engine) partitionSpecs(ctx context.Context) (specs []partitionSpec, tests []store.AppNames, readErr error, err error) {
+	var readErrs []error
+	audit, aerr := e.auditRetention(ctx)
+	if aerr != nil {
+		readErrs = append(readErrs, aerr) // audit 为 0：平台与应用审计本轮都不删除
 	}
+	for _, p := range store.PlatformPartitions {
+		keep, kerr := e.platformKeep(ctx, p.Table, audit)
+		if kerr != nil {
+			readErrs = append(readErrs, kerr)
+			keep = 0
+		}
+		specs = append(specs, partitionSpec{schema: p.Schema, table: p.Table, monthly: p.Monthly, ahead: p.Ahead,
+			keep: keep, owner: store.RolePlatformOwner})
+	}
+	readErr = errors.Join(readErrs...)
 	apps, err := e.ActiveApps(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	var tests []store.AppNames
 	for _, app := range apps {
 		n, err := store.AppNamesFor(app)
 		if err != nil {
@@ -108,7 +127,7 @@ func (e *Engine) partitionSpecs(ctx context.Context) ([]partitionSpec, []store.A
 			tests = append(tests, n)
 		}
 	}
-	return specs, tests, nil
+	return specs, tests, readErr, nil
 }
 
 // EnsurePartitions 只补建全部分区表的兜底分区与预建分区，不删除过期分区（启动时执行，ADR-525）。
@@ -116,7 +135,7 @@ func (e *Engine) EnsurePartitions(ctx context.Context) error {
 	if e.d.Migrator == nil {
 		return errors.New("分区维护需要 migrator 池")
 	}
-	specs, _, err := e.partitionSpecs(ctx)
+	specs, _, _, err := e.partitionSpecs(ctx) // 只补建，不需要保留天数
 	if err != nil {
 		return err
 	}
@@ -136,12 +155,16 @@ func (e *Engine) maintainPartitions(ctx context.Context) error {
 	if e.d.Migrator == nil {
 		return errors.New("分区维护需要 migrator 池")
 	}
-	specs, tests, err := e.partitionSpecs(ctx)
+	specs, tests, readErr, err := e.partitionSpecs(ctx)
 	if err != nil {
 		return err
 	}
 	now := e.d.Now().UTC()
 	var errs []error
+	if readErr != nil {
+		e.d.Logger.Error("读取保留天数失败，相关表本轮只补建分区、不删除", "err", readErr)
+		errs = append(errs, readErr)
+	}
 	for _, n := range tests {
 		if err := e.purgeInterceptedEffects(ctx, n, now); err != nil {
 			e.d.Logger.Error("清理拦截记录失败", "app", n.Ref, "err", err)
@@ -157,8 +180,8 @@ func (e *Engine) maintainPartitions(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// maintainTable 预建分区，再逐个删除过期分区（每个分区一个短事务，lock_timeout 5 秒，拿不到锁的下次再删），
-// 最后分批删除兜底分区中的过期行。
+// maintainTable 预建分区（兜底分区里任何周期的行都搬进对应分区），再逐个删除过期分区
+// （每个分区一个短事务，lock_timeout 5 秒，拿不到锁的下次再删）。
 func (e *Engine) maintainTable(ctx context.Context, s partitionSpec, now time.Time) error {
 	pt := s.partition()
 	opts := store.MigratorTxOptions{Role: s.owner, LockTimeout: 5 * time.Second}
@@ -193,11 +216,7 @@ func (e *Engine) maintainTable(ctx context.Context, s partitionSpec, now time.Ti
 		}
 		e.d.Logger.Info("已删除过期分区", "partition", s.schema+"."+name)
 	}
-	err = store.MigratorTx(ctx, e.d.Migrator, opts, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := store.PurgeDefaultPartition(ctx, tx, pt, now.Add(-s.keep), 10000)
-		return err
-	})
-	return errors.Join(append(errs, err)...)
+	return errors.Join(errs...)
 }
 
 // TestEnvRetention 是测试环境审计与拦截记录的保留期（第 6.20.4 节、第 11.9 节）。
