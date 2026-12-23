@@ -1,0 +1,8 @@
+# 由 scripts/build.sh 从 brands/<brand>/ 复制，不入库
+/data/brand.json
+/static/logo.svg
+/static/logo-dark.svg
+# Hugo 输出与缓存
+/public/
+/resources/
+.hugo_build.lock

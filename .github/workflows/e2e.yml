@@ -1,0 +1,136 @@
+# 端到端：Playwright mock / real 与 v2 稳定性（需要 build 的产物）。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: e2e
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  e2e-mock:
+    name: Playwright mock（分片 ${{ matrix.shard }}/4）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/download-artifact@v8
+        with: { name: e2e-build, path: . }
+      - name: 准备 E2E 构建产物
+        run: chmod +x bin/zeokeel
+      - name: CMake 配置（Playwright 安装目标）
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 安装 Playwright 与 Chromium（CMake target）
+        run: cmake --build build --target playwright-install
+      # mock 项目用静态服务器托管 internal/web/dist，/api/call 等由 page.route 模拟；
+      # 不设置 ZEOKEEL_E2E_BIN，globalSetup 跳过真实后端（real 在独立 job）。
+      - name: Playwright mock（分片 ${{ matrix.shard }}/4）
+        working-directory: test/e2e/playwright
+        env:
+          CI: "true"
+        run: pnpm exec playwright test --project=mock --shard=${{ matrix.shard }}/4 --workers=2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-mock-${{ matrix.shard }}
+          path: test/e2e/playwright/playwright-report/
+          if-no-files-found: ignore
+
+
+  e2e-real:
+    name: Playwright real
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - uses: actions/download-artifact@v8
+        with: { name: e2e-build, path: . }
+      - run: chmod +x bin/zeokeel
+      - run: docker pull postgres:19.0
+      - name: CMake 配置（Playwright 安装目标）
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 安装 Playwright 与 Chromium（CMake target）
+        run: cmake --build build --target playwright-install
+      # real 项目由 globalSetup 用 bin/zeokeel + postgres:19.0 完成首次安装，并启动 fakellm / extsink（第 17.3 节 9–15）；
+      # 监听 securitypolicyviolation，出现 CSP 违规即失败（第 17.1 节）。用例共享一个部署，保持 workers=1 顺序执行。
+      - name: Playwright real
+        working-directory: test/e2e/playwright
+        env:
+          ZEOKEEL_E2E_BIN: ${{ github.workspace }}/bin/zeokeel
+          CI: "true"
+        run: pnpm exec playwright test --project=real --workers=1
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-real
+          path: test/e2e/playwright/playwright-report/
+          if-no-files-found: ignore
+
+
+  # v2 端到端稳定性（WP10 验收：e2e 9–15 连续 10 次无抖动）：只在手动触发时运行，耗时较长。
+  e2e-v2-stability:
+    name: v2 9–15 连续 10 次
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 构建前端（移动端 302 断言需要嵌入 dist/m）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build -j --target web-build
+      - run: docker pull postgres:19.0
+      - name: go test -count=10（e2e 9–15）
+        run: cmake --build build --target test-e2e-v2-stability

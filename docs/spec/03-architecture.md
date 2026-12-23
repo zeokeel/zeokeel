@@ -239,7 +239,7 @@ zeokeel/
 │   ├── user/                   用户文档（admin/install/restore/business-user/sandbox-acceptance + ai/、app/、dev/）
 │   ├── perf/                   性能结果记录（第 15.12 节）
 │   └── releases/               发布说明（每个标签 docs/releases/<tag>.md，第 17.5 节，release.yml 校验）
-├── .github/workflows/          ci.yml（检查/安全/测试/端到端/构建/夜间）与 release.yml（标签发布）
+├── .github/workflows/          ci.yml（触发与编排）调用按功能拆分的 check / security / test-go / test-web / build / e2e / fuzz / nightly.yml；release.yml（标签发布，ADR-514）
 ├── .gitignore                  （含备份/敏感目录/构建产物/密钥文件名；不要用 web/**/build/ 这类规则误伤源码）
 ├── brand.applied.json          主仓库当前已应用品牌身份（供 tools/brandapply 使用，不放进品牌目录）
 ├── ZeoKeel产品方案.md   产品方案（讲为什么做；docs/spec/00-README.md 引用）

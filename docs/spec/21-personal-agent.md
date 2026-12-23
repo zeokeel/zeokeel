@@ -1203,6 +1203,8 @@ type Box interface {
 > **ADR-499（插件 0.4.1）：** 每个页面动作在插件端有总时限（比平台等待上限短 5 秒），页面没有回应时返回 `timeout` 并解除调试、释放标签页；动作前唤醒被浏览器丢弃（`tab.discarded`，重新加载）或冻结（`tab.frozen`，`Page.setWebLifecycleState active`）的后台标签页，不切换员工当前的标签页。
 >
 > **ADR-506（插件 0.4.2，修订上条）：** Edge 的 "睡眠标签页" 不报 `discarded` / `frozen`，发给页面的命令一直挂起，所以唤醒不再只看这两个标志：动作与脚本执行前先在隔离环境中探测（3 秒内执行 `1`），没有回应就 `Page.setWebLifecycleState active` 后再探测；仍没有回应时，助理打开的标签页重新加载，员工自己的标签页不重新加载（可能丢失员工填写的内容），立即返回 `timeout`（"页面没有响应…请让员工切换到这个标签页"），不再等满动作时限。重新加载后重新检查来源，跳到别的网站（如会话过期转到登录页）时返回 `origin_mismatch`，不读取。助理打开的标签页设置 `autoDiscardable: false`。
+>
+> **ADR-515（真机验证）：** Edge 159（Linux）的睡眠标签页报 `frozen: true`；附加调试器、隔离环境探测与 `setWebLifecycleState` 都在 15 ms 内返回，页面恢复运行、员工填写的内容保留、不切换前台标签页。旧版 Edge（MicrosoftEdge-Extensions #134）可能不报标志，仍由探测兜底。验证脚本 `browser-extension/scripts/edge-sleep-check.mjs`（手动运行）。
 
 > **已实现（2026-12-19，ADR-471）：** 作为任意 JS 的补充，不降级 `evaluate`（实现名 `browser_run_script`）。实现要点（以 ADR-471 为准，与下表不同处以此为准）：
 > - 协议用 v1 帧 `pageAction {requestId, tabId, expectedOrigin, action, args, digest?}` → `pageActionResult {requestId, ok, action, tabId, url, title, data, durationMs}`，失败为 `error` 帧；`action` 为 `read / screenshot / wait / click / type / select / press / scroll / back / close`。

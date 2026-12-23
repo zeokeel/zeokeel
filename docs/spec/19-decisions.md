@@ -4136,6 +4136,36 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-515 真实 Edge 睡眠标签页验证唤醒（已接受，2026-12-23，用户要求 "本机可以装一个 Edge 进行实际测试"；补 ADR-506 待验证项，修订第 21.10.2 节说明）
+
+- **背景**：ADR-506 依据 MicrosoftEdge-Extensions #134 认定 Edge 睡眠标签页不报 `discarded` / `frozen`，唤醒探测是否有效一直没有在真实 Edge 上验证（v1.0.10 已知问题）。
+- **决策**：本机装 Microsoft Edge 159.0.4402.72（Linux，packages.microsoft.com 官方源），策略 `SleepingTabsEnabled: true`、`SleepingTabsTimeout: 30`，用 `browser-extension/scripts/edge-sleep-check.mjs` 加载未打包插件，在插件 Service Worker 里用真实 `chrome.tabs` / `chrome.debugger` 按 `wakeTab` 的顺序操作：测试页切到后台，页面每秒请求一次服务端，请求停止即视为已睡眠。脚本手动运行，不进 CI（CI 没有 Edge 与图形环境）。
+- **结果**（两次运行一致）：
+  1. 切到后台约 30 秒后 `chrome.tabs.get` 报 `frozen: true`（`discarded: false`），页面收到 `freeze` 事件、请求停止。即这一版 Edge 在 Linux 上**会**报 `frozen`，与 #134 描述的旧行为不同；`wakeTab` 的 `tab.frozen` 分支和探测分支都覆盖这种情况。
+  2. 附加调试器 12 ms；隔离环境探测（`Page.getFrameTree` → `Page.createIsolatedWorld` → `Runtime.evaluate "1"`）11 ms 返回；`Page.setWebLifecycleState active` 1 ms；再探测 4–9 ms。
+  3. 唤醒后页面收到 `resume`，3 秒内请求恢复 3 次；输入框里员工填写的内容保留；测试页仍在后台（`active: false`），没有切换员工当前的标签页。
+- **后果**：ADR-506 的唤醒在 Edge 159 / Linux 上验证有效，代码不改，只把 "Edge 睡眠标签页不报 frozen" 的说法改为 "旧版 Edge 可能不报"。仍未验证：Windows / macOS 上的 Edge、经插件完整动作链路（配对平台后由助理发起读取）的端到端；Windows Edge 的睡眠还受 "效率模式" 影响，发版前若有 Windows 机器用同一脚本复测。
+
+## ADR-514 CI 按功能拆分、只改文档或官网不触发 CI、官网与 README（已接受，2026-12-23，用户要求 "把 CI 整个的文件都做一下拆分……按照功能做拆分"、"只改动了 md 文件就不用跑整个 ci"、"创建一个官网的文件夹……用 hugo……cf 的 pages"、"把 read me 重新写一遍，重点讲设计理念、agent 的助手和应用平台"；修订第 17.4 节、第 3 章仓库结构）
+
+**背景**：`ci.yml` 有 666 行、23 个作业，检查、测试、端到端、模糊、夜间任务混在一个文件里，改一处要通读全文；只改文档也会跑一遍完整的推送检查。
+
+**决定**：
+1. `ci.yml` 只保留触发条件、并发与编排，作业按功能移到可复用工作流（`workflow_call`）：`check.yml`、`security.yml`、`test-go.yml`、`test-web.yml`、`build.yml`、`e2e.yml`（`needs: [check, build]`）、`fuzz.yml`（ADR-513）、`nightly.yml`（`secrets: inherit`）。被调用的工作流中 `github.event_name` 仍是调用方的事件，原有的 `if` 条件不变；`release.yml` 照旧以 `full: true` 复用 `ci.yml`。作业显示名为 "<功能> / <作业>"，分支保护若按作业名要求检查，需要按新名称更新。
+2. 推送与 PR 设置 `paths-ignore: ["**.md", "docs/**", "website/**"]`：只改文档或官网时不触发 CI（定时、手动与发布不受影响）。规格文档的一致性检查（speccheck）随下一次代码改动执行。
+3. 官网放在 `website/`（Hugo，无外部主题与前端框架），品牌名称、标语与 logo 在构建时从 `brands/<品牌>/` 复制（`website/scripts/build.sh`），不在模板中硬编码；Cloudflare Pages 以仓库根目录为根、构建命令 `sh website/scripts/build.sh`、输出 `website/public`。
+4. README 重写：先讲个人助理与应用平台两部分及其共用的能力模型，再讲设计理念（DSL 即应用、AI 生成配置不生成代码、数据库唯一事实来源、MCP 原生与一条写入路径、权限在数据层、业务动作优先、硬规则加软逻辑、最少依赖与不绑定模型），快速开始改用 `releases/latest/download/docker-compose.yaml`。
+
+## ADR-513 模糊测试的时机：DSL 改动时本地 3 轮、CI 与发布按改动范围、全量只在夜间（已接受，2026-12-23，用户要求 "dsl 相关的代码就必须本地做至少三次的模糊测试，通过后才能上线"、"每天晚上要进行一次全量的模糊测试"、"改了 dsl 的引擎，发布和 ci 就要走模糊测试"；修订第 17.4 节）
+
+**背景**：全部模糊目标每个 10 分钟约 1 小时，原先夜间与手动触发都跑；发布复用 CI 的完整测试，不跑模糊测试，但 DSL 引擎的改动（检查器、增量检查、能力参数生成）恰恰是模糊测试最能发现问题的地方，只靠夜间要到第二天才知道。
+
+**决定**：
+1. **本地**：改动 DSL 引擎相关代码后，上线前必须运行 `cmake --build build --target fuzz-dsl`（`test/fuzz/dsl.sh`，默认 3 轮；每轮 DSL 原生 fuzz 目标 `FuzzValidateSource`、`FuzzPatchResource`、`FuzzDSLParse` 各 3 分钟，再跑语义变异 `TestDSLMutationSoundness` 与增量差分 `TestIncrementalMatchesFull`），全部通过才能上线。写入 `CLAUDE.md` 与 `AGENTS.md`。
+2. **范围单一来源**：`test/fuzz/dsl-changed.sh <基线> [目标]` 判断是否改动了 DSL 引擎（`internal/schema/dsl/`、`dsl/`、`cmd/zeokeel/dsl_*`、`cmd/zeokeel/testdata/dslcorpus/`、`cmd/zeokeel/internal/adapt/`、`test/fuzz/dsl*`）；基线缺失时按改动处理。
+3. **CI 与发布**：`fuzz-dsl` job 在推送与 PR 时比较本次改动、在发布前（标签）与手动触发时比较上一个标签，改动了 DSL 引擎才运行 `test/fuzz/dsl.sh 3 2m`，阻止合并与发布；没改动时跳过，普通发布不增加时间。
+4. **夜间**：全部模糊目标的全量模糊测试（每个 10 分钟）只在每天 02:00 的定时任务中运行；手动触发不再跑。`test/fuzz/run.sh` 的时长参数优先，其次读 `FUZZTIME` 环境变量（CMake 目标 `fuzz` 经环境变量传入，原先被忽略）。
+
 ## ADR-512 大应用增量检查：按资源缓存检查结论、按对象生成能力参数、第 8 步按对象增量（已接受，2026-12-23，用户要求 "跳出这个框架，搜索一下有没有更好的方案"、"老版本的 dsl 是不是一样能兼容？如果能兼容就按这个方式去改"；修订第 5.16 节）
 
 **背景**：ADR-511 只缓存 "只取决于单个资源" 的检查，跨资源的第 3–7 步每次全量执行；它记录的 1.2–1.4 s 是不带生产选项（表达式检查、本应用能力参数、第 8 步）的数字，而且规模测试的夹具缺稳定 ID，每轮都给 6000 个资源重新分配 ID（CI 4 核上 4.3 s，超出 2 s 预算）。按生产选项实测（5 MB 合成应用，4 核），改一个对象的标题后第 1–7 步约 3.3 s（其中按草稿生成本应用能力参数要整应用编译物理模型与数据模型，约 2.8 s），第 8 步约 8 s。业界的做法（Mendix 等低代码平台的模型检查、rustc / Salsa 的增量查询与 early cutoff）是：记下每项检查读了哪些输入，输入没变就复用结论，只重查受影响的部分。

@@ -1,0 +1,164 @@
+# 夜间：夜间混沌、性能（k6）与 AI 助手评测集。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: nightly
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  nightly-chaos:
+    name: 混沌测试
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - run: docker pull postgres:19.0
+      - name: chaos（CMake target：迁移中途杀进程、主备切换、网络中断）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build --target chaos
+
+
+  nightly-perf:
+    name: 性能（k6）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PG_SUPERUSER_PASSWORD: perf-superuser
+      PERF_DIR: ${{ github.workspace }}/.perf
+      RESULT_DIR: test/perf/results/nightly
+      MANIFEST: test/perf/results/nightly/manifest.json
+      RUN_LABEL: nightly
+      # 数百个压测用户从本机登录：/auth/* 按客户端 IP 限流，登录带每个 VU 不同的 X-Forwarded-For（test/perf/zeokeel.yaml 信任 127.0.0.1）
+      XFF: "1"
+      # 托管 runner 只有 4 vCPU 且 zeokeel、PG、k6 同机，达不到第 1.5 节验收硬件：缩小速率与造数规模，结果记为本机基线（ADR-483）
+      PERF_PROFILE: ci
+      # 结果库；未配置时 run.sh 只检查阈值不入库
+      # 不用 ZEOKEEL_ 前缀：该前缀的环境变量都会被当作 zeokeel 配置项（第 15.1 节），未知键会让 init 失败
+      PERF_RESULTS_DSN: ${{ secrets.ZEOKEEL_PERF_RESULTS_DSN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 安装 k6（版本见第 2 章 2.2.5 节）
+        uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: 2.4.0
+      - name: 构建
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_PERF_APPS=20 -DZEOKEEL_PERF_USERS=1000 -DZEOKEEL_PERF_ROWS=5000
+          cmake --build build -j --target zeokeel
+      - name: PostgreSQL 19、zeokeel_admin 与 zeokeel init（test/perf/init.sh，配置见 test/perf/zeokeel.yaml）
+        run: sh test/perf/init.sh
+      - name: 造数据（datagen，CI 档：20 个应用、1000 用户、每应用 5000 条）
+        run: |
+          set -euo pipefail
+          . test/lib/common.sh
+          bin/zeokeel serve --config "$PERF_DIR/zeokeel.yaml" > "$RESULT_DIR/datagen-serve.log" 2>&1 &
+          echo $! > "$PERF_DIR/serve.pid"
+          wait_ready http://127.0.0.1:8080/readyz 120
+          ZEOKEEL_PERF_ADMIN_PASSWORD="$(cat "$PERF_DIR/platform_admin_password")" cmake --build build --target perf-datagen
+          kill "$(cat "$PERF_DIR/serve.pid")"; wait "$(cat "$PERF_DIR/serve.pid")" 2>/dev/null || true
+      - name: 启动时间（test/perf/startup.sh，≤ 10 秒）
+        run: sh test/perf/startup.sh bin/zeokeel "$PERF_DIR/zeokeel.yaml"
+      - name: k6 场景（CMake target perf）
+        run: |
+          set -euo pipefail
+          . test/lib/common.sh
+          bin/zeokeel serve --config "$PERF_DIR/zeokeel.yaml" > "$RESULT_DIR/serve.log" 2>&1 &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          wait_ready http://127.0.0.1:8080/readyz 120
+          ADMIN_PASSWORD="$(cat "$PERF_DIR/platform_admin_password")" cmake --build build --target perf
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nightly-perf
+          path: test/perf/results/nightly/
+          if-no-files-found: ignore
+
+
+  # AI 助手评测集（第 17.4 节夜间）分两部分：
+  #   1. 离线检查（始终运行）：go test ./internal/assistant -run Eval —— 每个评测用例的参考答案满足用例断言并通过 DSL 校验，
+  #      不调用模型；
+  #   2. 模型在线评测：需要仓库变量 ZEOKEEL_EVAL_URL（运行中的 zeokeel 实例地址）与 secret ZEOKEEL_EVAL_PASSWORD（管理员密码），
+  #      入口 test/assistant-eval/run.sh → tools/aieval（通过公开 HTTP 接口驱动实例，模型由平台服务端配置；脚本不接触模型密钥）。
+  nightly-assistant-eval:
+    name: AI 助手评测集
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: 离线检查（参考答案满足断言并通过 DSL 校验）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          cmake --build build --target test-assistant-eval
+      - id: eval_ready
+        name: 检查在线评测配置（ZEOKEEL_EVAL_URL 变量 + ZEOKEEL_EVAL_PASSWORD secret）
+        env:
+          EVAL_URL: ${{ vars.ZEOKEEL_EVAL_URL }}
+          EVAL_PASSWORD: ${{ secrets.ZEOKEEL_EVAL_PASSWORD }}
+        run: |
+          if [ -n "$EVAL_URL" ] && [ -n "$EVAL_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 ZEOKEEL_EVAL_URL / ZEOKEEL_EVAL_PASSWORD，跳过模型在线评测（离线检查已运行）"
+          fi
+      - name: 模型在线评测（配置了实例地址与管理员密码才运行）
+        if: steps.eval_ready.outputs.ready == 'true'
+        env:
+          ZEOKEEL_EVAL_URL: ${{ vars.ZEOKEEL_EVAL_URL }}
+          ZEOKEEL_EVAL_PASSWORD: ${{ secrets.ZEOKEEL_EVAL_PASSWORD }}
+          ZEOKEEL_EVAL_INSECURE: ${{ vars.ZEOKEEL_EVAL_INSECURE }}
+          ZEOKEEL_EVAL_ONLY: ${{ vars.ZEOKEEL_EVAL_ONLY }}
+        run: |
+          pw="$RUNNER_TEMP/zeokeel-eval-admin-pw"
+          printf '%s' "$ZEOKEEL_EVAL_PASSWORD" > "$pw"
+          chmod 600 "$pw"
+          ZEOKEEL_EVAL_PASSWORD_FILE="$pw" test/assistant-eval/run.sh reports/assistant-eval
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nightly-assistant-eval
+          path: reports/
+          if-no-files-found: ignore

@@ -1,0 +1,2 @@
+{{- /* 用法：{{< doc "docs/user/install.md" >}}链接文字{{< /doc >}}，链接到仓库里的文档 */ -}}
+<a href="{{ site.Params.docsBase }}/{{ .Get 0 }}">{{ .Inner | .Page.RenderString }}</a>

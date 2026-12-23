@@ -5,7 +5,7 @@
 #   3. 复用 deploy/compose/docker-compose.yaml 里 configs.initdb 的脚本创建 zeokeel_admin 角色与 zeokeel 数据库（不复制 SQL）；
 #   4. 用 test/perf/zeokeel.yaml 模板渲染 $PERF_DIR/zeokeel.yaml（@PERF_DIR@ / @PG_PORT@ 替换为实际值）；
 #   5. 执行 zeokeel init（管理员 admin）。
-# 后续 ci.yml 步骤（datagen、startup.sh、make perf）共用该容器与 $PERF_DIR/zeokeel.yaml。
+# 后续 nightly.yml 步骤（datagen、startup.sh、make perf）共用该容器与 $PERF_DIR/zeokeel.yaml。
 # 用法：test/perf/init.sh
 # 环境变量：PERF_DIR（默认 ${TMPDIR:-/tmp}/zeokeel-perf）、RESULT_DIR（默认 test/perf/results/nightly）、
 #   PG_SUPERUSER_PASSWORD（默认 perf-superuser）、PG_CONTAINER（默认 zeokeel-perf-pg，需不存在或手工清理）、

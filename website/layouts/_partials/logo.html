@@ -1,0 +1,5 @@
+{{- $product := partial "brand.html" "product" -}}
+<picture class="logo">
+  <source srcset="{{ "logo-dark.svg" | relURL }}" media="(prefers-color-scheme: dark)">
+  <img src="{{ "logo.svg" | relURL }}" alt="" width="{{ .size | default 32 }}" height="{{ .size | default 32 }}">
+</picture>

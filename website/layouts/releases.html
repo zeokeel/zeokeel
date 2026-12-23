@@ -1,0 +1,24 @@
+{{ define "main" }}
+<article class="page">
+  <header class="page-head">
+    <div class="wrap">
+      <h1>{{ .Title }}</h1>
+      {{ with .Params.lead }}<p class="lead">{{ . }}</p>{{ end }}
+    </div>
+  </header>
+  <div class="wrap page-body">
+    <ol class="releases">
+      {{ range site.Data.releases }}
+      <li class="release" id="{{ .version }}">
+        <div class="release-head">
+          <h2>{{ .version }}</h2>
+          {{ with .date }}<time datetime="{{ . }}">{{ . }}</time>{{ end }}
+        </div>
+        <ul>{{ range .items }}<li>{{ . }}</li>{{ end }}</ul>
+        <a class="more" href="{{ site.Params.docsBase }}/docs/releases/{{ .version }}.md">{{ i18n "releaseNotes" }} →</a>
+      </li>
+      {{ end }}
+    </ol>
+  </div>
+</article>
+{{ end }}

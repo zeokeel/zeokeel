@@ -1,0 +1,184 @@
+# 测试 Go：Go 测试（单元、核心集成、完整分片、E2E、沙箱真实集成）。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: test-go
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  test-go-short:
+    name: Go 单元（short）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: go test -short（不启动 PG 集成，快速反馈）
+        run: cmake --build build -j --target test-short
+
+
+  test-go-core:
+    name: Go 核心集成（PG）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 核心集成（迁移 / RLS / 写入 / 契约 / 初始化升级）
+        run: cmake --build build -j --target test-core
+
+
+  # 完整 Go 测试（集成、契约、一致性）耗时较长，只在夜间/手动/发布前运行；按 8 片重新平衡，
+  # test/e2e 单独用 4 个内部 shard 跑，避免原先一个分片同时压着 test/e2e + cmd/adapt/brandassets。
+  test-go:
+    name: Go（分片 ${{ matrix.shard }}）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      # 单元、集成（PG 19）、契约（registrytest.CheckExamples）、一致性（test/conformance）在 ./... 中；
+      # CMake 按包测试规模把包分片（八台 runner 并发），分片内 -p 1 避免本机抢核；test/e2e 走单独 job。
+      - name: CMake 配置（当前分片）
+        run: |
+          cmake -S . -B build -DZEOKEEL_TEST_SHARDS=8 -DZEOKEEL_TEST_SHARD=${{ matrix.shard }} \
+            -DZEOKEEL_GO_TEST_EXCLUDE_E2E=ON
+      - name: 构建前端（Go 端到端与生产装配测试需要）
+        run: cmake --build build -j --target web-build
+      - name: go test（CMake 分片 ${{ matrix.shard }}）
+        run: cmake --build build -j --target test-go
+
+
+  test-go-e2e:
+    name: Go E2E（4 分片）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: 预拉取 PostgreSQL 19 镜像（testcontainers）
+        run: docker pull postgres:19.0
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_E2E_SHARDS=4
+      - name: 构建前端（Go 端到端与生产装配测试需要）
+        run: cmake --build build -j --target web-build
+      - name: go test test/e2e（4 个分片并发，各自独立 PG）
+        run: cmake --build build --target test-e2e
+
+
+  # test-go 以普通用户运行，internal/sandbox 与 internal/platform 中需要 root 的真实沙箱用例（user namespace、overlay、
+  # pivot_root、cgroup v2、veth/nftables、loop 磁盘镜像）都会 Skip。本 job 在 GitHub ubuntu 虚机上用 sudo 以 root 运行它们
+  # （不是容器，也不使用 privileged 容器）；临时目录必须是 0755（沙箱以非特权 uid 进入，/root 与 0700 目录会造成假失败）。
+  # 真实 rootfs 用例（资源视图 free/nproc/df、磁盘镜像 ENOSPC）需要 ZEOKEEL_TEST_REAL_ROOTFS：只在夜间/手动触发时用
+  # deploy/rootfs/build-rootfs.sh 现场产出（需外网），也可改为下载发布产物 zeokeel-rootfs-<日期>.tar 并按 .sha256 校验。
+  # 暂不列入 build 的 needs（先观察稳定性）；关键真实用例被跳过时本 job 失败，避免"全绿但什么都没跑"。
+  test-sandbox-root:
+    name: 沙箱真实集成（root）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SBX_TMP: /var/tmp/zeokeel-gotmp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - name: 宿主前置（ip/nft、e2fsprogs、loop、userns、0755 临时目录）
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends iproute2 nftables e2fsprogs
+          sudo modprobe loop || true
+          # Ubuntu 24.04 默认限制非特权 user namespace（AppArmor），沙箱 init 以非特权 uid 运行
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          stat -fc %T /sys/fs/cgroup
+          sudo install -d -m 0755 "$SBX_TMP"
+      - run: docker pull postgres:19.0
+      - name: 真实 rootfs（可选：夜间/手动触发）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          sudo deploy/rootfs/build-rootfs.sh --out "$SBX_TMP/zeokeel-rootfs.tar"
+          sha=$(sha256sum "$SBX_TMP/zeokeel-rootfs.tar" | cut -c1-64)
+          sudo install -d -m 0755 "$SBX_TMP/rootfs" "$SBX_TMP/rootfs/$sha"
+          sudo tar -xf "$SBX_TMP/zeokeel-rootfs.tar" -C "$SBX_TMP/rootfs/$sha"
+          echo "ZEOKEEL_TEST_REAL_ROOTFS=$SBX_TMP/rootfs" >> "$GITHUB_ENV"
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: go test（sudo：internal/sandbox 全部 + internal/platform 的 TestSandboxEngine*/TestRuntime*，CMake target）
+        run: cmake --build build --target test-sandbox-root
+      - name: 关键真实用例不得被跳过
+        run: |
+          set -euo pipefail
+          if grep -E -- '--- SKIP: (TestIntegrationBasicAndFilesystem|TestIntegrationHardeningNegatives|TestIntegrationNetVethNftRedirect|TestRuntimeRealSandboxExec|TestRuntimeRealSandboxNetworkRedirect)\b' sandbox-root.log; then
+            echo "::error::关键的真实沙箱用例被跳过（见上方 SKIP 原因），本 job 视为失败"
+            exit 1
+          fi
+          # 真实 cgroup 限额（pids.max）依赖 runner 的 cgroup 委派方式，跳过时只告警
+          if grep -E -- '--- SKIP: (TestIntegrationCgroupPidsLimit|TestCgroupPrepareRealCapability)\b' sandbox-root.log; then
+            echo "::warning::真实 cgroup 限额用例被跳过：本 runner 的 cgroup 不可委派，资源限额需在有 cgroup v2 委派的 Linux 宿主按 README 的 compose 验收步骤确认"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sandbox-root-log
+          path: sandbox-root.log
+          if-no-files-found: ignore

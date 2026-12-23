@@ -1,0 +1,56 @@
+# 构建：单架构二进制（内嵌前端），产物供端到端测试使用。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: build
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  build:
+    name: 二进制（内嵌前端）
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端 + 二进制（CMake 前后端并行）
+        run: |
+          cmake --build build -j --target zeokeel
+          test -s internal/web/mcpapp/mcpapp.js
+      - name: 上传 E2E 构建产物（仅全量/夜间/发布）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-build
+          path: |
+            bin/zeokeel
+            internal/web/dist
+            internal/web/mcpapp
+          retention-days: 1

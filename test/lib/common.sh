@@ -1,7 +1,7 @@
 #!/bin/sh
 # 测试/运维脚本共用部分（POSIX sh，可由 sh 与 bash source）。
 # 使用方：test/perf/startup.sh、test/perf/run.sh、test/fuzz/run.sh、deploy/acceptance/sandbox-compose.sh
-# 与 .github/workflows/ci.yml 中 nightly-perf 的内联步骤。
+# 与 .github/workflows/nightly.yml 中 nightly-perf 的内联步骤。
 # 不修改调用方的 shell 选项（set -e/-u 由调用方自己设置）；只使用 POSIX sh 语法。
 
 # GO：Go 命令（可用 GO=… 覆盖，例如 GOTOOLCHAIN=local go）。

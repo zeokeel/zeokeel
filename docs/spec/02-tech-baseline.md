@@ -10,6 +10,7 @@
 | Go | **1.27.5**（`go.mod`：`go 1.27`，`toolchain go1.27.5`） | 1.27 是当前最新稳定版；Go 官方只支持最近两个大版本（1.27、1.26）。1.28 预计 2027 年 2 月发布 |
 | PostgreSQL | **19.0**（最低 19.0；支持 19.x 所有小版本） | 2026-11-19 发布，支持到 2031-11-19。**不支持 PG 18 及以下**。平台的三个登录角色（第 4.2.1 节）必须使用 SCRAM 认证：`password_encryption = scram-sha-256`，`pg_hba.conf` 使用 `scram-sha-256` 方法（MD5 自 PG 18 起弃用，PG 19 登录时告警）；`zeokeel doctor` 检查。同一 PG 集群只允许一套平台部署（ADR-013） |
 | Node.js | **26.15.0 LTS**（构建前端用，运行时不需要） | 26 为当前 Active LTS，2029-04-30 停止维护 |
+| Hugo | **0.154.5 extended**（只构建官网 `website/`，ADR-514；产品构建与运行不需要） | Cloudflare Pages 构建时用环境变量 `HUGO_VERSION=0.154.5` 指定 |
 | pnpm | **12.28.0**（`latest` 标签；12.29.0 为 `next` 预发布，不采用） | |
 | 操作系统 | Linux x86_64 / arm64（glibc 2.31+ 或 musl）；构建产物为静态链接二进制（`CGO_ENABLED=0`）。v1.0.0 发布只构建/发布 linux/amd64（ADR-453），arm64 源码可交叉编译但不在发布与门禁中 | 不依赖 cgo。**仅支持在 Linux 上构建/运行**：`internal/sandbox` 使用 Linux `x/sys/unix`（namespace/cgroup/overlay/netlink/`SO_PEERCRED`），不提供 macOS/Windows stub；非 Linux 开发机请在 Linux 容器内构建/测试（`GOOS=darwin/windows go build ./cmd/zeokeel` 不支持） |
 | 容器基础镜像 | `debian:trixie-slim`（唯一运行时镜像） | 含本体二进制、启动入口、iproute2/nftables/e2fsprogs/curl/openssl 等；镜像内置 `/app/sandbox.img`（ext4 磁盘镜像，Debian trixie slim + bash/python3/node 等，含 `zeokeel-call`），由 `deploy/rootfs/build-rootfs.sh --format img` 构建（ADR-225、ADR-455）。启动代码只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，作为沙箱 overlay lowerdir；不落宿主机、不解压碎文件；rootfs 来源、版本与许可证须并入 SBOM（第 17.4 节）。不再发布单独 rootfs 发布物，也不需手工导入 rootfs；不再有 `-sandbox` 变体镜像 |

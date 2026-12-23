@@ -1,0 +1,13 @@
+{{- $product := partial "brand.html" "product" -}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ if .IsHome }}{{ $product }} · {{ partial "brand.html" "tagline" }}{{ else }}{{ .Title }} · {{ $product }}{{ end }}</title>
+<meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ partial "brand.html" "subTagline" }}{{ end }}">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="{{ if .IsHome }}{{ $product }}{{ else }}{{ .Title }} · {{ $product }}{{ end }}">
+<meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ partial "brand.html" "subTagline" }}{{ end }}">
+<meta property="og:type" content="website">
+<link rel="icon" href="{{ "logo.svg" | relURL }}" type="image/svg+xml">
+<link rel="canonical" href="{{ .Permalink }}">
+{{- $css := resources.Get "css/main.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">

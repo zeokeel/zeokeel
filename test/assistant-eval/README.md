@@ -20,7 +20,7 @@ test/assistant-eval/run.sh reports/assistant-eval
 
 ## 夜间 CI
 
-`.github/workflows/ci.yml` 的 `nightly-assistant-eval` 任务：
+`.github/workflows/nightly.yml` 的 `nightly-assistant-eval` 任务：
 
 1. 始终运行离线检查；
 2. 仅当仓库配置了变量 `ZEOKEEL_EVAL_URL` 与 secret `ZEOKEEL_EVAL_PASSWORD`（管理员密码）时，写入临时密码文件并调用

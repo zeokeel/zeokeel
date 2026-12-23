@@ -1,0 +1,62 @@
+# 检查：静态检查（gofmt、vet、archcheck、speccheck、staticcheck；Biome、TypeScript）。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: check
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  check-go:
+    name: Go
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: Go 检查（快速：gofmt + go vet + archcheck + speccheck，CMake 并发）
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && inputs.full != true
+        run: cmake --build build -j --target check-go-fast
+      - name: Go 检查（完整：含 staticcheck，夜间/手动）
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.full == true
+        run: cmake --build build -j --target check-go
+
+
+  check-web:
+    name: 前端
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        # 前端检查不编译 Go；不读写 Go 缓存，避免空缓存抢占共享 key
+        with: { go-version-file: go.mod, cache: false }
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 前端检查（Biome + TypeScript + 扩展测试/打包，CMake 并发）
+        run: cmake --build build -j --target check-web

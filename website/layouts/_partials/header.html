@@ -1,0 +1,17 @@
+{{- $product := partial "brand.html" "product" -}}
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="{{ "/" | relLangURL }}" aria-label="{{ $product }}">
+      {{ partial "logo.html" (dict "size" 30) }}<span>{{ $product }}</span>
+    </a>
+    <input type="checkbox" id="nav-toggle" class="nav-check">
+    <label for="nav-toggle" class="nav-btn" aria-label="{{ i18n "menu" }}"><span></span><span></span><span></span></label>
+    <nav class="nav" aria-label="{{ i18n "mainNav" }}">
+        {{- $current := . }}
+        {{- range site.Menus.main }}
+        <a href="{{ .URL }}"{{ if $current.IsMenuCurrent "main" . }} aria-current="page"{{ end }}>{{ .Name }}</a>
+        {{- end }}
+        <a class="nav-gh" href="{{ site.Params.repo }}">{{ i18n "github" }}</a>
+    </nav>
+  </div>
+</header>

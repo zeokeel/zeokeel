@@ -1,0 +1,19 @@
+{{- /* 返回品牌文案：优先 brand.json 的 i18n[当前语言]，再回退到顶层字段。参数为键名。 */ -}}
+{{- $key := . -}}
+{{- $b := site.Data.brand -}}
+{{- $v := "" -}}
+{{- with $b -}}
+  {{- with index . "i18n" -}}
+    {{- with index . (site.Params.brandLocale | default "zh-CN") -}}
+      {{- with index . $key -}}{{- $v = . -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $v -}}
+    {{- $top := cond (eq $key "product") "name" $key -}}
+    {{- with index . $top -}}{{- $v = . -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $v -}}
+  {{- errorf "品牌数据缺少 %q：先运行 sh website/scripts/build.sh（会从 brands/ 复制 data/brand.json）" $key -}}
+{{- end -}}
+{{- return $v -}}

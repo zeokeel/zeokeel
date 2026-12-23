@@ -1,0 +1,2 @@
+{{- /* 用法：{{< brand >}} 产品名；{{< brand assistantName >}} 助理名；可用键见 brands/<brand>/brand.json 的 i18n */ -}}
+{{- partial "brand.html" (.Get 0 | default "product") -}}

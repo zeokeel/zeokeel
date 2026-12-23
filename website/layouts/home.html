@@ -1,0 +1,90 @@
+{{ define "main" }}
+{{- $p := .Params -}}
+<section class="hero">
+  <div class="wrap hero-inner">
+    {{ partial "logo.html" (dict "size" 72) }}
+    <h1>{{ partial "brand.html" "tagline" }}</h1>
+    <p class="hero-sub">{{ partial "brand.html" "subTagline" }}</p>
+    <p class="hero-intro">{{ $p.intro }}</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ "/deploy/" | relLangURL }}">{{ i18n "quickStart" }}</a>
+      <a class="btn" href="{{ site.Params.repo }}">{{ i18n "viewOnGitHub" }}</a>
+      <a class="btn btn-ghost" href="{{ "/docs/" | relLangURL }}">{{ i18n "readDocs" }}</a>
+    </div>
+    <ul class="facts">
+      {{ range $p.facts }}<li>{{ . }}</li>{{ end }}
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2 class="section-title">{{ $p.sections.pillars.title }}</h2>
+    <p class="section-lead">{{ $p.sections.pillars.lead }}</p>
+    <div class="grid grid-2">
+      {{ range $p.pillars }}
+      <div class="card pillar">
+        <h3><a href="{{ .link | relLangURL }}">{{ .title }}</a></h3>
+        <p>{{ .summary }}</p>
+        <ul>{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
+        <a class="more" href="{{ .link | relLangURL }}">{{ i18n "learnMore" }}{{ .title }} →</a>
+      </div>
+      {{ end }}
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="wrap">
+    <h2 class="section-title">{{ $p.sections.steps.title }}</h2>
+    <ol class="steps">
+      {{ range $i, $s := $p.steps }}
+      <li>
+        <span class="step-no">{{ add $i 1 }}</span>
+        <div><h3>{{ $s.title }}</h3><p>{{ $s.text }}</p></div>
+      </li>
+      {{ end }}
+    </ol>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2 class="section-title">{{ $p.sections.principles.title }}</h2>
+    <p class="section-lead">{{ $p.sections.principles.lead }}</p>
+    <div class="grid grid-3">
+      {{ range $p.principles }}
+      <div class="card principle">
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
+      </div>
+      {{ end }}
+    </div>
+    <p class="more-line"><a class="more" href="{{ "/philosophy/" | relLangURL }}">{{ $p.sections.principles.more }}</a></p>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="wrap deploy-teaser">
+    <div>
+      <h2 class="section-title">{{ $p.sections.deploy.title }}</h2>
+      <p>{{ $p.sections.deploy.text }}</p>
+      <p><a class="more" href="{{ "/deploy/" | relLangURL }}">{{ $p.sections.deploy.more }}</a></p>
+    </div>
+<pre class="code"><code>mkdir {{ site.Data.brand.id }} &amp;&amp; cd {{ site.Data.brand.id }}
+curl -fsSLO {{ site.Params.repo }}/releases/download/{{ site.Params.latestVersion }}/docker-compose.yaml
+docker compose up -d</code></pre>
+  </div>
+</section>
+
+<section class="section cta-band">
+  <div class="wrap">
+    <h2>{{ partial "brand.html" "product" }}</h2>
+    <p>{{ $p.sections.cta.text }}</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ site.Params.repo }}">{{ i18n "viewOnGitHub" }}</a>
+      <a class="btn" href="{{ "/docs/" | relLangURL }}">{{ i18n "readDocs" }}</a>
+    </div>
+  </div>
+</section>
+{{ end }}

@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=test/lib/common.sh
 . "$here/../lib/common.sh"
 cd "$(repo_root)"
-FUZZTIME="${1:-10m}"
+FUZZTIME="${1:-${FUZZTIME:-10m}}" # 参数优先，其次环境变量（CMake 目标 fuzz 经 env 传入）
 status=0
 # 候选包：含 "func Fuzz" 的测试文件所在目录（不必为全部包编译测试）；目标名以 go test -list '^Fuzz' 为准
 # （遵守构建标签）。go test -fuzz 一次只能针对一个包的一个目标。

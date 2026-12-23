@@ -4,9 +4,12 @@ import { installConnectors } from '../../mock/connectors.ts'
 import { installPersonalMcp } from '../../mock/personalMcp.ts'
 import { expect, mockTest as test } from '../../support/fixtures.ts'
 
-test('欢迎页打开连接器菜单：弹层从第一帧起贴着入口，位置不漂移 @mock', async ({ page, context, backend, loginAs }) => {
+test('欢迎页打开连接器菜单：弹层从第一帧起贴着入口，位置不漂移 @mock', async ({ page, context, backend, crm, loginAs }) => {
   await installAssistant(backend, context)
-  installConnectors(backend)
+  // 输入框只显示已授权的连接器（ADR-502）：开放给全员并已授权
+  const m = installConnectors(backend)
+  m.grants.set('demo', [{ subjectType: 'all', label: '全员' }])
+  m.accounts.set(`${crm.users.sales1.id}:demo`, { status: 'connected', mode: 'personal' })
   installPersonalMcp(backend)
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')

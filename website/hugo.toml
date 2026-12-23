@@ -1,0 +1,72 @@
+# 站点标题不在此硬编码：模板从 data/brand.json（由 scripts/build.sh 从 brands/ 复制）读取品牌名。
+baseURL = "/"
+defaultContentLanguage = "zh-cn"
+defaultContentLanguageInSubdir = false
+disableKinds = ["taxonomy", "term", "rss"]
+enableRobotsTXT = true
+
+[languages]
+  [languages.zh-cn]
+    languageCode = "zh-CN"
+    languageName = "简体中文"
+    weight = 1
+    [languages.zh-cn.params]
+      # brands/<brand>/brand.json 中 i18n 的键
+      brandLocale = "zh-CN"
+  # 以后增加英文：
+  # [languages.en]
+  #   languageCode = "en-US"
+  #   languageName = "English"
+  #   weight = 2
+  #   contentDir = "content.en"
+  #   [languages.en.params]
+  #     brandLocale = "en-US"
+
+[params]
+  repo = "https://github.com/zeokeel/zeokeel"
+  docsBase = "https://github.com/zeokeel/zeokeel/blob/main"
+  # 快速开始中使用的版本，与 docs/releases/ 中最新的发布说明一致
+  latestVersion = "v1.0.10"
+
+[markup]
+  [markup.goldmark.renderer]
+    unsafe = false
+  [markup.highlight]
+    codeFences = false
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 3
+
+[menus]
+  [[menus.main]]
+    name = "设计理念"
+    pageRef = "/philosophy"
+    weight = 10
+  [[menus.main]]
+    name = "个人助理"
+    pageRef = "/assistant"
+    weight = 20
+  [[menus.main]]
+    name = "应用平台"
+    pageRef = "/platform"
+    weight = 30
+  [[menus.main]]
+    name = "安全"
+    pageRef = "/security"
+    weight = 40
+  [[menus.main]]
+    name = "部署"
+    pageRef = "/deploy"
+    weight = 50
+  [[menus.main]]
+    name = "更新日志"
+    pageRef = "/releases"
+    weight = 60
+  [[menus.main]]
+    name = "文档"
+    pageRef = "/docs"
+    weight = 70
+
+[minify]
+  [minify.tdewolff.html]
+    keepWhitespace = false

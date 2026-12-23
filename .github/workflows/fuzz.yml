@@ -1,0 +1,93 @@
+# 模糊测试：DSL 模糊测试（改动了 DSL 引擎时）与夜间全量模糊测试（ADR-513）。
+# 由 ci.yml 调用（规格第 17.4 节、ADR-514）：触发判断沿用调用方的事件（github.event_name），完整测试由输入 full 指定。
+name: fuzz
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: 运行完整测试（发布前与夜间）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=readonly
+  NODE_VERSION: 26.15.0
+  # GitHub 托管 runner 是临时环境，容器随 job 销毁；禁用 Ryuk 避开 testcontainers reaper 的端口竞态（偶发 invalid port）。
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+
+  # 推送与 PR 比较本次改动，发布（release.yml 复用，标签）与手动触发比较上一个标签；范围见 test/fuzz/dsl-changed.sh。
+  # 没改 DSL 引擎时只输出说明，不跑。每天的全量模糊测试见 nightly-fuzz。
+  fuzz-dsl:
+    name: DSL（改动了 DSL 引擎时）
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: 是否改动了 DSL 引擎
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+          esac
+          if [ "$REF_TYPE" = tag ] || [ "$EVENT" = workflow_dispatch ]; then
+            base="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+          fi
+          changed="$(sh test/fuzz/dsl-changed.sh "$base")"
+          echo "基线 ${base:-（无）}：改动了 DSL 引擎 = $changed"
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - name: DSL 模糊测试（3 轮：原生 fuzz 各 2 分钟 + 语义变异与增量差分）
+        if: steps.changed.outputs.changed == 'true'
+        run: sh test/fuzz/dsl.sh 3 2m
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz-dsl-crashers
+          path: "**/testdata/fuzz/"
+          if-no-files-found: ignore
+
+
+  nightly-fuzz:
+    name: 模糊测试（全部目标，每个 10 分钟）
+    # 只在每天的定时任务中运行（约 1 小时，ADR-513）：手动触发与发布前（release.yml 复用本流水线）不跑，减少发版时间。
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            .github/go-cache-key
+      - name: fuzz（CMake target / test/fuzz/run.sh）
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_FUZZTIME=10m
+          cmake --build build --target fuzz
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: nightly-fuzz-crashers
+          path: "**/testdata/fuzz/"
+          if-no-files-found: ignore

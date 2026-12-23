@@ -55,6 +55,15 @@ add_custom_target(fuzz
   USES_TERMINAL
   VERBATIM)
 
+# DSL 相关代码改动后上线前必须跑（ADR-513）：DSL 模糊目标与语义变异 / 增量差分测试各 ZEOKEEL_FUZZ_ROUNDS 轮。
+set(ZEOKEEL_FUZZ_ROUNDS "3" CACHE STRING "DSL 模糊测试轮数")
+set(ZEOKEEL_DSL_FUZZTIME "3m" CACHE STRING "DSL 模糊测试每个目标每轮的时长")
+add_custom_target(fuzz-dsl
+  COMMAND sh test/fuzz/dsl.sh "${ZEOKEEL_FUZZ_ROUNDS}" "${ZEOKEEL_DSL_FUZZTIME}"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  USES_TERMINAL
+  VERBATIM)
+
 add_custom_target(chaos
   COMMAND "${GO_EXECUTABLE}" test -tags "ne chaos" -count=1 -timeout 30m ./test/chaos/
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"

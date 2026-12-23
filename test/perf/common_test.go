@@ -198,13 +198,13 @@ func TestTestScriptsUseCommonLib(t *testing.T) {
 	}
 }
 
-// 夜间压测从同一台机器以数百个用户登录，/auth/* 按客户端 IP 限流（第 9.2.1 节）：ci.yml 开启 XFF，
+// 夜间压测从同一台机器以数百个用户登录，/auth/* 按客户端 IP 限流（第 9.2.1 节）：nightly.yml 开启 XFF，
 // run.sh 把它传给 k6（-e XFF）与 loadgen（-xff），压测配置信任本机代理。
 func TestNightlyPerfLoginsUseXFF(t *testing.T) {
-	ci := mustReadFile(t, "../../.github/workflows/ci.yml")
+	ci := mustReadFile(t, "../../.github/workflows/nightly.yml")
 	i := strings.Index(ci, "nightly-perf:")
 	if i < 0 {
-		t.Fatal("ci.yml 缺少 nightly-perf")
+		t.Fatal("nightly.yml 缺少 nightly-perf")
 	}
 	job := ci[i:]
 	if j := strings.Index(job[1:], "\n  # "); j > 0 {
@@ -227,10 +227,10 @@ func TestNightlyPerfLoginsUseXFF(t *testing.T) {
 // GitHub 托管 runner（4 vCPU，zeokeel、PG、压测驱动同机）达不到第 1.5 节的验收硬件：夜间压测用 PERF_PROFILE=ci
 // 缩小数据规模与速率，结果是 "本机基线"（第 15.12 节，ADR-483）；阈值不变。
 func TestNightlyPerfUsesCIProfile(t *testing.T) {
-	ci := mustReadFile(t, "../../.github/workflows/ci.yml")
+	ci := mustReadFile(t, "../../.github/workflows/nightly.yml")
 	i := strings.Index(ci, "nightly-perf:")
 	if i < 0 {
-		t.Fatal("ci.yml 缺少 nightly-perf")
+		t.Fatal("nightly.yml 缺少 nightly-perf")
 	}
 	job := ci[i:]
 	if j := strings.Index(job[1:], "\n  # "); j > 0 {
