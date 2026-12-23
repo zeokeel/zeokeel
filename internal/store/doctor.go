@@ -535,10 +535,23 @@ WHERE n.nspname = 'platform' OR n.nspname ~ '^app_[a-z][a-z0-9]*_sys$'`)
 			for i := 0; i <= 7; i++ {
 				want = append(want, t.name+"_"+start.AddDate(0, 0, i).Format("20060102"))
 			}
-		} else { // 按月，预建未来 3 个月
+		} else { // 按月，预建未来 3 个月；历史分区（ADR-528）已覆盖的月份不需要
+			// 历史分区只在平台表上（迁移 0078）；诊断角色对应用 schema 没有 USAGE，不查
+			var upper time.Time
+			var hasLegacy bool
+			if t.schema == PlatformSchema {
+				var err error
+				if upper, hasLegacy, err = LegacyUpperBound(ctx, q, PartitionTable{Schema: t.schema, Table: t.name, Monthly: true}); err != nil {
+					return failed(err)
+				}
+			}
 			start := time.Date(u.Year(), u.Month(), 1, 0, 0, 0, 0, time.UTC)
 			for i := 0; i <= 3; i++ {
-				want = append(want, t.name+"_"+start.AddDate(0, i, 0).Format("200601"))
+				m := start.AddDate(0, i, 0)
+				if hasLegacy && m.Before(upper) {
+					continue
+				}
+				want = append(want, t.name+"_"+m.Format("200601"))
 			}
 		}
 		prow, err := q.Query(ctx, `SELECT c.relname FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid

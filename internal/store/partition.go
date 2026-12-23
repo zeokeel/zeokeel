@@ -33,6 +33,9 @@ var PlatformPartitions = []PartitionTable{
 	{Schema: PlatformSchema, Table: "call_log", Ahead: 7},
 	{Schema: PlatformSchema, Table: "sandbox_egress", Monthly: true, Ahead: 3},
 	{Schema: PlatformSchema, Table: "agent_activity", Monthly: true, Ahead: 3},
+	// 计费明细与资金流水（迁移 0078，ADR-528）：只分区、不按分区删除（明细按 billing.usage_retention_days 逐行清理，流水永久保留）
+	{Schema: PlatformSchema, Table: "usage_record", Monthly: true, Ahead: 3},
+	{Schema: PlatformSchema, Table: "billing_ledger", Monthly: true, Ahead: 3},
 }
 
 // AppPartitions 返回应用系统 schema 的分区表。
@@ -104,9 +107,16 @@ func EnsurePartitions(ctx context.Context, q DBTX, p PartitionTable, now time.Ti
 	if err != nil {
 		return err
 	}
+	legacyUpper, hasLegacy, err := LegacyUpperBound(ctx, q, p)
+	if err != nil {
+		return err
+	}
 	start := PeriodStart(now, p.Monthly)
 	for k := 0; k <= ahead; k++ {
 		from, to := periodAdd(start, p.Monthly, k), periodAdd(start, p.Monthly, k+1)
+		if hasLegacy && from.Before(legacyUpper) {
+			continue // 历史分区已覆盖（ADR-528）
+		}
 		if err := ensurePartition(ctx, q, p, key, from, to); err != nil {
 			return err
 		}
@@ -155,6 +165,27 @@ func ensurePartition(ctx context.Context, q DBTX, p PartitionTable, key string, 
 		}
 	}
 	return nil
+}
+
+// LegacyPartitionName 是已有表改为分区表时原表挂成的历史分区名（ADR-528）。
+func (p PartitionTable) LegacyPartitionName() string { return p.Table + "_legacy" }
+
+// LegacyUpperBound 返回历史分区 <表>_legacy 的上界（FOR VALUES FROM (MINVALUE) TO (上界)）；没有历史分区时 ok 为 false。
+func LegacyUpperBound(ctx context.Context, q DBTX, p PartitionTable) (upper time.Time, ok bool, err error) {
+	var t *time.Time
+	err = q.QueryRow(ctx, `SELECT (regexp_match(pg_get_expr(c.relpartbound, c.oid), 'TO \(''([^'']+)''\)'))[1]::timestamptz
+FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+WHERE i.inhparent = to_regclass($1) AND c.relname = $2`, p.Qualified(), p.LegacyPartitionName()).Scan(&t)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("读取 %s 的历史分区上界: %w", p.Qualified(), err)
+	}
+	if t == nil {
+		return time.Time{}, false, nil
+	}
+	return t.UTC(), true, nil
 }
 
 // partitionColumns 返回父表的全部普通列（已加引号、逗号分隔，按列号）。

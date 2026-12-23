@@ -195,6 +195,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 - 新本体镜像自带新的 `sandbox.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理 rootfs。
 - 浏览器插件的新版本如果新增了权限（例如 0.4.0 的 `tabGroups`），员工更新插件时浏览器会请他确认。
 - 旧镜像可用 `docker image prune` 清理。
+- **升级耗时**：v1.0.11 之后的版本在升级时把计费明细与资金流水改为按月分区（原表直接挂成历史分区，不复制数据），并给会随时间增长的表补索引。这一步与表的大小成正比，大约每千万行 1 分钟。计费明细很多时，请预留相应的停机时间；迁移在一个事务里执行，完成后 `docker compose logs zeokeel` 会列出执行过的迁移；进行中请不要重启容器。
 
 ### 各版本的结构版本与回滚
 

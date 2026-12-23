@@ -145,3 +145,36 @@ func TestExpirePartitionsWithDefault(t *testing.T) {
 		t.Fatal("未过期的行应保留")
 	}
 }
+
+// 已有表改成分区表后，原表作为历史分区 <表>_legacy 覆盖到某月初（ADR-528）：补建分区跳过它已覆盖的周期，不报重叠。
+func TestEnsurePartitionsSkipsLegacy(t *testing.T) {
+	conn, pt := partitionScratch(t)
+	ctx := context.Background()
+	if _, err := conn.Exec(ctx, `CREATE TABLE zk_part_test.ev_legacy PARTITION OF zk_part_test.ev FOR VALUES FROM (MINVALUE) TO ('2027-01-01 00:00:00+00')`); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	if err := EnsurePartitions(ctx, conn, pt, now, pt.Ahead); err != nil {
+		t.Fatalf("历史分区覆盖的周期应跳过: %v", err)
+	}
+	if regExists(t, conn, "zk_part_test.ev_202612") {
+		t.Fatal("本月已由历史分区覆盖，不应再建 ev_202612")
+	}
+	if !regExists(t, conn, "zk_part_test.ev_202701") || !regExists(t, conn, "zk_part_test.ev_202702") {
+		t.Fatal("历史分区之后的周期应照常预建")
+	}
+	upper, ok, err := LegacyUpperBound(ctx, conn, pt)
+	if err != nil || !ok || !upper.Equal(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("历史分区上界 = %v %v %v", upper, ok, err)
+	}
+	// 历史分区不参与按名称的过期判断
+	expired, err := ExpiredPartitions(ctx, conn, pt, now.AddDate(5, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range expired {
+		if n == "ev_legacy" {
+			t.Fatal("历史分区不应按名称过期")
+		}
+	}
+}
