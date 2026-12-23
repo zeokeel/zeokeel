@@ -1,10 +1,12 @@
 # 安装与部署
 
+> 适用于 v1.0.11。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
+
 ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三个容器**。Release 只发布这个 compose 文件，镜像从镜像仓库拉取：
 
 | 服务 | 镜像 | 来源 |
 |---|---|---|
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.1` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.11` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
 | `db` | `postgres:19.0` | Docker Hub 官方镜像 |
 | `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
 
@@ -24,7 +26,25 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
 | 资源 | 至少 4 核、4 GB 内存（建议 8 GB 以上）；每个正在执行命令的助理电脑默认最多用 1 核、1 GB 内存，按同时使用的人数加。本体镜像下载约 0.8 GB、解压后约 3.1 GB，Docker 所在磁盘至少留 20 GB |
 | 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。按「员工数 × 工作区上限 + 同时会话数 × 临时空间上限」预留，上限可在管理界面调整（见第 4 节） |
-| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.1`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.11`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+
+### 安装前逐项检查
+
+在要部署的机器上执行，每条都应得到注释里的结果：
+
+```bash
+uname -m                              # x86_64
+docker compose version                # Docker Compose version v2.x
+stat -fc %T /sys/fs/cgroup            # cgroup2fs
+sudo modprobe loop && ls /dev/loop-control   # 存在（没有也能启动，但沙箱会降级）
+cat /proc/sys/user/max_user_namespaces       # 大于 0
+sudo ss -ltnp | grep -E ':(80|443) ' # 没有输出，即 80、443 空闲
+df -h .                               # 可用空间 ≥ 20 GB
+df -T .                               # 类型为 ext4 或 xfs
+nproc; free -g                        # ≥ 4 核，≥ 4 GB
+```
+
+能访问镜像仓库时可以先试拉一次：`docker pull postgres:19.0`。
 
 **关于沙箱降级：** `assistant` 与 `runtime`（助理电脑/沙箱）在镜像里默认启用，不提供功能开关。compose 不再映射 `/dev/loop-control` 设备节点，因此宿主没有该节点不会阻止容器创建：启动代码会尝试 `mknod`（10:237）；如果宿主没有 loop 模块或容器没有设备访问权限，rootfs 挂载/磁盘镜像会失败，启动日志打印明确原因并自动降级沙箱，其余功能继续可用。推荐宿主先 `sudo modprobe loop`。
 
@@ -34,7 +54,7 @@ Release 页面只提供一个 `docker-compose.yaml`：
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.1/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.11/docker-compose.yaml
 
 # 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
 docker compose up -d
@@ -123,17 +143,85 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 
 ## 5. 升级
 
-升级前先备份（见第 6 节）：
+可以从任何 1.0.x 版本直接升级到最新版，不需要逐个版本升级：数据库迁移按顺序累积执行，同一大版本内只增不改。
+
+### 升级步骤
+
+1. **读发布说明**：在 Release 页面或本站 "更新日志" 查看目标版本及跨过的各版本的 "升级说明"，留意配置变化和已知问题。
+2. **备份**（见第 6 节）：
+
+   ```bash
+   docker compose down
+   cp -a ./data ./data-backup-$(date +%Y%m%d-%H%M%S)
+   cp docker-compose.yaml docker-compose.yaml.bak
+   ```
+
+3. **换新的 compose 文件**，把你改过的值带过去：
+
+   ```bash
+   curl -fsSL -o docker-compose.yaml.new https://github.com/zeokeel/zeokeel/releases/download/<目标版本>/docker-compose.yaml
+   diff docker-compose.yaml.bak docker-compose.yaml.new
+   ```
+
+   在新文件里重新填写 `x-site-url`、`x-db-admin-password`、`POSTGRES_PASSWORD`、`ADMIN_USERNAME`、`TZ`，以及改过的 `ports`、caddy 的 `command`（如 `--internal-certs`），确认无误后 `mv docker-compose.yaml.new docker-compose.yaml`。
+
+4. **启动**：
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   ```
+
+   启动代码自动执行 `zeokeel upgrade`；迁移失败时容器不会进入服务状态，见第 9 节排障。
+
+5. **验证**：
+
+   ```bash
+   docker compose ps                                  # db、zeokeel 为 healthy
+   docker compose exec zeokeel zeokeel version        # 显示目标版本
+   curl -fsS http://localhost/readyz                  # 地址换成你的 x-site-url
+   docker compose exec zeokeel zeokeel runtime doctor # 必需检查全部通过
+   ```
+
+   再用一个普通员工账号登录，打开一个应用、问助理一句话。
+
+其他说明：
+
+- 新本体镜像自带新的 `sandbox.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理 rootfs。
+- 浏览器插件的新版本如果新增了权限（例如 0.4.0 的 `tabGroups`），员工更新插件时浏览器会请他确认。
+- 旧镜像可用 `docker image prune` 清理。
+
+### 各版本的结构版本与回滚
+
+| 版本 | 日期 | 平台库结构版本 | 能否直接回到上一版 |
+|---|---|---|---|
+| v1.0.11 | 2026-12-23 | 72 | 能 |
+| v1.0.10 | 2026-12-22 | 71 | 能 |
+| v1.0.9 | 2026-12-21 | 71 | 能 |
+| v1.0.8 | 2026-12-21 | 71 | 能 |
+| v1.0.7 | 2026-12-20 | 71 | 能 |
+| v1.0.6 | 2026-12-20 | 71 | **不能**，需恢复升级前的备份 |
+| v1.0.5 | 2026-12-20 | 70 | 能 |
+| v1.0.4 | 2026-12-20 | 70 | **不能**，需恢复升级前的备份 |
+| v1.0.3 | 2026-12-19 | 69 | 能 |
+| v1.0.2 | 2026-12-19 | 69 | 能 |
+| v1.0.1 | 2026-12-18 | 62 | 首个正式发布版本 |
+
+v1.0.0 没有生成 Release。依据是各版本发布说明的 "回滚" 一条（`docs/releases/<版本>.md`）。
+
+回退跨过多个版本时，路径上只要有一个 "不能"，就必须恢复那个版本升级前的备份。例如从 v1.0.11 回到 v1.0.7 可以直接换旧 compose；回到 v1.0.5 则跨过了 v1.0.6，需要恢复升级到 v1.0.6 之前的备份。
+
+### 回滚步骤
 
 ```bash
-docker compose pull
+docker compose down
+cp docker-compose.yaml.bak docker-compose.yaml   # 旧版本的 compose
+# 只在需要恢复备份时：
+#   mv ./data ./data-failed-$(date +%Y%m%d-%H%M%S) && cp -a ./data-backup-<时间> ./data
 docker compose up -d
 ```
 
-- 新本体镜像自带新的 `sandbox.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理宿主机 rootfs。
-- 启动代码会自动执行 `zeokeel upgrade`；数据库迁移失败时容器不会进入 `serve`，请先排查日志。
-- Release 的 `docker-compose.yaml` 里镜像版本已固定；升级时用新 Release 的 compose 文件，并重新应用你改过的 `x-site-url`、数据库口令等值。
-- 旧镜像可用 `docker image prune` 清理；旧版本的 GHCR 标签可能保留，回滚需使用对应版本的 compose 与镜像，并遵守同一大版本内回滚限制（跨大版本不支持直接回退）。
+不同大版本之间（例如 2.x 回到 1.x）不支持回退，旧程序会拒绝更高大版本的库。
 
 ## 6. 备份、恢复与重置
 
@@ -216,7 +304,13 @@ docker compose exec zeokeel zeokeel version
 | 沙箱自检失败/日志提示降级 | 查看启动日志与 `runtime doctor` 输出：确认 Linux amd64、cgroup v2、user namespace、`/dev/loop-control`、`./data` 所在文件系统（必须本地 ext4/xfs），不要用 Docker Desktop |
 | 管理员初始密码找不到 | `cat ./data/secrets/platform_admin_password`；首次启动日志中也有；若数据已重置则生成新的随机密码 |
 | Caddy HTTPS 失败 | 确认 `x-site-url` 是实际域名、DNS 解析到本机、80/443 可从公网/客户端访问；内网自签需 `--internal-certs` 并信任内部 CA |
-| 升级后数据库迁移失败 | 保留日志与 `./data` 备份；不要删除 `pgdata`；按日志修复后再 `docker compose up -d`，必要时回退到备份和旧版本 compose |
+| 升级后数据库迁移失败 | 保留日志与 `./data` 备份；不要删除 `pgdata`；按日志修复后再 `docker compose up -d`，必要时按第 5 节回滚 |
+| 日志提示 "平台库结构属于更高的大版本" | 用旧大版本的程序打开了新大版本的库；换回新版本 compose，或恢复升级前的备份 |
+| 员工说助理不回复、提示助理不可用 | 管理员到 `/admin/assistant` 看就绪清单；最常见是没有配置模型或模型 Key 失效（`/admin/models`），其次是预算拦截或该员工被暂停 |
+| 助理执行命令提示助理电脑不可用 | 看启动日志中的降级原因，执行 `zeokeel runtime doctor`；常见为宿主 loop、cgroup v2 或 `./data` 文件系统不满足第 1 节 |
+| 浏览器插件连不上平台 | 插件需要 HTTPS（`wss://`）；`http://` 访问时只有插件不可用 |
+| 通知、定时任务的时间差几个小时 | compose 的 `TZ` 不是公司所在时区；改后 `docker compose up -d` |
+| 磁盘越来越满 | `du -sh ./data/*` 看是哪个目录；员工工作区上限在 `/admin/runtime` 调整，审计保留天数在平台设置 |
 
 ## 10. 部署须知
 
@@ -226,3 +320,12 @@ docker compose exec zeokeel zeokeel version
 - Caddy 是唯一对外入口；数据库和 `zeokeel` 不暴露宿主机端口。
 - 数据库口令在 compose 内以占位值提供，仅 compose internal 网络可访问；**正式部署前请修改**。管理员初始密码随机生成并落盘/打印日志。
 - 需要 HTTPS 才能使用浏览器插件（`wss://`）；本地 `http://localhost` 下除插件外其余功能可用。
+
+## 11. 卸载
+
+```bash
+docker compose down                       # 停止并删除容器与网络，数据保留在 ./data
+docker image rm ghcr.io/zeokeel/zeokeel:v1.0.11 postgres:19.0 caddy:2.11.9-alpine
+```
+
+确认不再需要数据（或已另行备份，含 KEK）后，再删除整个部署目录。删除 `./data` 后数据无法恢复。

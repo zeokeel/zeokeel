@@ -19,7 +19,7 @@
 
 - 在 "平台管理 → 平台角色" 中绑定或解绑（`platform.role.bind` / `unbind`）。成员可以是用户或用户组。
 - **至少保留一个平台管理员：** 解绑、停用用户、移出用户组、删除用户组导致没有任何在用的平台管理员时，操作被拒绝（"不能移除最后一个平台管理员"）。
-- 紧急情况（例如唯一的管理员忘记密码）用 CLI 恢复：`zeokeel user reset-password <用户名>`（见 [安装与部署](install.md#8-其他运维命令)）。
+- 紧急情况（例如唯一的管理员忘记密码）用 CLI 恢复：`zeokeel user reset-password <用户名>`（见 [安装与部署](install.md#8-常用运维命令)）。
 
 应用内的权限（应用管理员、业务角色）由各应用自己管理，见 [应用搭建：权限与数据范围](app/roles-permissions.md)。
 
@@ -198,7 +198,7 @@
 
 | 操作 | 能力 | 说明 |
 |---|---|---|
-| 新建 | `platform.app.create` | 空白应用，或选择内置模板（`crm`、`oa`），见 [模板使用](app/templates.md) |
+| 新建 | `platform.app.create` | 空白应用，或选择内置模板（12 个），见 [模板使用](app/templates.md) |
 | 停用、启用 | `platform.app.disable` / `enable` | 停用后该应用的全部调用返回 `unavailable` |
 | 导出、导入 | `platform.app.export` / `import` | DSL + 数据 + 附件 |
 | 删除 | `platform.app.delete` | 严重风险：需要确认并重新认证 |

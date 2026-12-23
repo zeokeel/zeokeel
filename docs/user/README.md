@@ -2,12 +2,13 @@
 
 ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协议开源的业务应用平台：用一份 DSL 定义应用，平台负责建库建表、权限、界面和 MCP 暴露（规格第 1 章）。
 
-本文档按读者组织。内容以技术规范 [`docs/spec/`](../spec/00-README.md) 为准，文中 "第 X 节" 均指规范章节；标注 P1 / P2 的功能在对应里程碑提供（规格第 18 章）。
+本文档按读者组织。内容以技术规范 [`docs/spec/`](../spec/00-README.md) 为准，文中 "第 X 节" 均指规范章节；标注 P1 / P2 的功能在对应里程碑提供（规格第 18 章）。官网文档站按版本提供本目录：每个发布版本一套，页面顶部可以切换到你所安装的版本。
 
 ## 按角色阅读
 
 | 我是 | 从这里开始 |
 |---|---|
+| 第一次部署、想尽快用起来 | [快速开始](getting-started.md) |
 | 平台管理员（企业 IT） | [安装与部署](install.md) → [管理员手册](admin.md) |
 | 应用管理员 / 实施人员 | [DSL 入门](app/dsl-basics.md) → [模板使用](app/templates.md) |
 | 业务用户 | [个人助理使用说明](ai/personal-assistant.md) → [业务用户手册](business-user.md) |
@@ -18,7 +19,8 @@ ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协
 
 ### 1. 安装与部署
 
-- [安装与部署](install.md)：单 compose 部署（三个镜像从 GHCR/Docker Hub 拉取）、首次启动、访问与管理员密码、修改域名/API 组、升级、备份恢复、KEK 与排障
+- [快速开始](getting-started.md)：从空机器到员工能用助理和第一个应用，附上线前检查清单
+- [安装与部署](install.md)：环境要求与安装前检查、单 compose 部署、首次启动、修改配置、从任意 1.0.x 升级（各版本结构版本与回滚规则）、备份恢复、KEK、按现象排障、卸载
 - [备份与恢复演练](restore.md)：停服备份 `./data`（数据库、附件、工作区与磁盘镜像）、恢复步骤与 `zeokeel doctor --after-restore`
 - [助理电脑上线验收](sandbox-acceptance.md)：单 compose 部署下的真实沙箱命令、隔离检查、重启/升级/备份演练与签字表
 
@@ -39,13 +41,13 @@ ZeoKeel——按你的流程长出来的系统。它是企业内部署、MIT 协
 | [流程与审批](app/workflows-approvals.md) | `Workflow`（事件、定时）、平台事件、`Approval` |
 | [动作与脚本](app/actions-scripts.md) | `Action`、`Script` |
 | [连接器、Webhook 与密钥](app/connectors.md) | `Connector`、Webhook、应用密钥（P1） |
-| [模板使用](app/templates.md) | 内置 CRM、OA 模板 |
+| [模板使用](app/templates.md) | 12 个内置模板（CRM、OA、报销、合同、采购、库存、资产、访客、IT 工单、项目、招聘、巡检） |
 | [发布与迁移、回收站、漂移处理](app/publish-migration.md) | 迁移计划、风险、执行阶段、改名、回滚、回收站、漂移 |
 
 ### 4. 业务用户手册
 
 - [个人助理使用说明](ai/personal-assistant.md)：交代任务、确认卡与命令审批、连接浏览器、助理电脑与文件、数据谁能看
-- [业务用户手册](business-user.md)：列表、表单、流转、审批、附件、评论、检索、通知、移动端、个人设置
+- [业务用户手册](business-user.md)：切换应用与待办、列表、表单、流转、审批（含转交、加签）、附件、评论、检索、通知推送、移动端、个人设置、常见问题
 
 ### 5. 接入 AI
 
