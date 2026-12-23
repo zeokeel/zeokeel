@@ -32,7 +32,7 @@ func TestRuntimeSettingsFromConfig(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, st.Enabled, "runtime.enabled 默认 false")
 	assert.Equal(t, uint32(100000), st.UIDBounds.Min)
-	assert.Equal(t, uint32(165535), st.UIDBounds.Max)
+	assert.Equal(t, uint32(2147483647), st.UIDBounds.Max)
 	assert.Equal(t, "/var/lib/zeokeel/rootfs", st.RootfsDir)
 	assert.Equal(t, "/var/lib/zeokeel/users", st.UsersDir)
 	assert.Equal(t, "/sys/fs/cgroup/zeokeel", st.CgroupRoot)

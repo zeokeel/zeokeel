@@ -11,6 +11,7 @@ import { idem, useAction } from '../../shared/useAction.ts'
 import { AdminPage } from './AdminPage.tsx'
 import { useReadiness } from './aiAdminQueries.ts'
 import { NoPermission } from './NoPermission.tsx'
+import { RuntimeConcurrencyCard } from './RuntimeConcurrencyCard.tsx'
 import { RuntimeLimitsCard } from './RuntimeLimitsCard.tsx'
 import { RuntimeMirrorsCard } from './RuntimeMirrorsCard.tsx'
 import {
@@ -859,7 +860,13 @@ export function RuntimePage() {
               // 资源限额（ADR-462）：全员默认的 CPU、内存、工作区空间、会话临时空间；员工单独设置在人员页
               key: 'limits',
               label: t('runtimeLimits.title'),
-              children: <RuntimeLimitsCard />,
+              children: (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[4] }}>
+                  {/* 同时执行数（ADR-524）：每台服务器同时执行多少个员工的助理任务；默认按本机内存 × 80% */}
+                  <RuntimeConcurrencyCard />
+                  <RuntimeLimitsCard />
+                </div>
+              ),
             },
             {
               // 软件源（ADR-418）：员工沙箱里 npm / PyPI 的下载地址，默认国内镜像，可改为企业私有源

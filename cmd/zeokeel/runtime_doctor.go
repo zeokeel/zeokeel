@@ -24,7 +24,7 @@ import (
 //   - sandbox.Probe：linux、root、userns、cgroup（未委派时失败；仅 ZEOKEEL_DEV=1 时降级为告警）、rootfs、users、staging-mounts；
 //   - base-image：rootfs_dir 下基础镜像目录存在（或 runtime.base_image 可解析）；
 //   - subuid：/etc/subuid 与 /etc/subgid 覆盖 runtime.uid_range（15.3.3；本实现用 root 直接写 uid_map，
-//     但按规格仍检查该前置并在缺失时给出说明）；
+//     不覆盖时只告警并给出说明，ADR-524）；
 //   - capabilities：生效 capability 覆盖 20.2.3/15.3.3 所需集合（SYS_ADMIN 等）；
 //   - egress：出网配置（mode=proxy）、回环代理监听、HTTP(S)_PROXY 注入地址（runtime.egress.proxy_url 优先；env 兜底）；
 //     非法兜底环境变量单列 egress-proxy 错误；
@@ -205,7 +205,8 @@ func probeRuntimeEnvironment(ctx context.Context, cfg *config.Config) []runtimeD
 	if detail, ok := checkSubIDCoverage(settings.UIDBounds.Min, settings.UIDBounds.Max); ok {
 		add("subuid", "ok", detail)
 	} else {
-		add("subuid", "error", detail+"；处置：在 /etc/subuid 与 /etc/subgid 中加入覆盖区间（如 zeokeel:100000:65536），或调整 runtime.uid_range")
+		// 平台以 root 直接写 uid_map，不经 newuidmap，因此不覆盖时沙箱仍可用；只作提醒（ADR-524）
+		add("subuid", "warn", detail+"；平台直接写 uid_map，不影响沙箱运行。如需与宿主其他程序的 uid 分配保持一致，在 /etc/subuid 与 /etc/subgid 中加入覆盖区间（如 root:100000:2147383648），或调整 runtime.uid_range")
 	}
 
 	// 5) 容器 capability 集合（15.3.3/20.2.3）

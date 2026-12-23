@@ -121,7 +121,7 @@ LABEL org.opencontainers.image.title="zeokeel" \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       iproute2 nftables e2fsprogs ca-certificates tzdata curl openssl bash tar coreutils procps && \
     rm -rf /var/lib/apt/lists/* && \
-    printf 'root:100000:65536\n' > /etc/subuid && printf 'root:100000:65536\n' > /etc/subgid
+    printf 'root:100000:2147383648\n' > /etc/subuid && printf 'root:100000:2147383648\n' > /etc/subgid
 COPY --from=go /out/app/ /app/
 COPY --from=go /out/var/lib/zeokeel/ /var/lib/zeokeel/
 COPY --from=sandbox-img sandbox.img /app/sandbox.img

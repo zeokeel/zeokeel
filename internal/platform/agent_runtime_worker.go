@@ -46,6 +46,7 @@ type AgentWorker struct {
 
 	mu          sync.Mutex
 	inflight    int  // 已领取仍在执行的任务数（Run 的非阻塞调度使用；RunTask 真正返回后才归还）
+	conc        int  // 当前同时执行数（ConcurrencyFn 每轮刷新；调小时不打断在执行的任务，只是不再领取）
 	maintaining bool // 后台维护扫描进行中（单飞）
 }
 
@@ -63,7 +64,31 @@ func NewAgentWorker(s *Service, o AgentWorkerOptions) *AgentWorker {
 	if o.Lease <= 0 {
 		o.Lease = DefaultAgentLease
 	}
-	return &AgentWorker{svc: s, o: o}
+	return &AgentWorker{svc: s, o: o, conc: o.Concurrency}
+}
+
+// refreshConcurrency 按 ConcurrencyFn 刷新当前同时执行数（每轮调度前调用）。
+func (w *AgentWorker) refreshConcurrency(ctx context.Context) {
+	if w.o.ConcurrencyFn == nil {
+		return
+	}
+	n := w.o.ConcurrencyFn(ctx)
+	if n <= 0 {
+		return
+	}
+	w.mu.Lock()
+	if n != w.conc {
+		w.log().Info("Agent worker 同时执行数已更新", "from", w.conc, "to", n)
+	}
+	w.conc = n
+	w.mu.Unlock()
+}
+
+// concurrency 返回当前同时执行数。
+func (w *AgentWorker) concurrency() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.conc
 }
 
 // Run 启动 worker 循环（由 cmd 经 env.spawn 启动）：每个 tick 做维护扫描，并按空余并发槽位领取任务后
@@ -91,6 +116,7 @@ func (w *AgentWorker) dispatch(ctx context.Context) error {
 		return err
 	}
 	w.startMaintenance(ctx)
+	w.refreshConcurrency(ctx)
 	free := w.freeSlots()
 	if free <= 0 {
 		return nil
@@ -204,7 +230,7 @@ func (w *AgentWorker) taskDone() {
 func (w *AgentWorker) freeSlots() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	free := w.o.Concurrency - w.inflight
+	free := w.conc - w.inflight
 	if free < 0 {
 		free = 0
 	}
@@ -247,7 +273,8 @@ func (w *AgentWorker) Tick(ctx context.Context) (*AgentWorkerTickResult, error) 
 		return res, err
 	}
 
-	claimed, err := w.svc.ClaimTasks(ctx, ClaimTasksInput{Limit: w.o.Concurrency, Lease: w.o.Lease, MaxPerUser: MaxActiveTasksPerUser})
+	w.refreshConcurrency(ctx)
+	claimed, err := w.svc.ClaimTasks(ctx, ClaimTasksInput{Limit: w.concurrency(), Lease: w.o.Lease, MaxPerUser: MaxActiveTasksPerUser})
 	if err != nil {
 		if ctx.Err() != nil {
 			return res, ctx.Err()

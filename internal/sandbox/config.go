@@ -14,8 +14,12 @@ const (
 	DefaultRootfsDir = "/var/lib/zeokeel/rootfs"
 	// DefaultUsersDir 是用户级持久目录（users/<user>/workspace 与 users/<user>/sessions/<runtime>/）。
 	DefaultUsersDir = "/var/lib/zeokeel/users"
-	// DefaultUIDRange 是 host_uid 的默认分配区间（对应 /etc/subuid 常用起点）。
-	DefaultUIDRange = "100000-165535"
+	// DefaultUIDRange 是 host_uid 的默认分配区间：从 100000 到 MaxHostUID，约 21 亿个，实际不限员工人数（ADR-524）。
+	DefaultUIDRange = "100000-2147483647"
+	// LegacyDefaultUIDRange 是 v1.0.11 及以前的默认区间（只容纳 65536 名员工）；配置里写的是它时按新默认处理。
+	LegacyDefaultUIDRange = "100000-165535"
+	// MaxHostUID 是 host_uid 上限：存在 PostgreSQL integer 列（platform.runtime_uid.host_uid）中。
+	MaxHostUID = 2147483647
 	// DefaultCgroupRoot 是本运行时创建执行级 cgroup 的父目录（cgroup v2）。
 	DefaultCgroupRoot = "/sys/fs/cgroup/zeokeel"
 	// StagingDirName 是父进程暂存 proc/sysfs 可见性挂载点的子目录名（位于 UsersDir 下）。
@@ -297,7 +301,7 @@ type UIDBounds struct {
 	Max uint32 `json:"max"`
 }
 
-// DefaultUIDBounds 返回默认区间 100000-165535。
+// DefaultUIDBounds 返回默认区间（DefaultUIDRange）。
 func DefaultUIDBounds() UIDBounds {
 	b, _ := ParseUIDBounds(DefaultUIDRange)
 	return b
@@ -315,7 +319,7 @@ func (b UIDBounds) Len() int {
 }
 
 // ParseUIDBounds 解析 "起始-结束" 形式的 uid 区间（如 "100000-165535"）。
-// 只接受十进制非负整数，且起点必须 ≥ 1（0 为宿主 root，禁止映射），终点 ≤ 4294967294（保留 4294967295 作为溢出值）。
+// 只接受十进制非负整数，且起点必须 ≥ 1（0 为宿主 root，禁止映射），终点 ≤ MaxHostUID（host_uid 存在 integer 列中）。
 func ParseUIDBounds(s string) (UIDBounds, error) {
 	raw := strings.TrimSpace(s)
 	parts := strings.Split(raw, "-")
@@ -340,8 +344,8 @@ func ParseUIDBounds(s string) (UIDBounds, error) {
 	if min == 0 {
 		return UIDBounds{}, fmt.Errorf("uid_range 不能包含 0（宿主 root 不可映射）：%q", s)
 	}
-	if max > 4294967294 {
-		return UIDBounds{}, fmt.Errorf("uid_range 终点超过可用 uid 上限 4294967294：%q", s)
+	if max > MaxHostUID {
+		return UIDBounds{}, fmt.Errorf("uid_range 终点超过可用 uid 上限 %d：%q", MaxHostUID, s)
 	}
 	if min > max {
 		return UIDBounds{}, fmt.Errorf("uid_range 起点大于终点：%q", s)

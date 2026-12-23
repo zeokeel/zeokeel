@@ -88,7 +88,7 @@ type RuntimeSettings struct {
 	RunRetention     time.Duration
 }
 
-// DefaultRuntimeSettings 返回默认运行时设置（未启用；uid 区间 100000-165535；默认路径与 egress 配置）。
+// DefaultRuntimeSettings 返回默认运行时设置（未启用；uid 区间 100000-2147483647；默认路径与 egress 配置）。
 func DefaultRuntimeSettings() RuntimeSettings {
 	return RuntimeSettings{
 		Enabled:             false,

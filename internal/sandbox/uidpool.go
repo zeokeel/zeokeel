@@ -31,7 +31,7 @@ type UIDPool struct {
 
 // NewUIDPool 创建区间为 bounds 的 uid 池。
 func NewUIDPool(bounds UIDBounds) (*UIDPool, error) {
-	if bounds.Min == 0 || bounds.Min > bounds.Max || bounds.Max > 4294967294 {
+	if bounds.Min == 0 || bounds.Min > bounds.Max || bounds.Max > MaxHostUID {
 		return nil, fmt.Errorf("%w：uid 区间 %d-%d 非法", ErrUIDInvalid, bounds.Min, bounds.Max)
 	}
 	return &UIDPool{bounds: bounds, used: make(map[uint32]UIDPair)}, nil

@@ -1,6 +1,18 @@
 // "运行环境" 页 "资源限额" 与员工 "资源限额" 抽屉文案（第 20.2.7 节，ADR-462）。由 i18n.lazy.ts 合并。
 
 export const runtimeLimitsZhCN = {
+  runtimeConcurrency: {
+    title: '同时执行数',
+    intro:
+      '每台服务器同时执行多少个员工的助理任务（对话、定时任务等，会用到助理电脑）。它不限制员工人数：所有员工都可以使用助理，超出的任务会排队，前面的任务完成后依次执行，员工的对话优先。',
+    current: '当前',
+    sourceAuto: '（自动）',
+    sourceManual: '（手动设置）',
+    auto: '自动：按本机内存的 80% 计算，每个任务约 1 GB（本机 {{gb}} GB → {{n}} 个）',
+    manual: '手动设置',
+    range: '{{min}}–{{max}} 个',
+    note: '保存后几秒内生效，不用重启。调小时正在执行的任务不受影响，只是暂时不再开始新任务。没有手动设置过时（包括从老版本升级），一直按本机内存自动计算。',
+  },
   runtimeLimits: {
     title: '资源限额',
     intro:
@@ -38,6 +50,18 @@ export const runtimeLimitsZhCN = {
 }
 
 export const runtimeLimitsEnUS = {
+  runtimeConcurrency: {
+    title: 'Concurrent tasks',
+    intro:
+      'How many employees’ assistant tasks (chats, scheduled tasks and so on, which use the assistant computer) each server runs at the same time. This does not limit the number of employees: everyone can use the assistant, and extra tasks wait in a queue and run as earlier ones finish, with employee chats first.',
+    current: 'Current',
+    sourceAuto: '(automatic)',
+    sourceManual: '(set manually)',
+    auto: 'Automatic: 80% of this server’s memory, about 1 GB per task ({{gb}} GB → {{n}})',
+    manual: 'Set manually',
+    range: '{{min}}–{{max}}',
+    note: 'Takes effect within seconds, no restart needed. Lowering it does not stop running tasks; new tasks just wait. Until it is set manually (including after upgrading from an older version), it is calculated from this server’s memory.',
+  },
   runtimeLimits: {
     title: 'Resource limits',
     intro:

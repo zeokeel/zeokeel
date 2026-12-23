@@ -48,7 +48,7 @@ security:
 # 规范键为顶层 runtime.*；兼容旧写法 security.runtime.*（两者同时出现时顶层非默认值优先；解析后统一归一化）。
 runtime:
   enabled: true                                    # 默认启用；平台不提供关闭开关，宿主不满足前置时由启动自检自动降级
-  uid_range: "100000-165535"                       # 映射到宿主的非特权 uid 区间；不含 0；默认 100000–165535（第 20.2.2 节）
+  uid_range: "100000-2147483647"                   # 映射到宿主的非特权 uid 区间；不含 0；默认 100000–2147483647，终点最大 2147483647（第 20.2.2 节，ADR-524）
   # 容器内由启动入口渲染（见 15.3.3）：
   # rootfs_dir: /run/zeokeel/sandbox               # /app/sandbox.img 只读 loop 挂载到 /run/zeokeel/sandbox/<sha256>
   # base_image: "<64 位小写 sha256>"             # entrypoint 写入当前 sandbox.img 的 sha256
@@ -300,7 +300,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 宿主操作系统 | Linux amd64。**不支持** Windows 容器、macOS Docker Desktop、无 `SYS_ADMIN` 的强化容器；此时助理退回「只对话 + 调能力」模式，不报错退出 |
 | 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.1`（root、iproute2/nftables/e2fsprogs、`/app/sandbox.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排 |
 | cgroup 初始化 | compose 使用 `cgroup: private`，不挂载宿主 `/sys/fs/cgroup`（ADR-457）。启动代码把容器自己的 `/sys/fs/cgroup` 重新挂成可写 cgroup2，把容器内现有进程迁入叶子 `/sys/fs/cgroup/init`，在根启用 `cpu`/`memory`/`pids`，再创建 `/sys/fs/cgroup/zeokeel` 委派子树；沙箱 cgroup 嵌套在容器 cgroup 下，受容器资源限制约束，容器内看不到宿主 cgroup 树。cgroup v2 不允许有进程的节点给子节点启用控制器，所以必须先迁入 `init`。每次启动幂等；没有独立的初始化服务 |
-| 内核能力 | user namespace（`/proc/sys/user/max_user_namespaces` > 0）、cgroup v2 已挂载且可委派、`/etc/subuid` 与 `/etc/subgid` 覆盖配置的 `runtime.uid_range`（镜像内置 `root:100000:65536`，默认 `100000–165535`）；当前实现通过 userns 单映射 `0→host_uid` + workspace 递归 `Lchown` 切换属主（同用户并发会话需串行化） |
+| 内核能力 | user namespace（`/proc/sys/user/max_user_namespaces` > 0）、cgroup v2 已挂载且可委派、`/etc/subuid` 与 `/etc/subgid` 覆盖配置的 `runtime.uid_range`（镜像内置 `root:100000:2147383648`，默认 `100000–2147483647`；平台以 root 直接写 `uid_map`，不覆盖时 doctor 只告警，ADR-524）；当前实现通过 userns 单映射 `0→host_uid` + workspace 递归 `Lchown` 切换属主（同用户并发会话需串行化） |
 | 卷与数据盘 | `./data/users` 挂为 `/var/lib/zeokeel/users`（根文件系统仍 `read_only: true`），属于用户数据并纳入备份；`./data` 必须在本地 ext4/xfs，不能是 NFS/tmpfs；rootfs **不**落宿主机、不在宿主机保留 rootfs 目录；数据盘容量按 500 用户 × 2GB × 2 冗余估算约 2TB，workspace 不随重置清空 |
 | rootfs 镜像 | 镜像内置 `/app/sandbox.img`（ext4；Node 26.15、Python 3/pip/uv、pnpm/yarn、pandoc、OfficeCLI、LibreOffice headless、tesseract OCR 与办公软件、OfficeCLI 官方技能、`zeokeel-call`，来源见 `deploy/rootfs/sources.lock` 与 `pip-requirements.txt`）；由 `deploy/rootfs/build-rootfs.sh --format img` 构建；启动代码只读 loop 挂载到容器内 `/run/zeokeel/sandbox/<sha256>` 作为 overlay lowerdir。**不落宿主机、不解压碎文件、没有手工导入/列出 rootfs 的步骤**；改动 rootfs 需要重建并发布本体镜像。宿主缺少 loop 模块/容器无 loop 设备权限时 rootfs 无法挂载：容器仍可创建，启动代码告警、沙箱自动降级；需宿主加载 loop 模块（`modprobe loop`）后重启容器 |
 | 磁盘硬限制 | 镜像带 e2fsprogs（`mkfs.ext4`/`resize2fs`/`e2fsck`）；compose 放行 `b 7:*`、`c 10:237`，启动代码在 `/dev/loop-control` 缺失时自行 `mknod`（compose 不映射设备节点）。`runtime.disk.mode: auto`：loop 可用时每用户稀疏 ext4 镜像（`users/.disks/<用户>.img`，硬限制，`df` 显示配额）；不可用时退回 `measure` 软限制并告警；`./data` 不能在多宿主间共享 |

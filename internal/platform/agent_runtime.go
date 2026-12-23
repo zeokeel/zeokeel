@@ -254,10 +254,12 @@ const (
 
 // AgentWorkerOptions 是 worker 循环参数。
 type AgentWorkerOptions struct {
-	Concurrency int           // 并发槽位：Run 持续调度上限，Tick 单批上限（默认 4）
-	Tick        time.Duration // 轮询间隔（默认 2s）
-	Heartbeat   time.Duration // 在途任务续租间隔（默认 20s）
-	Lease       time.Duration // 领取任务的租约（默认 DefaultAgentLease = 3m）
+	Concurrency int // 并发槽位：Run 持续调度上限，Tick 单批上限（默认 4；给出 ConcurrencyFn 时作为读取失败前的初值）
+	// ConcurrencyFn 非空时每轮读取当前同时执行数（管理员设置或按本机内存自动计算，ADR-524）；返回 ≤ 0 时沿用上一次的值。
+	ConcurrencyFn func(ctx context.Context) int
+	Tick          time.Duration // 轮询间隔（默认 2s）
+	Heartbeat     time.Duration // 在途任务续租间隔（默认 20s）
+	Lease         time.Duration // 领取任务的租约（默认 DefaultAgentLease = 3m）
 }
 
 // agentRuntimeState 是每个 Service 的运行时注入状态（Service 在 service.go 中定义，不在本批可改范围，故按 Service 关联存放）。

@@ -17,7 +17,7 @@ import (
 //
 //	runtime:
 //	  enabled: false
-//	  uid_range: "100000-165535"
+//	  uid_range: "100000-2147483647"
 //	  egress: { mode: proxy, flush_interval: 60s, retention_days: 180, proxy_url: "", no_proxy: "", network: auto }
 //
 // 兼容 15.1.2 的 YAML 示例把 runtime 嵌在 `security.runtime.*` 下的写法（别名）：两处都接受，
@@ -27,8 +27,12 @@ import (
 // rootfs_dir / users_dir / cgroup_root / base_image（默认值见常量；base_image 为空时由部署在 rootfs_dir
 // 下自动发现唯一一个 64 位 sha256 目录）。
 const (
-	// DefaultRuntimeUIDRange 是 host_uid 的默认分配区间（对应 /etc/subuid 常用起点）。
-	DefaultRuntimeUIDRange = "100000-165535"
+	// DefaultRuntimeUIDRange 是 host_uid 的默认分配区间：约 21 亿个，实际不限员工人数（ADR-524）。
+	DefaultRuntimeUIDRange = "100000-2147483647"
+	// legacyRuntimeUIDRange 是 v1.0.11 及以前的默认区间（只容纳 65536 名员工）；配置里写的是它时按新默认处理。
+	legacyRuntimeUIDRange = "100000-165535"
+	// maxRuntimeUID 是 host_uid 上限（存在 PostgreSQL integer 列中）。
+	maxRuntimeUID = 2147483647
 	// DefaultRuntimeRootfsDir 是只读基础镜像目录（其下为 rootfs/<base_image_sha256>）。
 	DefaultRuntimeRootfsDir = "/var/lib/zeokeel/rootfs"
 	// DefaultRuntimeUsersDir 是用户级 workspace 与会话级 upper 的持久卷目录。
@@ -137,8 +141,8 @@ func DefaultRuntimeConfig() RuntimeConfig {
 // Normalize 回填零值字段的默认值（不修改接收者）。
 func (r RuntimeConfig) Normalize() RuntimeConfig {
 	def := DefaultRuntimeConfig()
-	if r.UIDRange == "" {
-		r.UIDRange = def.UIDRange
+	if r.UIDRange == "" || strings.TrimSpace(r.UIDRange) == legacyRuntimeUIDRange {
+		r.UIDRange = def.UIDRange // 老版本的默认区间随升级扩大（已分配的 uid 都在新区间内，不变）
 	}
 	if r.Egress.Mode == "" {
 		r.Egress.Mode = def.Egress.Mode
@@ -252,7 +256,7 @@ var runtimeBaseImageRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func (c *Config) validateRuntime(v *validator) {
 	r := c.Runtime
 	if err := validRuntimeUIDRange(r.UIDRange); err != nil {
-		v.add("runtime.uid_range 非法：%v（应为 起始-结束，如 100000-165535，起点 ≥ 1，终点 ≤ 4294967294）", err)
+		v.add("runtime.uid_range 非法：%v（应为 起始-结束，如 100000-2147483647，起点 ≥ 1，终点 ≤ 2147483647）", err)
 	}
 	switch r.Egress.Mode {
 	case "proxy":
@@ -365,8 +369,8 @@ func validRuntimeUIDRange(s string) error {
 	if minV == 0 {
 		return fmt.Errorf("不能包含 0（宿主 root 不可映射）")
 	}
-	if maxV > 4294967294 {
-		return fmt.Errorf("终点超过 4294967294")
+	if maxV > maxRuntimeUID {
+		return fmt.Errorf("终点超过 %d", maxRuntimeUID)
 	}
 	if minV > maxV {
 		return fmt.Errorf("起点大于终点")

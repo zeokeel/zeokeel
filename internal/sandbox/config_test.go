@@ -15,7 +15,7 @@ func TestParseUIDBounds(t *testing.T) {
 		{"100000-165535", 100000, 165535},
 		{"1-1", 1, 1},
 		{" 100-200 ", 100, 200},
-		{"4294967290-4294967294", 4294967290, 4294967294},
+		{"100000-2147483647", 100000, 2147483647},
 	}
 	for _, c := range ok {
 		got, err := ParseUIDBounds(c.in)
@@ -33,6 +33,7 @@ func TestParseUIDBounds(t *testing.T) {
 	bad := []string{
 		"", "abc", "100", "100-", "-1-5", "10-5", "0-10", "1-2-3",
 		"1 - 2", "1-4294967295", "4294967295-4294967295", "1-abc", "+1-2", "1-0x10",
+		"1-2147483648", "4294967290-4294967294", // host_uid 存在 PostgreSQL integer 列中，上限 2147483647（ADR-524）
 	}
 	for _, in := range bad {
 		if _, err := ParseUIDBounds(in); err == nil {
@@ -43,8 +44,8 @@ func TestParseUIDBounds(t *testing.T) {
 		t.Fatalf("默认 uid 区间格式异常: %q", DefaultUIDRange)
 	}
 	b, err := ParseUIDBounds(DefaultUIDRange)
-	if err != nil || b.Min != 100000 || b.Max != 165535 {
-		t.Fatalf("默认 uid 区间应为 100000-165535，实际 %v, err=%v", b, err)
+	if err != nil || b.Min != 100000 || b.Max != 2147483647 {
+		t.Fatalf("默认 uid 区间应为 100000-2147483647，实际 %v, err=%v", b, err)
 	}
 }
 
@@ -55,10 +56,10 @@ func TestUIDBoundsLenAndDefault(t *testing.T) {
 		t.Fatalf("Len = %d，期望 10", b.Len())
 	}
 	d := DefaultUIDBounds()
-	if d.Min != 100000 || d.Max != 165535 || d.Len() != 65536 {
+	if d.Min != 100000 || d.Max != 2147483647 || d.Len() != 2147383648 {
 		t.Fatalf("DefaultUIDBounds = %+v", d)
 	}
-	if d.Contains(99999) || d.Contains(165536) {
+	if d.Contains(99999) || !d.Contains(165536) {
 		t.Fatal("Contains 边界判断错误")
 	}
 }
@@ -182,7 +183,7 @@ func TestConfigUIDBounds(t *testing.T) {
 	t.Parallel()
 	c := DefaultRuntimeConfig()
 	b, err := c.UIDBounds()
-	if err != nil || b.Min != 100000 || b.Max != 165535 {
+	if err != nil || b.Min != 100000 || b.Max != 2147483647 {
 		t.Fatalf("UIDBounds = %+v, err=%v", b, err)
 	}
 	c.UIDRange = "x"

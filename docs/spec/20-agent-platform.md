@@ -180,7 +180,7 @@
 | 不手写 seccomp BPF | userns + 非特权 uid + 出网强制经平台代理已足够 | BPF 易错、维护成本高；在 userns 下 SYS_ADMIN 只在自身命名空间内有效，逃逸面已被封住 |
 | `CLONE_NEWNET` + 强制代理 | **出网完全开放，不设任何白名单或域名限制**，但**一律经平台代理**（20.2.6） | 用户要能 `go mod download`、`npm install`、访问任何站点，白名单会立刻挡住正常工作。不限制「能去哪」，只保留「去了哪」的记录；同时杜绝沙箱内程序绕过代理直接外发数据 |
 
-**uid 池**：`platform.user_runtime` 记录 `host_uid` / `host_gid`，取值来自 `platform.runtime_uid`：每位员工首次使用沙箱时从配置区间（`runtime.uid_range`，默认 `100000–165535`，对应 `/etc/subuid` 的常用起点）中分配一个、永久归属本人（`host_uid` 全表唯一；员工删除时级联释放）。同一员工的多个运行时共用本人 uid（ADR-315），因此区间容量 = 可使用沙箱的员工数（默认 65536）；耗尽时新员工得到 `unavailable`（可重试），提示扩大区间。分配时跳过他人已登记的 uid 与他人尚未迁移的存量活跃行 uid。容器的 `SYS_ADMIN` 在 userns 内只能影响自身命名空间，无法挂载或修改宿主可见的路径。
+**uid 池**：`platform.user_runtime` 记录 `host_uid` / `host_gid`，取值来自 `platform.runtime_uid`：每位员工首次使用沙箱时从配置区间（`runtime.uid_range`，默认 `100000–2147483647`，约 21 亿个，实际不限员工人数；上限 2147483647 是 `host_uid` 所在 PostgreSQL `integer` 列的上限；配置为老版本默认 `100000–165535` 时按新默认处理，ADR-524）中分配一个、永久归属本人（`host_uid` 全表唯一；员工删除时级联释放）。同一员工的多个运行时共用本人 uid（ADR-315），因此区间容量 = 可使用沙箱的员工数（默认约 21 亿）；耗尽时新员工得到 `unavailable`（可重试），提示扩大区间。分配时跳过他人已登记的 uid 与他人尚未迁移的存量活跃行 uid。容器的 `SYS_ADMIN` 在 userns 内只能影响自身命名空间，无法挂载或修改宿主可见的路径。
 
 **实现（2026-12-14）**：沙箱核心已落地于 `internal/sandbox`（约 6800 行含测试/README）：
 - 已实现并测试：userns uid/gid 映射（容器内 0→host_uid）、六种 namespace、overlay lower 只读+upper 会话级可写、workspace bind 与属主切换、pivot_root/卸载旧根/清空继承 fd/`NoNewPrivs`+capset 全空/setresuid、`/proc` 新 pidns、`/proc/sys` 与 `/sys` 只读、`lo` up、输出采集（head/tail 8KB+完整落盘）、超时/取消杀进程组、无残留进程/挂载、uid 池、cgroup 限额文件生成/清理/控制器启用（fake-fs 单测；真实限额集成用例在具备可写/委派 cgroup 的环境自动运行，本容器 `/sys/fs/cgroup` 只读故 Skip）、出网代理（CONNECT+HTTP，不解密、按 `(task,host,port)` 聚合、周期/强制 flush、失败回滚重试）、`zeokeel-call` 桥服务端（unix socket + SO_PEERCRED + token + 终态 + allowedCaps，token 文件助手）与 `Probe`。
@@ -339,7 +339,7 @@ CREATE INDEX ix_runtime_event_runtime ON platform.user_runtime_event (runtime_id
 - **`HTTP_PROXY` / `HTTPS_PROXY`** 仍注入（`http://10.x.y.2:<port>`），让正常程序直接命中代理、不必依赖重定向，减少一次改包。同时注入 `NODE_USE_ENV_PROXY=1`：Node 自带的 fetch（corepack 下载 pnpm/yarn、用 fetch 的 MCP 服务）默认不读代理变量，沙箱里又没有 DNS，不加会报 `getaddrinfo EAI_AGAIN`（ADR-417）。调用方显式给出的同名变量优先。
 - **不限制**：代理不维护允许列表，任何目标都放行。`https://` 走 `CONNECT` 隧道，代理**不解密**内容（不做 TLS 中间人——那样沙箱内程序会拿到平台 CA，安全收益为负）。
 - 代理只识别协议与目标，不记录 URL 路径、不记录请求体（与 16.6 节「不记录 body」一致）。
-- **容量**：每沙箱一对一 veth + 一个宿主侧代理监听端口；单实例上限取 `min(runtime.uid_range 大小, 可用本地端口数)`。默认水位（500 用户、并发会话 100–300）应预留 2 倍余量；`/admin/runtime` 显示活跃会话与端口占用，`zeokeel runtime doctor` 检查可用范围。
+- **容量**：每个会话（`user_runtime`）占一个 /30 地址块与一对宿主侧代理端口，会话停止、重置或空闲过期时释放，下一个会话复用；因此占用数 = 当前存活的会话数，与员工总数无关。单实例同时存活的会话上限 = `min(网段 /30 块数, 端口池大小 / 2)`，默认 `min(16384, 5000) = 5000`；用尽时新会话回退环回模式并告警，命令照常执行（ADR-249）。uid 每位员工一个，与会话数无关（第 20.2.2 节）。默认水位（500 用户、并发会话 100–300）应预留 2 倍余量；`/admin/runtime` 显示活跃会话与端口占用，`zeokeel runtime doctor` 检查可用范围。
 
 **计数的精度边界（原文未声明，此处如实写明）**：`https://` 经 `CONNECT` 隧道时，代理能准确看到目标 **host:port** 与隧道内双向**字节数**（它原样转发 TCP 流），但**看不到 URL 路径**——因此 `(task, host, port)` 三个维度准确，路径维度不存在。这是「不解密」的必然代价，不是缺陷。因此验收口径是：**同一 host 的 `bytes_out` / `bytes_in` 与真实流量误差 < 1%**（直接计数，不是估算）。
 
@@ -441,6 +441,7 @@ CREATE TABLE platform.user_runtime_limit (
   - 不再有「合计上限」：沙箱内 `df /mnt/workspace` 显示工作区上限，`df /` 显示会话临时空间上限。
   - `measure` 模式：工作区与会话可写层分别测量，分别与 `workspaceMB`、`sessionScratchMB` 比较，任一超限都拒绝新执行；执行中超限终止命令。提示文字同上。
 - **容量校验**：`platform.runtime.limits.default.set` 与 `platform.runtime.limits.user.set` 校验 CPU ≤ 容器可用 CPU × 1000、内存 ≤ 容器可用内存；不做超分检查（员工上限之和可以超过本机容量，这和 cgroup 的常规用法一致）。工作区空间不按磁盘剩余空间校验（镜像是稀疏文件，按实际写入占用），`runtime doctor` 的 `disk` 行显示数据盘剩余空间，供管理员判断。
+- **同时执行数**（ADR-524）：同一标签页顶部是 "同时执行数" 卡片（第 20.3.6 节），说明它是同一时刻有多少个员工的任务在执行、不限制员工人数，可选 "自动（本机内存 × 80%）" 或手动设置。
 - **能力**（第 10.13 节）：`platform.runtime.limits.default.get` / `set`、`platform.runtime.limits.user.get` / `set` / `clear`，仅界面、`platform_admin`；写操作审计（旧值、新值）。`platform.runtime.mine` 输出新增 `limits: {cpuMillis, memoryMB, workspaceMB}`（员工只读本人的生效值），原 `workspace.limitMB` 改为工作区上限。
 - **界面**：`/admin/runtime` 新增「资源限额」卡片设置全局默认；`/admin/users` 员工列表每行的操作菜单有「资源限额」（仅 `platform_admin` 可见），打开抽屉显示生效值，可以单独设置三项（每项可选「沿用默认」）。员工在助理工作台「文件」页看到工作区用量与上限，在「运行环境」看到 CPU 与内存。
 
@@ -683,6 +684,8 @@ CREATE INDEX ix_blackboard_user ON platform.agent_blackboard (user_id, created_a
 agent.turn  一轮对话   每用户 1 并发   60 分钟墙钟
 agent.task  任务卡     每用户 3 并行   默认 120 分钟（agent.task.max_active_minutes，等待后重新计时；ADR-307）
 ```
+
+**同时执行数（ADR-524）**：每个 worker 实例同时执行的任务数（对话、任务卡、子任务合计；它们都可能用到助理电脑）。它限制的是 "同一时刻有多少个员工的任务在执行"，**不限制员工人数**：超出的任务留在 `queued` 排队，按下面的优先级依次领取，不报错。取值：平台管理员在 `/admin/runtime` 的 "资源限额" 标签设置（`platform.runtime.concurrency.get` / `set`，1–100000，存 `platform.setting` 的 `runtime.concurrency`）；没有设置时（新装、从老版本升级）自动取 **本机可用内存（GB）× 80% 向下取整**，至少 1（每个执行约按 1 GB 估算，即默认内存上限，第 20.2.7 节；例：128 GB → 102）。本机内存取 `sandbox.DetectCapacity`（容器 `memory.max`，不限时取宿主 `MemTotal`）。worker 每轮调度前读取当前值，修改后不用重启；调小时不打断正在执行的任务，只是不再领取新任务。多实例部署时每个 worker 实例各自按这个值执行。
 
 **三条硬规则**：
 

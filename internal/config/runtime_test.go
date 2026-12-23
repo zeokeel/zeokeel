@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ func TestRuntimeConfigDefaults(t *testing.T) {
 	require.NoError(t, err)
 	r := c.Runtime
 	assert.False(t, r.Enabled, "runtime.enabled 默认必须为 false（20.2.5）")
-	assert.Equal(t, "100000-165535", r.UIDRange)
+	assert.Equal(t, "100000-2147483647", r.UIDRange)
 	assert.Equal(t, "proxy", r.Egress.Mode)
 	assert.Equal(t, 60*time.Second, r.Egress.FlushInterval)
 	assert.Equal(t, 180, r.Egress.RetentionDays)
@@ -501,4 +502,27 @@ func TestRuntimeFilesRetentionConfig(t *testing.T) {
 	}
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "runtime.files.run_retention_days")
+}
+
+// 老版本的默认区间 100000-165535（只容纳 65536 名员工）写在配置里时按新默认处理，升级后不用改配置（ADR-524）；
+// 其他显式区间保持不变。
+func TestRuntimeConfigLegacyDefaultUIDRange(t *testing.T) {
+	base := `server:
+  public_url: https://zeokeel.example.com
+database:
+  url: postgres://zeokeel_runtime@db:5432/zeokeel
+  migrator_url: postgres://zeokeel_migrator@db:5432/zeokeel
+security:
+  kek_file: /run/secrets/kek
+runtime:
+  uid_range: "%s"
+`
+	for in, want := range map[string]string{"100000-165535": "100000-2147483647", "200000-200099": "200000-200099"} {
+		c, err := Load(Options{File: writeFile(t, fmt.Sprintf(base, in)), Environ: []string{}})
+		require.NoError(t, err)
+		assert.Equal(t, want, c.Runtime.UIDRange, in)
+	}
+	c, err := Load(Options{Environ: append(minimalEnv(), "ZEOKEEL_RUNTIME__UID_RANGE=100000-165535"), DefaultPath: filepath.Join(t.TempDir(), "missing.yaml")})
+	require.NoError(t, err)
+	assert.Equal(t, "100000-2147483647", c.Runtime.UIDRange)
 }

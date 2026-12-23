@@ -24,10 +24,10 @@ import (
 //   - agentToolCatalog：实现 platform.AgentToolCatalog，以 registry.ListFor 提供调用者可调能力与工具元数据（Kind 用于副作用判定）；
 //     Invoker 用 lateInvoker{w.registry}（registry.Invoke，ChannelAgent Principal 由平台构造）；
 //   - setupAgentRuntime(w, env)：lead 在 wire.go 的 startWorkers 末尾调用（或 registerInstance 之后）；仅在
-//     assistant.enabled=true 且实例含 worker 角色时启动 Agent worker（internal/run；并发 4、tick 2s、心跳 20s、租约 3m）。
+//     assistant.enabled=true 且实例含 worker 角色时启动 Agent worker（internal/run；同时执行数按设置或本机内存 × 80%、tick 2s、心跳 20s、租约 3m）。
 
 const (
-	agentWorkerConcurrency = 4
+	agentWorkerConcurrency = platform.DefaultAgentWorkerConcurrency // 读不到设置前的初值；实际值见 ConcurrencyFn（ADR-524）
 	agentWorkerTick        = 2 * time.Second
 	agentWorkerHeartbeat   = 20 * time.Second
 	agentWorkerLease       = platform.DefaultAgentLease
@@ -83,13 +83,15 @@ func setupAgentRuntime(w *wiring, env *serveEnv) {
 	w.platform.SetAgentAutoTitle(true) // 首轮完成后自动生成会话标题（ADR-333）
 	worker := platform.NewAgentWorker(w.platform, platform.AgentWorkerOptions{
 		Concurrency: agentWorkerConcurrency, Tick: agentWorkerTick, Heartbeat: agentWorkerHeartbeat, Lease: agentWorkerLease,
+		// 同时执行数：管理员设置，否则按本机内存 × 80% 自动计算；每轮读取，修改后不用重启（ADR-524）
+		ConcurrencyFn: w.platform.AgentWorkerConcurrency,
 	})
 	if env.spawn == nil {
 		log.Warn("serveEnv.spawn 未初始化，无法启动 Agent worker")
 		return
 	}
 	env.spawn("agent-worker", worker.Run)
-	log.Info("Agent worker 已启动", "concurrency", agentWorkerConcurrency, "tick", agentWorkerTick.String(),
+	log.Info("Agent worker 已启动", "concurrency", w.platform.AgentWorkerConcurrency(context.Background()), "tick", agentWorkerTick.String(),
 		"heartbeat", agentWorkerHeartbeat.String(), "lease", agentWorkerLease.String())
 }
 
