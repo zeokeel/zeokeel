@@ -153,7 +153,6 @@ func (s *Service) runtimeGCTx(ctx context.Context, tx pgx.Tx, eng RuntimeEngine,
 		retentionDays = DefaultRuntimeSettings().EgressRetentionDays
 	}
 	retention := time.Duration(retentionDays) * 24 * time.Hour
-	cutoff := now.Add(-retention)
 
 	type userState struct {
 		active    int
@@ -279,8 +278,8 @@ VALUES ($1, $2, NULL, 'system', $3, $4, $5, '{"page":"assistant_files"}'::jsonb)
 		}
 	}
 
-	// sandbox_egress 保留期清理（20.2.6）。
-	egressCutoff := cutoff
+	// sandbox_egress 保留期清理（20.2.6）。出网记录属于网络日志，至少保留 180 天（ADR-525）：配置更短时按 180 天。
+	egressCutoff := now.Add(-max(retention, minEgressRetention))
 	if dryRun {
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM platform.sandbox_egress WHERE first_at < $1`, egressCutoff).Scan(&res.EgressDeleted); err != nil {
 			return nil, fmt.Errorf("GC：统计过期出网记录失败: %w", err)
@@ -295,6 +294,9 @@ VALUES ($1, $2, NULL, 'system', $3, $4, $5, '{"page":"assistant_files"}'::jsonb)
 	sort.Strings(res.Paths)
 	return res, nil
 }
+
+// minEgressRetention 是出网记录的最短保留期（《网络安全法》第二十一条：网络日志留存不少于六个月，ADR-525）。
+const minEgressRetention = 180 * 24 * time.Hour
 
 // PurgeExpiredEgress 仅清理保留期外的 sandbox_egress 行（维护任务/测试使用；GC 已内联同样逻辑）。
 func (s *Service) PurgeExpiredEgress(ctx context.Context, retentionDays int) (int64, error) {

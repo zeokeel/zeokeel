@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -227,7 +228,8 @@ func applyMigrations(ctx context.Context, tx pgx.Tx, ms []Migration) error {
 }
 
 // UpgradePlatform 执行尚未执行的平台库迁移（zeokeel upgrade）。conn 以 zeokeel_admin 连接；
-// 全部迁移在一个事务中以 zeokeel_platform_owner 执行，并持有事务级 advisory lock 防止并发升级。
+// 全部迁移在一个事务中以 zeokeel_platform_owner 执行，并持有事务级 advisory lock 防止并发升级；
+// 同一事务内按 PlatformPartitions 补齐兜底分区与预建分区（ADR-525）。
 func UpgradePlatform(ctx context.Context, conn Beginner, bin []Migration) ([]Migration, error) {
 	var done []Migration
 	err := runTx(ctx, conn, pgx.TxOptions{}, func(ctx context.Context, tx pgx.Tx) error {
@@ -255,6 +257,10 @@ func UpgradePlatform(ctx context.Context, conn Beginner, bin []Migration) ([]Mig
 			return err
 		}
 		if err := normalizeLegacyChecksums(ctx, tx, bin, applied); err != nil {
+			return err
+		}
+		// 升级同时预建平台分区表的兜底分区与未来分区（ADR-525），不只依赖每日维护任务
+		if err := EnsurePlatformPartitions(ctx, tx, time.Now()); err != nil {
 			return err
 		}
 		done = ms

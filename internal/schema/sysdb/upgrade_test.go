@@ -94,3 +94,35 @@ func TestCreateSystemTablesUpgradesExisting(t *testing.T) {
 		t.Fatal("已存在的系统表未补齐 approval_task.kind")
 	}
 }
+
+// zeokeel upgrade 补齐应用审计与变更历史的兜底分区和预建分区（ADR-525：升级不再只依赖每日维护任务）。
+func TestUpgradeSystemTablesEnsuresPartitions(t *testing.T) {
+	env, names := provision(t)
+	ctx := context.Background()
+	key := names.Schema[len("app_"):]
+	future := time.Date(time.Now().UTC().Year(), time.Now().UTC().Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	drop := []string{"audit_default", "record_history_default", "audit_" + future, "record_history_" + future}
+	err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
+		for _, p := range drop {
+			if _, err := tx.Exec(ctx, `DROP TABLE `+names.SysSchema+`.`+p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: store.RoleMigrator}, func(ctx context.Context, tx pgx.Tx) error {
+		return sysdb.UpgradeSystemTables(ctx, tx, key)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range drop {
+		var ok bool
+		if err := env.Migrator.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
+			WHERE s.nspname = $1 AND c.relname = $2)`, names.SysSchema, p).Scan(&ok); err != nil || !ok {
+			t.Errorf("升级后应补齐分区 %s", p)
+		}
+	}
+}

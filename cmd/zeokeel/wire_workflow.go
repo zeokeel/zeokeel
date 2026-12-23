@@ -53,9 +53,10 @@ func (w *wiring) openWorkflow(env *serveEnv) error {
 	w.wfDefs = workflow.NewCatalog(w.pools.Runtime, w.engine, w.apiGroup)
 	d := workflow.Deps{
 		DB: w.pools.Runtime, Migrator: w.pools.Migrator, Defs: w.wfDefs,
-		Invoker:      wfInvoker{w.registry},
-		Capabilities: regCapInfo{w.registry},
-		Directory:    wfDirectory{w},
+		EgressRetentionDays: cfg.Runtime.Egress.RetentionDays,
+		Invoker:             wfInvoker{w.registry},
+		Capabilities:        regCapInfo{w.registry},
+		Directory:           wfDirectory{w},
 		ApprovedCalls: lateApproved{reg: w.registry,
 			execute: func(ctx context.Context, clientID, approvalID string, invoke func(context.Context) (*contract.Result, error)) (*contract.Result, error) {
 				if w.platform == nil {

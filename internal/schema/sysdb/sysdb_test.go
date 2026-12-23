@@ -53,7 +53,7 @@ func TestCreateSystemTables(t *testing.T) {
 	if err != nil || n != len(sysdb.Tables) || len(sysdb.Tables) != 29 {
 		t.Fatalf("系统表 %d / %d: %v", n, len(sysdb.Tables), err)
 	}
-	for _, p := range []string{"audit_202612", "audit_202703", "record_history_202612", "record_history_202703"} {
+	for _, p := range []string{"audit_202612", "audit_202703", "record_history_202612", "record_history_202703", "audit_default", "record_history_default"} {
 		var ok bool
 		if err := env.Migrator.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
 			WHERE s.nspname = $1 AND c.relname = $2)`, names.SysSchema, p).Scan(&ok); err != nil || !ok {

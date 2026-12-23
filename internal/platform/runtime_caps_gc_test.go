@@ -518,12 +518,14 @@ VALUES ($1,$2,$3,$4,'/rootfs/x',$5,$6,$7,$7,$8,1000,1024,2048,256,$9,$10,$11,$10
 	eng.setPath(sessionDir(staleUser, staleRT), 512)
 	eng.setPath(ws(staleUser), 256)
 
-	// 出网记录：old（2 天前）应被保留期清理；recent 保留。
+	// 出网记录：old（200 天前）应被保留期清理；recent 保留；mid（2 天前）虽超过配置的 1 天，
+	// 但出网记录属于网络日志，至少保留 180 天（ADR-525），也保留。
 	task := e.seedRuntimeTask(t, expiredUser, "running")
-	idBase := int64(93000 + int(seq.Add(1)))
+	idBase := int64(93000 + int(seq.Add(1))*3)
 	e.exec(t, `INSERT INTO platform.sandbox_egress (id, task_id, user_id, host, port, request_count, bytes_out, bytes_in, first_at, last_at) VALUES
 ($1, $2, $3, 'old.example.com', 443, 1, 1, 1, $4, $4),
-($5, $2, $3, 'new.example.com', 443, 1, 1, 1, $6, $6)`, idBase, task, expiredUser, now.Add(-48*time.Hour), idBase+1, now.Add(-time.Minute))
+($5, $2, $3, 'new.example.com', 443, 1, 1, 1, $6, $6),
+($7, $2, $3, 'mid.example.com', 443, 1, 1, 1, $8, $8)`, idBase, task, expiredUser, now.Add(-200*24*time.Hour), idBase+1, now.Add(-time.Minute), idBase+2, now.Add(-48*time.Hour))
 
 	// ---- dryRun：只统计，不改 DB/文件系统 ----
 	dry, err := e.svc.RuntimeGC(ctx, true)
@@ -547,6 +549,7 @@ VALUES ($1,$2,$3,$4,'/rootfs/x',$5,$6,$7,$7,$8,1000,1024,2048,256,$9,$10,$11,$10
 	assert.Equal(t, int64(4096+1024+512+8192), res.FreedBytes)
 	assert.ElementsMatch(t, dry.Paths, res.Paths)
 	assert.Equal(t, int64(1), res.EgressDeleted, "仅 old 行超保留期被删除")
+	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM platform.sandbox_egress WHERE task_id = $1 AND host = 'mid.example.com'`, task), "出网记录至少保留 180 天")
 	// 状态与事件：过期 → stopped + expire；僵死 → failed + fail；终态/活跃未过期保持。
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM platform.user_runtime WHERE id = $1 AND state = 'stopped'`, expiredRT))
 	assert.Equal(t, 1, e.count(t, `SELECT count(*) FROM platform.user_runtime_event WHERE runtime_id = $1 AND kind = 'expire'`, expiredRT))

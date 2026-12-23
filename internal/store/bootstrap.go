@@ -320,67 +320,30 @@ VALUES ($1, $2, $3, $4, $5, $6)`, k.KID, k.Alg, k.PrivateKey, []byte(k.PublicJWK
 	return nil
 }
 
-// EnsurePlatformPartitions 创建平台分区表的当前与预建分区（第 4.5.5 节）：
-// platform.audit / platform.sandbox_egress 当月与未来 3 个月，platform.call_log 当天与未来 7 天。调用方已切换到 zeokeel_platform_owner。
+// EnsurePlatformPartitions 按 PlatformPartitions 为平台分区表建兜底分区、当前与预建分区（第 4.5.5 节，ADR-525）。
+// 尚不存在的表（旧版本未迁移）跳过。调用方已切换到 zeokeel_platform_owner。
 func EnsurePlatformPartitions(ctx context.Context, q DBTX, now time.Time) error {
-	if err := EnsureMonthlyPartitions(ctx, q, PlatformSchema, "audit", now, 3); err != nil {
-		return err
-	}
-	var hasEgress bool
-	if err := q.QueryRow(ctx, `SELECT to_regclass('platform.sandbox_egress') IS NOT NULL`).Scan(&hasEgress); err != nil {
-		return fmt.Errorf("检查 platform.sandbox_egress: %w", err)
-	}
-	if hasEgress {
-		if err := EnsureMonthlyPartitions(ctx, q, PlatformSchema, "sandbox_egress", now, 3); err != nil {
+	for _, p := range PlatformPartitions {
+		ok, err := IsPartitioned(ctx, q, p.Qualified())
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if err := EnsurePartitions(ctx, q, p, now, p.Ahead); err != nil {
 			return err
 		}
 	}
-	// platform.agent_activity（0067，ADR-476）：按月分区，同样当月与未来 3 个月
-	var hasActivity bool
-	if err := q.QueryRow(ctx, `SELECT to_regclass('platform.agent_activity') IS NOT NULL`).Scan(&hasActivity); err != nil {
-		return fmt.Errorf("检查 platform.agent_activity: %w", err)
-	}
-	if hasActivity {
-		if err := EnsureMonthlyPartitions(ctx, q, PlatformSchema, "agent_activity", now, 3); err != nil {
-			return err
-		}
-	}
-	return EnsureDailyPartitions(ctx, q, PlatformSchema, "call_log", now, 7)
+	return nil
 }
 
-// EnsureMonthlyPartitions 为 schema.table 创建 now 所在月及之后 ahead 个月的分区（UTC，<表名>_<yyyymm>）。
+// EnsureMonthlyPartitions 为 schema.table 建兜底分区及 now 所在月起之后 ahead 个月的分区（UTC，<表名>_<yyyymm>）。
 func EnsureMonthlyPartitions(ctx context.Context, q DBTX, schema, table string, now time.Time, ahead int) error {
-	u := now.UTC()
-	start := time.Date(u.Year(), u.Month(), 1, 0, 0, 0, 0, time.UTC)
-	for i := 0; i <= ahead; i++ {
-		from := start.AddDate(0, i, 0)
-		if err := createPartition(ctx, q, schema, table, table+"_"+from.Format("200601"), from, from.AddDate(0, 1, 0)); err != nil {
-			return err
-		}
-	}
-	return nil
+	return EnsurePartitions(ctx, q, PartitionTable{Schema: schema, Table: table, Monthly: true}, now, ahead)
 }
 
-// EnsureDailyPartitions 为 schema.table 创建 now 所在天及之后 ahead 天的分区（UTC，<表名>_<yyyymmdd>）。
+// EnsureDailyPartitions 为 schema.table 建兜底分区及 now 所在天起之后 ahead 天的分区（UTC，<表名>_<yyyymmdd>）。
 func EnsureDailyPartitions(ctx context.Context, q DBTX, schema, table string, now time.Time, ahead int) error {
-	u := now.UTC()
-	start := time.Date(u.Year(), u.Month(), u.Day(), 0, 0, 0, 0, time.UTC)
-	for i := 0; i <= ahead; i++ {
-		from := start.AddDate(0, 0, i)
-		if err := createPartition(ctx, q, schema, table, table+"_"+from.Format("20060102"), from, from.AddDate(0, 0, 1)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func createPartition(ctx context.Context, q DBTX, schema, parent, name string, from, to time.Time) error {
-	const layout = "2006-01-02 15:04:05+00"
-	sql := fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s PARTITION OF %s FOR VALUES FROM (%s) TO (%s)",
-		pgx.Identifier{schema, name}.Sanitize(), pgx.Identifier{schema, parent}.Sanitize(),
-		quoteLiteral(from.Format(layout)), quoteLiteral(to.Format(layout)))
-	if _, err := q.Exec(ctx, sql); err != nil {
-		return fmt.Errorf("创建分区 %s.%s: %w", schema, name, err)
-	}
-	return nil
+	return EnsurePartitions(ctx, q, PartitionTable{Schema: schema, Table: table}, now, ahead)
 }

@@ -16,6 +16,8 @@ export type SettingType =
   | 'wordList'
   /** 按角色的导出上限（quota.export_rows_per_day.roles）：{应用: {角色: 行数}}，逐行编辑（应用、角色、行数）。 */
   | 'roleQuota'
+  /** 网络日志保留天数（ADR-525）：0 表示永久保留，其余不少于 180 天（《网络安全法》要求留存不少于六个月）。 */
+  | 'logRetentionDays'
 
 interface SettingDef {
   key: string
@@ -33,7 +35,9 @@ const EDITABLE: readonly SettingDef[] = [
   { key: 'quota.export_rows_per_day', type: 'integer' },
   { key: 'quota.export_rows_per_day.roles', type: 'roleQuota' },
   { key: 'quota.bulk_max', type: 'integer' },
-  { key: 'audit.retention_days', type: 'integer' },
+  { key: 'audit.retention_days', type: 'logRetentionDays' },
+  { key: 'call_log.retention_days', type: 'logRetentionDays' },
+  { key: 'agent.activity_retention_days', type: 'logRetentionDays' },
   { key: 'app.max_unlaunched_per_user', type: 'integer' },
   { key: 'files.mime_allowlist', type: 'stringList' },
   { key: 'oauth.cimd_allowed_domains', type: 'stringList' },
@@ -176,6 +180,12 @@ export function parseSettingValue(input: unknown, type: SettingType, current?: u
       if (!/^\d+(\.\d+)?$/.test(s)) return { ok: false }
       const n = Number(s)
       if (n <= 0 || (type === 'integer' && !Number.isInteger(n))) return { ok: false }
+      return { ok: true, value: n }
+    }
+    case 'logRetentionDays': {
+      if (!/^\d+$/.test(s)) return { ok: false }
+      const n = Number(s)
+      if (n !== 0 && n < 180) return { ok: false }
       return { ok: true, value: n }
     }
     case 'boolean':

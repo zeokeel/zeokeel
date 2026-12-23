@@ -26,9 +26,6 @@ var Tables = []string{"dsl_version", "schema_snapshot", "current_state", "migrat
 	"record_share", "files", "file_link", "search_doc", "record_history", "counter", "comment", "idempotency", "outbox",
 	"flow_instance", "flow_step", "approval_instance", "approval_task", "saved_view", "webhook_state", "audit", "intercepted_effect", "secret", "posting_entry", "inbound_log", "sla_clock", "dsl_resource"}
 
-// 预建分区的月数（当前月与未来 3 个月，第 6.19.1 节第 4 步）。
-const partitionMonthsAhead = 3
-
 func ident(s string) string { return pgx.Identifier{s}.Sanitize() }
 
 func tbl(n store.AppNames, t string) string { return ident(n.SysSchema) + "." + t }
@@ -76,8 +73,8 @@ func CreateSystemTables(ctx context.Context, tx pgx.Tx, key string, now time.Tim
 	if err := execChainDDL(ctx, tx, key); err != nil {
 		return err
 	}
-	for _, t := range []string{"audit", "record_history"} {
-		if err := store.EnsureMonthlyPartitions(ctx, tx, n.SysSchema, t, now, partitionMonthsAhead); err != nil {
+	for _, p := range store.AppPartitions(n.SysSchema) {
+		if err := store.EnsurePartitions(ctx, tx, p, now, p.Ahead); err != nil {
 			return err
 		}
 	}

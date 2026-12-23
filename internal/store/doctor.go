@@ -554,14 +554,27 @@ WHERE i.inhparent = (SELECT oid FROM pg_class WHERE relname = $2 AND relnamespac
 		for _, h := range have {
 			set[h] = true
 		}
+		want = append(want, t.name+"_default") // 兜底分区（ADR-525）
 		for _, w := range want {
 			if !set[w] {
 				bad = append(bad, t.schema+"."+w)
 			}
 		}
+		// 兜底分区里有行，说明分区维护没有按时运行。按统计信息判断：诊断角色不一定能读分区本身，
+		// 也不能为此扫描整张大表。
+		if set[t.name+"_default"] {
+			var stray bool
+			if err := q.QueryRow(ctx, `SELECT coalesce((SELECT s.n_live_tup > 0 FROM pg_stat_all_tables s
+WHERE s.schemaname = $1 AND s.relname = $2), false)`, t.schema, t.name+"_default").Scan(&stray); err != nil {
+				return failed(err)
+			}
+			if stray {
+				bad = append(bad, t.schema+"."+t.name+"_default（兜底分区有数据，分区维护可能没有按时运行）")
+			}
+		}
 	}
 	sort.Strings(bad)
-	return result(bad, StatusWarning, "缺少预建分区")
+	return result(bad, StatusWarning, "缺少预建分区或兜底分区，或兜底分区有数据")
 }
 
 func checkBloat(ctx context.Context, q pgx.Tx, _ DoctorOptions) Check {

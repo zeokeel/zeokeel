@@ -120,6 +120,9 @@ type Deps struct {
 	IM        IMDirectory
 	IMClients *imapi.Clients
 	PublicURL string
+	// EgressRetentionDays 是出网记录 platform.sandbox_egress 的保留天数（配置 runtime.egress.retention_days；
+	// 0 取默认 180 天，低于 180 天按 180 天，ADR-525）。
+	EgressRetentionDays int
 	// MCP 执行流程的 call: mcp（federation 实现）；为空时 call: mcp 失败（unavailable）。
 	MCP MCPCaller
 	// Todos 写入平台待办索引（platform 实现，ADR-092）；为空时不同步待办。

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -173,12 +174,12 @@ WHERE NOT m.admin_option`)
 	t.Run("分区", func(t *testing.T) {
 		parts := queryStrings(t, sdb, `SELECT c.relname::text FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
 WHERE i.inhparent = 'platform.audit'::regclass ORDER BY 1`)
-		if !slices.Equal(parts, []string{"audit_202612", "audit_202701", "audit_202702", "audit_202703"}) {
+		if !slices.Equal(parts, []string{"audit_202612", "audit_202701", "audit_202702", "audit_202703", "audit_default"}) {
 			t.Fatalf("audit 分区 = %v", parts)
 		}
 		parts = queryStrings(t, sdb, `SELECT c.relname::text FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
 WHERE i.inhparent = 'platform.call_log'::regclass ORDER BY 1`)
-		if len(parts) != 8 || parts[0] != "call_log_20261210" || parts[7] != "call_log_20261217" {
+		if len(parts) != 9 || parts[0] != "call_log_20261210" || parts[7] != "call_log_20261217" || parts[8] != "call_log_default" {
 			t.Fatalf("call_log 分区 = %v", parts)
 		}
 	})
@@ -305,10 +306,30 @@ func TestUpgradePlatform(t *testing.T) {
 	admin := mustConnect(t, d.adminDSN)
 	defer admin.Close(ctx)
 	bin, _ := PlatformMigrations()
+	// 升级也预建分区（ADR-525）：去掉兜底分区与远期分区后升级应补齐
+	future := time.Date(time.Now().UTC().Year(), time.Now().UTC().Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	gone := []string{"call_log_default", "audit_default", "sandbox_egress_" + future, "agent_activity_" + future}
+	{
+		sdb := mustConnect(t, withUser(t, d.superDSN, "postgres", "postgres", d.db))
+		for _, p := range gone {
+			if _, err := sdb.Exec(ctx, `DROP TABLE platform.`+p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sdb.Close(ctx)
+	}
 
 	done, err := UpgradePlatform(ctx, admin, bin)
 	if err != nil || len(done) != 0 {
 		t.Fatalf("无新迁移时应为空: %v %v", done, err)
+	}
+	chk := mustConnect(t, withUser(t, d.superDSN, "postgres", "postgres", d.db))
+	defer chk.Close(ctx)
+	for _, p := range gone {
+		var ok bool
+		if err := chk.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, "platform."+p).Scan(&ok); err != nil || !ok {
+			t.Errorf("升级后应补齐分区 platform.%s", p)
+		}
 	}
 	next := Migration{Version: len(bin) + 1, Name: "add_x", SQL: "CREATE TABLE platform.upgrade_probe (id int PRIMARY KEY);", Checksum: "sum"}
 	more := append(slices.Clone(bin), next)

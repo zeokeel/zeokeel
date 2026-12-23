@@ -62,6 +62,14 @@ describe('站点设置（platform.settings.*，第 15.1.2 节）', () => {
     expect(parseSettingValue(12, 'integer')).toEqual({ ok: true, value: 12 })
     expect(parseSettingValue('1.5', 'integer').ok).toBe(false)
     expect(parseSettingValue('0', 'integer').ok).toBe(false)
+    // 网络日志保留天数（ADR-525）：0 表示永久保留，其余不少于 180 天
+    expect(parseSettingValue('0', 'logRetentionDays')).toEqual({ ok: true, value: 0 })
+    expect(parseSettingValue('180', 'logRetentionDays')).toEqual({ ok: true, value: 180 })
+    expect(parseSettingValue('179', 'logRetentionDays').ok).toBe(false)
+    expect(parseSettingValue('200.5', 'logRetentionDays').ok).toBe(false)
+    for (const k of ['audit.retention_days', 'call_log.retention_days', 'agent.activity_retention_days']) {
+      expect(settingType(k)).toBe('logRetentionDays')
+    }
     expect(parseSettingValue('0.5', 'number')).toEqual({ ok: true, value: 0.5 })
     expect(parseSettingValue('abc', 'number').ok).toBe(false)
     expect(parseSettingValue('8h', 'duration')).toEqual({ ok: true, value: '8h' })

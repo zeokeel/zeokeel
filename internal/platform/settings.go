@@ -155,6 +155,27 @@ func (s *Service) settingsGet(ctx context.Context, c *contract.Call) (*contract.
 	return result(map[string]any{"settings": out}), nil
 }
 
+// 网络日志保留天数设置（ADR-525）：审计默认 365 天，调用日志、助理行为记录默认 180 天；0 表示永久保留。
+const (
+	SettingAuditRetentionDays         = "audit.retention_days"
+	SettingCallLogRetentionDays       = "call_log.retention_days"
+	SettingAgentActivityRetentionDays = "agent.activity_retention_days"
+	// MinNetworkLogRetentionDays 是网络日志的最短保留天数（《网络安全法》第二十一条：留存不少于六个月）。
+	MinNetworkLogRetentionDays = 180
+)
+
+// networkLogRetentionError 校验网络日志保留天数：0（永久）或不小于 180 的整数。
+func networkLogRetentionError(v any) string {
+	f, ok := v.(float64)
+	if !ok || f != math.Trunc(f) || f < 0 {
+		return "必须是 0（永久保留）或不小于 180 的整数"
+	}
+	if f != 0 && f < MinNetworkLogRetentionDays {
+		return "不得少于 180 天（《网络安全法》要求网络日志留存不少于六个月）"
+	}
+	return ""
+}
+
 func positiveNumber(v any, integer bool) bool {
 	f, ok := v.(float64)
 	if !ok || f <= 0 {
@@ -214,7 +235,11 @@ func validateSetting(key string, raw json.RawMessage) error {
 		if !positiveNumber(v, false) {
 			return bad("必须是正数")
 		}
-	case "quota.export_rows_per_day", "quota.bulk_max", "audit.retention_days", SettingMaxUnlaunched:
+	case SettingAuditRetentionDays, SettingCallLogRetentionDays, SettingAgentActivityRetentionDays:
+		if msg := networkLogRetentionError(v); msg != "" {
+			return bad(msg)
+		}
+	case "quota.export_rows_per_day", "quota.bulk_max", SettingMaxUnlaunched:
 		if !positiveNumber(v, true) {
 			return bad("必须是正整数")
 		}

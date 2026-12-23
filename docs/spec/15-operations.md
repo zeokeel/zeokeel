@@ -58,7 +58,7 @@ runtime:
     mode: proxy                                    # 唯一取值：出网开放但经平台代理（第 20.2.6 节）
     network: auto                                  # auto（默认）：默认 Exec 接入 veth/nft 强制重定向（需 root+CAP_NET_ADMIN+宿主 ip/nft；不可用/失败自动回退环回+告警，doctor error/warn，不声称强制）；off：显式关闭重定向，仅 HTTP(S)_PROXY 注入
     flush_interval: 60s                            # 流量聚合落库间隔
-    retention_days: 180                            # platform.sandbox_egress 保留天数（仅出网记录合规留存）
+    retention_days: 180                            # platform.sandbox_egress 保留天数（网络日志，小于 180 按 180 执行，ADR-525）
     # proxy_url: http://10.200.0.2:18080           # 可选全局代理：网络接入可用时被每会话 http://<网关>:<ProxyPort> 覆盖；回退/off 时用于注入 HTTP(S)_PROXY（仅 http/https、含主机、无凭据/查询串/片段/路径）；空=不注入
     # no_proxy: "127.0.0.1,localhost,::1"          # 可选：NO_PROXY/no_proxy；空=注入默认回环列表；禁控制字符/≤1024
     # subnet: 10.200.0.0/16                        # 会话网段（ADR-249）：IPv4，前缀 16–24，每会话一个 /30；同机多实例必须各用一段（如 10.201.0.0/16）
@@ -171,7 +171,7 @@ search:
 | 构建中应用上限 `app.max_unlaunched_per_user`（v2，默认 5） | `platform.setting` | 第 6.20.8 节 |
 | PDF 转换服务 `print.pdf_converter_url` | `platform.setting`（字符串，兼容 Gotenberg 的服务地址，如 `http://gotenberg:3000`；为空时打印只提供浏览器打印；每次打印时读取，经出站客户端调用，超时 30 秒） | 第 10.4.1 节、ADR-087 |
 | 计费（第 20.5 节）：`billing.user_daily_limit`（每用户日限额，金额，0 或未设 = 不限）、`billing.carry_over_limit`（组织结转上限，0 = 不结转；仅 org；新账期 org/dept/user 均延续上期预算，ADR-196）、`billing.enforce`（计费拦截总开关，布尔，默认 false = 只计量不拦截，ADR-196）、`billing.default_user_budget` / `billing.default_department_budget`（按需开通账户时的默认月预算，金额；未设 = 该层不限额）、`browser.site_blocklist`（浏览器插件站点黑名单，主机名/后缀数组，第 20.6.5 节） | `platform.setting` | 第 20 章 |
-| 站点名称、通知渠道 `notify.channels`、审计保留天数 `audit.retention_days`、`deployment_id` | `platform.setting` | `deployment_id` 由 `init` 生成，只读。`notify.channels` 为数组 `[{name, type: wecom\|dingtalk\|feishu, url, secret?, kinds?}]`：`name` 唯一（1–64 字符），`url` 为机器人 Webhook 的 http(s) 地址，`secret` 是钉钉、飞书的加签密钥（`dek_platform_secrets` 加密保存，`settings.get`、响应与审计中为 `"***"`；更新时传 `"***"` 表示沿用同名渠道已保存的密钥），`kinds` 为推送的通知类别（`approval`、`mention`、`automation`、`system`，省略为全部）。站内通知（`notify.deliver` 任务与 `platform.notification.send`）写入后，每条通知向匹配类别的渠道各推送一次（`notify.channel` 任务，经出站客户端，第 16.6 节） |
+| 站点名称、通知渠道 `notify.channels`、审计保留天数 `audit.retention_days`（默认 365）、调用日志保留天数 `call_log.retention_days`（默认 180）、`deployment_id` | `platform.setting` | `deployment_id` 由 `init` 生成，只读。`notify.channels` 为数组 `[{name, type: wecom\|dingtalk\|feishu, url, secret?, kinds?}]`：`name` 唯一（1–64 字符），`url` 为机器人 Webhook 的 http(s) 地址，`secret` 是钉钉、飞书的加签密钥（`dek_platform_secrets` 加密保存，`settings.get`、响应与审计中为 `"***"`；更新时传 `"***"` 表示沿用同名渠道已保存的密钥），`kinds` 为推送的通知类别（`approval`、`mention`、`automation`、`system`，省略为全部）。站内通知（`notify.deliver` 任务与 `platform.notification.send`）写入后，每条通知向匹配类别的渠道各推送一次（`notify.channel` 任务，经出站客户端，第 16.6 节）。保留天数类设置（`audit.retention_days`、`call_log.retention_days`、`agent.activity_retention_days`）只接受 0（永久保留）或不小于 180 的整数（网络日志留存不少于六个月，ADR-525，第 15.10 节） |
 | API 组名 `dsl.api_group` | `platform.setting` | 由 `zeokeel init` 写入品牌固定值 `zeokeel.com`，只读（第 5.2.4 节） |
 | 内置定时任务时区 `server.timezone` | 配置文件 | 第 11.6 节 |
 | KEK `security.kek_file` / `security.kek_files` | 配置文件 | 第 4.4 节 |
@@ -453,17 +453,20 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 
 | 表 | 分区粒度 | 预建 | 过期删除 |
 |---|---|---|---|
-| `platform.audit` | 按月 | 未来 3 个月 | 超过审计保留天数（`platform.setting`，默认 365 天）的整月分区 `DROP` |
-| `app_<key>_sys.audit` | 按月 | 未来 3 个月 | 同上 |
+| `platform.audit` | 按月 | 未来 3 个月 | 超过 `audit.retention_days`（默认 365 天）的整月分区删除 |
+| `app_<key>_sys.audit` | 按月 | 未来 3 个月 | 同上；测试环境固定 30 天（第 6.20.4 节） |
 | `app_<key>_sys.record_history` | 按月 | 未来 3 个月 | 不自动删除 |
-| `platform.call_log` | 按天 | 未来 7 天 | 超过 30 天的分区 `DROP` |
-| `platform.sandbox_egress` | 按月 | 未来 3 个月（`zeokeel` 启动/升级时预建；迁移含 `default` 分区兜底） | 超过 180 天的分区 `DROP`（清理任务待实施；当前 `default` 分区承接未预建月份） |
+| `platform.call_log` | 按天 | 未来 7 天 | 超过 `call_log.retention_days`（默认 180 天）的分区删除 |
+| `platform.sandbox_egress` | 按月 | 未来 3 个月 | 超过配置 `runtime.egress.retention_days`（默认 180 天）的整月分区删除；保留期内不足整月的过期行由运行时 GC 按行删除（第 20.2.6 节） |
+| `platform.agent_activity` | 按月 | 未来 3 个月 | 超过 `agent.activity_retention_days`（默认 180 天）的整月分区删除 |
 
+- **网络日志的最短保留期（ADR-525）：** 平台与应用审计、调用日志、出网记录、助理行为记录属于网络日志，《网络安全法》第二十一条要求留存不少于六个月。这几项保留天数设置只接受 0（永久保留）或不小于 180 的整数（`platform.settings.update` 拒绝其他值）；库中已有的、或配置文件中更小的值按 180 天执行。
+- 平台分区表统一登记在 `store.PlatformPartitions`，应用分区表在 `store.AppPartitions`；初始化、`zeokeel upgrade`（平台库迁移同一事务内；应用系统表升级时）、`zeokeel serve` 启动（调度器启动时，只补建不删除）与每日维护都按清单补建分区（ADR-525）。
 - 所有分区表主键为 `PRIMARY KEY (id, at)`（分区键必须包含在唯一约束中）。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。
-- 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`，使用 `lock_timeout = '200ms'`（需要短暂锁父表），失败时 1 分钟后重试，最多 10 次。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
-- 删除分区：先 `ALTER TABLE <表> DETACH PARTITION <分区> CONCURRENTLY`，再 `DROP TABLE <分区>`。`DETACH … CONCURRENTLY` 不能在事务块中执行，因此这一步不使用 `SET LOCAL`，而是在专用连接上 `SET ROLE` 执行后立即 `RESET ROLE` 并关闭该连接。
-- 写入的 `at` 落在没有分区的范围时插入失败；为此没有 DEFAULT 分区，由预建窗口与 `zeokeel doctor` 检查（15.2.1）保证。
+- **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建某周期的分区时，如果兜底分区里已有落在该范围内的行，在同一事务内先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；兜底分区里早于保留期的行按批（每批 10,000 行）删除。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
+- 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
+- 删除分区：每个过期分区一个短事务，`lock_timeout = 5s`，`ALTER TABLE <表> DETACH PARTITION <分区>` 后 `DROP TABLE <分区>`；拿不到锁时跳过，第二天再删。有兜底分区的表不允许 `DETACH … CONCURRENTLY`（PG 报 "cannot detach partitions concurrently when a default partition exists"），因此使用普通 `DETACH`，它只短暂持有父表锁。
 
 ## 15.11 PostgreSQL 通知通道
 

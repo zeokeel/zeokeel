@@ -231,6 +231,7 @@ CREATE TABLE {{sys}}.record_history (
   trace_id    text,
   PRIMARY KEY (id, at)
 ) PARTITION BY RANGE (at);
+CREATE TABLE {{sys}}.record_history_default PARTITION OF {{sys}}.record_history DEFAULT;  -- 兜底分区（ADR-525）
 CREATE INDEX ix_record_history_record ON {{sys}}.record_history (object_id, record_id, at DESC);
 GRANT SELECT, INSERT ON {{sys}}.record_history TO {{rw}};
 
@@ -415,6 +416,7 @@ CREATE TABLE {{sys}}.audit (
   field_reads    text[],                   -- 读取过的敏感字段（字段稳定 ID）
   PRIMARY KEY (id, at)
 ) PARTITION BY RANGE (at);                 -- 按月分区（第 4.5.5 节）
+CREATE TABLE {{sys}}.audit_default PARTITION OF {{sys}}.audit DEFAULT;  -- 兜底分区（ADR-525）
 CREATE INDEX ix_audit_user ON {{sys}}.audit (user_id, at);
 CREATE INDEX ix_audit_client ON {{sys}}.audit (client_id, at);
 CREATE INDEX ix_audit_object ON {{sys}}.audit (object_id, at);

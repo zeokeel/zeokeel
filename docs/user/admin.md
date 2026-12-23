@@ -178,7 +178,9 @@
 | CIMD 域名白名单 `oauth.cimd_allowed_domains` | 默认空 = 允许全部 | 第 9.3.3 节 |
 | MCP 客户端策略 `mcp.client_policy` | 见 5.4 | 第 10.9.3 节 |
 | 额度与频率 `quota.export_rows_per_day`、`quota.bulk_max`、`ratelimit.read_rps`、`ratelimit.write_rps` | 见下表 | 第 8.12 节 |
-| 审计保留天数 `audit.retention_days` | 默认 365 | 第 10.8 节 |
+| 审计保留天数 `audit.retention_days` | 默认 365；0 = 永久，其余不少于 180 | 第 10.8、15.10 节 |
+| 调用日志保留天数 `call_log.retention_days` | 默认 180；0 = 永久，其余不少于 180 | 第 10.8、15.10 节 |
+| 助理行为记录保留天数 `agent.activity_retention_days` | 默认 180；0 = 永久，其余不少于 180 | 第 21.17.2 节 |
 | 通知渠道（P1） | 企业微信、钉钉、飞书机器人 Webhook | 第 1.4.1 节 |
 | AI 配置助手模型参数 `assistant.*` | 见 [AI 配置助手](ai/assistant.md) | 第 14.2 节 |
 | 只读项 `deployment_id`、`dsl.api_group`、`pg.last_major_version` | 不能修改 | 第 15.1.2、15.4 节 |
@@ -215,11 +217,12 @@
 "平台管理 → 审计查询"（`platform.audit.query`），平台管理员与审计员可用。
 
 - 可以按人、按客户端、按应用、按记录查询（第 1.4.1 节）。不带应用时查询平台审计；指定应用时查询该应用的审计。
-- **审计只记录成功的调用**。被拒绝、校验失败、需要确认、执行出错的调用只记入调用日志（保留 30 天）（第 10.8 节）。
+- **审计只记录成功的调用**。被拒绝、校验失败、需要确认、执行出错的调用只记入调用日志（默认保留 180 天，`call_log.retention_days`）（第 10.8 节）。
 - 审计中同时记录用户与客户端（`user_id`、`client_id`），以及调用通道（界面、MCP、流程、AI 助手），可以区分用户本人与 Agent 的操作。
 - 参数中的敏感字段值、密码、密钥、文件内容记为 `***`。
 - 读取敏感字段（DSL 中 `x-zeokeel-sensitive: true`）会产生字段级审计；附件下载也会记审计（第 13.1.4 节）。
 - 默认保留 365 天，按月清理（`audit.retention_days`）。
+- **网络日志的保留下限**：审计、调用日志、沙箱出网记录、助理行为记录属于网络日志。《网络安全法》第二十一条要求网络日志留存不少于六个月，因此这几项保留天数只能设为 0（永久保留）或不少于 180 天；设置页会拒绝更小的值。配置文件里的出网记录保留天数 `runtime.egress.retention_days` 小于 180 时按 180 天执行。
 
 ## 9. 平台任务
 

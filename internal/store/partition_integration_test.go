@@ -1,0 +1,147 @@
+package store
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/zeokeel/zeokeel/test/pgtest"
+)
+
+// partitionScratch 在超级用户连接上建一张临时 schema 下的按 at 分区的表（含已有的旧分区），测试结束删除。
+func partitionScratch(t *testing.T) (*pgx.Conn, PartitionTable) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("集成测试")
+	}
+	ctx := context.Background()
+	conn := mustConnect(t, pgtest.SuperuserDSN(t))
+	t.Cleanup(func() {
+		_, _ = conn.Exec(context.Background(), `DROP SCHEMA IF EXISTS zk_part_test CASCADE`)
+		conn.Close(context.Background())
+	})
+	for _, s := range []string{
+		`DROP SCHEMA IF EXISTS zk_part_test CASCADE`,
+		`CREATE SCHEMA zk_part_test`,
+		`CREATE TABLE zk_part_test.ev (id int NOT NULL, note text, at timestamptz NOT NULL, PRIMARY KEY (id, at)) PARTITION BY RANGE (at)`,
+		`CREATE INDEX ix_ev_note ON zk_part_test.ev (note, at)`,
+	} {
+		if _, err := conn.Exec(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return conn, PartitionTable{Schema: "zk_part_test", Table: "ev", Monthly: true, Ahead: 2}
+}
+
+func regExists(t *testing.T, conn *pgx.Conn, name string) bool {
+	t.Helper()
+	var ok bool
+	if err := conn.QueryRow(context.Background(), `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok); err != nil {
+		t.Fatal(err)
+	}
+	return ok
+}
+
+func countRows(t *testing.T, conn *pgx.Conn, table string) int {
+	t.Helper()
+	var n int
+	if err := conn.QueryRow(context.Background(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// 兜底分区：EnsurePartitions 总会建 <表>_default；写入落在兜底分区的行在补建对应分区时搬进新分区，不报错、不丢行。
+func TestEnsurePartitionsMovesDefaultRows(t *testing.T) {
+	conn, pt := partitionScratch(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	if err := EnsurePartitions(ctx, conn, pt, now.AddDate(0, -6, 0), 0); err != nil {
+		t.Fatal(err)
+	}
+	if !regExists(t, conn, "zk_part_test.ev_default") {
+		t.Fatal("应建兜底分区 ev_default")
+	}
+	// 维护任务长期没跑：本月与下月的行写进兜底分区
+	for i, at := range []time.Time{now, now.AddDate(0, 1, 0), now.AddDate(0, 1, 3)} {
+		if _, err := conn.Exec(ctx, `INSERT INTO zk_part_test.ev (id, note, at) VALUES ($1, 'x', $2)`, i, at); err != nil {
+			t.Fatalf("没有对应分区时写入应落进兜底分区: %v", err)
+		}
+	}
+	if err := EnsurePartitions(ctx, conn, pt, now, pt.Ahead); err != nil {
+		t.Fatalf("兜底分区有落在新分区范围内的行时补建分区应成功: %v", err)
+	}
+	if got := countRows(t, conn, "zk_part_test.ev_default"); got != 0 {
+		t.Fatalf("兜底分区的行应搬进新分区，剩 %d 行", got)
+	}
+	if got := countRows(t, conn, "zk_part_test.ev_202612"); got != 1 {
+		t.Fatalf("ev_202612 应有 1 行，实际 %d", got)
+	}
+	if got := countRows(t, conn, "zk_part_test.ev_202701"); got != 2 {
+		t.Fatalf("ev_202701 应有 2 行，实际 %d", got)
+	}
+	if !regExists(t, conn, "zk_part_test.ev_202702") {
+		t.Fatal("应预建 2 个月分区")
+	}
+	// 搬进来的分区继承父表索引
+	var idx int
+	if err := conn.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE schemaname = 'zk_part_test' AND tablename = 'ev_202701'`).Scan(&idx); err != nil {
+		t.Fatal(err)
+	}
+	if idx != 2 {
+		t.Fatalf("搬入的分区应有主键与 ix_ev_note 两个索引，实际 %d", idx)
+	}
+	// 可重复执行
+	if err := EnsurePartitions(ctx, conn, pt, now, pt.Ahead); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 有兜底分区时也能删除过期分区（DETACH … CONCURRENTLY 不允许用于有兜底分区的表），兜底分区里的过期行按批删除。
+func TestExpirePartitionsWithDefault(t *testing.T) {
+	conn, pt := partitionScratch(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	if err := EnsurePartitions(ctx, conn, pt, now.AddDate(0, -8, 0), 8+pt.Ahead); err != nil {
+		t.Fatal(err)
+	}
+	// 早于全部分区的行落在兜底分区
+	if _, err := conn.Exec(ctx, `INSERT INTO zk_part_test.ev (id, at) SELECT g, $1::timestamptz FROM generate_series(1, 25) g`, now.AddDate(-2, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `INSERT INTO zk_part_test.ev (id, at) VALUES (100, $1)`, now); err != nil {
+		t.Fatal(err)
+	}
+	cutoff := now.AddDate(0, 0, -180) // 2026-06-27：2026-05 及以前整月过期
+	expired, err := ExpiredPartitions(ctx, conn, pt, cutoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"ev_202604": true, "ev_202605": true}
+	if len(expired) != len(want) {
+		t.Fatalf("过期分区应为 %v，实际 %v", want, expired)
+	}
+	for _, name := range expired {
+		if !want[name] {
+			t.Fatalf("不应过期: %s（%v）", name, expired)
+		}
+		if err := DropPartition(ctx, conn, pt, name); err != nil {
+			t.Fatalf("有兜底分区时删除过期分区: %v", err)
+		}
+	}
+	if regExists(t, conn, "zk_part_test.ev_202605") || !regExists(t, conn, "zk_part_test.ev_202606") {
+		t.Fatal("应只删除整月早于保留期的分区")
+	}
+	n, err := PurgeDefaultPartition(ctx, conn, pt, cutoff, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 25 || countRows(t, conn, "zk_part_test.ev_default") != 0 {
+		t.Fatalf("兜底分区的过期行应分批删光：删除 %d", n)
+	}
+	if countRows(t, conn, "zk_part_test.ev") != 1 {
+		t.Fatal("未过期的行应保留")
+	}
+}

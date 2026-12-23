@@ -121,3 +121,7 @@ CREATE TABLE IF NOT EXISTS {{sys}}.dsl_resource (
   PRIMARY KEY (version_id, resource_id)
 );
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.dsl_resource TO {{rw}};
+
+-- ADR-525：审计与变更历史的兜底分区（维护任务长期未运行时写入不报错；补建分区时由维护任务把行搬进对应分区）
+CREATE TABLE IF NOT EXISTS {{sys}}.audit_default PARTITION OF {{sys}}.audit DEFAULT;
+CREATE TABLE IF NOT EXISTS {{sys}}.record_history_default PARTITION OF {{sys}}.record_history DEFAULT;

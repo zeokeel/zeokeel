@@ -364,9 +364,9 @@ CREATE INDEX ix_egress_user ON platform.sandbox_egress (user_id, first_at DESC);
 CREATE INDEX ix_egress_host ON platform.sandbox_egress (host, first_at DESC);
 ```
 
-**聚合而非逐请求**：`npm install` 一次会产生几千个连接，逐条写库在 500 用户规模下是每天百万行，`call_log`（30 天）与 `audit`（365 天）都扛不住，而且逐请求记录对排查没有意义。代理按 `(task_id, host, port)` 在内存聚合，**每 60 秒 flush 一次，任务卡进入终态时强制 flush**。一个任务的典型产出是 20–50 行。
+**聚合而非逐请求**：`npm install` 一次会产生几千个连接，逐条写库在 500 用户规模下是每天百万行，`call_log` 与 `audit` 都扛不住，而且逐请求记录对排查没有意义。代理按 `(task_id, host, port)` 在内存聚合，**每 60 秒 flush 一次，任务卡进入终态时强制 flush**。一个任务的典型产出是 20–50 行。
 
-**保留 180 天**，按月分区，过期分区由定时任务 `DROP`（沿用 11.6 与 15.10 的分区维护机制）。比 `call_log` 长、比 `audit` 短：沙箱流量是事后查证用途，不是合规留存。
+**保留 180 天**（`runtime.egress.retention_days`），按月分区，过期分区由每日分区维护删除（沿用 11.6 与 15.10 的分区维护机制）。出网记录属于网络日志，《网络安全法》要求留存不少于六个月：配置小于 180 天时按 180 天执行（ADR-525）。
 
 #### 与第 16 章的关系
 

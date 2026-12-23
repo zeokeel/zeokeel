@@ -99,12 +99,25 @@ VALUES ('0193b2c4-0000-7000-8000-0000000000c1', 'crm', 'CRM', 'active', $1, now(
 		`DELETE FROM platform.setting WHERE key = 'dsl.api_group'`,
 		`DELETE FROM platform.data_key`,
 		`DROP TABLE platform.audit_202703`,
+		`DROP TABLE platform.call_log_default`,
+		`INSERT INTO platform.audit (id, at, capability_id, outcome) VALUES (gen_random_uuid(), '2099-01-01', 'probe', 'ok')`,
 		`UPDATE platform.instance SET pools = '{"runtime": 100000}'`,
 		`UPDATE platform.setting SET value = '18' WHERE key = 'pg.last_major_version'`,
 	} {
 		if _, err := sdb.Exec(ctx, s); err != nil {
 			t.Fatalf("%s: %v", s, err)
 		}
+	}
+	// 统计信息异步刷新：等兜底分区的行数出现在 pg_stat_all_tables 中
+	for i := 0; i < 50; i++ {
+		var n int64
+		if err := sdb.QueryRow(ctx, `SELECT coalesce((SELECT n_live_tup FROM pg_stat_all_tables WHERE schemaname = 'platform' AND relname = 'audit_default'), 0)`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	o := opts
 	o.PlatformRole = RolePlatformOwner
@@ -127,6 +140,12 @@ VALUES ('0193b2c4-0000-7000-8000-0000000000c1', 'crm', 'CRM', 'active', $1, now(
 		if c.Status != st {
 			t.Errorf("%s: status = %s, want %s (%s %v)", id, c.Status, st, c.Message, c.Details)
 		}
+	}
+	// 兜底分区（ADR-525）：缺少时提示；兜底分区里有行说明分区维护没有及时运行
+	pc := checkByID(t, cs, "partitions")
+	joined := strings.Join(pc.Details, "\n")
+	if !strings.Contains(joined, "platform.call_log_default") || !strings.Contains(joined, "platform.audit_default") {
+		t.Errorf("分区检查应列出缺少的兜底分区与有数据的兜底分区: %v", pc.Details)
 	}
 	// datlocprovider：测试镜像为 libc，不提示
 	if c := checkByID(t, cs, "pg_upgrade"); c.Status != StatusOK {

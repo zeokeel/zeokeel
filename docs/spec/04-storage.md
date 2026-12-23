@@ -823,7 +823,7 @@ CREATE TABLE platform.call_log (           -- 全部调用（含被拒绝、失�
                                            -- 迁移 0064：internal 为脱敏的内部原因摘要，其他为对外 message
   error_reason   text,                     -- 迁移 0064：错误 details.reason（如 capability_not_found）
   PRIMARY KEY (id, at)
-) PARTITION BY RANGE (at);                 -- 按天分区，保留 30 天
+) PARTITION BY RANGE (at);                 -- 按天分区，保留 call_log.retention_days（默认 180 天，ADR-525）
 CREATE INDEX ix_call_log_user ON platform.call_log (user_id, at);
 CREATE INDEX ix_call_log_client ON platform.call_log (client_id, at);
 ```
@@ -835,18 +835,23 @@ CREATE TABLE IF NOT EXISTS platform.audit_202612 PARTITION OF platform.audit
   FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00');
 CREATE TABLE IF NOT EXISTS platform.call_log_20261210 PARTITION OF platform.call_log
   FOR VALUES FROM ('2026-12-10 00:00:00+00') TO ('2026-12-11 00:00:00+00');
--- 过期分区：先分离（不能在事务块中执行，按第 4.2.3 节的例外方式在独占连接上执行），再删除（第 15.10 节）
-ALTER TABLE platform.call_log DETACH PARTITION platform.call_log_20261109 CONCURRENTLY;
-DROP TABLE platform.call_log_20261109;
+-- 兜底分区（ADR-525）：每张分区表都有，维护任务长期未运行时写入不报错
+CREATE TABLE IF NOT EXISTS platform.call_log_default PARTITION OF platform.call_log DEFAULT;
+-- 过期分区：先分离再删除（第 15.10 节；有兜底分区时不能用 CONCURRENTLY）
+ALTER TABLE platform.call_log DETACH PARTITION platform.call_log_20260409;
+DROP TABLE platform.call_log_20260409;
 ```
 
 分区不继承父表的 RLS 策略与授权；分区一律只经父表访问，RLS 与授权在父表上生效。
 
 | 分区表 | 粒度 | 预建 | 保留 |
 |---|---|---|---|
-| `platform.audit`、`app_<key>_sys.audit` | 月 | 未来 3 个月 | 默认 365 天（平台设置），按整月删除 |
-| `platform.call_log` | 天 | 未来 7 天 | 30 天 |
+| `platform.audit`、`app_<key>_sys.audit` | 月 | 未来 3 个月 | `audit.retention_days`（默认 365 天），按整月删除 |
+| `platform.call_log` | 天 | 未来 7 天 | `call_log.retention_days`（默认 180 天） |
+| `platform.sandbox_egress`、`platform.agent_activity` | 月 | 未来 3 个月 | 默认 180 天（第 4.5.10 节） |
 | `app_<key>_sys.record_history` | 月 | 未来 3 个月 | 不自动删除 |
+
+审计、调用日志、出网记录、助理行为记录属于网络日志，保留天数为 0（永久）或不少于 180 天（ADR-525，第 15.10 节）。
 
 ### 4.5.6 幂等与额度
 
@@ -1051,7 +1056,7 @@ CREATE TABLE platform.calendar_day (
 
 | 表 | 分区 | 保留 |
 |---|---|---|
-| `sandbox_egress` | 按月 `RANGE (first_at)` | 180 天（已建 default 分区；bootstrap 预建未来 3 个月；过期清理待实施） |
+| `sandbox_egress` | 按月 `RANGE (first_at)` | 配置 `runtime.egress.retention_days`（默认 180 天，不少于 180 天）；有兜底分区；初始化、升级、启动与每日分区维护预建未来 3 个月并删除过期分区（ADR-525） |
 | `agent_activity` | 按月 `RANGE (at)` | `agent.activity_retention_days`（默认 180 天）；bootstrap 与每日分区维护预建未来 3 个月并删除过期分区（迁移 0067，ADR-476） |
 | `agent_checkpoint` | 按月 `RANGE (created_at)` | **待实施**：迁移 0015 当前为普通表（任务级联删除），不分分区 |
 | `usage_record` | 按月 `RANGE (at)` | **待实施**：迁移 0014 当前为普通表；25 个月保留任务待实施 |

@@ -44,11 +44,3 @@ DELETE FROM {{sys}}.record_share WHERE expires_at IS NOT NULL AND expires_at < n
 
 -- name: outbox_purge
 DELETE FROM {{sys}}.outbox WHERE dispatched_at IS NOT NULL AND dispatched_at < now() - interval '3 days';
-
--- name: partitions
-SELECT c.relname, pg_get_expr(c.relpartbound, c.oid)
-  FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
- WHERE i.inhparent = to_regclass($1);
-
--- name: is_partitioned
-SELECT EXISTS (SELECT 1 FROM pg_partitioned_table WHERE partrelid = to_regclass($1));

@@ -270,8 +270,13 @@ func (e *Engine) scheduleItems(ctx context.Context) (items []scheduleItem, keep 
 	return items, keep, true
 }
 
-// RunScheduler 每分钟（整分）执行一次调度，直到 ctx 取消。
+// RunScheduler 启动时先补建分区（ADR-525；migrator 池为空时跳过），之后每分钟（整分）执行一次调度，直到 ctx 取消。
 func (e *Engine) RunScheduler(ctx context.Context) error {
+	if e.d.Migrator != nil {
+		if err := e.EnsurePartitions(ctx); err != nil && ctx.Err() == nil {
+			e.d.Logger.Error("启动时补建分区失败", "err", err)
+		}
+	}
 	for {
 		now := e.d.Now()
 		next := now.Truncate(time.Minute).Add(time.Minute)

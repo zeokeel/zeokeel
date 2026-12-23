@@ -263,14 +263,19 @@ func TestPartitionMaintenance(t *testing.T) {
 	te := newTestEnv(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	old := now.AddDate(0, 0, -40)
+	// 调用日志属于网络日志（ADR-525）：默认保留 180 天，40 天前的分区保留，200 天前的删除
+	recent := now.AddDate(0, 0, -40)
+	recentName := "call_log_" + recent.Format("20060102")
+	old := now.AddDate(0, 0, -200)
 	oldName := "call_log_" + old.Format("20060102")
 	// 过期分区
 	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
-		day := time.Date(old.Year(), old.Month(), old.Day(), 0, 0, 0, 0, time.UTC)
-		_, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS platform.`+oldName+` PARTITION OF platform.call_log FOR VALUES FROM ('`+
-			day.Format(time.RFC3339)+`') TO ('`+day.AddDate(0, 0, 1).Format(time.RFC3339)+`')`)
-		return err
+		for _, d := range []time.Time{old, recent} {
+			if err := store.EnsureDailyPartitions(ctx, tx, store.PlatformSchema, "call_log", d, 0); err != nil {
+				return err
+			}
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -295,6 +300,9 @@ func TestPartitionMaintenance(t *testing.T) {
 	if exists("platform." + oldName) {
 		t.Fatal("过期分区应删除")
 	}
+	if !exists("platform." + recentName) {
+		t.Fatal("调用日志默认保留 180 天，40 天前的分区不应删除（ADR-525）")
+	}
 	future := now.AddDate(0, 0, 7)
 	if !exists("platform.call_log_" + future.Format("20060102")) {
 		t.Fatal("应预建未来 7 天分区")
@@ -305,6 +313,65 @@ func TestPartitionMaintenance(t *testing.T) {
 	}
 	if !exists("platform.agent_activity_" + m3.Format("200601")) {
 		t.Fatal("应预建未来 3 个月助理行为记录分区（ADR-476）")
+	}
+}
+
+// 网络日志（ADR-525）：出网记录纳入每日分区维护；有兜底分区的表也能删除过期分区；
+// 保留天数设置低于 180 天时按 180 天执行；所有分区表都有兜底分区。
+func TestPartitionMaintenanceNetworkLogs(t *testing.T) {
+	te := newTestEnv(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	month := func(k int) time.Time {
+		return time.Date(now.Year(), now.Month()+time.Month(k), 1, 0, 0, 0, 0, time.UTC)
+	}
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		for _, k := range []string{"audit.retention_days", "agent.activity_retention_days"} {
+			if err := store.PutSetting(ctx, tx, k, 30, "", now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
+		for _, tbl := range []string{"audit", "agent_activity", "sandbox_egress"} {
+			for _, k := range []int{-9, -3} {
+				if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, tbl, month(k), 0); err != nil {
+					return err
+				}
+			}
+		}
+		_, err := tx.Exec(ctx, `DROP TABLE IF EXISTS platform.sandbox_egress_`+month(3).Format("200601"))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := te.e.RunSystemTask(ctx, "partition_maintenance"); err != nil {
+		t.Fatal(err)
+	}
+	exists := func(name string) bool {
+		var ok bool
+		te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok)
+		})
+		return ok
+	}
+	for _, tbl := range []string{"audit", "agent_activity", "sandbox_egress"} {
+		if exists("platform." + tbl + "_" + month(-9).Format("200601")) {
+			t.Errorf("%s：9 个月前的分区应删除", tbl)
+		}
+		if !exists("platform." + tbl + "_" + month(-3).Format("200601")) {
+			t.Errorf("%s：保留天数不得低于 180 天，3 个月前的分区不应删除", tbl)
+		}
+		if !exists("platform." + tbl + "_default") {
+			t.Errorf("%s 应有兜底分区", tbl)
+		}
+	}
+	if !exists("platform.sandbox_egress_" + month(3).Format("200601")) {
+		t.Error("应预建未来 3 个月出网记录分区")
+	}
+	if !exists("platform.call_log_default") {
+		t.Error("调用日志应有兜底分区")
 	}
 }
 
@@ -338,5 +405,75 @@ func TestSchedulerSkipsFailingItem(t *testing.T) {
 	})
 	if n != 1 {
 		t.Fatalf("probe2 应入队一次: %d", n)
+	}
+}
+
+// 启动时预建分区（ADR-525）：EnsurePartitions 只补建分区、不删除；RunScheduler 启动时先执行一次。
+func TestEnsurePartitionsOnStart(t *testing.T) {
+	te := newTestEnv(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	future := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	old := time.Date(now.Year(), now.Month()-12, 1, 0, 0, 0, 0, time.UTC)
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
+		if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "sandbox_egress", old, 0); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DROP TABLE platform.sandbox_egress_`+future+`; DROP TABLE platform.call_log_default`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := te.e.EnsurePartitions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	exists := func(name string) bool {
+		var ok bool
+		te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok)
+		})
+		return ok
+	}
+	if !exists("platform.sandbox_egress_"+future) || !exists("platform.call_log_default") {
+		t.Fatal("启动时应补建未来分区与兜底分区")
+	}
+	if !exists("platform.sandbox_egress_" + old.Format("200601")) {
+		t.Fatal("启动时只补建、不删除过期分区")
+	}
+}
+
+// 网络日志保留天数设为 0 表示永久保留（ADR-525）：过期分区不删除。
+func TestPartitionMaintenanceKeepForever(t *testing.T) {
+	te := newTestEnv(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old := time.Date(now.Year()-2, now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		for _, k := range []string{"audit.retention_days", "call_log.retention_days"} {
+			if err := store.PutSetting(ctx, tx, k, 0, "", now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
+		if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "audit", old, 0); err != nil {
+			return err
+		}
+		return store.EnsureDailyPartitions(ctx, tx, store.PlatformSchema, "call_log", old, 0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := te.e.RunSystemTask(ctx, "partition_maintenance"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"platform.audit_" + old.Format("200601"), "platform.call_log_" + old.Format("20060102")} {
+		var ok bool
+		te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok)
+		})
+		if !ok {
+			t.Errorf("保留天数为 0（永久）时不应删除 %s", name)
+		}
 	}
 }

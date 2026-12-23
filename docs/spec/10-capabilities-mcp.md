@@ -451,7 +451,7 @@ CREATE TABLE app_<key>_sys.idempotency (
 | 应用内 mutation 的结果 | 与业务数据同一事务 | `app_<key>_sys.audit` |
 | 应用内 query（含读取敏感字段的字段级审计） | 异步批量（每 1 秒或 500 条） | `app_<key>_sys.audit` |
 | 平台能力 | 同一事务 | `platform.audit` |
-| 所有调用（含被拒绝、失败、确认中） | 异步批量 | `platform.call_log`（按天分区，保留 30 天） |
+| 所有调用（含被拒绝、失败、确认中） | 异步批量 | `platform.call_log`（按天分区，保留 `call_log.retention_days`，默认 180 天，ADR-525） |
 
 - `zeokeel_app_<key>_rw`、`zeokeel_platform_rw` 对审计表只有 `INSERT` 和 `SELECT`。
 - 参数脱敏：敏感字段的值、密码、密钥、文件内容替换为 `"***"`；能力声明的 `SecretInput` 参数（10.1.1，经 `Call.SecretInput` 传给 handler）一律替换为 `"***"`。

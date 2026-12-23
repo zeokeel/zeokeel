@@ -1971,7 +1971,7 @@ runner:
 
 ### 21.18.2 运行时设置（`platform.setting`，`/admin/agents/settings`）
 
-`agent.eligibility`（谁能用：全部员工 / 部门 / 用户组，默认全部非服务账号）、`agent.max_parallel_tasks`（3）、`agent.reserved_human_slots`、`agent.task_max_active`（2h，≤ 12h）、`agent.task_max_wall`（7d）、`agent.approval_ttl_routine`（24h）、`agent.auto_rule.enabled`（true）、`agent.auto_rule.max_risk`（medium；这两项经 `platform.assistant.auto_rule.policy.set` 修改，21.8.3）、`agent.sandbox_requires_approval`（false）、`agent.routines_per_user`（20）、`agent.event_triggers_per_hour`（60）、`agent.computer.*`（21.9.4）、`agent.workspace.upload_max`（MB，默认 1024，1–10240；ADR-477；管理端 "运行环境 → 资源限额" 卡可改，ADR-481）、`agent.activity_retention_days`（180）、`agent.offboard_retention_days`（30）、`agent.auto_model`（true）。修改走 `platform.settings.update`（high / human）。
+`agent.eligibility`（谁能用：全部员工 / 部门 / 用户组，默认全部非服务账号）、`agent.max_parallel_tasks`（3）、`agent.reserved_human_slots`、`agent.task_max_active`（2h，≤ 12h）、`agent.task_max_wall`（7d）、`agent.approval_ttl_routine`（24h）、`agent.auto_rule.enabled`（true）、`agent.auto_rule.max_risk`（medium；这两项经 `platform.assistant.auto_rule.policy.set` 修改，21.8.3）、`agent.sandbox_requires_approval`（false）、`agent.routines_per_user`（20）、`agent.event_triggers_per_hour`（60）、`agent.computer.*`（21.9.4）、`agent.workspace.upload_max`（MB，默认 1024，1–10240；ADR-477；管理端 "运行环境 → 资源限额" 卡可改，ADR-481）、`agent.activity_retention_days`（180；0 = 永久，其余不少于 180，ADR-525）、`agent.offboard_retention_days`（30）、`agent.auto_model`（true）。修改走 `platform.settings.update`（high / human）。
 
 ### 21.18.3 命令行
 
