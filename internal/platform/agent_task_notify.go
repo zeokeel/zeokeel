@@ -183,6 +183,9 @@ func (s *Service) insertTaskNotificationTx(ctx context.Context, tx pgx.Tx, id uu
 		body = string(r[:2000])
 	}
 	link := TaskNotifyLink(task)
+	if _, err := tx.Exec(ctx, agentNotifyQ("notification_lock"), id); err != nil {
+		return fmt.Errorf("锁定任务通知: %w", err)
+	}
 	tag, err := tx.Exec(ctx, agentNotifyQ("notification_insert"), id, task.UserID, kind, title, agentNullText(body), []byte(link), at)
 	if err != nil {
 		return fmt.Errorf("写任务通知: %w", err)

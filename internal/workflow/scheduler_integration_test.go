@@ -478,3 +478,47 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`)
 		}
 	}
 }
+
+// 运行记录表（ADR-530）按 retention.records_days 删除整月过期的分区（不少于 30 天；0 = 永久保留）。
+func TestPartitionMaintenanceRunRecords(t *testing.T) {
+	te := newTestEnv(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old := time.Date(now.Year()-1, now.Month(), 1, 0, 0, 0, 0, time.UTC)
+	recent := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
+	te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		return store.PutSetting(ctx, tx, "retention.records_days", 40, "", now)
+	})
+	tables := []string{"notification", "connector_call", "sandbox_exec_result", "user_runtime_event", "agent_auto_rule_hit"}
+	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
+		for _, tbl := range tables {
+			if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, tbl, old, 0); err != nil {
+				return err
+			}
+			if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, tbl, recent, 0); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := te.e.RunSystemTask(ctx, "partition_maintenance"); err != nil {
+		t.Fatal(err)
+	}
+	exists := func(name string) bool {
+		var ok bool
+		te.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, name).Scan(&ok)
+		})
+		return ok
+	}
+	for _, tbl := range tables {
+		if exists("platform." + tbl + "_" + old.Format("200601")) {
+			t.Errorf("%s：超过保留天数的分区应删除", tbl)
+		}
+		if !exists("platform." + tbl + "_" + recent.Format("200601")) {
+			t.Errorf("%s：保留期内的分区不应删除", tbl)
+		}
+	}
+}

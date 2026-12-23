@@ -307,7 +307,7 @@ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 | `user_runtime`、`user_runtime_event` | 用户隔离运行时（**会话级**）与生命周期事件（`0015_agent_platform`） | 4.5.10 | 第 20.2 节 | DML |
 | `sandbox_exec_result`、`sandbox_egress` | 沙箱执行结果、出网流量聚合记录（按月分区，保留 180 天；`0015_agent_platform`） | 4.5.10 | 第 20.2.6、20.3.12 节 | DML |
 | `model_price`、`billing_account` | 模型价目（区间历史）、计费账户（组织/部门/用户 × 账期）（`0014_billing`） | 4.5.10 | 第 20.5 节 | `model_price`：SELECT / INSERT / UPDATE；`billing_account`：DML |
-| `usage_record`、`billing_ledger` | 用量流水（**分区待实施**，当前普通表；保留 25 个月）、资金流水（只增）（`0014_billing`） | 4.5.10 | 第 20.5 节 | SELECT / INSERT / UPDATE（`usage_record`）；SELECT / INSERT（`billing_ledger`） |
+| `usage_record`、`billing_ledger` | 用量流水（按月分区，迁移 0078，ADR-528；保留 25 个月）、资金流水（只增）（`0014_billing`） | 4.5.10 | 第 20.5 节 | SELECT / INSERT / UPDATE（`usage_record`）；SELECT / INSERT（`billing_ledger`） |
 | `billing_daily` | 用户日限额用量（`0014_billing`） | 4.5.10 | 第 20.5.4 节 | DML |
 | `agent_task`、`agent_turn_record`、`agent_task_event`、`agent_checkpoint`、`agent_blackboard` | 任务卡、回合记录、任务事件、检查点（按月分区）、黑板（`0015_agent_platform`） | 4.5.10 | 第 20.3 节 | DML |
 | `mcp_grant`、`agent_grant_token` | MCP 按人/按应用授权、Agent 下达指令的授权令牌（`0015_agent_platform`；`agent_task.grant_jti` 与令牌签发校验见 `0067_agent_grant_activity`，ADR-476） | 4.5.10 | 第 20.4.1、20.4.5 节 | DML |
@@ -1036,6 +1036,7 @@ CREATE TABLE platform.calendar_day (
 | `0076_growth_indexes` | 随运营时间增长的表补索引：`agent_task`（等待对象、未结束任务、会话或运行时是否忙、更新时间）、`job` 结束时间、过期清理用的时间列、外键列、`users` 显示名与离职时间等（ADR-526） | 已实施 |
 | `0077_run_records_retention` | 运行记录按保留天数删除用到的时间列索引：`notification.created_at`、已结束 `todo.done_at`、`connector_call.created_at`、`sandbox_exec_result.started_at`、`user_runtime_event.at`、`agent_auto_rule_hit.at`（ADR-527） | 已实施 |
 | `0078_partition_billing` | `usage_record`、`billing_ledger` 改为按月分区：原表改名为 `<表>_legacy` 作为历史分区挂上（不复制数据），主键改为 `(id, at)`；新装时直接建空分区表（ADR-528） | 已实施 |
+| `0079_partition_run_records` | `notification`、`connector_call`（`created_at`）、`sandbox_exec_result`（`started_at`）、`user_runtime_event`、`agent_auto_rule_hit`（`at`）改为按月分区，做法同 0078，主键改为 `(id, <分区列>)`，权限按原表复制；用 `DO` 块，不需要 TEMP 权限（ADR-530） | 已实施 |
 | `0029_ai_model_usage_daily` | `ai_model`、`usage_daily`；`usage_record.cache_write_tokens`、`model_price.cache_write_per_mtok`；`usage_record` 授予 `DELETE`（ADR-279、ADR-281、ADR-282） | 已实施 |
 
 全部 DDL 见第 20 章 20.2.4、20.2.6、20.3.5、20.3.12、20.4.1、20.4.4、20.4.5、20.5.2，此处不重复。**每张表建表后必须立即 `GRANT` 给 `zeokeel_platform_rw`**，权限如下：
@@ -1065,6 +1066,9 @@ CREATE TABLE platform.calendar_day (
 | `agent_checkpoint` | 按月 `RANGE (created_at)` | **待实施**：迁移 0015 当前为普通表（任务级联删除），不分分区 |
 | `usage_record` | 按月 `RANGE (at)`，主键 `(id, at)` | 迁移 0078 改为分区表（ADR-528）：原表作为历史分区 `usage_record_legacy` 挂上；明细按 `billing.usage_retention_days`（默认 760 天）逐行清理，不按分区删除 |
 | `billing_ledger` | 按月 `RANGE (at)`，主键 `(id, at)` | 永久（金额审计）；迁移 0078 改为分区表，原表作为历史分区 `billing_ledger_legacy`（ADR-528） |
+| `notification`、`connector_call` | 按月 `RANGE (created_at)`，主键 `(id, created_at)` | `retention.records_days`（默认 180 天）：整月过期的分区删除，其余到期行按行删除；迁移 0079，原表作为历史分区 `<表>_legacy`（ADR-530） |
+| `sandbox_exec_result` | 按月 `RANGE (started_at)`，主键 `(id, started_at)` | 同上 |
+| `user_runtime_event`、`agent_auto_rule_hit` | 按月 `RANGE (at)`，主键 `(id, at)` | 同上 |
 
 **体量估算**（500 用户，见第 20 章 20.5、20.2.6）：`usage_record` 约 **550 万行/年**（含 `price_snapshot` jsonb）；`sandbox_egress` 约 **200 万行/年**；`agent_turn_record` 若保存完整 request/response 约 **1800 万行/年** —— 因此 `agent_turn_record.request` / `response` 只保存**摘要 + 引用**（完整内容在 `sandbox_exec_result` 或附件），不存整个上下文。
 

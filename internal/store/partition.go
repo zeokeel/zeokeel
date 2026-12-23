@@ -37,6 +37,12 @@ var PlatformPartitions = []PartitionTable{
 	// 计费明细与资金流水（迁移 0078，ADR-528）：只分区、不按分区删除（明细按 billing.usage_retention_days 逐行清理，流水永久保留）
 	{Schema: PlatformSchema, Table: "usage_record", Monthly: true, Ahead: 3},
 	{Schema: PlatformSchema, Table: "billing_ledger", Monthly: true, Ahead: 3},
+	// 运行记录（迁移 0079，ADR-530）：保留期满（retention.records_days）按分区删除，历史分区按行删除
+	{Schema: PlatformSchema, Table: "notification", Monthly: true, Ahead: 3},
+	{Schema: PlatformSchema, Table: "connector_call", Monthly: true, Ahead: 3},
+	{Schema: PlatformSchema, Table: "sandbox_exec_result", Monthly: true, Ahead: 3},
+	{Schema: PlatformSchema, Table: "user_runtime_event", Monthly: true, Ahead: 3},
+	{Schema: PlatformSchema, Table: "agent_auto_rule_hit", Monthly: true, Ahead: 3},
 }
 
 // AppPartitions 返回应用系统 schema 的分区表。

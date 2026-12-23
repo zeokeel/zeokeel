@@ -276,10 +276,16 @@ RELEASE SAVEPOINT zeokeel_audit;
 
 -- ======== 通知（第 4.5.5 节） ========
 
+-- name: notification_lock
+-- 通知按月分区（ADR-530），主键是 (id, created_at)，不能再用 ON CONFLICT (id) 去重：
+-- 先按 ID 取事务级咨询锁，再在下一条语句里 NOT EXISTS 判断（新语句的快照能看到并发事务已提交的同 ID 通知）。
+SELECT pg_advisory_xact_lock(hashtextextended('notification:' || $1::text, 0));
+
 -- name: notification_insert
+-- 同一 ID 已有通知时不写（调用方先执行 notification_lock）。
 INSERT INTO platform.notification (id, user_id, app_key, kind, title, body, link, created_at, env)
-VALUES ($1, $2, $3, $4, $5, $6, $7, now(), $8)
-ON CONFLICT (id) DO NOTHING;
+SELECT $1, $2, $3, $4, $5, $6, $7, now(), $8
+ WHERE NOT EXISTS (SELECT 1 FROM platform.notification WHERE id = $1);
 
 -- name: user_email
 SELECT email FROM platform.users WHERE id = $1 AND status = 'active';

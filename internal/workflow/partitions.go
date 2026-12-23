@@ -29,6 +29,11 @@ func (s partitionSpec) partition() store.PartitionTable {
 }
 
 const (
+	// 运行记录保留（ADR-527、ADR-530）：设置键、默认与最短天数同 platform.SettingRecordsRetentionDays。
+	recordsRetentionKey         = "retention.records_days"
+	defaultRecordsRetentionDays = 180
+	minRecordsRetentionDays     = 30
+
 	defaultAuditRetentionDays = 365
 	// MinNetworkLogRetentionDays 是网络日志（审计、调用日志、出网记录、助理行为记录）的最短保留天数：
 	// 《网络安全法》第二十一条要求留存相关网络日志不少于六个月（ADR-525）。设置低于此值时按此值执行。
@@ -45,6 +50,12 @@ func (e *Engine) auditRetention(ctx context.Context) (time.Duration, error) {
 // 其他值不低于 MinNetworkLogRetentionDays（ADR-525）。读取失败或值不是非负整数时返回错误：
 // 调用方据此不删除该表的分区，不能回落到默认值删掉管理员要保留的数据。
 func (e *Engine) networkLogRetention(ctx context.Context, key string, def int) (time.Duration, error) {
+	return e.retentionSetting(ctx, key, def, MinNetworkLogRetentionDays)
+}
+
+// retentionSetting 读取保留天数设置 key：未设置时取 def；0 表示永久保留（返回 0）；其他值不低于 minDays。
+// 读取失败或值不是非负整数时返回错误（调用方不删除该表的分区）。
+func (e *Engine) retentionSetting(ctx context.Context, key string, def, minDays int) (time.Duration, error) {
 	days := def
 	err := e.q.InTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		raw, err := store.GetSetting(ctx, tx, key)
@@ -67,7 +78,7 @@ func (e *Engine) networkLogRetention(ctx context.Context, key string, def int) (
 	if days == 0 {
 		return 0, nil
 	}
-	return clampNetworkLog(time.Duration(days) * 24 * time.Hour), nil
+	return time.Duration(max(days, minDays)) * 24 * time.Hour, nil
 }
 
 func clampNetworkLog(d time.Duration) time.Duration {
@@ -76,7 +87,9 @@ func clampNetworkLog(d time.Duration) time.Duration {
 
 // platformKeep 返回平台分区表的保留期（ADR-525）：审计取 audit.retention_days（默认 365），
 // 调用日志取 call_log.retention_days、助理行为记录取 agent.activity_retention_days（默认 180），
-// 出网记录取配置 runtime.egress.retention_days（默认 180）；都不低于 180 天。其他表（计费）不按分区删除。
+// 出网记录取配置 runtime.egress.retention_days（默认 180）；都不低于 180 天。
+// 运行记录表（通知、连接器调用、沙箱执行结果、运行时事件、规则命中，ADR-530）取 retention.records_days（默认 180，不低于 30）。
+// 其他表（计费）不按分区删除。
 func (e *Engine) platformKeep(ctx context.Context, table string, audit time.Duration) (time.Duration, error) {
 	switch table {
 	case "audit":
@@ -85,6 +98,8 @@ func (e *Engine) platformKeep(ctx context.Context, table string, audit time.Dura
 		return e.networkLogRetention(ctx, "call_log.retention_days", DefaultNetworkLogRetentionDays)
 	case "agent_activity":
 		return e.networkLogRetention(ctx, "agent.activity_retention_days", DefaultNetworkLogRetentionDays)
+	case "notification", "connector_call", "sandbox_exec_result", "user_runtime_event", "agent_auto_rule_hit":
+		return e.retentionSetting(ctx, recordsRetentionKey, defaultRecordsRetentionDays, minRecordsRetentionDays)
 	case "sandbox_egress":
 		days := e.d.EgressRetentionDays
 		if days <= 0 {

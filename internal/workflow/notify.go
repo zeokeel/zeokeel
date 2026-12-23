@@ -169,8 +169,12 @@ func (e *Engine) handleNotify(ctx context.Context, j *queue.Job) (queue.Outcome,
 		for _, u := range n.Users {
 			fresh := true        // 本次投递首次处理该接收人（重放时为 false，不重复发邮件与推送）
 			if !n.InAppWritten { // 站内通知已由发送方写入时只推送（入队去重靠 unique_key，失败重试时事务未提交）
+				nid := notificationID(j.ID, u)
+				if _, err := tx.Exec(ctx, pq("notification_lock"), nid); err != nil {
+					return fmt.Errorf("锁定通知: %w", err)
+				}
 				tag, err := tx.Exec(ctx, pq("notification_insert"),
-					notificationID(j.ID, u), u, nullStr(key), n.Kind, n.Title, nullStr(n.Body), nullRaw(n.Link), env.String())
+					nid, u, nullStr(key), n.Kind, n.Title, nullStr(n.Body), nullRaw(n.Link), env.String())
 				if err != nil {
 					return fmt.Errorf("写入通知: %w", err)
 				}

@@ -159,7 +159,7 @@ func TestBillingPartitionFreshInstall(t *testing.T) {
 		if regExistsOn(t, sdb, "platform."+tbl+"_legacy") {
 			t.Fatalf("新装的 %s 不应有历史分区", tbl)
 		}
-		if !regExistsOn(t, sdb, "platform."+tbl+"_"+time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Format("200601")) {
+		if !regExistsOn(t, sdb, "platform."+tbl+"_"+time.Now().UTC().Format("200601")) {
 			t.Fatalf("新装的 %s 应有当月分区", tbl)
 		}
 	}

@@ -49,8 +49,9 @@ func (e *testEnv) seedExamples(t *testing.T) {
 			{`INSERT INTO platform.group_member (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, []any{exGroupProj, exUserZhang}},
 			{`INSERT INTO platform.role_binding (role, subject_type, subject_id) VALUES
  ('platform_admin', 'user', $1), ('auditor', 'user', $2) ON CONFLICT DO NOTHING`, []any{exAdminUser, exUserWang}},
-			{`INSERT INTO platform.notification (id, user_id, app_key, kind, title, created_at) VALUES ($1, $2, 'crm', 'approval', '待审批', now())
- ON CONFLICT (id) DO UPDATE SET read_at = NULL`,
+			{`WITH u AS (UPDATE platform.notification SET read_at = NULL WHERE id = $1 RETURNING 1)
+INSERT INTO platform.notification (id, user_id, app_key, kind, title, created_at)
+SELECT $1, $2, 'crm', 'approval', '待审批', now() WHERE NOT EXISTS (SELECT 1 FROM u)`, // 通知按月分区，不能 ON CONFLICT (id)（ADR-530）
 				[]any{exNotifUnread, exAdminUser}},
 			{`INSERT INTO platform.oauth_client (id, kind, name, redirect_uris, status, created_at) VALUES
  ($1, 'cimd', '报表助手', '{https://agent.example.com/cb}', 'active', now()),

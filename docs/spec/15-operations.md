@@ -461,11 +461,12 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 | `platform.agent_activity` | 按月 | 未来 3 个月 | 超过 `agent.activity_retention_days`（默认 180 天）的整月分区删除 |
 | `platform.usage_record` | 按月 | 未来 3 个月 | 不按分区删除；明细按 `billing.usage_retention_days` 逐行清理（第 21.16.8 节） |
 | `platform.billing_ledger` | 按月 | 未来 3 个月 | 永久保留 |
+| `platform.notification`、`connector_call`、`sandbox_exec_result`、`user_runtime_event`、`agent_auto_rule_hit` | 按月（分区列依次为 `created_at`、`created_at`、`started_at`、`at`、`at`） | 未来 3 个月 | 超过 `retention.records_days`（默认 180 天，不少于 30 天，0 = 永久）的整月分区删除；不足整月的到期行与历史分区里的行由 `run_records_retention` 按行删除（第 15.10.1 节，ADR-530） |
 
 - **网络日志的最短保留期（ADR-525）：** 平台与应用审计、调用日志、出网记录、助理行为记录属于网络日志，《网络安全法》第二十一条要求留存不少于六个月。这几项保留天数设置只接受 0（永久保留）或不小于 180 的整数（`platform.settings.update` 拒绝其他值）；库中已有的、或配置文件中更小的值按 180 天执行。
 - 平台分区表统一登记在 `store.PlatformPartitions`，应用分区表在 `store.AppPartitions`；初始化、`zeokeel upgrade`（平台库迁移同一事务内；应用系统表升级时）、`zeokeel serve` 启动（调度器启动时，只补建不删除）与每日维护都按清单补建分区（ADR-525）。
-- 所有分区表主键为 `PRIMARY KEY (id, at)`（分区键必须包含在唯一约束中）。
-- **已有表改为分区表（ADR-528）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
+- 所有分区表主键为 `PRIMARY KEY (id, <分区列>)`（分区键必须包含在唯一约束中）。因此不能再按 `id` 单列 `ON CONFLICT` 去重：确定 ID 的通知写入先按 ID 取事务级咨询锁，再以 `NOT EXISTS` 判断（ADR-530）。
+- **已有表改为分区表（ADR-528、ADR-530）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。
 - **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建分区在一个事务内进行：先以 `SHARE ROW EXCLUSIVE` 锁住兜底分区（只阻塞落进兜底分区的写入，防止搬行之后又有同范围的行落进来），除当前与预建周期外，兜底分区里出现的每个周期（包括维护停摆期间的过去周期）都补建分区：先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；过去周期的分区若已过保留期，随后按分区删除（ADR-529）。读取某张表的保留天数失败（数据库错误或值不是非负整数）时，该表本轮不删除任何分区并记录错误，不退回默认值（ADR-529）。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
 - 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
@@ -473,7 +474,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 
 ### 15.10.1 运行记录保留（ADR-527）
 
-`retention.records_days`（默认 180 天；0 = 永久保留；其余不少于 30 天）控制下列运行记录的保留期。系统任务 `run_records_retention`（每天 04:50）按批（每批 5,000 行，每批一个短事务）删除早于保留期的行：
+`retention.records_days`（默认 180 天；0 = 永久保留；其余不少于 30 天）控制下列运行记录的保留期。系统任务 `run_records_retention`（每天 04:50）按批（每批 5,000 行，每批一个短事务）删除早于保留期的行。其中通知、连接器调用、沙箱执行结果、运行时事件、规则命中记录是按月分区表（ADR-530）：整月过期的分区先由分区维护（03:30）整个删除，本任务只删剩下的到期行（当月分区里不足整月的部分、历史分区 `<表>_legacy` 与兜底分区里的行）。分区表上 `ctid` 只在单个分区内唯一，按批删除的外层 `DELETE` 带同样的过期条件，别的分区里 `ctid` 相同的未到期行不会被删：
 
 | 表 | 删除条件 |
 |---|---|
