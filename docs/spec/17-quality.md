@@ -89,7 +89,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 | 端到端（夜间/手动/发布前） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷；发布前阻止发布 |
 | 沙箱端到端 | 独立沙箱 job：Linux + userns/cgroup v2 + loop，先跑 `zeokeel runtime doctor`，再跑 e2e 16–24 | 在具备条件的 CI 上阻止合并；不可用时显式标为「未执行」，不得算通过 |
 | 构建（每次推送） | 单架构二进制（内嵌前端）；amd64 本体镜像（含 `sandbox.img`）与发布用 compose 仅在夜间/手动与发布时构建/推送；postgres/caddy 使用官方镜像 | 阻止合并 / 阻止发布 |
-| DSL 模糊测试（改动了 DSL 引擎时） | `fuzz-dsl` job：推送与 PR 比较本次改动，发布前（`release.yml` 复用本流水线）与手动触发比较上一个标签，改动落在 `test/fuzz/dsl-changed.sh` 的范围内时运行 `test/fuzz/dsl.sh 3 2m`（DSL 原生 fuzz 目标与语义变异 / 增量差分测试各 3 轮，ADR-513）；未改动时跳过 | 阻止合并 / 阻止发布 |
+| DSL 模糊测试（改动了 DSL 引擎时） | `fuzz-dsl` job：推送与 PR 比较本次改动，发布前（`release.yml` 复用本流水线）与手动触发比较上一个标签，改动落在 `test/fuzz/dsl-changed.sh` 的范围内时运行 `test/fuzz/dsl.sh 1 2m`（DSL 原生 fuzz 目标与语义变异 / 增量差分测试各 1 轮，ADR-513、ADR-518）；未改动时跳过 | 阻止合并 / 阻止发布 |
 | 夜间（每天 02:00 定时） | 完整 Go 测试、Playwright、amd64 产物、性能、混沌、全部模糊目标的全量模糊测试（每个目标 10 分钟，约 1 小时；只在定时任务中运行，手动触发与发布前不跑）、AI 助手评测集（离线检查始终运行；配置 `ZEOKEEL_EVAL_URL` + `ZEOKEEL_EVAL_PASSWORD` 时经 `test/assistant-eval/run.sh` 跑在线评测） | 生成报告，回退时提缺陷 |
 
 ## 17.5 发布

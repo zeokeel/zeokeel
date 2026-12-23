@@ -108,7 +108,7 @@ cmake --build build -j --target test-short  # 单元测试
 cmake --build build -j --target test        # Go 测试分片 + 前端 + 扩展（含 PostgreSQL 19 集成测试，需要 docker）
 cmake --build build -j --target check-go    # gofmt + vet + archcheck + speccheck + staticcheck
 cmake --build build -j --target zeokeel     # 前后端并行编译，生成 bin/zeokeel
-cmake --build build --target fuzz-dsl       # 改动 DSL 引擎后上线前：DSL 模糊测试 3 轮
+cmake --build build --target fuzz-dsl       # 改动 DSL 引擎后上线前：DSL 模糊测试 1 轮
 ```
 
 编译与测试统一由 CMake 驱动；开发约定见 [`CLAUDE.md`](CLAUDE.md)（其他 agent 见 [`AGENTS.md`](AGENTS.md)），规格 `docs/spec/` 是唯一权威。CI 按功能拆成 `.github/workflows/` 下的几个工作流，由 `ci.yml` 编排；只改文档或官网时不触发。

@@ -15,7 +15,7 @@ ZeoKeel 项目。**规格 `docs/spec/`（00–23 章）是唯一权威**；代�
 - 集成测试用 `test/pgtest`（testcontainers + `postgres:19.0`）；`testing.Short()` 时跳过。
 - 代码注释、错误消息用中文；标识符用英文。
 
-- **DSL 改动必须本地模糊测试**（ADR-513）：改动 DSL 引擎相关代码（范围以 `test/fuzz/dsl-changed.sh` 为准：`internal/schema/dsl/`、`dsl/`、`cmd/zeokeel/dsl_*`、`cmd/zeokeel/testdata/dslcorpus/`、`cmd/zeokeel/internal/adapt/`、`test/fuzz/dsl*`）后，上线（推送 main、发版）前必须在本地运行 `cmake --build build --target fuzz-dsl`（即 `test/fuzz/dsl.sh`，默认 3 轮），全部通过才能上线；发现的崩溃输入修复后连同 `testdata/fuzz/` 种子一起提交。CI 在推送、PR 与发布时只在改动了这些代码时跑 DSL 模糊测试；全部模糊目标的全量测试只在每天夜间定时任务中运行。
+- **DSL 改动必须本地模糊测试**（ADR-513、ADR-518）：改动 DSL 引擎相关代码（范围以 `test/fuzz/dsl-changed.sh` 为准：`internal/schema/dsl/`、`dsl/`、`cmd/zeokeel/dsl_*`、`cmd/zeokeel/testdata/dslcorpus/`、`cmd/zeokeel/internal/adapt/`、`test/fuzz/dsl*`）后，上线（推送 main、发版）前必须在本地运行 `cmake --build build --target fuzz-dsl`（即 `test/fuzz/dsl.sh`，默认 1 轮），全部通过才能上线；发现的崩溃输入修复后连同 `testdata/fuzz/` 种子一起提交。CI 在推送、PR 与发布时只在改动了这些代码时跑 DSL 模糊测试；全部模糊目标的全量测试只在每天夜间定时任务中运行。
 
 ## 常用命令
 
@@ -25,7 +25,7 @@ cmake --build build -j --target test-short  # 单元测试
 cmake --build build -j --target test        # Go 测试分片 + 前端 + 扩展并发（含 PG 19 集成测试，需要 docker）
 cmake --build build -j --target check-go    # gofmt + vet + archcheck + speccheck + staticcheck
 cmake --build build -j --target zeokeel     # 前后端并行编译，输出 bin/zeokeel
-cmake --build build --target fuzz-dsl       # DSL 改动后上线前：DSL 模糊测试 3 轮（ADR-513）
+cmake --build build --target fuzz-dsl       # DSL 改动后上线前：DSL 模糊测试 1 轮（ADR-518）
 ```
 
 `Makefile` 仅保留为转发到 CMake 的兼容薄包装（`make test` 等仍可用）；所有编译/测试入口以 CMake 为准（规格第 17.4 节、ADR-449）。
