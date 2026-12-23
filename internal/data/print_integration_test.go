@@ -52,11 +52,15 @@ func (printDirectory) DepartmentLabels(context.Context, []uuid.UUID) (map[uuid.U
 func TestPrintRecord(t *testing.T) {
 	e := newPrintEnv(t)
 	own := e.mustInvoke(t, salesA, "product", "create", `{"name":"签字笔","list_price":"2.50"}`)["id"].(string)
-	other := e.mustInvoke(t, adminUser, "product", "create", `{"name":"保密耗材","list_price":"10.00"}`)["id"].(string)
-	id := e.mustInvoke(t, salesA, "po", "create", `{"title":"办公用品","lines":[{"product":"`+own+`","qty":"4","price":"2.50"},{"product":"`+other+`","qty":"1","price":"10.00"}]}`)["id"].(string)
+	other := e.mustInvoke(t, adminUser, "product", "create", `{"name":"机密","list_price":"10.00"}`)["id"].(string)
+	id := e.mustInvoke(t, salesA, "po", "create", `{"title":"办公用品","lines":[{"product":"`+own+`","qty":"4","price":"2.50"},{"product":"`+own+`","qty":"1","price":"10.00"}]}`)["id"].(string)
 
+	// 第二行改为指向 salesA 不可读的产品（调用者自己不能这样填，ADR-523；这里模拟有权限的人填写）
 	e.migrator(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE app_`+e.key+`.po_line SET secret = '内部价'`)
+		if err == nil {
+			_, err = tx.Exec(ctx, `UPDATE app_`+e.key+`.po_line SET product = $2 WHERE po = $1 AND qty = 1`, id, other)
+		}
 		return err
 	})
 	out := e.mustInvoke(t, salesA, "po", "print", `{"template":"po_print","ids":["`+id+`","`+id+`"]}`)
@@ -67,7 +71,7 @@ func TestPrintRecord(t *testing.T) {
 		}
 	}
 	// 关联标题套用目标行级谓词：别人的产品标题为空；明细上被拒绝读取的字段为空；脚本被清洗
-	for _, bad := range []string{"保密耗材", "内部价", "<script"} {
+	for _, bad := range []string{"机密", "内部价", "<script"} {
 		if strings.Contains(html, bad) {
 			t.Errorf("不应出现 %q", bad)
 		}

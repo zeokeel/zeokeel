@@ -309,8 +309,10 @@ func (s *Service) groupAddMember(ctx context.Context, c *contract.Call) (*contra
 		if err := sc.checkGroupManaged(ctx, tx, in.ID); err != nil {
 			return nil, err
 		}
-		for _, u := range in.UserIDs { // 分级管理员只能把范围内的人员加入用户组
-			if err := sc.checkUserVisible(ctx, tx, u); err != nil {
+		// 分级管理员只能把可管理的人员加入用户组：不能加自己、平台管理员或同级、上级分级管理员，
+		// 否则经应用中绑定该组的角色给自己或他人提权（ADR-523）
+		for _, u := range in.UserIDs {
+			if err := sc.checkUserManaged(ctx, tx, u); err != nil {
 				return nil, err
 			}
 		}
@@ -346,8 +348,17 @@ func (s *Service) groupRemoveMember(ctx context.Context, c *contract.Call) (*con
 		if _, err := loadGroup(ctx, tx, in.ID, true); err != nil {
 			return nil, err
 		}
-		if err := s.checkManagedGroup(ctx, tx, c, in.ID); err != nil {
+		sc, err := adminScope(ctx, tx, c)
+		if err != nil {
 			return nil, err
+		}
+		if err := sc.checkGroupManaged(ctx, tx, in.ID); err != nil {
+			return nil, err
+		}
+		for _, u := range in.UserIDs { // 分级管理员只能移除范围内的成员（ADR-523）
+			if err := sc.checkUserVisible(ctx, tx, u); err != nil {
+				return nil, err
+			}
 		}
 		tag, err := tx.Exec(ctx, `DELETE FROM platform.group_member WHERE group_id = $1 AND user_id = ANY($2)`, in.ID, in.UserIDs)
 		if err != nil {

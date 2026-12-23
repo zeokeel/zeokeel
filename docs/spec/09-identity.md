@@ -154,7 +154,7 @@ LDAP 登录：`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 
 ### 9.2.1 本地登录
 
 1. `POST /auth/login`：用户名 + 密码。**15 分钟窗口内**失败 5 次后锁定 15 分钟，只按用户名计数，计数存在 `platform.login_failure`（键为 `user:<小写用户名>`；`window_start` 早于 15 分钟时计数从 1 重新开始，第 4.5.4 节）。锁定期间返回与密码错误相同的响应，不泄露账号是否存在。
-2. 启用 TOTP 或注册了 WebAuthn 凭据的用户：返回 `{"status":"mfa_required","methods":[…]}`（`totp`、`webauthn`，按此顺序列出可用的方式）并下发 MFA 临时 Cookie（用途 `auth_mfa`，第 4.4 节），再 `POST /auth/mfa`（TOTP 验证码 `code` 或恢复码 `recoveryCode`）或完成 WebAuthn 第二步（第 9.2.3 节）。第二步失败同样计入失败计数。
+2. 启用 TOTP 或注册了 WebAuthn 凭据的用户：返回 `{"status":"mfa_required","methods":[…]}`（`totp`、`webauthn`，按此顺序列出可用的方式）并下发 MFA 临时 Cookie（用途 `auth_mfa`，第 4.4 节），再 `POST /auth/mfa`（TOTP 验证码 `code` 或恢复码 `recoveryCode`）或完成 WebAuthn 第二步（第 9.2.3 节）。第二步失败同样计入失败计数。TOTP 验证码允许前后各 1 个时间步（30 秒）的偏差，但每个时间步只能用一次：登录与重新认证成功时把匹配的时间步原子写入 `users.totp_last_step`，不大于它的时间步一律拒绝（防重放，ADR-523）。
 3. 成功：清除该用户名的失败计数，创建会话，`auth_methods = ["pwd"]`、`["pwd","totp"]`（恢复码同样记为 `totp`）或 `["pwd","webauthn"]`，`auth_time = now()`。
 
 **登录限流**（第 16.1 节）：与上面按用户名的锁定并存，`/auth/*` 中的认证端点（登录、MFA、重新认证、TOTP 设置、OIDC 发起与回调、WebAuthn 仪式；不含 `GET /auth/session` 与登出）按客户端 IP 共用一个令牌桶：进程内计数（多实例各自计数），默认每 3 秒补充 1 次（20 次/分钟）、突发 30。客户端 IP 为 TCP 对端地址；对端属于 `server.trusted_proxies` 时取 `X-Forwarded-For` 中从右往左第一个不可信地址。超出时返回 `429 rate_limited`（带 `retryAfterMs` 与 `Retry-After`）。锁定防止针对单个账号的猜测，限流防止单个来源对大量账号的猜测。

@@ -479,3 +479,26 @@ func TestEncryptTOTPSecret(t *testing.T) {
 		t.Fatal("解密失败")
 	}
 }
+
+// 越权修复（ADR-523）：同一个 TOTP 验证码（同一时间步）只能用一次；更早时间步的验证码也不再接受。
+func TestTOTPCodeNotReusable(t *testing.T) {
+	e := newEnv(t)
+	u := e.newUser()
+	secret := e.enableTOTP(u)
+	mfa := func() *http.Cookie { return e.login(u, u.password).cookie(mfaCookieName) }
+	code, _ := totp.GenerateCode(secret, e.clock())
+	if r := e.do(http.MethodPost, "/auth/mfa", map[string]string{"code": code}, mfa()); r.status != 200 {
+		t.Fatalf("首次使用: %+v", r)
+	}
+	if r := e.do(http.MethodPost, "/auth/mfa", map[string]string{"code": code}, mfa()); r.status != 401 {
+		t.Fatalf("重复使用同一验证码应 401: %+v", r)
+	}
+	e.advance(30 * time.Second)
+	if r := e.do(http.MethodPost, "/auth/mfa", map[string]string{"code": code}, mfa()); r.status != 401 {
+		t.Fatalf("上一时间步已用过的验证码仍应 401: %+v", r)
+	}
+	next, _ := totp.GenerateCode(secret, e.clock())
+	if r := e.do(http.MethodPost, "/auth/mfa", map[string]string{"code": next}, mfa()); r.status != 200 {
+		t.Fatalf("新时间步的验证码: %+v", r)
+	}
+}

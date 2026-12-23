@@ -501,3 +501,20 @@ func TestListTabsAndOpenTab(t *testing.T) {
 		t.Fatal("非会话所有者应被拒绝")
 	}
 }
+
+// 越权修复（ADR-523）：配对时 replaces 指向他人的设备，不能断开他人设备的连接。
+func TestDeviceReplacesOtherUsersDeviceKeepsIt(t *testing.T) {
+	env, _ := newDeviceEnv(t, nil)
+	_, devID, _ := env.pairDevice("")
+	p, err := env.bridge.StartPairing(context.Background(), uuid.New())
+	if err != nil {
+		t.Fatalf("StartPairing: %v", err)
+	}
+	ext := env.dial("")
+	ext.send(map[string]any{"type": "pair", "protocol": ProtocolVersion, "code": p.Code, "replaces": devID,
+		"device": map[string]any{"name": "x", "browser": "chrome", "version": "0.2.0"}})
+	ext.expectType("paired", 2*time.Second)
+	if n := env.bridge.DisconnectDevice(uuid.MustParse(devID)); n != 1 {
+		t.Fatalf("他人设备的连接应保留：DisconnectDevice = %d", n)
+	}
+}

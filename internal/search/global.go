@@ -102,6 +102,10 @@ func (g *globalSearcher) run(ctx context.Context, p *contract.Principal, in Glob
 	if err != nil {
 		return nil, fmt.Errorf("读取可检索的应用: %w", err)
 	}
+	apps = slices.Clone(apps) // 下面原地过滤，不改动目录返回的切片
+	if p.Channel.External() { // 令牌调用：只检索 scope 覆盖的应用（app:<key>:read 或更高，第 8.2 节，ADR-523）
+		apps = slices.DeleteFunc(apps, func(a AppRef) bool { return !contract.ScopeSatisfied(p.Scopes, []string{"app:" + a.Key + ":read"}) })
+	}
 	if len(in.Apps) > 0 { // apps 只能缩小范围
 		apps = slices.DeleteFunc(apps, func(a AppRef) bool { return !slices.Contains(in.Apps, a.Key) })
 	}

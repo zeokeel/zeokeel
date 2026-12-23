@@ -347,9 +347,11 @@ VALUES ($1, 'grantorg', 'mcp', 'GrantOrg', 'https://grantorg.example.com/mcp', '
 	if g, err := e.svc.GrantLimit(ctx, uTarget, app); err != nil || g.Stage != "off" {
 		t.Fatalf("目标用户经目标组应收紧为 off: %+v %v", g, err)
 	}
-	if _, err := e.invoke(t, p, "platform.group.add_member", map[string]any{"id": targetGroup, "userIds": []string{f.orgA.String()}}); err != nil {
-		t.Fatalf("org_admin 加入受管组应允许: %v", err)
+	// 分级管理员不能把自己加入用户组（ADR-523），由平台管理员加入
+	if _, err := e.invoke(t, p, "platform.group.add_member", map[string]any{"id": targetGroup, "userIds": []string{f.orgA.String()}}); contract.AsError(err) == nil || contract.AsError(err).Code != contract.CodeForbidden {
+		t.Fatalf("org_admin 不能把自己加入用户组: %v", err)
 	}
+	e.mustInvoke(t, e.admin, "platform.group.add_member", map[string]any{"id": targetGroup, "userIds": []string{f.orgA.String()}})
 	if g, err := e.svc.GrantLimit(ctx, f.orgA, app); err != nil || g.Stage != "off" {
 		t.Fatalf("org_admin 自己创建的限制应同样约束本人: %+v %v", g, err)
 	}

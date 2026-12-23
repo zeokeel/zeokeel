@@ -116,6 +116,20 @@ func validateTOTP(secret, code string, now time.Time) bool {
 	return err == nil && ok
 }
 
+// totpStep 返回验证码匹配的时间步（Unix 秒 / 30，允许前后各 1 步）；不匹配时 ok 为 false。
+func totpStep(secret, code string, now time.Time) (step int64, ok bool) {
+	code = strings.TrimSpace(code)
+	opts := totp.ValidateOpts{Period: 30, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1}
+	for _, off := range []int64{0, -1, 1} {
+		at := now.Add(time.Duration(off) * 30 * time.Second)
+		want, err := totp.GenerateCodeCustom(secret, at, opts)
+		if err == nil && subtle.ConstantTimeCompare([]byte(want), []byte(code)) == 1 {
+			return at.Unix() / 30, true
+		}
+	}
+	return 0, false
+}
+
 // checkSecondFactor 校验 TOTP 验证码或恢复码（二选一）。恢复码成功时从 totp_secret 中删除（只能使用一次）。
 func (s *Service) checkSecondFactor(ctx context.Context, u *userRow, code, recovery string) bool {
 	if code == "" && recovery == "" {
@@ -127,7 +141,22 @@ func (s *Service) checkSecondFactor(ctx context.Context, u *userRow, code, recov
 		return false
 	}
 	if code != "" {
-		return validateTOTP(d.Secret, code, s.now())
+		step, ok := totpStep(d.Secret, code, s.now())
+		if !ok {
+			return false
+		}
+		// 每个时间步只能用一次（ADR-523）：截获或旁观到的验证码在有效期内也不能再次登录
+		used := false
+		err := s.tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+			tag, err := tx.Exec(ctx, q("use_totp_step"), u.id, step)
+			used = err == nil && tag.RowsAffected() == 1
+			return err
+		})
+		if err != nil {
+			s.o.Logger.ErrorContext(ctx, "登记 TOTP 时间步失败", "user", u.id, "err", err)
+			return false
+		}
+		return used
 	}
 	h := hashRecovery(recovery)
 	ok := false

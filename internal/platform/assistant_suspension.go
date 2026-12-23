@@ -157,7 +157,8 @@ func (s *Service) assistantSuspensionSet(ctx context.Context, c *contract.Call) 
 			return nil, notFound("用户")
 		}
 		if !admin {
-			if err := sc.checkUserVisible(ctx, tx, in.UserID); err != nil {
+			// 与修改用户相同：只能作用于可管理的用户（不能对自己、平台管理员、审计员或同级、上级分级管理员操作，ADR-523）
+			if err := sc.checkUserManaged(ctx, tx, in.UserID); err != nil {
 				return nil, err
 			}
 		}

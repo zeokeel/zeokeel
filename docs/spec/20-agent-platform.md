@@ -1506,7 +1506,7 @@ type Card struct {
 > **管理员**：`/admin/browser` 首屏为"浏览器连接"开关（`browser.enabled`，关闭即断开全部连接、拒绝新配对、助理不再下发浏览器工具）与全员连接概况（`platform.browser.admin.overview`：员工、浏览器、在线/最近在线、配对时间；可移除任一设备），其下是站点黑名单；"查看浏览器操作审计"链接到审计页并预置 `platform.browser.evaluate` 筛选（ADR-194）。
 >
 > **协议 v1 增量**（全部向后兼容；扩展版本 0.2.0）：
-> - 配对首帧 `{"type":"pair","protocol":1,"code","device":{"name","browser":"chrome|edge","version"},"replaces?"}` → `{"type":"paired","deviceId","deviceToken","userName"}` → `auth_ok`；设备认证首帧 `{"type":"auth","protocol":1,"deviceToken","version"}`（URL 不带 `session`）。连接码错误/过期/功能关闭 → `auth_error` 并断开。
+> - 配对首帧 `{"type":"pair","protocol":1,"code","device":{"name","browser":"chrome|edge","version"},"replaces?"}` → `{"type":"paired","deviceId","deviceToken","userName"}` → `auth_ok`；`replaces` 只移除并断开配对用户本人的旧设备，指向他人设备时忽略（ADR-523）；设备认证首帧 `{"type":"auth","protocol":1,"deviceToken","version"}`（URL 不带 `session`）。连接码错误/过期/功能关闭 → `auth_error` 并断开。
 > - `{"type":"listTabs","requestId"}` → `{"type":"tabsResult","requestId","ok":true,"tabs":[{tabId,url,title,active}]}`（只含 http/https 且不在黑名单的标签页）；`{"type":"openTab","requestId","url"}` → `{"type":"tabOpened","requestId","ok":true,"tab":{tabId,url,title}}`（后台新标签页，等待加载完成 ≤ 20 秒）；失败用既有 `error` 帧。
 > - `auth_ok.blockedHosts` 由平台追加平台自身主机（`server.public_url`），扩展据此对平台页面一律拒绝执行（ADR-193）。
 > - 保护期（ADR-192）：`confirm_request` 可指向该标签页最近一次已结束的 `requestId`；平台据保护记录校验 `tabId`/`scriptSha256` 后按残留请求确认，并写独立审计（`action = guard_request`）。
@@ -1620,7 +1620,7 @@ type Card struct {
 2. **哪个部门超预算**：部门行点击进入 `/admin/usage?dept=<id>`（部门用量页）：部门预算执行率、预计月底、成员排行、按模型 / 应用拆分；分级管理员的导航项直达本页（默认其第一个管辖部门，可切换）。
 3. **某个员工的明细**：成员行点击 → `/admin/billing?tab=usage&user=<id>`：用量页签带人员筛选；明细表含 **时间、员工、部门、用途、应用、模型、tokens、金额** 列；筛选项为时间（本月 / 近 7 天 / 近 30 天）、部门（含下级）、员工、模型、用途、应用（按名称搜索的应用选择器，不手填应用标识；「按应用」分组同样显示应用名称，已删除的应用显示原标识，ADR-218）；可切换「明细 / 按员工 / 按部门 / 按模型 / 按应用 / 按天」分组（`usage.summary`）；筛选条件写入 URL，可分享、可回退；导出按当前筛选。
 4. **调整额度**：成员行菜单「设置本月额度」（用户账户预算）；部门行「设置预算」。计费关闭时弹窗提示「当前只记录用量，额度在开启计费后生效」。
-5. **关闭某人的助理**：成员行菜单「暂停助理」/「恢复助理」（`platform.assistant.suspension.set`，ADR-213），暂停后该员工新对话被拒绝并看到「管理员已暂停你的 AI 助理」，进行中的任务继续到当前回合结束；暂停名单在 `/admin/assistant` 显示人数并可逐个恢复。
+5. **关闭某人的助理**：成员行菜单「暂停助理」/「恢复助理」（`platform.assistant.suspension.set`，ADR-213；分级管理员只能对可管理的人员操作，不能对自己、平台管理员或同级、上级分级管理员操作，第 8.3 节，ADR-523），暂停后该员工新对话被拒绝并看到「管理员已暂停你的 AI 助理」，进行中的任务继续到当前回合结束；暂停名单在 `/admin/assistant` 显示人数并可逐个恢复。
 6. **查审计**：成员行菜单「查看操作记录」→ `/admin/audit?userId=<id>`。
 
 #### 展示规则

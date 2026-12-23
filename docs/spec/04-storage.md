@@ -393,6 +393,7 @@ CREATE TABLE platform.users (
   status         text NOT NULL,           -- active | disabled | pending
   password_hash  text,                    -- 仅本地账号
   totp_secret    text,                    -- 加密（第 4.4 节格式）
+  totp_last_step bigint,                  -- 最近一次使用的 TOTP 时间步（Unix 秒 / 30；防重放，第 9.2 节，0074）
   locale         text NOT NULL DEFAULT 'zh-CN',
   timezone       text NOT NULL DEFAULT 'Asia/Shanghai',
   manager_id     uuid REFERENCES platform.users(id),   -- 直属上级

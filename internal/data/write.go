@@ -74,6 +74,8 @@ type wctx struct {
 	composed *composedCtx
 	// refCache 是本事务中跨对象取值的缓存（ADR-062，refload.go）；写入目标记录时失效。
 	refCache *refCache
+	// refVisible 是本事务中 ref 目标对调用者可读性的缓存（第 8a 步，refcheck.go）：对象名 → 记录 ID → 是否可读。
+	refVisible map[string]map[uuid.UUID]bool
 	// postings 是过账 / 转换的运行状态（ADR-065、066），见 posting.go。
 	postings *postingRun
 }

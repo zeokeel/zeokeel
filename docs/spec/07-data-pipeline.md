@@ -243,7 +243,11 @@ SELECT t.id, t.close_date, t.total
  7. 合并：新值 = 现有记录 + 请求中的字段；新建时应用 default、owner_id = 当前用户、状态字段 = initial；assign 只修改 owner_id；
     对象声明 spec.company 且 default: primary 时，新建记录未给出公司字段则取当前用户的主公司（没有时不填，ADR-095）
  8. 状态机（仅流转）：当前状态 ∈ from；guard 为 true；requiredFields 有值；校验 input
- 9. 计算：同行公式（按依赖顺序）；_calc_rev = 当前 CalcRev
+ 8a. 引用可读（ADR-523）：请求中新填或改动的同应用 ref 字段（新建时提供的、修改时值改变的；组成明细指向父记录的外键除外），
+    目标记录必须对调用者可读（目标对象读条目的行谓词与共享，同第 8.8 节）；否则 422 validation_failed（field 为该字段，
+    文案 "引用的<对象>不存在或无权访问"，与目标不存在相同）。流程与系统身份的写入不检查。第 9a、10a 步以系统上下文读取目标记录，
+    这一步保证调用者不能把 ref 指向不可读的记录，再借带值字段或约束读出、推断其内容
+9. 计算：同行公式（按依赖顺序）；_calc_rev = 当前 CalcRev
 9a. 带值（x-zeokeel-lookup，ADR-064）：新建时，或修改且来源 ref 改变时，请求未提供的带值字段从目标记录（或组成父记录）拷贝；
     位于第 7 步默认值之后、第 9 步公式之前（实现上先于公式执行）
 10. 校验：公司字段（spec.company，新建或值改变时）必须是公司部门，否则 422（ADR-095）；JSON Schema 约束；必填；枚举；

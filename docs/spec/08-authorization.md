@@ -49,7 +49,7 @@
 **名称约定（ADR-237）：** `org_admin` 在规格与界面中统一称 "分级管理员"（不再使用 "部门管理员"）；"部门负责人" 专指部门的 `leader_id`（第 9 章），与分级管理员无关。`app_creator` 统一称 "应用构建者"。
 
 - 平台角色（`platform_admin`、`auditor`、`app_creator`、`org_admin`）的成员存在 `platform.role_binding`（第 4.5.2 节）；`org_admin` 的绑定带 `scope_dept_id`，同一人可有多个范围，管理范围 = 各范围部门的闭包并集。
-- **分级管理员的范围规则（ADR-096）：** 人员 "可见" = 其全部部门都在范围内（没有部门的人员不可见）；"可管理" = 可见且不持有平台角色，或只持有范围严格在调用者范围之下的 `org_admin`。新建人员、修改人员部门时所有部门必须在范围内。部门：新建 / 移动的上级必须在范围内；修改、移动、归档的部门必须在范围内且不是范围根。用户组：归属部门（`owner_dept_id`）在范围内、且没有任何平台角色绑定时才可见、可管理；添加的成员必须可见。授权：只能授予 / 解除 `org_admin`，主体为可见的用户，范围在调用者范围内且不是范围根。越界一律 `forbidden`（"超出你的管理范围"）。调用者同时是 `platform_admin` 时不受限。
+- **分级管理员的范围规则（ADR-096）：** 人员 "可见" = 其全部部门都在范围内（没有部门的人员不可见）；"可管理" = 可见且不持有平台角色，或只持有范围严格在调用者范围之下的 `org_admin`。新建人员、修改人员部门时所有部门必须在范围内。部门：新建 / 移动的上级必须在范围内；修改、移动、归档的部门必须在范围内且不是范围根。用户组：归属部门（`owner_dept_id`）在范围内、且没有任何平台角色绑定时才可见、可管理；添加的成员必须可管理（不能把自己、平台管理员、审计员或同级、上级分级管理员加入用户组：应用可能把角色绑定给该组，加人等于授予应用角色，ADR-523），移除的成员必须可见。授权：只能授予 / 解除 `org_admin`，主体为可见的用户，范围在调用者范围内且不是范围根。越界一律 `forbidden`（"超出你的管理范围"）。调用者同时是 `platform_admin` 时不受限。
 - **测试环境（v2）：** 每个应用的测试环境有自己的 `role_binding`（`app_<key>_test_sys`），用户在测试环境中的有效角色 = 测试环境绑定 ∪ 隐式 `rol_admin`（当且仅当用户在正式版中拥有 `rol_admin`），详见第 6.20.6 节。本章其余规则对测试环境同样适用；角色定义取测试环境运行的草稿中的 `Role`。
 - 应用角色成员（`app_<key>_sys.role_binding`）可以是用户、用户组、部门（含下级部门，可选）。
 - 用户在一个应用中的有效角色 = 直接绑定 + 所在用户组绑定 + 所在部门绑定的并集。
@@ -416,7 +416,7 @@ CREATE POLICY rls_t9q2w7e4r5 ON app_crm.opportunity
 | `platform.notification.count` / `mark_all_read` / `preferences.get` / `preferences.set` | 本人（ADR-093） |
 | `platform.todo.list` / `count` / `dismiss` | 本人（ADR-092） |
 | `platform.todo.push` | `platform_admin` 或服务账号（`users.is_service`）：能力级为已登录用户，由 handler 判定（ADR-092） |
-| `platform.search` | 已登录用户；只检索调用者在正式版中有角色的应用，各应用内的字段与行级过滤同 `<app>.search`（第 13.2.4 节，ADR-094） |
+| `platform.search` | 已登录用户；只检索调用者在正式版中有角色的应用，各应用内的字段与行级过滤同 `<app>.search`（第 13.2.4 节，ADR-094）；经 MCP / API 令牌调用时另外只检索令牌 scope 覆盖（`app:<key>:read` 或更高）的应用（ADR-523） |
 | `platform.job.list` / `get` / `cancel` / `retry` | 本人创建的任务（`platform.job.created_by` = 调用者）；`platform_admin` 全部 |
 | `platform.system.status` | `platform_admin` |
 | `platform.confirmation.get` | 本人：调用者的 `user_id` **和** `client_id` 都与冻结值相同（第 10.6.3 节）；在应用端点上只返回该应用能力的确认（8.2） |

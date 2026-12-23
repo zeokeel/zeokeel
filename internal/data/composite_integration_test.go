@@ -47,6 +47,9 @@ func (d compDecider) Entries(ctx context.Context, app string, s *model.Subject, 
 	if ro && object == "po" {
 		return []model.Entry{{Rows: sqlgen.Fragment{SQL: "true"}}}, nil
 	}
+	if object == "product" && !write { // 产品目录对所有人可读；名称为 "机密" 的产品除外（越权测试，ADR-523）
+		return []model.Entry{{Rows: sqlgen.Fragment{SQL: alias + `."name" IS DISTINCT FROM '机密'`}}}, nil
+	}
 	return d.fakeDecider.Entries(ctx, app, s, object, action, alias)
 }
 
@@ -435,4 +438,30 @@ func TestRefCacheInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// 越权修复（ADR-523）：调用者新填或改动的 ref 值必须指向对其可读的记录，否则 validation_failed；
+// 防止把 ref 指向不可读的记录，借带值字段（lookup）或约束读出目标记录的内容。
+func TestRefTargetMustBeReadable(t *testing.T) {
+	e := newCompositeEnv(t)
+	active := e.seed(t, "product", adminUser, rec{"name": "笔", "status": "active", "list_price": "3.50"})
+	hidden := e.seed(t, "product", adminUser, rec{"name": "机密", "status": "active", "list_price": "99.00"})
+	wantDenied := func(err error) {
+		t.Helper()
+		ce := contract.AsError(err)
+		if ce == nil || ce.Code != contract.CodeValidationFailed || !strings.Contains(ce.Error(), "无权访问") {
+			t.Fatalf("应拒绝指向不可读记录的 ref：%v", err)
+		}
+	}
+	_, err := e.invoke(t, salesA, "po", "create", fmt.Sprintf(`{"title":"t","lines":[{"product":"%s","qty":"1"}]}`, hidden))
+	wantDenied(err)
+	id := e.mustInvoke(t, salesA, "po", "create", fmt.Sprintf(`{"title":"t","lines":[{"product":"%s","qty":"1"}]}`, active))["id"].(string)
+	lineID := e.appRows(t, `SELECT jsonb_build_object('id', id) FROM APP.po_line WHERE po = $1`, id)[0]["id"].(string)
+	_, err = e.invoke(t, salesA, "po_line", "update", fmt.Sprintf(`{"id":"%s","row_version":1,"product":"%s"}`, lineID, hidden))
+	wantDenied(err)
+	_, err = e.invoke(t, salesA, "po_line", "create", fmt.Sprintf(`{"po":"%s","product":"%s","qty":"1"}`, id, hidden))
+	wantDenied(err)
+	// 管理员可以引用；之后普通用户修改其他字段（ref 未变）不受影响
+	e.mustInvoke(t, adminUser, "po_line", "update", fmt.Sprintf(`{"id":"%s","row_version":1,"product":"%s"}`, lineID, hidden))
+	e.mustInvoke(t, salesA, "po_line", "update", fmt.Sprintf(`{"id":"%s","row_version":2,"qty":"2"}`, lineID))
 }

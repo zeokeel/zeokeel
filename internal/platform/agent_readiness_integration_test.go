@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/zeokeel/zeokeel/internal/contract"
 	"github.com/zeokeel/zeokeel/internal/store"
 )
@@ -198,5 +199,29 @@ func TestAssistantSuspension(t *testing.T) {
 	e.mustPersonalChat(t, principal(user), map[string]any{"message": "帮我查一下"})
 	if n := len(list(e.admin)); n != 1 {
 		t.Fatalf("恢复后名单应剩 1 人：%d", n)
+	}
+}
+
+// 越权修复（ADR-523）：分级管理员不能解除自己的暂停，也不能暂停或恢复范围内的平台管理员、同级分级管理员。
+func TestAssistantSuspensionManagedOnly(t *testing.T) {
+	e, _, _ := personalChatTestEnv(t)
+	e.isolateSettings(t, settingAssistantSuspendedUsers)
+	dept := e.seedBillingDept(t, uniq("susp_m"))
+	orgAdmin := e.seedUser(t, uniq("susp_ma"))
+	e.billingAddUserDept(t, orgAdmin, dept)
+	e.exec(t, `INSERT INTO platform.role_binding (role, subject_type, subject_id, scope_dept_id) VALUES ('org_admin', 'user', $1, $2)`, orgAdmin, dept)
+	padmin := e.seedUser(t, uniq("susp_mp"))
+	e.billingAddUserDept(t, padmin, dept)
+	e.exec(t, `INSERT INTO platform.role_binding (role, subject_type, subject_id) VALUES ('platform_admin', 'user', $1)`, padmin)
+	peer := e.seedUser(t, uniq("susp_mq"))
+	e.billingAddUserDept(t, peer, dept)
+	e.exec(t, `INSERT INTO platform.role_binding (role, subject_type, subject_id, scope_dept_id) VALUES ('org_admin', 'user', $1, $2)`, peer, dept)
+
+	e.mustInvoke(t, e.admin, "platform.assistant.suspension.set", map[string]any{"userId": orgAdmin.String(), "suspended": true})
+	_, err := e.invoke(t, principal(orgAdmin), "platform.assistant.suspension.set", map[string]any{"userId": orgAdmin.String(), "suspended": false})
+	wantCode(t, err, contract.CodeForbidden)
+	for _, target := range []uuid.UUID{padmin, peer} {
+		_, err = e.invoke(t, principal(orgAdmin), "platform.assistant.suspension.set", map[string]any{"userId": target.String(), "suspended": true})
+		wantCode(t, err, contract.CodeForbidden)
 	}
 }

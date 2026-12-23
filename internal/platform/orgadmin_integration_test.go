@@ -352,3 +352,24 @@ func (e *testEnv) seedCompanyExamples(t *testing.T) {
 	t.Helper()
 	e.exec(t, `UPDATE platform.department SET is_company = true WHERE id = $1`, exDeptEast)
 }
+
+// 越权修复（ADR-523）：分级管理员加入用户组的人员必须可管理（不能把自己、平台管理员加入组，
+// 否则经应用里绑定该组的角色给自己提权）；只能移除范围内的成员。
+func TestOrgAdminGroupMembersManaged(t *testing.T) {
+	f := newOrgFixture(t)
+	e, p := f.e, f.pOrgA
+	gid := e.mustInvoke(t, p, "platform.group.create", map[string]any{"name": uniq("A组"), "ownerDeptId": f.a1})["id"].(string)
+	padmin := e.mustInvoke(t, e.admin, "platform.user.create", map[string]any{"username": uniq("pa"), "displayName": "pa",
+		"departments": []map[string]any{{"id": f.a1s}}})["id"].(string)
+	e.mustInvoke(t, e.admin, "platform.role.bind", map[string]any{"role": "platform_admin", "subjectType": "user", "subjectId": padmin})
+	for _, u := range []string{f.orgA.String(), padmin} {
+		_, err := e.invoke(t, p, "platform.group.add_member", map[string]any{"id": gid, "userIds": []string{u}})
+		wantCode(t, err, contract.CodeForbidden)
+	}
+	e.mustInvoke(t, p, "platform.group.add_member", map[string]any{"id": gid, "userIds": []string{f.uA1.String()}})
+	// 平台管理员把范围外的人加进组后，分级管理员不能移除他
+	e.mustInvoke(t, e.admin, "platform.group.add_member", map[string]any{"id": gid, "userIds": []string{f.uB.String()}})
+	_, err := e.invoke(t, p, "platform.group.remove_member", map[string]any{"id": gid, "userIds": []string{f.uB.String()}})
+	wantCode(t, err, contract.CodeForbidden)
+	e.mustInvoke(t, p, "platform.group.remove_member", map[string]any{"id": gid, "userIds": []string{f.uA1.String()}})
+}

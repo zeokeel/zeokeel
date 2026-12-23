@@ -125,6 +125,9 @@ func (s *Service) createRecord(ctx context.Context, w *wctx, o *model.Object, va
 			return uuid.Nil, nil, nil, err
 		}
 	}
+	if err := s.checkRefsReadable(ctx, w, o, values, nil); err != nil {
+		return uuid.Nil, nil, nil, err
+	}
 	if err := s.applyLookups(ctx, w, o, rec, nil, values); err != nil {
 		return uuid.Nil, nil, nil, err
 	}
@@ -287,6 +290,9 @@ func (s *Service) opUpdate(ctx context.Context, w *wctx, id uuid.UUID, rv *int64
 			return nil, err
 		}
 		rels = append(rels, ci.rel)
+	}
+	if err := s.checkRefsReadable(ctx, w, o, values, l.rec); err != nil {
+		return nil, err
 	}
 	if err := s.applyLookups(ctx, w, o, rec, l.rec, values); err != nil {
 		return nil, err

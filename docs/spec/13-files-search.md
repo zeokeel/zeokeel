@@ -212,7 +212,7 @@ SELECT object_id, record_id, max(ts_rank(tokens, q)) AS score
 
 `platform.search`：`{query, apps?: string[], limit?: ≤ 50（默认 20）}`，已登录用户。
 
-1. **应用范围：** 经注入的 `search.AppDirectory`（第 3.3 节）取调用者在正式版中有任一有效角色、`active`、已上线、且当前快照中有参与检索的对象（含 ADR-103 的标题与编号兜底）的应用；`apps` 只能缩小这个范围。测试版不参与。
+1. **应用范围：** 经注入的 `search.AppDirectory`（第 3.3 节）取调用者在正式版中有任一有效角色、`active`、已上线、且当前快照中有参与检索的对象（含 ADR-103 的标题与编号兜底）的应用；`apps` 只能缩小这个范围。经 MCP / API 令牌调用时（`Channel` 为 `mcp` / `api`），再去掉令牌 scope 不覆盖 `app:<key>:read` 的应用：能力本身只需要 `platform:read`，不能借它读到令牌没有授权的应用数据（第 8.2 节，ADR-523）。测试版不参与。
 2. **逐应用检索：** 对每个应用调用 `<app>.search` 的同一实现（第 13.2.3 节，字段裁剪、行级过滤与读审计规则不变），每个应用取前 `limit` 条。并发上限 8，单应用超时 1.5 秒，总超时 3 秒；超时或出错的应用列入 `skipped: [{app, reason: timeout | error}]`，结果带 `partial: true`。关键词本身无效（空、超长）时返回 `invalid_input`。
 3. **合并：** 各应用的分数都是同一种 `ts_rank`，直接按分数降序合并（同分按应用 key、记录 ID），截取前 `limit` 条。项为 `{app, appTitle, object, objectTitle, id, title, snippet, score}`，`appTitle` 取应用名称（`platform.app.name`，ADR-103），`objectTitle` 取快照中对象的 `metadata.title`。
 4. **限制：** `RateClass = heavy`。不建跨应用索引，因此权限语义与应用内检索完全一致；应用很多时延迟受总超时约束（需要更快时再考虑平台级倒排索引）。

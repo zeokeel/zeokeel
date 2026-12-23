@@ -367,7 +367,7 @@ func (b *Bridge) authDevice(c *connState, raw []byte) (*session, *Error) {
 			return nil, &Error{Code: CodeInternal, Message: "登记浏览器设备失败，请稍后重试"}
 		}
 		if reg.Replaces != uuid.Nil {
-			b.DisconnectDevice(reg.Replaces)
+			b.disconnectDevice(reg.Replaces, p.userID) // 只断开本人的旧设备：replaces 来自扩展，不可信（ADR-523）
 		}
 		if err := c.sendJSON(map[string]any{"type": "paired", "deviceId": dev.ID.String(), "deviceToken": token, "userName": dev.UserName}); err != nil {
 			return nil, &Error{Code: CodeSessionClosed, Message: "连接已断开"}
@@ -448,6 +448,11 @@ func (b *Bridge) newDeviceSession(dev Device, meta deviceMeta) (*session, *Error
 
 // DisconnectDevice 断开某设备的全部连接（设备被移除时调用），返回断开数量。
 func (b *Bridge) DisconnectDevice(deviceID uuid.UUID) int {
+	return b.disconnectDevice(deviceID, uuid.Nil)
+}
+
+// disconnectDevice 断开设备的连接；owner 非零时只断开属于该用户的会话。
+func (b *Bridge) disconnectDevice(deviceID, owner uuid.UUID) int {
 	if deviceID == uuid.Nil {
 		return 0
 	}
@@ -455,7 +460,7 @@ func (b *Bridge) DisconnectDevice(deviceID uuid.UUID) int {
 	var conns []*connState
 	n := 0
 	for id, s := range b.sessions {
-		if s.deviceID != deviceID || s.closed {
+		if s.deviceID != deviceID || s.closed || (owner != uuid.Nil && s.userID != owner) {
 			continue
 		}
 		if c := b.removeSessionLocked(s, CodeSessionClosed, "这台浏览器的连接已被移除"); c != nil {

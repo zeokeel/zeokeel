@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -119,5 +120,32 @@ func TestPlatformSearchSpec(t *testing.T) {
 	specs := s.PlatformSpecs(fakeDir{})
 	if len(specs) != 1 || specs[0].ID != "platform.search" || specs[0].Scope != contract.ScopePlatform || specs[0].RateClass != contract.RateHeavy {
 		t.Fatalf("spec: %+v", specs)
+	}
+}
+
+// 越权修复（ADR-523）：经 MCP / API 调用时，只检索令牌 scope 覆盖（app:<key>:read 或更高）的应用。
+func TestSearchAllRespectsTokenScopes(t *testing.T) {
+	dir := fakeDir{apps: []AppRef{{Key: "crm", Title: "客户管理"}, {Key: "oa", Title: "办公"}, {Key: "hr", Title: "人事"}}}
+	run := func(p *contract.Principal) []string {
+		var called []string
+		search := func(_ context.Context, app string, _ *contract.Principal, _ Query) ([]Hit, error) {
+			called = append(called, app)
+			return nil, nil
+		}
+		g := &globalSearcher{dir: dir, search: search, perApp: time.Second, total: time.Second, concurrency: 1}
+		if _, err := g.run(context.Background(), p, GlobalQuery{Query: "x"}); err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(called)
+		return called
+	}
+	if got := run(&contract.Principal{Channel: contract.ChannelMCP, Scopes: []string{"platform:read"}}); len(got) != 0 {
+		t.Fatalf("只有 platform:read 不应检索任何应用: %v", got)
+	}
+	if got := run(&contract.Principal{Channel: contract.ChannelAPI, Scopes: []string{"platform:read", "app:crm:read", "app:hr:write"}}); !slices.Equal(got, []string{"crm", "hr"}) {
+		t.Fatalf("按 scope 过滤: %v", got)
+	}
+	if got := run(&contract.Principal{Channel: contract.ChannelUI}); len(got) != 3 {
+		t.Fatalf("界面会话不受 scope 限制: %v", got)
 	}
 }

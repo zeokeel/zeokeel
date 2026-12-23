@@ -62,6 +62,10 @@ SELECT coalesce(totp_secret, '') FROM platform.users WHERE id = $1 FOR UPDATE;
 -- name: set_totp
 UPDATE platform.users SET totp_secret = $2, updated_at = $3 WHERE id = $1;
 
+-- name: use_totp_step
+-- 原子地登记已使用的 TOTP 时间步：只有比上次更新的时间步才能使用（防重放，ADR-523）。
+UPDATE platform.users SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2);
+
 -- name: enable_totp
 UPDATE platform.users SET totp_secret = $2, updated_at = $3 WHERE id = $1 AND totp_secret IS NULL;
 
