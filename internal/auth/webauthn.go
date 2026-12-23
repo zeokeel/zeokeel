@@ -135,7 +135,7 @@ func errWebAuthn() *contract.Error {
 
 // mfaUser 从 MFA 临时 Cookie（密码已验证）取得用户。
 func (s *Service) mfaUser(r *http.Request) (uuid.UUID, bool) {
-	c, err := r.Cookie(mfaCookieName)
+	c, err := r.Cookie(s.mfaCookie(r))
 	if err != nil {
 		return uuid.Nil, false
 	}
@@ -330,7 +330,7 @@ func (s *Service) handleWebAuthnFinish(w http.ResponseWriter, r *http.Request) {
 	case ceremonyLogin:
 		s.finishLogin(w, r, row, []string{MethodWebAuthn})
 	case ceremonyMFA:
-		clearMFACookie(w)
+		s.clearMFACookie(w, r)
 		s.finishLogin(w, r, row, []string{MethodPassword, MethodWebAuthn})
 	case ceremonyReauth:
 		sess, err := s.lookupSession(r)

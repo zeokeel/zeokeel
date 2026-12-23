@@ -307,6 +307,28 @@ func TestOriginCheck(t *testing.T) {
 	}
 }
 
+// 任意访问地址（ADR-521）：Origin 等于请求自身的 origin（Host）时同样放行；与 Host 不符的仍拒绝。
+func TestOriginCheckRequestOrigin(t *testing.T) {
+	reg := &fakeReg{res: &contract.Result{Value: 1}}
+	h := newServer(t, reg, nil)
+	lan := func(origin string) reqOpt {
+		return func(r *http.Request) {
+			r.Host = "192.168.1.20:8080"
+			r.Header.Set("Origin", origin)
+		}
+	}
+	resp, _, _ := do(t, h, http.MethodPost, "/api/call/x.y", `{}`, lan("http://192.168.1.20:8080"))
+	if resp.StatusCode != 200 {
+		t.Fatalf("Origin 等于 Host 应放行: %d", resp.StatusCode)
+	}
+	for _, o := range []string{"https://192.168.1.20", "http://192.168.1.20", "http://evil.example"} {
+		resp, _, _ := do(t, h, http.MethodPost, "/api/call/x.y", `{}`, lan(o))
+		if resp.StatusCode != 403 {
+			t.Errorf("Origin %q 与 Host 不符应拒绝: %d", o, resp.StatusCode)
+		}
+	}
+}
+
 func TestSessionRequired(t *testing.T) {
 	reg := &fakeReg{res: &contract.Result{Value: 1}}
 	h := newServer(t, reg, nil)

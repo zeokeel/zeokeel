@@ -4136,6 +4136,16 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-521 站点可经任意地址访问：同源校验接受请求自身的 origin，Caddy 兜底接受任意主机，纯 HTTP 站点的内网地址可登录（已接受，2026-12-23，用户要求 "x-site-url 这个是哪里配置？能做成支持任何的么？"、"也要改一下 x-site-url 支持任意地址"；修订第 9.2 节、第 15 章 Caddy 一行）
+
+- **背景**：`x-site-url` 同时决定三件事：Caddy 只为这一个主机反代（`caddy reverse-proxy --from <url>`，其他主机得到空响应）；浏览器请求的 Origin 必须等于它（否则 "请求来源不允许"）；会话 Cookie 是 `__Host-` + `Secure`，浏览器在 `http://服务器 IP` 下不接受。结果是用服务器 IP、内网主机名或 Tailscale 等前置代理的地址打不开或登录不了（issue #1 的环境即经 `*.ts.net` 访问），改端口还必须同时改 `x-site-url`。
+- **决策**：
+  1. 同源校验（`httpx.SameOrigin`，`/auth/*`、`/api/*`、`/mcp/*` 共用）：Origin 等于站点 origin，或等于请求自身的 origin（`httpx.RequestOrigin`：协议按本连接是否 TLS，对端属于 `server.trusted_proxies` 时取 `X-Forwarded-Proto`；主机取 `Host`，可信对端时取 `X-Forwarded-Host`；去掉默认端口、小写）。同主机同端口的 `https` Origin 也接受（前置 TLS 代理可能不传协议头）；已知是 https 时不接受 http Origin。跨站页面无法让浏览器发出的 `Host` 等于自己的 Origin，所以仍是有效的 CSRF 防御；不可信对端的转发头一律忽略。
+  2. Caddy 改用 compose 内联 Caddyfile：主地址块 `{$SITE_URL}`（https 域名自动证书，http 访问该域名时重定向到 https）、兜底块 `http://`（任意其他主机经 :80 反代），`trusted_proxies static private_ranges 100.64.0.0/10`（本机与内网的前置代理，含 Tailscale）。内网自签证书从 `--internal-certs` 改为在主地址块写 `tls internal`。
+  3. 会话 Cookie：`public_url` 为 http 的站点，经非回环地址纯 HTTP 访问时改用不带 `__Host-`、不带 `Secure` 的 `zeokeel_sid` / `zeokeel_mfa`；安全上下文（https、localhost）只读 `__Host-` Cookie，忽略不带前缀的（它能被纯 HTTP 响应种入）。`public_url` 为 https 的站点不降级，纯 HTTP 访问不能登录。
+  4. `x-site-url` 仍是主地址：通知与邮件链接、OAuth 签发者与回调、浏览器插件连接地址、WebAuthn 依赖方 ID、MCP 资源 URI 都用它。
+- **后果**：默认的 `http://localhost` 部署开箱即可用服务器 IP 访问；经内网地址纯 HTTP 登录时会话在网络上明文传输，安装文档写明只适合可信内网。改对外端口只需改 `ports`。从 v1.0.11 升级时需要用新的 compose（caddy 服务改为读内联 Caddyfile，`--internal-certs` 改为 `tls internal`）。回归用例：`internal/httpx` 的 `TestRequestOrigin`、`TestSameOrigin`；`internal/auth` 的 `TestOriginCheckRequestOrigin`、`TestSessionCookieByRequest`；`internal/httpapi` 的 `TestOriginCheckRequestOrigin`；`internal/mcpserver` 的 `TestOriginMiddleware`；`deploy` 的 `TestSingleComposeDelivery` 断言 Caddyfile 的主地址块、兜底块与可信代理。Caddyfile 已用 `caddy:2.11.9-alpine` 校验（http 与 https 两种主地址），并以不同 Host 实测：主地址、服务器 IP、内网主机名、ts.net 名都能反代，https 主地址的 http 访问返回 308。
+
 ## ADR-520 OpenAI Responses 协议与模型参数（已接受，2026-12-23，GitHub issue #2，用户要求 "issues2 你按照推荐的来。并且要支持 openAI 两种协议和 anthropic 协议"；修订第 14.2、14.2.1、21.15 节）
 
 - **背景**：issue #2 要求为模型设置 `temperature`、思考开关等厂商参数，平台只发固定的几个字段，管理员没有办法加。另外平台只支持 OpenAI Chat Completions 兼容接口与 Anthropic Messages，OpenAI 新模型的推理摘要等能力只在 Responses API 上提供。

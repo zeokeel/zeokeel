@@ -88,6 +88,15 @@ func TestOriginMiddleware(t *testing.T) {
 			t.Errorf("Origin %q: got %d want %d", origin, w.Code, want)
 		}
 	}
+	// 任意访问地址（ADR-521）：Origin 等于请求自身的 origin 时放行
+	r := httptest.NewRequest("POST", "/mcp/platform", nil)
+	r.Host = "nas.lan:8080"
+	r.Header.Set("Origin", "http://nas.lan:8080")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 204 {
+		t.Errorf("请求自身的 origin 应放行: %d", w.Code)
+	}
 }
 
 func TestStateCodec(t *testing.T) {

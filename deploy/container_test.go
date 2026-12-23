@@ -135,6 +135,23 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if !strings.Contains(rules, "c 10:237") || !strings.Contains(rules, "b 7:*") {
 		t.Error("zeokeel 必须放行 loop 设备（c 10:237 与 b 7:*）；缺节点时由启动代码 mknod /dev/loop-control")
 	}
+	// 任意访问地址（ADR-521）：Caddy 用内联 Caddyfile，主地址取 x-site-url，另有 http:// 兜底块接受任意主机，
+	// 并信任内网前置代理的转发头。
+	caddy := svc("caddy")
+	if env, _ := caddy["environment"].(map[string]any); env["SITE_URL"] == nil {
+		t.Error("caddy 需要环境变量 SITE_URL（取 x-site-url）")
+	}
+	if cmd := strings.Join(flatten(caddy["command"]), " "); !strings.Contains(cmd, "/etc/caddy/Caddyfile") {
+		t.Errorf("caddy 应按 /etc/caddy/Caddyfile 启动，实际 %s", cmd)
+	}
+	caddyCfgs, _ := doc["configs"].(map[string]any)
+	cf, _ := caddyCfgs["caddyfile"].(map[string]any)
+	content, _ := cf["content"].(string)
+	for _, want := range []string{"{$$SITE_URL} {", "http:// {", "reverse_proxy zeokeel:8080", "trusted_proxies static private_ranges 100.64.0.0/10"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("caddyfile 缺少 %q", want)
+		}
+	}
 	// DB 首次初始化仍只建 zeokeel_admin/zeokeel；不再依赖外部 initdb 文件。
 	configs, _ := doc["configs"].(map[string]any)
 	initdb := strings.Join(flatten(configs), "\n")

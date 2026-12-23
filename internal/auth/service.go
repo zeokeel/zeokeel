@@ -96,11 +96,13 @@ type Options struct {
 
 // Service 提供本地登录、TOTP、重新认证、BFF 会话（第 9.2 节），实现 contract.SessionVerifier。
 type Service struct {
-	o       Options
-	origin  string
-	limiter *httpx.IPLimiter
-	oidc    oidcCache
-	wa      *webauthn.WebAuthn
+	o      Options
+	origin string
+	// httpSite：public_url 是 http（未配置 HTTPS 的站点），经非回环地址的纯 HTTP 访问时会话 Cookie 不带 __Host- 与 Secure（ADR-521）。
+	httpSite bool
+	limiter  *httpx.IPLimiter
+	oidc     oidcCache
+	wa       *webauthn.WebAuthn
 
 	sessMu    sync.Mutex
 	sessCache map[string]sessionCacheEntry // id_hash → 已校验的会话
@@ -159,7 +161,7 @@ func New(o Options) (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auth: WebAuthn 配置: %w", err)
 	}
-	return &Service{o: o, origin: origin, wa: wa, limiter: httpx.NewIPLimiter(o.LoginRate, o.LoginBurst), oidc: oidcCache{m: map[string]*oidcClient{}}}, nil
+	return &Service{o: o, origin: origin, httpSite: strings.HasPrefix(origin, "http://"), wa: wa, limiter: httpx.NewIPLimiter(o.LoginRate, o.LoginBurst), oidc: oidcCache{m: map[string]*oidcClient{}}}, nil
 }
 
 // Register 注册 /auth/* 路由（第 10.12 节）。
@@ -340,8 +342,8 @@ type sessionRow struct {
 
 // lookupSession 读取并校验 Cookie 对应的会话（过期、闲置、用户状态），必要时更新 last_seen。
 func (s *Service) lookupSession(r *http.Request) (*sessionRow, error) {
-	c, err := r.Cookie(CookieName)
-	if err != nil || c.Value == "" {
+	sid := s.sessionCookieValue(r)
+	if sid == "" {
 		return nil, contract.Errorf(contract.CodeUnauthenticated, "未登录")
 	}
 	ctx := r.Context()
@@ -350,10 +352,10 @@ func (s *Service) lookupSession(r *http.Request) (*sessionRow, error) {
 		return nil, contract.Errorf(contract.CodeUnavailable, "读取会话设置失败")
 	}
 	now := s.now()
-	if cached, ok := s.cachedSession(hashID(c.Value), now); ok {
+	if cached, ok := s.cachedSession(hashID(sid), now); ok {
 		return cached, nil
 	}
-	row := &sessionRow{idHash: hashID(c.Value)}
+	row := &sessionRow{idHash: hashID(sid)}
 	valid := false
 	err = s.tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var created, lastSeen, expires time.Time
@@ -640,7 +642,7 @@ func (s *Service) passwordVerified(w http.ResponseWriter, r *http.Request, u *us
 	}
 	if len(methods) > 0 {
 		tok := signMFA(s.o.Signer, mfaState{UserID: u.id.String(), Username: u.username, Expires: s.now().Add(mfaTTL).Unix()})
-		setMFACookie(w, tok, mfaTTL)
+		s.setMFACookie(w, r, tok, mfaTTL)
 		writeJSON(w, http.StatusOK, map[string]any{"status": "mfa_required", "methods": methods})
 		return
 	}
@@ -659,7 +661,7 @@ func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request, u *userRow
 		writeErr(w, contract.Errorf(contract.CodeUnavailable, "暂时无法登录"))
 		return
 	}
-	setSessionCookie(w, id)
+	s.setSessionCookie(w, r, id)
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
@@ -695,7 +697,7 @@ func (s *Service) handleMFA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, contract.Errorf(contract.CodeInvalidInput, "请求格式错误"))
 		return
 	}
-	c, err := r.Cookie(mfaCookieName)
+	c, err := r.Cookie(s.mfaCookie(r))
 	if err != nil {
 		writeErr(w, errLoginFailed())
 		return
@@ -703,7 +705,7 @@ func (s *Service) handleMFA(w http.ResponseWriter, r *http.Request) {
 	st, ok := verifyMFA(s.o.Signer, c.Value, s.now())
 	uid, perr := uuid.Parse(st.UserID)
 	if !ok || perr != nil {
-		clearMFACookie(w)
+		s.clearMFACookie(w, r)
 		writeErr(w, contract.Errorf(contract.CodeUnauthenticated, "验证已过期，请重新登录"))
 		return
 	}
@@ -723,7 +725,7 @@ func (s *Service) handleMFA(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, contract.Errorf(contract.CodeUnauthenticated, "验证码错误"))
 		return
 	}
-	clearMFACookie(w)
+	s.clearMFACookie(w, r)
 	s.finishLogin(w, r, u, []string{MethodPassword, MethodTOTP})
 }
 
@@ -801,18 +803,18 @@ func (s *Service) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !s.checkOrigin(w, r) {
 		return
 	}
-	if c, err := r.Cookie(CookieName); err == nil && c.Value != "" {
+	if sid := s.sessionCookieValue(r); sid != "" {
 		err := s.tx(r.Context(), func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, q("delete_session"), hashID(c.Value))
+			_, err := tx.Exec(ctx, q("delete_session"), hashID(sid))
 			return err
 		})
-		s.forgetSession(hashID(c.Value))
+		s.forgetSession(hashID(sid))
 		if err != nil {
 			writeErr(w, contract.Errorf(contract.CodeUnavailable, "登出失败"))
 			return
 		}
 	}
-	clearSessionCookie(w)
+	s.clearSessionCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
 

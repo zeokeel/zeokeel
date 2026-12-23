@@ -237,7 +237,7 @@ func (s *Service) handleIMCallback(w http.ResponseWriter, r *http.Request) {
 		s.imFail(w, r, &st, imErrFailed, "创建会话失败", err)
 		return
 	}
-	setSessionCookie(w, id)
+	s.setSessionCookie(w, r, id)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, SafeReturnTo(st.ReturnTo), http.StatusFound)
 }

@@ -126,7 +126,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 
 | compose 项 | 默认值 | 说明 |
 |---|---|---|
-| `x-site-url` | `http://localhost` | 对外访问地址；改 `https://你的域名` 后 Caddy 自动申请/使用 HTTPS。域名须解析到本机且 80/443 可达 |
+| `x-site-url` | `http://localhost` | 主地址：通知与邮件里的链接、OAuth、浏览器插件、通行密钥都用它。改 `https://你的域名` 后 Caddy 自动申请/使用 HTTPS，域名须解析到本机且 80/443 可达。**访问不限于这个地址**，见下方 "访问地址" |
 | `x-db-admin-password` | 占位值 | `zeokeel_admin` 的口令，db initdb 与 zeokeel 共用；**首次部署前建议修改** |
 | `db.environment.POSTGRES_PASSWORD` | 占位值 | PostgreSQL 超级用户口令；**首次部署前建议修改** |
 | `ADMIN_USERNAME` | `admin` | 首个平台管理员用户名（首次初始化前有效） |
@@ -136,8 +136,13 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 注意：
 
 - 数据库口令只影响**首次初始化**。初始化后只改 compose 而不改数据库，会导致 `zeokeel` 连不上数据库；需要同时执行对应的 `ALTER ROLE`（或备份后重置 `./data` 重新初始化）。
-- 修改 `x-site-url` 只改 compose 这一行；若需内网自签证书，按 compose 注释给 caddy 的 `command` 加 `--internal-certs`，并让客户端信任 Caddy 内部 CA。
-- **改对外端口**（例如宿主 80 已被占用）：`x-site-url` 与 caddy 的 `ports` 要一起改，并且两边端口相同，例如 `x-site-url` 改为 `http://服务器地址:8080`、`ports` 改为 `"8080:8080"`。只改 `ports` 不改 `x-site-url` 时页面能打开，但登录会提示「请求来源不允许」：平台按 `x-site-url` 校验浏览器请求来源。
+- 修改 `x-site-url` 只改 compose 这一行；若需内网自签证书，在 compose 末尾 `caddyfile` 的主地址块（`{$$SITE_URL} {`）里加一行 `tls internal`，并让客户端信任 Caddy 内部 CA。
+- **访问地址**（v1.0.12 起）：除 `x-site-url` 外，用服务器 IP、内网主机名、Tailscale / Nginx 等前置代理的地址都能打开和登录。说明：
+  - `x-site-url` 是 `http://…`（默认）时，经其他地址的纯 HTTP 访问可以登录，会话 Cookie 在网络上明文传输，只适合可信内网；
+  - `x-site-url` 是 `https://…` 时，经其他地址只能用 HTTPS 登录（例如前面放 Tailscale serve 或 Nginx 做 HTTPS），纯 HTTP 访问登录会失败；
+  - 前置代理在本机或内网（私有地址、Tailscale 的 100.64.0.0/10）时，平台信任它传来的协议与主机；
+  - 通行密钥（WebAuthn）只在 `x-site-url` 的域名下可用。
+- **改对外端口**（例如宿主 80 已被占用）：只改 caddy 的 `ports`，例如 `"8080:80"`，然后用 `http://服务器地址:8080` 访问；希望通知里的链接也带这个端口时，把 `x-site-url` 改成同一个地址。
 - 其他业务设置（用户、权限、模型地址/Key、搜索、计费、浏览器插件等）在管理界面中配置，不在 compose 里增加开关。
 - **助理电脑资源限额**：平台管理员在 `/admin/runtime` 的「资源限额」设全员默认（CPU、内存、工作区空间、会话临时空间），在「用户」页员工那一行的操作菜单里点「资源限额」可以单独调整某个员工；不能按部门设置，分级管理员不能修改。详见 [管理员手册](admin.md)。
 
@@ -163,7 +168,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
    diff docker-compose.yaml.bak docker-compose.yaml.new
    ```
 
-   在新文件里重新填写 `x-site-url`、`x-db-admin-password`、`POSTGRES_PASSWORD`、`ADMIN_USERNAME`、`TZ`，以及改过的 `ports`、caddy 的 `command`（如 `--internal-certs`），确认无误后 `mv docker-compose.yaml.new docker-compose.yaml`。
+   在新文件里重新填写 `x-site-url`、`x-db-admin-password`、`POSTGRES_PASSWORD`、`ADMIN_USERNAME`、`TZ`，以及改过的 `ports`、caddy 的配置（v1.0.11 及之前是 `command` 里的 `--internal-certs`，v1.0.12 起改为 `caddyfile` 里的 `tls internal`），确认无误后 `mv docker-compose.yaml.new docker-compose.yaml`。
 
 4. **启动**：
 
@@ -299,11 +304,12 @@ docker compose exec zeokeel zeokeel version
 | 拉取 `ghcr.io/zeokeel/zeokeel` 报 `unauthorized` / `denied` | 确认镜像为公开包；私有镜像或内网 registry 需 `docker login` 并修改 compose 的镜像地址 |
 | 拉取 postgres/caddy 失败 | 检查 Docker Hub 访问或镜像加速；三个镜像版本固定在 compose 中 |
 | 80/443 被占用 | 停止占用进程，或换端口：`x-site-url` 与 caddy 的 `ports` 一起改成同一个端口（见第 4 节）；Caddy 是唯一对外入口 |
-| 页面能打开，登录提示「请求来源不允许」 | 浏览器地址与 `x-site-url` 不一致（端口、协议或域名不同）；把 `x-site-url` 改成实际访问地址后 `docker compose up -d` |
+| 页面能打开，登录提示「请求来源不允许」 | 前置代理改写了 `Host` 却没传 `X-Forwarded-Host`，或代理不在私有网段导致转发头不被信任；让代理保留原始 `Host`（Nginx：`proxy_set_header Host $host;`），或把 `x-site-url` 改成实际访问地址后 `docker compose up -d` |
+| 经内网 IP 打开后登录没有反应、刷新又回到登录页 | `x-site-url` 是 `https://…` 时纯 HTTP 地址不能登录（会话只走 HTTPS）；改用 https 地址 |
 | `zeokeel` 启动后 unhealthy | `docker compose logs zeokeel`；常见为数据库口令不一致（只改了 compose 未改库）、`./data` 权限或磁盘满 |
 | 沙箱自检失败/日志提示降级 | 查看启动日志与 `runtime doctor` 输出：确认 Linux amd64、cgroup v2、user namespace、`/dev/loop-control`、`./data` 所在文件系统（必须本地 ext4/xfs），不要用 Docker Desktop |
 | 管理员初始密码找不到 | `cat ./data/secrets/platform_admin_password`；首次启动日志中也有；若数据已重置则生成新的随机密码 |
-| Caddy HTTPS 失败 | 确认 `x-site-url` 是实际域名、DNS 解析到本机、80/443 可从公网/客户端访问；内网自签需 `--internal-certs` 并信任内部 CA |
+| Caddy HTTPS 失败 | 确认 `x-site-url` 是实际域名、DNS 解析到本机、80/443 可从公网/客户端访问；内网自签在 `caddyfile` 主地址块加 `tls internal` 并信任内部 CA |
 | 升级后数据库迁移失败 | 保留日志与 `./data` 备份；不要删除 `pgdata`；按日志修复后再 `docker compose up -d`，必要时按第 5 节回滚 |
 | 日志提示 "平台库结构属于更高的大版本" | 用旧大版本的程序打开了新大版本的库；换回新版本 compose，或恢复升级前的备份 |
 | 员工说助理不回复、提示助理不可用 | 管理员到 `/admin/assistant` 看就绪清单；最常见是没有配置模型或模型 Key 失效（`/admin/models`），其次是预算拦截或该员工被暂停 |

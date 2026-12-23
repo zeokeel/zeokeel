@@ -30,7 +30,7 @@ docker compose up -d
 
 ## 3. 第一次登录
 
-1. 打开 `x-site-url` 的地址（默认 `http://localhost`）。
+1. 打开 `x-site-url` 的地址（默认 `http://localhost`）。也可以用服务器 IP 或内网主机名打开，见 [安装与升级](install.md) 的 "访问地址"。
 2. 用户名 `admin`，初始密码在 `./data/secrets/platform_admin_password` 里：
 
    ```bash

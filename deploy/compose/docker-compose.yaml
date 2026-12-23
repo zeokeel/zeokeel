@@ -8,8 +8,11 @@
 #   - postgres:19.0                     官方数据库镜像
 #   - caddy:2.11.9-alpine               官方 Caddy 镜像（唯一对外入口）
 #
-# 改正式域名（Caddy 自动 HTTPS，域名需解析到本机且 80/443 可达）：只改下面 x-site-url 一行。
-# 内网自签证书：给 caddy 的 command 加 "--internal-certs"（浏览器需信任 Caddy 内部 CA）。
+# 访问地址：任意地址都能打开（localhost、服务器 IP、内网主机名、Tailscale 等前置代理的地址，ADR-521）。
+# x-site-url 是主地址：通知与邮件里的链接、OAuth、浏览器插件、通行密钥都用它。
+# 改正式域名（Caddy 自动 HTTPS，域名需解析到本机且 80/443 可达）：只改下面 x-site-url 一行；
+# 改成 https 后，经其他地址的纯 HTTP 访问不能登录（会话只走 HTTPS），请用主地址或在前面放 HTTPS 代理。
+# 内网自签证书：在下方 caddyfile 的主地址块里加一行 "tls internal"（浏览器需信任 Caddy 内部 CA）。
 #
 # 数据全部在本文件同目录 ./data/ 下：pgdata / secrets / files/users/connectors / caddy。
 #   备份：docker compose down 后拷走整个 ./data（KEK 必须离线另存）
@@ -84,8 +87,13 @@ services:
   caddy:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
-    # 按 x-site-url 反代：http://localhost → 纯 HTTP :80；https://你的域名 → 自动 HTTPS（证书在 ./data/caddy）
-    command: ["caddy", "reverse-proxy", "--from", *site-url, "--to", "zeokeel:8080"]
+    # 主地址按 x-site-url 反代（https 域名自动 HTTPS，证书在 ./data/caddy）；其他任意主机经 :80 纯 HTTP 反代（见 caddyfile）。
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    environment:
+      SITE_URL: *site-url
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     ports:
       - "80:80"
       - "443:443"
@@ -103,6 +111,22 @@ networks:
     internal: true
 
 configs:
+  caddyfile:
+    content: |
+      # 前置代理（Tailscale serve、Nginx 等）在本机或内网时，信任它们传来的 X-Forwarded-Proto / Host（ADR-521）。
+      {
+      	servers {
+      		trusted_proxies static private_ranges 100.64.0.0/10
+      	}
+      }
+      # 主地址（x-site-url）
+      {$$SITE_URL} {
+      	reverse_proxy zeokeel:8080
+      }
+      # 其他任意主机：服务器 IP、内网主机名、前置代理转来的地址
+      http:// {
+      	reverse_proxy zeokeel:8080
+      }
   initdb:
     content: |
       #!/bin/sh

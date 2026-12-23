@@ -339,7 +339,7 @@ func (s *Service) handleOIDCCallback(w http.ResponseWriter, r *http.Request) {
 		s.oidcFail(w, r, &st, oidcErrFailed, "创建会话失败", err)
 		return
 	}
-	setSessionCookie(w, id)
+	s.setSessionCookie(w, r, id)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, SafeReturnTo(st.ReturnTo), http.StatusFound)
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/zeokeel/zeokeel/internal/httpx"
 )
 
 // normalizeURL 按规格第 9.3.4 节归一化：scheme 与 host 小写、去掉默认端口、去掉末尾斜杠；路径大小写敏感。
@@ -28,7 +30,7 @@ func normalizeURL(raw string) (string, error) {
 }
 
 // originChecker 是 Origin 白名单中间件（规格第 10.10.1 节）：
-// 带 Origin 且不在 server.allowed_origins ∪ {server.public_url} 中时返回 403；不带 Origin 放行。
+// 带 Origin 且不在 server.allowed_origins ∪ {server.public_url} 中、也不等于请求自身的 origin 时返回 403；不带 Origin 放行。
 type originChecker struct {
 	allowed map[string]bool
 }
@@ -62,7 +64,8 @@ func (o *originChecker) allow(origin string) bool {
 
 func (o *originChecker) wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := r.Header.Get("Origin"); origin != "" && !o.allow(origin) {
+		// 同源（Origin 等于请求自身的 origin，站点可经任意地址访问，ADR-521）也放行
+		if origin := r.Header.Get("Origin"); origin != "" && !o.allow(origin) && !httpx.SameOrigin(r, "", nil) {
 			http.Error(w, "不允许的 Origin", http.StatusForbidden)
 			return
 		}

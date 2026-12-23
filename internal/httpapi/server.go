@@ -101,9 +101,11 @@ func (s *Server) guard(h handlerFunc) http.Handler {
 			s.serveBearer(w, r, h, token, reqID)
 			return
 		}
+		// 非 GET 请求必须带 Origin 且同源；GET 带了不同源的 Origin 同样拒绝（第 9.2 节、第 16 章）。
+		// 同源 = 站点 origin 或请求自身的 origin（站点可经任意地址访问，ADR-521）。
 		origin := r.Header.Get("Origin")
-		// 非 GET 请求必须带 Origin 且等于站点 origin；GET 带了不符的 Origin 同样拒绝（第 9.2 节、第 16 章）。
-		if (r.Method != http.MethodGet && r.Method != http.MethodHead && origin != s.origin) || (origin != "" && origin != s.origin) {
+		sameOrigin := httpx.SameOrigin(r, s.origin, s.opts.TrustedProxies)
+		if (r.Method != http.MethodGet && r.Method != http.MethodHead && !sameOrigin) || (origin != "" && !sameOrigin) {
 			s.writeError(w, contract.Errorf(contract.CodeForbidden, "请求来源不被允许"), reqID)
 			return
 		}

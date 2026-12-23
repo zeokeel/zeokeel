@@ -250,7 +250,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 |---|---|---|
 | `db` | `postgres:19.0`（Docker Hub 官方） | 只连 internal 网络，不发布宿主端口；initdb 内联在 compose configs 中，首次创建 `zeokeel_admin` 与 `zeokeel` 库 |
 | `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.1`（GHCR 公开，linux/amd64） | 本体二进制、入口脚本、`/app/sandbox.img`、iproute2/nftables/e2fsprogs/curl/openssl；root+最小 caps、只读根、cgroup private；connect edge + internal；不发布宿主端口 |
-| `caddy` | `caddy:2.11.9-alpine`（Docker Hub 官方） | 唯一对外入口，发布 80/443；`caddy reverse-proxy --from <x-site-url> --to zeokeel:8080`；证书/状态在 `./data/caddy` |
+| `caddy` | `caddy:2.11.9-alpine`（Docker Hub 官方） | 唯一对外入口，发布 80/443；compose 内联 Caddyfile（ADR-521）：主地址块 `{$SITE_URL}`（取 `x-site-url`，https 域名自动证书）与兜底块 `http://`（任意其他主机经 :80 反代），都 `reverse_proxy zeokeel:8080`；`trusted_proxies static private_ranges 100.64.0.0/10`（信任本机与内网前置代理的转发头）；证书/状态在 `./data/caddy` |
 
 - 数据全在 compose 同目录 `./data/{pgdata,secrets,files,users,connectors,caddy}`；rootfs 不在宿主机（见 15.3.3）。
 - 不使用 `.env`、外部配置文件、额外编排文件、功能开关或独立初始化/升级服务；配置值直接在 compose 内（`x-site-url`、数据库占位口令、`ADMIN_USERNAME`、`TZ` 等）。
@@ -289,7 +289,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 7. 生成 `zeokeel_migrator`、`zeokeel_runtime` 的随机密码并写入 `/var/lib/zeokeel/secrets/{migrator_pw,runtime_pw}`（只显示一次；密码文件权限 0600）。
 8. 应用的功能角色不在 `init` 中创建：创建应用时由 `zeokeel_migrator` 创建并授予成员关系（第 6.19 节）。
 
-反代由 Caddy 服务完成：按 `x-site-url` 自动 HTTP/HTTPS，转发 `X-Forwarded-For`、`X-Forwarded-Proto`；`trusted_proxies` 覆盖 Docker 网络段；主域名外如有独立文件域名不在单 compose 默认配置中暴露。
+反代由 Caddy 服务完成：主地址按 `x-site-url` 自动 HTTP/HTTPS，其他任意主机经 :80 纯 HTTP（ADR-521），转发 `X-Forwarded-For`、`X-Forwarded-Proto`、`Host`；`trusted_proxies` 覆盖 Docker 网络段；主域名外如有独立文件域名不在单 compose 默认配置中暴露。
 
 ### 15.3.3 用户隔离运行时的安装前置（默认启用，无功能开关）
 

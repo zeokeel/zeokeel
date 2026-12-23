@@ -144,7 +144,8 @@ LDAP 登录：`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 
   （`Lax` 而非 `Strict`：从 IdP 回跳和从通知链接打开时需要携带 Cookie；CSRF 由 Origin 校验防御。）
 - 会话存在 `platform.web_session`，只存 ID 的 SHA-256。
 - 有效期：闲置 8 小时过期；绝对有效期 7 天。配置文件中的 `security.session_idle_timeout`、`security.session_absolute_timeout`（第 15.1.2 节）是默认值；`platform.setting` 中的同名键存在时覆盖配置文件，管理员可在平台设置中运行时调整。
-- 所有改变状态的请求（非 GET）校验 `Origin` 头必须等于站点 origin，否则 403。
+- 所有改变状态的请求（非 GET）校验 `Origin` 头必须同源，否则 403。同源 = 等于站点 origin（`server.public_url`），或等于请求自身的 origin（ADR-521：协议取本连接是否 TLS，对端属于 `server.trusted_proxies` 时取 `X-Forwarded-Proto`；主机取 `Host`，可信对端时取 `X-Forwarded-Host`；同主机同端口的 `https` Origin 也视为同源，用于不传协议头的前置 TLS 代理）。站点因此可经任意地址访问（域名、服务器 IP、内网主机名、Tailscale 等前置代理）；跨站页面无法让浏览器发出的 `Host` 等于自己的 `Origin`，所以仍是有效的 CSRF 防御。`/api/*`（含 GET 带了 Origin 的情况）、`/auth/*` 与 `/mcp/*` 使用同一规则（`httpx.SameOrigin`）。
+- **纯 HTTP 访问的会话 Cookie（ADR-521）：** 浏览器只在安全上下文（https、localhost / 回环地址）接受 `__Host-` 与 `Secure`。`server.public_url` 为 `http` 的站点经非回环地址纯 HTTP 访问（如 `http://192.168.1.20`）时，会话与 TOTP 第二步 Cookie 改用不带前缀、不带 `Secure` 的同名 Cookie（`zeokeel_sid` / `zeokeel_mfa`，其余属性相同）；安全上下文的请求只读 `__Host-` Cookie，不带前缀的 Cookie 在 https 下一律忽略（它可以被纯 HTTP 响应种入）。`public_url` 为 `https` 的站点不降级：经其他地址的纯 HTTP 访问不能登录，应使用 https 地址。
 - 登出：删除会话，清除 Cookie。管理员可以强制下线某用户的全部会话（`platform.user.revoke_sessions`）。
 - **登录设备（ADR-292）：** 员工在 "我的 → 安全设置" 的 "登录设备" 卡片查看本人未过期的会话（浏览器 / 系统由 User-Agent 解析、IP 标内网 / 公网、登录时间与方式、最近活动，当前设备带标签），可下线单个会话（`platform.me.session.revoke`，当前会话除外）或 "退出其他所有设备"（`platform.me.session.revoke_others`）；管理员在用户管理的 "登录设备" 抽屉查看（`platform.user.session.list`）并逐个下线（`platform.user.session.revoke`）或全部下线（`revoke_sessions`）。会话对外句柄为 `hex(SHA-256("sid:" ‖ id_hash))` 前 24 位；当前会话由 `Principal.SessionHash`（仅界面通道）判定。下线即删除会话行并发 `auth_revoked`，各实例缓存立即失效。
 - 用户被停用（`status = 'disabled'`）时：删除其全部会话，吊销其全部刷新令牌；已签发的 access token 由第 9.3.4 节的用户状态检查拒绝。
