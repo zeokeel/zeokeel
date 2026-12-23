@@ -366,7 +366,8 @@ CREATE TABLE platform.schedule_state (
 |---|---|
 | 回收站清理（字段与对象回收站；记录软删除超过 `retention.trashDays` 后物理删除） | 每天 03:00 |
 | 别名期满清理（改名旧名超过 `retention.aliasDays`；只改快照元数据，写 `reason = alias_expiry` 的快照并发 `snapshot_changed`，第 6.5 节第 5 条） | 每天 03:00 |
-| 审计、调用日志、历史的分区维护（使用 migrator 池，以各表 owner 角色执行，见第 15.10 节） | 每天 03:30 |
+| 审计、调用日志、出网记录、助理行为记录、历史的分区维护（使用 migrator 池，以各表 owner 角色执行，见第 15.10 节；`zeokeel serve` 启动时另补建一次，只建不删，ADR-525） | 每天 03:30 |
+| 运行记录保留（`run_records_retention`：删除超过 `retention.records_days` 的运行记录，见第 15.10.1 节，ADR-527） | 每天 04:50 |
 | 幂等记录清理 | 每小时 |
 | 过期确认、过期会话、过期授权码与授权请求（`oauth_auth_request`）、过期的登录失败计数清理；超过 10 分钟未上报心跳的 `platform.instance` 行（进程被强制终止，未能在退出时删除，ADR-044） | 每 10 分钟 |
 | 附件孤儿标记与删除（第 13.1.3 节第 6 步） | 每天 04:30 |

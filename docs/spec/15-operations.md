@@ -171,7 +171,7 @@ search:
 | 构建中应用上限 `app.max_unlaunched_per_user`（v2，默认 5） | `platform.setting` | 第 6.20.8 节 |
 | PDF 转换服务 `print.pdf_converter_url` | `platform.setting`（字符串，兼容 Gotenberg 的服务地址，如 `http://gotenberg:3000`；为空时打印只提供浏览器打印；每次打印时读取，经出站客户端调用，超时 30 秒） | 第 10.4.1 节、ADR-087 |
 | 计费（第 20.5 节）：`billing.user_daily_limit`（每用户日限额，金额，0 或未设 = 不限）、`billing.carry_over_limit`（组织结转上限，0 = 不结转；仅 org；新账期 org/dept/user 均延续上期预算，ADR-196）、`billing.enforce`（计费拦截总开关，布尔，默认 false = 只计量不拦截，ADR-196）、`billing.default_user_budget` / `billing.default_department_budget`（按需开通账户时的默认月预算，金额；未设 = 该层不限额）、`browser.site_blocklist`（浏览器插件站点黑名单，主机名/后缀数组，第 20.6.5 节） | `platform.setting` | 第 20 章 |
-| 站点名称、通知渠道 `notify.channels`、审计保留天数 `audit.retention_days`（默认 365）、调用日志保留天数 `call_log.retention_days`（默认 180）、`deployment_id` | `platform.setting` | `deployment_id` 由 `init` 生成，只读。`notify.channels` 为数组 `[{name, type: wecom\|dingtalk\|feishu, url, secret?, kinds?}]`：`name` 唯一（1–64 字符），`url` 为机器人 Webhook 的 http(s) 地址，`secret` 是钉钉、飞书的加签密钥（`dek_platform_secrets` 加密保存，`settings.get`、响应与审计中为 `"***"`；更新时传 `"***"` 表示沿用同名渠道已保存的密钥），`kinds` 为推送的通知类别（`approval`、`mention`、`automation`、`system`，省略为全部）。站内通知（`notify.deliver` 任务与 `platform.notification.send`）写入后，每条通知向匹配类别的渠道各推送一次（`notify.channel` 任务，经出站客户端，第 16.6 节）。保留天数类设置（`audit.retention_days`、`call_log.retention_days`、`agent.activity_retention_days`）只接受 0（永久保留）或不小于 180 的整数（网络日志留存不少于六个月，ADR-525，第 15.10 节） |
+| 站点名称、通知渠道 `notify.channels`、审计保留天数 `audit.retention_days`（默认 365）、调用日志保留天数 `call_log.retention_days`（默认 180）、运行记录保留天数 `retention.records_days`（默认 180，0 或不少于 30，第 15.10.1 节）、`deployment_id` | `platform.setting` | `deployment_id` 由 `init` 生成，只读。`notify.channels` 为数组 `[{name, type: wecom\|dingtalk\|feishu, url, secret?, kinds?}]`：`name` 唯一（1–64 字符），`url` 为机器人 Webhook 的 http(s) 地址，`secret` 是钉钉、飞书的加签密钥（`dek_platform_secrets` 加密保存，`settings.get`、响应与审计中为 `"***"`；更新时传 `"***"` 表示沿用同名渠道已保存的密钥），`kinds` 为推送的通知类别（`approval`、`mention`、`automation`、`system`，省略为全部）。站内通知（`notify.deliver` 任务与 `platform.notification.send`）写入后，每条通知向匹配类别的渠道各推送一次（`notify.channel` 任务，经出站客户端，第 16.6 节）。保留天数类设置（`audit.retention_days`、`call_log.retention_days`、`agent.activity_retention_days`）只接受 0（永久保留）或不小于 180 的整数（网络日志留存不少于六个月，ADR-525，第 15.10 节） |
 | API 组名 `dsl.api_group` | `platform.setting` | 由 `zeokeel init` 写入品牌固定值 `zeokeel.com`，只读（第 5.2.4 节） |
 | 内置定时任务时区 `server.timezone` | 配置文件 | 第 11.6 节 |
 | KEK `security.kek_file` / `security.kek_files` | 配置文件 | 第 4.4 节 |
@@ -467,6 +467,22 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 - **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建某周期的分区时，如果兜底分区里已有落在该范围内的行，在同一事务内先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；兜底分区里早于保留期的行按批（每批 10,000 行）删除。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
 - 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
 - 删除分区：每个过期分区一个短事务，`lock_timeout = 5s`，`ALTER TABLE <表> DETACH PARTITION <分区>` 后 `DROP TABLE <分区>`；拿不到锁时跳过，第二天再删。有兜底分区的表不允许 `DETACH … CONCURRENTLY`（PG 报 "cannot detach partitions concurrently when a default partition exists"），因此使用普通 `DETACH`，它只短暂持有父表锁。
+
+### 15.10.1 运行记录保留（ADR-527）
+
+`retention.records_days`（默认 180 天；0 = 永久保留；其余不少于 30 天）控制下列运行记录的保留期。系统任务 `run_records_retention`（每天 04:50）按批（每批 5,000 行，每批一个短事务）删除早于保留期的行：
+
+| 表 | 删除条件 |
+|---|---|
+| `notification` | `created_at` 早于保留期 |
+| `todo` | 已结束（`status <> 'open'`）且 `done_at` 早于保留期；未完成的待办不删 |
+| `connector_call` | `created_at` 早于保留期 |
+| `sandbox_exec_result` | `started_at` 早于保留期 |
+| `user_runtime_event` | `at` 早于保留期 |
+| `agent_routine_run` | `created_at` 早于保留期 |
+| `agent_auto_rule_hit` | `at` 早于保留期 |
+
+助理对话（`assistant_conversation`、`assistant_message`）与助理任务（任务、回合、事件、检查点）不在此列，不自动删除（员工自己删除或离职清理时删除，第 21.17.3 节）。网络日志（审计、调用日志、出网记录、助理行为记录）按第 15.10 节的分区保留。计费明细按 `billing.usage_retention_days` 清理，资金流水永久保留（第 21.16 节）。
 
 ## 15.11 PostgreSQL 通知通道
 

@@ -20,3 +20,17 @@ func TestNetworkLogRetentionSettingFloor(t *testing.T) {
 		}
 	}
 }
+
+// 运行记录保留天数（ADR-527）：0（永久）或不小于 30 的整数。
+func TestRecordsRetentionSetting(t *testing.T) {
+	for _, v := range []string{`29`, `1`, `-1`, `30.5`, `"180"`} {
+		if err := validateSetting(SettingRecordsRetentionDays, json.RawMessage(v)); err == nil {
+			t.Errorf("%s 应被拒绝", v)
+		}
+	}
+	for _, v := range []string{`0`, `30`, `180`, `3650`} {
+		if err := validateSetting(SettingRecordsRetentionDays, json.RawMessage(v)); err != nil {
+			t.Errorf("%s 应接受: %v", v, err)
+		}
+	}
+}

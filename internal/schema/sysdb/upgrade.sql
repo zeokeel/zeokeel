@@ -136,3 +136,5 @@ CREATE INDEX IF NOT EXISTS ix_approval_instance_record_all ON {{sys}}.approval_i
 CREATE INDEX IF NOT EXISTS ix_approval_instance_created ON {{sys}}.approval_instance (created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ix_posting_entry_posting ON {{sys}}.posting_entry (posting_id, target_id, source_id);
 CREATE INDEX IF NOT EXISTS ix_posting_entry_line ON {{sys}}.posting_entry (source_line_id) WHERE source_line_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_approval_task_open ON {{sys}}.approval_task (instance_id) WHERE kind = 'approve' AND status = 'pending' AND superseded_at IS NULL;
+CREATE INDEX IF NOT EXISTS ix_approval_task_cc_unread ON {{sys}}.approval_task (instance_id) WHERE kind = 'cc' AND read_at IS NULL;

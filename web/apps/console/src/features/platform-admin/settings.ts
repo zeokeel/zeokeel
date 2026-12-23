@@ -18,6 +18,8 @@ export type SettingType =
   | 'roleQuota'
   /** 网络日志保留天数（ADR-525）：0 表示永久保留，其余不少于 180 天（《网络安全法》要求留存不少于六个月）。 */
   | 'logRetentionDays'
+  /** 运行记录保留天数（ADR-527）：0 表示永久保留，其余不少于 30 天。 */
+  | 'recordRetentionDays'
 
 interface SettingDef {
   key: string
@@ -38,6 +40,7 @@ const EDITABLE: readonly SettingDef[] = [
   { key: 'audit.retention_days', type: 'logRetentionDays' },
   { key: 'call_log.retention_days', type: 'logRetentionDays' },
   { key: 'agent.activity_retention_days', type: 'logRetentionDays' },
+  { key: 'retention.records_days', type: 'recordRetentionDays' },
   { key: 'app.max_unlaunched_per_user', type: 'integer' },
   { key: 'files.mime_allowlist', type: 'stringList' },
   { key: 'oauth.cimd_allowed_domains', type: 'stringList' },
@@ -182,10 +185,12 @@ export function parseSettingValue(input: unknown, type: SettingType, current?: u
       if (n <= 0 || (type === 'integer' && !Number.isInteger(n))) return { ok: false }
       return { ok: true, value: n }
     }
-    case 'logRetentionDays': {
+    case 'logRetentionDays':
+    case 'recordRetentionDays': {
       if (!/^\d+$/.test(s)) return { ok: false }
       const n = Number(s)
-      if (n !== 0 && n < 180) return { ok: false }
+      const min = type === 'logRetentionDays' ? 180 : 30
+      if (n !== 0 && n < min) return { ok: false }
       return { ok: true, value: n }
     }
     case 'boolean':

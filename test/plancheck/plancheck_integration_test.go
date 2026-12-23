@@ -59,6 +59,7 @@ var smallTables = map[string]string{ // bounded: 固定清单
 	"platform.agent_wechat_binding": "每人的微信绑定",
 	"platform.browser_presence":     "每人的浏览器设备",
 	"platform.browser_pairing":      "进行中的设备配对",
+	"platform.runtime_uid":          "每人一个 uid",
 	"sys.current_state":             "单行",
 	"sys.schema_snapshot":           "快照（发布次数）",
 	"sys.dsl_version":               "DSL 版本（发布次数）",
@@ -71,24 +72,40 @@ var smallTables = map[string]string{ // bounded: 固定清单
 
 // allowed 是已知、按设计扫描大表的语句（"<文件相对路径>#<名称>" → 原因），只能附原因加入。
 var allowed = map[string]string{ // bounded: 固定清单
-	"workflow/queries.sql#instance_all": "只在测试中使用",
+	"workflow/queries.sql#instance_all":            "只在测试中使用",
+	"authz/roles.sql#admin_holder_exists":          "按部门授予的管理员是否有人：OR 条件跨 user_department，员工数规模",
+	"authz/roles.sql#affected_users":               "角色变更影响人数预览：员工数规模，只在管理员操作时执行",
+	"platform/agent_connector.sql#platform_admins": "列出平台管理员：员工数规模",
 }
 
 var placeholder = regexp.MustCompile(`\{\{[a-z_]+\}\}`)
 
 type plan struct {
-	NodeType string `json:"Node Type"`
-	Relation string `json:"Relation Name"`
-	Schema   string `json:"Schema"`
-	Plans    []plan `json:"Plans"`
+	NodeType  string `json:"Node Type"`
+	Relation  string `json:"Relation Name"`
+	Schema    string `json:"Schema"`
+	IndexName string `json:"Index Name"`
+	IndexCond string `json:"Index Cond"`
+	Filter    string `json:"Filter"`
+	Plans     []plan `json:"Plans"`
 }
 
-func seqScans(p plan, out *[]string) {
-	if p.NodeType == "Seq Scan" {
+// seqScans 收集没有用上索引条件的扫描：顺序扫描；以及用普通（非部分）索引、没有索引条件、只靠过滤、上层也没有 LIMIT
+// 的索引扫描（表上有别的索引时，规划器会用 "把整个索引扫一遍再过滤" 代替被禁用的顺序扫描）。部分索引只含满足谓词的行，
+// 整个扫一遍的量受谓词限制（例如只含运行中的任务），不算。
+func seqScans(p plan, limited bool, partial map[string]bool, out *[]string) {
+	switch p.NodeType {
+	case "Seq Scan":
 		*out = append(*out, p.Schema+"."+p.Relation)
+	case "Index Scan", "Index Only Scan":
+		if p.IndexCond == "" && p.Filter != "" && !limited && !partial[p.Schema+"."+p.IndexName] {
+			*out = append(*out, p.Schema+"."+p.Relation)
+		}
+	case "Limit":
+		limited = true
 	}
 	for _, c := range p.Plans {
-		seqScans(c, out)
+		seqScans(c, limited, partial, out)
 	}
 }
 
@@ -110,6 +127,21 @@ func TestNamedQueriesUseIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
+
+	// 部分索引（pg_index.indpred 非空）
+	partial := map[string]bool{}
+	rows, err := conn.Query(ctx, `SELECT n.nspname || '.' || c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace WHERE i.indpred IS NOT NULL`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pn, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range pn {
+		partial[n] = true
+	}
 
 	root := filepath.Join("..", "..", "internal")
 	type stmt struct{ id, sql string }
@@ -164,11 +196,14 @@ func TestNamedQueriesUseIndexes(t *testing.T) {
 			t.Fatalf("%s：解析执行计划: %v", s.id, err)
 		}
 		var scans []string
-		seqScans(out[0].Plan, &scans)
+		seqScans(out[0].Plan, false, partial, &scans)
 		for _, rel := range scans {
 			k := rel
 			if strings.HasPrefix(rel, names.SysSchema+".") {
 				k = "sys." + strings.TrimPrefix(rel, names.SysSchema+".")
+			}
+			if strings.HasPrefix(k, "pg_catalog.") {
+				continue // 系统目录
 			}
 			if _, ok := smallTables[k]; ok {
 				continue
@@ -176,7 +211,7 @@ func TestNamedQueriesUseIndexes(t *testing.T) {
 			if _, ok := allowed[s.id]; ok {
 				continue
 			}
-			bad = append(bad, fmt.Sprintf("%s：顺序扫描 %s", s.id, k))
+			bad = append(bad, fmt.Sprintf("%s：未用索引条件扫描 %s", s.id, k))
 		}
 	}
 	t.Logf("已检查 %d 条语句，跳过 %d 条", explained, skipped)

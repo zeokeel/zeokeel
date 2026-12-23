@@ -235,6 +235,10 @@ func validateSetting(key string, raw json.RawMessage) error {
 		if !positiveNumber(v, false) {
 			return bad("必须是正数")
 		}
+	case SettingRecordsRetentionDays: // run_records.go（ADR-527）
+		if msg := recordsRetentionError(v); msg != "" {
+			return bad(msg)
+		}
 	case SettingAuditRetentionDays, SettingCallLogRetentionDays, SettingAgentActivityRetentionDays:
 		if msg := networkLogRetentionError(v); msg != "" {
 			return bad(msg)

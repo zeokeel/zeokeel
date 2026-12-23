@@ -150,6 +150,8 @@ func (w *wiring) openWorkflow(env *serveEnv) error {
 	w.registerBillingMaintenance()                                                                                            // 计费维护：月初账期/结转 + 超时预扣回收（billing_period.go）
 	// 离职员工助理数据清理（wire_offboard.go，ADR-476）
 	w.wf.AddSystemTask(workflow.SystemTask{Name: taskAgentOffboard, Cron: "*/10 * * * *", Run: agentOffboardHook(w.platform, env.log)})
+	// 运行记录保留（wire_runrecords.go，ADR-527）
+	w.wf.AddSystemTask(workflow.SystemTask{Name: taskRunRecords, Cron: cronRunRecords, Run: runRecordsHook(w.platform, env.log)})
 	return nil
 }
 

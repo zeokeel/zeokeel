@@ -181,6 +181,7 @@
 | 审计保留天数 `audit.retention_days` | 默认 365；0 = 永久，其余不少于 180 | 第 10.8、15.10 节 |
 | 调用日志保留天数 `call_log.retention_days` | 默认 180；0 = 永久，其余不少于 180 | 第 10.8、15.10 节 |
 | 助理行为记录保留天数 `agent.activity_retention_days` | 默认 180；0 = 永久，其余不少于 180 | 第 21.17.2 节 |
+| 运行记录保留天数 `retention.records_days` | 默认 180；0 = 永久，其余不少于 30。到期删除通知、已结束的待办、连接器调用、沙箱命令执行结果、运行环境事件、定时任务运行记录、规则命中记录；助理对话不会自动删除 | 第 15.10.1 节 |
 | 通知渠道（P1） | 企业微信、钉钉、飞书机器人 Webhook | 第 1.4.1 节 |
 | AI 配置助手模型参数 `assistant.*` | 见 [AI 配置助手](ai/assistant.md) | 第 14.2 节 |
 | 只读项 `deployment_id`、`dsl.api_group`、`pg.last_major_version` | 不能修改 | 第 15.1.2、15.4 节 |

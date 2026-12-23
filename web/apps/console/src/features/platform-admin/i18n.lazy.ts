@@ -202,9 +202,11 @@ export const messages = {
           json: '不是合法的 JSON',
           wordList: '每行一个词，每个词不超过 32 个字符、不含空格',
           logRetentionDays: '填 0（永久保留）或不少于 180 的整数（《网络安全法》要求网络日志留存不少于六个月）',
+          recordRetentionDays: '填 0（永久保留）或不少于 30 的整数',
         },
         known: {
           call_log_retention_days: '调用日志保留天数',
+          retention_records_days: '运行记录保留天数',
           agent_activity_retention_days: '助理行为记录保留天数',
           files_mime_allowlist: '附件 MIME 白名单（覆盖配置文件默认值）',
           security_session_idle_timeout: '会话闲置超时',
@@ -229,6 +231,7 @@ export const messages = {
           quota_bulk_max: '默认：每次 10,000 条',
           audit_retention_days: '默认：365 天',
           call_log_retention_days: '默认：180 天',
+          retention_records_days: '默认：180 天',
           agent_activity_retention_days: '默认：180 天',
           app_max_unlaunched_per_user: '默认：5 个',
           files_mime_allowlist: '默认：使用配置文件中的设置',
@@ -249,6 +252,8 @@ export const messages = {
           audit_retention_days: '超过天数的审计记录按月自动删除；不少于 180 天，填 0 永久保留',
           call_log_retention_days: '每次接口和工具调用的记录；超过天数自动删除，不少于 180 天，填 0 永久保留',
           agent_activity_retention_days: '助理代员工执行的操作记录；超过天数按月自动删除，不少于 180 天，填 0 永久保留',
+          retention_records_days:
+            '通知、已结束的待办、连接器调用、沙箱命令执行结果、运行环境事件、定时任务运行记录、规则命中记录；超过天数自动删除，不少于 30 天，填 0 永久保留。助理对话不会自动删除',
           app_max_unlaunched_per_user: '每个人同时处于构建中（尚未上线）的应用数量上限',
           files_mime_allowlist: '字段未声明可接受类型时允许上传的文件类型，如 image/*、application/pdf',
           oauth_cimd_allowed_domains: 'MCP 客户端以元数据地址自动登记时允许的域名；为空表示不限制',
@@ -1290,9 +1295,11 @@ export const messages = {
           wordList: 'One word per line, each up to 32 characters without spaces',
           logRetentionDays:
             'Enter 0 (keep forever) or an integer of at least 180 (network logs must be kept for at least six months)',
+          recordRetentionDays: 'Enter 0 (keep forever) or an integer of at least 30',
         },
         known: {
           call_log_retention_days: 'Call log retention (days)',
+          retention_records_days: 'Run record retention (days)',
           agent_activity_retention_days: 'Assistant activity retention (days)',
           files_mime_allowlist: 'Attachment MIME allowlist (overrides the config file)',
           security_session_idle_timeout: 'Session idle timeout',
@@ -1317,6 +1324,7 @@ export const messages = {
           quota_bulk_max: 'Default: 10,000 per operation',
           audit_retention_days: 'Default: 365 days',
           call_log_retention_days: 'Default: 180 days',
+          retention_records_days: 'Default: 180 days',
           agent_activity_retention_days: 'Default: 180 days',
           app_max_unlaunched_per_user: 'Default: 5',
           files_mime_allowlist: 'Default: from the configuration file',
@@ -1339,6 +1347,8 @@ export const messages = {
           call_log_retention_days: 'Records of each API and tool call. At least 180; 0 keeps them forever',
           agent_activity_retention_days:
             'Actions assistants take on behalf of people. At least 180; 0 keeps them forever',
+          retention_records_days:
+            'Notifications, finished to-dos, connector calls, sandbox command results, runtime events, routine runs and rule hits. At least 30; 0 keeps them forever. Assistant conversations are never deleted automatically',
           app_max_unlaunched_per_user: 'Apps each person can have in building (not yet live)',
           files_mime_allowlist:
             'File types allowed when a field does not declare accepted types, e.g. image/*, application/pdf',

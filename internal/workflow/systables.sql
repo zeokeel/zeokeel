@@ -92,6 +92,8 @@ ALTER TABLE {{sys}}.approval_task ADD COLUMN IF NOT EXISTS superseded_at timesta
 CREATE INDEX IF NOT EXISTS ix_approval_task_delegated ON {{sys}}.approval_task (delegated_from) WHERE delegated_from IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_approval_task_assignee ON {{sys}}.approval_task (assignee_id, status);
 CREATE INDEX IF NOT EXISTS ix_approval_task_instance ON {{sys}}.approval_task (instance_id);
+CREATE INDEX IF NOT EXISTS ix_approval_task_open ON {{sys}}.approval_task (instance_id) WHERE kind = 'approve' AND status = 'pending' AND superseded_at IS NULL;  -- 待办对账（ADR-526）
+CREATE INDEX IF NOT EXISTS ix_approval_task_cc_unread ON {{sys}}.approval_task (instance_id) WHERE kind = 'cc' AND read_at IS NULL;
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.approval_task TO {{rw}};
 
 CREATE TABLE IF NOT EXISTS {{sys}}.webhook_state (
