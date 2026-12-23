@@ -1,0 +1,11 @@
+{{- /* 内页页头横幅：面包屑 + 标题 + 导语 */ -}}
+<header class="page-head">
+  <div class="page-head-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <nav class="crumbs" aria-label="{{ i18n "breadcrumb" }}">
+      <a href="{{ "/" | relLangURL }}">{{ i18n "home" }}</a><span aria-hidden="true">/</span><span aria-current="page">{{ .Title }}</span>
+    </nav>
+    <h1>{{ .Title }}</h1>
+    {{ with .Params.lead }}<p class="lead">{{ . | $.RenderString }}</p>{{ end }}
+  </div>
+</header>

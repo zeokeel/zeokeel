@@ -1,21 +1,22 @@
 {{ define "main" }}
 <article class="page">
-  <header class="page-head">
-    <div class="wrap">
-      <h1>{{ .Title }}</h1>
-      {{ with .Params.lead }}<p class="lead">{{ . }}</p>{{ end }}
-    </div>
-  </header>
-  <div class="wrap page-body">
+  {{ partial "page-head.html" . }}
+  <div class="wrap page-body narrow">
     <ol class="releases">
-      {{ range site.Data.releases }}
-      <li class="release" id="{{ .version }}">
-        <div class="release-head">
-          <h2>{{ .version }}</h2>
-          {{ with .date }}<time datetime="{{ . }}">{{ . }}</time>{{ end }}
+      {{ range $i, $r := site.Data.releases }}
+      <li class="release" id="{{ $r.version }}">
+        <div class="release-meta">
+          <h2>{{ $r.version }}</h2>
+          {{ with $r.date }}<time datetime="{{ . }}">{{ . }}</time>{{ end }}
+          {{ if eq $i 0 }}<span class="badge">{{ i18n "versionLatest" }}</span>{{ end }}
         </div>
-        <ul>{{ range .items }}<li>{{ . }}</li>{{ end }}</ul>
-        <a class="more" href="{{ site.Params.docsBase }}/docs/releases/{{ .version }}.md">{{ i18n "releaseNotes" }} →</a>
+        <div class="release-body card">
+          <ul class="ticks">{{ range $r.items }}<li>{{ partial "icon.html" "check" }}<span>{{ . }}</span></li>{{ end }}</ul>
+          <p class="release-links">
+            <a class="more" href="{{ site.Params.docsBase }}/docs/releases/{{ $r.version }}.md">{{ i18n "releaseNotes" }}{{ partial "icon.html" "arrow" }}</a>
+            {{ with site.GetPage (path.Join "/docs" $r.version) }}<a class="more" href="{{ .RelPermalink }}">{{ $r.version }} {{ i18n "docs" }}{{ partial "icon.html" "arrow" }}</a>{{ end }}
+          </p>
+        </div>
       </li>
       {{ end }}
     </ol>

@@ -9,7 +9,7 @@ toc: true
 
 ```bash
 mkdir {{< brand id >}} && cd {{< brand id >}}
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/{{< version >}}/docker-compose.yaml
+curl -fsSLO {{< param repo >}}/releases/download/{{< version >}}/docker-compose.yaml
 docker compose up -d
 ```
 

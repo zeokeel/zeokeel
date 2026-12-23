@@ -1,13 +1,44 @@
 skipToContent: 跳到正文
+home: 首页
 menu: 菜单
 github: GitHub
 readDocs: 阅读文档
 viewOnGitHub: 在 GitHub 查看
 quickStart: 快速开始
 license: 以 MIT 协议开源
+licenseFile: MIT 许可证
 footerNote: 企业内部署，数据留在你自己的服务器和数据库里。
 onThisPage: 本页内容
 releaseNotes: 完整发布说明
 learnMore: 了解
 mainNav: 主导航
 footerNav: 页脚导航
+footerProduct: 产品
+footerResources: 资源
+footerOpenSource: 开源
+philosophy: 设计理念
+docs: 文档
+deploy: 部署
+releases: 更新日志
+sourceCode: 源代码
+spec: 技术规格
+githubReleases: GitHub Releases
+latestRelease: 最新版本
+breadcrumb: 当前位置
+docsNav: 文档目录
+docsVersion: 文档版本
+versionLatest: 最新
+versionDev: 开发中
+versionDevNote: main 分支，包含尚未发布的改动
+oldVersionNote: 你在看 %s 的文档，最新版本是 %s。
+devVersionNote: 你在看开发中（main 分支）的文档，可能包含尚未发布的功能。最新正式版本是 %s。
+goLatest: 查看最新版本的这一页
+editOnGitHub: 在 GitHub 上查看本页源文件
+prevPage: 上一页
+nextPage: 下一页
+search: 搜索文档
+searchPlaceholder: 搜索本版本文档
+searchNoResult: 没有找到相关内容
+inThisSection: 本组文档
+redirecting: 正在跳转到
+allVersions: 全部版本

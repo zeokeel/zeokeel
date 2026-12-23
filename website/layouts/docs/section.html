@@ -1,0 +1,32 @@
+{{ define "main" }}
+{{- if .Params.docsRoot }}
+{{- /* /docs/：跳转到最新正式版本（head 里的 meta refresh），并列出全部版本 */}}
+{{- $stable := partialCached "docs/stable.html" . }}
+<article class="page">
+  {{ partial "page-head.html" . }}
+  <div class="wrap page-body narrow">
+    <ul class="ver-cards">
+      {{- range site.Data.docversions }}
+      {{- with site.GetPage (path.Join "/docs" .id) }}
+      <li><a class="card ver-card" href="{{ .RelPermalink }}">
+        <strong>{{ if eq .Params.docVersion "latest" }}{{ i18n "versionDev" }}{{ else }}{{ .Params.docVersion }}{{ end }}</strong>
+        {{- if eq .Params.docVersion $stable }}<em class="badge">{{ i18n "versionLatest" }}</em>{{ end }}
+        <small>{{ if eq .Params.docVersion "latest" }}{{ i18n "versionDevNote" }}{{ end }}</small>
+      </a></li>
+      {{- end }}
+      {{- end }}
+    </ul>
+  </div>
+</article>
+{{- else if .Params.docSection }}
+{{- $body := "" }}
+{{- $items := slice }}
+{{- range .RegularPages.ByWeight }}
+{{- $items = $items | append (printf `<li><a class="card doc-card" href="%s"><strong>%s</strong><span>%s</span></a></li>` .RelPermalink (.LinkTitle | htmlEscape) (.Summary | plainify | truncate 90 | htmlEscape)) }}
+{{- end }}
+{{- $body = printf `<ul class="doc-cards">%s</ul>` (delimit $items "") | safeHTML }}
+{{ partial "docs/shell.html" (dict "page" . "body" $body) }}
+{{- else }}
+{{ partial "docs/shell.html" (dict "page" . "body" .Content) }}
+{{- end }}
+{{ end }}

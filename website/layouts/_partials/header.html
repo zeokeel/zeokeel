@@ -1,17 +1,40 @@
 {{- $product := partial "brand.html" "product" -}}
+{{- $current := . -}}
+{{- $inDocs := hasPrefix .RelPermalink "/docs/" -}}
 <header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="{{ "/" | relLangURL }}" aria-label="{{ $product }}">
-      {{ partial "logo.html" (dict "size" 30) }}<span>{{ $product }}</span>
+  <div class="wrap{{ if $inDocs }} wrap-wide{{ end }} header-inner">
+    <a class="brand" href="{{ "/" | relLangURL }}" aria-label="{{ $product }} {{ i18n "home" }}">
+      {{ partial "logo.html" (dict "size" 28) }}<span>{{ $product }}</span>
     </a>
-    <input type="checkbox" id="nav-toggle" class="nav-check">
-    <label for="nav-toggle" class="nav-btn" aria-label="{{ i18n "menu" }}"><span></span><span></span><span></span></label>
-    <nav class="nav" aria-label="{{ i18n "mainNav" }}">
-        {{- $current := . }}
+    <input type="checkbox" id="nav-toggle" class="nav-check" aria-label="{{ i18n "menu" }}" aria-controls="site-nav">
+    <label for="nav-toggle" class="nav-btn" aria-hidden="true"><span></span><span></span><span></span></label>
+    <nav class="nav" id="site-nav" aria-label="{{ i18n "mainNav" }}">
+      <ul class="nav-list">
         {{- range site.Menus.main }}
-        <a href="{{ .URL }}"{{ if $current.IsMenuCurrent "main" . }} aria-current="page"{{ end }}>{{ .Name }}</a>
+        {{- if .HasChildren }}
+        <li class="nav-item has-pop{{ if $current.HasMenuCurrent "main" . }} is-current{{ end }}">
+          <button type="button" class="nav-link" aria-haspopup="true">{{ .Name }}{{ partial "icon.html" "chevron" }}</button>
+          <div class="nav-pop">
+            <ul class="pop-list">
+              {{- range .Children }}
+              <li><a class="pop-item" href="{{ .URL }}"{{ if $current.IsMenuCurrent "main" . }} aria-current="page"{{ end }}>
+                <span class="pop-icon">{{ partial "icon.html" (.Params.icon | default "platform") }}</span>
+                <span class="pop-text"><strong>{{ .Name }}</strong><small>{{ .Params.desc }}</small></span>
+              </a></li>
+              {{- end }}
+            </ul>
+          </div>
+        </li>
+        {{- else }}
+        {{- $active := or ($current.IsMenuCurrent "main" .) (and $inDocs (eq .URL "/docs/")) }}
+        <li class="nav-item"><a class="nav-link" href="{{ .URL }}"{{ if $active }} aria-current="page"{{ end }}>{{ .Name }}</a></li>
         {{- end }}
-        <a class="nav-gh" href="{{ site.Params.repo }}">{{ i18n "github" }}</a>
+        {{- end }}
+      </ul>
+      <div class="nav-actions">
+        <a class="btn btn-sm btn-ghost" href="{{ site.Params.repo }}">{{ partial "icon.html" "github" }}<span>{{ i18n "github" }}</span></a>
+        <a class="btn btn-sm btn-primary" href="{{ "/deploy/" | relLangURL }}">{{ i18n "quickStart" }}</a>
+      </div>
     </nav>
   </div>
 </header>

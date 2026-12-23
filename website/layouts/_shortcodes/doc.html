@@ -1,2 +1,10 @@
-{{- /* 用法：{{< doc "docs/user/install.md" >}}链接文字{{< /doc >}}，链接到仓库里的文档 */ -}}
-<a href="{{ site.Params.docsBase }}/{{ .Get 0 }}">{{ .Inner | .Page.RenderString }}</a>
+{{- /* 用法：{{< doc "docs/user/install.md" >}}链接文字{{< /doc >}}。
+       docs/user 下的文档链到本站最新正式版本的文档页，其他路径链到 GitHub。 */ -}}
+{{- $p := .Get 0 -}}
+{{- $href := printf "%s/%s" site.Params.docsBase $p -}}
+{{- if hasPrefix $p "docs/user/" -}}
+  {{- $rel := strings.TrimPrefix "docs/user/" $p | strings.TrimSuffix ".md" -}}
+  {{- $rel = strings.TrimSuffix "README" $rel | strings.TrimSuffix "/" -}}
+  {{- with site.GetPage (path.Join "/docs" (partial "docs/stable.html" .) $rel) }}{{ $href = .RelPermalink }}{{ end -}}
+{{- end -}}
+<a href="{{ $href }}">{{ .Inner | .Page.RenderString }}</a>

@@ -1,0 +1,238 @@
+{{- /* 动态架构图：宽屏用横向 SVG，窄屏用纵向 SVG；动画全部在 main.css（.arch 下），减少动态效果时停止。
+       结构与 docs/spec/03-architecture.md、README.md 的架构图一致。 */ -}}
+{{- $product := partial "brand.html" "product" -}}
+{{- $id := site.Data.brand.id -}}
+{{- $desc := printf "员工的网页与 H5 工作台、浏览器助手和外部 Agent（MCP 客户端）经网关进入 %s 进程；网关处理 HTTP API、MCP 与 OAuth 2.1。个人助理以员工本人身份办事，每个对话有一台隔离的 Linux 沙箱（助理电脑），沙箱里的程序经 %s-call 回到能力管道。界面、助理和外部 Agent 的每次调用都走同一条统一能力管道：暴露判定、scope、输入校验、授权、限流、确认闸门、执行、审计。管道之后是由 DSL 定义的应用运行时（对象、流程、视图），查询编译器把数据范围编译成 SQL，最后由 PostgreSQL 19 的行级安全再过滤一次。" $product $id -}}
+<figure class="arch reveal">
+  {{- /* 宽屏版 */}}
+  <svg class="arch-wide" viewBox="0 0 1120 580" role="img" aria-labelledby="arch-w-t arch-w-d" xmlns="http://www.w3.org/2000/svg">
+    <title id="arch-w-t">{{ $product }} 整体架构</title>
+    <desc id="arch-w-d">{{ $desc }}</desc>
+    <defs>
+      <marker id="aw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-head" d="M0 1 L9 5 L0 9 z"/></marker>
+      <linearGradient id="aw-pg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#37E7FE"/><stop offset="1" stop-color="#0946EF"/></linearGradient>
+    </defs>
+
+    <text class="t-cap" x="0" y="44">入口</text>
+    {{- range $i, $e := slice (slice "员工" "Web / H5 工作台" "e1") (slice "浏览器助手" "员工允许的网站" "e2") (slice "外部 Agent" "MCP 客户端" "e3") }}
+    {{- $y := add 60 (mul $i 140) }}
+    <g class="node k-{{ index $e 2 }}">
+      <rect class="box" x="0" y="{{ $y }}" width="176" height="92" rx="12"/>
+      <rect class="glow" x="0" y="{{ $y }}" width="176" height="92" rx="12"/>
+      <circle class="dot" cx="22" cy="{{ add $y 33 }}" r="5"/>
+      <text class="t-title" x="36" y="{{ add $y 38 }}">{{ index $e 0 }}</text>
+      <text class="t-sub" x="22" y="{{ add $y 66 }}">{{ index $e 1 }}</text>
+    </g>
+    {{- end }}
+
+    <rect class="proc" x="208" y="16" width="722" height="548" rx="18"/>
+    <text class="t-cap" x="232" y="44">{{ $product }} 进程 · 单个 Go 进程</text>
+
+    <g class="node k-gw">
+      <rect class="box" x="232" y="70" width="180" height="100" rx="12"/>
+      <rect class="glow" x="232" y="70" width="180" height="100" rx="12"/>
+      <text class="t-title" x="250" y="102">网关</text>
+      <text class="t-sub" x="250" y="128">HTTP API · MCP</text>
+      <text class="t-sub" x="250" y="150">OAuth 2.1 · 会话</text>
+    </g>
+    <g class="node k-as">
+      <rect class="box" x="232" y="220" width="180" height="100" rx="12"/>
+      <rect class="glow" x="232" y="220" width="180" height="100" rx="12"/>
+      <text class="t-title" x="250" y="252">个人助理</text>
+      <text class="t-sub" x="250" y="278">工作台 · 任务 · 记忆</text>
+      <text class="t-sub" x="250" y="300">以员工本人身份办事</text>
+    </g>
+    <g class="node k-sb">
+      <rect class="box back" x="244" y="390" width="168" height="120" rx="12"/>
+      <rect class="box back" x="238" y="400" width="174" height="120" rx="12"/>
+      <rect class="box" x="232" y="410" width="180" height="120" rx="12"/>
+      <rect class="glow" x="232" y="410" width="180" height="120" rx="12"/>
+      <text class="t-title" x="250" y="442">助理电脑</text>
+      <text class="t-sub" x="250" y="468">每个对话一个隔离</text>
+      <text class="t-sub" x="250" y="488">Linux 沙箱</text>
+      <text class="t-code" x="250" y="512">{{ $id }}-call → 管道</text>
+    </g>
+
+    <g class="node k-pl">
+      <rect class="box pipe" x="448" y="60" width="200" height="480" rx="14"/>
+      <rect class="glow" x="448" y="60" width="200" height="480" rx="14"/>
+      <text class="t-title" x="466" y="92">统一能力管道</text>
+      <text class="t-sub" x="466" y="114">界面、助理、Agent 同一条路</text>
+    </g>
+    {{- range $i, $s := slice (slice "暴露判定" "") (slice "scope" "权限") (slice "输入校验" "业务规则") (slice "授权" "权限") (slice "限流" "") (slice "确认闸门" "本人确认") (slice "执行" "") (slice "审计" "哈希链") }}
+    {{- $y := add 130 (mul $i 50) }}
+    <g class="chip k-s{{ $i }}">
+      <rect class="chip-box" x="464" y="{{ $y }}" width="168" height="38" rx="8"/>
+      <rect class="glow" x="464" y="{{ $y }}" width="168" height="38" rx="8"/>
+      <text class="t-chip-no" x="478" y="{{ add $y 24 }}">{{ add $i 1 }}</text>
+      <text class="t-chip" x="496" y="{{ add $y 24 }}">{{ index $s 0 }}</text>
+      {{- with index $s 1 }}<text class="t-tag" x="620" y="{{ add $y 24 }}" text-anchor="end">{{ . }}</text>{{ end }}
+    </g>
+    {{- end }}
+
+    <g class="node k-rt">
+      <rect class="box" x="684" y="60" width="222" height="330" rx="14"/>
+      <rect class="glow" x="684" y="60" width="222" height="330" rx="14"/>
+      <text class="t-title" x="702" y="92">应用运行时</text>
+      <text class="t-sub" x="702" y="114">由一份声明式 DSL 定义</text>
+    </g>
+    {{- range $i, $c := slice "对象 · 字段 · 状态机" "流程 · 审批 · 定时" "表单 · 视图 · 导航" }}
+    {{- $y := add 130 (mul $i 50) }}
+    <g class="chip k-r{{ $i }}">
+      <rect class="chip-box" x="700" y="{{ $y }}" width="190" height="38" rx="8"/>
+      <rect class="glow" x="700" y="{{ $y }}" width="190" height="38" rx="8"/>
+      <text class="t-chip" x="716" y="{{ add $y 24 }}">{{ $c }}</text>
+    </g>
+    {{- end }}
+    <g class="chip k-r3">
+      <rect class="chip-box soft" x="700" y="290" width="190" height="84" rx="8"/>
+      <rect class="glow" x="700" y="290" width="190" height="84" rx="8"/>
+      <text class="t-chip" x="716" y="318">查询编译器</text>
+      <text class="t-sub" x="716" y="342">数据范围 CEL → SQL</text>
+      <text class="t-sub" x="716" y="362">字段权限裁剪返回列</text>
+    </g>
+    <g class="node">
+      <rect class="box dim" x="684" y="420" width="222" height="110" rx="14"/>
+      <text class="t-title sm" x="702" y="452">worker</text>
+      <text class="t-sub" x="702" y="478">任务队列 · 定时器</text>
+      <text class="t-sub" x="702" y="500">outbox 投递 · 组织同步</text>
+    </g>
+
+    <g class="node k-pg">
+      <path class="cyl" d="M962 150 a79 20 0 0 1 158 0 v250 a79 20 0 0 1 -158 0 z"/>
+      <path class="cyl-top" d="M962 150 a79 20 0 0 0 158 0"/>
+      <path class="glow" d="M962 150 a79 20 0 0 1 158 0 v250 a79 20 0 0 1 -158 0 z"/>
+      <rect x="990" y="190" width="102" height="3" rx="1.5" fill="url(#aw-pg)"/>
+      <text class="t-title" x="1041" y="226" text-anchor="middle">PostgreSQL 19</text>
+      <text class="t-tag-lg" x="1041" y="258" text-anchor="middle">行级安全 RLS</text>
+      <text class="t-sub" x="1041" y="300" text-anchor="middle">SET LOCAL ROLE</text>
+      <text class="t-sub" x="1041" y="322" text-anchor="middle">会话变量兜底过滤</text>
+      <text class="t-sub" x="1041" y="366" text-anchor="middle">platform + app_&lt;key&gt;</text>
+    </g>
+    <text class="t-sub" x="1041" y="470" text-anchor="middle">附件：本地磁盘 / S3</text>
+
+    {{- /* 连线：底线 + 沿线移动的光点（comet） */}}
+    {{- $wires := slice
+      (slice "e1" "M176 106 C204 106 204 110 230 110")
+      (slice "e2" "M176 246 C210 246 202 124 230 124")
+      (slice "e3" "M176 386 C214 386 200 138 230 138")
+      (slice "gwpl" "M412 100 L446 100")
+      (slice "gwas" "M322 170 L322 218")
+      (slice "aspl" "M412 270 L446 270")
+      (slice "assb" "M322 320 L322 388")
+      (slice "sbpl" "M412 470 L446 470")
+      (slice "plrt" "M648 300 C666 300 666 240 682 240")
+      (slice "rtpg" "M906 225 C934 225 936 280 960 280")
+    }}
+    {{- range $wires }}
+    <path class="wire{{ if eq (index . 0) "sbpl" }} dashed{{ end }}" d="{{ index . 1 }}" marker-end="url(#aw-arrow)"/>
+    <path class="comet c-{{ index . 0 }}" d="{{ index . 1 }}" pathLength="100"/>
+    {{- end }}
+  </svg>
+
+  {{- /* 窄屏版：纵向排列 */}}
+  <svg class="arch-narrow" viewBox="0 0 360 892" role="img" aria-labelledby="arch-n-t arch-n-d" xmlns="http://www.w3.org/2000/svg">
+    <title id="arch-n-t">{{ $product }} 整体架构</title>
+    <desc id="arch-n-d">{{ $desc }}</desc>
+    <defs>
+      <marker id="an-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-head" d="M0 1 L9 5 L0 9 z"/></marker>
+    </defs>
+    <text class="t-cap" x="0" y="16">入口</text>
+    {{- range $i, $e := slice (slice "员工" "Web / H5" "e1") (slice "浏览器助手" "浏览器插件" "e2") (slice "外部 Agent" "MCP 客户端" "e3") }}
+    {{- $x := mul $i 124 }}
+    <g class="node k-{{ index $e 2 }}">
+      <rect class="box" x="{{ $x }}" y="28" width="112" height="68" rx="10"/>
+      <rect class="glow" x="{{ $x }}" y="28" width="112" height="68" rx="10"/>
+      <text class="t-title sm" x="{{ add $x 56 }}" y="56" text-anchor="middle">{{ index $e 0 }}</text>
+      <text class="t-sub" x="{{ add $x 56 }}" y="80" text-anchor="middle">{{ index $e 1 }}</text>
+    </g>
+    {{- end }}
+
+    <rect class="proc" x="1" y="124" width="358" height="606" rx="16"/>
+    <text class="t-cap" x="16" y="150">{{ $product }} 进程</text>
+
+    <g class="node k-gw">
+      <rect class="box" x="16" y="166" width="328" height="56" rx="10"/>
+      <rect class="glow" x="16" y="166" width="328" height="56" rx="10"/>
+      <text class="t-title sm" x="32" y="199">网关</text>
+      <text class="t-sub" x="330" y="199" text-anchor="end">HTTP API · MCP · OAuth 2.1</text>
+    </g>
+    <g class="node k-as">
+      <rect class="box" x="16" y="250" width="152" height="84" rx="10"/>
+      <rect class="glow" x="16" y="250" width="152" height="84" rx="10"/>
+      <text class="t-title sm" x="30" y="276">个人助理</text>
+      <text class="t-sub" x="30" y="300">工作台 · 任务 · 记忆</text>
+      <text class="t-sub" x="30" y="320">以员工本人身份</text>
+    </g>
+    <g class="node k-sb">
+      <rect class="box back" x="200" y="242" width="144" height="84" rx="10"/>
+      <rect class="box" x="192" y="250" width="152" height="84" rx="10"/>
+      <rect class="glow" x="192" y="250" width="152" height="84" rx="10"/>
+      <text class="t-title sm" x="206" y="276">助理电脑</text>
+      <text class="t-sub" x="206" y="300">每个对话一个沙箱</text>
+      <text class="t-code" x="206" y="320">{{ $id }}-call</text>
+    </g>
+
+    <g class="node k-pl">
+      <rect class="box pipe" x="16" y="362" width="328" height="170" rx="12"/>
+      <rect class="glow" x="16" y="362" width="328" height="170" rx="12"/>
+      <text class="t-title sm" x="32" y="388">统一能力管道</text>
+      <text class="t-sub" x="32" y="408">界面、助理、Agent 同一条路</text>
+    </g>
+    {{- range $i, $s := slice "暴露判定" "scope" "输入校验" "授权" "限流" "确认闸门" "执行" "审计" }}
+    {{- $x := add 26 (mul (mod $i 4) 78) }}
+    {{- $y := add 422 (mul (div $i 4) 50) }}
+    <g class="chip k-s{{ $i }}">
+      <rect class="chip-box" x="{{ $x }}" y="{{ $y }}" width="72" height="38" rx="8"/>
+      <rect class="glow" x="{{ $x }}" y="{{ $y }}" width="72" height="38" rx="8"/>
+      <text class="t-chip sm" x="{{ add $x 36 }}" y="{{ add $y 24 }}" text-anchor="middle">{{ $s }}</text>
+    </g>
+    {{- end }}
+
+    <g class="node k-rt">
+      <rect class="box" x="16" y="560" width="328" height="150" rx="12"/>
+      <rect class="glow" x="16" y="560" width="328" height="150" rx="12"/>
+      <text class="t-title sm" x="32" y="586">应用运行时</text>
+      <text class="t-sub" x="330" y="586" text-anchor="end">由 DSL 定义</text>
+    </g>
+    {{- range $i, $c := slice "对象" "流程" "视图" }}
+    {{- $x := add 26 (mul $i 104) }}
+    <g class="chip k-r{{ $i }}">
+      <rect class="chip-box" x="{{ $x }}" y="602" width="96" height="38" rx="8"/>
+      <rect class="glow" x="{{ $x }}" y="602" width="96" height="38" rx="8"/>
+      <text class="t-chip sm" x="{{ add $x 48 }}" y="626" text-anchor="middle">{{ $c }}</text>
+    </g>
+    {{- end }}
+    <g class="chip k-r3">
+      <rect class="chip-box soft" x="26" y="652" width="304" height="42" rx="8"/>
+      <rect class="glow" x="26" y="652" width="304" height="42" rx="8"/>
+      <text class="t-chip sm" x="40" y="678">查询编译器</text>
+      <text class="t-sub" x="318" y="678" text-anchor="end">数据范围 CEL → SQL</text>
+    </g>
+
+    <g class="node k-pg">
+      <path class="cyl" d="M70 790 a110 14 0 0 1 220 0 v72 a110 14 0 0 1 -220 0 z"/>
+      <path class="cyl-top" d="M70 790 a110 14 0 0 0 220 0"/>
+      <path class="glow" d="M70 790 a110 14 0 0 1 220 0 v72 a110 14 0 0 1 -220 0 z"/>
+      <text class="t-title sm" x="180" y="830" text-anchor="middle">PostgreSQL 19</text>
+      <text class="t-tag-lg" x="180" y="856" text-anchor="middle">行级安全 RLS</text>
+    </g>
+
+    {{- $wires := slice
+      (slice "e1" "M56 96 C56 132 140 132 140 164")
+      (slice "e2" "M180 96 L180 164")
+      (slice "e3" "M304 96 C304 132 220 132 220 164")
+      (slice "gwas" "M92 222 L92 248")
+      (slice "gwpl" "M180 222 L180 360")
+      (slice "assb" "M168 292 L190 292")
+      (slice "aspl" "M92 334 L92 360")
+      (slice "sbpl" "M268 334 L268 360")
+      (slice "plrt" "M180 532 L180 558")
+      (slice "rtpg" "M180 710 L180 774")
+    }}
+    {{- range $wires }}
+    <path class="wire{{ if eq (index . 0) "sbpl" }} dashed{{ end }}" d="{{ index . 1 }}" marker-end="url(#an-arrow)"/>
+    <path class="comet c-{{ index . 0 }}" d="{{ index . 1 }}" pathLength="100"/>
+    {{- end }}
+  </svg>
+</figure>

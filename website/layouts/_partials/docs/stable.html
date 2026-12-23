@@ -1,0 +1,7 @@
+{{- /* 返回最新正式版本的文档 id：hugo.toml 的 params.latestVersion 有对应文档时用它，
+       否则用版本列表里第一个正式版本，都没有时用 latest（开发中）。 */ -}}
+{{- $want := site.Params.latestVersion -}}
+{{- $v := "" -}}
+{{- range site.Data.docversions }}{{ if and (not $v) (eq .id $want) }}{{ $v = .id }}{{ end }}{{ end -}}
+{{- if not $v }}{{ range site.Data.docversions }}{{ if and (not $v) (not .dev) }}{{ $v = .id }}{{ end }}{{ end }}{{ end -}}
+{{- return ($v | default "latest") -}}

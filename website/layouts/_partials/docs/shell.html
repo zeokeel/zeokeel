@@ -1,0 +1,119 @@
+{{- /* 文档站版式：顶部工具条（面包屑、版本切换、搜索）+ 左侧分组目录 + 正文 + 右侧本页目录。
+       参数：dict "page" 当前页 "body" 正文 HTML */ -}}
+{{- $p := .page -}}
+{{- $ver := $p.Params.docVersion -}}
+{{- $key := $p.Params.docKey | default "" -}}
+{{- $home := site.GetPage (path.Join "/docs" $ver) -}}
+{{- $stable := partialCached "docs/stable.html" $p -}}
+{{- $versions := site.Data.docversions -}}
+{{- $label := cond (eq $ver "latest") (i18n "versionDev") $ver -}}
+
+{{- /* 阅读顺序：概览 → 顶层（按分组、权重）→ 各子目录 */ -}}
+{{- $groups := slice "入门" "安装与运维" "使用手册" -}}
+{{- $order := slice $home -}}
+{{- range $groups }}{{ $g := . }}{{ range where $home.RegularPages.ByWeight "Params.docGroup" $g }}{{ $order = $order | append . }}{{ end }}{{ end -}}
+{{- range $home.RegularPages.ByWeight }}{{ if not (in $groups .Params.docGroup) }}{{ $order = $order | append . }}{{ end }}{{ end -}}
+{{- range $home.Sections.ByWeight }}{{ range .RegularPages.ByWeight }}{{ $order = $order | append . }}{{ end }}{{ end -}}
+{{- $prev := false }}{{ $next := false }}{{ $found := false -}}
+{{- range $order }}{{ if $found }}{{ if not $next }}{{ $next = . }}{{ end }}{{ else if eq .RelPermalink $p.RelPermalink }}{{ $found = true }}{{ else }}{{ $prev = . }}{{ end }}{{ end -}}
+{{- if not $found }}{{ $prev = false }}{{ end -}}
+
+<div class="docs">
+  <div class="docs-bar">
+    <div class="wrap-wide docs-bar-inner">
+      <nav class="crumbs" aria-label="{{ i18n "breadcrumb" }}">
+        <a href="{{ $home.RelPermalink }}">{{ i18n "docs" }}</a>
+        {{- with $p.Parent }}{{ if and .Params.docVersion (ne .RelPermalink $home.RelPermalink) }}<span aria-hidden="true">/</span><a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}{{ end }}
+        {{- if ne $p.RelPermalink $home.RelPermalink }}<span aria-hidden="true">/</span><span aria-current="page">{{ $p.LinkTitle }}</span>{{ end }}
+      </nav>
+      <div class="docs-tools">
+        <form class="docs-search" role="search" data-index="{{ $home.RelPermalink }}index.json" hidden>
+          <label class="sr-only" for="docs-q">{{ i18n "search" }}</label>
+          {{ partial "icon.html" "search" }}
+          <input id="docs-q" type="search" autocomplete="off" placeholder="{{ i18n "searchPlaceholder" }}" data-empty="{{ i18n "searchNoResult" }}" aria-controls="docs-results">
+          <kbd aria-hidden="true">/</kbd>
+          <div class="search-results" id="docs-results" role="listbox" hidden></div>
+        </form>
+        <details class="ver-switch">
+          <summary aria-label="{{ i18n "docsVersion" }}：{{ $label }}">{{ partial "icon.html" "tag" }}<span>{{ $label }}</span>{{ if eq $ver $stable }}<em class="badge">{{ i18n "versionLatest" }}</em>{{ end }}{{ partial "icon.html" "chevron" }}</summary>
+          <div class="ver-pop">
+            <p class="ver-title">{{ i18n "allVersions" }}</p>
+            <ul>
+              {{- range $versions }}
+              {{- $vh := site.GetPage (path.Join "/docs" .id) }}
+              {{- $t := site.GetPage (path.Join "/docs" .id $key) | default $vh }}
+              {{- with $t }}
+              <li><a href="{{ .RelPermalink }}"{{ if eq $.page.Params.docVersion .Params.docVersion }} aria-current="true"{{ end }}>
+                <span class="ver-name">{{ if eq .Params.docVersion "latest" }}{{ i18n "versionDev" }}{{ else }}{{ .Params.docVersion }}{{ end }}</span>
+                {{- if eq .Params.docVersion $stable }}<em class="badge">{{ i18n "versionLatest" }}</em>{{ end }}
+                <small>{{ if eq .Params.docVersion "latest" }}{{ i18n "versionDevNote" }}{{ end }}</small>
+              </a></li>
+              {{- end }}
+              {{- end }}
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  {{- if ne $ver $stable }}
+  {{- $sp := site.GetPage (path.Join "/docs" $stable $key) | default (site.GetPage (path.Join "/docs" $stable)) }}
+  <div class="ver-banner" role="note">
+    <div class="wrap-wide">
+      {{ partial "icon.html" "info" }}
+      <span>{{ if eq $ver "latest" }}{{ printf (i18n "devVersionNote") $stable }}{{ else }}{{ printf (i18n "oldVersionNote") $ver $stable }}{{ end }}</span>
+      {{ with $sp }}<a href="{{ .RelPermalink }}">{{ i18n "goLatest" }}{{ partial "icon.html" "arrow" }}</a>{{ end }}
+    </div>
+  </div>
+  {{- end }}
+
+  <div class="wrap-wide docs-grid{{ if $p.Fragments.Headings }} has-toc{{ end }}">
+    <aside class="docs-side">
+      <input type="checkbox" id="docs-nav-toggle" class="docs-nav-check" aria-controls="docs-nav">
+      <label for="docs-nav-toggle" class="docs-nav-btn">{{ partial "icon.html" "book" }}{{ i18n "docsNav" }}{{ partial "icon.html" "chevron" }}</label>
+      <nav class="docs-nav" id="docs-nav" aria-label="{{ i18n "docsNav" }}">
+        <ul>
+          <li><a href="{{ $home.RelPermalink }}"{{ if eq $p.RelPermalink $home.RelPermalink }} aria-current="page"{{ end }}>{{ $home.LinkTitle }}</a></li>
+        </ul>
+        {{- range $groups }}{{ $g := . }}
+        {{- $ps := where $home.RegularPages.ByWeight "Params.docGroup" $g }}
+        {{- if $ps }}
+        <p class="docs-nav-h">{{ $g }}</p>
+        <ul>{{ range $ps }}<li><a href="{{ .RelPermalink }}"{{ if eq $p.RelPermalink .RelPermalink }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a></li>{{ end }}</ul>
+        {{- end }}
+        {{- end }}
+        {{- range $home.Sections.ByWeight }}
+        <p class="docs-nav-h"><a href="{{ .RelPermalink }}"{{ if eq $p.RelPermalink .RelPermalink }} aria-current="page"{{ end }}>{{ .Title }}</a></p>
+        <ul>{{ range .RegularPages.ByWeight }}<li><a href="{{ .RelPermalink }}"{{ if eq $p.RelPermalink .RelPermalink }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a></li>{{ end }}</ul>
+        {{- end }}
+      </nav>
+    </aside>
+
+    <article class="docs-main">
+      <header class="docs-head">
+        <h1>{{ $p.Title }}</h1>
+        <p class="docs-meta">
+          <span class="badge badge-soft">{{ $label }}</span>
+          {{- with $p.Params.docPath }}<a href="{{ site.Params.repo }}/blob/{{ $p.Params.docRef }}/docs/user/{{ . }}">{{ partial "icon.html" "github" }}{{ i18n "editOnGitHub" }}</a>{{ end }}
+        </p>
+      </header>
+      <div class="prose">
+        {{ .body }}
+      </div>
+      {{- if or $prev $next }}
+      <nav class="pager" aria-label="{{ i18n "prevPage" }} / {{ i18n "nextPage" }}">
+        {{ with $prev }}<a class="pager-prev" href="{{ .RelPermalink }}"><small>{{ i18n "prevPage" }}</small><span>{{ .LinkTitle }}</span></a>{{ else }}<span></span>{{ end }}
+        {{ with $next }}<a class="pager-next" href="{{ .RelPermalink }}"><small>{{ i18n "nextPage" }}</small><span>{{ .LinkTitle }}</span></a>{{ end }}
+      </nav>
+      {{- end }}
+    </article>
+
+    {{- if $p.Fragments.Headings }}
+    <aside class="docs-toc" aria-label="{{ i18n "onThisPage" }}">
+      <p class="docs-nav-h">{{ i18n "onThisPage" }}</p>
+      {{ $p.TableOfContents }}
+    </aside>
+    {{- end }}
+  </div>
+</div>

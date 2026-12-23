@@ -1,0 +1,13 @@
+{{- /* 每个版本的搜索索引：/docs/<版本>/index.json，由 assets/js/docsearch.js 读取 */ -}}
+{{- $items := slice -}}
+{{- $home := . -}}
+{{- $all := slice $home -}}
+{{- range $home.RegularPages }}{{ $all = $all | append . }}{{ end -}}
+{{- range $home.Sections }}{{ range .RegularPages }}{{ $all = $all | append . }}{{ end }}{{ end -}}
+{{- range $all -}}
+  {{- $hs := slice -}}
+  {{- range .Fragments.HeadingsMap }}{{ $hs = $hs | append (dict "i" .ID "t" .Title) }}{{ end -}}
+  {{- $sec := "" }}{{ with .Parent }}{{ if and .Params.docVersion (ne .RelPermalink $home.RelPermalink) }}{{ $sec = .Title }}{{ end }}{{ end -}}
+  {{- $items = $items | append (dict "t" .Title "u" .RelPermalink "s" $sec "h" $hs "c" (replace .Plain "\n" " ")) -}}
+{{- end -}}
+{{- $items | jsonify -}}

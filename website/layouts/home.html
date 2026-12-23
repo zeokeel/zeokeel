@@ -1,89 +1,182 @@
 {{ define "main" }}
 {{- $p := .Params -}}
+{{- $s := $p.sections -}}
+{{- $product := partial "brand.html" "product" -}}
 <section class="hero">
+  <div class="hero-bg" aria-hidden="true"><span class="glow g1"></span><span class="glow g2"></span></div>
   <div class="wrap hero-inner">
-    {{ partial "logo.html" (dict "size" 72) }}
-    <h1>{{ partial "brand.html" "tagline" }}</h1>
-    <p class="hero-sub">{{ partial "brand.html" "subTagline" }}</p>
-    <p class="hero-intro">{{ $p.intro }}</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="{{ "/deploy/" | relLangURL }}">{{ i18n "quickStart" }}</a>
-      <a class="btn" href="{{ site.Params.repo }}">{{ i18n "viewOnGitHub" }}</a>
-      <a class="btn btn-ghost" href="{{ "/docs/" | relLangURL }}">{{ i18n "readDocs" }}</a>
+    <div class="hero-copy">
+      <p class="eyebrow-pill"><span class="pill-dot"></span>{{ index $p.facts 0 }} · {{ index $p.facts 1 }}</p>
+      <h1>{{ partial "brand.html" "tagline" }}</h1>
+      <p class="hero-sub">{{ partial "brand.html" "subTagline" }}</p>
+      <p class="hero-intro">{{ $p.intro }}</p>
+      <div class="cta">
+        <a class="btn btn-primary btn-lg" href="{{ "/deploy/" | relLangURL }}">{{ i18n "quickStart" }}{{ partial "icon.html" "arrow" }}</a>
+        <a class="btn btn-lg" href="{{ "/docs/" | relLangURL }}">{{ i18n "readDocs" }}</a>
+      </div>
     </div>
+    {{- /* 主视觉：助理工作台示意，内容取自“从一句需求到上线的应用”五步 */}}
+    <div class="hero-visual" role="img" aria-label="助理工作台示意：员工说出需求，内置 AI 生成 DSL 草稿，经检查与测试版试用后，由应用管理员确认发布。">
+      <div class="mock" aria-hidden="true">
+        <div class="mock-bar"><span></span><span></span><span></span><em>{{ partial "brand.html" "assistantName" }}</em></div>
+        <div class="mock-body">
+          <div class="bubble user">给行政做一个访客登记，来访要前台确认</div>
+          <div class="bubble bot">
+            <p class="bot-name">{{ partial "logo.html" (dict "size" 18) }}{{ partial "brand.html" "assistantName" }}</p>
+            <ol class="mock-steps">
+              <li class="done">读取当前应用</li>
+              <li class="done">生成 DSL 草稿：访客登记对象、前台确认流程</li>
+              <li class="done">检查器通过，迁移计划已预演</li>
+              <li class="run">测试版试用中</li>
+              <li class="wait">等待应用管理员确认发布</li>
+            </ol>
+          </div>
+<pre class="mock-code"><span class="k">apiVersion:</span> {{ site.Data.brand.apiGroup }}/v1
+<span class="k">kind:</span> Object
+<span class="k">metadata:</span>
+  <span class="k">name:</span> visitor
+  <span class="k">title:</span> 访客登记</pre>
+        </div>
+      </div>
+      <div class="mock-badge" aria-hidden="true">{{ partial "icon.html" "confirm" }}<span>发布前由人确认</span></div>
+    </div>
+  </div>
+  <div class="wrap">
     <ul class="facts">
-      {{ range $p.facts }}<li>{{ . }}</li>{{ end }}
+      {{ range $p.facts }}<li>{{ partial "icon.html" "check" }}{{ . }}</li>{{ end }}
     </ul>
   </div>
 </section>
 
-<section class="section">
+<section class="section" aria-labelledby="pillars-title">
   <div class="wrap">
-    <h2 class="section-title">{{ $p.sections.pillars.title }}</h2>
-    <p class="section-lead">{{ $p.sections.pillars.lead }}</p>
-    <div class="grid grid-2">
-      {{ range $p.pillars }}
-      <div class="card pillar">
-        <h3><a href="{{ .link | relLangURL }}">{{ .title }}</a></h3>
-        <p>{{ .summary }}</p>
-        <ul>{{ range .points }}<li>{{ . }}</li>{{ end }}</ul>
-        <a class="more" href="{{ .link | relLangURL }}">{{ i18n "learnMore" }}{{ .title }} →</a>
+    <header class="section-head reveal">
+      <h2 id="pillars-title">{{ $s.pillars.title }}</h2>
+      <p>{{ $s.pillars.lead }}</p>
+    </header>
+    <div class="pillars">
+      {{ range $i, $x := $p.pillars }}
+      <article class="card pillar reveal">
+        <div class="pillar-head">
+          <span class="icon-tile">{{ partial "icon.html" (cond (eq $i 0) "assistant" "platform") }}</span>
+          <h3><a href="{{ $x.link | relLangURL }}">{{ $x.title }}</a></h3>
+        </div>
+        <p class="pillar-sum">{{ $x.summary }}</p>
+        <ul class="ticks">{{ range $x.points }}<li>{{ partial "icon.html" "check" }}<span>{{ . }}</span></li>{{ end }}</ul>
+        <a class="more" href="{{ $x.link | relLangURL }}">{{ i18n "learnMore" }}{{ $x.title }}{{ partial "icon.html" "arrow" }}</a>
+      </article>
+      {{ end }}
+    </div>
+  </div>
+</section>
+
+<section class="section section-arch" aria-labelledby="arch-title">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <p class="eyebrow">{{ $s.arch.eyebrow }}</p>
+      <h2 id="arch-title">{{ $s.arch.title }}</h2>
+      <p>{{ $s.arch.lead }}</p>
+    </header>
+    <div class="arch-frame">
+      {{ partial "arch.html" . }}
+    </div>
+    <div class="arch-legend">
+      {{ range $p.arch }}
+      <div class="legend-item reveal">
+        <span class="icon-tile sm">{{ partial "icon.html" .icon }}</span>
+        <h3>{{ .title }}</h3>
+        <p>{{ .text }}</p>
       </div>
       {{ end }}
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
+<section class="section" aria-labelledby="steps-title">
   <div class="wrap">
-    <h2 class="section-title">{{ $p.sections.steps.title }}</h2>
+    <header class="section-head reveal">
+      <p class="eyebrow">{{ $s.steps.eyebrow }}</p>
+      <h2 id="steps-title">{{ $s.steps.title }}</h2>
+      <p>{{ $s.steps.lead }}</p>
+    </header>
     <ol class="steps">
-      {{ range $i, $s := $p.steps }}
-      <li>
-        <span class="step-no">{{ add $i 1 }}</span>
-        <div><h3>{{ $s.title }}</h3><p>{{ $s.text }}</p></div>
+      {{ range $i, $x := $p.steps }}
+      <li class="step reveal">
+        <span class="step-no">{{ printf "%02d" (add $i 1) }}</span>
+        <h3>{{ $x.title }}</h3>
+        <p>{{ $x.text }}</p>
       </li>
       {{ end }}
     </ol>
   </div>
 </section>
 
-<section class="section">
+<section class="section section-alt" aria-labelledby="principles-title">
   <div class="wrap">
-    <h2 class="section-title">{{ $p.sections.principles.title }}</h2>
-    <p class="section-lead">{{ $p.sections.principles.lead }}</p>
+    <header class="section-head reveal">
+      <p class="eyebrow">{{ $s.principles.eyebrow }}</p>
+      <h2 id="principles-title">{{ $s.principles.title }}</h2>
+      <p>{{ $s.principles.lead }}</p>
+    </header>
     <div class="grid grid-3">
-      {{ range $p.principles }}
-      <div class="card principle">
-        <h3>{{ .title }}</h3>
-        <p>{{ .text }}</p>
+      {{ range $i, $x := $p.principles }}
+      <div class="card principle reveal">
+        <span class="principle-no">{{ printf "%02d" (add $i 1) }}</span>
+        <h3>{{ $x.title }}</h3>
+        <p>{{ $x.text }}</p>
       </div>
       {{ end }}
     </div>
-    <p class="more-line"><a class="more" href="{{ "/philosophy/" | relLangURL }}">{{ $p.sections.principles.more }}</a></p>
+    <p class="more-line"><a class="more" href="{{ "/philosophy/" | relLangURL }}">{{ $s.principles.more }}{{ partial "icon.html" "arrow" }}</a></p>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="wrap deploy-teaser">
-    <div>
-      <h2 class="section-title">{{ $p.sections.deploy.title }}</h2>
-      <p>{{ $p.sections.deploy.text }}</p>
-      <p><a class="more" href="{{ "/deploy/" | relLangURL }}">{{ $p.sections.deploy.more }}</a></p>
+<section class="section" aria-labelledby="security-title">
+  <div class="wrap security">
+    <header class="section-head left reveal">
+      <p class="eyebrow">{{ $s.security.eyebrow }}</p>
+      <h2 id="security-title">{{ $s.security.title }}</h2>
+      <p>{{ $s.security.lead }}</p>
+      <a class="btn" href="{{ "/security/" | relLangURL }}">{{ $s.security.more }}{{ partial "icon.html" "arrow" }}</a>
+    </header>
+    <ul class="sec-list">
+      {{ range $p.security }}
+      <li class="reveal">
+        <span class="icon-tile sm">{{ partial "icon.html" .icon }}</span>
+        <div><h3>{{ .title }}</h3><p>{{ .text }}</p></div>
+      </li>
+      {{ end }}
+    </ul>
+  </div>
+</section>
+
+<section class="section section-alt" aria-labelledby="deploy-title">
+  <div class="wrap deploy">
+    <div class="deploy-copy reveal">
+      <p class="eyebrow">{{ $s.deploy.eyebrow }}</p>
+      <h2 id="deploy-title">{{ $s.deploy.title }}</h2>
+      <p>{{ $s.deploy.text }}</p>
+      <ul class="ticks">{{ range $s.deploy.points }}<li>{{ partial "icon.html" "check" }}<span>{{ . }}</span></li>{{ end }}</ul>
+      <a class="more" href="{{ "/deploy/" | relLangURL }}">{{ $s.deploy.more }}{{ partial "icon.html" "arrow" }}</a>
     </div>
-<pre class="code"><code>mkdir {{ site.Data.brand.id }} &amp;&amp; cd {{ site.Data.brand.id }}
-curl -fsSLO {{ site.Params.repo }}/releases/download/{{ site.Params.latestVersion }}/docker-compose.yaml
-docker compose up -d</code></pre>
+    <div class="terminal reveal">
+      <div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span><em>bash</em></div>
+<pre><code><span class="prompt" aria-hidden="true">$ </span>mkdir {{ site.Data.brand.id }} &amp;&amp; cd {{ site.Data.brand.id }}
+<span class="prompt" aria-hidden="true">$ </span>curl -fsSLO {{ site.Params.repo }}/releases/download/{{ site.Params.latestVersion }}/docker-compose.yaml
+<span class="prompt" aria-hidden="true">$ </span>docker compose up -d</code></pre>
+    </div>
   </div>
 </section>
 
-<section class="section cta-band">
-  <div class="wrap">
-    <h2>{{ partial "brand.html" "product" }}</h2>
-    <p>{{ $p.sections.cta.text }}</p>
+<section class="cta-band" aria-labelledby="cta-title">
+  <div class="wrap cta-inner">
+    <div>
+      <h2 id="cta-title">{{ $s.cta.title }}</h2>
+      <p>{{ $s.cta.text }}</p>
+    </div>
     <div class="cta">
-      <a class="btn btn-primary" href="{{ site.Params.repo }}">{{ i18n "viewOnGitHub" }}</a>
-      <a class="btn" href="{{ "/docs/" | relLangURL }}">{{ i18n "readDocs" }}</a>
+      <a class="btn btn-light btn-lg" href="{{ "/deploy/" | relLangURL }}">{{ i18n "quickStart" }}</a>
+      <a class="btn btn-outline-light btn-lg" href="{{ site.Params.repo }}">{{ partial "icon.html" "github" }}{{ i18n "viewOnGitHub" }}</a>
     </div>
   </div>
 </section>

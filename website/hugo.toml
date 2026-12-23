@@ -31,6 +31,9 @@ enableRobotsTXT = true
 [markup]
   [markup.goldmark.renderer]
     unsafe = false
+  [markup.goldmark.parser]
+    # 与 GitHub 相同的标题锚点，docs/user 里的 #章节 链接在站内也能跳转
+    autoHeadingIDType = "github"
   [markup.highlight]
     codeFences = false
   [markup.tableOfContents]
@@ -38,34 +41,51 @@ enableRobotsTXT = true
     endLevel = 3
 
 [menus]
+  # 顶栏：产品（下拉）、文档、更新日志、设计理念、部署；GitHub 在模板里单独放
+  [[menus.main]]
+    identifier = "product"
+    name = "产品"
+    weight = 10
+  [[menus.main]]
+    parent = "product"
+    name = "个人助理"
+    pageRef = "/assistant"
+    weight = 11
+    [menus.main.params]
+      desc = "每位员工一个持久的 AI 同事，权限不超过员工本人"
+      icon = "assistant"
+  [[menus.main]]
+    parent = "product"
+    name = "应用平台"
+    pageRef = "/platform"
+    weight = 12
+    [menus.main.params]
+      desc = "一份声明式 DSL 定义一个业务应用"
+      icon = "platform"
+  [[menus.main]]
+    parent = "product"
+    name = "安全与权限"
+    pageRef = "/security"
+    weight = 13
+    [menus.main.params]
+      desc = "权限在数据层执行，行为全部审计"
+      icon = "security"
+  [[menus.main]]
+    name = "文档"
+    pageRef = "/docs"
+    weight = 20
+  [[menus.main]]
+    name = "更新日志"
+    pageRef = "/releases"
+    weight = 30
   [[menus.main]]
     name = "设计理念"
     pageRef = "/philosophy"
-    weight = 10
-  [[menus.main]]
-    name = "个人助理"
-    pageRef = "/assistant"
-    weight = 20
-  [[menus.main]]
-    name = "应用平台"
-    pageRef = "/platform"
-    weight = 30
-  [[menus.main]]
-    name = "安全"
-    pageRef = "/security"
     weight = 40
   [[menus.main]]
     name = "部署"
     pageRef = "/deploy"
     weight = 50
-  [[menus.main]]
-    name = "更新日志"
-    pageRef = "/releases"
-    weight = 60
-  [[menus.main]]
-    name = "文档"
-    pageRef = "/docs"
-    weight = 70
 
 [minify]
   [minify.tdewolff.html]

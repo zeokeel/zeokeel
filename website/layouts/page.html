@@ -1,18 +1,15 @@
 {{ define "main" }}
 <article class="page">
-  <header class="page-head">
-    <div class="wrap">
-      <h1>{{ .Title }}</h1>
-      {{ with .Params.lead }}<p class="lead">{{ . | $.RenderString }}</p>{{ end }}
-    </div>
-  </header>
+  {{ partial "page-head.html" . }}
   <div class="wrap page-body{{ if .Params.toc }} has-toc{{ end }}">
-    {{ if .Params.toc }}
+    {{- if .Params.toc }}
     <aside class="toc" aria-label="{{ i18n "onThisPage" }}">
-      <p>{{ i18n "onThisPage" }}</p>
-      {{ .TableOfContents }}
+      <details class="toc-box">
+        <summary>{{ i18n "onThisPage" }}</summary>
+        {{ .TableOfContents }}
+      </details>
     </aside>
-    {{ end }}
+    {{- end }}
     <div class="prose">
       {{ .Content }}
     </div>

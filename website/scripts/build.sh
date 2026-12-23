@@ -25,6 +25,9 @@ cp "$brand_dir/brand.json" "$site_dir/data/brand.json"
 cp "$brand_dir/logo.svg" "$site_dir/static/logo.svg"
 cp "$brand_dir/logo-dark.svg" "$site_dir/static/logo-dark.svg"
 
+# 多版本用户文档：每个发布标签一套，加上当前工作区（开发中）
+sh "$script_dir/gendocs.sh"
+
 if ! command -v hugo >/dev/null 2>&1; then
 	echo "build.sh: 找不到 hugo（需要 Hugo extended 0.154.5）" >&2
 	exit 1

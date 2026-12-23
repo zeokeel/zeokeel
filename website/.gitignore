@@ -2,6 +2,9 @@
 /data/brand.json
 /static/logo.svg
 /static/logo-dark.svg
+# 由 scripts/gendocs.sh 从各版本的 docs/user 生成，不入库
+/content/docs/*/
+/data/docversions.json
 # Hugo 输出与缓存
 /public/
 /resources/

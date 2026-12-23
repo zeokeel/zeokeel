@@ -1,0 +1,21 @@
+{{- /* 链接改写：文档站（docs/user 生成的页面）里的相对 .md 链接指向本站同版本的页面；
+       指向 docs/user 以外（docs/spec/ 等）的相对链接指向 GitHub 上对应版本标签的文件。 */ -}}
+{{- $dest := .Destination -}}
+{{- $p := .Page -}}
+{{- $u := urls.Parse $dest -}}
+{{- if and $p.Params.docVersion (not $u.IsAbs) (not (hasPrefix $dest "#")) (not (hasPrefix $dest "/")) (not (hasPrefix $dest "mailto:")) $u.Path -}}
+  {{- $ver := $p.Params.docVersion -}}
+  {{- $dir := path.Dir ($p.Params.docPath | default "README.md") -}}
+  {{- if strings.HasSuffix $p.Params.docPath "/" }}{{ $dir = strings.TrimSuffix "/" $p.Params.docPath }}{{ end -}}
+  {{- $target := path.Clean (path.Join "docs/user" $dir $u.Path) -}}
+  {{- $frag := cond (ne $u.Fragment "") (printf "#%s" $u.Fragment) "" -}}
+  {{- $href := printf "%s/blob/%s/%s%s" site.Params.repo $p.Params.docRef $target $frag -}}
+  {{- if and (hasPrefix $target "docs/user/") (strings.HasSuffix $target ".md") -}}
+    {{- $rel := strings.TrimSuffix ".md" (strings.TrimPrefix "docs/user/" $target) -}}
+    {{- if or (eq $rel "README") (strings.HasSuffix $rel "/README") }}{{ $rel = strings.TrimSuffix "README" $rel | strings.TrimSuffix "/" }}{{ end -}}
+    {{- with site.GetPage (path.Join "/docs" $ver $rel) }}{{ $href = printf "%s%s" .RelPermalink $frag }}{{ end -}}
+  {{- end -}}
+  {{- $dest = $href -}}
+{{- end -}}
+<a href="{{ $dest }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if strings.HasPrefix $dest "http" }} rel="noopener"{{ end }}>{{ .Text }}</a>
+{{- /**/ -}}
