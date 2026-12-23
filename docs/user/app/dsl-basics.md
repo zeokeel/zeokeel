@@ -72,18 +72,111 @@ spec: {}
 
 ### 4.1 校验顺序
 
-保存草稿和发布前，平台按以下顺序校验，每一步失败都返回全部错误（带资源、路径、行号）（第 5.16 节）：
+保存草稿和发布前，平台按以下顺序校验，返回全部错误（带资源、路径、行号）（第 5.16 节）：
 
 1. YAML/JSON 语法；
 2. 各 kind 的结构（JSON Schema）；已废弃的键在此报错（`Application.spec.mcp.enabled`、`Object.spec.mcp.hidden`）；
-3. 内嵌标准：JSON Schema 元模式与允许的关键字、Open Workflow 文档与支持的子集、JSON Forms 结构、`Script` 能否编译；
+3. 内嵌标准：JSON Schema 元模式与允许的关键字（含互相矛盾的约束，如 `minLength` 大于 `maxLength`）、Open Workflow 文档与支持的子集、JSON Forms 结构、`Script` 能否编译；
 4. 命名：api_name 规则、保留名、MCP 工具名长度与冲突、工具输入 Schema ≤ 8 KB；`core` 层工具数 > 30 时警告；
-5. 引用：被引用的对象、字段、角色、审批、流程、脚本存在；
-6. CEL：编译、类型检查、成本估算；行级条件与汇总过滤必须属于可翻译子集；
+5. 引用：被引用的对象、字段、角色、审批、流程、脚本存在；还检查流程调用能力的参数、事件过滤、视图过滤值、仪表盘聚合、脚本中的 `ctx.call`（见下文 4.1.2）；
+6. CEL：编译、类型检查、成本估算；行级条件与汇总过滤必须属于可翻译子集；事件触发流程中 `event` 的字段按订阅的事件核对；
 7. 依赖：公式与汇总无环，汇总最多 3 层，状态机中每个状态都可达（否则警告）；
-8. 与当前版本的兼容性：生成迁移计划并给出风险等级。
+8. 运行时编译：前 7 步都通过后，按发布与加载时的同一条链路把草稿离线编译一遍（数据库结构、行级策略、BI 视图、建表计划、生成的能力、流程与审批定义、动作）。这里失败报 `runtime_compile`，定位到出错的资源；
+9. 与当前版本的兼容性：生成迁移计划并给出风险等级。
 
-### 4.2 离线编辑
+#### 4.1.1 一次报出全部错误
+
+某个资源语法或结构写错时，平台把它先放在一边，其余资源照常做第 3–7 步。一次保存就能看到所有资源的问题，不用改一处、存一次。由被放在一边的资源引起的连带错误（例如 "对象不存在"）不会报出来，改好它再保存时才会检查。第 8 步只在前 7 步全部通过后执行。
+
+只有确实没有 `Application` 资源时才报 "缺少 Application 资源"。
+
+#### 4.1.2 过了检查能保证什么
+
+过了检查的草稿就能发布、能加载，不会到发布或运行时才发现写错。保存时会查出以下这类 "不报错、但永远不生效" 的问题（第 5.16 节）：
+
+| 写在哪里 | 保存时检查 |
+|---|---|
+| 流程调用能力（`call: zeokeel`） | 参数按能力的输入定义检查类型、范围、枚举、格式、未知参数与必填，例如 "500 大于最大值 200"（错误码 `call_args`），见 [流程与审批](workflows-approvals.md#18-保存时的检查) |
+| 流程的事件过滤（`schedule.on`、`listen.to`） | `type` 是平台事件或本应用流程 `emit` 的类型；`subject` 指向本应用存在的对象、审批、流程或入站接口；`data` 只含这类事件有的键；流转名与状态是该对象状态机里的值；`data.record` 中的字段存在、取值可能成立 |
+| 流程表达式中的 `event` | `event.data.record.<字段>` 等按订阅的事件与对象核对，拼错字段名会报错 |
+| 视图过滤 | `eq` / `ne` / `in` / `nin` 的值按字段类型与枚举检查（`$me` 等占位符除外） |
+| 仪表盘 | 单对象部件的 `aggregate` 与多来源部件一样检查分组与指标字段 |
+| 脚本 `ctx.call` | 写死的能力 ID 存在，写死的参数符合能力的输入定义；错误消息写明脚本中的第几行 |
+
+运行时仍可能失败的只剩数据和环境类原因，例如记录不满足校验规则、外部接口不可用、调用者没有权限、能力在这期间被其他应用改掉。以下内容保存时查不到，留到运行时：
+
+- 参数值是表达式（整值为 `${ … }`）、整个 `args` 是表达式、能力 ID 是表达式的调用；脚本 `ctx.call` 中用变量传入的参数；
+- `call: mcp` 的参数；
+- 拿不到能力定义的情况：离线校验时其他应用与平台的能力；其他应用的能力按保存时平台上的版本检查；
+- 含外部对象的应用，第 8 步跳过数据模型及之后依赖它的部分（来源表结构要连库读取）。
+
+已发布的版本加载时不再重新检查，新增的规则只在保存或发布新草稿时生效。
+
+#### 4.1.3 诊断里有什么
+
+每条诊断（`<app>.dsl.draft.validate` 与保存草稿返回的 `diagnostics`）包含：
+
+| 字段 | 说明 |
+|---|---|
+| `severity` | `error` / `warning` |
+| `step` | 第几步（1–8） |
+| `code` | 错误码，例如 `structure`、`call_args`、`runtime_compile` |
+| `kind` / `name` | 资源类型与名字 |
+| `path` | 出错位置，JSON Pointer，相对资源根，例如 `/spec/do/0/find/with/args/limit` |
+| `line` / `column` | 在整份 DSL 中的行列 |
+| `message` | 中文说明 |
+
+以下字段有值时才出现：
+
+| 字段 | 说明 |
+|---|---|
+| `resourceId` | 资源稳定 ID |
+| `resourceLine` | 在该资源内的行号；只读一个资源时用它定位 |
+| `actual` | 出错位置当前的值（JSON，超过 200 字节时省略） |
+| `rule` | 引用错误的类别：`ref.field`（字段）、`ref.role`（角色）、`ref.object`（对象） |
+| `allowed` | 这个位置可以填的名字，最多 50 个 |
+| `suggestion` | 与写错的名字最接近的候选（不区分大小写、相差不超过名字长度三分之一，且只有一个时才给） |
+| `fix` | 可直接套用的修改，如 `[{"op": "replace", "path": "/spec/table/columns/2", "value": "amount"}]`，路径相对资源根 |
+
+例如在表格视图的列中把字段 `amount` 写成 `amout`，诊断会给出 `allowed`（该对象的字段）、`suggestion: amount` 与对应的 `fix`。`rule`、`allowed`、`suggestion`、`fix` 只出现在字段、角色、对象的引用错误上；表达式内的错误只带行列。
+
+#### 4.1.4 大应用的增量检查
+
+DSL 达到 256 KB 以上时，编辑时的检查按资源缓存结论：改一个资源，只重查受它影响的部分。增量检查与全量检查的结果逐条相同（平台用差分测试保证）。**发布**时不用缓存，按发布时的内容完整检查一遍。
+
+### 4.2 大应用的精确修改
+
+应用的 DSL 可能有 1–5 MB，一次读不完。平台提供按需读取和按路径修改的能力，只读、只改需要的部分（第 5.17 节）。AI 配置助手改大应用时也用这些能力，见 [AI 配置助手](../ai/assistant.md#5-修改大应用)。
+
+**读取**（只读，基线是当前草稿，没有草稿时是发布版本）：
+
+| 能力 | 用途 |
+|---|---|
+| `<app>.dsl.outline` | 大纲：每个资源一行，含 kind、名字、稳定 ID、标题、起始行（`startLine`）、结束行（`endLine`）与行数、字节数、`hash` 与一行摘要（对象的字段、视图的对象与类型等）。可按 `kind` 过滤，`offset` / `limit`（≤ 1000）分页，`nextOffset` 非空时继续取 |
+| `<app>.dsl.read` | 读一个资源（`<Kind>/<name>` 或稳定 ID），或其中一个路径（如 `/spec/stateMachine`）的原文，带资源 `hash` 与行号。超过 16 KB 时分页，用返回的 `nextLine` 作 `fromLine` 继续读。`deps: true` 时附带它引用的资源的摘要（字段名、类型、标题、必填、枚举、引用目标、状态机），不用再读那些资源全文 |
+| `<app>.dsl.search` | 按文字搜索（默认不区分大小写），`regexp: true` 用正则，`keys: true` 也匹配键名；返回资源、路径、行号，最多 200 条 |
+| `<app>.dsl.refs` | 查一个资源或对象字段（`Object/<对象>#<字段>`）被哪里用到：`sites` 是检查器认定的引用处（字段列表、表达式、权限、流程参数、事件过滤、脚本 `ctx.call` 等），`mentions` 是文字中出现但不算引用的地方（标题、说明等），供你判断 |
+
+**修改**：`<app>.dsl.draft.save`（以及只校验不保存的 `draft.validate`、`draft.plan`）在按资源保存之外，还接受：
+
+- `patches`：按路径改一个资源。每项 `{resource, ifHash?, ops}`，`ops` 中的 `op` 为 `set`（设值，键不存在时新增；路径末段写 `-` 表示追加到数组末尾）、`add`（插到数组某个下标前）、`remove`（删除）、`rename`（映射键改名，位置不变）。只改写涉及的地方，其余文本、注释和键的顺序保持不变。`ifHash` 填 `dsl.read` 或大纲返回的 `hash`，资源在此期间被别人改过时返回 `conflict`，不保存。不能用它改 `kind`、`metadata.name`、`metadata.id`。最多 500 项，每项最多 200 个操作。
+- `renames`：改名并改写全部引用处。每项 `{target, to}`，`target` 写 `<Kind>/<name>`、稳定 ID，或对象字段 `Object/<对象>#<字段>`；最多 20 项。引用处由检查器确定，与 `dsl.refs` 是同一套规则；流程的 `document.name`、能力审批名 `capability_<对象>_<动作>` 这类随名字派生的名称一并改。稳定 ID 不变，发布时按改名处理，不会删除重建。有改不干净的引用处时返回错误，不保存。
+
+示例：把 `opportunity` 对象中 `amount` 字段的标题改掉，再把字段 `amout` 改名为 `amount_total`：
+
+```json
+{
+  "patches": [
+    {"resource": "Object/opportunity", "ifHash": "<dsl.read 返回的 hash>",
+     "ops": [{"op": "set", "path": "/spec/schema/properties/amount/title", "value": "合同金额"}]}
+  ],
+  "renames": [{"target": "Object/opportunity#amout", "to": "amount_total"}]
+}
+```
+
+`patches` 在 `resources` / `remove` 之后按顺序应用，`renames` 最后执行。原有的整份保存与按资源保存不变。
+
+### 4.3 离线编辑
 
 也可以在本地用任意编辑器维护 DSL 文件，然后导入：
 
@@ -92,6 +185,17 @@ zeokeel dsl schema --out ./schemas          # 导出 JSON Schema，供本地编�
 zeokeel dsl validate ./crm                  # 离线校验
 zeokeel dsl export crm --out ./crm          # 导出当前发布版本
 ```
+
+`zeokeel dsl validate` 与服务端保存时做同样的检查（含 CEL、按草稿生成的本应用能力参数与第 8 步运行时编译）；其他应用与平台的能力离线拿不到定义，不检查。它逐条打印 `文件:行:列: 错误：<Kind>/<name> <路径>: <说明>`，有错误时以非零状态退出。诊断带候选、建议或修复操作时，下面缩进列出：
+
+```
+views/customer_table.yaml:27:7: 错误：View/customer_table /spec/sort/0/field: …
+    可选：code、name、level、updated_at、…
+    建议：updated_at
+    修复：replace /spec/sort/0/field = "updated_at"
+```
+
+资源 ID、资源内行号、实际值等其余结构化字段经 `<app>.dsl.draft.validate` 获取。
 
 导出目录结构（第 5.3.3 节）：
 

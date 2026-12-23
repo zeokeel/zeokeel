@@ -2,14 +2,14 @@
 
 ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网站上读取网页、帮员工操作（第 20.6.5 节，ADR-191～194）。
 
-> **状态（2026-12-19）**：长期配对、保护期拦截、listTabs/openTab、结构化页面动作（pageAction，ADR-471）与 Agent 浏览器工具已实现并有单测（`node --test browser-extension/tests/*.test.cjs`、`go test ./internal/browser/`）；`tests/cdp-e2e.test.cjs` 用 Playwright 驱动的真实 Chromium 跑插件核心（CDP 会话替代 `chrome.debugger`，未安装 Playwright 时跳过）；**Chrome/Edge 真机加载扩展的端到端尚未验收**。0.4.2（ADR-506）：动作与脚本执行前探测页面是否响应并主动唤醒（旧版 Edge 睡眠标签页不报休眠标志）。ADR-515：已在真实 Edge 159（Linux）睡眠标签页上验证唤醒有效（`xvfb-run -a node browser-extension/scripts/edge-sleep-check.mjs browser-extension`，需先配置睡眠策略）；Windows / macOS 上的 Edge 待验证。
+> **状态（2026-12-23，插件 0.4.2）**：长期配对、保护期拦截、listTabs/openTab、结构化页面动作（pageAction，ADR-471）与 Agent 浏览器工具已实现并有单测（`node --test browser-extension/tests/*.test.cjs`、`go test ./internal/browser/`）；`tests/cdp-e2e.test.cjs` 用 Playwright 驱动的真实 Chromium 跑插件核心（CDP 会话替代 `chrome.debugger`，未安装 Playwright 时跳过）；**Chrome/Edge 真机加载扩展、配对平台后由助理发起动作的完整端到端尚未验收**。0.4.2（ADR-506）：动作与脚本执行前探测页面是否响应并主动唤醒（旧版 Edge 睡眠标签页不报休眠标志），见下文 "后台标签页的唤醒"。ADR-515：已在真实 Edge 159（Linux）睡眠标签页上验证唤醒有效（`xvfb-run -a node browser-extension/scripts/edge-sleep-check.mjs browser-extension`，需先配置睡眠策略）；Windows / macOS 上的 Edge 待验证。
 
 ## 员工旅程
 
 1. **安装**：平台「我的浏览器」页面（/me/browser）提供安装包下载（平台二进制内嵌，`GET /browser/extension.zip`）与 Chrome / Edge「开发者模式 → 加载已解压的扩展程序」步骤。
 2. **连接**：页面点「连接这台浏览器」生成 10 分钟有效的一次性连接码，并写入地址栏 `#zk-pair=<码>&zk-bridge=<wss 地址>`；插件识别后徽标显示「连接」，员工点开插件确认「将这台浏览器连接到 <平台>？」。识别不到时在插件里「手动输入连接码」（平台地址 + 连接码）。桥地址必须与页面同主机，其他网站伪造的连接码会被忽略。
 3. **长期凭据**：配对成功后平台下发设备凭据（`zbd_…`，保存在 `chrome.storage.local`，平台只存 SHA-256），之后浏览器启动自动连接；员工或管理员在平台移除后凭据失效，插件提示重新连接。
-4. **使用**：个人助理调用 `browser_tabs / browser_open`、结构化工具 `browser_read / screenshot / wait / click / type / select / press / scroll / back / close`（ADR-471）与 `browser_run_script`；每个网站首次点击/输入/执行脚本、每次提交/修改数据都在对话和「我的浏览器」页面请员工确认。
+4. **使用**：个人助理调用 `browser_tabs / browser_open`、结构化工具 `browser_read / screenshot / wait / click / type / select / press / scroll / back / close`（ADR-471）与 `browser_run_script`。平台关闭 "助理免确认"（`agent.auto_approve.enabled`，ADR-500）时，每个网站首次点击/输入/执行脚本、每次提交/修改数据都在对话和「我的浏览器」页面请员工确认；开启时（缺省）平台对员工自己的助理任务直接回 `allow`。插件侧的拦截与 `confirm_request` 不变，放行与否始终由平台决定。
 
 ## 安全边界
 
@@ -33,6 +33,15 @@ ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网�
 - `close` 只能关闭 `openTab` 打开的标签页。
 已知残留风险：脚本 `window.open` 打开的新窗口、Worker、跨进程 iframe、WebSocket 不在拦截范围（规格 20.6.5 已列明）。
 
+## 后台标签页的唤醒（ADR-499、ADR-506、ADR-515，0.4.1–0.4.2）
+
+- **动作时限**：每个页面动作在插件端有总时限（比平台等待上限短 5 秒）；页面没有回应时返回 `timeout`，解除调试并释放标签页，不会一直 `tab_busy`。
+- **先探测再唤醒**：动作与脚本执行前一律在隔离环境中探测（3 秒内执行 `1`，不在页面主环境执行代码），不依赖 `discarded` / `frozen` 标志；没有回应时 `Page.setWebLifecycleState active` 后再探测。被丢弃（`discarded`）的标签页重新加载。只把超时当作无响应，其他错误交给动作本身报告。不切换员工当前的标签页。
+- **仍没有回应**：助理打开（`openTab`）的标签页重新加载；员工自己的标签页不重新加载（可能丢失员工填写的内容），立即返回 `timeout`："页面没有响应（后台标签页可能被浏览器休眠了）：请让员工在浏览器里切换到这个标签页，再重试。"
+- **重新加载后重查来源**：重新读取标签页并检查 `expectedOrigin` 与禁止范围，不一致时返回 `origin_mismatch` / `site_forbidden`，不执行动作（如会话过期跳到单点登录页）。
+- **不自动丢弃**：`openTab` 打开的标签页设置 `autoDiscardable: false`。
+- **真机验证（ADR-515）**：Microsoft Edge 159.0.4402.72（Linux），策略 `SleepingTabsEnabled: true`、`SleepingTabsTimeout: 30`。切到后台约 30 秒后 `chrome.tabs.get` 报 `frozen: true`（旧版 Edge 可能不报，由探测兜底）；附加调试器、隔离环境探测、`setWebLifecycleState` 都在 15 ms 内返回；唤醒后页面恢复请求、输入框内容保留、测试页仍在后台。脚本 `scripts/edge-sleep-check.mjs` 手动运行，不进 CI（CI 没有 Edge 与图形环境）。**仍未验证**：Windows / macOS 上的 Edge（Windows 还受 "效率模式" 影响），以及配对平台后由助理发起读取的完整链路。Chromium 无头与有界面模式都无法复现会让命令挂起的睡眠，单测用假 chrome 覆盖 "不报标志、命令挂起直到唤醒" 等情形。
+
 ## 助理标签组、页内横幅与叫停（ADR-475，0.4.0）
 
 - `openTab` 打开的标签页放进本窗口的助理标签组（标题「<助理名> 正在工作」，助理名由 `auth_ok.assistantName` 下发，颜色 `blue`）；员工的标签页不移动。员工把标签页拖出组 = 接管：该页动作中止，`close` 不再允许。
@@ -51,7 +60,8 @@ ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网�
 - `src/bridge-core.js`：核心逻辑（连接/配对/执行/拦截/保护期/调试器会话/页面动作），依赖经 `create(deps)` 注入，可在 Node 中用假 chrome 测试。
 - `src/page-actions.js`：页面动作的纯函数部分（在隔离环境中执行的页面库、按键白名单、截图尺寸、参数校验）。
 - `src/service-worker.js`：装配；`src/popup.*`：弹窗（文案与平台页面一致）。
-- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页、标签组与横幅、托管配置）；`go test ./browser-extension/`（内嵌安装包、CRX3 签名包与 update.xml）。
+- `scripts/edge-sleep-check.mjs`：真实 Edge 睡眠标签页唤醒验证（手动运行，见上文）。
+- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页与唤醒、标签组与横幅、托管配置）；`go test ./browser-extension/`（内嵌安装包、CRX3 签名包与 update.xml）。
 
 ## 打包与发布
 
@@ -61,7 +71,7 @@ bash scripts/package.sh
 
 脚本会先校验 `manifest.json` 引用的文件都存在，再生成 `dist/zeokeel-agent-browser-<version>.zip`（含 `manifest.json`、`src/`、`icons/`、`README.md`）。`dist/` 不纳入版本控制。
 
-发布建议：**优先企业内部扩展分发**（私有分发或加载解压包）。若上传 Chrome Web Store，`debugger` 权限会触发严格审核，需要隐私政策、用途说明、权限 justification 与真实 Chrome 测试；在平台 `BrowserBridge` 未实现、Chrome 端到端未验收前不应提交公开商店。
+发布建议：**优先企业内部扩展分发**（私有分发或加载解压包）。若上传 Chrome Web Store，`debugger` 权限会触发严格审核，需要隐私政策、用途说明、权限 justification 与真实 Chrome 测试；在 Chrome 真机端到端未验收前不应提交公开商店。
 
 ## 协议 v1
 

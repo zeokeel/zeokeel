@@ -353,6 +353,7 @@ func runDSLValidate(w io.Writer, path, apiGroup string) error {
 			res += d.Path + ": "
 		}
 		fmt.Fprintf(w, "%s %s：%s%s\n", loc, sev, res, d.Message)
+		printDiagDetails(w, d)
 	}
 	if nerr > 0 {
 		return fmt.Errorf("DSL 校验失败：%d 个错误，%d 个警告", nerr, nwarn)
@@ -435,4 +436,24 @@ func writeSchemaFiles(w io.Writer, dir, group string) error {
 		fmt.Fprintf(w, "已写入 %s\n", filepath.Join(dir, n))
 	}
 	return nil
+}
+
+// printDiagDetails 在诊断行下缩进输出结构化字段（ADR-510）：可选值、建议与修复操作；没有时不输出。
+func printDiagDetails(w io.Writer, d dsl.Diagnostic) {
+	if len(d.Allowed) > 0 {
+		fmt.Fprintf(w, "    可选：%s\n", strings.Join(d.Allowed, "、"))
+	}
+	if d.Suggestion != "" {
+		fmt.Fprintf(w, "    建议：%s\n", d.Suggestion)
+	}
+	for _, f := range d.Fix {
+		v := ""
+		if f.Value != nil {
+			b, err := json.Marshal(f.Value)
+			if err == nil {
+				v = " = " + string(b)
+			}
+		}
+		fmt.Fprintf(w, "    修复：%s %s%s\n", f.Op, f.Path, v)
+	}
 }

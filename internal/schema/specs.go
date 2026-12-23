@@ -499,7 +499,7 @@ func (s *Service) AppSpecs(key string) []contract.CapabilitySpec {
 // readSpecs 是大应用的按需读取能力（ADR-511）：读当前草稿，无草稿时为当前发布版本。
 func (s *Service) readSpecs(key string) (outline, read, search, refs contract.CapabilitySpec) {
 	outline = s.query(key, "dsl.outline", "DSL 大纲",
-		"列出全部资源：kind、name、稳定 ID、标题、资源文本哈希（按路径修改时的 ifHash）、起始行与行数、一行摘要（对象的字段、视图的对象与类型等）。"+
+		"列出全部资源：kind、name、稳定 ID、标题、资源文本哈希（按路径修改时的 ifHash）、起始行、结束行与行数、一行摘要（对象的字段、视图的对象与类型等）。"+
 			"大应用先看大纲，再用 dsl.read 只读要改的资源。单次结果不超过 16 KB，nextOffset 非空时用它取下一页。",
 		inSchema(false, `"kind":{"type":"string","description":"只列该 kind，例如 Object"},`+
 			`"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":1000}`),

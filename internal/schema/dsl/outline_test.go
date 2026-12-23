@@ -19,6 +19,9 @@ func TestOutlineReadSearch(t *testing.T) {
 			cust = &items[i]
 		}
 	}
+	if cust != nil && cust.EndLine != cust.StartLine+cust.Lines-1 {
+		t.Fatalf("endLine = %d，应为起始行 %d 加行数 %d 减 1（第 5.17 节）", cust.EndLine, cust.StartLine, cust.Lines)
+	}
 	if cust == nil || cust.Title == "" || cust.Hash == "" || cust.Lines <= 0 || cust.StartLine <= 0 || !strings.Contains(cust.Summary, "name") {
 		t.Fatalf("大纲：%+v", cust)
 	}

@@ -62,9 +62,11 @@
 | `<app>.job.cancel` | mutation | core | medium / none | 任务创建者或应用管理员 | write |
 | `<app>.catalog.search` / `describe` | query | core（progressive 时） | — | 在该应用有任一角色 | read |
 | `<app>.catalog.invoke` | 视被调用能力 | core（progressive 时） | 按被调用能力 | 按被调用能力 | 按被调用能力 |
-| `<app>.dsl.get` / `schema` / `versions` / `draft.get` / `draft.validate` / `draft.plan` | query | extended | low / none | 应用管理员 | admin |
+| `<app>.dsl.get` / `schema` / `versions` / `draft.get` / `draft.validate` / `draft.plan`；大应用按需读取 `outline` / `read` / `search` / `refs` | query | extended | low / none | 应用管理员 | admin |
 | `<app>.dsl.draft.save` | mutation | extended | medium / none | 应用管理员 | admin |
+| `<app>.dsl.draft.revert`（把草稿中的指定资源恢复为发布版本） | mutation | extended | medium / none | 应用管理员 | admin |
 | `<app>.dsl.publish` | mutation | extended | 计划风险（最低 medium）/ human；critical 时重新认证 | 应用管理员 | admin |
+| `<app>.dsl.rollback`（把历史版本的原文存为草稿并返回计划，不发布） | mutation | extended | medium / none | 应用管理员 | admin |
 | `<app>.migration.get` / `list` / `drift_check` | query | extended | low / none | 应用管理员 | admin |
 | `<app>.migration.resume` / `abort` | mutation | extended | 迁移计划风险（最低 medium）/ human | 应用管理员 | admin |
 | `<app>.migration.drift_accept` | mutation | extended | high / human | 应用管理员 | admin |

@@ -151,6 +151,78 @@ spec:
 
 "应用管理" 中可以查看流程实例、取消运行中的实例（`<app>.flow.list` / `get` / `cancel`，应用管理员可用）。
 
+### 1.8 保存时的检查
+
+以下问题在保存草稿时就报错，不用等流程运行才发现（第 5.16 节）。
+
+**调用能力的参数**（错误码 `call_args`）：`call: zeokeel` 的 `with.args` 按目标能力的输入定义检查类型、范围、枚举、格式、未知参数与必填。错误定位到具体参数，消息带能力 ID 与期望值，例如：
+
+```
+Workflow/daily_stock_check /spec/do/0/find/with/args/limit: 调用 crm.product.query 的参数不符合能力定义：500 大于最大值 200
+```
+
+- 本应用的能力按草稿生成定义（与发布后注册的一致），其他应用与平台能力按当前平台上的定义。
+- 值为 `${ … }` 表达式的参数（及其下层）、整个 `args` 为表达式、能力 ID 为表达式时，留到运行时检查。
+- `call: zeokeel` 必须给出字符串 `with.capability`；`call` 只能是 `zeokeel`（或 `zeokeel:1.0.0@default`）、`http`、`mcp`。
+
+**事件过滤**（`schedule.on`、`listen.to`）：必须写 `one` 或非空的 `any`。
+
+| 过滤项 | 检查 |
+|---|---|
+| `type` | 平台事件（见 1.3），或本应用某个流程 `emit` 写死的类型 |
+| `subject` | `<应用 key>/<名字>`，名字按事件类别是本应用存在的对象、审批、流程或入站接口 |
+| `data` 的键 | 只能是这类事件有的键 |
+| `transition` / `from` / `to` | `record.transitioned` 事件中必须是该对象状态机的流转名与状态；对象没有状态机时报错 |
+| `data.record.<字段>` | 字段存在，取值的类型与枚举可能成立 |
+| 审批结果 `result` | 只能是 `approved` / `rejected` / `withdrawn` |
+
+写错这些不会报运行时错误，只会让流程永远不触发，所以保存时就拦下。
+
+**表达式中的 `event`**：事件触发的流程里，`event.<属性>`、`event.data.<键>`、`event.data.record.<字段>` 按订阅的事件类型与对象核对，`event.data.record.amout` 这样的拼写错误会报出来。订阅了多种事件时按它们的并集核对；有自定义事件或没写 `type` 时不核对 `data`。没有 `schedule.on` 的流程引用 `event` 也会报错。
+
+**任务跳转**：`then` 只能是 `continue` / `exit` / `end`，或同一任务列表中的任务名；写错时列出可用的任务名。
+
+### 1.9 分页处理大量记录
+
+查询能力每次最多返回 200 条（`limit` 写 500 会在保存时报 `call_args`）。处理更多记录时用游标分页，并用 `switch` 的 `then` 跳回查询任务（执行器不支持 `while`）。摘自内置资产模板：
+
+```yaml
+  do:
+    - findAssets:
+        call: zeokeel:1.0.0@default
+        with:
+          capability: asset.asset.query
+          args:
+            filter: {field: status, op: ne, value: scrapped}
+            fields: [id, row_version]
+            limit: 200
+            cursor: '${ has(context.cursor) ? context.cursor : null }'
+        export:
+          as: '${ {"assets": output.items, "cursor": output.hasMore ? output.nextCursor : null, "more": output.hasMore} }'
+    - refresh:
+        for:
+          each: a
+          in: ${ context.assets }
+        do:
+          - update:
+              call: zeokeel:1.0.0@default
+              with:
+                capability: asset.asset.update
+                args:
+                  id: ${ task.a.id }
+                  row_version: ${ task.a.row_version }
+                  valued_at: ${ string(now) }
+    - nextPage:
+        switch:
+          - more:
+              when: ${ context.more }
+              then: findAssets
+          - done:
+              then: end
+```
+
+不要只把 `limit` 改成 200：超过 200 条的记录会被漏掉。跳回重跑的任务每一轮使用不同的幂等键，第二页起的写入照常执行（第 11.4.2 节）。
+
 ## 2. 审批
 
 ### 2.1 示例

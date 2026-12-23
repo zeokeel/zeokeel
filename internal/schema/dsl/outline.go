@@ -22,6 +22,7 @@ type OutlineItem struct {
 	Title     string `json:"title,omitempty"`
 	Hash      string `json:"hash"`      // 资源文本的 sha256（按路径修改的 ifHash）
 	StartLine int    `json:"startLine"` // 在整份 DSL 中的起始行
+	EndLine   int    `json:"endLine"`   // 在整份 DSL 中的结束行（含）
 	Lines     int    `json:"lines"`
 	Bytes     int    `json:"bytes"`
 	Summary   string `json:"summary,omitempty"` // 一行摘要：对象的字段、视图的对象与类型等
@@ -41,8 +42,9 @@ func ResourceHash(d *Document) string {
 func Outline(docs []*Document) []OutlineItem {
 	out := make([]OutlineItem, 0, len(docs))
 	for _, d := range docs {
+		lines := strings.Count(strings.TrimRight(d.Source, "\n"), "\n") + 1
 		out = append(out, OutlineItem{Kind: d.Kind(), Name: d.Name(), ID: d.ID(), Title: docTitle(d), Hash: ResourceHash(d),
-			StartLine: d.StartLine, Lines: strings.Count(strings.TrimRight(d.Source, "\n"), "\n") + 1, Bytes: len(d.Source),
+			StartLine: d.StartLine, EndLine: d.StartLine + lines - 1, Lines: lines, Bytes: len(d.Source),
 			Summary: summaryOf(d)})
 	}
 	return out
