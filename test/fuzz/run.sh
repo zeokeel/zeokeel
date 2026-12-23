@@ -17,7 +17,7 @@ dirs=$(grep -rl --include='*_test.go' --exclude-dir=node_modules --exclude-dir=.
 for dir in $dirs; do
 	for target in $($GO test -tags ne -list '^Fuzz' "$dir" | grep '^Fuzz' || true); do
 		echo "== $dir $target ($FUZZTIME)"
-		if ! $GO test -tags ne -run '^$' -fuzz "^${target}\$" -fuzztime "$FUZZTIME" "$dir"; then
+		if ! $GO test -tags ne -run '^$' -fuzz "^${target}\$" -fuzztime "$FUZZTIME" -fuzzminimizetime "${FUZZ_MINIMIZE:-10s}" "$dir"; then
 			status=1
 		fi
 	done

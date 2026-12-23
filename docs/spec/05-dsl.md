@@ -1402,6 +1402,7 @@ spec:
 - 本应用能力的参数定义按对象生成（`Options.OwnObjectCapabilities`）：只编译该对象、组成明细、主对象与转换目标（`App.CapabilityClosure`、`App.Restrict`，按名字查找仍在完整应用中进行），按这些对象的指纹缓存。
 - 第 8 步：每个对象生成能力 "逐个通过注册检查" 的结论与集合级摘要按同一指纹缓存，集合级检查（ID、工具名、`mcp.names` 与别名）每次对全部摘要执行；流程按定义缓存编译结果；物理模型（含 RLS 策略）、建表计划、BI 视图与流程审批定义每次对整个应用执行，与其余部分并行。按对象的部分生成失败或有能力不通过时整应用重新生成，错误文本与全量一致。
 - 差分测试 `TestIncrementalMatchesFull` 在全部种子的随机语义修改上比较开缓存（增量、按对象生成）与关缓存（全量、整应用生成）的诊断，必须完全一致；`TestDraftObjectInputSchemasMatchFull`、`TestDraftObjectSpecsMatchFull` 比较按对象与整应用生成的能力定义。发布仍按发布时的输入完整校验。
+- 分配稳定 ID（ADR-516）：大应用中解析缓存未命中的文档只解析 YAML、从语法树读出 kind、名称、字段名与流转 / 索引个数（含锚点、别名、标签、合并键或 kind / 名称不是普通字符串的文档仍完整解析）；改写后对结果完整解析一次（结果进解析缓存，保存流程随后直接用），有转换或解码问题时退回完整解析的路径。`TestAssignIDsLightMatchesFull` 与模糊目标 `FuzzAssignIDsLight` 比较两条路径，结果与诊断须逐字节一致。
 
 ## 5.17 DSL 编辑能力
 

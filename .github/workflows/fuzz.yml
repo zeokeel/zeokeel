@@ -58,7 +58,10 @@ jobs:
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - name: DSL 模糊测试（3 轮：原生 fuzz 各 2 分钟 + 语义变异与增量差分）
         if: steps.changed.outputs.changed == 'true'
-        run: sh test/fuzz/dsl.sh 3 2m
+        # CMake 配置生成品牌数据（internal/brand/branddata.gen.go），否则 DSL 包编译失败。
+        run: |
+          cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+          sh test/fuzz/dsl.sh 3 2m
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

@@ -272,63 +272,114 @@ func AssignIDs(src []byte) ([]byte, []AssignedID, Diagnostics) {
 // AssignIDsWith 同 AssignIDs，但 ID 由 pick 给出（资源 kind、资源名、写入位置 JSON Pointer、ID 前缀）；
 // pick 返回空串时跳过该位置。zeokeel dsl apply --write-ids 用它把服务端分配的 ID 写回文件（ADR-097）。
 func AssignIDsWith(src []byte, pick func(kind Kind, name, path, prefix string) string) ([]byte, []AssignedID, Diagnostics) {
-	docs, ds := Parse(src)
+	docs, ds := parseForAssign(src)
 	if ds.HasErrors() {
 		return nil, nil, ds
 	}
-	text := string(src)
-	var edits []edit
-	var out []AssignedID
-	add := func(d *Document, mapPtr, key, prefix, after string) {
-		n := d.nodeAt(mapPtr)
-		if n == nil || entry(n, key) != nil {
-			return
+	res, out, edited := assignWith(src, docs, pick)
+	if !edited {
+		if allFull(docs) {
+			return src, nil, nil
 		}
-		path := mapPtr + "/" + escapePtr(key)
-		id := pick(d.Kind(), d.Name(), path, prefix)
-		if id == "" {
-			return
+		// 只解析了 YAML 的文档还没有经过转换检查（重复键等）：完整解析一次，诊断与完整解析的路径一致。
+		if _, ds := Parse(src); ds.HasErrors() {
+			return nil, nil, ds
 		}
-		e, ok := insertEdit(text, d, n, key, id, after)
-		if !ok {
-			return
-		}
-		edits = append(edits, e)
-		out = append(out, AssignedID{Doc: d.Index, Kind: d.Kind(), Name: d.Name(), Path: path, ID: id})
-	}
-	for _, d := range docs {
-		prefix := d.Kind().IDPrefix()
-		if prefix == "" {
-			continue
-		}
-		add(d, "/metadata", "id", prefix, "name")
-		o, ok := d.Resource.(*Object)
-		if !ok {
-			continue
-		}
-		if o.Spec.Schema != nil {
-			for _, p := range o.Spec.Schema.Properties {
-				add(d, "/spec/schema/properties/"+escapePtr(p.Name), "x-zeokeel-id", naming.PrefixField, "title")
-			}
-		}
-		if o.Spec.StateMachine != nil {
-			for i := range o.Spec.StateMachine.Transitions {
-				add(d, "/spec/stateMachine/transitions/"+strconv.Itoa(i), "id", naming.PrefixTransition, "name")
-			}
-		}
-		for i := range o.Spec.Indexes {
-			add(d, "/spec/indexes/"+strconv.Itoa(i), "id", naming.PrefixIndex, "")
-		}
-	}
-	if len(edits) == 0 {
 		return src, nil, nil
 	}
-	res := []byte(applyEdits(text, edits))
-	if _, ds := Parse(res); ds.HasErrors() {
+	rdocs, ds := Parse(res)
+	if !allFull(docs) && (ds.HasErrors() || lightDecodeFailed(docs, rdocs)) {
+		// 只解析 YAML 的文档有转换或解码问题：退回完整解析的路径，结果与诊断都与之一致。
+		fdocs, fds := Parse(src)
+		if fds.HasErrors() {
+			return nil, nil, fds
+		}
+		full := make([]assignDoc, len(fdocs))
+		for i, d := range fdocs {
+			full[i] = fullAssignDoc(d)
+		}
+		res, out, edited = assignWith(src, full, pick)
+		if !edited {
+			return src, nil, nil
+		}
+		_, ds = Parse(res)
+	}
+	if ds.HasErrors() {
 		return nil, nil, append(ds, Diagnostic{Severity: SeverityError, Step: 1, Code: CodeSyntax, Doc: -1,
 			Message: "自动生成稳定 ID 后文档无法解析（请改用块格式书写该映射）"})
 	}
 	return res, out, nil
+}
+
+func allFull(docs []assignDoc) bool {
+	for _, a := range docs {
+		if !a.full {
+			return false
+		}
+	}
+	return true
+}
+
+// lightDecodeFailed：只解析了 YAML 的 Object 文档改写后解码失败。完整解析的路径对解码失败的对象只补 metadata.id，
+// 而只看 AST 时还会补字段、流转与索引的 ID，两者不一致，须退回完整解析。
+func lightDecodeFailed(docs []assignDoc, rdocs []*Document) bool {
+	if len(docs) != len(rdocs) {
+		return true
+	}
+	for i, a := range docs {
+		if !a.full && a.object && rdocs[i].DecodeErr != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// assignWith 按文档信息生成插入 ID 的改写；返回改写后的文本、分配的 ID 与是否有改写。
+func assignWith(src []byte, docs []assignDoc, pick func(kind Kind, name, path, prefix string) string) ([]byte, []AssignedID, bool) {
+	text := string(src)
+	var edits []edit
+	var out []AssignedID
+	for _, a := range docs {
+		d := a.d
+		add := func(mapPtr, key, prefix, after string) {
+			n := d.nodeAt(mapPtr)
+			if n == nil || entry(n, key) != nil {
+				return
+			}
+			path := mapPtr + "/" + escapePtr(key)
+			id := pick(a.kind, a.name, path, prefix)
+			if id == "" {
+				return
+			}
+			e, ok := insertEdit(text, d, n, key, id, after)
+			if !ok {
+				return
+			}
+			edits = append(edits, e)
+			out = append(out, AssignedID{Doc: d.Index, Kind: a.kind, Name: a.name, Path: path, ID: id})
+		}
+		prefix := a.kind.IDPrefix()
+		if prefix == "" {
+			continue
+		}
+		add("/metadata", "id", prefix, "name")
+		if !a.object {
+			continue
+		}
+		for _, p := range a.props {
+			add("/spec/schema/properties/"+escapePtr(p), "x-zeokeel-id", naming.PrefixField, "title")
+		}
+		for i := 0; i < a.transitions; i++ {
+			add("/spec/stateMachine/transitions/"+strconv.Itoa(i), "id", naming.PrefixTransition, "name")
+		}
+		for i := 0; i < a.indexes; i++ {
+			add("/spec/indexes/"+strconv.Itoa(i), "id", naming.PrefixIndex, "")
+		}
+	}
+	if len(edits) == 0 {
+		return src, nil, false
+	}
+	return []byte(applyEdits(text, edits)), out, true
 }
 
 // insertEdit 在映射 n 中插入 "key: value"。块格式映射：插在 after 键之后的下一个键所在行之前；
