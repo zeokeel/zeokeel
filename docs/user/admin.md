@@ -279,6 +279,16 @@
 
 ### 12.1 联网搜索与网页读取
 
+**接入方式**：在 "模型与计费"（`/admin/models`）添加渠道时选择接口类型：
+
+| 接口类型 | 适用 | 服务地址示例 |
+|---|---|---|
+| OpenAI 兼容接口 | 通义千问、DeepSeek、vLLM 自建模型与各类模型网关（Chat Completions 接口） | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+| OpenAI Responses | OpenAI 官方与支持 `/v1/responses` 的网关；能返回推理摘要 | `https://api.openai.com/v1` |
+| Anthropic | Claude 系列模型（Messages API） | `https://api.anthropic.com` |
+
+**模型参数**：模型对话框里的 "模型参数" 表格可以加厂商特有的请求参数，每次请求原样带上，例如 `temperature` = `0.7`、Qwen 的 `enable_thinking` = `false`、OpenAI 的 `reasoning` = `{"effort":"low"}`。值是合法 JSON 时按 JSON（数字、`true` / `false`、`{…}`），其他按文字；要传 `"0.7"` 这样的文字请加引号。模型名、消息、工具、流式和输出上限由平台填写，不能在这里设置；最多 20 个参数。填好后点 "测试" 会带上表格里的参数（不用先保存），模型不认识某个参数时测试结果会显示模型服务的报错。
+
 **上下文长度**：在 "AI 模型" 页的每个模型表单里填写（默认模型在页面上方，其他模型在 "更多模型" 的编辑对话框）。按模型说明填写一次能处理的长度（常见 32000、64000、128000 token），不填按 128000。对话接近这个长度时，助理会自动省略较早的结果并整理摘要；如果员工看到 "对话内容超过了模型能处理的长度"，说明这里填得比模型实际支持的大，调小即可。
 
 "平台管理 → AI 模型"（`/admin/ai`）页面底部的 **联网搜索与网页读取** 卡片：

@@ -9,7 +9,7 @@ import {
   type SettingsBatchUpdateInput,
 } from '@zeokeel/api-client'
 
-export const PROVIDERS: readonly AssistantProvider[] = ['openai_compatible', 'anthropic']
+export const PROVIDERS: readonly AssistantProvider[] = ['openai_compatible', 'openai_responses', 'anthropic']
 
 /** 自动修复轮数的默认值与上限（第 14.3.2 节）。 */
 export const DEFAULT_FIX_ROUNDS = 3
@@ -37,6 +37,7 @@ export const ENABLE_SNIPPET = 'assistant:\n  enabled: true'
 /** 各提供方的地址与模型示例（占位提示）。 */
 export const EXAMPLES: Record<AssistantProvider, { baseUrl: string; model: string }> = {
   openai_compatible: { baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-max' },
+  openai_responses: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-5' },
   anthropic: { baseUrl: 'https://api.anthropic.com', model: 'claude-opus-5-5' },
 }
 
@@ -50,6 +51,7 @@ const KEY = {
   maxOutputTokens: 'assistant.max_output_tokens',
   supportsVision: 'assistant.supports_vision',
   contextWindow: 'assistant.context_window',
+  modelParams: 'assistant.model_params',
 } as const
 
 /** 由 "AI 模型" 页管理、通用系统设置页不再列出的键。 */
@@ -68,6 +70,8 @@ export interface SavedAi {
   contextWindow?: number
   /** 支持读图（ADR-430）；未设置时按协议与模型名推断。 */
   supportsVision?: boolean
+  /** 默认模型的模型参数（assistant.model_params，ADR-520）；未设置或为空对象时缺省。 */
+  modelParams?: Record<string, unknown>
   hasApiKey: boolean
 }
 
@@ -123,6 +127,10 @@ export function savedFromSettings(settings: Record<string, unknown>): SavedAi {
   if (ctx !== undefined) s.contextWindow = ctx
   const vision = settings[KEY.supportsVision]
   if (typeof vision === 'boolean') s.supportsVision = vision
+  const params = settings[KEY.modelParams]
+  if (params && typeof params === 'object' && !Array.isArray(params) && Object.keys(params).length > 0) {
+    s.modelParams = params as Record<string, unknown>
+  }
   return s
 }
 
@@ -165,7 +173,7 @@ export function aiErrors(f: AiForm, hasApiKey: boolean): AiErrors {
   if (!url) e.baseUrl = 'required'
   else if (!httpUrl(url)) e.baseUrl = 'url'
   const model = f.model.trim()
-  if (!model && f.provider === 'openai_compatible') e.model = 'required'
+  if (!model && f.provider !== 'anthropic') e.model = 'required'
   else if (model.length > 200) e.model = 'tooLong'
   if ((f.replaceKey || !hasApiKey) && f.apiKey === '') e.apiKey = 'required'
   const tokens = f.maxTokensPerDay.trim()
@@ -253,6 +261,9 @@ export function connectionPayload(f: AiForm, s: SavedAi, withModel: boolean): Se
   if (withModel) keys.push(KEY.model)
   return pickPayload(batchPayload(f, s), keys)
 }
+
+/** 默认模型参数的设置键（ADR-520）。 */
+export const MODEL_PARAMS_KEY = KEY.modelParams
 
 /** 默认模型的模型级设置项（模型名、输出上限、上下文长度、读图）。 */
 export const DEFAULT_MODEL_KEYS: readonly string[] = [

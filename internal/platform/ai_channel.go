@@ -162,7 +162,7 @@ func (s *Service) insertAIChannelTx(ctx context.Context, tx pgx.Tx, c *contract.
 func (s *Service) aiChannelSpecs() []contract.CapabilitySpec {
 	keyS := `{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$"}`
 	saveIn := prop("key", keyS) + "," + prop("title", `{"type":"string","maxLength":40}`) + "," +
-		prop("provider", `{"type":"string","enum":["openai_compatible","anthropic"]}`) + "," +
+		prop("provider", aiProviderEnum) + "," +
 		prop("baseUrl", `{"type":"string","maxLength":500}`) + "," +
 		prop("apiKey", `{"type":"string","minLength":1,"maxLength":4096}`)
 	save := mutationSpec("platform.ai_channel.save", "保存模型渠道",

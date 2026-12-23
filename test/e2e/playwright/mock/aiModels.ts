@@ -15,6 +15,8 @@ export interface AiModelMock {
   vision?: boolean | null
   /** 所属渠道（ADR-491）；省略 = 默认渠道。默认模型的 provider / baseUrl / apiKey 即默认渠道。 */
   channelKey?: string
+  /** 模型参数（ADR-520）；null / 省略 = 无。 */
+  params?: Record<string, unknown> | null
 }
 
 /** 非默认渠道（platform.ai_channel）。 */
@@ -121,6 +123,7 @@ export function installAiModels(b: MockBackend, init: Partial<AiModelsState> = {
       vision: typeof m.vision === 'boolean' ? m.vision : inferVision(c.provider, m.model),
       visionAuto: typeof m.vision !== 'boolean',
       channelKey: chOf(m),
+      params: m.params ?? null,
     }
   }
   const channelView = (c: AiChannelMock) => ({
@@ -167,6 +170,15 @@ export function installAiModels(b: MockBackend, init: Partial<AiModelsState> = {
         model: String(a.model ?? ''),
         maxOutputTokens: typeof a.maxOutputTokens === 'number' ? a.maxOutputTokens : null,
         ...('vision' in a ? { vision: typeof a.vision === 'boolean' ? a.vision : null } : {}),
+        // 模型参数（ADR-520）：省略 = 不变，null / {} = 清除
+        ...('params' in a
+          ? {
+              params:
+                a.params && typeof a.params === 'object' && Object.keys(a.params).length > 0
+                  ? (a.params as Record<string, unknown>)
+                  : null,
+            }
+          : {}),
       }
       let channelKey = typeof a.channelKey === 'string' ? a.channelKey : ''
       if (channelKey && channelKey !== 'default' && !st.channels.some((c) => c.key === channelKey)) {

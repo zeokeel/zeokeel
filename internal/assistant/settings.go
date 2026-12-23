@@ -12,8 +12,13 @@ import (
 // 模型提供方（platform.setting 键 assistant.provider，第 14.2 节）。
 const (
 	ProviderOpenAICompatible = "openai_compatible"
-	ProviderAnthropic        = "anthropic"
+	// ProviderOpenAIResponses 是 OpenAI Responses 协议（POST {base_url}/responses，ADR-520）。
+	ProviderOpenAIResponses = "openai_responses"
+	ProviderAnthropic       = "anthropic"
 )
+
+// providerChoices 是 assistant.provider 的合法取值说明（错误提示用）。
+const providerChoices = "openai_compatible、openai_responses 或 anthropic"
 
 // DefaultAnthropicModel 是 provider = anthropic 且未设置 assistant.model 时使用的模型。
 const DefaultAnthropicModel = "claude-opus-5-5"
@@ -35,6 +40,8 @@ type Settings struct {
 	ContextWindow *int
 	// Vision 表示当前模型支持读图（模型配置的 "支持读图" 开关或按协议与型号推断，由 cmd 解析，ADR-430）。
 	Vision bool
+	// Params 是模型参数（ADR-520）：并入请求体顶层的额外字段，例如 temperature、top_p；保留字段见 ReservedModelParams。
+	Params map[string]any
 }
 
 // 单次输出上限的默认值与范围（第 14.2 节、ADR-032）。
@@ -94,11 +101,11 @@ func (s Settings) Resolve() (Settings, error) {
 		if s.Model == "" {
 			s.Model = DefaultAnthropicModel
 		}
-	case ProviderOpenAICompatible:
+	case ProviderOpenAICompatible, ProviderOpenAIResponses:
 	case "":
 		return s, notConfigured("缺少 assistant.provider")
 	default:
-		return s, notConfigured("assistant.provider 应为 openai_compatible 或 anthropic")
+		return s, notConfigured("assistant.provider 应为 " + providerChoices)
 	}
 	s.BaseURL = strings.TrimRight(s.BaseURL, "/")
 	if s.BaseURL == "" {

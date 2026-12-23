@@ -67,6 +67,42 @@ type AIModelConfig struct {
 	// ChannelKey 是所属渠道（ADR-491）：DefaultAIChannelKey = 默认渠道（assistant.* 设置），其余为 ai_channel.key。
 	// Provider / BaseURL / KeyCipher 已按渠道填好。
 	ChannelKey string
+	// Params 是并入请求体顶层的自定义参数（ADR-520）：nil = 无。
+	Params map[string]any
+}
+
+// modelParamsArg 把模型参数转为 jsonb 参数：没有参数时为 NULL。
+func modelParamsArg(p map[string]any) any {
+	if len(p) == 0 {
+		return nil
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return nil
+	}
+	return string(b)
+}
+
+// parseModelParams 解析请求中的 params：省略（len = 0）→ given = false；null 或 {} → 清除（nil）；对象 → 参数。
+func parseModelParams(raw json.RawMessage) (given bool, params map[string]any, err error) {
+	if len(raw) == 0 {
+		return false, nil, nil
+	}
+	if string(raw) == "null" {
+		return true, nil, nil
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return true, nil, err
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return true, nil, errors.New("模型参数必须是 JSON 对象（参数名 → 值）")
+	}
+	if len(m) == 0 {
+		return true, nil, nil
+	}
+	return true, m, nil
 }
 
 // SupportsVision 返回生效的 "支持读图"：显式开关优先，否则按协议与型号推断。
@@ -93,7 +129,7 @@ func InferAIModelVision(provider, model string) bool {
 	switch provider {
 	case "anthropic":
 		return true
-	case "openai_compatible":
+	case "openai_compatible", "openai_responses":
 		m := strings.ToLower(strings.TrimSpace(model))
 		if m == "" {
 			return false
@@ -110,9 +146,15 @@ func InferAIModelVision(provider, model string) bool {
 
 func scanAIModel(row pgx.Row) (*AIModelConfig, error) {
 	var m AIModelConfig
+	var params []byte
 	if err := row.Scan(&m.Key, &m.Title, &m.Provider, &m.BaseURL, &m.KeyCipher, &m.Model, &m.MaxOutputTokens, &m.Vision, &m.ContextWindow,
-		&m.ChannelKey); err != nil {
+		&m.ChannelKey, &params); err != nil {
 		return nil, err
+	}
+	if len(params) > 0 {
+		if err := json.Unmarshal(params, &m.Params); err != nil {
+			return nil, fmt.Errorf("解析模型 %s 的参数: %w", m.Key, err)
+		}
 	}
 	return &m, nil
 }
@@ -232,6 +274,17 @@ func defaultAIModelTx(ctx context.Context, tx pgx.Tx) (*AIModelConfig, error) {
 		var n int
 		if json.Unmarshal(raw, &n) == nil {
 			m.ContextWindow = &n
+		}
+	}
+	raw, err = store.GetSetting(ctx, tx, SettingAssistantModelParams)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		var p map[string]any
+		if json.Unmarshal(raw, &p) == nil && len(p) > 0 {
+			m.Params = p
 		}
 	}
 	return m, nil
@@ -396,6 +449,7 @@ const aiModelViewSchema = `{"type":"object","properties":{"key":{"type":"string"
 	`"apiKeySet":{"type":"boolean"},"isDefault":{"type":"boolean"},"configured":{"type":"boolean"},"priced":{"type":"boolean"},` +
 	`"vision":{"type":"boolean","description":"是否支持读图（生效值，ADR-430）"},"visionAuto":{"type":"boolean","description":"是否为按协议与型号推断的值"},` +
 	`"contextWindow":{"type":["integer","null"],"description":"上下文长度（token；null = 未设置，按 128000，ADR-465）"},` +
+	`"params":{"type":["object","null"],"description":"并入请求体顶层的自定义参数（ADR-520；null = 无）"},` +
 	`"usedFor":{"type":"array","items":{"type":"string"}},"channelKey":{"type":"string","description":"所属渠道（ADR-491）"}},"required":["key","provider","model","isDefault"]}`
 
 func (s *Service) aiModelSpecs() []contract.CapabilitySpec {
@@ -413,12 +467,13 @@ func (s *Service) aiModelSpecs() []contract.CapabilitySpec {
 
 	saveIn := prop("key", keyS) + "," + prop("channelKey", `{"type":"string","maxLength":32,"description":"所属渠道（platform.ai_model.list 的 channels[].key；default = 默认渠道）。省略时按 provider / baseUrl / apiKey 自动建渠道（旧调用，ADR-491）"}`) + "," +
 		prop("title", `{"type":"string","maxLength":40}`) + "," +
-		prop("provider", `{"type":"string","enum":["openai_compatible","anthropic"]}`) + "," +
+		prop("provider", aiProviderEnum) + "," +
 		prop("baseUrl", `{"type":"string","maxLength":500}`) + "," + prop("model", `{"type":"string","maxLength":200}`) + "," +
 		prop("maxOutputTokens", `{"type":["integer","null"],"minimum":1024,"maximum":131072}`) + "," +
 		prop("apiKey", `{"type":"string","minLength":1,"maxLength":4096}`) + "," +
 		prop("contextWindow", `{"type":["integer","null"],"minimum":8000,"maximum":2000000,"description":"上下文长度（token，ADR-465）：null 或省略 = 未设置（按 128000）"}`) + "," +
-		prop("vision", `{"type":["boolean","null"],"description":"支持读图（ADR-430）：省略 = 新增时按协议与型号推断、修改时不变；null = 恢复推断"}`)
+		prop("vision", `{"type":["boolean","null"],"description":"支持读图（ADR-430）：省略 = 新增时按协议与型号推断、修改时不变；null = 恢复推断"}`) + "," +
+		prop("params", `{"type":["object","null"],"maxProperties":20,"description":"模型参数（ADR-520）：并入请求体顶层，如 temperature、top_p、reasoning；不能设置平台填写的字段（模型名、消息、工具、流式、输出上限）。省略 = 新增时无、修改时不变；null 或 {} = 清除"}`)
 	save := mutationSpec("platform.ai_model.save", "保存 AI 模型",
 		"新增（不给 key）或修改（给 key）一个非默认模型：选渠道（channelKey）并填模型名，接入方式与密钥取渠道。不给 channelKey 时按 provider / baseUrl / apiKey 自动建渠道（新增时 apiKey 必填）。默认模型请用 platform.settings.update 修改 assistant.*。",
 		contract.RiskMedium, false, saveIn, aiModelViewSchema, []string{"model"}, s.aiModelSave,
@@ -503,7 +558,7 @@ func aiModelListTx(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]an
 			"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
 			"configured": m.Provider != "" && m.BaseURL != "" && m.KeyCipher != "" && (m.Model != "" || m.Provider == "anthropic"),
 			"priced":     priced && m.Model != "", "usedFor": used, "vision": m.SupportsVision(), "visionAuto": m.Vision == nil,
-			"contextWindow": m.ContextWindow, "channelKey": m.ChannelKey}
+			"contextWindow": m.ContextWindow, "channelKey": m.ChannelKey, "params": m.Params}
 		models = append(models, v)
 	}
 	chs, err := listAIChannelsTx(ctx, tx)
@@ -533,7 +588,8 @@ func (s *Service) aiModelList(ctx context.Context, c *contract.Call) (*contract.
 func aiModelView(m *AIModelConfig) map[string]any {
 	return map[string]any{"key": m.Key, "title": m.Title, "provider": m.Provider, "baseUrl": m.BaseURL, "model": m.Model,
 		"maxOutputTokens": m.MaxOutputTokens, "apiKeySet": m.KeyCipher != "", "isDefault": m.IsDefault,
-		"vision": m.SupportsVision(), "visionAuto": m.Vision == nil, "contextWindow": m.ContextWindow, "channelKey": m.ChannelKey}
+		"vision": m.SupportsVision(), "visionAuto": m.Vision == nil, "contextWindow": m.ContextWindow, "channelKey": m.ChannelKey,
+		"params": m.Params}
 }
 
 func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -550,6 +606,8 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 		ContextWindow   *int   `json:"contextWindow"`
 		// Vision：省略（len = 0）= 新增推断 / 修改不变；null = 恢复推断；布尔 = 显式开关（ADR-430）。
 		Vision json.RawMessage `json:"vision"`
+		// Params：省略 = 新增无 / 修改不变；null 或 {} = 清除；对象 = 模型参数（ADR-520）。
+		Params json.RawMessage `json:"params"`
 	}
 	if err := decodeArgs(c, &in); err != nil {
 		return nil, err
@@ -557,6 +615,10 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 	visionGiven, vision, verr := parseOptionalBool(in.Vision)
 	if verr != nil {
 		return nil, validation("vision", reasonInvalid, "支持读图必须是是 / 否")
+	}
+	paramsGiven, params, perr := parseModelParams(in.Params)
+	if perr != nil {
+		return nil, validation("params", reasonInvalid, perr.Error())
 	}
 	in.ChannelKey = strings.TrimSpace(in.ChannelKey)
 	in.Title, in.BaseURL, in.Model, in.APIKey = strings.TrimSpace(in.Title), strings.TrimSpace(in.BaseURL), strings.TrimSpace(in.Model), strings.TrimSpace(in.APIKey)
@@ -598,6 +660,9 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 	}
 	if visionGiven {
 		auditArgs["vision"] = vision
+	}
+	if paramsGiven {
+		auditArgs["params"] = params
 	}
 	if cipher != "" {
 		auditArgs["apiKey"] = maskedValue
@@ -656,6 +721,17 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 				}
 			}
 		}
+		// 保留字段与协议有关：渠道确定后按其协议校验
+		if params != nil {
+			ch, err := getAIChannelTx(ctx, tx, channel)
+			if err != nil {
+				return nil, err
+			}
+			// 默认渠道尚未配置（协议为空）时按全部协议的保留字段校验
+			if msg := checkModelParams(ch.Provider, params); msg != "" {
+				return nil, validation("params", reasonInvalid, msg)
+			}
+		}
 		if old == nil {
 			var n int
 			if err := tx.QueryRow(ctx, aiModelQ("count")).Scan(&n); err != nil {
@@ -675,11 +751,11 @@ func (s *Service) aiModelSave(ctx context.Context, c *contract.Call) (*contract.
 			id := strings.ReplaceAll(s.d.NewID().String(), "-", "")
 			key = "m" + id[len(id)-8:]
 			if _, err := tx.Exec(ctx, aiModelQ("insert"), key, in.Title, provider, ch.BaseURL, "", in.Model, in.MaxOutputTokens, by, now,
-				vision, in.ContextWindow, channel); err != nil {
+				vision, in.ContextWindow, channel, modelParamsArg(params)); err != nil {
 				return nil, fmt.Errorf("新增模型: %w", err)
 			}
 		} else if _, err := tx.Exec(ctx, aiModelQ("update"), key, in.Title, channel, in.Model, in.MaxOutputTokens, by, now,
-			visionGiven, vision, in.ContextWindow); err != nil {
+			visionGiven, vision, in.ContextWindow, paramsGiven, modelParamsArg(params)); err != nil {
 			return nil, fmt.Errorf("修改模型: %w", err)
 		}
 		m, err := getAIModelTx(ctx, tx, key, false)
@@ -794,7 +870,7 @@ func (s *Service) aiModelSetDefault(ctx context.Context, c *contract.Call) (*con
 		// 当前默认模型完整时写成一行（密文在渠道上，原样搬移，不解密）；不完整（从未配置）时直接被替换。
 		if curComplete {
 			if _, err := tx.Exec(ctx, aiModelQ("insert"), cur.Key, cur.Title, cur.Provider, cur.BaseURL, "", cur.Model,
-				cur.MaxOutputTokens, by, now, cur.Vision, cur.ContextWindow, curChannel); err != nil {
+				cur.MaxOutputTokens, by, now, cur.Vision, cur.ContextWindow, curChannel, modelParamsArg(cur.Params)); err != nil {
 				return nil, fmt.Errorf("保存原默认模型: %w", err)
 			}
 		}
@@ -836,6 +912,14 @@ func (s *Service) aiModelSetDefault(ctx context.Context, c *contract.Call) (*con
 			}
 		} else if _, err := tx.Exec(ctx, aiModelQ("delete_setting"), SettingAssistantContextWindow); err != nil {
 			return nil, fmt.Errorf("清除默认模型设置 %s: %w", SettingAssistantContextWindow, err)
+		}
+		// 模型参数随模型移动（ADR-520）：没有参数对应删除设置。
+		if len(next.Params) > 0 {
+			if err := store.PutSetting(ctx, tx, SettingAssistantModelParams, next.Params, by.String(), now); err != nil {
+				return nil, fmt.Errorf("写入默认模型设置 %s: %w", SettingAssistantModelParams, err)
+			}
+		} else if _, err := tx.Exec(ctx, aiModelQ("delete_setting"), SettingAssistantModelParams); err != nil {
+			return nil, fmt.Errorf("清除默认模型设置 %s: %w", SettingAssistantModelParams, err)
 		}
 		res := map[string]any{"key": next.Key}
 		return &outcome{Value: res, Summary: map[string]any{"key": next.Key, "model": next.Model, "previous": cur.Model}}, nil

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { deleteAiChannel, inferModelVision, saveAiChannel, saveAiModel } from './aiModels.ts'
+import { deleteAiChannel, inferModelVision, reservedModelParams, saveAiChannel, saveAiModel } from './aiModels.ts'
 
 // 模型 "支持读图" 的推断（ADR-430）：与后端 TestInferAIModelVision 同一组用例。
 describe('inferModelVision', () => {
@@ -48,6 +48,8 @@ describe('inferModelVision', () => {
   ]
   it.each(yes)('openai_compatible %s → 支持', (m) => expect(inferModelVision('openai_compatible', m)).toBe(true))
   it.each(no)('openai_compatible %s → 不支持', (m) => expect(inferModelVision('openai_compatible', m)).toBe(false))
+  it.each(yes)('openai_responses %s → 支持', (m) => expect(inferModelVision('openai_responses', m)).toBe(true))
+  it.each(no)('openai_responses %s → 不支持', (m) => expect(inferModelVision('openai_responses', m)).toBe(false))
   it('anthropic 一律支持；未知协议不支持', () => {
     expect(inferModelVision('anthropic', 'anything')).toBe(true)
     expect(inferModelVision('anthropic', '')).toBe(true)
@@ -94,5 +96,29 @@ describe('渠道', () => {
     )
     await deleteAiChannel({ call } as never, 'c0a1b2c3d')
     expect(call).toHaveBeenLastCalledWith('platform.ai_channel.delete', { key: 'c0a1b2c3d' }, {})
+  })
+})
+
+describe('reservedModelParams', () => {
+  it('与后端 contract.ReservedModelParams 一致（按字母序；空协议为并集）', () => {
+    expect(reservedModelParams('anthropic')).toEqual(['max_tokens', 'messages', 'model', 'stream', 'system', 'tools'])
+    expect(reservedModelParams('openai_responses')).toEqual([
+      'input',
+      'instructions',
+      'max_output_tokens',
+      'model',
+      'stream',
+      'tools',
+    ])
+    expect(reservedModelParams('openai_compatible')).toEqual([
+      'max_completion_tokens',
+      'max_tokens',
+      'messages',
+      'model',
+      'stream',
+      'stream_options',
+      'tools',
+    ])
+    expect(reservedModelParams('')).toHaveLength(11)
   })
 })

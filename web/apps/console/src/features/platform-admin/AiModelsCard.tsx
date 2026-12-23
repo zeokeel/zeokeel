@@ -29,6 +29,7 @@ import { TestResult } from './AiTestResult.tsx'
 import type { SavedAi } from './aiModel.ts'
 import {
   activePrice,
+  asProvider,
   type ChannelGroup,
   channelGroups,
   channelName,
@@ -466,7 +467,7 @@ export function AiModelsCard({ saved }: { saved: SavedAi }) {
       )
       .finally(() => setTesting(undefined))
   }
-  const providerOf = (g: ChannelGroup) => (g.channel.provider === 'anthropic' ? 'anthropic' : 'openai_compatible')
+  const providerOf = (g: ChannelGroup) => asProvider(g.channel.provider)
   const openModel = (g: ChannelGroup, m?: AiModelView) => {
     let form: ModelForm
     if (m?.isDefault) form = defaultModelForm(saved)

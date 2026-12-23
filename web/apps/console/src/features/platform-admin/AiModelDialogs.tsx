@@ -1,7 +1,14 @@
 // "模型与用途" 页 "渠道与模型" 的对话框（第 21.15 节，ADR-491）：默认渠道（assistant.* 设置）、其他渠道、渠道下的模型。
 // 密钥永不回显：只有 "已设置" 与 "替换"。
 
-import type { AiChannelView, AssistantTestOutput, SettingsBatchUpdateInput } from '@zeokeel/api-client'
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import {
+  type AiChannelView,
+  type AssistantProvider,
+  type AssistantTestOutput,
+  reservedModelParams,
+  type SettingsBatchUpdateInput,
+} from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { cssVar, errorText, px, StatusTag, tokens } from '@zeokeel/ui'
@@ -34,6 +41,7 @@ import {
   modelFormErrors,
   modelTestInput,
 } from './aiModelList.ts'
+import { emptyParamRow, type ParamRow, paramRowErrors, paramsTotalError } from './modelParams.ts'
 
 const hint = { fontSize: tokens.font.size.xs, color: cssVar('color.textSecondary') }
 
@@ -94,6 +102,88 @@ function ProviderPicker({
     </Radio.Group>
   )
 }
+
+/** 模型参数表格（ADR-520）：每行参数名与值，值按 JSON 解析（不是 JSON 时按字符串）。 */
+export function ModelParamsEditor({
+  rows,
+  provider,
+  showErrors,
+  onChange,
+}: {
+  rows: ParamRow[]
+  provider: AssistantProvider | ''
+  showErrors: boolean
+  onChange: (rows: ParamRow[]) => void
+}) {
+  const { t } = useTranslation()
+  const rowErrors = paramRowErrors(rows, provider)
+  // 参数名错误输入时就提示（重复、保留字段一眼就能改），整体错误同样即时显示
+  const total = paramsTotalError(rows)
+  const setRow = (i: number, patch: Partial<ParamRow>) =>
+    onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  return (
+    <div data-zk="ai-model-params" style={{ display: 'grid', gap: tokens.space[2] }}>
+      {rows.map((r, i) => {
+        const e = rowErrors[i]
+        const showE = e && (showErrors || e === 'duplicate' || e === 'reserved' || e === 'keyInvalid')
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: 行没有稳定标识，只增删不重排
+          <div key={i} data-param-row={i} style={{ display: 'grid', gap: tokens.space[1] }}>
+            <div style={{ display: 'flex', gap: tokens.space[2], alignItems: 'center' }}>
+              <Input
+                aria-label={t('aiModels.paramKey')}
+                data-field="paramKey"
+                value={r.key}
+                placeholder="temperature"
+                maxLength={64}
+                autoComplete="off"
+                spellCheck={false}
+                status={showE ? 'error' : undefined}
+                style={{ flex: '2 1 0', minWidth: 0 }}
+                onChange={(ev) => setRow(i, { key: ev.target.value })}
+              />
+              <Input
+                aria-label={t('aiModels.paramValue')}
+                data-field="paramValue"
+                value={r.value}
+                placeholder="0.7"
+                autoComplete="off"
+                spellCheck={false}
+                style={{ flex: '3 1 0', minWidth: 0, fontFamily: tokens.font.familyMono }}
+                onChange={(ev) => setRow(i, { value: ev.target.value })}
+              />
+              <Button
+                type="text"
+                aria-label={t('aiModels.paramRemove')}
+                data-action="ai-param-remove"
+                icon={<DeleteOutlined aria-hidden="true" />}
+                onClick={() => onChange(rows.filter((_, j) => j !== i))}
+              />
+            </div>
+            {showE && (
+              <span style={{ ...hint, color: cssVar('color.error') }}>
+                {t(`aiModels.paramError.${e}`, { key: r.key.trim(), reserved: reservedList(provider) })}
+              </span>
+            )}
+          </div>
+        )
+      })}
+      {total && <span style={{ ...hint, color: cssVar('color.error') }}>{t(`aiModels.paramError.${total}`)}</span>}
+      <div>
+        <Button
+          size="small"
+          data-action="ai-param-add"
+          icon={<PlusOutlined aria-hidden="true" />}
+          onClick={() => onChange([...rows, emptyParamRow()])}
+        >
+          {t('aiModels.paramAdd')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+const reservedList = (provider: AssistantProvider | '') => reservedModelParams(provider).join('、')
 
 export interface ConnectionFieldsProps {
   form: AiForm
@@ -582,6 +672,18 @@ export function ModelDialog({
             />
           </Form.Item>
         </div>
+        <Form.Item
+          label={t('aiModels.params')}
+          extra={<Hint>{t('aiModels.paramsHint')}</Hint>}
+          {...(shown.params ? { validateStatus: 'error' as const } : {})}
+        >
+          <ModelParamsEditor
+            rows={form.params}
+            provider={form.provider}
+            showErrors={show}
+            onChange={(params) => set({ params })}
+          />
+        </Form.Item>
         {!base && <Hint>{t('aiModels.testAfterSave')}</Hint>}
         {result && <TestResult r={result} />}
       </Form>

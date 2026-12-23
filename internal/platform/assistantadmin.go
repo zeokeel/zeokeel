@@ -2,9 +2,11 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,6 +29,9 @@ type AssistantProbe struct {
 	BaseURL  string
 	APIKey   string
 	Model    string
+	// ParamsGiven 为 true 时以 Params（可为 nil = 无参数）替换已保存的模型参数（ADR-520），用于保存前测试。
+	ParamsGiven bool
+	Params      map[string]any
 }
 
 // AssistantProbeResult 是一次连通性测试的结果。
@@ -46,14 +51,41 @@ const (
 	settingAssistantTokens   = "assistant.max_tokens_per_day"
 	settingAssistantFix      = "assistant.max_fix_rounds"
 	settingAssistantOutput   = "assistant.max_output_tokens"
+	// SettingAssistantModelParams 是默认模型的自定义请求参数（JSON 对象，ADR-520）；其他模型存 ai_model.params。
+	SettingAssistantModelParams = "assistant.model_params"
 )
+
+// aiProviders 是模型接入协议（第 14.2 节、ADR-520）；与 assistant.Provider* 一致。
+var aiProviders = []string{"openai_compatible", "openai_responses", "anthropic"}
+
+// aiProviderEnum 是能力输入 schema 中的协议枚举。
+var aiProviderEnum = `{"type":"string","enum":["openai_compatible","openai_responses","anthropic"]}`
+
+func isAIProvider(v any) bool {
+	s, ok := v.(string)
+	return ok && slices.Contains(aiProviders, s)
+}
+
+// checkModelParams 校验模型参数的取值：必须是 JSON 对象，规则见 contract.ValidateModelParams。
+func checkModelParams(provider string, v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "必须是 JSON 对象（参数名 → 值）"
+	}
+	return contract.ValidateModelParams(provider, m)
+}
 
 // validateAssistantSetting 校验 assistant.* 的取值；handled 为 false 表示不是助手设置键。
 func validateAssistantSetting(key string, v any) (handled bool, msg string) {
 	switch key {
 	case settingAssistantProvider:
-		if v != "openai_compatible" && v != "anthropic" {
-			return true, "必须是 openai_compatible 或 anthropic"
+		if !isAIProvider(v) {
+			return true, "必须是 openai_compatible、openai_responses 或 anthropic"
+		}
+	case SettingAssistantModelParams:
+		// 默认模型的协议是另一项设置，可能与参数分开保存，故按全部协议的保留字段校验
+		if msg := checkModelParams("", v); msg != "" {
+			return true, msg
 		}
 	case settingAssistantBaseURL:
 		s, _ := v.(string)
@@ -94,9 +126,10 @@ func (s *Service) assistantAdminSpecs() []contract.CapabilitySpec {
 	str := func(max int) string { return `{"type":"string","maxLength":` + strconv.Itoa(max) + `}` }
 	sp := querySpec("platform.assistant.test", "测试 AI 模型连接",
 		"以给定的模型接入参数（省略的字段取已保存的设置；apiKey 省略时沿用已保存的密钥）向模型服务发送一个极小的请求，返回是否连通、耗时、模型的简短回复与当前生效的流式总超时上限（streamTimeoutMs，助手每次模型调用的上限）。请求经统一出站客户端，总超时 30 秒；不保存任何设置。",
-		prop("provider", `{"type":"string","enum":["openai_compatible","anthropic"]}`)+","+prop("baseUrl", str(500))+","+
+		prop("provider", aiProviderEnum)+","+prop("baseUrl", str(500))+","+
 			prop("apiKey", str(4096))+","+prop("model", str(200))+","+
-			prop("modelKey", `{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$","description":"测试已保存的某个模型（platform.ai_model.list 的 key）；省略为默认模型"}`),
+			prop("modelKey", `{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,31}$","description":"测试已保存的某个模型（platform.ai_model.list 的 key）；省略为默认模型"}`)+","+
+			prop("params", `{"type":["object","null"],"maxProperties":20,"description":"模型参数（ADR-520）：给出时替换已保存的参数（null 或 {} = 不带参数）；省略时用已保存的"}`),
 		outSchema(`"ok":{"type":"boolean"},"model":{"type":"string"},"latencyMs":{"type":"integer"},"reply":{"type":"string"},"streamTimeoutMs":{"type":"integer"},`+
 			`"error":{"type":"object","properties":{"code":{"type":"string"},"message":{"type":"string"}},"required":["code","message"]}`, "ok"),
 		s.assistantTest, ex("测试已保存的设置", `{}`, ""))
@@ -108,19 +141,29 @@ func (s *Service) assistantAdminSpecs() []contract.CapabilitySpec {
 
 func (s *Service) assistantTest(ctx context.Context, c *contract.Call) (*contract.Result, error) {
 	var in struct {
-		Provider string `json:"provider"`
-		BaseURL  string `json:"baseUrl"`
-		APIKey   string `json:"apiKey"`
-		Model    string `json:"model"`
-		ModelKey string `json:"modelKey"`
+		Provider string          `json:"provider"`
+		BaseURL  string          `json:"baseUrl"`
+		APIKey   string          `json:"apiKey"`
+		Model    string          `json:"model"`
+		ModelKey string          `json:"modelKey"`
+		Params   json.RawMessage `json:"params"`
 	}
 	if err := decodeArgs(c, &in); err != nil {
 		return nil, err
 	}
+	paramsGiven, params, perr := parseModelParams(in.Params)
+	if perr != nil {
+		return nil, validation("params", reasonInvalid, perr.Error())
+	}
+	// 协议省略时（取已保存的）按全部协议的保留字段校验
+	if msg := checkModelParams(in.Provider, params); params != nil && msg != "" {
+		return nil, validation("params", reasonInvalid, msg)
+	}
 	if s.d.AssistantTest == nil {
 		return nil, contract.Errorf(contract.CodeUnavailable, "未提供模型连接测试")
 	}
-	r, err := s.d.AssistantTest(ctx, AssistantProbe{ModelKey: in.ModelKey, Provider: in.Provider, BaseURL: strings.TrimSpace(in.BaseURL), APIKey: in.APIKey, Model: strings.TrimSpace(in.Model)})
+	r, err := s.d.AssistantTest(ctx, AssistantProbe{ModelKey: in.ModelKey, Provider: in.Provider, BaseURL: strings.TrimSpace(in.BaseURL), APIKey: in.APIKey, Model: strings.TrimSpace(in.Model),
+		ParamsGiven: paramsGiven, Params: params})
 	if err != nil {
 		var ce *contract.Error
 		if !errors.As(err, &ce) {

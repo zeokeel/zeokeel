@@ -32,7 +32,7 @@ export const aiModelsZhCN = {
     defaultModelHint: '这是默认模型；它的接入方式在默认渠道的 "编辑渠道" 中修改。',
     testAfterSave: '这个渠道还没有模型，保存后可以在模型行测试连接。',
     default: '默认',
-    providerShort: { openai_compatible: 'OpenAI 兼容', anthropic: 'Anthropic' },
+    providerShort: { openai_compatible: 'OpenAI 兼容', openai_responses: 'OpenAI Responses', anthropic: 'Anthropic' },
     priced: '已定价',
     unpriced: '未定价',
     setPrice: '设置价目',
@@ -81,6 +81,21 @@ export const aiModelsZhCN = {
     vision: '支持读图',
     visionHint: '开启后员工发的图片会直接给模型看；模型不支持时请关闭，否则模型会报错。',
     visionTag: '可读图',
+    params: '模型参数',
+    paramsHint:
+      '可选。原样加进发给模型的请求，例如 temperature = 0.7、reasoning = {"effort":"low"}。值按 JSON 理解（数字、true / false、{…}），其他按文字；要传 "0.7" 这样的文字请加引号。',
+    paramKey: '参数名',
+    paramValue: '值',
+    paramAdd: '添加参数',
+    paramRemove: '删除参数',
+    paramError: {
+      keyRequired: '请填写参数名',
+      keyInvalid: '参数名只能包含字母、数字、下划线、点和连字符，且以字母或下划线开头（最多 64 个字符）',
+      duplicate: '参数 {{key}} 重复了',
+      reserved: '{{key}} 由平台填写，不能在这里设置（保留：{{reserved}}）',
+      tooMany: '最多 20 个参数',
+      tooLarge: '参数合计不能超过 8 KB',
+    },
     cancel: '取消',
     save: '保存',
     error: {
@@ -129,7 +144,11 @@ export const aiModelsEnUS = {
     defaultModelHint: 'This is the default model; change how it connects with "Edit channel" on the default channel.',
     testAfterSave: 'This channel has no models yet; after saving, test the connection from the model row.',
     default: 'Default',
-    providerShort: { openai_compatible: 'OpenAI compatible', anthropic: 'Anthropic' },
+    providerShort: {
+      openai_compatible: 'OpenAI compatible',
+      openai_responses: 'OpenAI Responses',
+      anthropic: 'Anthropic',
+    },
     priced: 'Priced',
     unpriced: 'No price',
     setPrice: 'Set price',
@@ -182,6 +201,22 @@ export const aiModelsEnUS = {
     visionHint:
       "When on, images employees send go to the model directly. Turn it off if the model doesn't support images, or the model will return errors.",
     visionTag: 'Reads images',
+    params: 'Model parameters',
+    paramsHint:
+      'Optional. Added as-is to every request sent to the model, e.g. temperature = 0.7 or reasoning = {"effort":"low"}. Values are read as JSON (numbers, true / false, {…}); anything else is text. Quote text that looks like a number, e.g. "0.7".',
+    paramKey: 'Parameter',
+    paramValue: 'Value',
+    paramAdd: 'Add parameter',
+    paramRemove: 'Remove parameter',
+    paramError: {
+      keyRequired: 'Enter a parameter name',
+      keyInvalid:
+        'Use letters, digits, underscores, dots and hyphens, starting with a letter or underscore (up to 64 characters)',
+      duplicate: '{{key}} is listed twice',
+      reserved: '{{key}} is set by the platform and cannot be changed here (reserved: {{reserved}})',
+      tooMany: 'Up to 20 parameters',
+      tooLarge: 'Parameters must total 8 KB or less',
+    },
     cancel: 'Cancel',
     save: 'Save',
     error: {

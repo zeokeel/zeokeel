@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { withModelChange } from './aiModel.ts'
 import {
   activePrice,
+  asProvider,
   type ChannelGroup,
   channelFormErrors,
   channelFormFrom,
@@ -220,6 +221,7 @@ describe('模型列表逻辑', () => {
       model: 'qwen-turbo',
       maxOutputTokens: null,
       contextWindow: null,
+      params: null,
     })
     expect(modelSaveInput({ ...emptyModelForm(), model: 'x' }, 'default')).toMatchObject({
       channelKey: 'default',
@@ -228,8 +230,57 @@ describe('模型列表逻辑', () => {
   })
 
   it('测试连接：以某个已保存模型为底（省略的字段取它的），默认模型不带 modelKey', () => {
-    expect(modelTestInput(modelFormFrom(cheap), cheap.key)).toEqual({ modelKey: 'm1a2b3c4d', model: 'qwen-turbo' })
-    expect(modelTestInput({ ...emptyModelForm(), model: 'm' })).toEqual({ model: 'm' })
+    expect(modelTestInput(modelFormFrom(cheap), cheap.key)).toEqual({
+      modelKey: 'm1a2b3c4d',
+      model: 'qwen-turbo',
+      params: null,
+    })
+    expect(modelTestInput({ ...emptyModelForm(), model: 'm' })).toEqual({ model: 'm', params: null })
+  })
+
+  it('模型参数（ADR-520）：表单还原、保存与测试连接都带当前参数', () => {
+    const f = modelFormFrom({ ...cheap, params: { temperature: 0.2 } })
+    expect(f.params).toEqual([{ key: 'temperature', value: '0.2' }])
+    expect(modelSaveInput(f, 'c0a1b2c3d', cheap.key).params).toEqual({ temperature: 0.2 })
+    expect(modelTestInput(f, cheap.key).params).toEqual({ temperature: 0.2 })
+    expect(modelFormErrors({ ...f, params: [{ key: 'messages', value: '[]' }] }).params).toBe('params')
+    expect(modelFormErrors({ ...f, provider: 'openai_responses', params: [{ key: 'messages', value: '1' }] })).toEqual(
+      {},
+    )
+    // Responses 协议的渠道
+    expect(asProvider('openai_responses')).toBe('openai_responses')
+    expect(asProvider('')).toBe('openai_compatible')
+    expect(modelFormFrom({ ...cheap, provider: 'openai_responses' }).provider).toBe('openai_responses')
+    expect(channelFormFrom({ ...(chList.channels?.[1] as AiChannelView), provider: 'openai_responses' }).provider).toBe(
+      'openai_responses',
+    )
+  })
+
+  it('默认模型的参数写 assistant.model_params；清空时写 {}', () => {
+    const saved = { provider: 'openai_compatible', model: 'qwen-max', hasApiKey: true, modelParams: { top_p: 0.5 } }
+    const f = defaultModelForm(saved)
+    expect(f.params).toEqual([{ key: 'top_p', value: '0.5' }])
+    expect(defaultModelPayload(f, saved)).toBeUndefined()
+    expect(defaultModelPayload({ ...f, params: [{ key: 'top_p', value: '0.6' }] }, saved)).toEqual({
+      values: { 'assistant.model_params': { top_p: 0.6 } },
+    })
+    expect(defaultModelPayload({ ...f, params: [] }, saved)).toEqual({ values: { 'assistant.model_params': {} } })
+    // 键顺序不同（jsonb 按长度排序）不算改动
+    const ordered = { ...saved, modelParams: { top_p: 0.5, reasoning: { effort: 'low', summary: 'auto' } } }
+    expect(
+      defaultModelPayload(
+        {
+          ...defaultModelForm(ordered),
+          params: [
+            { key: 'reasoning', value: '{"summary":"auto","effort":"low"}' },
+            { key: 'top_p', value: '0.5' },
+          ],
+        },
+        ordered,
+      ),
+    ).toBeUndefined()
+    const none = { provider: 'openai_compatible', model: 'qwen-max', hasApiKey: true }
+    expect(defaultModelPayload(defaultModelForm(none), none)).toBeUndefined()
   })
 
   it('测试连接的底：编辑用自己；新增在默认渠道用默认模型；其他渠道用渠道下第一个模型，没有模型时不能测试', () => {

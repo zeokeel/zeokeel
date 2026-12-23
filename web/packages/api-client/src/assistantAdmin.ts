@@ -13,7 +13,8 @@ export interface AssistantSystemStatus {
   maxTokensPerDay?: number
 }
 
-export type AssistantProvider = 'openai_compatible' | 'anthropic'
+/** 模型接入协议（ADR-520）：OpenAI Chat Completions 兼容、OpenAI Responses、Anthropic Messages。 */
+export type AssistantProvider = 'openai_compatible' | 'openai_responses' | 'anthropic'
 
 /** platform.assistant.test 的输入：省略的字段取已保存的设置；apiKey 省略时沿用已保存的密钥。 */
 export interface AssistantTestInput {
@@ -23,6 +24,8 @@ export interface AssistantTestInput {
   baseUrl?: string
   apiKey?: string
   model?: string
+  /** 模型参数（ADR-520）：给出时替换已保存的参数（null = 不带参数）；省略时用已保存的。 */
+  params?: Record<string, unknown> | null
 }
 
 /** platform.assistant.test 的输出：模型服务的错误以 ok = false 返回。 */

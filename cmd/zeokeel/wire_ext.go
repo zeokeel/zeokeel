@@ -82,6 +82,11 @@ func assistantSettingsFrom(all map[string]json.RawMessage, decrypt func(string) 
 		}
 		s.ContextWindow = &n
 	}
+	if raw, ok := all[platform.SettingAssistantModelParams]; ok { // 默认模型的模型参数（ADR-520）
+		if err := json.Unmarshal(raw, &s.Params); err != nil {
+			return assistant.Settings{}, fmt.Errorf("设置 %s 必须是 JSON 对象: %w", platform.SettingAssistantModelParams, err)
+		}
+	}
 	// "支持读图"（ADR-430）：显式设置优先，否则按协议与型号推断。
 	if raw, ok := all[platform.SettingAssistantVision]; ok {
 		if err := json.Unmarshal(raw, &s.Vision); err != nil {

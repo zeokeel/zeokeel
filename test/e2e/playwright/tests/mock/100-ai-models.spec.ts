@@ -72,7 +72,7 @@ test('管理员添加便宜模型并按用途选用 @mock', async ({ page, backe
   await expect(page.locator('#aim-vision')).toHaveAttribute('aria-checked', 'false')
   await page.locator('[data-action="ai-model-dialog-test"]').click()
   await expect(dialog.locator('[data-zk="ai-test-result"]')).toHaveAttribute('data-ok', 'true')
-  expect(st.tests.at(-1)).toEqual({ model: 'qwen-turbo' })
+  expect(st.tests.at(-1)).toEqual({ model: 'qwen-turbo', params: null })
   await shot(page, '02-add-model-dialog')
   await page.locator('[data-action="ai-model-dialog-save"]').click()
   await expect(dialog).toBeHidden()

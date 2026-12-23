@@ -673,7 +673,7 @@ CREATE TABLE platform.agent_browser_cmd (    -- 跨实例下发浏览器动作
 CREATE TABLE platform.ai_model (
   key               text PRIMARY KEY CHECK (key ~ '^[a-z][a-z0-9_-]{0,31}$'),
   title             text NOT NULL DEFAULT '',   -- 空 = 界面显示模型名
-  provider          text NOT NULL CHECK (provider IN ('openai_compatible','anthropic')),
+  provider          text NOT NULL CHECK (provider IN ('openai_compatible','openai_responses','anthropic')),  -- 0073 增加 openai_responses（ADR-520）
   base_url          text NOT NULL,
   api_key           text NOT NULL,              -- 密文（与 assistant.api_key 同一 DEK 用途），永不回显
   model             text NOT NULL,
@@ -1726,7 +1726,7 @@ CREATE TABLE platform.agent_wechat_outbox (
 > **定稿：第五轮实现（ADR-279、ADR-280，取代 ADR-182 的草案设计）。** 用户决策 "不要让用户选择模型，开箱即用"：**员工侧不出现任何模型选择**；多模型只在管理端配置，平台按用途自动选用；只配一个模型时一切照常。
 
 - **默认模型**就是第 14.2 节的 `assistant.*` 设置（存储与写法不变，`platform.settings.update` 照常可写；升级零数据搬移，已有 API Key 密文原样保留）。另有 `assistant.model_key`（缺省 `default`）与 `assistant.model_title`（缺省空，界面显示模型名）。默认模型的 "支持读图" 存 `assistant.supports_vision`（布尔，缺省 = 按协议与型号推断，ADR-430）。
-- **其他模型**存 `platform.ai_model`（迁移 0029）：`key`（服务端生成，`m` + 8 位十六进制）、`title`、`provider`（`openai_compatible` / `anthropic`）、`base_url`、`api_key`（与 `assistant.api_key` 同一 DEK 用途加密，永不回显）、`model`、`max_output_tokens`（可空 = 默认 16000）、`supports_vision`（迁移 0060，可空 = 按协议与型号推断，ADR-430）。全平台每日 token 上限与自动修复轮数仍是全局设置。
+- **其他模型**存 `platform.ai_model`（迁移 0029）：`key`（服务端生成，`m` + 8 位十六进制）、`title`、`provider`（`openai_compatible` / `openai_responses` / `anthropic`，ADR-520）、`base_url`、`api_key`（与 `assistant.api_key` 同一 DEK 用途加密，永不回显）、`model`、`max_output_tokens`（可空 = 默认 16000）、`supports_vision`（迁移 0060，可空 = 按协议与型号推断，ADR-430）。全平台每日 token 上限与自动修复轮数仍是全局设置。
 - **渠道（ADR-491，迁移 0070）**：渠道是一套接入方式（协议、服务地址、API Key），模型挂在渠道下，只保存模型名、名称与参数（输出上限、上下文长度、读图）。**默认渠道**（`key = default`）就是 `assistant.provider` / `base_url` / `api_key`，默认模型始终在默认渠道；**其他渠道**存 `platform.ai_channel`（`key` 为 `c` + 8 位，`title`、`provider`、`base_url`、`api_key`，密钥同一加密用途，最多 20 个）。`ai_model.channel_key` 为所属渠道（`default` 或 `ai_channel.key`），模型的接入方式一律取渠道（`ai_model` 上的 `provider` / `base_url` / `api_key` 列只是旧数据与建行时的副本，不再读取）。迁移时既有的每个非默认模型各自成为一个渠道（接入方式与密文原样搬移，名称取地址的主机名）。改渠道的地址或密钥，渠道下的模型随之生效；渠道下还有模型时不能删除，默认渠道不能删除。价目仍按模型名（第 20.5 节），在模型行内显示与设置。
 - **按用途选用**（`assistant.model_routes = {用途: key}`）：
 
@@ -1744,6 +1744,7 @@ CREATE TABLE platform.agent_wechat_outbox (
 - **能力**（仅界面、仅平台管理员）：`platform.ai_model.list`、`platform.ai_model.save`（新增或修改非默认模型：给 `channelKey` 时只填模型名与参数；不给时按 `provider` / `baseUrl` / `apiKey` 自动建渠道，新增时 `apiKey` 必填——兼容旧调用）、`platform.ai_channel.save` / `platform.ai_channel.delete`（ADR-491；`platform.ai_model.list` 另返回 `channels`，第一个为默认渠道，每个带模型数）、`platform.ai_model.delete`、`platform.ai_model.set_default`、`platform.ai_model.routes.set`；`platform.assistant.test` 增加 `modelKey`（省略的字段取该模型已保存的值）。
 - **支持读图（第八轮 r8vision，ADR-430）**：每个模型有 "支持读图" 开关，读图能力以它为准（不再按协议硬判断）。存储：非默认模型为 `ai_model.supports_vision`（迁移 0060），默认模型为设置 `assistant.supports_vision`；为空时按协议与型号推断——`anthropic` 一律支持；`openai_compatible` 按模型名（不区分大小写）含下列任一片段判为支持：`gpt-4o`、`gpt-4.1`、`gpt-4-turbo`、`gpt-5`、`vision`、`-vl`、`qvq`、`omni`、`gemini`、`claude`、`glm-4v`、`glm-4.1v`、`glm-4.5v`、`llava`、`pixtral`、`internvl`、`minicpm-v`、`kimi-vl`、`step-1v`、`doubao-seed`、`llama-4`、`mistral-medium`、`mistral-small-3`，或是 `o1` / `o3` / `o4` 系列（名称或 `/` 之后以 `o1`、`o3`、`o4` 开头，其后为结尾或 `-`）；其余（如 `deepseek-chat`、`qwen-max`）不支持。`platform.ai_model.list` 每行增加 `vision`（生效值）与 `visionAuto`（是否为推断值）；`platform.ai_model.save` 增加可选 `vision`（布尔；`null` = 恢复推断；修改时省略 = 不变）；默认模型经 `platform.settings.update` 写 `assistant.supports_vision`（布尔）。设为默认（交换）时开关随模型移动。界面：默认模型表单与 "添加 / 编辑模型" 对话框都有 "支持读图" 开关，新建时按当前协议与模型名给出推断值（员工改了开关后不再随输入变化），说明 "开启后员工发的图片会直接给模型看；模型不支持时请关闭，否则模型会报错"；模型列表行显示 "可读图" 标签。前端推断规则与后端同一组用例（`internal/platform` 的 `TestInferAIModelVision`、`@zeokeel/api-client` 的 `aiModels.test.ts`）。
 - **上下文长度（ADR-465）**：每个模型有 "上下文长度"（token，8000–2000000，空 = 128000）。存储：非默认模型为 `ai_model.context_window`（迁移 0063，可空），默认模型为设置 `assistant.context_window`；设为默认时随模型移动（未设置对应删除设置）。`platform.ai_model.list/save` 的视图与输入增加 `contextWindow`（null = 未设置）。平台通过可选接口 `AgentContextModel.ContextWindow(ctx, purpose)` 取本次用途所选模型的值（返回 0 时沿用 `assistant.context_window`）；非默认模型未设置时按 128000，不继承默认模型的值。
+- **OpenAI Responses 与模型参数（ADR-520，迁移 0073）**：协议增加 `openai_responses`（`ai_channel.provider`、`ai_model.provider` 与 `assistant.provider` 都可取，协议细节见第 14.2 节）。每个模型有 "模型参数"：非默认模型为 `ai_model.params`（jsonb 对象，可空），默认模型为设置 `assistant.model_params`；设为默认时随模型移动（没有参数对应删除设置）。`platform.ai_model.list/save` 的视图与输入增加 `params`（`save` 省略 = 新增时无、修改时不变；`null` 或 `{}` = 清除），保存时按所属渠道的协议校验保留字段（默认渠道未配置时按三种协议的并集）；非默认模型未设置时没有参数，不继承默认模型的。
 - **计价**：按模型名取第 20.5 节 `model_price`；列表显示 "已定价 / 未定价" 并链接到价目页；计费前置检查（doctor、计费概览）检查所有在用模型。开启拦截时未定价模型被 `price_missing` 拒绝，界面提示先补价目。
 
 ## 21.16 用量与计费

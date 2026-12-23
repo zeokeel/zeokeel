@@ -43,6 +43,16 @@ describe('savedFromSettings / formFromSaved', () => {
     expect(f.maxTokensPerDay).toBe('200000')
     expect(JSON.stringify(f)).not.toContain('***')
   })
+  it('OpenAI Responses 协议与默认模型的参数（ADR-520）', () => {
+    const saved = savedFromSettings({
+      'assistant.provider': 'openai_responses',
+      'assistant.model_params': { temperature: 0.2 },
+    })
+    expect(saved.provider).toBe('openai_responses')
+    expect(saved.modelParams).toEqual({ temperature: 0.2 })
+    expect(formFromSaved(saved).provider).toBe('openai_responses')
+    expect(savedFromSettings({ 'assistant.model_params': [1] }).modelParams).toBeUndefined()
+  })
   it('未设置密钥时表单直接要求输入', () => {
     const f = formFromSaved(savedFromSettings({}))
     expect(f.replaceKey).toBe(true)
@@ -64,6 +74,7 @@ describe('aiErrors（与后端 validateAssistantSetting 一致）', () => {
   it('模型名：openai_compatible 必填，anthropic 可省略（默认模型）；最多 200 个字符', () => {
     expect(aiErrors({ ...base(), model: '  ' }, true).model).toBe('required')
     expect(aiErrors({ ...base(), provider: 'anthropic', model: '' }, true).model).toBeUndefined()
+    expect(aiErrors({ ...base(), provider: 'openai_responses', model: '' }, true).model).toBe('required')
     expect(aiErrors({ ...base(), model: 'x'.repeat(201) }, true).model).toBe('tooLong')
   })
   it('自动修复轮数 0–5 的整数；每日上限为不小于 0 的整数', () => {

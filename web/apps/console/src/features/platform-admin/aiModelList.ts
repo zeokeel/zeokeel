@@ -19,10 +19,12 @@ import {
   formFromSaved,
   MAX_OUTPUT_TOKENS,
   MIN_OUTPUT_TOKENS,
+  MODEL_PARAMS_KEY,
   pickPayload,
   type SavedAi,
 } from './aiModel.ts'
 import type { BillingPrice } from './billingLogic.ts'
+import { canonicalJson, type ParamRow, paramsInvalid, paramsToRows, rowsToParams } from './modelParams.ts'
 
 export const MAX_MODEL_TITLE = 40
 
@@ -40,10 +42,12 @@ export interface ModelForm {
   vision: boolean
   /** 管理员设置过；为 false 时随协议与模型名推断（编辑时保存为自动判断）。 */
   visionTouched: boolean
+  /** 模型参数（ADR-520）的表格行。 */
+  params: ParamRow[]
 }
 
-export type ModelField = 'title' | 'model' | 'maxOutputTokens' | 'contextWindow'
-export type ModelErrorReason = 'required' | 'url' | 'tooLong' | 'outputRange' | 'contextRange'
+export type ModelField = 'title' | 'model' | 'maxOutputTokens' | 'contextWindow' | 'params'
+export type ModelErrorReason = 'required' | 'url' | 'tooLong' | 'outputRange' | 'contextRange' | 'params'
 export type ModelErrors = Partial<Record<ModelField, ModelErrorReason>>
 
 /** 名称为空时显示模型名。 */
@@ -56,7 +60,9 @@ export function showRouting(l: AiModelListOutput): boolean {
   return l.models.length > 1
 }
 
-const asProvider = (p: string): AssistantProvider => (p === 'anthropic' ? 'anthropic' : 'openai_compatible')
+/** 渠道的协议字符串 → 表单协议（未配置或未知时按 OpenAI 兼容）。 */
+export const asProvider = (p: string): AssistantProvider =>
+  p === 'anthropic' || p === 'openai_responses' ? p : 'openai_compatible'
 
 export function emptyModelForm(provider: AssistantProvider = 'openai_compatible'): ModelForm {
   return {
@@ -67,6 +73,7 @@ export function emptyModelForm(provider: AssistantProvider = 'openai_compatible'
     contextWindow: '',
     vision: provider === 'anthropic',
     visionTouched: false,
+    params: [],
   }
 }
 
@@ -79,6 +86,7 @@ export function modelFormFrom(m: AiModelView): ModelForm {
     contextWindow: m.contextWindow ? String(m.contextWindow) : '',
     vision: m.vision ?? inferModelVision(m.provider, m.model),
     visionTouched: m.visionAuto === false,
+    params: paramsToRows(m.params),
   }
 }
 
@@ -96,6 +104,7 @@ export function modelFormErrors(f: ModelForm): ModelErrors {
     e.maxOutputTokens = 'outputRange'
   }
   if (!contextWindowValid(f.contextWindow)) e.contextWindow = 'contextRange'
+  if (paramsInvalid(f.params, f.provider)) e.params = 'params'
   return e
 }
 
@@ -109,6 +118,7 @@ export function modelSaveInput(f: ModelForm, channelKey: string, key?: string): 
     model: f.model.trim(),
     maxOutputTokens: out === '' ? null : Number(out),
     contextWindow: f.contextWindow.trim() === '' ? null : Number(f.contextWindow.trim()),
+    params: rowsToParams(f.params),
   }
   // 新建时总是带上开关值；编辑时只有管理员设置过才提交，否则保持自动判断
   if (!key || f.visionTouched) input.vision = f.vision
@@ -120,6 +130,7 @@ export function modelTestInput(f: ModelForm, base?: string): AssistantTestInput 
   const p: AssistantTestInput = base ? { modelKey: base } : {}
   const model = f.model.trim()
   if (model) p.model = model
+  p.params = rowsToParams(f.params) // 测试界面上的参数（未保存的也算，ADR-520）
   return p
 }
 
@@ -233,6 +244,7 @@ export function defaultModelForm(s: SavedAi): ModelForm {
     contextWindow: s.contextWindow ? String(s.contextWindow) : '',
     vision: f.vision,
     visionTouched: f.visionTouched,
+    params: paramsToRows(s.modelParams),
   }
 }
 
@@ -247,7 +259,13 @@ export function defaultModelPayload(f: ModelForm, s: SavedAi): SettingsBatchUpda
     vision: f.vision,
     visionTouched: f.visionTouched,
   }
-  return pickPayload(batchPayload(next, s), DEFAULT_MODEL_KEYS)
+  const out = pickPayload(batchPayload(next, s), DEFAULT_MODEL_KEYS) ?? {}
+  // 模型参数（ADR-520）：有变化时提交；清空写 {}（设置值必须是对象）
+  const params = rowsToParams(f.params)
+  if (canonicalJson(params ?? {}) !== canonicalJson(s.modelParams ?? {})) {
+    out.values = { ...out.values, [MODEL_PARAMS_KEY]: params ?? {} }
+  }
+  return out.values || out.secrets ? out : undefined
 }
 
 /** 模型名当前生效（没有结束时间）的最新价目。 */

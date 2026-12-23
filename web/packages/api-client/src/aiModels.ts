@@ -34,6 +34,8 @@ export interface AiModelView {
   visionAuto?: boolean
   /** 所属渠道（ADR-491）：default = 默认渠道；旧后端缺失。 */
   channelKey?: string
+  /** 模型参数（ADR-520）：并入请求体顶层的自定义参数；null = 无，旧后端缺失。 */
+  params?: Record<string, unknown> | null
 }
 
 /** 默认渠道的 key（即 assistant.* 设置，默认模型所在，ADR-491）。 */
@@ -89,6 +91,29 @@ export interface AiModelSaveInput {
   apiKey?: string
   /** 支持读图（ADR-430）：null = 恢复推断；省略 = 修改时不变、新增时推断。 */
   vision?: boolean | null
+  /** 模型参数（ADR-520）：null 或 {} = 清除；省略 = 修改时不变、新增时无。 */
+  params?: Record<string, unknown> | null
+}
+
+/** 默认模型的模型参数设置键（经 platform.settings.update 写入，JSON 对象，ADR-520）。 */
+export const ASSISTANT_MODEL_PARAMS = 'assistant.model_params'
+
+/** 模型参数的数量与大小上限、参数名规则（与后端 contract.ValidateModelParams 一致）。 */
+export const MAX_MODEL_PARAMS = 20
+export const MAX_MODEL_PARAMS_BYTES = 8 * 1024
+export const MODEL_PARAM_KEY = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/
+
+/** 各协议由平台填写、不能用模型参数覆盖的请求体字段（与后端 contract.ReservedModelParams 一致）。 */
+const RESERVED_MODEL_PARAMS: Record<AssistantProvider, readonly string[]> = {
+  openai_compatible: ['model', 'messages', 'stream', 'stream_options', 'tools', 'max_tokens', 'max_completion_tokens'],
+  openai_responses: ['model', 'input', 'instructions', 'stream', 'tools', 'max_output_tokens'],
+  anthropic: ['model', 'messages', 'system', 'stream', 'tools', 'max_tokens'],
+}
+
+/** 协议的保留字段（按字母序）；协议为空（未知）时为全部协议的并集。 */
+export function reservedModelParams(provider: AssistantProvider | ''): string[] {
+  const all = provider === '' ? Object.values(RESERVED_MODEL_PARAMS).flat() : RESERVED_MODEL_PARAMS[provider]
+  return [...new Set(all)].sort()
 }
 
 /** 默认模型 "支持读图" 的设置键（经 platform.settings.update 写入，ADR-430）。 */
@@ -123,11 +148,11 @@ const O_SERIES = /(^|\/)o[134](-|$)/
 
 /**
  * 按协议与型号推断模型能否读图（ADR-430，第 21.15 节；与后端 platform.InferAIModelVision 同一规则）：
- * anthropic 一律支持；openai_compatible 按模型名中的已知视觉模型片段判断；其他不支持。
+ * anthropic 一律支持；openai_compatible / openai_responses 按模型名中的已知视觉模型片段判断；其他不支持。
  */
 export function inferModelVision(provider: string, model: string): boolean {
   if (provider === 'anthropic') return true
-  if (provider !== 'openai_compatible') return false
+  if (provider !== 'openai_compatible' && provider !== 'openai_responses') return false
   const m = model.trim().toLowerCase()
   if (m === '') return false
   return VISION_HINTS.some((h) => m.includes(h)) || O_SERIES.test(m)

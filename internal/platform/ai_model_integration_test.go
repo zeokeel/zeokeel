@@ -13,7 +13,7 @@ import (
 
 var aiModelTestSettings = []string{
 	"assistant.provider", "assistant.base_url", "assistant.model", "assistant.api_key", "assistant.max_output_tokens",
-	SettingAIModelKey, SettingAIModelTitle, SettingAIModelRoutes, SettingAILightAuto, SettingAssistantVision,
+	SettingAIModelKey, SettingAIModelTitle, SettingAIModelRoutes, SettingAILightAuto, SettingAssistantVision, SettingAssistantModelParams,
 }
 
 func newAIModelEnv(t *testing.T) *testEnv {

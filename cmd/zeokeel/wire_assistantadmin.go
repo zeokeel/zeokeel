@@ -61,6 +61,9 @@ func assistantProbe(ctx context.Context, src assistant.SettingsSource, d assista
 			*o.dst = o.v
 		}
 	}
+	if p.ParamsGiven {
+		s.Params = p.Params // 保存前测试界面上的模型参数（ADR-520）
+	}
 	r, err := assistant.Probe(ctx, s, d)
 	return platform.AssistantProbeResult{Model: r.Model, Reply: r.Reply, LatencyMs: r.Latency.Milliseconds(),
 		StreamTimeoutMs: streamTimeout.Milliseconds()}, err

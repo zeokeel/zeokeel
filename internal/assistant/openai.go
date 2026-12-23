@@ -108,6 +108,7 @@ func (p *openAIProvider) Stream(ctx context.Context, req *Request, onText func(s
 		}
 		body["tools"] = tools
 	}
+	applyModelParams(ProviderOpenAICompatible, body, p.s.Params)
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+p.s.APIKey)
 	rc, err := postStream(ctx, p.d, p.s.BaseURL+"/chat/completions", body, h)

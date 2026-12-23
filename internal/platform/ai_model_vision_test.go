@@ -11,13 +11,17 @@ func TestInferAIModelVision(t *testing.T) {
 	no := []string{"deepseek-chat", "deepseek-reasoner", "qwen-max", "qwen-turbo", "glm-4-plus", "kimi-k2", "moonshot-v1-8k",
 		"gpt-3.5-turbo", "yi-large", "baichuan4", "", "pro1"}
 	for _, m := range yes {
-		if !InferAIModelVision("openai_compatible", m) {
-			t.Errorf("%s 应推断为支持读图", m)
+		for _, p := range []string{"openai_compatible", "openai_responses"} {
+			if !InferAIModelVision(p, m) {
+				t.Errorf("%s %s 应推断为支持读图", p, m)
+			}
 		}
 	}
 	for _, m := range no {
-		if InferAIModelVision("openai_compatible", m) {
-			t.Errorf("%q 应推断为不支持读图", m)
+		for _, p := range []string{"openai_compatible", "openai_responses"} {
+			if InferAIModelVision(p, m) {
+				t.Errorf("%s %q 应推断为不支持读图", p, m)
+			}
 		}
 	}
 	if !InferAIModelVision("anthropic", "anything") || !InferAIModelVision("anthropic", "") {

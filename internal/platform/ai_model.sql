@@ -3,19 +3,19 @@
 
 -- name: list
 SELECT m.key, m.title, coalesce(c.provider, m.provider), coalesce(c.base_url, m.base_url), coalesce(c.api_key, m.api_key),
-       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key
+       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key, m.params
 FROM platform.ai_model m LEFT JOIN platform.ai_channel c ON c.key = m.channel_key
 ORDER BY m.title, m.model, m.key;
 
 -- name: get
 SELECT m.key, m.title, coalesce(c.provider, m.provider), coalesce(c.base_url, m.base_url), coalesce(c.api_key, m.api_key),
-       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key
+       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key, m.params
 FROM platform.ai_model m LEFT JOIN platform.ai_channel c ON c.key = m.channel_key
 WHERE m.key = $1;
 
 -- name: get_for_update
 SELECT m.key, m.title, coalesce(c.provider, m.provider), coalesce(c.base_url, m.base_url), coalesce(c.api_key, m.api_key),
-       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key
+       m.model, m.max_output_tokens, m.supports_vision, m.context_window, m.channel_key, m.params
 FROM platform.ai_model m LEFT JOIN platform.ai_channel c ON c.key = m.channel_key
 WHERE m.key = $1
 FOR UPDATE OF m;
@@ -25,15 +25,17 @@ SELECT count(*) FROM platform.ai_model;
 
 -- name: insert
 -- provider / base_url / api_key 列只是建行时渠道的副本（读取一律以渠道为准，ADR-491）。
-INSERT INTO platform.ai_model (key, title, provider, base_url, api_key, model, max_output_tokens, updated_by, updated_at, supports_vision, context_window, channel_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
+INSERT INTO platform.ai_model (key, title, provider, base_url, api_key, model, max_output_tokens, updated_by, updated_at, supports_vision, context_window, channel_key, params)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb);
 
 -- name: update
--- $10 = false 时保留原 "支持读图" 开关（请求省略），否则写入 $11（NULL = 恢复推断，ADR-430）；接入方式在渠道上（ADR-491）。
+-- $8 = false 时保留原 "支持读图" 开关（请求省略），否则写入 $9（NULL = 恢复推断，ADR-430）；接入方式在渠道上（ADR-491）。
+-- $11 = false 时保留原模型参数（请求省略），否则写入 $12（NULL = 清除，ADR-520）。
 UPDATE platform.ai_model
 SET title = $2, channel_key = $3, model = $4, max_output_tokens = $5, updated_by = $6, updated_at = $7,
     supports_vision = CASE WHEN $8::boolean THEN $9::boolean ELSE supports_vision END,
-    context_window = $10
+    context_window = $10,
+    params = CASE WHEN $11::boolean THEN $12::jsonb ELSE params END
 WHERE key = $1;
 
 -- name: delete

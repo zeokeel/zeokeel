@@ -4136,6 +4136,17 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-520 OpenAI Responses 协议与模型参数（已接受，2026-12-23，GitHub issue #2，用户要求 "issues2 你按照推荐的来。并且要支持 openAI 两种协议和 anthropic 协议"；修订第 14.2、14.2.1、21.15 节）
+
+- **背景**：issue #2 要求为模型设置 `temperature`、思考开关等厂商参数，平台只发固定的几个字段，管理员没有办法加。另外平台只支持 OpenAI Chat Completions 兼容接口与 Anthropic Messages，OpenAI 新模型的推理摘要等能力只在 Responses API 上提供。
+- **决策**：
+  1. 协议增加 `openai_responses`（`POST {base}/responses`，`store: false`，`instructions` + `input` 项 + 函数工具，按 Responses 的流事件解析文本、思考、函数调用、用量与结束原因，第 14.2 节）。迁移 0073 放宽 `ai_channel` 与 `ai_model` 的 `provider` CHECK。
+  2. 每个模型可设 "模型参数"：键值对，原样并入请求体顶层，三种协议都支持。存储：非默认模型 `ai_model.params`（jsonb 对象，迁移 0073），默认模型设置 `assistant.model_params`；设为默认时随模型移动。
+  3. 平台填写的字段（模型名、消息 / 输入、系统提示词、工具、流式、输出上限）按协议列为保留字段，不能用参数覆盖；最多 20 个参数、合计 8 KB、参数名 `^[A-Za-z_][A-Za-z0-9_.-]{0,63}$`。规则放在 `contract.ValidateModelParams`：platform（保存时）与 assistant（发送时跳过保留字段）同层，不能互相 import。默认模型的协议是另一项设置、可能单独保存，`assistant.model_params` 按三种协议保留字段的并集校验；非默认模型按所属渠道的协议校验。
+  4. `platform.assistant.test` 增加可选 `params`（替换已保存的），模型对话框的 "测试" 带上界面上未保存的参数。
+  5. 控制台模型对话框增加 "模型参数" 表格：值是合法 JSON 时按 JSON（数字、布尔、对象），否则按文字；保留字段、重复、格式错误逐行提示。比较默认模型参数是否改动时按键排序（jsonb 会改变键的顺序）。
+- **后果**：`contract` 只增加函数，向后兼容；无新依赖。数据库结构版本 73。可以直接回到 v1.0.11：迁移只增不改，旧版本不读 `params`（参数不生效，再升级后恢复）；协议为 `openai_responses` 的渠道与默认模型在旧版本里报 "未知协议"、不可用，其他模型照常。参数原样转发，平台不检查参数对具体模型是否有效，错误由模型服务返回并显示在测试结果里。回归用例：`internal/contract` 的 `TestValidateModelParams`；`internal/assistant` 的 `TestProvidersSendModelParams`、`TestOpenAIResponsesStream`、`TestOpenAIResponsesStopReasons`、`TestOpenAIResponsesErrors`；`internal/platform` 的 `TestAIModelParams`、`TestAIChannelOpenAIResponses`；`cmd/zeokeel` 的 `TestModelParamsWiring`；控制台 `modelParams.test.ts`、`modelParamsEditor.test.tsx`；端到端 `tests/mock/156-ai-model-params.spec.ts`。
+
 ## ADR-519 官网改版：企业风格、产品下拉顶栏、动态架构图；用户文档按版本发布到官网（已接受，2026-12-23，用户要求 "官网这个还是要整体改一下……整体架构图也没有一个展示的动效。要企业级的那种风格"、"整个文档架构顶栏都要改动……文档要支持多个版本……要任意版本的客户都可以找到自己的文档"；补充 ADR-514）
 
 - **背景**：ADR-514 的官网只有简单的页头和正文版式，架构图是静态的；`/docs/` 只是一张链到 GitHub 的列表，客户找不到与自己所装版本对应的文档。

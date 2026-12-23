@@ -96,10 +96,12 @@ export const messages = {
       provider: '接口类型',
       providerName: {
         openai_compatible: 'OpenAI 兼容接口',
+        openai_responses: 'OpenAI Responses',
         anthropic: 'Anthropic',
       },
       providerDesc: {
-        openai_compatible: '通义千问 Qwen、DeepSeek、vLLM 自建模型与各类模型网关选这一项',
+        openai_compatible: '通义千问 Qwen、DeepSeek、vLLM 自建模型与各类模型网关选这一项（Chat Completions 接口）',
+        openai_responses: 'OpenAI Responses API（/v1/responses），OpenAI 官方与支持该接口的网关选这一项',
         anthropic: 'Anthropic Messages API（Claude 系列模型）',
       },
       baseUrl: '服务地址',
@@ -1172,10 +1174,12 @@ export const messages = {
       provider: 'API type',
       providerName: {
         openai_compatible: 'OpenAI-compatible',
+        openai_responses: 'OpenAI Responses',
         anthropic: 'Anthropic',
       },
       providerDesc: {
-        openai_compatible: 'Choose this for Qwen, DeepSeek, self-hosted vLLM and model gateways',
+        openai_compatible: 'Choose this for Qwen, DeepSeek, self-hosted vLLM and model gateways (Chat Completions API)',
+        openai_responses: 'OpenAI Responses API (/v1/responses), for OpenAI and gateways that support it',
         anthropic: 'Anthropic Messages API (Claude models)',
       },
       baseUrl: 'Base URL',

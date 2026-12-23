@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -14,7 +15,8 @@ import (
 // assistant.* 的取值校验（第 14.2 节）：与控制台 "AI 模型" 页的前端校验一致。
 func TestValidateAssistantSettings(t *testing.T) {
 	ok := map[string][]string{
-		"assistant.provider":           {`"openai_compatible"`, `"anthropic"`},
+		"assistant.provider":           {`"openai_compatible"`, `"openai_responses"`, `"anthropic"`},
+		"assistant.model_params":       {`{}`, `{"temperature":0.7,"reasoning":{"effort":"low"},"enable_thinking":false}`},
 		"assistant.base_url":           {`"https://llm.example.com/v1"`, `"http://10.0.0.8:8000/v1"`},
 		"assistant.model":              {`"qwen-max"`},
 		"assistant.max_tokens_per_day": {`0`, `2000000`},
@@ -23,6 +25,7 @@ func TestValidateAssistantSettings(t *testing.T) {
 	}
 	bad := map[string][]string{
 		"assistant.provider":           {`"openai"`, `""`, `1`},
+		"assistant.model_params":       {`[]`, `"x"`, `null`, `{"messages":[]}`, `{"input":"x"}`, `{"bad key":1}`},
 		"assistant.base_url":           {`"ftp://x"`, `"llm.example.com"`, `""`, `"https://"`},
 		"assistant.model":              {`""`, `"   "`, `3`},
 		"assistant.max_tokens_per_day": {`-1`, `1.5`, `"100"`},
@@ -106,8 +109,18 @@ func TestAssistantTestHandler(t *testing.T) {
 	if out["streamTimeoutMs"] != float64(600000) {
 		t.Fatalf("应输出 streamTimeoutMs: %v", out)
 	}
-	if got != (AssistantProbe{Provider: "openai_compatible", BaseURL: "http://127.0.0.1:9/v1", APIKey: "sk-x", Model: "m1"}) {
+	if !reflect.DeepEqual(got, AssistantProbe{Provider: "openai_compatible", BaseURL: "http://127.0.0.1:9/v1", APIKey: "sk-x", Model: "m1"}) {
 		t.Fatalf("传给探测的参数: %+v", got)
+	}
+	// 模型参数（ADR-520）：给出时传给探测；保留字段按协议拒绝
+	if _, err := callAssistantTest(t, s, `{"provider":"openai_responses","params":{"temperature":0.5}}`); err != nil {
+		t.Fatal(err)
+	}
+	if !got.ParamsGiven || !reflect.DeepEqual(got.Params, map[string]any{"temperature": 0.5}) {
+		t.Fatalf("模型参数应传给探测: %+v", got)
+	}
+	if _, err := callAssistantTest(t, s, `{"provider":"openai_responses","params":{"input":"x"}}`); err == nil {
+		t.Fatal("保留字段应拒绝")
 	}
 	// 模型服务的错误不作为能力错误：输出 ok = false 与原因，界面直接展示
 	out, err = callAssistantTest(t, s, `{"model":"bad"}`)

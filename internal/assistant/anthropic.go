@@ -99,6 +99,7 @@ func (p *anthropicProvider) Stream(ctx context.Context, req *Request, onText fun
 		}
 		body["tools"] = tools
 	}
+	applyModelParams(ProviderAnthropic, body, p.s.Params)
 	h := http.Header{}
 	h.Set("x-api-key", p.s.APIKey)
 	h.Set("anthropic-version", anthropicVersion)

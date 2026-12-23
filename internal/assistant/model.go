@@ -143,8 +143,10 @@ func NewProvider(s Settings, d Doer) (Provider, error) {
 		return &anthropicProvider{s: s, d: d}, nil
 	case ProviderOpenAICompatible:
 		return &openAIProvider{s: s, d: d}, nil
+	case ProviderOpenAIResponses:
+		return &openAIResponsesProvider{s: s, d: d}, nil
 	}
-	return nil, notConfigured("assistant.provider 应为 openai_compatible 或 anthropic")
+	return nil, notConfigured("assistant.provider 应为 " + providerChoices)
 }
 
 // ModelIdleTimeout 是读取模型流式回复时两次读之间的最长间隔。
