@@ -82,6 +82,8 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **耗时测试的抽样与全量（ADR-522）**：`cmd/zeokeel` 中按种子穷举的 DSL 测试有抽样与全量两档，由环境变量 `ZK_TEST_FULL=1` 选择全量；CI 只在夜间（schedule）与手动（workflow_dispatch）触发的完整 Go 分片中设置它，发布前的完整检查与本机 `test` 运行抽样版本。抽样版本仍覆盖全部种子类别，只减少规模：`TestRenameEverything` 只对正向用例库改名（全量另含全部官方模板）；`TestIncrementalMatchesFull` 每个种子 5 组修改（全量 30 组）；`TestDSLMutationRehearse` 每个模板 2 组变异（全量 6 组）；`TestLargeAppProdEditBudget` 在 `-race` 下只做 1 次（全量 3 次；`-race` 下本来就不检查用时预算）。`ZK_DSL_INC_N`、`ZK_DSL_FUZZ_DB_N` 显式设置时优先。
 
+**执行计划检查（ADR-526）**：`test/plancheck` 是 Go 集成测试，随 `./...` 在每次 CI 中运行。它在新建的平台库与一个应用的系统表上，把 `internal/` 下全部 `.sql` 文件里的具名语句（`-- name:`）逐条执行 `EXPLAIN (GENERIC_PLAN, VERBOSE)`，并在会话中设 `enable_seqscan = off`：这时计划里仍有顺序扫描，说明没有可用的索引。随运营时间增长的表上出现顺序扫描就失败。行数与运营时间无关的表（配置、字典、组织目录，以及每名员工至多几行的表）登记在测试的 `smallTables` 中，按设计扫描大表的语句登记在 `allowed` 中，两者都要写明原因。含 `{{…}}` 动态片段、多语句和非 DML 的语句跳过；检查的语句少于 300 条时测试失败，防止解析规则失效后检查静默变空。新增的 `.sql` 具名语句自动纳入检查；写在 Go 代码里的 SQL 不在检查范围内，涉及大表时应移入 `.sql` 文件。
+
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
 | 检查 | gofmt、go vet、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章）；staticcheck 在夜间/手动全量运行 | 阻止合并 |

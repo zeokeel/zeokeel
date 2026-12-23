@@ -4,7 +4,7 @@
 -- 将被替换的轮次（seq ≥ 目标员工消息）里的助理回答：所属员工、任务目标与回答内容。
 SELECT t.user_id, t.goal, m.content
   FROM platform.assistant_message m
-  JOIN platform.agent_task t ON t.id::text = m.result->>'taskId'
+  JOIN platform.agent_task t ON t.id = CASE WHEN pg_input_is_valid(m.result->>'taskId', 'uuid') THEN (m.result->>'taskId')::uuid END
  WHERE m.conversation_id = $1 AND m.seq >= $2 AND m.role = 'assistant' AND m.superseded_at IS NULL;
 
 -- name: recent_daily_logs

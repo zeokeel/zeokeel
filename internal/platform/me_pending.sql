@@ -4,7 +4,8 @@
 -- 本人待决定且未过期的人工确认，新的在前；Agent 发起的附带任务与会话。
 SELECT c.id, c.capability_id, c.client_id, c.channel, c.risk, c.preview #>> '{}', c.created_at, c.expires_at, t.id, t.conversation_id
   FROM platform.pending_confirmation c
-  LEFT JOIN platform.agent_task t ON c.channel = 'agent' AND c.client_id = 'agent:' || t.id::text
+  LEFT JOIN platform.agent_task t ON c.channel = 'agent'
+   AND t.id = CASE WHEN c.client_id LIKE 'agent:%' AND pg_input_is_valid(substr(c.client_id, 7), 'uuid') THEN substr(c.client_id, 7)::uuid END
  WHERE c.user_id = $1 AND c.status = 'pending' AND c.expires_at > $2
  ORDER BY c.created_at DESC, c.id DESC
  LIMIT $3;

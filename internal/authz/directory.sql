@@ -5,7 +5,8 @@
 SELECT id, username, display_name, coalesce(lower(email), ''), status
   FROM platform.users
  WHERE NOT is_service
-   AND (id::text = ANY($1) OR username = ANY($1) OR display_name = ANY($1) OR lower(email) = ANY($2));
+   AND (id = ANY (ARRAY(SELECT r::uuid FROM unnest($1::text[]) r WHERE pg_input_is_valid(r, 'uuid')))
+        OR username = ANY($1) OR display_name = ANY($1) OR lower(email) = ANY($2));
 
 -- name: user_labels
 -- 显示名与同名用户数（不含服务账号）。

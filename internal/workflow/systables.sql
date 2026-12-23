@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS {{sys}}.outbox (
   dispatched_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS ix_outbox_pending ON {{sys}}.outbox (id) WHERE dispatched_at IS NULL;
+CREATE INDEX IF NOT EXISTS ix_outbox_dispatched ON {{sys}}.outbox (dispatched_at) WHERE dispatched_at IS NOT NULL;
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.outbox TO {{rw}};
 
 CREATE TABLE IF NOT EXISTS {{sys}}.flow_instance (
@@ -29,6 +30,7 @@ CREATE TABLE IF NOT EXISTS {{sys}}.flow_instance (
 );
 ALTER TABLE {{sys}}.flow_instance ADD COLUMN IF NOT EXISTS state jsonb NOT NULL DEFAULT '{}';
 CREATE INDEX IF NOT EXISTS ix_flow_instance_waiting ON {{sys}}.flow_instance (workflow_id) WHERE status = 'waiting';
+CREATE INDEX IF NOT EXISTS ix_flow_instance_started ON {{sys}}.flow_instance (started_at DESC);
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.flow_instance TO {{rw}};
 
 CREATE TABLE IF NOT EXISTS {{sys}}.flow_step (
@@ -63,6 +65,8 @@ CREATE TABLE IF NOT EXISTS {{sys}}.approval_instance (
 CREATE UNIQUE INDEX IF NOT EXISTS ux_approval_instance_record ON {{sys}}.approval_instance (object_id, record_id)
   WHERE record_id IS NOT NULL AND status IN ('running','suspended');
 CREATE INDEX IF NOT EXISTS ix_approval_instance_initiator ON {{sys}}.approval_instance (initiator_id, status);
+CREATE INDEX IF NOT EXISTS ix_approval_instance_record_all ON {{sys}}.approval_instance (object_id, record_id, created_at DESC) WHERE record_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_approval_instance_created ON {{sys}}.approval_instance (created_at DESC, id DESC);
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.approval_instance TO {{rw}};
 
 CREATE TABLE IF NOT EXISTS {{sys}}.approval_task (

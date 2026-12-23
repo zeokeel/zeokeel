@@ -125,3 +125,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.dsl_resource TO {{rw}};
 -- ADR-525：审计与变更历史的兜底分区（维护任务长期未运行时写入不报错；补建分区时由维护任务把行搬进对应分区）
 CREATE TABLE IF NOT EXISTS {{sys}}.audit_default PARTITION OF {{sys}}.audit DEFAULT;
 CREATE TABLE IF NOT EXISTS {{sys}}.record_history_default PARTITION OF {{sys}}.record_history DEFAULT;
+
+-- ADR-526：随运营时间增长的系统表补索引（执行计划检查发现的顺序扫描）
+CREATE INDEX IF NOT EXISTS ix_record_share_expires ON {{sys}}.record_share (expires_at) WHERE expires_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_comment_parent ON {{sys}}.comment (parent_id) WHERE parent_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_idempotency_created ON {{sys}}.idempotency (created_at);
+CREATE INDEX IF NOT EXISTS ix_outbox_dispatched ON {{sys}}.outbox (dispatched_at) WHERE dispatched_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_flow_instance_started ON {{sys}}.flow_instance (started_at DESC);
+CREATE INDEX IF NOT EXISTS ix_approval_instance_record_all ON {{sys}}.approval_instance (object_id, record_id, created_at DESC) WHERE record_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_approval_instance_created ON {{sys}}.approval_instance (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_posting_entry_posting ON {{sys}}.posting_entry (posting_id, target_id, source_id);
+CREATE INDEX IF NOT EXISTS ix_posting_entry_line ON {{sys}}.posting_entry (source_line_id) WHERE source_line_id IS NOT NULL;

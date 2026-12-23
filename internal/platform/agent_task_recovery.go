@@ -186,7 +186,7 @@ func (s *Service) ExpiredWaitingTaskIDs(ctx context.Context, limit int) ([]uuid.
    WHERE state LIKE 'waiting\_%' AND (waiting_for->>'expiresAt') <= $1
   UNION ALL
   SELECT t.id, COALESCE(pc.expires_at::text, t.waiting_for->>'expiresAt') AS exp FROM platform.agent_task t
-    JOIN platform.pending_confirmation pc ON pc.id::text = t.waiting_for->>'id'
+    JOIN platform.pending_confirmation pc ON pc.id = CASE WHEN pg_input_is_valid(t.waiting_for->>'id', 'uuid') THEN (t.waiting_for->>'id')::uuid END
    WHERE t.state = 'waiting_approval'
      AND (pc.status IN ('rejected', 'expired', 'failed') OR (pc.status = 'pending' AND pc.expires_at <= $2))
 ) x ORDER BY exp ASC, id ASC LIMIT $3`, nowText, now, limit)

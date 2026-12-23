@@ -1032,6 +1032,8 @@ CREATE TABLE platform.calendar_day (
 | `0067_agent_grant_activity` | `agent_task.grant_jti`（员工指令任务的 GrantToken，引用 `agent_grant_token`，删除置空）与 `ix_grant_token_user`；新表 `agent_activity`（按月 `RANGE (at)`，default 分区 + 序列 `agent_activity_id_seq`，DDL 见第 21.5 节；ADR-476） | 已实施 |
 | `0068_blackboard_creator_set_null` | `agent_blackboard.created_by_task_id` 外键改为 `ON DELETE SET NULL`：子任务把结论写进主任务黑板后，删除子任务不再被外键挡住（ADR-479） | 已实施 |
 | `0069_agent_spawn_key` | `agent_task.spawn_key`（`spawn_task` 幂等键）与唯一索引 `ux_task_spawn_key (spawned_by_task_id, spawn_key) WHERE spawn_key IS NOT NULL`：崩溃恢复后重新生成的同一派出不重复派出（ADR-481） | 已实施 |
+| `0075_partition_defaults` | `platform.audit`、`platform.call_log` 的兜底分区（ADR-525） | 已实施 |
+| `0076_growth_indexes` | 随运营时间增长的表补索引：`agent_task`（等待对象、未结束任务、会话或运行时是否忙、更新时间）、`job` 结束时间、过期清理用的时间列、外键列、`users` 显示名与离职时间等（ADR-526） | 已实施 |
 | `0029_ai_model_usage_daily` | `ai_model`、`usage_daily`；`usage_record.cache_write_tokens`、`model_price.cache_write_per_mtok`；`usage_record` 授予 `DELETE`（ADR-279、ADR-281、ADR-282） | 已实施 |
 
 全部 DDL 见第 20 章 20.2.4、20.2.6、20.3.5、20.3.12、20.4.1、20.4.4、20.4.5、20.5.2，此处不重复。**每张表建表后必须立即 `GRANT` 给 `zeokeel_platform_rw`**，权限如下：

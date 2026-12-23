@@ -167,6 +167,7 @@ CREATE TABLE {{sys}}.record_share (
   PRIMARY KEY (object_id, record_id, subject_type, subject_id)
 );
 CREATE INDEX ix_record_share_subject ON {{sys}}.record_share (subject_type, subject_id, object_id);
+CREATE INDEX ix_record_share_expires ON {{sys}}.record_share (expires_at) WHERE expires_at IS NOT NULL;  -- 过期清理（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.record_share TO {{rw}};
 
 -- files
@@ -260,6 +261,7 @@ CREATE TABLE {{sys}}.comment (
   CHECK (char_length(body) <= 10000)
 );
 CREATE INDEX ix_comment_record ON {{sys}}.comment (object_id, record_id, created_at);
+CREATE INDEX ix_comment_parent ON {{sys}}.comment (parent_id) WHERE parent_id IS NOT NULL;  -- 外键（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.comment TO {{rw}};
 
 -- idempotency
@@ -275,6 +277,7 @@ CREATE TABLE {{sys}}.idempotency (
   created_at      timestamptz NOT NULL,
   PRIMARY KEY (principal_id, client_id, capability_id, key)
 );
+CREATE INDEX ix_idempotency_created ON {{sys}}.idempotency (created_at);  -- 24 小时清理（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.idempotency TO {{rw}};
 
 -- outbox
@@ -285,6 +288,7 @@ CREATE TABLE {{sys}}.outbox (
   dispatched_at timestamptz
 );
 CREATE INDEX ix_outbox_pending ON {{sys}}.outbox (id) WHERE dispatched_at IS NULL;
+CREATE INDEX ix_outbox_dispatched ON {{sys}}.outbox (dispatched_at) WHERE dispatched_at IS NOT NULL;  -- 已投递事件清理（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.outbox TO {{rw}};
 
 -- flow_instance
@@ -306,6 +310,7 @@ CREATE TABLE {{sys}}.flow_instance (
   error         jsonb
 );
 CREATE INDEX ix_flow_instance_waiting ON {{sys}}.flow_instance (workflow_id) WHERE status = 'waiting';
+CREATE INDEX ix_flow_instance_started ON {{sys}}.flow_instance (started_at DESC);  -- 实例列表（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.flow_instance TO {{rw}};
 
 -- flow_step
@@ -342,6 +347,8 @@ CREATE TABLE {{sys}}.approval_instance (
 CREATE UNIQUE INDEX ux_approval_instance_record ON {{sys}}.approval_instance (object_id, record_id)
   WHERE record_id IS NOT NULL AND status IN ('running','suspended');
 CREATE INDEX ix_approval_instance_initiator ON {{sys}}.approval_instance (initiator_id, status);
+CREATE INDEX ix_approval_instance_record_all ON {{sys}}.approval_instance (object_id, record_id, created_at DESC) WHERE record_id IS NOT NULL;  -- 记录的历史审批（ADR-526）
+CREATE INDEX ix_approval_instance_created ON {{sys}}.approval_instance (created_at DESC, id DESC);  -- 审批列表（ADR-526）
 GRANT SELECT, INSERT, UPDATE, DELETE ON {{sys}}.approval_instance TO {{rw}};
 
 -- approval_task
@@ -472,6 +479,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_posting_entry_active
   WHERE reversed_at IS NULL;
 CREATE INDEX IF NOT EXISTS ix_posting_entry_source ON {{sys}}.posting_entry (source_object, source_id);
 CREATE INDEX IF NOT EXISTS ix_posting_entry_target ON {{sys}}.posting_entry (target_object, target_id);
+CREATE INDEX IF NOT EXISTS ix_posting_entry_posting ON {{sys}}.posting_entry (posting_id, target_id, source_id);  -- 过账代次、按目标冲销、转换回读（ADR-526）
+CREATE INDEX IF NOT EXISTS ix_posting_entry_line ON {{sys}}.posting_entry (source_line_id) WHERE source_line_id IS NOT NULL;
 GRANT SELECT, INSERT, UPDATE ON {{sys}}.posting_entry TO {{rw}};
 
 -- 入站与公开表单的投递日志（第 11.10 节，ADR-081 第 5 条）：保留 30 天。

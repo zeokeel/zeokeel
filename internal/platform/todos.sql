@@ -34,7 +34,7 @@ ON CONFLICT (source, (coalesce(app_key, system)), env, ref_id, user_id) DO UPDAT
 -- name: todo_resolve_users
 -- 外部推送的 user 可以是用户 ID 或用户名（只认在职用户）。
 SELECT x.ref, u.id FROM unnest($1::text[]) AS x(ref)
-  JOIN platform.users u ON (u.username = x.ref OR u.id::text = x.ref) AND u.status = 'active';
+  JOIN platform.users u ON (u.username = x.ref OR u.id = CASE WHEN pg_input_is_valid(x.ref, 'uuid') THEN x.ref::uuid END) AND u.status = 'active';
 
 -- name: todo_list
 -- 本人的待办，新的在前；$2 为 '' 表示全部状态。停用或删除的应用的待办不列出。

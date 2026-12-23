@@ -686,7 +686,7 @@ func (s *Service) ResumeStaleAgentConfirmations(ctx context.Context, limit int) 
 	var rows []stale
 	err := s.platformRead(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		r, qerr := tx.Query(ctx, `SELECT t.id, pc.id::text, pc.status, pc.result, pc.agent_result, t.used
-FROM platform.agent_task t JOIN platform.pending_confirmation pc ON pc.id::text = t.waiting_for->>'id'
+FROM platform.agent_task t JOIN platform.pending_confirmation pc ON pc.id = CASE WHEN pg_input_is_valid(t.waiting_for->>'id', 'uuid') THEN (t.waiting_for->>'id')::uuid END
 WHERE t.state = 'waiting_approval' AND pc.status IN ('executed', 'failed', 'rejected')
 ORDER BY t.created_at ASC LIMIT $1`, limit)
 		if qerr != nil {
