@@ -4136,6 +4136,16 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-534 被外键引用的实体表改为 32 个哈希分区，不含分区键的唯一约束移到辅助表（已接受，2026-12-24，用户在了解 "4 个不含 id 的唯一约束要改成辅助表加触发器或代码维护，本项目还没有用过触发器" 后选择 "全部都做"；修订第 4.5.10 节、第 15.10 节、第 20.3 节）
+
+- 背景：第三类是被外键引用的实体表：助理任务 `agent_task`（被回合、事件、检查点、黑板、执行结果、出网记录、定时任务运行、反馈、后台命令与自身引用）、助理对话 `assistant_conversation`、机器人会话 `bot_conversation`，以及机器人消息 `bot_message`。按 `id` 哈希分区时主键仍是 `(id)`，外键可以照旧引用；但分区表的唯一约束必须包含分区键，下列 4 个约束不行：`ux_task_session_executing (session_id)`（同会话至多一个执行中任务，ADR-201）、`ux_task_spawn_key (spawned_by_task_id, spawn_key)`（ADR-481）、`bot_conversation (bot_id, channel, peer_key)`、`ux_bot_message_external (bot_id, channel, external_id)`。
+- 决定：
+  1. 迁移 `0081_partition_entities` 把 `assistant_conversation`、`agent_task`、`bot_conversation` 按 `id`，`bot_message` 按 `conversation_id`（主键改为 `(id, conversation_id)`）改为 32 个哈希分区，复制数据。引用这些表的外键先记下、删掉，复制完再按原定义建在新表上。复制外键时只取 `conparentid = 0` 的父约束：引用分区表的外键在 PG 内部有逐分区的子约束，不能当成独立外键重建（`store.HashPartitionTable` 同样修正）。
+  2. 4 个唯一约束移到辅助表的主键，沿用原约束名（机器人会话的改名为 `ux_bot_conversation_peer`）。迁移时按原约束的条件填入现有数据。
+  3. 任务的两张辅助表由 `agent_task` 上的 `AFTER INSERT OR DELETE OR UPDATE OF state, lease_until, session_id, spawned_by_task_id, spawn_key` 行级触发器维护。行进入约束范围时插入，离开时删除；范围与键都没变时（续租只改 `lease_until` 的值）不动辅助表。冲突时在同一条语句内报 23505，约束名不变，`mapTaskUniqueViolation` 与调度器的 `SAVEPOINT` 隔离不用改。选触发器而不是改代码，是因为任务状态的改动散在很多语句里，漏掉一处就会破坏 ADR-201 的串行保证。
+  4. 机器人的两张辅助表由写入语句维护：`bot_conversation_upsert` 先 `INSERT … ON CONFLICT DO UPDATE` 占 `bot_conversation_key` 取会话 ID，新键才建会话；`bot_message_insert` 先 `INSERT … ON CONFLICT DO NOTHING` 占 `bot_message_external`，占到了才写消息（渠道重投仍返回无行）。辅助表以外键随会话、消息级联删除。已知差别：并发首次写同一会话时，后到的一方本条消息不更新会话的 `last_at`（下一条会更新）。
+- 代价：升级时复制这几张表并重建所有引用它们的外键（要扫描引用表），停机时间随数据量增加；按 `user_id` 列出任务与对话要访问 32 个分区的索引；新增本项目第一个触发器，规格第 15.10 节写明。
+
 ## ADR-533 应用的流程步骤、审批任务、过账台账改为 32 个哈希分区（已接受，2026-12-24，用户在了解 "每个应用的每个环境多出 96 个分区表、这几张表大多不按分区键查询" 后选择 "全部都做"；修订第 4.6 节、第 7.14 节、第 11.4.1 节、第 11.5.1 节、第 15.10 节）
 
 - 背景：ADR-532 的 "未做" 列出了应用的 `flow_step`、`approval_task`、`posting_entry`。它们随流程与审批、过账持续增长、不按时间过期，属于第二类（按所属对象哈希分区）。
@@ -4154,7 +4164,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   1. `inbound_log` 改为 `PARTITION BY RANGE (at)`，主键 `(id, at)`，登记进 `store.AppPartitions`（未来 3 个月与兜底分区）。新建应用由 `sys.sql` 直接建分区表。
   2. 旧应用在 `zeokeel upgrade` 执行 `upgrade.sql` 时，用可重复执行的 `DO` 块把普通表改名为 `inbound_log_legacy`，挂成 `FROM (MINVALUE) TO (<升级当月的下月初>)` 的历史分区，不复制数据；表为空时直接删掉。已是分区表时跳过。
   3. 每日分区维护删除整月早于 30 天的分区；`inbound_log_cleanup` 继续按行删除剩下的到期行（当月与上月分区、历史分区）。
-- 未做（用户随后选择 "全部都做"）：应用的 `flow_step`、`approval_task`、`posting_entry` 见 ADR-533；被外键引用的实体表另立 ADR。
+- 未做（用户随后选择 "全部都做"）：应用的 `flow_step`、`approval_task`、`posting_entry` 见 ADR-533；被外键引用的实体表见 ADR-534。
 
 ## ADR-531 按所属对象增长的明细表改为 32 个哈希分区（已接受，2026-12-24，用户要求 "没有分区的表要想办法也分区"，确认 "三类都做"、升级时 "可以复制"、"32 个" 分区；修订第 4.5.10 节、第 15.10 节）
 

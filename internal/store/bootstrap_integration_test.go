@@ -106,9 +106,9 @@ WHERE NOT m.admin_option`)
 	t.Run("全部平台表与 rw 权限", func(t *testing.T) {
 		tables := queryStrings(t, sdb, `SELECT relname::text FROM pg_class WHERE relnamespace = 'platform'::regnamespace AND relkind IN ('r','p') AND NOT relispartition ORDER BY 1`)
 		want := []string{"agent_activity", "agent_auto_rule", "agent_auto_rule_hit", "agent_blackboard", "agent_checkpoint", "agent_conversation_presence", "agent_file_cleanup", "agent_file_origin", "agent_file_version", "agent_grant_token", "agent_memory", "agent_profile",
-			"agent_routine", "agent_routine_run", "agent_shell_job", "agent_task", "agent_task_event", "agent_turn_record", "agent_wechat_binding", "agent_wechat_inbound", "agent_wechat_outbox", "agent_wechat_pending", "agent_workspace_state",
+			"agent_routine", "agent_routine_run", "agent_shell_job", "agent_task", "agent_task_event", "agent_task_session_executing", "agent_task_spawn_key", "agent_turn_record", "agent_wechat_binding", "agent_wechat_inbound", "agent_wechat_outbox", "agent_wechat_pending", "agent_workspace_state",
 			"ai_channel", "ai_model", "api_token", "app", "approval_delegate", "assistant_conversation", "assistant_feedback", "assistant_message", "audit", "audit_chain", "billing_account",
-			"billing_daily", "billing_ledger", "bot", "bot_channel", "bot_conversation", "bot_message", "browser_confirmation", "browser_device", "browser_pairing", "browser_presence",
+			"billing_daily", "billing_ledger", "bot", "bot_channel", "bot_conversation", "bot_conversation_key", "bot_message", "bot_message_external", "browser_confirmation", "browser_device", "browser_pairing", "browser_presence",
 			"browser_relay", "calendar", "calendar_day", "call_log", "connector_account", "connector_call", "connector_grant", "connector_option", "connector_package", "connector_session_off",
 			"data_key", "department", "department_closure", "enterprise_app_credential", "fed_credential", "fed_oauth_state", "fed_personal_oauth_flow", "fed_personal_server", "fed_personal_session_off", "fed_server",
 			"fed_tool", "group_member", "groups", "handover", "idempotency", "idp", "instance", "job", "kb", "kb_admin",
@@ -153,6 +153,10 @@ WHERE NOT m.admin_option`)
 			case "model_price", "billing_account", "billing_daily":
 				if !sel || !ins || !upd || del {
 					t.Errorf("%s: rw 应有 SELECT, INSERT, UPDATE（计费数据不删除）", tb)
+				}
+			case "agent_task_session_executing", "agent_task_spawn_key", "bot_message_external":
+				if !sel || !ins || upd || !del {
+					t.Errorf("%s: rw 应有 SELECT, INSERT, DELETE（唯一约束辅助表只增删，ADR-534）", tb)
 				}
 			case "billing_ledger":
 				if !sel || !ins || upd || del {

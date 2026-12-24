@@ -614,6 +614,9 @@ CREATE INDEX ix_task_waiting_expiry ON platform.agent_task (((waiting_for->>'exp
 -- 同会话同时至多一个活跃任务（running / waiting_* / blocked），由数据库约束保证
 -- 迁移 0017（ADR-201）起改为 ux_task_session_executing：只约束「执行中」（running 且持有租约），
 -- 见 20.3.6 第 2 条；以下为 0015 的原定义，保留以便追溯。
+-- 迁移 0081（ADR-534）起 agent_task 按 id 哈希分区，唯一约束不能不含分区键：ux_task_session_executing 与
+-- ux_task_spawn_key 移到辅助表 agent_task_session_executing (session_id) / agent_task_spawn_key (spawned_by_task_id, spawn_key)
+-- 的主键（沿用原约束名，冲突仍是 23505 + 原约束名），由 agent_task 上的行级触发器 agent_task_unique_sync 维护。
 CREATE UNIQUE INDEX ux_task_session_active ON platform.agent_task (session_id)
   WHERE state IN ('running','waiting_user','waiting_approval','waiting_external','blocked');
 -- SSE 按 (task_id, seq) 取增量；PK 已覆盖

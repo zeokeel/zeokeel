@@ -1036,6 +1036,7 @@ CREATE TABLE platform.calendar_day (
 | `0076_growth_indexes` | 随运营时间增长的表补索引：`agent_task`（等待对象、未结束任务、会话或运行时是否忙、更新时间）、`job` 结束时间、过期清理用的时间列、外键列、`users` 显示名与离职时间等（ADR-526） | 已实施 |
 | `0077_run_records_retention` | 运行记录按保留天数删除用到的时间列索引：`notification.created_at`、已结束 `todo.done_at`、`connector_call.created_at`、`sandbox_exec_result.started_at`、`user_runtime_event.at`、`agent_auto_rule_hit.at`（ADR-527） | 已实施 |
 | `0078_partition_billing` | `usage_record`、`billing_ledger` 改为按月分区：原表改名为 `<表>_legacy` 作为历史分区挂上（不复制数据），主键改为 `(id, at)`；新装时直接建空分区表（ADR-528） | 已实施 |
+| `0081_partition_entities` | `assistant_conversation`、`agent_task`、`bot_conversation`（`id`）与 `bot_message`（`conversation_id`）改为 32 个哈希分区，复制数据，引用它们的外键先删后建；不含分区键的唯一约束移到辅助表：`agent_task_session_executing`、`agent_task_spawn_key`（触发器 `agent_task_unique_sync` 维护，约束名不变）、`bot_conversation_key`、`bot_message_external`（写入语句维护，随会话、消息级联删除）（ADR-534） | 已实施 |
 | `0080_partition_hash_owner` | `assistant_message`（`conversation_id`）、`agent_task_event`、`agent_turn_record`、`agent_checkpoint`、`agent_shell_job`（`task_id`）、`todo`（`user_id`）、`kb_page_version`（`page_id`）改为 32 个哈希分区：复制数据到新的分区表后删掉原表；主键不含分区键的补上分区键；约束、索引、外键、权限按原表复制（ADR-531） | 已实施 |
 | `0079_partition_run_records` | `notification`、`connector_call`（`created_at`）、`sandbox_exec_result`（`started_at`）、`user_runtime_event`、`agent_auto_rule_hit`（`at`）改为按月分区，做法同 0078，主键改为 `(id, <分区列>)`，权限按原表复制；用 `DO` 块，不需要 TEMP 权限（ADR-530） | 已实施 |
 | `0029_ai_model_usage_daily` | `ai_model`、`usage_daily`；`usage_record.cache_write_tokens`、`model_price.cache_write_per_mtok`；`usage_record` 授予 `DELETE`（ADR-279、ADR-281、ADR-282） | 已实施 |
@@ -1066,6 +1067,8 @@ CREATE TABLE platform.calendar_day (
 | `agent_activity` | 按月 `RANGE (at)` | `agent.activity_retention_days`（默认 180 天）；bootstrap 与每日分区维护预建未来 3 个月并删除过期分区（迁移 0067，ADR-476） |
 | `agent_task_event`、`agent_turn_record`、`agent_checkpoint`、`agent_shell_job` | `HASH (task_id)`，32 个分区 `<表>_p00`…`<表>_p31` | 随任务级联删除，不按时间过期；迁移 0080 复制数据改为哈希分区，主键不含 `task_id` 的改为 `(id, task_id)`（ADR-531） |
 | `assistant_message` | `HASH (conversation_id)`，32 个分区 | 随对话删除；迁移 0080（ADR-531） |
+| `agent_task`、`assistant_conversation`、`bot_conversation` | `HASH (id)`，32 个分区，主键 `(id)` 不变 | 被外键引用的实体表；迁移 0081（ADR-534），不含 `id` 的唯一约束在辅助表上 |
+| `bot_message` | `HASH (conversation_id)`，32 个分区，主键 `(id, conversation_id)` | 随会话删除；迁移 0081（ADR-534） |
 | `todo` | `HASH (user_id)`，32 个分区，主键 `(id, user_id)` | 已结束的按 `retention.records_days` 按行删除（第 15.10.1 节）；迁移 0080（ADR-531） |
 | `kb_page_version` | `HASH (page_id)`，32 个分区 | 随页面删除；迁移 0080（ADR-531） |
 | `usage_record` | 按月 `RANGE (at)`，主键 `(id, at)` | 迁移 0078 改为分区表（ADR-528）：原表作为历史分区 `usage_record_legacy` 挂上；明细按 `billing.usage_retention_days`（默认 760 天）逐行清理，不按分区删除 |

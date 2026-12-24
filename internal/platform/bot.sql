@@ -70,10 +70,21 @@ SELECT kind FROM platform.idp WHERE id = $1
 SELECT id, kind, name, enabled FROM platform.idp WHERE kind IN ('feishu','dingtalk','wecom') ORDER BY kind, name, id
 
 -- name: bot_conversation_upsert
-INSERT INTO platform.bot_conversation (id, bot_id, channel, peer_key, is_group, created_at, last_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
-ON CONFLICT (bot_id, channel, peer_key) DO UPDATE SET last_at = EXCLUDED.last_at, is_group = EXCLUDED.is_group
-RETURNING id
+-- 会话按 id 哈希分区（ADR-534），(bot_id, channel, peer_key) 的唯一性在辅助表 bot_conversation_key 上：
+-- 先占辅助表的键（已有时取原会话 ID），新键才建会话，已有会话只更新最近时间。返回会话 ID。
+WITH k AS (
+  INSERT INTO platform.bot_conversation_key AS x (bot_id, channel, peer_key, conversation_id)
+  VALUES ($2::uuid, $3::text, $4::text, $1::uuid)
+  ON CONFLICT (bot_id, channel, peer_key) DO UPDATE SET conversation_id = x.conversation_id
+  RETURNING conversation_id
+), ins AS (
+  INSERT INTO platform.bot_conversation (id, bot_id, channel, peer_key, is_group, created_at, last_at)
+  SELECT $1::uuid, $2::uuid, $3::text, $4::text, $5::boolean, $6::timestamptz, $6::timestamptz FROM k WHERE k.conversation_id = $1::uuid
+), upd AS (
+  UPDATE platform.bot_conversation c SET last_at = $6::timestamptz, is_group = $5::boolean
+    FROM k WHERE c.id = k.conversation_id AND k.conversation_id <> $1::uuid
+)
+SELECT conversation_id FROM k
 
 -- name: bot_history
 -- 上下文：该对话 $2 之后最近 $3 条消息（按时间正序返回）。
@@ -84,10 +95,19 @@ SELECT role, content FROM (
 ) x ORDER BY created_at, id
 
 -- name: bot_message_insert
--- 渠道重投（同一外部消息 ID）时不插入（返回无行）。
+-- 渠道重投（同一外部消息 ID）时不插入（返回无行）。消息按会话哈希分区（ADR-534），外部消息 ID 的唯一性在辅助表
+-- bot_message_external 上：用户消息带外部 ID 时先占辅助表的键，占到了才写消息。
+WITH ext AS (
+  INSERT INTO platform.bot_message_external (bot_id, channel, external_id, message_id, conversation_id)
+  SELECT $3::uuid, $4::text, $12::text, $1::uuid, $2::uuid WHERE $12::text <> '' AND $5::text = 'user'
+  ON CONFLICT DO NOTHING
+  RETURNING 1
+)
 INSERT INTO platform.bot_message (id, conversation_id, bot_id, channel, role, content, question, citations, answered, error,
   gap_status, external_id, model_id, model_calls, input_tokens, output_tokens, cost, latency_ms, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17::numeric, $18, $19)
+SELECT $1::uuid, $2::uuid, $3::uuid, $4::text, $5::text, $6::text, $7::text, $8::jsonb, $9::boolean, $10::text,
+  $11::text, $12::text, $13::text, $14::int, $15::bigint, $16::bigint, $17::numeric, $18::int, $19::timestamptz
+ WHERE NOT ($12::text <> '' AND $5::text = 'user') OR EXISTS (SELECT 1 FROM ext)
 ON CONFLICT DO NOTHING
 RETURNING id
 

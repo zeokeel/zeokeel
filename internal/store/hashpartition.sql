@@ -42,7 +42,7 @@ BEGIN
   SELECT coalesce(array_agg(format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s', sch, tbl, conname, pg_get_constraintdef(oid)) ORDER BY conname), '{}')
     INTO uniq FROM pg_constraint WHERE conrelid = rel AND contype = 'u';
   SELECT coalesce(array_agg(format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s', sch, tbl, conname, pg_get_constraintdef(oid)) ORDER BY conname), '{}')
-    INTO fks FROM pg_constraint WHERE conrelid = rel AND contype = 'f';
+    INTO fks FROM pg_constraint WHERE conrelid = rel AND contype = 'f' AND conparentid = 0; -- 不含引用分区表时 PG 自动生成的分区级子约束
   SELECT coalesce(array_agg(pg_get_indexdef(ix.indexrelid) ORDER BY c.relname), '{}') INTO idx
     FROM pg_index ix JOIN pg_class c ON c.oid = ix.indexrelid
    WHERE ix.indrelid = rel

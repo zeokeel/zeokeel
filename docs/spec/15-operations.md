@@ -470,6 +470,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 - 平台分区表统一登记在 `store.PlatformPartitions`，应用分区表在 `store.AppPartitions`；初始化、`zeokeel upgrade`（平台库迁移同一事务内；应用系统表升级时）、`zeokeel serve` 启动（调度器启动时，只补建不删除）与每日维护都按清单补建分区（ADR-525）。
 - 所有分区表主键为 `PRIMARY KEY (id, <分区列>)`（分区键必须包含在唯一约束中）。因此不能再按 `id` 单列 `ON CONFLICT` 去重：确定 ID 的通知写入先按 ID 取事务级咨询锁，再以 `NOT EXISTS` 判断（ADR-530）。
 - **应用系统表的哈希分区（ADR-533）：** `flow_step`、`approval_task`（按 `instance_id`）与 `posting_entry`（按 `source_id`）也分为 32 个哈希分区，登记在 `store.AppHashPartitions`。新建应用（含测试环境）建表后立即转换（表为空，几乎不耗时）；`zeokeel upgrade` 升级旧应用时复制数据（`store.HashPartitionTable`，可重复执行，已是分区表时跳过）。每个应用每个环境因此多出 96 个分区表。
+- **实体表的哈希分区（ADR-534）：** 被外键引用的 `agent_task`、`assistant_conversation`、`bot_conversation` 按 `id` 分区（引用它们的外键不变），`bot_message` 按 `conversation_id`。不含分区键的唯一约束放在辅助表的主键上：任务的两项由触发器 `agent_task_unique_sync` 维护（本项目唯一的触发器；只在行进入或离开约束范围、或键改变时改辅助表，续租不触碰），机器人的两项由写入语句在同一条语句里先占辅助表的键。
 - **哈希分区的升级（ADR-531）：** 哈希分区不能把原表直接挂成分区，迁移 `0080_partition_hash_owner` 复制数据：原表改名为 `<表>_old`，建分区表并复制全部行，再批量建主键、唯一约束、索引与外键（外键一次性校验），最后删掉原表。耗时与这几张表的数据量成正比（复制加建索引，约每千万行数分钟），在升级停机窗口内完成；升级前必须备份。
 - **已有表改为分区表（ADR-528、ADR-530）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。

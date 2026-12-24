@@ -215,7 +215,8 @@ FROM pg_attribute WHERE attrelid = 'platform.agent_task'::regclass AND attnum > 
 
 	// 4) 关键索引（调度、租约、等待 TTL、同会话唯一活跃、事件/检查点/黑板）
 	idx := e.agentStrings(t, `SELECT indexname::text FROM pg_indexes WHERE schemaname = 'platform' AND tablename = ANY($1)`,
-		[]string{"agent_task", "agent_turn_record", "agent_task_event", "agent_checkpoint", "agent_blackboard"})
+		[]string{"agent_task", "agent_turn_record", "agent_task_event", "agent_checkpoint", "agent_blackboard",
+			"agent_task_session_executing"}) // 同会话唯一执行中在辅助表上（ADR-534）
 	for _, want := range []string{
 		"ix_task_sched", "ix_task_lease", "ix_task_waiting_expiry", "ux_task_session_executing", "ix_task_conversation", "ix_task_user",
 		"ix_task_event_at", "ix_checkpoint_task", "ix_blackboard_task", "ix_blackboard_user",
