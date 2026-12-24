@@ -73,6 +73,9 @@ func CreateSystemTables(ctx context.Context, tx pgx.Tx, key string, now time.Tim
 	if err := execChainDDL(ctx, tx, key); err != nil {
 		return err
 	}
+	if err := store.EnsureAppHashPartitions(ctx, tx, n.SysSchema); err != nil { // ADR-533
+		return err
+	}
 	for _, p := range store.AppPartitions(n.SysSchema) {
 		if err := store.EnsurePartitions(ctx, tx, p, now, p.Ahead); err != nil {
 			return err

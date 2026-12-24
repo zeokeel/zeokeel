@@ -30,6 +30,9 @@ func UpgradeSystemTables(ctx context.Context, tx pgx.Tx, key string) error {
 	if _, err := tx.Exec(ctx, sql); err != nil {
 		return fmt.Errorf("升级应用 %s 的系统表: %w", key, err)
 	}
+	if err := store.EnsureAppHashPartitions(ctx, tx, n.SysSchema); err != nil {
+		return fmt.Errorf("升级应用 %s 的哈希分区: %w", key, err)
+	}
 	for _, p := range store.AppPartitions(n.SysSchema) {
 		if err := store.EnsurePartitions(ctx, tx, p, time.Now(), p.Ahead); err != nil {
 			return fmt.Errorf("升级应用 %s 的分区: %w", key, err)

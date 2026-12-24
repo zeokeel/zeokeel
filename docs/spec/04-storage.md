@@ -1100,14 +1100,14 @@ CREATE TABLE platform.calendar_day (
 | `comment` | DML | 评论（P1） | 第 7.13 节 |
 | `idempotency` | DML | 应用能力幂等 | 第 10.7 节 |
 | `outbox` | DML | 事务外副作用 | 第 11.2 节 |
-| `flow_instance`、`flow_step` | DML | 流程实例（`flow_instance.trigger_key` 唯一，触发去重；`flow_instance.state` 为执行器内部状态，DDL 见第 11.3 节） | 第 11.4.1 节 |
-| `approval_instance`、`approval_task` | DML | 审批实例与任务 | 第 11.5.1 节 |
+| `flow_instance`、`flow_step` | DML | 流程实例（`flow_step` 按 `instance_id` 哈希分为 32 个分区，ADR-533；`flow_instance.trigger_key` 唯一，触发去重；`flow_instance.state` 为执行器内部状态，DDL 见第 11.3 节） | 第 11.4.1 节 |
+| `approval_instance`、`approval_task` | DML | 审批实例与任务（`approval_task` 按 `instance_id` 哈希分为 32 个分区，主键 `(id, instance_id)`，ADR-533） | 第 11.5.1 节 |
 | `saved_view` | DML | 用户保存的列表视图（P1） | 第 12.9 节 |
 | `webhook_state` | DML | Webhook 连续失败计数与停用状态 | 第 11.7 节 |
 | `audit` | SELECT, INSERT | 应用审计（按月分区）；`platform.audit.query` 带 `app` 参数时也以 rw 读取 | 第 4.6.1 节 |
 | `intercepted_effect` | SELECT, INSERT | v2：测试环境中被拦截、未真正执行的外部副作用（Webhook、连接器、`call: http` / `call: mcp`、邮件与渠道推送、跨应用写入）。正式版中也创建（保持两环境系统表一致），但只有测试环境写入 | 第 6.20.4 节 |
 | `secret` | DML | Webhook、连接器、入站接口等的加密密钥 | 第 4.6.2 节 |
-| `posting_entry` | SELECT, INSERT, UPDATE | M2：过账与转换回写的台账（每个源行对每个目标一条；冲销时标记 `reversed_at`；部分唯一索引防重复过账） | 第 7.14 节 |
+| `posting_entry` | SELECT, INSERT, UPDATE | M2：过账与转换回写的台账（每个源行对每个目标一条；冲销时标记 `reversed_at`；部分唯一索引防重复过账；按 `source_id` 哈希分为 32 个分区，主键 `(id, source_id)`，ADR-533） | 第 7.14 节 |
 | `inbound_log` | SELECT, INSERT, DELETE | M4：入站接口与公开表单的投递日志（保留 30 天，每日 04:15 清理） | 第 4.6.3 节 |
 | `sla_clock` | DML | M5：服务时限计时（每条记录、每个 SLA 一行；ADR-091） | 第 4.6.4 节 |
 

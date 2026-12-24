@@ -157,6 +157,7 @@ CREATE TABLE app_<key>_sys.flow_instance (
 );
 CREATE INDEX ix_flow_instance_waiting ON app_<key>_sys.flow_instance (workflow_id) WHERE status = 'waiting';
 
+-- 按 instance_id 哈希分为 32 个分区 flow_step_p00…p31（ADR-533）
 CREATE TABLE app_<key>_sys.flow_step (
   instance_id   uuid NOT NULL REFERENCES app_<key>_sys.flow_instance(id),
   seq           int NOT NULL,
@@ -265,6 +266,7 @@ CREATE UNIQUE INDEX ux_approval_instance_record ON app_<key>_sys.approval_instan
   WHERE record_id IS NOT NULL AND status IN ('running','suspended');
 CREATE INDEX ix_approval_instance_initiator ON app_<key>_sys.approval_instance (initiator_id, status);
 
+-- 按 instance_id 哈希分为 32 个分区 approval_task_p00…p31，主键 (id, instance_id)（ADR-533）
 CREATE TABLE app_<key>_sys.approval_task (
   id             uuid PRIMARY KEY,
   instance_id    uuid NOT NULL REFERENCES app_<key>_sys.approval_instance(id),

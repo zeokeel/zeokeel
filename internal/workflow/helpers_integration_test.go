@@ -236,7 +236,18 @@ func newTestEnvIn(t *testing.T, envOf contract.Env, resources ...string) *testEn
 		if _, err := tx.Exec(ctx, ddl); err != nil {
 			return err
 		}
-		// 入站日志按月分区（ADR-532；正式环境由 sysdb 按 store.AppPartitions 补建）
+		// 哈希分区（ADR-533）与入站日志按月分区（ADR-532）；正式环境由 sysdb 补建
+		for _, h := range store.AppHashPartitions { // 这里只建流程引擎用到的表，posting_entry 不一定有
+			var ok bool
+			if err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, n.SysSchema+"."+h.Table).Scan(&ok); err != nil {
+				return err
+			}
+			if ok {
+				if err := store.HashPartitionTable(ctx, tx, n.SysSchema, h.Table, h.Key); err != nil {
+					return err
+				}
+			}
+		}
 		return store.EnsureMonthlyPartitions(ctx, tx, n.SysSchema, "inbound_log", time.Now(), 3)
 	}); err != nil {
 		t.Fatalf("建系统表: %v", err)

@@ -4136,6 +4136,17 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-533 应用的流程步骤、审批任务、过账台账改为 32 个哈希分区（已接受，2026-12-24，用户在了解 "每个应用的每个环境多出 96 个分区表、这几张表大多不按分区键查询" 后选择 "全部都做"；修订第 4.6 节、第 7.14 节、第 11.4.1 节、第 11.5.1 节、第 15.10 节）
+
+- 背景：ADR-532 的 "未做" 列出了应用的 `flow_step`、`approval_task`、`posting_entry`。它们随流程与审批、过账持续增长、不按时间过期，属于第二类（按所属对象哈希分区）。
+- 决定：
+  1. 新增 `store.HashPartitionTable(ctx, tx, schema, table, key)`：SQL 放在 `internal/store/hashpartition.sql`（`DO` 块），做法同迁移 0080，参数化 schema；已是分区表时直接返回。`store.HashPartitions = 32`。
+  2. `store.AppHashPartitions`：`flow_step (instance_id)`、`approval_task (instance_id)`、`posting_entry (source_id)`。`sysdb.CreateSystemTables` 与 `UpgradeSystemTables` 在执行建表或升级语句后逐个转换。新建应用表为空，转换只是建表；旧应用升级时复制数据，需要停机窗口与备份。`sys.sql`、`upgrade.sql` 中的建表语句不变（先建普通表再转换），以后在父表上 `ADD COLUMN`、`CREATE INDEX` 照常生效。
+  3. 主键：`approval_task`、`posting_entry` 改为 `(id, <键>)`；`flow_step` 的 `(instance_id, seq)` 不变。`ux_posting_entry_active` 已含 `source_id`。没有其他表引用这三张表，代码里也没有按 `id` 单列的 `ON CONFLICT`。
+- 代价：
+  1. 每个应用每个环境多 96 个分区表，系统目录随之变大，`pg_dump` 与新建应用略慢。
+  2. 按审批人查待办（`ix_approval_task_assignee`）、按目标记录查过账（`ix_posting_entry_target`）不带分区键，要访问 32 个分区的索引。
+
 ## ADR-532 应用入站日志改为按月分区（已接受，2026-12-24，用户要求 "没有分区的表要想办法也分区"；修订第 4.6.3 节、第 15.10 节）
 
 - 背景：`app_<key>_sys.inbound_log` 随入站接口与公开表单的投递量增长，保留 30 天，原来每天用一条 `DELETE` 按行删除。它只按时间追加、按时间过期，属于第一类（按时间范围分区）。
@@ -4143,7 +4154,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   1. `inbound_log` 改为 `PARTITION BY RANGE (at)`，主键 `(id, at)`，登记进 `store.AppPartitions`（未来 3 个月与兜底分区）。新建应用由 `sys.sql` 直接建分区表。
   2. 旧应用在 `zeokeel upgrade` 执行 `upgrade.sql` 时，用可重复执行的 `DO` 块把普通表改名为 `inbound_log_legacy`，挂成 `FROM (MINVALUE) TO (<升级当月的下月初>)` 的历史分区，不复制数据；表为空时直接删掉。已是分区表时跳过。
   3. 每日分区维护删除整月早于 30 天的分区；`inbound_log_cleanup` 继续按行删除剩下的到期行（当月与上月分区、历史分区）。
-- 未做：应用的 `flow_step`、`approval_task`、`posting_entry` 与被外键引用的实体表（任务、对话、机器人会话与消息）暂不分区，等用户决定（每个应用每个环境多出 96 个分区表；实体表的非 `id` 唯一约束需要辅助表）。
+- 未做（用户随后选择 "全部都做"）：应用的 `flow_step`、`approval_task`、`posting_entry` 见 ADR-533；被外键引用的实体表另立 ADR。
 
 ## ADR-531 按所属对象增长的明细表改为 32 个哈希分区（已接受，2026-12-24，用户要求 "没有分区的表要想办法也分区"，确认 "三类都做"、升级时 "可以复制"、"32 个" 分区；修订第 4.5.10 节、第 15.10 节）
 

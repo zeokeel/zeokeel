@@ -515,6 +515,7 @@ CREATE INDEX ix_comment_record ON app_<key>_sys.comment (object_id, record_id, c
 **台账 `posting_entry`：**
 
 ```sql
+-- 按 source_id 哈希分为 32 个分区 posting_entry_p00…p31，主键 (id, source_id)（ADR-533）
 CREATE TABLE app_<key>_sys.posting_entry (
   id             uuid PRIMARY KEY,
   posting_id     text NOT NULL,          -- Posting 或 Conversion 的稳定 ID（pst_… / cnv_…）
