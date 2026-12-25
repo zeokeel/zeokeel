@@ -390,7 +390,7 @@ func (s *Service) todoDismiss(ctx context.Context, c *contract.Call) (*contract.
 			return nil, contract.Errorf(contract.CodeConflict, "审批待办请在审批中处理")
 		}
 		if status == TodoOpen {
-			if _, err := tx.Exec(ctx, todoQ("todo_dismiss"), in.ID, s.d.Now()); err != nil {
+			if _, err := tx.Exec(ctx, todoQ("todo_dismiss"), in.ID, s.d.Now(), c.Principal.UserID); err != nil {
 				return nil, err
 			}
 			status = TodoDone

@@ -144,8 +144,9 @@ VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6)`, id, in.TaskID, in.TurnSeq, strin
 	case err != nil:
 		return nil, fmt.Errorf("查找已有检查点: %w", err)
 	default:
-		if _, err := tx.Exec(ctx, `UPDATE platform.agent_checkpoint SET messages = $2::jsonb, blackboard = $3::jsonb, created_at = $4 WHERE id = $1`,
-			id, string(msg), bbArg, at); err != nil {
+		// 带上分区键 task_id，只访问一个分区（ADR-539）
+		if _, err := tx.Exec(ctx, `UPDATE platform.agent_checkpoint SET messages = $2::jsonb, blackboard = $3::jsonb, created_at = $4
+WHERE id = $1 AND task_id = $5`, id, string(msg), bbArg, at, in.TaskID); err != nil {
 			return nil, fmt.Errorf("更新检查点: %w", err)
 		}
 	}

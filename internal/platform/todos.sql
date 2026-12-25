@@ -56,4 +56,5 @@ SELECT t.source, coalesce(t.app_key, ''), count(*)
 SELECT source, status FROM platform.todo WHERE id = $1 AND user_id = $2 FOR UPDATE;
 
 -- name: todo_dismiss
-UPDATE platform.todo SET status = 'done', updated_at = $2, done_at = $2 WHERE id = $1;
+-- 带上分区键 user_id，只访问一个分区（ADR-539）。
+UPDATE platform.todo SET status = 'done', updated_at = $2, done_at = $2 WHERE id = $1 AND user_id = $3;

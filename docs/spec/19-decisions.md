@@ -4136,6 +4136,22 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-539 32 个哈希分区对不带分区键查询的开销实测，已知分区键的语句补上分区键（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 15.10 节）
+
+- 测量（本机，PG 19.0 容器，`jit=off`、`random_page_cost=1.1`、`shared_buffers=1GB`，热缓存，pgbench 单连接预备语句，200 万行、2000 个用户，索引 `(user_id, created_at DESC, id DESC)`）：
+
+  | 查询 | 不分区 | 8 分区 | 16 分区 | 32 分区 |
+  |---|---|---|---|---|
+  | 按 `user_id` 取最新 20 条（非分区键，`ORDER BY … LIMIT`） | 0.080 ms | 0.215 ms | 0.286 ms | 0.446 ms |
+  | 按 `user_id` 计数 | 0.283 ms | | | 0.578 ms |
+  | 按 `id` 取一行，`id` 来自子查询（执行时裁剪） | 0.061 ms | | | 0.143 ms |
+  | 按分区键常量取一行（规划时裁剪） | | | | 0.034 ms |
+
+  按非分区键的列表要在每个分区各做一次索引扫描再归并（`Merge Append`），32 分区约为不分区的 5.6 倍；按分区键的查询只访问一个分区，不受影响。
+- 受影响的请求路径（逐条排查语句）：`agent_task` 按 `conversation_id` / `user_id` 的列表与计数（对话列表里每个对话一次 `LATERAL` 子查询）、`assistant_conversation` 按 `user_id` 的列表、应用 `approval_task` 按处理人的待办箱、`bot_message` / `bot_conversation` 的管理端统计；其余是后台扫描（调度、回收、清理、指标）。
+- 决定：分区键已在手的语句补上分区键：`todo_dismiss`（`user_id`）、检查点更新（`task_id`）。是否改变实体表与待办箱表的分区方式（按访问键分区、减少分区数或不分区）涉及存储迁移，单独提交用户决定，本 ADR 不改。
+- 代价：无。
+
 ## ADR-538 PG 参数建议、doctor 提示与分区父表统计（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 15.2.1 节、第 15.3.4 节、第 15.10 节）
 
 - 背景：部署模板的 PG 只设置了 `password_encryption`，其余为默认值：`jit = on`、`random_page_cost = 4`、不加载 `pg_stat_statements`。ADR-525 至 534 之后平台与每个应用都有大量分区表，而 autovacuum 不对分区表的父表执行 ANALYZE（PG 文档 "Updating Planner Statistics"），父表从来没有统计，跨分区查询（不带分区键的列表、计数）的行数估计会失真。
