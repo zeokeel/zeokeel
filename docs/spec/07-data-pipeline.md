@@ -135,7 +135,7 @@ COMMIT;
 ```
 
    `SET LOCAL ROLE` 的角色名不能使用绑定参数，由快照中的应用 key 经 pgx `Identifier.Sanitize()` 拼接。
-5. 结果转换：按第 5.5.4 节把 PG 值转为 JSON 表示。
+5. 结果转换：按第 5.5.4 节把 PG 值转为 JSON 表示。每列以 `to_jsonb` 取得，标量（不含转义的字符串、数字、布尔、`null`）直接从字节得到，其余走通用 JSON 解码，两者结果相同（ADR-540）。
 6. 审计：读取了敏感字段时记录字段级访问（异步批量写入，第 10.8 节）。
 
 **系统上下文**（审批通过后的执行、`onDelete: setNull`、汇总）：会话变量设为 `zeokeel.user_id = system 用户 ID`（`00000000-0000-7000-8000-000000000001`）、`zeokeel.role_ids = '{rol_admin}'`、`zeokeel.dept_ids = '{}'`（第 4.2.3 节）。在同一事务内临时切换为系统上下文时，完成后必须以 `set_config(…, true)` 恢复为当前用户的值。

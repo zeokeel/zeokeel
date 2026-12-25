@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/zeokeel/zeokeel/internal/data/model"
 	"github.com/zeokeel/zeokeel/internal/store"
@@ -320,9 +321,15 @@ func arrayCast(t model.LogicalType) string {
 	return "::text[]::" + ct + "[]"
 }
 
+// decodeValue 把一列的 jsonb 文本解码为 JSON 值（数字为 json.Number）。查询结果绝大多数是标量：字符串（不含转义、
+// 是合法 UTF-8）、数字、布尔与 null 直接从字节得到，不经通用解码器（每个值 7 次分配降到至多 2 次，ADR-540）；
+// 其余（对象、数组、带转义的字符串）走通用解码，结果相同。
 func decodeValue(raw json.RawMessage) (any, error) {
 	if len(raw) == 0 {
 		return nil, nil
+	}
+	if v, ok := decodeScalar(raw); ok {
+		return v, nil
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
@@ -331,4 +338,76 @@ func decodeValue(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return v, nil
+}
+
+// decodeScalar 解码不需要通用解码器的标量；不能确定时返回 false（由调用方走通用解码）。
+func decodeScalar(raw []byte) (any, bool) {
+	switch string(raw) {
+	case "null":
+		return nil, true
+	case "true":
+		return true, true
+	case "false":
+		return false, true
+	}
+	switch c := raw[0]; {
+	case c == '"':
+		n := len(raw)
+		if n < 2 || raw[n-1] != '"' {
+			return nil, false
+		}
+		body := raw[1 : n-1]
+		for _, b := range body {
+			if b < 0x20 || b == '"' || b == '\\' {
+				return nil, false
+			}
+		}
+		if !utf8.Valid(body) { // 通用解码把非法 UTF-8 换成 U+FFFD
+			return nil, false
+		}
+		return string(body), true
+	case c == '-' || (c >= '0' && c <= '9'):
+		if !isJSONNumber(raw) {
+			return nil, false
+		}
+		return json.Number(raw), true
+	}
+	return nil, false
+}
+
+// isJSONNumber 按 JSON 数字语法（RFC 8259 第 6 节）检查整个字节串。
+func isJSONNumber(b []byte) bool {
+	i, n := 0, len(b)
+	digits := func() int {
+		s := i
+		for i < n && b[i] >= '0' && b[i] <= '9' {
+			i++
+		}
+		return i - s
+	}
+	if i < n && b[i] == '-' {
+		i++
+	}
+	switch {
+	case i < n && b[i] == '0':
+		i++
+	case digits() == 0:
+		return false
+	}
+	if i < n && b[i] == '.' {
+		i++
+		if digits() == 0 {
+			return false
+		}
+	}
+	if i < n && (b[i] == 'e' || b[i] == 'E') {
+		i++
+		if i < n && (b[i] == '+' || b[i] == '-') {
+			i++
+		}
+		if digits() == 0 {
+			return false
+		}
+	}
+	return i == n
 }

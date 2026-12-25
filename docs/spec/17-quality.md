@@ -101,6 +101,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 - 版本号：`vMAJOR.MINOR.PATCH`；`main` 分支打标签发布。
 - Release **只发布一个 `docker-compose.yaml`**（ADR-454）；镜像从仓库拉取：`ghcr.io/zeokeel/zeokeel:v1.0.1`（linux/amd64，公开，含内置 `/app/sandbox.img`）、`postgres:19.0`、`caddy:2.11.9-alpine`（官方镜像）。不再发布离线综合包、二进制包、镜像 tar、systemd/Helm 交付物、`SHA256SUMS` 或 SBOM 附件；版本号、镜像 tag 与 compose 中的固定版本一致；变更日志/升级说明写入 Release 正文（本文件 `docs/releases/<tag>.md`）。
 - 可复现构建：`-trimpath`、固定 `SOURCE_DATE_EPOCH`、`-buildvcs=false`（镜像构建上下文不含 `.git`，版本与提交由 `-ldflags -X` 注入，ADR-460）。
+- 不使用 PGO（`cmd/zeokeel` 下没有 `default.pgo`）：本机读写混合基准中 PGO 构建的进程 CPU 与普通构建在测量误差内（ADR-540）；目标硬件上重测有收益时再引入。
 - 内嵌前端完整（ADR-045、ADR-449）：`cmake --build build --target web-build` 一起构建桌面端与移动端（`dist/m`）并检查两端的 `index.html`；`zeokeel`、`dist` 等目标等待 web 产物（桌面端已构建而移动端缺失，或反之，即失败）；镜像（`deploy/Dockerfile`）构建两端并做同样的检查；`go test ./internal/web` 的 `TestEmbeddedBuildComplete` 对内嵌产物做同样的检查。
 
 ## 17.6 完成标准（每个功能）
