@@ -12,7 +12,9 @@ SELECT content FROM {{sys}}.dsl_version WHERE version_no = $1;
 -- ======== outbox 与分发（第 11.2 节） ========
 
 -- name: outbox_insert
-INSERT INTO {{sys}}.outbox (id, event, created_at) VALUES ($1, $2, now());
+-- 写 outbox 与 NOTIFY 合成一条语句（ADR-537）：$3 = 通道，$4 = 应用引用。
+WITH o AS (INSERT INTO {{sys}}.outbox (id, event, created_at) VALUES ($1, $2, now()) RETURNING 1)
+SELECT pg_notify($3, $4) FROM o;
 
 -- name: outbox_lock
 SELECT pg_try_advisory_xact_lock(hashtextextended('zeokeel:outbox:' || $1, 0));

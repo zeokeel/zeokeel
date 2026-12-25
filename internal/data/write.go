@@ -704,7 +704,7 @@ func unmasked(o *model.Object, ch map[string][2]any, old, cur map[string]any) ma
 	return out
 }
 
-// emit 写 outbox 并 NOTIFY zeokeel_outbox（第 5.7.2 节、第 11.2 节）。
+// emit 写 outbox 并 NOTIFY store.ChannelOutbox（第 5.7.2 节、第 11.2 节）。
 func (s *Service) emit(ctx context.Context, w *wctx, o *model.Object, typ string, data map[string]any) error {
 	if w.noEvents {
 		return nil
@@ -731,11 +731,10 @@ func (s *Service) emit(ctx context.Context, w *wctx, o *model.Object, typ string
 	if err != nil {
 		return fmt.Errorf("编码事件: %w", err)
 	}
-	if _, err := w.tx.Exec(ctx, "INSERT INTO "+query.Ident(w.app.SysSchema(), "outbox")+" (id, event, created_at) VALUES ($1, $2, $3)", id, b, w.now); err != nil {
+	// 写 outbox 与 NOTIFY 合成一条语句（ADR-537）；NOTIFY 随事务提交送达。
+	if _, err := w.tx.Exec(ctx, "WITH o AS (INSERT INTO "+query.Ident(w.app.SysSchema(), "outbox")+" (id, event, created_at) VALUES ($1, $2, $3) RETURNING 1)"+
+		" SELECT pg_notify($4, $5) FROM o", id, b, w.now, store.ChannelOutbox, w.app.Ref()); err != nil {
 		return fmt.Errorf("写 outbox: %w", err)
-	}
-	if _, err := w.tx.Exec(ctx, "SELECT pg_notify('zeokeel_outbox', $1)", w.app.Ref()); err != nil {
-		return fmt.Errorf("通知 outbox: %w", err)
 	}
 	return nil
 }

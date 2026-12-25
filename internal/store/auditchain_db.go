@@ -16,22 +16,21 @@ type AuditLink struct {
 	Hash     string
 }
 
-// AppendAudit 在调用方事务 tx 中写入一条审计记录并接到链 c 的末尾（第 10.8.1 节）。
-// tx 的当前角色须为 c.RWRole。链顺序由链头行的行锁（SELECT … FOR UPDATE）保证：并发写入同一条链的事务
+// AppendAudit 在调用方事务 tx 中写入一条审计记录并接到链 c 的末尾（第 10.8.1 节），共两次往返（ADR-537）：
+// 取链头并加锁（不存在时建立）一条，写审计并推进链头一条。
+// tx 的当前角色须为 c.RWRole。链顺序由链头行的行锁（ON CONFLICT … DO SELECT FOR UPDATE）保证：并发写入同一条链的事务
 // 在此排队，直到前一个事务提交或回滚；回滚的事务不留下空号。REPEATABLE READ 及以上隔离级别下
 // 并发写入会得到序列化错误（由调用方重试），不会产生分叉。
 // args 与 result_summary 先经 PG 的 jsonb 规范化（与校验时读出的值一致）再参与哈希。
 func AppendAudit(ctx context.Context, tx pgx.Tx, c AuditChain, e AuditEntry) (AuditLink, error) {
 	e.At = AuditTime(e.At)
-	if _, err := tx.Exec(ctx, `INSERT INTO `+c.Head+` (chain, seq, hash, updated_at) VALUES ($1, 0, $2, now())
-ON CONFLICT (chain) DO NOTHING`, c.Name, GenesisHash); err != nil {
-		return AuditLink{}, fmt.Errorf("初始化审计链头 %s: %w", c.Name, err)
-	}
 	var prevSeq int64
 	var prev string
 	var args, sum *string
-	if err := tx.QueryRow(ctx, `SELECT seq, hash, $2::jsonb::text, $3::jsonb::text FROM `+c.Head+` WHERE chain = $1 FOR UPDATE`,
-		c.Name, rawText(e.Args), rawText(e.ResultSummary)).Scan(&prevSeq, &prev, &args, &sum); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO `+c.Head+` (chain, seq, hash, updated_at) VALUES ($1, 0, $2, now())
+ON CONFLICT (chain) DO SELECT FOR UPDATE
+RETURNING seq, hash, $3::jsonb::text, $4::jsonb::text`,
+		c.Name, GenesisHash, rawText(e.Args), rawText(e.ResultSummary)).Scan(&prevSeq, &prev, &args, &sum); err != nil {
 		return AuditLink{}, fmt.Errorf("锁定审计链头 %s: %w", c.Name, err)
 	}
 	e.Args, e.ResultSummary = textRaw(args), textRaw(sum)
@@ -56,11 +55,11 @@ ON CONFLICT (chain) DO NOTHING`, c.Name, GenesisHash); err != nil {
 		}
 		params = append(params, e.ObjectID, ids, fs)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO `+c.Table+` (`+cols+`) VALUES (`+vals+`)`, params...); err != nil {
-		return AuditLink{}, fmt.Errorf("写审计 %s: %w", c.Name, err)
-	}
-	if _, err := tx.Exec(ctx, `UPDATE `+c.Head+` SET seq = $2, hash = $3, updated_at = now() WHERE chain = $1`, c.Name, l.Seq, l.Hash); err != nil {
-		return AuditLink{}, fmt.Errorf("更新审计链头 %s: %w", c.Name, err)
+	params = append(params, c.Name)
+	// 审计行与链头在同一条语句中写入：$12 = chain_seq、$14 = hash，最后一个参数为链名。
+	if _, err := tx.Exec(ctx, `WITH a AS (INSERT INTO `+c.Table+` (`+cols+`) VALUES (`+vals+`))
+UPDATE `+c.Head+` SET seq = $12, hash = $14, updated_at = now() WHERE chain = $`+fmt.Sprint(len(params)), params...); err != nil {
+		return AuditLink{}, fmt.Errorf("写审计并更新链头 %s: %w", c.Name, err)
 	}
 	return l, nil
 }

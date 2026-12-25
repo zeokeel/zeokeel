@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/zeokeel/zeokeel/internal/run"
 )
@@ -251,5 +252,43 @@ func TestAuditChainIntegration(t *testing.T) {
 	}
 	if reports[0].OK() || reports[1].OK() {
 		t.Fatalf("篡改后 VerifyAllAuditChains 应失败: %+v", reports)
+	}
+}
+
+// 写一条审计只要两次往返（ADR-537）：取链头（不存在时建立）并加锁一条，写审计并推进链头一条。
+func TestAppendAuditTwoRoundTrips(t *testing.T) {
+	d, _, app := setupAuditChains(t)
+	ctx := context.Background()
+	cfg, err := pgxpool.ParseConfig(d.runtimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := &countingTracer{}
+	cfg.ConnConfig.Tracer = tr
+	p, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	var links []AuditLink
+	for i := 0; i < 3; i++ { // 第一次是新链（链头行尚不存在）
+		err := InTx(ctx, p, TxOptions{Role: "zeokeel_app_crm_rw", Session: Session{UserID: SystemUserID}}, func(ctx context.Context, tx pgx.Tx) error {
+			before := tr.n.Load()
+			l, err := AppendAudit(ctx, tx, app, testEntry(i))
+			if n := tr.n.Load() - before; n != 2 {
+				t.Errorf("第 %d 次 AppendAudit 用了 %d 次往返，期望 2", i, n)
+			}
+			links = append(links, l)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if links[0].Seq != 1 || links[0].PrevHash != GenesisHash || links[2].Seq != 3 || links[2].PrevHash != links[1].Hash {
+		t.Fatalf("链：%+v", links)
+	}
+	if r := verify(t, p, "zeokeel_app_crm_rw", app, VerifyOptions{}); !r.OK() || r.HeadSeq != 3 {
+		t.Fatalf("校验：%+v", r)
 	}
 }

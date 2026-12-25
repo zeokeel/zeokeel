@@ -186,8 +186,8 @@ func WriteOutbox(ctx context.Context, tx store.DBTX, app string, e *CloudEvent) 
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, sqlq("outbox_insert", n), id, b); err != nil {
+	if _, err := tx.Exec(ctx, sqlq("outbox_insert", n), id, b, store.ChannelOutbox, app); err != nil {
 		return fmt.Errorf("写入 outbox: %w", err)
 	}
-	return store.Notify(ctx, tx, store.ChannelOutbox, app)
+	return nil
 }

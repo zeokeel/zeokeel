@@ -106,7 +106,7 @@ func (e *Engine) subscribers(app string, outboxID uuid.UUID, ev *CloudEvent, def
 }
 
 // DispatchApp 分发应用的一批 outbox 事件（第 11.2 节）：一个 zeokeel_app_<key>_rw 事务中取事务级 advisory lock，
-// 读取最多 500 条未分发事件，为每个（事件，订阅者）入队任务，标记 dispatched_at 后提交。
+// 读取最多 500 条未分发事件，为每个（事件，订阅者）入队任务（整批一条语句），标记 dispatched_at 后提交。
 // 返回本批分发的事件数；其他实例正在分发时返回 0。
 func (e *Engine) DispatchApp(ctx context.Context, app string) (int, error) {
 	defs, err := e.d.Defs.Current(ctx, app)
@@ -164,16 +164,19 @@ func (e *Engine) DispatchApp(ctx context.Context, app string) (int, error) {
 			}
 		}
 		ids := make([]uuid.UUID, 0, len(items))
+		var jobs []queue.NewJob
 		for _, it := range items {
 			ids = append(ids, it.id)
 			if it.ev == nil {
 				continue
 			}
 			for _, s := range e.subscribers(app, it.id, it.ev, defs, hasWaiting, disabled...) {
-				if _, _, err := queue.Enqueue(ctx, tx, s.Job); err != nil {
-					return fmt.Errorf("为订阅者 %s 入队: %w", s.Name, err)
-				}
+				jobs = append(jobs, s.Job)
 			}
+		}
+		// 整批任务一条语句入队（ADR-537）
+		if err := queue.EnqueueMany(ctx, tx, jobs); err != nil {
+			return fmt.Errorf("为 %d 条事件的订阅者入队: %w", len(items), err)
 		}
 		if _, err := tx.Exec(ctx, sqlq("outbox_mark_dispatched", n), ids); err != nil {
 			return err

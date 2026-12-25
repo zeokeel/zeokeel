@@ -60,6 +60,8 @@ ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN ('queued','r
 DO NOTHING;
 ```
 
+批量入队（ADR-537）：分发器把一批事件的全部任务以一条语句入队：`WITH ins AS (INSERT INTO platform.job … SELECT … FROM unnest(<各列数组>) … ON CONFLICT … DO NOTHING) SELECT pg_notify('zeokeel_jobs', q) FROM (SELECT DISTINCT unnest(<队列数组>)) d`。去重规则与单条入队相同，批内重复的 `unique_key` 只入队第一条。应用 rw 角色不能 `RETURNING`，因此对本批出现的每个队列都发通知（全部被去重时只是一次空唤醒）。
+
 完成与失败（必须校验租约，防止租约过期后被其他实例重新取走的任务被旧处理器覆盖）：
 
 ```sql
@@ -94,11 +96,11 @@ CREATE TABLE app_<key>_sys.outbox (
 CREATE INDEX ix_outbox_pending ON app_<key>_sys.outbox (id) WHERE dispatched_at IS NULL;
 ```
 
-- 写入后 `NOTIFY zeokeel_outbox, '<key>'`（随事务提交发出）；另每 1 秒轮询一次。
+- 写入后 `NOTIFY zeokeel_outbox, '<key>'`（随事务提交发出）；另每 1 秒轮询一次。写入与通知是同一条语句：`WITH o AS (INSERT INTO … outbox … RETURNING 1) SELECT pg_notify(…) FROM o`（ADR-537）。
 - **分发器**（worker）对每个应用在**一个事务**中执行：
   1. `SELECT pg_try_advisory_xact_lock(hashtextextended('zeokeel:outbox:' || <应用 key>, 0))`；返回 false 时说明其他实例正在分发该应用，结束本事务。
   2. 读取一批未分发事件（`WHERE dispatched_at IS NULL ORDER BY id LIMIT 500`）。
-  3. 按当前快照对每个事件计算匹配的订阅者（11.3），为每个（事件，订阅者）生成一条 `platform.job`，`unique_key = <outbox id>:<订阅者名>`，用 11.1.3 的入队语句。
+  3. 按当前快照对每个事件计算匹配的订阅者（11.3），为每个（事件，订阅者）生成一条 `platform.job`，`unique_key = <outbox id>:<订阅者名>`，整批以 11.1.3 的批量入队语句一次写入。
   4. `UPDATE … SET dispatched_at = now()`。
   5. 提交。
 - 整个分发事务以 `zeokeel_app_<key>_rw` 执行，不切换角色（它持有 `platform.job` 的 `INSERT` 与列 `unique_key`、`status` 的 `SELECT`，足以执行 11.1.3 的入队语句，第 4.2.2 节）。

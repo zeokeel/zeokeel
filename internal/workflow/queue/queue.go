@@ -158,6 +158,63 @@ func Enqueue(ctx context.Context, q store.DBTX, j NewJob) (id uuid.UUID, inserte
 	return id, true, nil
 }
 
+// EnqueueMany 以一条语句入队一批任务，并 NOTIFY 本批出现的每个队列（随事务提交送达，ADR-537）。
+// 去重规则与 Enqueue 相同（批内重复的 unique_key 只入队第一条）；不返回各任务是否入队。
+func EnqueueMany(ctx context.Context, q store.DBTX, jobs []NewJob) error {
+	if len(jobs) == 0 {
+		return nil
+	}
+	n := len(jobs)
+	ids, creators := make([]uuid.UUID, n), make([]uuid.UUID, n)
+	queues, kinds, payloads, envs := make([]string, n), make([]string, n), make([]string, n), make([]string, n)
+	apps, uniques := make([]*string, n), make([]*string, n)
+	prios, attempts := make([]int16, n), make([]int32, n)
+	runAts := make([]time.Time, n)
+	now := time.Now()
+	for i, j := range jobs {
+		if j.Queue == "" || j.Kind == "" {
+			return fmt.Errorf("入队: queue 与 kind 必填")
+		}
+		ids[i] = j.ID
+		if ids[i] == uuid.Nil {
+			ids[i] = uuid.Must(uuid.NewV7())
+		}
+		queues[i], kinds[i], prios[i] = j.Queue, j.Kind, j.Priority
+		payloads[i] = string(j.Payload)
+		if payloads[i] == "" {
+			payloads[i] = "{}"
+		}
+		runAts[i] = j.RunAt
+		if runAts[i].IsZero() {
+			runAts[i] = now
+		}
+		attempts[i] = int32(j.MaxAttempts)
+		if attempts[i] <= 0 {
+			attempts[i] = DefaultMaxAttempts
+		}
+		creators[i] = j.CreatedBy
+		if creators[i] == uuid.Nil {
+			creators[i] = uuid.MustParse(store.SystemUserID)
+		}
+		key, env := store.SplitAppRef(j.AppKey)
+		envs[i] = env.String()
+		if key != "" {
+			apps[i] = &key
+		}
+		if u := j.UniqueKey; u != "" {
+			if env.IsTest() {
+				u = TestUniquePrefix + u
+			}
+			uniques[i] = &u
+		}
+	}
+	if _, err := q.Exec(ctx, sq.Q("enqueue_many"), ids, queues, kinds, apps, payloads, prios, runAts, attempts,
+		uniques, creators, envs, store.ChannelJobs); err != nil {
+		return fmt.Errorf("批量入队 %d 个任务: %w", n, err)
+	}
+	return nil
+}
+
 // TestUniquePrefix 是测试环境任务 unique_key 的前缀（第 4.5.7 节）。
 const TestUniquePrefix = "test:"
 

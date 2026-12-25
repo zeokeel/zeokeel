@@ -4145,6 +4145,15 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   3. 每日分区维护最后对平台与各应用系统 schema 中的全部顶层分区表执行 `ANALYZE (SKIP_LOCKED) ONLY`，以 schema owner 执行。`ONLY` 不重复分析各分区；`SKIP_LOCKED` 遇到锁冲突时跳过，第二天再做。
 - 代价：已部署的 compose 用户改用新模板后数据库要重启一次才能加载 `pg_stat_statements`；每日维护多出每个分区表一次 ANALYZE（默认采样 3 万行），与应用数成正比。
 
+## ADR-537 写路径合并语句：审计链两次往返、outbox 写入带通知、分发器批量入队（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 10.8.1 节、第 11.1.3 节、第 11.2 节）
+
+- 背景：本机基线中每次写入约 54 条数据库语句（含分发与任务处理）。写事务内审计链占 4 条（初始化链头、加锁读取、写审计、更新链头），outbox 占 2 条（INSERT 与单独的 `pg_notify`）；分发器为每个（事件，订阅者）各发一条 INSERT 和一条 `pg_notify`。审计链头的锁本来就在事务末尾才取（`writeOnce` 在业务写入之后调用审计），基线建议 4 不用再改。
+- 决定：
+  1. 审计链：`INSERT … ON CONFLICT (chain) DO SELECT FOR UPDATE RETURNING …`（PG 19，本项目幂等占位已在用）一条语句取得并锁定链头，链头不存在时建立；写审计行与更新链头合成一条带数据修改 CTE 的语句。4 条变 2 条，锁与链顺序的语义不变。
+  2. outbox：`data` 写入管道与 `workflow.WriteOutbox` 都改为 `WITH o AS (INSERT … RETURNING 1) SELECT pg_notify(…) FROM o`。2 条变 1 条。通道名改用 `store.ChannelOutbox`，不再在 SQL 中写品牌前缀。
+  3. 分发器：一批事件的全部任务以 `queue.EnqueueMany` 一条语句入队并通知本批出现的队列，按订阅者数 × 事件数的 2 倍条语句变 1 条。应用 rw 角色没有 `platform.job` 除 `unique_key`、`status` 外的列的 `SELECT` 权限，不能 `RETURNING`，因此按批内出现的队列通知，不管是否真的插入。
+- 代价：去重后没有新任务的队列也会被唤醒一次（工作者认领 0 行）；批量入队失败时报错不再指出是哪个订阅者。
+
 ## ADR-536 运行时事务的 BEGIN 与准备语句合成一次往返（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 4.2.3 节）
 
 - 背景：ADR-099 把准备语句合并成一条后，每个运行时事务仍是 `BEGIN`、准备语句、业务语句、`COMMIT` 四次往返；本机基线里 PG 的 CPU 主要花在每条语句的协议处理上，一次浏览器读取要开 2–3 个事务。准备语句的值以绑定参数发送，因此必须走扩展协议，不能和 `BEGIN` 一起发。

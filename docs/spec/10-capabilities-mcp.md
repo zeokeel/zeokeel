@@ -467,7 +467,7 @@ CREATE TABLE app_<key>_sys.idempotency (
 
 **结构：** 审计表增加 `chain_seq bigint`、`prev_hash text`、`hash text`（索引 `ix_audit_chain_seq (chain_seq)`）；链头表 `<schema>.audit_chain (chain text PRIMARY KEY, seq bigint, hash text, updated_at timestamptz)`，rw 角色对其有 `SELECT, INSERT, UPDATE`（对审计表仍只有 `INSERT, SELECT`）。平台链由平台库迁移 `0004_audit_hash_chain` 建立；应用链的 DDL 由 `store.AppAuditChain(key).DDL()` 生成，`sysdb.CreateSystemTables` 建系统表时以 `zeokeel_app_<key>_owner` 执行（第 6.17 节）；启用哈希链之前创建的应用由 `zeokeel upgrade` 调用 `sysdb.EnsureAuditChain` 补建。所有审计写入方（平台能力、应用 mutation、角色绑定、保存的视图、审批、附件下载、联邦调用，以及异步批量写入的读审计）一律通过 `store.AppendAudit` 写入，不直接 `INSERT`。启用前已存在的审计行三列为空（"未入链"），校验时只计数。
 
-**写入（与审计同一事务）：** ① `INSERT … ON CONFLICT DO NOTHING` 初始化链头（`seq = 0`，`hash` = 64 个 `0`）；② `SELECT seq, hash … FOR UPDATE` 锁定链头行——同一条链的并发写入在此排队，前一事务提交或回滚后继续，因此序号连续、回滚不留空号（REPEATABLE READ 下并发写入得到序列化错误，由调用方重试，不会分叉）；同一语句中以 `$n::jsonb::text` 取得 `args`、`result_summary` 经 jsonb 规范化后的文本；③ 计算哈希，写审计行（`chain_seq = seq + 1`、`prev_hash` = 链头 hash）；④ 更新链头。
+**写入（与审计同一事务，两次往返，ADR-537）：** ① `INSERT … ON CONFLICT (chain) DO SELECT FOR UPDATE RETURNING seq, hash` 取得并锁定链头行，不存在时以 `seq = 0`、`hash` = 64 个 `0` 建立——同一条链的并发写入在此排队，前一事务提交或回滚后继续，因此序号连续、回滚不留空号（REPEATABLE READ 下并发写入得到序列化错误，由调用方重试，不会分叉）；同一语句中以 `$n::jsonb::text` 取得 `args`、`result_summary` 经 jsonb 规范化后的文本；② 在应用内计算哈希，然后一条语句 `WITH a AS (INSERT INTO <审计表> …) UPDATE <链头> …` 写审计行（`chain_seq = seq + 1`、`prev_hash` = 链头 hash）并更新链头。
 
 **算法：** `hash = hex(SHA-256(payload))`，`payload` 为以下对象的规范化 JSON：
 

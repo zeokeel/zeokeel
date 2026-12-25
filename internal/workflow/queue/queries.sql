@@ -8,6 +8,22 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'queued', $9, $10, now(), $11)
 ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN ('queued','running')
 DO NOTHING;
 
+-- name: enqueue_many
+-- 一批任务一条语句入队（ADR-537）：参数为各列的数组；批内与已有任务的 unique_key 冲突都跳过。
+-- 应用 rw 角色不能 RETURNING，因此对本批出现的每个队列都 NOTIFY（去重后没有新任务时只是一次空唤醒）。
+WITH ins AS (
+  INSERT INTO platform.job (id, queue, kind, app_key, payload, priority, run_at, max_attempts,
+                            status, unique_key, created_by, created_at, env)
+  SELECT v.id, v.queue, v.kind, v.app_key, v.payload::jsonb, v.priority, v.run_at, v.max_attempts,
+         'queued', v.unique_key, v.created_by, now(), v.env
+    FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int2[], $7::timestamptz[], $8::int4[],
+                $9::text[], $10::uuid[], $11::text[])
+         AS v(id, queue, kind, app_key, payload, priority, run_at, max_attempts, unique_key, created_by, env)
+  ON CONFLICT (unique_key) WHERE unique_key IS NOT NULL AND status IN ('queued','running')
+  DO NOTHING
+)
+SELECT pg_notify($12, q) FROM (SELECT DISTINCT unnest($2::text[]) AS q) d;
+
 -- name: claim
 UPDATE platform.job SET status = 'running', locked_by = $2,
        locked_until = now() + interval '60 seconds', attempts = attempts + 1
