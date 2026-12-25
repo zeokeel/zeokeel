@@ -415,10 +415,32 @@ func compileObject(app *dsl.App, o *dsl.Object, names store.AppNames) (*Table, m
 		}
 		t.Indexes = append(t.Indexes, idx)
 	}
+	for _, ix := range t.Indexes {
+		ix.Columns = withIDTiebreak(ix)
+	}
 	if err := checkUniqueNames(t); err != nil {
 		return nil, nil, err
 	}
 	return t, m2m, nil
+}
+
+// withIDTiebreak 给非唯一、无条件的 btree 索引末尾追加 id（方向同最后一列，ADR-535）：查询编译器总是以 id 作为最后的排序键，
+// 索引带上 id 后 "过滤 + 排序 + LIMIT" 可以直接按索引顺序读出前几行，不必把同值的整组行读出来再排序。
+// 唯一索引（改变唯一性）、主键、GIN、部分索引（盲索引等等值查找）不追加；已含 id 的不重复追加。
+func withIDTiebreak(ix *Index) []string {
+	if ix.Unique || ix.Primary || ix.Method != "btree" || ix.Where != "" || len(ix.Columns) == 0 {
+		return ix.Columns
+	}
+	for _, c := range ix.Columns {
+		if c == "id" || strings.HasPrefix(c, "id ") {
+			return ix.Columns
+		}
+	}
+	id := "id"
+	if strings.HasSuffix(ix.Columns[len(ix.Columns)-1], " DESC") {
+		id = "id DESC"
+	}
+	return append(append(make([]string, 0, len(ix.Columns)+1), ix.Columns...), id)
 }
 
 // calcDef 返回计算字段定义的规范化文本（公式表达式或汇总的 JSON）；非计算字段为空。

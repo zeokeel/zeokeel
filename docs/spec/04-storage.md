@@ -1267,9 +1267,11 @@ CREATE INDEX ix_sla_warn ON app_<key>_sys.sla_clock (warn_at) WHERE status = 'ru
 | 索引 | 定义 |
 |---|---|
 | `pk_<对象短码>` | `PRIMARY KEY (id)` |
-| `ix_<对象短码>_sys_owner` | `(owner_id)` |
-| `ix_<对象短码>_sys_upd` | `(updated_at DESC)` |
-| `ix_<对象短码>_sys_crt` | `(created_at DESC)` |
+| `ix_<对象短码>_sys_owner` | `(owner_id, id)` |
+| `ix_<对象短码>_sys_upd` | `(updated_at DESC, id DESC)` |
+| `ix_<对象短码>_sys_crt` | `(created_at DESC, id DESC)` |
+
+非唯一、无条件的 btree 索引（系统默认索引、外键索引、DSL 声明的普通索引）在末尾追加 `id`，方向与最后一列相同；已含 `id` 的不再追加。分页排序总以 `id` 收尾（第 7.3.1 节），这样 `ORDER BY …, id` + `LIMIT` 可以直接沿索引读出前 N 行，不用排序（ADR-535）。唯一索引、部分索引与 gin 索引不追加。
 
 每张业务表都启用并强制 RLS，策略见第 8.10 节：
 

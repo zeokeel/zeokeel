@@ -22,9 +22,9 @@
         "level" text,
         CONSTRAINT "pk_t9q2w7e401" PRIMARY KEY ("id")
       )
-      CREATE INDEX "ix_t9q2w7e401_sys_owner" ON "app_crm"."customer" ("owner_id")
-      CREATE INDEX "ix_t9q2w7e401_sys_upd" ON "app_crm"."customer" ("updated_at" DESC)
-      CREATE INDEX "ix_t9q2w7e401_sys_crt" ON "app_crm"."customer" ("created_at" DESC)
+      CREATE INDEX "ix_t9q2w7e401_sys_owner" ON "app_crm"."customer" ("owner_id", "id")
+      CREATE INDEX "ix_t9q2w7e401_sys_upd" ON "app_crm"."customer" ("updated_at" DESC, "id" DESC)
+      CREATE INDEX "ix_t9q2w7e401_sys_crt" ON "app_crm"."customer" ("created_at" DESC, "id" DESC)
       ALTER TABLE "app_crm"."customer" ENABLE ROW LEVEL SECURITY
       ALTER TABLE "app_crm"."customer" FORCE ROW LEVEL SECURITY
       CREATE POLICY "rls_t9q2w7e401" ON "app_crm"."customer" AS PERMISSIVE FOR ALL TO "zeokeel_app_crm_rw"

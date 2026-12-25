@@ -3,7 +3,7 @@
 
 变更：
   1. [低] 新增字段 customer.buddy（uuid，可空）
-  2. [低] 新增索引 ix_t9q2w7e401_t9q2w7e404（buddy）
+  2. [低] 新增索引 ix_t9q2w7e401_t9q2w7e404（buddy, id）
   3. [低] 新增外键 customer.buddy → app_crm.customer
 
 步骤：
@@ -14,7 +14,7 @@
       ALTER TABLE "app_crm"."customer" ADD CONSTRAINT "fk_t9q2w7e401_t9q2w7e404" FOREIGN KEY ("buddy") REFERENCES "app_crm"."customer" ("id") ON DELETE RESTRICT NOT VALID
   [online（不持有长时间锁）]
     #3 cic customer
-      CREATE INDEX CONCURRENTLY "ix_t9q2w7e401_t9q2w7e404" ON "app_crm"."customer" ("buddy")
+      CREATE INDEX CONCURRENTLY "ix_t9q2w7e401_t9q2w7e404" ON "app_crm"."customer" ("buddy", "id")
     #4 validate customer
       ALTER TABLE "app_crm"."customer" VALIDATE CONSTRAINT "fk_t9q2w7e401_t9q2w7e404"
   [switch（切换并发布），事务 2]

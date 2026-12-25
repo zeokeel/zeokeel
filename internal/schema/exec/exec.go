@@ -713,6 +713,24 @@ func (r *run) online(ctx context.Context, s sysdb.Step, dc plan.DoneCheck) error
 		return nil
 	case plan.StepDropIndex:
 		return r.exclusive(ctx, s.Statements...)
+	case plan.StepSwapIndex:
+		// 换上重建的索引（ADR-535）。可重入：临时索引已不存在、原名索引有效，说明已经换上（崩溃发生在写入状态之前），
+		// 不能再执行 DROP（那会删掉刚换上的新索引）。
+		tmpExists, _, err := introspect.IndexState(ctx, r.e.Pool, dc.Schema, plan.RebuildTempName(dc.Index))
+		if err != nil {
+			return err
+		}
+		if !tmpExists {
+			exists, valid, err := introspect.IndexState(ctx, r.e.Pool, dc.Schema, dc.Index)
+			if err != nil {
+				return err
+			}
+			if exists && valid {
+				return nil
+			}
+			return fmt.Errorf("重建索引 %s：临时索引 %s 不存在", dc.Index, plan.RebuildTempName(dc.Index))
+		}
+		return r.exclusive(ctx, s.Statements...)
 	case plan.StepValidate:
 		exists, validated, err := introspect.ConstraintState(ctx, r.e.Pool, dc.Schema, dc.Table, dc.Constraint)
 		if err != nil {

@@ -196,6 +196,7 @@ type Index struct {
 | 新增普通索引 | 低 | online：`CREATE INDEX CONCURRENTLY` | 是 |
 | 新增唯一索引 | 中 | 预检重复 → online：`CREATE UNIQUE INDEX CONCURRENTLY … WHERE deleted_at IS NULL` | 是 |
 | 删除索引 | 低 | online：`DROP INDEX CONCURRENTLY` | 是 |
+| 索引定义变化、名字不变（含 ADR-535 追加 `id` 后已有应用的首次发布） | 低 | online：以临时名 `<索引名>_zkn` `CREATE INDEX CONCURRENTLY` → `swap_index`：短事务内 `DROP INDEX` 旧索引 + `ALTER INDEX … RENAME TO` 原名；重建期间旧索引一直可用 | 是 |
 | 新增 FK（已有列） | 中 | 预检悬空值（引用本次新建的对象时预检非空值，6.6.1 第 5 步）→ expand：过渡触发器 + `ADD CONSTRAINT fk_… FOREIGN KEY … NOT VALID` → online：`VALIDATE CONSTRAINT` | 是 |
 | 新增 NOT NULL（已有列） | 中 | 预检空值 → expand：过渡触发器 + `ADD CONSTRAINT nn_… NOT NULL <列> NOT VALID` → online：回填 + `VALIDATE CONSTRAINT`，见 6.9 | 是 |
 | 删除 NOT NULL | 低 | switch：`ALTER TABLE … DROP CONSTRAINT nn_…` | 是 |
@@ -317,6 +318,7 @@ DDL 以 `zeokeel_app_<key>_owner` 执行；回填、备份数据复制、预检�
 |---|---|
 | 事务型步骤（expand / switch / contract / purge） | 步骤状态与 DDL 在同一事务中写入 `migration_step.status = 'done'`，事务提交即完成 |
 | CIC | 索引存在且 `pg_index.indisvalid = true`。存在但 `indisvalid = false` 时先 `DROP INDEX CONCURRENTLY` 再重建 |
+| `swap_index` | 原名索引有效且临时索引 `<索引名>_zkn` 不存在（交换已提交）；临时索引与原名索引都不存在时报错暂停。撤销：把原名改回临时名并按旧定义 `CREATE INDEX IF NOT EXISTS` 原索引。预演中与 CIC 一样去掉 `CONCURRENTLY` |
 | VALIDATE | `pg_constraint.convalidated = true` |
 | 备份 | 备份表存在且 `migration_step.progress.done = true`；否则 `TRUNCATE` 备份表后重新复制 |
 | 回填 | `migration_step.progress.done = true` |

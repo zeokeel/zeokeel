@@ -92,8 +92,12 @@ func cursorText(raw json.RawMessage) (string, bool) {
 }
 
 // keyset 生成 "排在游标行之后" 的谓词（第 7.3.1 节）：每个排序位置一个分支，最后一个分支比较 id。
-// 游标值是否为 NULL 在编译时已知，不生成运行时分支，也不使用行值比较。
+// 游标值是否为 NULL 在编译时已知，不生成运行时分支。
+// 全部排序列 NOT NULL 且方向一致时改用行值比较，可直接作为排序索引的扫描条件（ADR-535）。
 func (c *compiler) keyset(keys []sortKey, cur *cursor) string {
+	if sql, ok := c.rowKeyset(keys, cur); ok {
+		return sql
+	}
 	params := make([]string, len(keys))
 	param := func(i int, v string) string {
 		if params[i] == "" {
@@ -144,6 +148,39 @@ func (c *compiler) keyset(keys []sortKey, cur *cursor) string {
 		return branches[0]
 	}
 	return "(" + strings.Join(branches, " OR ") + ")"
+}
+
+// rowKeyset 生成 (c1, …, id) > ($1, …, $id)；方向不一致、含可空列或游标值为 NULL 时返回 false。
+func (c *compiler) rowKeyset(keys []sortKey, cur *cursor) (string, bool) {
+	if len(keys) == 0 {
+		return "", false
+	}
+	for _, k := range keys {
+		if !k.field.NotNull || k.desc != keys[0].desc {
+			return "", false
+		}
+	}
+	vals := make([]string, len(keys))
+	for i := range keys {
+		v, ok := cursorText(cur.Values[i])
+		if !ok {
+			return "", false
+		}
+		vals[i] = v
+	}
+	cols := make([]string, 0, len(keys)+1)
+	params := make([]string, 0, len(keys)+1)
+	for i, k := range keys {
+		cols = append(cols, col("t", k.field.Name))
+		params = append(params, c.b.param(vals[i])+"::"+k.field.Type.CastType())
+	}
+	cols = append(cols, `t."id"`)
+	params = append(params, c.b.param(cur.ID)+"::"+idCast(c.obj))
+	op := " > "
+	if keys[0].desc {
+		op = " < "
+	}
+	return "(" + strings.Join(cols, ", ") + ")" + op + "(" + strings.Join(params, ", ") + ")", true
 }
 
 func joinAnd(parts []string) string {

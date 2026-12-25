@@ -118,7 +118,7 @@ func TestOnlineUsesCurrentNames(t *testing.T) {
 	o, n, opts := caseByName("rename_and_index")
 	p := build(t, o, n, opts)
 	cic := stepsOf(p, plan.StepCIC)
-	if len(cic) != 1 || !strings.Contains(cic[0].Statements[0], `ON "app_crm"."customer" ("note")`) {
+	if len(cic) != 1 || !strings.Contains(cic[0].Statements[0], `ON "app_crm"."customer" ("note", "id")`) {
 		t.Fatalf("CIC 应使用当前名字:\n%s", p.Text())
 	}
 	if cic[0].DoneCheck.Index != "ix_t9q2w7e401_t9q2w7e499" {
@@ -284,5 +284,62 @@ func TestPublishRiskNeverCritical(t *testing.T) {
 		if p := build(t, c.old, c.new, c.opts); p.Risk == plan.RiskCritical {
 			t.Errorf("%s 的风险为 critical", c.name)
 		}
+	}
+}
+
+// 索引定义变了、名字不变（例如旧快照的索引还没有追加 id，ADR-535）：先在临时名下 CREATE INDEX CONCURRENTLY 建好新索引，
+// 再删旧索引并把新索引改回原名（swap_index），期间始终有可用的索引；不生成 "先删后建"。
+func TestIndexRebuildKeepsIndex(t *testing.T) {
+	in := diff.Input{CurApp: st.App(t, withOpp), TargetApp: st.App(t, withOpp)}
+	target, err := physical.Compile(in.TargetApp, physical.Options{Key: st.Key, Content: st.Content(t, withOpp), Policies: st.RolePolicies{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 旧快照：同一份 DSL，但非唯一索引不带 id
+	cur, err := physical.Compile(in.CurApp, physical.Options{Key: st.Key, Content: st.Content(t, withOpp), Policies: st.RolePolicies{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opp := cur.Tables[st.OppID]
+	for _, ix := range opp.Indexes {
+		if n := len(ix.Columns); n > 1 && strings.HasPrefix(ix.Columns[n-1], "id") {
+			ix.Columns = ix.Columns[:n-1]
+		}
+	}
+	in.Cur, in.Target = cur, target
+	p, err := plan.Build(diff.Diff(in), target, plan.Options{Key: st.Key, Timezone: "Asia/Shanghai", MigrationID: "mig_01JG2K8M4N6P8R0T2V4X6Z8B1C"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := stepsOf(p, plan.StepDropIndex); len(d) != 0 {
+		t.Fatalf("重建索引不应先删后建:\n%s", p.Text())
+	}
+	cic, swap := stepsOf(p, plan.StepCIC), stepsOf(p, plan.StepSwapIndex)
+	if len(cic) == 0 || len(swap) != len(cic) {
+		t.Fatalf("每个重建的索引应有一个 CIC 与一个 swap_index:\n%s", p.Text())
+	}
+	var found bool
+	for i, c := range cic {
+		s := swap[i]
+		if c.Phase != plan.PhaseOnline || s.Phase != plan.PhaseOnline || s.Seq < c.Seq {
+			t.Fatalf("swap 应在 CIC 之后、都在 online: %+v %+v", c, s)
+		}
+		if !strings.HasSuffix(c.DoneCheck.Index, "_zkn") || s.DoneCheck.Index+"_zkn" != c.DoneCheck.Index {
+			t.Fatalf("CIC 应建在临时名 <原名>_zkn 下: %+v / %+v", c.DoneCheck, s.DoneCheck)
+		}
+		if c.DoneCheck.Index == "ix_t9q2w7e410_t9q2w7e420_zkn" {
+			found = true
+			mustContain(t, "CIC", c.Statements[0], `CREATE INDEX CONCURRENTLY "ix_t9q2w7e410_t9q2w7e420_zkn" ON "app_crm"."opportunity" ("customer", "stage", "id")`)
+			mustContain(t, "swap", strings.Join(s.Statements, "\n"),
+				`DROP INDEX CONCURRENTLY IF EXISTS "app_crm"."ix_t9q2w7e410_t9q2w7e420"`,
+				`ALTER INDEX IF EXISTS "app_crm"."ix_t9q2w7e410_t9q2w7e420_zkn" RENAME TO "ix_t9q2w7e410_t9q2w7e420"`)
+			// 中止：先改回临时名，再按旧定义补回原索引，最后删临时索引（倒序执行）
+			mustContain(t, "swap 撤销", strings.Join(s.Undo, "\n"),
+				`ALTER INDEX IF EXISTS "app_crm"."ix_t9q2w7e410_t9q2w7e420" RENAME TO "ix_t9q2w7e410_t9q2w7e420_zkn"`,
+				`CREATE INDEX IF NOT EXISTS "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage")`)
+		}
+	}
+	if !found {
+		t.Fatalf("应重建普通索引:\n%s", p.Text())
 	}
 }

@@ -176,6 +176,11 @@ func (g *Gen) CreateIndex(t *physical.Table, i *physical.Index, concurrently boo
 	return b.String()
 }
 
+// RenameIndex 返回 ALTER INDEX IF EXISTS … RENAME TO …（重建索引换上新索引，ADR-535）。
+func (g *Gen) RenameIndex(from, to string) string {
+	return "ALTER INDEX IF EXISTS " + g.tbl(from) + " RENAME TO " + Ident(to)
+}
+
 // DropIndex 返回 DROP INDEX [CONCURRENTLY] IF EXISTS。
 func (g *Gen) DropIndex(name string, concurrently bool) string {
 	s := "DROP INDEX "

@@ -4,12 +4,12 @@
 变更：
   1. [中] 对象改名 customer → client
   2. [中] 字段改名 client.note → memo
-  3. [低] 新增索引 ix_t9q2w7e401_t9q2w7e499（memo）
+  3. [低] 新增索引 ix_t9q2w7e401_t9q2w7e499（memo, id）
 
 步骤：
   [online（不持有长时间锁）]
     #1 cic customer
-      CREATE INDEX CONCURRENTLY "ix_t9q2w7e401_t9q2w7e499" ON "app_crm"."customer" ("note")
+      CREATE INDEX CONCURRENTLY "ix_t9q2w7e401_t9q2w7e499" ON "app_crm"."customer" ("note", "id")
   [switch（切换并发布），事务 1]
     #2 rename customer
       ALTER TABLE "app_crm"."customer" RENAME TO "client"

@@ -455,3 +455,76 @@ func TestEnqueuePayload(t *testing.T) {
 		t.Fatalf("任务执行后 = %s", m.Status)
 	}
 }
+
+// 重建定义改变、名字不变的索引（ADR-535）：旧快照的索引不带 id，再发布同一份 DSL 时在临时名下建好新索引再换上；
+// 换上之前旧索引一直存在；换上的语句执行后、状态写入前崩溃，续跑不会删掉已换上的新索引。
+func TestIndexRebuildSwap(t *testing.T) {
+	a := newTestApp(t)
+	a.publish(withOpp)
+	ix := "ix_t9q2w7e410_t9q2w7e420"
+	// 模拟旧版本发布的应用：快照与数据库中的非唯一索引都不带 id
+	a.exec(`UPDATE ` + a.names.SysSchema + `.schema_snapshot s SET model = jsonb_set(model, '{tables,` + st.OppID + `,indexes}',
+  (SELECT jsonb_agg(CASE WHEN i->>'unique' = 'false' AND i->>'method' = 'btree' AND jsonb_array_length(i->'columns') > 1
+     THEN jsonb_set(i, '{columns}', (i->'columns') - (jsonb_array_length(i->'columns') - 1)) ELSE i END ORDER BY o)
+   FROM jsonb_array_elements(model->'tables'->'` + st.OppID + `'->'indexes') WITH ORDINALITY AS x(i, o)))
+WHERE snapshot_no = (SELECT snapshot_no FROM ` + a.names.SysSchema + `.current_state)`)
+	a.ownerExec(`DROP INDEX ` + a.names.Schema + `.` + ix + `; CREATE INDEX ` + ix + ` ON ` + a.names.Schema + `.opportunity (customer, stage)`)
+	id, p := a.prepare(withOpp, plan.Options{})
+	var swapSeq int
+	for _, s := range p.Steps {
+		if s.Kind == plan.StepSwapIndex && s.DoneCheck.Index == ix {
+			swapSeq = s.Seq
+		}
+	}
+	if swapSeq == 0 {
+		t.Fatalf("计划应重建 %s:\n%s", ix, p.Text())
+	}
+	indexDef := func(name string) string {
+		var def string
+		a.rw(func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT coalesce((SELECT pg_get_indexdef(c.oid) FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
+WHERE s.nspname = $1 AND c.relname = $2), '')`, a.names.Schema, name).Scan(&def)
+		})
+		return def
+	}
+	crashed := false
+	a.ex.failpoint = func(pt string, seq int) error {
+		if pt != "before" || seq != swapSeq || crashed {
+			return nil
+		}
+		if d := indexDef(ix); !strings.Contains(d, "(customer, stage)") {
+			t.Errorf("换上之前旧索引应仍在: %q", d)
+		}
+		if d := indexDef(plan.RebuildTempName(ix)); !strings.Contains(d, "(customer, stage, id)") {
+			t.Errorf("新索引应已建在临时名下: %q", d)
+		}
+		// 模拟换上的语句已执行、状态尚未写入时崩溃
+		crashed = true
+		a.ownerExec(`DROP INDEX ` + a.names.Schema + `.` + ix + `; ALTER INDEX ` + a.names.Schema + `.` + plan.RebuildTempName(ix) + ` RENAME TO ` + ix)
+		return errors.New("模拟崩溃")
+	}
+	if err := a.ex.Run(context.Background(), a.key, id); err == nil {
+		t.Fatal("应在换上索引时中断")
+	}
+	a.ex.failpoint = nil
+	if err := a.ex.Run(context.Background(), a.key, id); err != nil {
+		t.Fatalf("续跑: %v", err)
+	}
+	if d := indexDef(ix); !strings.Contains(d, "(customer, stage, id)") {
+		t.Fatalf("续跑后应是新索引: %q", d)
+	}
+	if d := indexDef(plan.RebuildTempName(ix)); d != "" {
+		t.Fatalf("临时索引应已不存在: %q", d)
+	}
+	a.assertMatches()
+}
+
+// ownerExec 以应用 owner 执行 DDL（索引归 owner 所有）。
+func (a *testApp) ownerExec(sql string) {
+	a.t.Helper()
+	err := store.MigratorTx(context.Background(), a.env.Migrator, store.MigratorTxOptions{Role: a.names.OwnerRole},
+		func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, sql); return err })
+	if err != nil {
+		a.t.Fatal(err)
+	}
+}

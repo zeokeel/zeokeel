@@ -54,11 +54,11 @@ func TestCreateTable(t *testing.T) {
   "stage" text DEFAULT 'lead'::text,
   CONSTRAINT "pk_t9q2w7e410" PRIMARY KEY ("id")
 );
-CREATE INDEX "ix_t9q2w7e410_sys_owner" ON "app_crm"."opportunity" ("owner_id");
-CREATE INDEX "ix_t9q2w7e410_sys_upd" ON "app_crm"."opportunity" ("updated_at" DESC);
-CREATE INDEX "ix_t9q2w7e410_sys_crt" ON "app_crm"."opportunity" ("created_at" DESC);
-CREATE INDEX "ix_t9q2w7e410_t9q2w7e412" ON "app_crm"."opportunity" ("customer");
-CREATE INDEX "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage");
+CREATE INDEX "ix_t9q2w7e410_sys_owner" ON "app_crm"."opportunity" ("owner_id", "id");
+CREATE INDEX "ix_t9q2w7e410_sys_upd" ON "app_crm"."opportunity" ("updated_at" DESC, "id" DESC);
+CREATE INDEX "ix_t9q2w7e410_sys_crt" ON "app_crm"."opportunity" ("created_at" DESC, "id" DESC);
+CREATE INDEX "ix_t9q2w7e410_t9q2w7e412" ON "app_crm"."opportunity" ("customer", "id");
+CREATE INDEX "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage", "id");
 CREATE UNIQUE INDEX "ux_t9q2w7e410_t9q2w7e421" ON "app_crm"."opportunity" ("name") WHERE deleted_at IS NULL;
 ALTER TABLE "app_crm"."opportunity" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "app_crm"."opportunity" FORCE ROW LEVEL SECURITY;
@@ -82,10 +82,11 @@ func TestStatements(t *testing.T) {
 		g.AddForeignKey(opp, opp.ForeignKeys[0]):             `ALTER TABLE "app_crm"."opportunity" ADD CONSTRAINT "fk_t9q2w7e410_t9q2w7e412" FOREIGN KEY ("customer") REFERENCES "app_crm"."customer" ("id") ON DELETE RESTRICT`,
 		g.AddColumn(opp, opp.Column("amount")):               `ALTER TABLE "app_crm"."opportunity" ADD COLUMN "amount" numeric(18,2)`,
 		g.AddColumn(opp, name):                               `ALTER TABLE "app_crm"."opportunity" ADD COLUMN "name" text CONSTRAINT "nn_t9q2w7e410_t9q2w7e411" NOT NULL DEFAULT 'x'::text`,
-		g.CreateIndex(opp, opp.Index(st.OppIdxID), true):     `CREATE INDEX CONCURRENTLY "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage")`,
+		g.CreateIndex(opp, opp.Index(st.OppIdxID), true):     `CREATE INDEX CONCURRENTLY "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage", "id")`,
 		g.CreateIndex(opp, opp.Index(st.OppUniqIdxID), true): `CREATE UNIQUE INDEX CONCURRENTLY "ux_t9q2w7e410_t9q2w7e421" ON "app_crm"."opportunity" ("name") WHERE deleted_at IS NULL`,
 		g.DropIndex("ix_a", true):                            `DROP INDEX CONCURRENTLY IF EXISTS "app_crm"."ix_a"`,
 		g.DropIndex("ix_a", false):                           `DROP INDEX IF EXISTS "app_crm"."ix_a"`,
+		g.RenameIndex("ix_a_zkn", "ix_a"):                    `ALTER INDEX IF EXISTS "app_crm"."ix_a_zkn" RENAME TO "ix_a"`,
 		g.SetDefault(opp, name):                              `ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "name" SET DEFAULT 'x'::text`,
 		g.DropDefault(opp, "name"):                           `ALTER TABLE "app_crm"."opportunity" ALTER COLUMN "name" DROP DEFAULT`,
 		g.RenameTable("opportunity", "deal"):                 `ALTER TABLE "app_crm"."opportunity" RENAME TO "deal"`,

@@ -69,11 +69,13 @@ var phaseOrder = []Phase{PhasePreflight, PhaseExpand, PhaseOnline, PhaseSwitch, 
 
 // 步骤种类（migration_step.kind）。
 const (
-	StepCreateTable       = "create_table"
-	StepAddForeignKey     = "add_foreign_key"
-	StepAddColumn         = "add_column"
-	StepCIC               = "cic"
-	StepDropIndex         = "drop_index"
+	StepCreateTable   = "create_table"
+	StepAddForeignKey = "add_foreign_key"
+	StepAddColumn     = "add_column"
+	StepCIC           = "cic"
+	StepDropIndex     = "drop_index"
+	// StepSwapIndex 换上重建的索引（ADR-535）：DROP INDEX CONCURRENTLY 旧索引，再把临时名 <原名>_zkn 下建好的新索引改回原名。
+	StepSwapIndex         = "swap_index"
 	StepValidate          = "validate"
 	StepCheckDuplicates   = "check_duplicates"
 	StepCheckDangling     = "check_dangling"
@@ -296,7 +298,13 @@ type builder struct {
 	droppedOrd []string
 	// switchRefs：在 switch 中改名或改类型的表（目标名，已引用）。新建表的策略提到它们时延后到 switch 创建。
 	switchRefs []string
+	// rebuilt：本次定义改变、名字不变的索引（同名的 DropIndex 与 CreateIndex）→ 旧定义。
+	// 不先删后建：在临时名下 CIC 建好新索引后换上（ADR-535）。
+	rebuilt map[string]*physical.Index
 }
+
+// RebuildTempName 返回重建索引时新索引的临时名（ADR-535）。
+func RebuildTempName(index string) string { return index + "_zkn" }
 
 // policyStep 是一个延后到 switch 末尾的策略步骤。
 type policyStep struct {
@@ -362,6 +370,7 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 		}
 	}
 	b.blockNameReuse(ops)
+	b.rebuilt = rebuiltIndexes(ops)
 	for i, op := range ops {
 		r, err := b.op(i, op)
 		if err != nil {
@@ -398,6 +407,23 @@ func Build(ops []diff.Op, target *physical.Model, opts Options) (*Plan, error) {
 
 // blockNameReuse 阻止同一次发布中 "改名后用旧名字新建"（ADR-470）：新建表 / 加列在 expand 执行，改名在 switch 执行，
 // 新建时旧名字仍被占用。为兼容旧运行时，改名不能提前到 expand，因此要求分两次发布。
+// rebuiltIndexes 返回同名先删后建的索引（定义改变、名字不变）→ 旧定义。
+func rebuiltIndexes(ops []diff.Op) map[string]*physical.Index {
+	created := map[string]bool{}
+	for _, op := range ops {
+		if (op.Kind == diff.CreateIndex || op.Kind == diff.CreateUniqueIndex) && op.Index != nil {
+			created[op.Table+"\x00"+op.Index.Name] = true
+		}
+	}
+	out := map[string]*physical.Index{}
+	for _, op := range ops {
+		if op.Kind == diff.DropIndex && op.Index != nil && created[op.Table+"\x00"+op.Index.Name] {
+			out[op.Table+"\x00"+op.Index.Name] = op.Index
+		}
+	}
+	return out
+}
+
 func (b *builder) blockNameReuse(ops []diff.Op) {
 	oldTables := map[string]string{}  // 旧表名 → 新表名
 	oldCols := map[[2]string]string{} // {目标表名, 旧列名} → 新列名
@@ -591,12 +617,29 @@ func (b *builder) op(i int, op diff.Op) (Risk, error) {
 			b.add(i, PhasePreflight, Step{Kind: StepCheckDuplicates, Table: cur.Name, Statements: []string{b.duplicateQuery(cur, &ix)},
 				DoneCheck: DoneCheck{Type: CheckQuery}, Message: "存在重复值"})
 		}
+		if old := b.rebuilt[op.Table+"\x00"+ix.Name]; old != nil {
+			// 重建（ADR-535）：新索引建在临时名下，建好后换上；期间旧索引一直可用
+			name := ix.Name
+			ix.Name = RebuildTempName(name)
+			b.add(i, PhaseOnline, Step{Kind: StepCIC, Table: cur.Name, Statements: []string{g.CreateIndex(cur, &ix, true)},
+				DoneCheck: DoneCheck{Type: CheckIndexValid, Schema: b.schema(), Index: ix.Name}, Undo: []string{g.DropIndex(ix.Name, false)}})
+			b.add(i, PhaseOnline, Step{Kind: StepSwapIndex, Table: cur.Name,
+				Statements: []string{g.DropIndex(name, true), g.RenameIndex(ix.Name, name)},
+				DoneCheck:  DoneCheck{Type: CheckIndexValid, Schema: b.schema(), Index: name},
+				Undo: []string{g.RenameIndex(name, ix.Name),
+					strings.Replace(g.CreateIndex(cur, old, false), "INDEX ", "INDEX IF NOT EXISTS ", 1)}})
+			b.cic = true
+			return r, nil
+		}
 		b.add(i, PhaseOnline, Step{Kind: StepCIC, Table: cur.Name, Statements: []string{g.CreateIndex(cur, &ix, true)},
 			DoneCheck: DoneCheck{Type: CheckIndexValid, Schema: b.schema(), Index: ix.Name}, Undo: []string{g.DropIndex(ix.Name, false)}})
 		b.cic = true
 		return r, nil
 
 	case diff.DropIndex:
+		if b.rebuilt[op.Table+"\x00"+op.Index.Name] != nil {
+			return RiskLow, nil // 由同名的建索引操作重建并换上
+		}
 		b.add(i, PhaseOnline, Step{Kind: StepDropIndex, Table: b.cur(op).Name, Statements: []string{g.DropIndex(op.Index.Name, true)},
 			DoneCheck: DoneCheck{Type: CheckIndexAbsent, Schema: b.schema(), Index: op.Index.Name},
 			Undo:      []string{strings.Replace(g.CreateIndex(b.cur(op), op.Index, false), "INDEX ", "INDEX IF NOT EXISTS ", 1)}})

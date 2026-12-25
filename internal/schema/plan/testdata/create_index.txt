@@ -2,7 +2,7 @@
 风险：中（medium）
 
 变更：
-  1. [低] 新增索引 ix_t9q2w7e410_t9q2w7e420（customer, stage）
+  1. [低] 新增索引 ix_t9q2w7e410_t9q2w7e420（customer, stage, id）
   2. [中] 新增唯一索引 ux_t9q2w7e410_t9q2w7e421（name）
 
 步骤：
@@ -11,7 +11,7 @@
       SELECT "name", count(*) FROM "app_crm"."opportunity" WHERE deleted_at IS NULL GROUP BY "name" HAVING count(*) > 1 LIMIT 20
   [online（不持有长时间锁）]
     #2 cic opportunity
-      CREATE INDEX CONCURRENTLY "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage")
+      CREATE INDEX CONCURRENTLY "ix_t9q2w7e410_t9q2w7e420" ON "app_crm"."opportunity" ("customer", "stage", "id")
     #3 cic opportunity
       CREATE UNIQUE INDEX CONCURRENTLY "ux_t9q2w7e410_t9q2w7e421" ON "app_crm"."opportunity" ("name") WHERE deleted_at IS NULL
   [switch（切换并发布），事务 1]

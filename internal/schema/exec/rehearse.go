@@ -392,7 +392,7 @@ func (e *Executor) rehearseStep(ctx context.Context, sh *shadow, s plan.Step) Re
 	stmts := make([]string, len(s.Statements))
 	for i, q := range s.Statements {
 		q = sh.rewrite(q)
-		if s.Kind == plan.StepCIC || s.Kind == plan.StepDropIndex {
+		if s.Kind == plan.StepCIC || s.Kind == plan.StepDropIndex || s.Kind == plan.StepSwapIndex {
 			q = strings.Replace(q, " CONCURRENTLY", "", 1) // 预演中 CIC 改为普通建索引
 		}
 		stmts[i] = q

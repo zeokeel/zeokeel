@@ -153,7 +153,8 @@ ORDER BY t.close_date ASC NULLS LAST, t.id ASC
 - 分支 i = (k1 … k(i−1) 与游标值 "相等") AND (ki "在 vi 之后")；最后一个分支为所有 kj "相等" AND `t.id > vid`（降序为 `<`）。
 - "相等"：vj 非 NULL 时 `t.kj = $vj`；vj 为 NULL 时 `t.kj IS NULL`。
 - "在 vi 之后"：vi 非 NULL 时，升序 `(t.ki > $vi OR t.ki IS NULL)`，降序 `(t.ki < $vi OR t.ki IS NULL)`；vi 为 NULL 时该分支恒假，省略。
-- 游标值是否为 NULL 在编译时已知，因此生成的 SQL 中没有 `$v IS NULL` 之类的运行时分支，也**禁止**使用行值比较 `(k1, id) > ($1, $2)`（遇到 NULL 结果为 NULL）。
+- 游标值是否为 NULL 在编译时已知，因此生成的 SQL 中没有 `$v IS NULL` 之类的运行时分支。含可空列时**禁止**使用行值比较 `(k1, id) > ($1, $2)`（遇到 NULL 结果为 NULL）。
+- 例外（ADR-535）：所有排序项的列都是 `NOT NULL`、方向都相同且游标值都非 NULL 时，生成行值比较 `(t.k1, …, t.kn, t.id) > ($v1, …, $vn, $vid)`（降序为 `<`）。它与展开的 OR 谓词等价，PostgreSQL 可以把它直接作为 `(k1, …, kn, id)` 索引的扫描起点（第 4.7 节默认索引追加 `id`）。例：`[{updated_at desc}]` 生成 `(t.updated_at, t.id) < ($1, $2)`。
 
 模板：排序 `[{close_date asc}, {total desc}]`，两列都可空：
 

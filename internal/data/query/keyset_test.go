@@ -88,8 +88,29 @@ func TestKeysetNotNullColumnAndNoSort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `(t."updated_at" < $7::timestamptz OR (t."updated_at" = $7::timestamptz AND t."id" < $8::uuid)) ORDER BY t."updated_at" DESC, t."id" DESC`
+	// 全部排序列 NOT NULL 且方向一致：行值比较，可直接作为 (updated_at DESC, id DESC) 索引的扫描条件（ADR-535）
+	want := `(t."updated_at", t."id") < ($7::timestamptz, $8::uuid) ORDER BY t."updated_at" DESC, t."id" DESC`
 	if !strings.Contains(p.SQL, want) {
+		t.Fatal(p.SQL)
+	}
+	sort2 := []SortItem{{Field: "updated_at", Dir: "asc"}, {Field: "created_at", Dir: "asc"}}
+	tok2 := cursorFor(t, sort2, []string{`"2026-12-01T00:00:00+08:00"`, `"2026-11-01T00:00:00+08:00"`}, "01900000-0000-7000-8000-000000000009")
+	p, err = CompileQuery(context.Background(), env, env.App.Object("opportunity"), &Request{Fields: []string{"name"}, Sort: sort2, Cursor: &tok2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = `(t."updated_at", t."created_at", t."id") > ($7::timestamptz, $8::timestamptz, $9::uuid) ORDER BY`
+	if !strings.Contains(p.SQL, want) {
+		t.Fatal(p.SQL)
+	}
+	// 方向不一致：不能用行值比较，回到逐位置分支
+	sort3 := []SortItem{{Field: "updated_at", Dir: "asc"}, {Field: "created_at", Dir: "desc"}}
+	tok3 := cursorFor(t, sort3, []string{`"2026-12-01T00:00:00+08:00"`, `"2026-11-01T00:00:00+08:00"`}, "01900000-0000-7000-8000-000000000009")
+	p, err = CompileQuery(context.Background(), env, env.App.Object("opportunity"), &Request{Fields: []string{"name"}, Sort: sort3, Cursor: &tok3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(p.SQL, `(t."updated_at" > $7::timestamptz OR (t."updated_at" = $7::timestamptz AND t."created_at" < $8::timestamptz) OR`) {
 		t.Fatal(p.SQL)
 	}
 	tok = cursorFor(t, nil, nil, "01900000-0000-7000-8000-000000000009")

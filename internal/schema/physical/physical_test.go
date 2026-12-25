@@ -83,9 +83,10 @@ func TestCompileTableAndSystemColumns(t *testing.T) {
 	if pk == nil || pk.Name != "pk_t9q2w7e401" || !pk.Primary || !reflect.DeepEqual(pk.Columns, []string{"id"}) {
 		t.Fatalf("主键 = %+v", pk)
 	}
-	for id, wantCols := range map[string]string{"sys_owner": "owner_id", "sys_upd": "updated_at DESC", "sys_crt": "created_at DESC"} {
+	// 非唯一 btree 索引末尾追加 id（方向同最后一列），排序 "<列>, id" 可以直接按索引顺序读（ADR-535）
+	for id, wantCols := range map[string][]string{"sys_owner": {"owner_id", "id"}, "sys_upd": {"updated_at DESC", "id DESC"}, "sys_crt": {"created_at DESC", "id DESC"}} {
 		i := idx["auto:"+id+":"+st.CustomerID]
-		if i == nil || i.Name != "ix_t9q2w7e401_"+id || i.Unique || i.Method != "btree" || !reflect.DeepEqual(i.Columns, []string{wantCols}) {
+		if i == nil || i.Name != "ix_t9q2w7e401_"+id || i.Unique || i.Method != "btree" || !reflect.DeepEqual(i.Columns, wantCols) {
 			t.Errorf("%s = %+v", id, i)
 		}
 	}
@@ -133,11 +134,11 @@ func TestCompileReferencesDefaultsIndexes(t *testing.T) {
 	for _, i := range tb.Indexes {
 		idx[i.ID] = i
 	}
-	if i := idx["auto:fk:"+st.OppCustID]; i == nil || i.Name != "ix_t9q2w7e410_t9q2w7e412" || !reflect.DeepEqual(i.Columns, []string{"customer"}) {
+	if i := idx["auto:fk:"+st.OppCustID]; i == nil || i.Name != "ix_t9q2w7e410_t9q2w7e412" || !reflect.DeepEqual(i.Columns, []string{"customer", "id"}) {
 		t.Errorf("FK 索引 = %+v", i)
 	}
 	if i := idx[st.OppIdxID]; i == nil || i.Name != "ix_t9q2w7e410_t9q2w7e420" || i.Unique || i.Where != "" ||
-		!reflect.DeepEqual(i.Columns, []string{"customer", "stage"}) {
+		!reflect.DeepEqual(i.Columns, []string{"customer", "stage", "id"}) {
 		t.Errorf("普通索引 = %+v", i)
 	}
 	if i := idx[st.OppUniqIdxID]; i == nil || i.Name != "ux_t9q2w7e410_t9q2w7e421" || !i.Unique || i.Where != "deleted_at IS NULL" {
