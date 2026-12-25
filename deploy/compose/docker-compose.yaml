@@ -29,7 +29,9 @@ services:
   db:
     image: postgres:19.0
     restart: unless-stopped
-    command: ["postgres", "-c", "password_encryption=scram-sha-256"]
+    # PG 参数建议见规格第 15.3.4 节（ADR-538）；shared_buffers 等内存参数按主机内存另行设置
+    command: ["postgres", "-c", "password_encryption=scram-sha-256", "-c", "jit=off", "-c", "random_page_cost=1.1",
+              "-c", "shared_preload_libraries=pg_stat_statements"]
     environment:
       POSTGRES_PASSWORD: "zeokeel-pg-superuser-change-me-2026"
       DB_ADMIN_PASSWORD: *db-admin-password

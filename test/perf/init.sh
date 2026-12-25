@@ -55,7 +55,8 @@ openssl rand -base64 32 >"$PERF_DIR/kek"
 echo "== 启动 PostgreSQL 19（容器 $PG_CONTAINER，端口 $PG_PORT）"
 docker run -d --name "$PG_CONTAINER" -p "$PG_PORT:5432" \
 	-e POSTGRES_PASSWORD="$PG_SUPERUSER_PASSWORD" \
-	postgres:19.0 -c password_encryption=scram-sha-256 -c max_connections=300 >/dev/null
+	postgres:19.0 -c password_encryption=scram-sha-256 -c max_connections=300 \
+	-c jit=off -c random_page_cost=1.1 -c shared_preload_libraries=pg_stat_statements >/dev/null # 第 15.3.4 节（ADR-538）
 
 # initdb 期间的临时服务器只监听 unix socket，等 TCP 127.0.0.1:5432 就绪才是最终服务器；
 # pg_isready 不校验密码，因此无需把超级用户密码写进容器。

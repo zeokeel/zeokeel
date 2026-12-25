@@ -57,6 +57,12 @@ func TestSingleComposeDelivery(t *testing.T) {
 	if got := svc("db")["image"]; got != "postgres:19.0" {
 		t.Errorf("db 镜像应为官方 postgres:19.0，实际 %v", got)
 	}
+	// PG 参数（ADR-538，第 15.3.4 节）：短查询为主关掉 JIT、SSD 的随机读代价、加载 pg_stat_statements
+	if cmd := strings.Join(flatten(svc("db")["command"]), " "); !strings.Contains(cmd, "jit=off") ||
+		!strings.Contains(cmd, "random_page_cost=1.1") || !strings.Contains(cmd, "shared_preload_libraries=pg_stat_statements") ||
+		!strings.Contains(cmd, "password_encryption=scram-sha-256") {
+		t.Errorf("db 启动参数缺少推荐的 PG 参数：%s", cmd)
+	}
 	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.11" {
 		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.11，实际 %v", got)
 	}

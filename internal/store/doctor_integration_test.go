@@ -66,6 +66,10 @@ VALUES ('0193b2c4-0000-7000-8000-0000000000c1', 'crm', 'CRM', 'active', $1, now(
 					t.Errorf("%s: %s %s %v", id, c.Status, c.Message, c.Details)
 				}
 			}
+			// PG 参数建议只是提示：测试容器 random_page_cost 为默认的 4，应给出建议（ADR-538）
+			if c := checkByID(t, cs, "pg_tuning"); c.Status != StatusInfo || !strings.Contains(strings.Join(c.Details, "\n"), "random_page_cost") {
+				t.Errorf("pg_tuning: %s %s %v", c.Status, c.Message, c.Details)
+			}
 			// 预算计入 worker 实例的全部独立锁连接名额（迁移锁 + 测试环境锁，第 4.3 节、ADR-034）
 			if c := checkByID(t, cs, "connection_budget"); !strings.Contains(c.Message, "1 个实例的连接池上限 25 ") {
 				t.Errorf("connection_budget 应按 8+8+4+1+4 = 25 计: %s", c.Message)

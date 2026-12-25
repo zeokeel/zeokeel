@@ -4136,6 +4136,15 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-538 PG 参数建议、doctor 提示与分区父表统计（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 15.2.1 节、第 15.3.4 节、第 15.10 节）
+
+- 背景：部署模板的 PG 只设置了 `password_encryption`，其余为默认值：`jit = on`、`random_page_cost = 4`、不加载 `pg_stat_statements`。ADR-525 至 534 之后平台与每个应用都有大量分区表，而 autovacuum 不对分区表的父表执行 ANALYZE（PG 文档 "Updating Planner Statistics"），父表从来没有统计，跨分区查询（不带分区键的列表、计数）的行数估计会失真。
+- 决定：
+  1. 规格新增第 15.3.4 节，列出推荐参数与原因；`deploy/compose/docker-compose.yaml` 与 `test/perf/init.sh` 的 PG 启动参数加上 `jit=off`、`random_page_cost=1.1`、`shared_preload_libraries=pg_stat_statements`（内存类参数与主机有关，模板不设）。
+  2. `zeokeel doctor` 新增 `pg_tuning` 检查（提示级别）：`jit = on`、`random_page_cost ≥ 2`、未加载 `pg_stat_statements`、`shared_buffers ≥ 8 GiB` 而大页未启用时给出建议；无权读取的参数不报。
+  3. 每日分区维护最后对平台与各应用系统 schema 中的全部顶层分区表执行 `ANALYZE (SKIP_LOCKED) ONLY`，以 schema owner 执行。`ONLY` 不重复分析各分区；`SKIP_LOCKED` 遇到锁冲突时跳过，第二天再做。
+- 代价：已部署的 compose 用户改用新模板后数据库要重启一次才能加载 `pg_stat_statements`；每日维护多出每个分区表一次 ANALYZE（默认采样 3 万行），与应用数成正比。
+
 ## ADR-536 运行时事务的 BEGIN 与准备语句合成一次往返（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 4.2.3 节）
 
 - 背景：ADR-099 把准备语句合并成一条后，每个运行时事务仍是 `BEGIN`、准备语句、业务语句、`COMMIT` 四次往返；本机基线里 PG 的 CPU 主要花在每条语句的协议处理上，一次浏览器读取要开 2–3 个事务。准备语句的值以绑定参数发送，因此必须走扩展协议，不能和 `BEGIN` 一起发。

@@ -288,3 +288,25 @@ func DropPartition(ctx context.Context, q DBTX, p PartitionTable, name string) e
 	}
 	return nil
 }
+
+// AnalyzePartitionedParents 对 schema 中全部顶层分区表执行 ANALYZE (SKIP_LOCKED) ONLY（ADR-538）：autovacuum
+// 只分析各分区，不分析分区表的父表，父表的统计（跨分区查询的行数估计）要定期手动收集。ONLY 只更新父表的统计
+// （仍对全部分区采样），不重复分析各分区。调用方以表 owner 身份在事务中执行。返回已分析的表名。
+func AnalyzePartitionedParents(ctx context.Context, q DBTX, schema string) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = $1 AND c.relkind = 'p' AND NOT c.relispartition ORDER BY c.relname`, schema)
+	if err != nil {
+		return nil, fmt.Errorf("列出 %s 的分区表: %w", schema, err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("列出 %s 的分区表: %w", schema, err)
+	}
+	for _, name := range names {
+		t := pgx.Identifier{schema, name}.Sanitize()
+		if _, err := q.Exec(ctx, `ANALYZE (SKIP_LOCKED) ONLY `+t); err != nil {
+			return nil, fmt.Errorf("分析 %s: %w", t, err)
+		}
+	}
+	return names, nil
+}

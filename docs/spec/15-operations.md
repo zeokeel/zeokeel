@@ -231,6 +231,7 @@ search:
 | PG 19 升级提示：`pg_database.datlocprovider` 不是 libc（`c`）且平台库记录的上次 PG 大版本 < 19 时，提示重建 `search_doc`（第 2.1.1 节） | 警告 |
 | 分区维护：分区表未来 3 个月的分区存在（15.10） | 警告 |
 | 表膨胀率 > 30% 的表（15.5） | 提示 |
+| PG 参数建议（`pg_tuning`，ADR-538）：`jit = on`、`random_page_cost ≥ 2`、`shared_preload_libraries` 未含 `pg_stat_statements`（无权读取时不报）、`shared_buffers ≥ 8 GiB` 而大页未启用（`huge_pages_status = off`），按 15.3.4 给出建议 | 提示 |
 | 应用负责人卫生（`app_owner_hygiene`，ADR-227）：列出负责人（`rol_admin`）超过 3 人、经用户组或部门授予负责人、或没有负责人的 `active` 应用，建议改用应用开发者 / 业务管理员或由平台管理员 "接管应用" | 警告（逐个应用列出原因） |
 | 平台审计哈希链（第 10.8.1 节，M5）：校验末尾 10000 条；未启用（迁移 0004 未执行）时提示，有未入链的记录时警告 | 错误 |
 | `--after-restore`：`active`、`disabled` 应用的 `files` 中 `ready` 状态的文件在当前 `files.backend` 存储中都存在（15.5） | 错误（逐个文件列出） |
@@ -324,6 +325,23 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 出网拦截 | 沙箱不能访问宿主环回、宿主网卡地址、云元数据、其它沙箱网关、平台数据库与监听地址（20.2.6.x）；其余内网照常可达 |
 | 上线验收 | 正式对试点员工开放前由**非作者验收人**按 `docs/user/sandbox-acceptance.md` 在目标 compose 环境执行：宿主/容器隔离检查、`runtime doctor`（能力探测）+ `runtime selftest`（真实执行 `python3 --version && node --version`，输出 Python 3 / v26）、助理对话中的办公软件/`zeokeel-call`/工作区验证、逃逸负向抽查、重启/升级/备份演练并签字。`runtime doctor` 通过不能单独判定沙箱可用；旧验收脚本与其他编排路径已删除 |
 | CI | CI 的沙箱 job 在具备 Linux root/userns/cgroup v2/loop 的 runner 上运行真实沙箱集成与 `runtime doctor`；真实 rootfs 由 `build-rootfs.sh --format img` 构建（夜间/手动/发布）；CI 不能替代上一行的部署验收 |
+
+### 15.3.4 PostgreSQL 参数建议（ADR-538）
+
+本项目的负载是大量短事务（每个请求 2–3 个事务、每个事务几条按索引的语句）与少量按分区的批处理。下列参数随 `deploy/compose/docker-compose.yaml` 与性能测试环境（`test/perf/init.sh`）一起设置；自建数据库时按同样的值设置，`zeokeel doctor` 的 `pg_tuning` 检查给出提示：
+
+| 参数 | 建议值 | 原因 |
+|---|---|---|
+| `jit` | `off` | 短查询的 JIT 编译开销大于收益，大查询（报表、导出）也很少达到收益阈值 |
+| `random_page_cost` | `1.1`（SSD / 云盘） | 默认值 4 按机械盘估算，规划器会高估索引扫描、偏向顺序扫描 |
+| `shared_preload_libraries` | 含 `pg_stat_statements` | 性能排查与本机基线（15.12）按语句统计 |
+| `shared_buffers` | 主机内存的 25% | 数据库独占主机时；与 zeokeel 同机时酌减 |
+| `effective_cache_size` | 主机内存的 50%–75% | 规划器估算可用缓存 |
+| `huge_pages` | `shared_buffers ≥ 8 GiB` 时 `on`，并按 `shared_buffers` 配置 `vm.nr_hugepages` | 减少页表开销；大页不足时 `on` 会导致启动失败，`try` 则静默退回 |
+| `max_connections` | ≥ 全部实例连接池之和 ÷ 70%（15.2.1 连接数预算） | |
+
+- 分区表的统计：autovacuum 只分析各分区，不分析分区表的父表（PG 文档 "Updating Planner Statistics"），跨分区查询的行数估计会失真。每日分区维护最后对平台与各应用系统 schema 中的全部分区表执行 `ANALYZE (SKIP_LOCKED) ONLY <父表>`（15.10），不需要另行设置。
+- 哈希分区的 32 个分区各自由 autovacuum 处理，阈值按分区大小计算，默认参数即可；不要对分区单独关闭 autovacuum。
 
 **降级与回退**：单 compose 没有关闭沙箱的功能开关。宿主不支持时启动自检自动降级，沙箱不再可用但其他功能继续；`/var/lib/zeokeel/users` 保留不删（`zeokeel runtime gc` 另行回收），已产生的任务卡转为 `blocked` 并提示用户，不丢数据。版本回退通过备份 `./data` 后使用旧版本 compose 与镜像；跨大版本不支持直接回退。
 
@@ -475,6 +493,7 @@ Agent / 计费 / 沙箱指标（ADR-248）：两个 gauge（`zeokeel_agent_tasks
 - **已有表改为分区表（ADR-528、ADR-530）：** 迁移把原表改名为 `<表>_legacy`，以 `FOR VALUES FROM (MINVALUE) TO (<上界>)` 挂到新建的分区表上，不复制数据；上界是升级当月的下月初（UTC）。补建分区与 `zeokeel doctor` 都跳过历史分区覆盖的月份；历史分区不按名称过期，按表的保留规则逐行清理（流水永久保留）。挂上时要在原表上建一次 `(id, at)` 唯一索引并校验范围，耗时与表大小成正比（约每千万行 1 分钟量级），在升级停机窗口内完成。
 - 维护任务（第 11.6 节，每天 03:30，队列 `maintenance`）使用 **migrator 池**，在事务内以 `SET LOCAL ROLE` 切换到表的 owner 角色执行 DDL：平台表用 `zeokeel_platform_owner`，应用表用 `zeokeel_app_<key>_owner`。runtime 与 worker 池没有 DDL 权限，不得执行分区维护。
 - **兜底分区（ADR-525）：** 每张分区表都有 `DEFAULT` 分区 `<表>_default`。维护任务长期未运行时，写入落进兜底分区而不报错。补建分区在一个事务内进行：先以 `SHARE ROW EXCLUSIVE` 锁住兜底分区（只阻塞落进兜底分区的写入，防止搬行之后又有同范围的行落进来），除当前与预建周期外，兜底分区里出现的每个周期（包括维护停摆期间的过去周期）都补建分区：先建独立表、把这些行从兜底分区搬过去，再 `ATTACH PARTITION`，不丢行；过去周期的分区若已过保留期，随后按分区删除（ADR-529）。读取某张表的保留天数失败（数据库错误或值不是非负整数）时，该表本轮不删除任何分区并记录错误，不退回默认值（ADR-529）。`zeokeel doctor` 的分区检查列出缺少的预建分区与兜底分区，并在兜底分区有数据时提示（按 `pg_stat_all_tables` 统计判断，不扫描表）。
+- **父表统计（ADR-538）：** 预建与删除完成后，对平台与各应用系统 schema 中的全部分区表（含哈希分区表）执行 `ANALYZE (SKIP_LOCKED) ONLY <父表>`（每个 schema 一个以其 owner 执行的事务）。autovacuum 不分析分区表的父表；`ONLY` 只更新父表的统计（仍对全部分区采样），各分区仍由 autovacuum 分析。
 - 新建分区：`CREATE TABLE IF NOT EXISTS <表>_<yyyymm> PARTITION OF <表> FOR VALUES FROM (…) TO (…)`。新分区自动获得父表的分区索引；RLS 策略与授权不会继承到分区，分区一律只经父表访问，RLS 与授权在父表上生效，分区无需单独授权。
 - 删除分区：每个过期分区一个短事务，`lock_timeout = 5s`，`ALTER TABLE <表> DETACH PARTITION <分区>` 后 `DROP TABLE <分区>`；拿不到锁时跳过，第二天再删。有兜底分区的表不允许 `DETACH … CONCURRENTLY`（PG 报 "cannot detach partitions concurrently when a default partition exists"），因此使用普通 `DETACH`，它只短暂持有父表锁。
 

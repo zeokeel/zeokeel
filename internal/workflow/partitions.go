@@ -165,7 +165,7 @@ func (e *Engine) EnsurePartitions(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// maintainPartitions 为全部分区表预建分区、删除过期分区（每天 03:30，migrator 池，以表 owner 执行）。
+// maintainPartitions 为全部分区表预建分区、删除过期分区，最后分析各分区表的父表（每天 03:30，migrator 池，以表 owner 执行）。
 func (e *Engine) maintainPartitions(ctx context.Context) error {
 	if e.d.Migrator == nil {
 		return errors.New("分区维护需要 migrator 池")
@@ -192,7 +192,30 @@ func (e *Engine) maintainPartitions(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("%s.%s: %w", s.schema, s.table, err))
 		}
 	}
+	errs = append(errs, e.analyzeParents(ctx, specs)...)
 	return errors.Join(errs...)
+}
+
+// analyzeParents 为各 schema 的分区表父表收集统计（ADR-538），每个 schema 一个以其 owner 执行的事务。
+func (e *Engine) analyzeParents(ctx context.Context, specs []partitionSpec) []error {
+	var errs []error
+	done := map[string]bool{}
+	for _, s := range specs {
+		if done[s.schema] {
+			continue
+		}
+		done[s.schema] = true
+		err := store.MigratorTx(ctx, e.d.Migrator, store.MigratorTxOptions{Role: s.owner, LockTimeout: 5 * time.Second},
+			func(ctx context.Context, tx pgx.Tx) error {
+				_, err := store.AnalyzePartitionedParents(ctx, tx, s.schema)
+				return err
+			})
+		if err != nil {
+			e.d.Logger.Error("分析分区表父表失败", "schema", s.schema, "err", err)
+			errs = append(errs, fmt.Errorf("分析 %s 的分区表: %w", s.schema, err))
+		}
+	}
+	return errs
 }
 
 // maintainTable 预建分区（兜底分区里任何周期的行都搬进对应分区），再逐个删除过期分区

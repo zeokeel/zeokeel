@@ -89,6 +89,7 @@ func Doctor(ctx context.Context, db Beginner, opts DoctorOptions) ([]Check, erro
 			{"pg_upgrade", "PG 19 升级提示", checkPGUpgrade},
 			{"partitions", "分区维护", checkPartitions},
 			{"bloat", "表膨胀", checkBloat},
+			{"pg_tuning", "PG 参数建议", checkPGTuning},
 			{"audit_chain", "平台审计哈希链", checkAuditChain},
 		}
 		for _, c := range checks {
@@ -628,4 +629,55 @@ func FormatChecks(cs []Check) string {
 		}
 	}
 	return b.String()
+}
+
+// hugePagesMinBuffers 是建议启用大页的 shared_buffers 下限（8 GiB）。
+const hugePagesMinBuffers = 8 << 30
+
+// pgTuningAdvice 根据 pg_settings 的取值给出 PG 参数建议（ADR-538，第 15.3.4 节）；缺少的参数（版本不同或无权读取）不报。
+// settings 的 shared_buffers_bytes 为 shared_buffers 的字节数。
+func pgTuningAdvice(settings map[string]string) []string {
+	var out []string
+	if settings["jit"] == "on" {
+		out = append(out, "jit = on：本项目以短查询为主，JIT 编译开销大于收益，建议 jit = off")
+	}
+	if v, ok := settings["random_page_cost"]; ok {
+		var c float64
+		if _, err := fmt.Sscan(v, &c); err == nil && c >= 2 {
+			out = append(out, "random_page_cost = "+v+"：SSD / 云盘建议 1.1，否则规划器会高估索引扫描的代价、偏向顺序扫描")
+		}
+	}
+	if v, ok := settings["shared_preload_libraries"]; ok && !strings.Contains(v, "pg_stat_statements") {
+		out = append(out, "shared_preload_libraries 未加载 pg_stat_statements：性能排查与本机基线（第 15.12 节）依赖它")
+	}
+	var buf int64
+	if v, ok := settings["shared_buffers_bytes"]; ok {
+		_, _ = fmt.Sscan(v, &buf)
+	}
+	if settings["huge_pages_status"] == "off" && buf >= hugePagesMinBuffers {
+		out = append(out, "shared_buffers ≥ 8 GiB 但未使用大页：建议 huge_pages = on 并按 shared_buffers 配置 vm.nr_hugepages")
+	}
+	return out
+}
+
+func checkPGTuning(ctx context.Context, q pgx.Tx, _ DoctorOptions) Check {
+	rows, err := q.Query(ctx, `SELECT name, setting FROM pg_settings
+WHERE name IN ('jit', 'random_page_cost', 'shared_preload_libraries', 'huge_pages_status')
+UNION ALL SELECT 'shared_buffers_bytes', pg_size_bytes(current_setting('shared_buffers'))::text`)
+	if err != nil {
+		return failed(err)
+	}
+	settings := map[string]string{}
+	var name, v string
+	if _, err := pgx.ForEachRow(rows, []any{&name, &v}, func() error {
+		settings[name] = v
+		return nil
+	}); err != nil {
+		return failed(err)
+	}
+	a := pgTuningAdvice(settings)
+	if len(a) == 0 {
+		return Check{Status: StatusOK}
+	}
+	return Check{Status: StatusInfo, Message: "PG 参数建议（第 15.3.4 节）", Details: a}
 }
