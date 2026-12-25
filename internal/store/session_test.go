@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,7 @@ func TestSessionValidate(t *testing.T) {
 		{RoleIDs: []string{""}},
 		{RoleIDs: []string{`rol"x`}},
 		{DeptIDs: []string{"x}"}},
+		{RequestID: "a\x00b"}, // 准备语句以字面量发送（ADR-536），PG 文本不能含 NUL
 	}
 	for i, s := range bad {
 		if err := s.validate(); err == nil {
@@ -54,5 +56,27 @@ func TestValidRoleName(t *testing.T) {
 		if validRoleName(r) {
 			t.Errorf("%q 应非法", r)
 		}
+	}
+}
+
+func TestEscapeLiteral(t *testing.T) {
+	for in, want := range map[string]string{
+		"":               `E''`,
+		"r":              `E'r'`,
+		`a'b`:            `E'a''b'`,
+		`a\b`:            `E'a\\b'`,
+		`x'; SELECT 1--`: `E'x''; SELECT 1--'`,
+	} {
+		if got := escapeLiteral(in); got != want {
+			t.Errorf("escapeLiteral(%q) = %s，期望 %s", in, got, want)
+		}
+	}
+}
+
+// request_id 本身像占位符时，内联字面量不能再被替换（ADR-536）。
+func TestTxBeginInlinesLiterals(t *testing.T) {
+	got := txBegin(TxOptions{Role: RolePlatformRW, ReadOnly: true, Session: Session{UserID: "0193b2c4-0000-7000-8000-000000000001", RequestID: "$2$1"}})
+	if !strings.HasPrefix(got, "BEGIN READ ONLY; SELECT set_config('role', E'zeokeel_platform_rw', true)") || !strings.Contains(got, `E'$2$1'`) {
+		t.Fatal(got)
 	}
 }

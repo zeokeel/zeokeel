@@ -107,6 +107,7 @@ COMMIT;
 - 策略读取这些变量的表达式见第 8.10 节：未设置或为空时得到 NULL / 空数组，策略按拒绝处理，不会报错。
 - 以 `zeokeel_platform_rw` 执行的事务不设置 `zeokeel.role_ids`、`zeokeel.dept_ids`（平台表没有 RLS），只设置 `zeokeel.user_id`、`zeokeel.request_id`。
 - **系统上下文**（第 8.10 节）：`$1` = `system` 用户 ID `00000000-0000-7000-8000-000000000001`，`$2` = `'{rol_admin}'`，`$3` = `'{}'`。
+- **实现（ADR-099、ADR-536）：** 角色切换写成 `set_config('role', …, true)`（与 `SET LOCAL ROLE` 等价），与会话变量、语句超时合并为一条 `SELECT`，再与 `BEGIN`（只读事务为 `BEGIN READ ONLY`）一起作为一条简单协议的多语句请求发送，事务开头只有一次往返。此时不能用绑定参数，值以 `E'…'` 字面量写入（反斜杠与单引号转义）：角色名、用户 ID、角色 ID、部门 ID 先按白名单格式校验，请求 ID 含 NUL 时拒绝。这条请求中 `BEGIN` 之后的语句失败时连接停在失败的事务块中：连接池归还时销毁该连接，单连接由 `store.InTx` 执行 `ROLLBACK`。
 
 **迁移器：**
 

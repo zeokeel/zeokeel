@@ -78,7 +78,16 @@ func (s Session) validate() error {
 			return fmt.Errorf("会话变量 dept_ids 含非 uuid: %q", d)
 		}
 	}
+	if strings.ContainsRune(s.RequestID, 0) {
+		return fmt.Errorf("会话变量 request_id 含 NUL 字符")
+	}
 	return nil
+}
+
+// escapeLiteral 返回 E'…' 转义字符串字面量：反斜杠与单引号转义，与 standard_conforming_strings 的取值无关。
+// 调用方保证不含 NUL。
+func escapeLiteral(v string) string {
+	return "E'" + strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), "'", "''") + "'"
 }
 
 // arrayLiteral 生成 PG 数组字面量；元素已校验为不需要引号的字符。
@@ -118,35 +127,39 @@ func InTx(ctx context.Context, db Beginner, opts TxOptions, fn func(ctx context.
 	if !validRoleName(opts.Role) {
 		return fmt.Errorf("非法的角色名 %q", opts.Role)
 	}
-	setupSQL, args := txSetup(opts)
-	txo := pgx.TxOptions{}
-	if opts.ReadOnly {
-		txo.AccessMode = pgx.ReadOnly
-	}
-	return runTx(ctx, db, txo, func(ctx context.Context, tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, setupSQL, args...); err != nil {
-			return fmt.Errorf("切换角色 %s 并设置会话变量: %w", opts.Role, err)
-		}
-		return fn(ctx, tx)
-	})
+	txo := pgx.TxOptions{BeginQuery: txBegin(opts)}
+	return runTx(ctx, db, txo, fn)
 }
 
-// txSetup 返回事务准备语句：切换角色（set_config('role', …, true) 与 SET LOCAL ROLE 等价）、会话变量与语句超时
-// 合并为一条语句，省去每个事务的额外往返（ADR-099）。角色名已按白名单格式校验。
-func txSetup(opts TxOptions) (string, []any) {
+// txBegin 把 BEGIN 与准备语句拼成一条简单协议的多语句请求，一次往返完成（ADR-536）：切换角色
+// （set_config('role', …, true) 与 SET LOCAL ROLE 等价）、会话变量与语句超时合并为一条 SELECT（ADR-099）。
+// 值直接以字面量写入：角色名、user_id、role_ids、dept_ids 已按白名单格式校验，request_id 以 E'…' 转义。
+func txBegin(opts TxOptions) string {
 	s := opts.Session
 	var b strings.Builder
-	b.WriteString(`SELECT set_config('role', $1, true), set_config('` + brand.SessionVar("user_id") + `', $2, true), set_config('` + brand.SessionVar("request_id") + `', $3, true)`)
-	args := []any{opts.Role, s.UserID, s.RequestID}
+	b.WriteString("BEGIN")
+	if opts.ReadOnly {
+		b.WriteString(" READ ONLY")
+	}
+	b.WriteString("; SELECT ")
+	n := 0
+	set := func(name, v string) {
+		if n++; n > 1 {
+			b.WriteString(", ")
+		}
+		b.WriteString("set_config('" + name + "', " + escapeLiteral(v) + ", true)")
+	}
+	set("role", opts.Role)
+	set(brand.SessionVar("user_id"), s.UserID)
+	set(brand.SessionVar("request_id"), s.RequestID)
 	if !isPlatformRole(opts.Role) { // 平台角色的事务只设置 user_id、request_id（平台表没有 RLS）
-		b.WriteString(`, set_config('` + brand.SessionVar("role_ids") + `', $4, true), set_config('` + brand.SessionVar("dept_ids") + `', $5, true)`)
-		args = append(args, arrayLiteral(s.RoleIDs), arrayLiteral(s.DeptIDs))
+		set(brand.SessionVar("role_ids"), arrayLiteral(s.RoleIDs))
+		set(brand.SessionVar("dept_ids"), arrayLiteral(s.DeptIDs))
 	}
 	if opts.StatementTimeout > 0 {
-		args = append(args, durationMS(opts.StatementTimeout))
-		fmt.Fprintf(&b, `, set_config('statement_timeout', $%d, true)`, len(args))
+		set("statement_timeout", durationMS(opts.StatementTimeout))
 	}
-	return b.String(), args
+	return b.String()
 }
 
 // MigratorTxOptions 描述迁移器事务（第 4.2.3 节 "迁移器"）。
@@ -234,6 +247,11 @@ func durationMS(d time.Duration) string { return fmt.Sprintf("%dms", d.Milliseco
 func runTx(ctx context.Context, db Beginner, txo pgx.TxOptions, fn func(ctx context.Context, tx pgx.Tx) error) (err error) {
 	tx, err := db.BeginTx(ctx, txo)
 	if err != nil {
+		// 自定义 BeginQuery 中 BEGIN 之后的语句失败时，连接停在失败的事务块中：连接池在归还时销毁这种连接，
+		// 单连接需要在这里回滚。
+		if c, ok := db.(*pgx.Conn); ok && txo.BeginQuery != "" && !c.IsClosed() && c.PgConn().TxStatus() != 'I' {
+			_, _ = c.Exec(context.WithoutCancel(ctx), "ROLLBACK")
+		}
 		return fmt.Errorf("开启事务: %w", err)
 	}
 	defer func() {
