@@ -1185,6 +1185,11 @@ details > summary.m-step-head {
   font-size: 12px;
   color: var(--adm-color-weak);
 }
+.m-plan-ended {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
 .m-plan-list {
   list-style: none;
   margin: 6px 0 0;

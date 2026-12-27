@@ -258,11 +258,12 @@ export function SubtaskStepDetail({ taskId }: { taskId: string }) {
 
 type TaskStates = Readonly<Record<string, { state?: string } | undefined>> | undefined
 
-/** 页面用：输入框上方的计划栏，跟随对话最新任务；任务状态用对话流里的（实时）。 */
+/** 页面用：输入框上方的计划栏，跟随对话最新任务；任务状态用对话流里的（实时），任务结束后不显示。 */
 export function ConversationWorkDock({ entries, tasks }: { entries: readonly ChatEntry[]; tasks?: TaskStates }) {
   const latest = latestDockTask(entries)
-  if (!latest) return null
-  return <WorkDock plan={latest.plan} active={!isTerminalTaskState(tasks?.[latest.taskId]?.state)} />
+  // 计划栏只放进行中的计划；任务结束后只在对话流里留折叠的计划卡（第 21.3.4.4 节，ADR-501）
+  if (!latest || isTerminalTaskState(tasks?.[latest.taskId]?.state)) return null
+  return <WorkDock plan={latest.plan} active />
 }
 
 /** 页面用（放在顶栏）：最新任务派出子任务 / 后台命令后显示按钮，点开右侧抽屉查看。 */

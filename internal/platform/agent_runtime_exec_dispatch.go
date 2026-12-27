@@ -653,6 +653,22 @@ callLoop:
 					}
 					continue
 				}
+				if n, remind := agentPlanFinishReminder(baseMessages, recorded); remind {
+					// 计划还有未完成项：先退回一次，请模型更新计划后再结束（issue #4，ADR-544）
+					raw, _ := json.Marshal(map[string]any{"ok": false, agentPlanReminderKey: n,
+						"error": fmt.Sprintf("计划里还有 %d 项没有标为完成。请先用 update_plan 把已做完的项标为 done（确实没做的项保持原样并在 summary 里说明），然后再调用 finish。", n)})
+					rec := TurnToolCall{ID: call.ID, CapabilityID: call.Name, SideEffect: false, Result: raw}
+					recorded = append(recorded, rec)
+					resultBlocks = append(resultBlocks, agentToolResultBlock(call.ID, string(raw), true))
+					emitToolResult(call, sideEffect, false, map[string]any{"error": true, agentPlanReminderKey: n})
+					if stop, err := persist(); err != nil {
+						return nil, err
+					} else if stop {
+						ended = true
+						break callLoop
+					}
+					continue
+				}
 				raw := json.RawMessage(`{"status":"done"}`)
 				rec := TurnToolCall{ID: call.ID, CapabilityID: call.Name, SideEffect: false, Result: raw}
 				recorded = append(recorded, rec)

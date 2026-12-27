@@ -27,7 +27,7 @@ const (
 const agentPlanSchema = `{"type":"object","properties":{"items":{"type":"array","maxItems":20,"description":"完整的计划清单（每次提交整张清单，会替换上一次的）","items":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":120,"description":"一句业务话，如「查询本周新增订单」"},"status":{"type":"string","enum":["pending","in_progress","done"]}},"required":["title","status"],"additionalProperties":false}}},"required":["items"],"additionalProperties":false}`
 
 // agentPlanPrompt 是系统提示中关于计划清单的说明（复杂任务先列计划，简单问答不列）。
-const agentPlanPrompt = "- 需要 3 步及以上或耗时较长的任务，先用 update_plan 列出计划（每项一句业务话），开始某项时把它标为 in_progress，做完立即标为 done；每次提交整张清单，同一时间只有一项 in_progress。简单问答、一两步就能完成的事不要列计划。\n"
+const agentPlanPrompt = "- 需要 3 步及以上或耗时较长的任务，先用 update_plan 列出计划（每项一句业务话），开始某项时把它标为 in_progress，做完立即标为 done；每次提交整张清单，同一时间只有一项 in_progress。结束任务（调用 finish 或给出最终答复）前，先把已做完的项标为 done。简单问答、一两步就能完成的事不要列计划。\n"
 
 // agentPlanItem 是计划中的一项（事件 tool_result.plan.items）。
 type agentPlanItem struct {
@@ -171,4 +171,46 @@ func agentBashOutputDetail(r *AgentShellResult) map[string]any {
 		o["fullOutput"] = r.FullOutput
 	}
 	return map[string]any{"output": o}
+}
+
+// agentPlanReminderKey 是 finish 被退回时结果里的标记：同一任务只提醒一次（issue #4）。
+const agentPlanReminderKey = "planUnfinished"
+
+// agentPlanFinishReminder 按对话历史与本回合已记录的调用，判断这次 finish 是否先提醒模型更新计划：
+// 最近一次成功的 update_plan 还有未完成项、且此前没有提醒过时返回未完成项数与 true。
+// 只提醒，不替模型把计划标为完成（计划与实际执行不一致时，由模型决定更新计划或说明原因）。
+func agentPlanFinishReminder(history []AgentMessage, recorded []TurnToolCall) (int, bool) {
+	unfinished, reminded := 0, false
+	note := func(name, content string, isError bool) {
+		switch name {
+		case AgentToolUpdatePlan:
+			var r struct {
+				OK    bool `json:"ok"`
+				Done  int  `json:"done"`
+				Total int  `json:"total"`
+			}
+			if !isError && json.Unmarshal([]byte(content), &r) == nil && r.OK {
+				unfinished = r.Total - r.Done
+			}
+		case AgentToolFinish:
+			if strings.Contains(content, agentPlanReminderKey) {
+				reminded = true
+			}
+		}
+	}
+	names := map[string]string{}
+	for _, m := range history {
+		for _, b := range m.Content {
+			switch b.Type {
+			case "tool_use":
+				names[b.ID] = b.Name
+			case "tool_result":
+				note(names[b.ToolUseID], b.Content, b.IsError)
+			}
+		}
+	}
+	for _, c := range recorded {
+		note(c.CapabilityID, string(c.Result), false)
+	}
+	return unfinished, unfinished > 0 && !reminded
 }

@@ -524,6 +524,11 @@ export function PlanCard({
       <div className="zk-plan-bar" aria-hidden="true">
         <span style={{ width: `${Math.round((p.done / p.total) * 100)}%` }} />
       </div>
+      {!active && !p.complete && (
+        <div className="zk-step-sub" data-zk="plan-ended">
+          {t('assistantSteps.plan.ended')}
+        </div>
+      )}
       {expanded && (
         <ul className="zk-plan-list">
           {plan.items.map((it, i) => (

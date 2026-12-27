@@ -88,3 +88,71 @@ func TestAgentRuntimePlanAndStepDetails(t *testing.T) {
 		t.Fatalf("模型应看到计划结果: %s", joined)
 	}
 }
+
+// issue #4：计划还有未完成项时，第一次 finish 不结束任务，提醒模型先更新计划；不替模型把计划标为完成。
+func TestAgentFinishRemindsUnfinishedPlan(t *testing.T) {
+	e := newTestEnv(t)
+	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentToolResponse(AgentUsage{InputTokens: 10, OutputTokens: 5},
+				agentToolUseBlock("call-plan", AgentToolUpdatePlan, `{"items":[{"title":"查数据","status":"in_progress"},{"title":"写结论","status":"pending"}]}`),
+			), nil
+		},
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentToolResponse(AgentUsage{InputTokens: 10, OutputTokens: 5},
+				agentToolUseBlock("call-finish-1", AgentToolFinish, `{"summary":"做完了"}`),
+			), nil
+		},
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentToolResponse(AgentUsage{InputTokens: 10, OutputTokens: 5},
+				agentToolUseBlock("call-plan-2", AgentToolUpdatePlan, `{"items":[{"title":"查数据","status":"done"},{"title":"写结论","status":"done"}]}`),
+				agentToolUseBlock("call-finish-2", AgentToolFinish, `{"summary":"做完了"}`),
+			), nil
+		},
+	}}
+	task, cat := agentRuntimeSetup(t, e, []AgentToolInfo{}, model, &agentFakeInvoker{})
+	e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: model, Invoker: &agentFakeInvoker{}, Tools: cat})
+	res, err := e.svc.RunTask(context.Background(), task.ID)
+	if err != nil || res.Task.State != TaskDone {
+		t.Fatalf("RunTask: %v %+v", err, res)
+	}
+	joined, _ := json.Marshal(model.request(t, 2).Messages)
+	if !strings.Contains(string(joined), "update_plan") || !strings.Contains(string(joined), "planUnfinished") {
+		t.Fatalf("第一次 finish 应提醒模型更新计划: %s", joined)
+	}
+	if !strings.Contains(req0System(t, model), "finish") {
+		t.Fatal("系统提示应要求结束前更新计划")
+	}
+}
+
+// 提醒只有一次：模型再次 finish（计划确实没做完）时照常结束，计划保持原样。
+func TestAgentFinishPlanReminderOnlyOnce(t *testing.T) {
+	e := newTestEnv(t)
+	finish := func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+		return agentToolResponse(AgentUsage{InputTokens: 10, OutputTokens: 5},
+			agentToolUseBlock("call-finish", AgentToolFinish, `{"summary":"第二步不需要做"}`),
+		), nil
+	}
+	model := &agentFakeModel{steps: []func(context.Context, AgentModelRequest) (*AgentModelResponse, error){
+		func(context.Context, AgentModelRequest) (*AgentModelResponse, error) {
+			return agentToolResponse(AgentUsage{InputTokens: 10, OutputTokens: 5},
+				agentToolUseBlock("call-plan", AgentToolUpdatePlan, `{"items":[{"title":"查数据","status":"done"},{"title":"写结论","status":"pending"}]}`),
+			), nil
+		},
+		finish, finish,
+	}}
+	task, cat := agentRuntimeSetup(t, e, []AgentToolInfo{}, model, &agentFakeInvoker{})
+	e.svc.SetAgentRuntime(AgentRuntimeOptions{Model: model, Invoker: &agentFakeInvoker{}, Tools: cat})
+	res, err := e.svc.RunTask(context.Background(), task.ID)
+	if err != nil || res.Task.State != TaskDone {
+		t.Fatalf("RunTask: %v %+v", err, res)
+	}
+	if n := len(model.requests); n != 3 {
+		t.Fatalf("模型调用次数 = %d，want 3（只提醒一次）", n)
+	}
+}
+
+func req0System(t *testing.T, m *agentFakeModel) string {
+	t.Helper()
+	return m.request(t, 0).System
+}

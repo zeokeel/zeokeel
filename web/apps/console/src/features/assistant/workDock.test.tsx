@@ -2,7 +2,15 @@ import type { assistantThread } from '@zeokeel/api-client'
 import { describe, expect, it } from 'vitest'
 import { renderHtml } from '../../shared/testing.tsx'
 import type { ChatEntry } from './personalAssistant.ts'
-import { latestDockTask, PlanDock, SubtaskList, WorkChip, WorkDock, WorkPanel } from './WorkDock.tsx'
+import {
+  ConversationWorkDock,
+  latestDockTask,
+  PlanDock,
+  SubtaskList,
+  WorkChip,
+  WorkDock,
+  WorkPanel,
+} from './WorkDock.tsx'
 
 // 输入框上方的固定栏（ADR-501）：计划与子任务 / 后台命令不再混在对话流里。
 const plan: assistantThread.ThreadPlan = {
@@ -75,5 +83,20 @@ describe('固定栏跟随最新任务', () => {
     expect(latestDockTask(entries)).toEqual({ taskId: 't2', plan: undefined, spawned: true })
     expect(latestDockTask(entries.slice(0, 2))).toEqual({ taskId: 't1', plan, spawned: false })
     expect(latestDockTask([])).toBeUndefined()
+  })
+})
+
+// issue #4：任务结束后输入框上方不再固定计划栏（第 21.3.4.4 节，ADR-501），对话流里留折叠的计划卡。
+describe('任务结束后不显示计划栏', () => {
+  const entries = [
+    { id: '1', kind: 'user', taskId: 't1' },
+    { id: '2', kind: 'plan', taskId: 't1', plan },
+  ] as unknown as ChatEntry[]
+  it('进行中显示，结束（完成 / 失败 / 取消）后不显示', async () => {
+    expect(await renderHtml(<ConversationWorkDock entries={entries} tasks={{ t1: { state: 'running' } }} />)).toContain(
+      'data-zk="dock-plan"',
+    )
+    for (const state of ['done', 'failed', 'cancelled'])
+      expect(await renderHtml(<ConversationWorkDock entries={entries} tasks={{ t1: { state } }} />)).toBe('')
   })
 })

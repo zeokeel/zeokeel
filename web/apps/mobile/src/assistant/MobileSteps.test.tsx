@@ -83,4 +83,11 @@ describe('手机端计划卡（ADR-328）', () => {
     expect(h).toContain('整理结论')
     expect(await renderHtml(<MobilePlanCard active plan={{ items: [] }} />)).toBe('')
   })
+  it('任务已结束但计划没有全部标为完成时说明（issue #4）', async () => {
+    const plan = { items: [{ title: '查看内存', status: 'pending' as const }] }
+    expect(await renderHtml(<MobilePlanCard active={false} plan={plan} />)).toContain(
+      '任务已结束，助理没有把所有步骤标为完成',
+    )
+    expect(await renderHtml(<MobilePlanCard active plan={plan} />)).not.toContain('任务已结束')
+  })
 })

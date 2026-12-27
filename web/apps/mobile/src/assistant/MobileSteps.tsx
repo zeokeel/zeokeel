@@ -191,6 +191,11 @@ export function MobilePlanCard({ plan, active }: { plan: ThreadPlan | undefined;
         <strong>{t('assistantSteps.plan.title')}</strong>
         <span className="m-plan-progress">{t('assistantSteps.plan.progress', { done: p.done, total: p.total })}</span>
       </summary>
+      {!active && !p.complete && (
+        <div className="m-plan-ended" data-zk="m-plan-ended">
+          {t('assistantSteps.plan.ended')}
+        </div>
+      )}
       <ul className="m-plan-list">
         {plan.items.map((it, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 计划整表替换，按位置对应

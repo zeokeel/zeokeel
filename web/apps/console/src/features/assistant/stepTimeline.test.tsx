@@ -167,4 +167,11 @@ describe('计划卡（ADR-328）', () => {
   it('空计划不显示', async () => {
     expect(await html(<PlanCard plan={{ items: [] }} active />)).toBe('')
   })
+  it('任务已结束但计划没有全部标为完成：如实显示进度并说明（issue #4）', async () => {
+    const h = await html(<PlanCard plan={plan} active={false} />)
+    expect(h).toContain('任务已结束，助理没有把所有步骤标为完成')
+    const done = { items: plan.items.map((it) => ({ ...it, status: 'done' as const })) }
+    expect(await html(<PlanCard plan={done} active={false} />)).not.toContain('任务已结束')
+    expect(await html(<PlanCard plan={plan} active />)).not.toContain('任务已结束')
+  })
 })

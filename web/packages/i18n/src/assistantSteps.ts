@@ -116,6 +116,7 @@ export const assistantStepsZhCN = {
     plan: {
       title: '计划',
       progress: '已完成 {{done}}/{{total}}',
+      ended: '任务已结束，助理没有把所有步骤标为完成',
       expand: '展开计划',
       collapse: '收起计划',
       status: { pending: '待办', in_progress: '进行中', done: '已完成' },
@@ -247,6 +248,7 @@ export const assistantStepsEnUS: Widen<typeof assistantStepsZhCN> = {
     plan: {
       title: 'Plan',
       progress: '{{done}}/{{total}} done',
+      ended: 'The task has ended; the assistant did not mark every step as done',
       expand: 'Show plan',
       collapse: 'Hide plan',
       status: { pending: 'To do', in_progress: 'In progress', done: 'Done' },
