@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -155,12 +156,58 @@ func (b *Bridge) Handler() http.Handler {
 	}
 }
 
+// readWSMessage 读一条入站消息。浏览器会把大消息（如约 2MB 的截图结果）拆成首帧 + 续帧发送，而
+// x/net/websocket 每次只读一帧、不暴露 FIN 位（issue #5）。入站消息都是 JSON 对象，于是按 JSON 语法拼接：
+// 逐帧喂给 json.Decoder，对象结束即一条消息结束；不是以 { 开头的消息不拼接，原样交给 handleMessage 判为非法。
+// 拼接后的总长同样受 MaxMessageBytes 约束，超出时返回 websocket.ErrFrameTooLarge。
 func readWSMessage(ws *websocket.Conn) ([]byte, error) {
-	var raw []byte
-	if err := websocket.Message.Receive(ws, &raw); err != nil {
+	fs := &frameStream{ws: ws}
+	if err := fs.next(); err != nil {
 		return nil, err
 	}
-	return raw, nil
+	if first := bytes.TrimLeft(fs.all, " \t\r\n"); len(first) == 0 || first[0] != '{' {
+		return fs.all, nil
+	}
+	var v struct{}
+	if err := json.NewDecoder(fs).Decode(&v); err != nil {
+		var syn *json.SyntaxError
+		var typ *json.UnmarshalTypeError
+		if !errors.As(err, &syn) && !errors.As(err, &typ) {
+			return nil, err
+		}
+	}
+	// 语法错误时也返回已收到的内容，由 handleMessage 按非法消息处理（记录日志并吊销会话）。
+	return fs.all, nil
+}
+
+// frameStream 把一条消息的各帧依次作为 io.Reader 提供给 json.Decoder。
+type frameStream struct {
+	ws  *websocket.Conn
+	all []byte // 已收到的全部内容
+	off int    // 已交给读取方的长度
+}
+
+func (f *frameStream) next() error {
+	var frame []byte
+	if err := websocket.Message.Receive(f.ws, &frame); err != nil {
+		return err
+	}
+	if len(f.all)+len(frame) > MaxMessageBytes {
+		return websocket.ErrFrameTooLarge
+	}
+	f.all = append(f.all, frame...)
+	return nil
+}
+
+func (f *frameStream) Read(p []byte) (int, error) {
+	for f.off == len(f.all) {
+		if err := f.next(); err != nil {
+			return 0, err
+		}
+	}
+	n := copy(p, f.all[f.off:])
+	f.off += n
+	return n, nil
 }
 
 func (c *connState) sendJSON(v any) error {
