@@ -1,12 +1,12 @@
 # 安装与部署
 
-> 适用于 v1.0.11。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
+> 适用于 v1.0.12。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
 
 ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三个容器**。Release 只发布这个 compose 文件，镜像从镜像仓库拉取：
 
 | 服务 | 镜像 | 来源 |
 |---|---|---|
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.11` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.12` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
 | `db` | `postgres:19.0` | Docker Hub 官方镜像 |
 | `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
 
@@ -26,7 +26,7 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
 | 资源 | 至少 4 核、4 GB 内存（建议 8 GB 以上）；每个正在执行命令的助理电脑默认最多用 1 核、1 GB 内存，按同时使用的人数加。本体镜像下载约 0.8 GB、解压后约 3.1 GB，Docker 所在磁盘至少留 20 GB |
 | 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。按「员工数 × 工作区上限 + 同时会话数 × 临时空间上限」预留，上限可在管理界面调整（见第 4 节） |
-| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.11`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.12`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
 
 ### 安装前逐项检查
 
@@ -54,7 +54,7 @@ Release 页面只提供一个 `docker-compose.yaml`：
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.11/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.12/docker-compose.yaml
 
 # 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
 docker compose up -d
@@ -195,12 +195,14 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 - 新本体镜像自带新的 `sandbox.img`；启动代码只读挂载新的 `<sha256>`，不需要手工解压、导入或清理 rootfs。
 - 浏览器插件的新版本如果新增了权限（例如 0.4.0 的 `tabGroups`），员工更新插件时浏览器会请他确认。
 - 旧镜像可用 `docker image prune` 清理。
-- **升级耗时**：v1.0.11 之后的版本在升级时把计费明细、资金流水，以及通知、连接器调用、沙箱命令执行结果、运行环境事件、规则命中记录改为按月分区（原表直接挂成历史分区，不复制数据），把助理消息、任务事件与回合记录、检查点、后台命令、待办、知识页版本，助理任务与对话、机器人会话与消息，以及每个应用的流程步骤、审批任务、过账台账复制到 32 个哈希分区（复制完删掉原表），并给会随时间增长的表补索引。这一步与表的大小成正比：挂历史分区大约每千万行 1 分钟，复制到哈希分区大约每千万行数分钟。这些表数据很多时，请预留相应的停机时间，**升级前务必备份数据库**；迁移在一个事务里执行，完成后 `docker compose logs zeokeel` 会列出执行过的迁移；进行中请不要重启容器。
+- **升级耗时**：从 v1.0.11 及以前升级到 v1.0.12 时把计费明细、资金流水，以及通知、连接器调用、沙箱命令执行结果、运行环境事件、规则命中记录改为按月分区（原表直接挂成历史分区，不复制数据），把助理消息、任务事件与回合记录、检查点、后台命令、待办、知识页版本，助理任务与对话、机器人会话与消息，以及每个应用的流程步骤、审批任务、过账台账复制到 32 个哈希分区（复制完删掉原表），并给会随时间增长的表补索引。这一步与表的大小成正比：挂历史分区大约每千万行 1 分钟，复制到哈希分区大约每千万行数分钟。这些表数据很多时，请预留相应的停机时间，**升级前务必备份数据库**；迁移在一个事务里执行，完成后 `docker compose logs zeokeel` 会列出执行过的迁移；进行中请不要重启容器。
+- **运行记录清理**：v1.0.12 起通知、已结束的待办、连接器调用、沙箱命令执行结果等运行记录默认保留 180 天，升级后第一次每日维护（04:50）会删除更早的记录；需要保留更久的，升级后立即在 "站点设置" 调整保留天数（0 为永久保留）。助理对话与任务不会自动删除。
 
 ### 各版本的结构版本与回滚
 
 | 版本 | 日期 | 平台库结构版本 | 能否直接回到上一版 |
 |---|---|---|---|
+| v1.0.12 | 2026-12-27 | 82 | **不能**，需恢复升级前的备份 |
 | v1.0.11 | 2026-12-23 | 72 | 能 |
 | v1.0.10 | 2026-12-22 | 71 | 能 |
 | v1.0.9 | 2026-12-21 | 71 | 能 |
@@ -332,7 +334,7 @@ docker compose exec zeokeel zeokeel version
 
 ```bash
 docker compose down                       # 停止并删除容器与网络，数据保留在 ./data
-docker image rm ghcr.io/zeokeel/zeokeel:v1.0.11 postgres:19.0 caddy:2.11.9-alpine
+docker image rm ghcr.io/zeokeel/zeokeel:v1.0.12 postgres:19.0 caddy:2.11.9-alpine
 ```
 
 确认不再需要数据（或已另行备份，含 KEK）后，再删除整个部署目录。删除 `./data` 后数据无法恢复。
