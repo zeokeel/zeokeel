@@ -52,14 +52,14 @@ func (s *Service) orgSpecs() []contract.CapabilitySpec {
 		prop("rootId", uuidType)+","+prop("includeArchived", `{"type":"boolean","default":false}`)+","+prop("includeMembers", `{"type":"boolean","default":false}`),
 		outSchema(`"departments":{"type":"array","items":`+outSchema(deptProps+`,"depth":{"type":"integer","minimum":0},"members":{"type":"array","items":`+memberSchema+`}`, "id", "name", "depth")+`}`, "departments"),
 		s.orgTree, ex("整棵部门树", `{}`, ""), ex("销售部及其成员", `{"rootId":"`+exDeptSales+`","includeMembers":true}`, ""))
-	search := querySpec("platform.org.search", "搜索人员与部门", "按姓名或登录名搜索在职人员，按名称搜索部门。人员结果只含 ID、显示名、部门与职务。",
-		prop("query", `{"type":"string","minLength":1,"maxLength":100}`)+","+prop("limit", `{"type":"integer","minimum":1,"maximum":50,"default":20}`),
+	search := querySpec("platform.org.search", "搜索人员与部门", "按姓名或登录名搜索在职人员，按名称搜索部门；未给关键词时按姓名列前 limit 位在职人员与按名称列部门（选人控件的默认列表，第 12.2 节）。人员结果只含 ID、显示名、部门与职务。",
+		prop("query", `{"type":"string","maxLength":100}`)+","+prop("limit", `{"type":"integer","minimum":1,"maximum":50,"default":20}`),
 		outSchema(`"users":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"displayName":{"type":"string"},`+
 			`"departments":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"name":{"type":"string"},"title":{"type":"string"},"isPrimary":{"type":"boolean"}},"required":["id","name"]}}},"required":["id","displayName","departments"]}},`+
 			`"departments":{"type":"array","items":`+deptOutSchema+`}`, "users", "departments"),
 		s.orgSearch, ex("搜索同事", `{"query":"张"}`, ""))
-	search.Input = json.RawMessage(objSchema(prop("query", `{"type":"string","minLength":1,"maxLength":100}`)+","+
-		prop("limit", `{"type":"integer","minimum":1,"maximum":50,"default":20}`), "query"))
+	search.Input = json.RawMessage(objSchema(prop("query", `{"type":"string","maxLength":100}`) + "," +
+		prop("limit", `{"type":"integer","minimum":1,"maximum":50,"default":20}`)))
 	search.Tier = contract.TierCore
 
 	nameS := `{"type":"string","minLength":1,"maxLength":100}`

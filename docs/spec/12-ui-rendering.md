@@ -149,7 +149,7 @@ web/
 |---|---|
 | 布局 | VerticalLayout、HorizontalLayout、Group、Categorization（antd Tabs）、Label |
 | 基础控件 | 文本、多行文本、整数、小数、金额、百分比、布尔、日期、日期时间、时间、枚举（下拉）、多选、邮箱、电话、链接、JSON |
-| 平台控件 | 人员、多人员（按姓名搜索在职人员 `platform.org.search`；未输入时先列本人主部门及下级部门的成员 `platform.org.tree {rootId, includeMembers}`，没有部门或部门没人时按姓名列前 20 位；已选人员的显示名用 `platform.user.lookup`，都是任何登录用户可调用的能力，ADR-111）、部门、记录选择（调用目标对象的 query，带搜索）、多记录、附件、多附件、富文本、自动编号（只读） |
+| 平台控件 | 人员、多人员（按姓名搜索在职人员 `platform.org.search`；未输入时先列本人主部门及下级部门的成员 `platform.org.tree {rootId, includeMembers}`，没有部门或部门没人时按姓名列前 20 位（`platform.org.search {query: ""}`，关键词可为空，ADR-542）；平台管理后台的人员 / 多人员选择（上级、部门负责人、用户组成员、角色成员等）规则相同，打开下拉框即列出默认人员；已选人员的显示名用 `platform.user.lookup`，都是任何登录用户可调用的能力，ADR-111）、部门、记录选择（调用目标对象的 query，带搜索）、多记录、附件、多附件、富文本、自动编号（只读） |
 | 状态 | 只读、禁用、错误提示（显示后端 `fieldErrors`） |
 
 - 表单客户端校验：`ajv`（`ajv/dist/2020`）校验 JSON Schema 约束，并用 `ajv-formats` 断言 `format`（与后端 `AssertFormat()` 一致，第 5.5.2 节）；`cel-js` 执行 `x-zeokeel-validations`（变量 `self`、`oldSelf`、`user`、`now`，语义同第 5.15.1 节：值为 NULL 的字段不出现在 `self` 中）。引用 `oldSelf` 的状态转换规则在新建表单中不执行；`optionalOldSelf: true` 的规则在新建时执行，`oldSelf` 为 optional 类型（第 5.5.5 节）：`packages/cel` 以 `new Environment({enableOptionalTypes: true})` 创建环境，并把 `oldSelf` 声明为 `optional<dyn>`（声明为 `dyn` 时 `.value()` 报错）；这类规则前后端都执行。前端不做 CEL 成本限制（cel-js 无成本机制，后端权威）。客户端校验只用于即时反馈，提交后以后端结果为准。

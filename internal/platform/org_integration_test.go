@@ -105,6 +105,24 @@ func TestOrgTreeAndSearch(t *testing.T) {
 	if len(res["departments"].([]any)) != 1 {
 		t.Fatalf("部门搜索: %v", res)
 	}
+	// 未输入关键词（规格第 12.2 节，issue #3）：按姓名列在职人员前 limit 位，不含服务账号
+	res = e.mustInvoke(t, plain, "platform.org.search", map[string]any{"query": "", "limit": 50})
+	all := res["users"].([]any)
+	if len(all) == 0 || len(all) > 50 {
+		t.Fatalf("空关键词应列出在职人员: %v", res)
+	}
+	for i, x := range all {
+		name := x.(map[string]any)["displayName"].(string)
+		if name == "系统" {
+			t.Fatal("空关键词不应列出服务账号")
+		}
+		if i > 0 && all[i-1].(map[string]any)["displayName"].(string) > name {
+			t.Fatalf("应按姓名排序: %v", all)
+		}
+	}
+	if res = e.mustInvoke(t, plain, "platform.org.search", map[string]any{}); len(res["users"].([]any)) == 0 {
+		t.Fatalf("不带 query 时同空关键词: %v", res)
+	}
 	// 停用用户不出现在搜索中
 	e.exec(t, `UPDATE platform.users SET status = 'disabled' WHERE id = $1`, u)
 	res = e.mustInvoke(t, plain, "platform.org.search", map[string]any{"query": ouyang})

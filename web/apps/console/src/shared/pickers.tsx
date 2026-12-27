@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import type { OrgSearchOutput, OrgTreeOutput } from '@zeokeel/api-client'
+import type { ApiClient, OrgSearchOutput, OrgTreeOutput, UserDepartment } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { useApiClient } from '@zeokeel/renderer'
+import { useApiClient, useMe } from '@zeokeel/renderer'
 import { tokens } from '@zeokeel/ui'
 import { Select, Space, TreeSelect } from 'antd'
 import { useState } from 'react'
@@ -62,6 +62,43 @@ export function DepartmentSelect({
   )
 }
 
+/** 人员选择的候选项（第 12.2 节）：有关键词时按姓名搜索；未输入时先列本人主部门（没有时取第一个部门）
+ *  及下级部门的成员，去重，最多 20 位；没有部门或部门没人时按姓名列前 20 位在职人员。 */
+export async function loadUserOptions(
+  client: ApiClient,
+  query: string,
+  myDepartments: readonly UserDepartment[],
+  signal?: AbortSignal,
+): Promise<Array<{ value: string; label: string }>> {
+  const o = signal ? { signal } : {}
+  if (!query) {
+    const dept = (myDepartments.find((d) => d.isPrimary) ?? myDepartments[0])?.id
+    if (dept) {
+      const t = await client.call<OrgTreeOutput>('platform.org.tree', { rootId: dept, includeMembers: true }, o)
+      const out = new Map<string, { value: string; label: string }>()
+      for (const d of t.departments)
+        for (const m of d.members ?? []) if (!out.has(m.id)) out.set(m.id, { value: m.id, label: m.displayName })
+      if (out.size > 0) return [...out.values()].slice(0, USER_LIMIT)
+    }
+  }
+  const r = await client.call<OrgSearchOutput>('platform.org.search', { query, limit: USER_LIMIT }, o)
+  return r.users.map((u) => ({ value: u.id, label: u.displayName }))
+}
+
+const USER_LIMIT = 20
+
+/** 打开下拉框后才取候选项；未输入时给出默认人员（loadUserOptions）。 */
+function useUserOptions(query: string, open: boolean) {
+  const client = useApiClient()
+  const me = useMe({ enabled: open && query === '' })
+  const departments = me.data?.departments ?? []
+  return useQuery({
+    queryKey: ['platform.org.search', query, query === '' ? departments.map((d) => d.id) : null],
+    enabled: query.length > 0 || (open && !me.isPending),
+    queryFn: ({ signal }) => loadUserOptions(client, query, departments, signal),
+  })
+}
+
 /** 人员选择：按姓名搜索在职人员（platform.org.search）。initialLabel 为已选人员的显示名。 */
 export function UserSearchSelect({
   value,
@@ -80,14 +117,10 @@ export function UserSearchSelect({
   'aria-label'?: string
   id?: string
 }) {
-  const client = useApiClient()
   const [query, setQuery] = useState('')
-  const q = useQuery({
-    queryKey: ['platform.org.search', query],
-    enabled: query.length > 0,
-    queryFn: ({ signal }) => client.call<OrgSearchOutput>('platform.org.search', { query, limit: 20 }, { signal }),
-  })
-  const options = (q.data?.users ?? []).map((u) => ({ value: u.id, label: u.displayName }))
+  const [open, setOpen] = useState(false)
+  const q = useUserOptions(query, open)
+  const options = [...(q.data ?? [])]
   if (value && initialLabel && !options.some((o) => o.value === value)) options.unshift({ value, label: initialLabel })
   return (
     <Select
@@ -95,6 +128,7 @@ export function UserSearchSelect({
       aria-label={rest['aria-label']}
       style={{ width }}
       showSearch={{ filterOption: false, onSearch: (s) => setQuery(s.trim()) }}
+      onOpenChange={setOpen}
       value={value ?? undefined}
       onChange={(v) => onChange?.(v ?? undefined, options.find((o) => o.value === v)?.label)}
       options={options}
@@ -217,15 +251,11 @@ export function UsersSearchSelect({
   'aria-label'?: string
   id?: string
 }) {
-  const client = useApiClient()
   const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
   const [known, setKnown] = useState<Record<string, string>>({})
-  const q = useQuery({
-    queryKey: ['platform.org.search', query],
-    enabled: query.length > 0,
-    queryFn: ({ signal }) => client.call<OrgSearchOutput>('platform.org.search', { query, limit: 20 }, { signal }),
-  })
-  const found = (q.data?.users ?? []).map((u) => ({ value: u.id, label: u.displayName }))
+  const q = useUserOptions(query, open)
+  const found = q.data ?? []
   const options = [
     ...(value ?? [])
       .filter((id) => !found.some((o) => o.value === id))
@@ -239,6 +269,7 @@ export function UsersSearchSelect({
       mode="multiple"
       style={{ width }}
       showSearch={{ filterOption: false, onSearch: (s) => setQuery(s.trim()) }}
+      onOpenChange={setOpen}
       value={value ? [...value] : []}
       onChange={(ids: string[]) => {
         const next = { ...known }
