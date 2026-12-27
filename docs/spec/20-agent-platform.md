@@ -608,6 +608,8 @@ CREATE INDEX ix_task_sched ON platform.agent_task (state, priority DESC, created
   WHERE state IN ('queued','blocked');
 -- 崩溃恢复：state=running 但租约过期（20.3.9 的 Orphans 查询）
 CREATE INDEX ix_task_lease ON platform.agent_task (lease_until) WHERE state = 'running';
+-- 子任务的计数、列表、认领与删除主任务时的外键级联（迁移 0082，ADR-541）
+CREATE INDEX ix_task_parent ON platform.agent_task (parent_task_id, created_at) WHERE parent_task_id IS NOT NULL;
 -- waiting TTL 到期扫描（20.3.4）
 CREATE INDEX ix_task_waiting_expiry ON platform.agent_task (((waiting_for->>'expiresAt')))
   WHERE state LIKE 'waiting\_%';

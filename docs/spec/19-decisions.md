@@ -4136,6 +4136,14 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
 - **取代**：ADR-435 中 "层级靠不透明度与模糊区分、模糊 28px（窄屏 14px）、saturate 1.5 / 1.4、边缘为内描边 + 顶部高光 + 内侧底部反光、`--zk-glass-card` 84% / `--zk-glass-input` 78%" 与 "内容层是 sheet 玻璃板（64% / 56%）" 的条目（sheet 改为 96% / 94% 且无滤镜）；ADR-439 中 "移动端顶栏、标签栏、弹层模糊 12px"（改为全站 nav / overlay 模糊变量）；ADR-442 中 "外壳、卡片、输入框、按钮与浮层统一玻璃材质"、"首页待办 / 下一步卡与对话正文是玻璃卡片"、"默认按钮为玻璃"、"环境光 28s 漂移（动画 background-position）"（改为 `body::before` 呼吸，只在 immersive）。ADR-435 的 "各层不透明度 = max(设计下限, 文字对比度所需)" 与降级为实底、ADR-436～438 的背景、自定义图片与偏好、ADR-442 的 "纯色背景也有环境光" 保持不变。
 - **后果**：玻璃只出现在导航与浮层上，内容区清爽、可读；主题样式由约 11 KB 增到约 21 KB（gzip 约 3.4 KB）；运行时只在 immersive 档位观察 DOM 与尺寸。视觉基线（`90-visual.spec.ts`）需按仓库规则重新生成；`141-r8-glass.spec.ts` 改为检查下拉菜单 `::before` 的背景滤镜。Safari / Firefox 上没有透镜（只有轻模糊与高光），低端机落在 adaptive，需真机验证。
 
+## ADR-541 维持 32 个哈希分区，补上 agent_task.parent_task_id 索引（已接受，2026-12-27，用户在了解 "分区数以后只能重写整表才能改、读代价固定而维护代价随数据增长" 后选择维持 32 分区并加索引；修订第 20.3.5 节）
+
+- 背景：ADR-539 实测不带分区键的列表在 32 分区下约多 0.4 ms。系统按运行十年以上考虑：哈希分区数以后只能整表重写才能改，停机时间与当时的数据量成正比；不带分区键的查询只要每个分区有对应索引，代价是固定的（32 次索引查找），不随数据增长；没有索引的查询才会随数据线性变慢。逐条核对 ADR-539 列出的请求路径：`agent_task` 的 `(user_id, created_at)`、`(conversation_id, created_at)`，`assistant_conversation (user_id, app, updated_at)`，`approval_task (assignee_id, status)`，`bot_message (bot_id, created_at)`，`todo (user_id, …)` 都有索引；只有 `agent_task.parent_task_id` 没有——子任务的计数、列表、认领（`agent_subtask.go`）与删除主任务时的外键级联都按它过滤。
+- 决定：
+  1. 维持 32 个哈希分区，不改分区数或分区键。
+  2. 迁移 `0082_task_parent_index` 建部分索引 `ix_task_parent (parent_task_id, created_at) WHERE parent_task_id IS NOT NULL`（主任务不入索引）。
+- 代价：分区表不能 `CREATE INDEX CONCURRENTLY`，升级时在停机窗口内建索引，耗时随子任务数增长，期间任务表的写入被阻塞。
+
 ## ADR-540 查询结果标量解码不经通用解码器；评估 PGO 后不采用（已接受，2026-12-25，用户在了解性能优化清单后选择 "都做"；修订第 7.3 节、第 17.5 节）
 
 - 背景：新增进程内读写混合基准 `BenchmarkPerfCallMix`（get 60%、query 15%、create 15%、update 10%；CI 档数据：20 个应用、1000 用户、每应用 5000 条）采集 CPU profile。`encoding/json.Decoder` 的耗时中 76% 来自查询结果逐列解码 `query.decodeValue`：每个值新建一个解码器，单值 3.2 µs、7 次分配。
