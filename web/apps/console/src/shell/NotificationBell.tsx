@@ -4,12 +4,34 @@ import type { NotificationListOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { cssVar, tokens } from '@zeokeel/ui'
-import { Badge, Button, Popover, type PopoverProps, Skeleton } from 'antd'
+import { Alert, Badge, Button, Popover, type PopoverProps, Skeleton } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { NOTIFICATION_KEY, useNotificationCount } from '../features/notifications/keys.ts'
+import { NOTIFICATION_KEY, NOTIFICATION_TIMEOUT_MS, useNotificationCount } from '../features/notifications/keys.ts'
 import { NotificationList } from '../features/notifications/NotificationList.tsx'
 import { idem } from '../shared/useAction.ts'
+
+export const BELL_TIMEOUT_MS = NOTIFICATION_TIMEOUT_MS
+
+/** 通知列表尚未取到时的弹层内容：加载中为骨架屏，失败或超时显示原因与 "重试"（issue #1）。 */
+export function BellListState({ loading, error, onRetry }: { loading: boolean; error: unknown; onRetry: () => void }) {
+  const { t } = useTranslation()
+  if (error && !loading)
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title={t('shell.notificationsFailed')}
+        description={error instanceof Error ? error.message : undefined}
+        action={
+          <Button size="small" onClick={onRetry} data-action="notification-retry">
+            {t('shell.notificationsRetry')}
+          </Button>
+        }
+      />
+    )
+  return <Skeleton active paragraph={{ rows: 3 }} title={false} />
+}
 
 /** 通知铃（左侧栏底部，ADR-424）：未读数徽标（platform.notification.count）+ 最近 5 条（platform.notification.list）。 */
 export function NotificationBell({
@@ -26,9 +48,13 @@ export function NotificationBell({
   const q = useQuery({
     queryKey: [NOTIFICATION_KEY, 'bell'],
     enabled: open,
-    retry: false,
+    retry: 1, // 偶发断线自动重试一次；仍失败时显示错误与 "重试"
     queryFn: ({ signal }) =>
-      client.call<NotificationListOutput>('platform.notification.list', { limit: 5 }, { signal }),
+      client.call<NotificationListOutput>(
+        'platform.notification.list',
+        { limit: 5 },
+        { signal, timeoutMs: NOTIFICATION_TIMEOUT_MS },
+      ),
   })
   const unread = count.data?.unread ?? q.data?.unreadCount ?? 0
   const markAll = () =>
@@ -72,7 +98,7 @@ export function NotificationBell({
           }
         />
       ) : (
-        <Skeleton active paragraph={{ rows: 3 }} title={false} />
+        <BellListState loading={q.isFetching} error={q.error} onRetry={() => void q.refetch()} />
       )}
       <div style={{ textAlign: 'center', paddingTop: tokens.space[2] }}>
         <Link to="/me/notifications" onClick={() => setOpen(false)}>

@@ -456,3 +456,32 @@ describe('upload（附件内容上传，第 13.1.3 节第 2 步）', () => {
     )
   })
 })
+
+// issue #1：网络中断（如 HTTP/2 PING 失败）时请求会一直挂起；timeoutMs 到期中止并报 "请求超时"，可重试。
+describe('请求超时（timeoutMs）', () => {
+  const hanging: Transport = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    })
+  it('超时后中止请求并抛出可重试的 unavailable 错误', async () => {
+    const client = createApiClient({ transport: hanging })
+    const err = await client.call('platform.notification.list', {}, { timeoutMs: 20 }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).code).toBe('unavailable')
+    expect((err as ApiError).retryable).toBe(true)
+    expect((err as ApiError).message).toContain('请求超时')
+  })
+  it('调用方主动取消时仍抛出 AbortError（不当作超时）', async () => {
+    const client = createApiClient({ transport: hanging })
+    const ac = new AbortController()
+    const p = client.call('platform.notification.list', {}, { timeoutMs: 10_000, signal: ac.signal })
+    ac.abort()
+    const err = await p.catch((e: unknown) => e)
+    expect((err as DOMException).name).toBe('AbortError')
+  })
+  it('按时返回的请求不受影响', async () => {
+    const { transport } = mockTransport(jsonResponse(200, { items: [] }))
+    const client = createApiClient({ transport })
+    expect(await client.call('platform.notification.list', {}, { timeoutMs: 1000 })).toEqual({ items: [] })
+  })
+})

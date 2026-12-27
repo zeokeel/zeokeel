@@ -36,6 +36,11 @@ export interface CallOptions {
    * （测试版的 <app>.role.bind，第 6.20.6 节）；不带角色视角。
    */
   env?: SiteEnv['env']
+  /**
+   * 请求超时（毫秒）：到期中止请求并抛出可重试的 ApiError（code unavailable，"请求超时"）。
+   * 网络中断时（如经代理的 HTTP/2 连接 PING 失败）请求可能一直挂起，界面据此显示错误与重试。缺省不限时。
+   */
+  timeoutMs?: number
 }
 
 export type MfaMethod = 'totp' | 'webauthn'
@@ -109,6 +114,28 @@ export interface ApiClient {
 // 能力 ID：小写、点分隔、至少两段（第 10.2 节）。
 const CAPABILITY_ID = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/
 
+/** 把调用方的 signal 与超时合成一个 signal；timedOut 报告是否因超时中止。 */
+function withTimeout(signal: AbortSignal | undefined, ms: number | undefined) {
+  if (!ms || ms <= 0) return { signal, timedOut: () => false, clear: () => {} }
+  const ac = new AbortController()
+  let timedOut = false
+  const onAbort = () => ac.abort(signal?.reason)
+  if (signal?.aborted) ac.abort(signal.reason)
+  else signal?.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => {
+    timedOut = true
+    ac.abort(new DOMException('请求超时', 'AbortError'))
+  }, ms)
+  return {
+    signal: ac.signal,
+    timedOut: () => timedOut,
+    clear: () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+    },
+  }
+}
+
 export function createApiClient(opts: ApiClientOptions = {}): ApiClient {
   const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
   const transport = opts.transport ?? defaultTransport
@@ -179,17 +206,22 @@ export function createApiClient(opts: ApiClientOptions = {}): ApiClient {
     async call<T>(capability: string, args: Record<string, unknown> = {}, o: CallOptions = {}): Promise<T> {
       if (!CAPABILITY_ID.test(capability)) throw new TypeError(`非法的能力 ID：${capability}`)
       const body = o.idempotencyKey === undefined ? args : { ...args, idempotency_key: o.idempotencyKey }
+      const limit = withTimeout(o.signal, o.timeoutMs)
       try {
         return (await handle(
-          await send(`/api/call/${capability}`, 'POST', body, o.signal, o.actAs === false ? '' : capability, o.env),
+          await send(`/api/call/${capability}`, 'POST', body, limit.signal, o.actAs === false ? '' : capability, o.env),
         )) as T
       } catch (e) {
+        if (limit.timedOut())
+          throw new ApiError(0, { code: 'unavailable', message: '请求超时，请检查网络后重试', retryable: true })
         if (e instanceof ConfirmationRequiredError && opts.confirm && o.confirm !== false) {
           const outcome = await opts.confirm(e.confirmation, capability)
           if (outcome.status === 'executed') return outcome.result as T
           throw new ConfirmationNotExecutedError(e.confirmation, outcome)
         }
         throw e
+      } finally {
+        limit.clear()
       }
     },
 
