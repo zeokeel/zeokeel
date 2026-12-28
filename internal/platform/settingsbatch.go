@@ -138,7 +138,19 @@ func checkSettingsBatch(values map[string]json.RawMessage, secrets map[string]st
 // Precheck 实现 registry.Prechecks：按能力 ID 返回确认前校验（第 10.5 节），没有时返回 nil。
 func (s *Service) Precheck(capabilityID string) func(ctx context.Context, c *contract.Call) error {
 	switch capabilityID {
-	case "platform.user.disable", "platform.user.revoke_sessions", "platform.user.reset_password":
+	case "platform.user.disable":
+		// 确认前就说明平台本地管理员不能停用（ADR-552），不让管理员确认后才看到报错
+		return func(ctx context.Context, c *contract.Call) error {
+			if err := precheckUserTarget(ctx, c); err != nil {
+				return err
+			}
+			id, err := decodeID(c)
+			if err != nil {
+				return err
+			}
+			return s.read(ctx, c, func(ctx context.Context, tx pgx.Tx) error { return ensureNotLocalAdmin(ctx, tx, id) })
+		}
+	case "platform.user.revoke_sessions", "platform.user.reset_password":
 		return precheckUserTarget // users.go
 	case "platform.settings.update":
 	default:

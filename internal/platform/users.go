@@ -702,6 +702,11 @@ func (s *Service) setUserStatus(ctx context.Context, c *contract.Call, status st
 		if err := s.checkManagedUser(ctx, tx, c, id); err != nil {
 			return nil, err
 		}
+		if status == UserDisabled {
+			if err := ensureNotLocalAdmin(ctx, tx, id); err != nil {
+				return nil, err
+			}
+		}
 		// 停用即离职（ADR-076）：记录 left_at；重新启用时清空
 		if _, err := tx.Exec(ctx, `UPDATE platform.users SET status = $2, updated_at = $3,
   left_at = CASE WHEN $2 = 'disabled' THEN coalesce(left_at, $3) ELSE NULL END WHERE id = $1`, id, status, s.d.Now()); err != nil {

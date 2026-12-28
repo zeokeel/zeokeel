@@ -385,6 +385,11 @@ func (s *Service) SyncSetUserActive(ctx context.Context, id uuid.UUID, active bo
 		if err := lockSyncUser(ctx, tx, id); err != nil {
 			return nil, err
 		}
+		if !active {
+			if err := ensureNotLocalAdmin(ctx, tx, id); err != nil {
+				return nil, err
+			}
+		}
 		if _, err := tx.Exec(ctx, orgSyncSQL["user_set_status"], id, status, s.d.Now()); err != nil {
 			return nil, err
 		}

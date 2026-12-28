@@ -38,7 +38,5 @@ func TestUserDisablePrecheck(t *testing.T) {
 			t.Fatalf("%s system 用户: %v", capID, err)
 		}
 	}
-	if err := call("platform.user.disable", uuid.Must(uuid.NewV7())); err != nil {
-		t.Fatalf("停用他人应通过确认前校验: %v", err)
-	}
+	// 停用他人通过确认前校验要查库（平台本地管理员不能停用，ADR-552），见 TestLocalPlatformAdminCannotBeDisabled
 }

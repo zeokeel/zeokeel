@@ -58,6 +58,7 @@
 - 有效角色按用户缓存 60 秒；成员变更时主动失效：同一实例立即失效，其他实例通过 `NOTIFY zeokeel_events, '{"type":"roles_changed","app":"<key>"}'` 失效。用户组成员、部门成员、用户的部门或直属上级、平台角色绑定变化影响全部应用，发送不带 `app` 的 `roles_changed`，接收方清空全部应用的有效角色缓存（第 4.3 节）。
 - 删除用户组（`platform.group.delete`）在平台事务中删除其成员关系与平台角色绑定；各应用 `role_binding` 中引用该组的行不在同一事务中删除（平台事务不访问应用 schema），它们因组已无成员而不再授予任何角色；`<app>.role.members` 中这些行的 `displayName` 为空串，应用管理员可用 `<app>.role.unbind` 移除。归档部门同理。
 - **至少保留一个平台管理员：** `platform.role.unbind`、`platform.user.disable`、`platform.group.remove_member`、`platform.group.delete` 在提交前检查仍存在至少一个 `status = 'active'`、非服务账号、直接或经用户组拥有 `platform_admin` 的用户；否则返回 `conflict`（"不能移除最后一个平台管理员"），事务回滚。紧急情况下用 `zeokeel user reset-password`（第 15.2 节）恢复。
+- **平台本地管理员不能停用（ADR-552）：** 有本地密码（`password_hash` 非空）、非服务账号、直接或经用户组拥有 `platform_admin` 的用户，`platform.user.disable`（确认前校验与执行时）和组织同步停用都返回 `conflict`（"平台本地管理员不能停用"，提示先撤销其平台管理员角色）。组织同步把它记为该人员的同步错误，继续处理其他人员。他们是账号密码登录关闭后外部登录失效时的兜底入口（第 9.1.3 节，ADR-551）。
 - **`system` 用户：** `zeokeel init` 创建的内置服务用户（固定 ID `00000000-0000-7000-8000-000000000001`，`is_service = true`，不能登录）。它在每个应用中隐式拥有 `rol_admin`（不写入 `role_binding`），不受第 8.12 节调用频率限制。只在**系统上下文**中使用（8.10）。经 registry 调用时（`ChannelWorkflow`），隐式 `rol_admin` 只在 `Principal.App`（发起调用的流程所属应用）内有效，不能调用其他应用的能力（第 10.5 节第 ⑤ 步、第 11.4.2 节）。
 
 ### 8.3.1 应用内置角色与能力矩阵（ADR-227）
