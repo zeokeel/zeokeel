@@ -658,6 +658,7 @@ export const messages = {
         orgEmptyTitle: '本月组织账户尚未开启',
         orgEmptyHint: '等待月初维护任务开账，或由平台管理员设置组织预算。',
         orgEmptyAction: '设置组织预算',
+        orgSetHint: '开启计费前必须先设置组织预算，否则所有调用都会被拒绝；员工与部门的默认额度不能代替组织预算。',
         deptEmptyTitle: '所辖部门本月还没有预算账户',
         deptEmptyHint: '部门预算由平台管理员设置，或由分级管理员在所辖部门内设置；组织账期账户未开启时无法设置。',
         deptEmptyAction: '设置部门预算',
@@ -1783,6 +1784,8 @@ export const messages = {
         orgEmptyTitle: 'No organization account for this period',
         orgEmptyHint: 'Wait for the month-start maintenance task, or set the organization budget as a platform admin.',
         orgEmptyAction: 'Set org budget',
+        orgSetHint:
+          'Set the organization budget before turning billing on, or every call is rejected. Default employee and department quotas do not replace it.',
         deptEmptyTitle: 'No department budget accounts this period',
         deptEmptyHint:
           'Department budgets are set by a platform admin, or by a delegated admin within scope; this requires an open org account for the period.',

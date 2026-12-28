@@ -317,6 +317,26 @@ describe('/admin/models/billing 预算与价目页签', () => {
     expect(html).toContain('data-action="billing-defaults-edit"')
   })
 
+  it('预算页签：组织未设预算时有「设置组织预算」入口（开启计费前检查「去处理」跳到这里），只计量时也能设', async () => {
+    const html = await renderPage({
+      path: '/admin/models/billing?tab=budgets',
+      accounts: [acc({ id: 'a-d1', ownerType: 'department', ownerId: 'd1', budget: 40, used: 35 })],
+    })
+    expect(html).toContain('data-mode="metering"')
+    expect(html).toContain('data-zk="billing-org-budget-card"')
+    expect(near(html, 'billing-org-budget-card', '本月组织账户尚未开启')).toBe(true)
+    expect(near(html, 'billing-org-budget-card', 'data-action="billing-org-budget"')).toBe(true)
+  })
+
+  it('预算页签：组织已有预算时显示可用额度，仍可修改', async () => {
+    const html = await renderPage({
+      path: '/admin/models/billing?tab=budgets',
+      accounts: [acc({ id: 'a-org', ownerType: 'org', ownerId: 'org-1', budget: 50000, used: 100 })],
+    })
+    expect(near(html, 'billing-org-budget-card', '¥49,900.00')).toBe(true)
+    expect(near(html, 'billing-org-budget-card', 'data-action="billing-org-budget"')).toBe(true)
+  })
+
   it('价目页签：单价最多 4 位小数', async () => {
     const html = await renderPage({ path: '/admin/models/billing?tab=prices', prices: [price()] })
     expect(html).toContain('data-zk="billing-prices"')

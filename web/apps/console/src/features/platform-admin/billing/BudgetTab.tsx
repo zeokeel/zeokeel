@@ -11,7 +11,7 @@ import {
 } from '../billingLogic.ts'
 import { DeptBudgetRow } from '../billingParts.tsx'
 
-/** 预算页签：组织/部门预算与账户列表（设预算、充值、调整入口）。 */
+/** 预算页签：组织/部门预算与账户列表（设预算、充值、调整入口）；组织预算入口常驻，开启计费前检查的「去处理」跳到这里。 */
 export function BudgetTab({
   platformAdmin,
   metering,
@@ -26,6 +26,8 @@ export function BudgetTab({
   role,
   scopeDepts,
   onNewBudget,
+  orgAccount,
+  onOrgBudget,
   onRetryAccounts,
   onFund,
   onBudgetAccount,
@@ -44,12 +46,40 @@ export function BudgetTab({
   role: BillingRole
   scopeDepts: ReadonlySet<string> | undefined
   onNewBudget: () => void
+  orgAccount: BillingAccount | undefined
+  onOrgBudget: () => void
   onFund: (mode: 'topup' | 'adjust', a: BillingAccount) => void
   onBudgetAccount: (a: BillingAccount) => void
 }) {
   const { t } = useTranslation()
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[4] }}>
+      {platformAdmin && (
+        <Card
+          data-zk="billing-org-budget-card"
+          title={t('billing.overview.orgTitle')}
+          extra={
+            <Button data-action="billing-org-budget" onClick={onOrgBudget}>
+              {t('billing.overview.orgEmptyAction')}
+            </Button>
+          }
+        >
+          {accountsPending ? (
+            <Skeleton active title={false} paragraph={{ rows: 1 }} />
+          ) : orgAccount ? (
+            <Typography.Text className="zk-tabular" strong>
+              {t('billing.overview.available')} {formatMoney(accountBudgetState(orgAccount).available, 'CNY')}
+            </Typography.Text>
+          ) : (
+            <EmptyState
+              size="inline"
+              illustration="inbox"
+              title={t('billing.overview.orgEmptyTitle')}
+              description={t('billing.overview.orgSetHint')}
+            />
+          )}
+        </Card>
+      )}
       <BillingDefaultsCard editable={platformAdmin} metering={metering} />
       <Card data-zk="billing-departments-all" title={t('billing.budget.title')}>
         <Typography.Paragraph type="secondary" style={{ marginTop: 0, fontSize: tokens.font.size.xs }}>

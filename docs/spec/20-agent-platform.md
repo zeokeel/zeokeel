@@ -1593,7 +1593,7 @@ type Card struct {
 |---|---|---|---|---|---|
 | 1 | `/admin/assistant` | 启用与概览 | `platform_admin` | 就绪清单 + 本月运营摘要 | — |
 | 2 | `/admin/ai` | AI 模型 | `platform_admin` | 模型连接状态与当前模型价目 | 接入参数、连接测试 |
-| 3 | `/admin/billing` | 计费与用量 | `platform_admin`、`org_admin`、`auditor` | 概览页签 | 用量（估算用量标「估算」）、预算与账户（含默认额度：`billing.default_user_budget` / `billing.default_department_budget`）、价目页签 |
+| 3 | `/admin/billing` | 计费与用量 | `platform_admin`、`org_admin`、`auditor` | 概览页签 | 用量（估算用量标「估算」）、预算与账户（含组织预算卡与默认额度，ADR-549：`billing.default_user_budget` / `billing.default_department_budget`）、价目页签 |
 | 4 | `/admin/usage?dept=` | 部门用量 | `platform_admin`、`org_admin`（导航项；直达时侧栏有高亮，实测发现仅分级管理员可见时平台管理员深链进入无高亮） | 部门预算、预计月底、成员排行 | 成员明细 |
 | 5 | `/admin/skills` | 技能 | `platform_admin`、`org_admin` | 列表 + 谁能用；新建 / 编辑用业务表单（技能名称、什么时候用、怎么做、可以使用的操作，ADR-370） | 英文标识、直接编辑定义（YAML） |
 | 6 | `/admin/runtime` | 运行环境 | `platform_admin` | 状态卡（可用 / 未开启 / 环境不支持）+ 自检结果业务化 | 会话、出网记录、空间回收页签 |

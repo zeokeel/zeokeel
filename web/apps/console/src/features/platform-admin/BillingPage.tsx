@@ -232,6 +232,8 @@ export function BillingPage() {
       role={role}
       scopeDepts={scopeDepts}
       onNewBudget={openBudgetNew}
+      orgAccount={orgAccount}
+      onOrgBudget={openBudgetOrg}
       onFund={openFund}
       onBudgetAccount={openBudgetAccount}
     />
