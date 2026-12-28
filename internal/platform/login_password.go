@@ -46,16 +46,17 @@ func SetPasswordLogin(ctx context.Context, q store.DBTX, on bool, by string, now
 }
 
 func (s *Service) loginPasswordSpecs() []contract.CapabilitySpec {
-	out := outSchema(`"on":{"type":"boolean"},"accounts":{"type":"integer"},`+
-		`"canTurnOff":{"type":"boolean","description":"还有其他可用的登录方式，可以关闭账号密码登录"}`,
-		"on", "accounts", "canTurnOff")
+	out := outSchema(`"on":{"type":"boolean"},"accounts":{"type":"integer"},"adminAccounts":{"type":"integer"},`+
+		`"canTurnOff":{"type":"boolean","description":"还有其他可用的登录方式、且有设了本地密码的平台管理员，可以关闭账号密码登录"}`,
+		"on", "accounts", "adminAccounts", "canTurnOff")
 	get := querySpec("platform.login.password.get", "账号密码登录",
 		"读取账号密码登录是否开启、有密码可以用账号密码登录的在用账号数，以及现在能否关闭（还有其他可用的登录方式）。",
 		"", out, s.loginPasswordGet,
 		ex("账号密码登录", `{}`, ""))
 	uiOnly(&get)
 	set := mutationSpec("platform.login.password.set", "开关账号密码登录",
-		"打开或关闭账号密码登录。关闭后登录页不再显示账号密码表单（LDAP 目录账号不受影响）；"+
+		"打开或关闭账号密码登录。关闭后登录页不再显示账号密码表单（LDAP 目录账号不受影响，平台管理员仍可从 \"平台管理员登录\" 入口用账号密码登录）；"+
+			"没有设了本地密码的平台管理员时不能关闭（conflict）；"+
 			"没有其他可用的登录方式（企业微信 / 钉钉 / 飞书扫码登录、单点登录或 LDAP）时不能关闭（conflict）。",
 		contract.RiskHigh, true, prop("on", `{"type":"boolean"}`), out, []string{"on"}, s.loginPasswordSet,
 		ex("关闭账号密码登录", `{"on":false}`, ""))
@@ -78,7 +79,21 @@ func loginPasswordView(ctx context.Context, tx pgx.Tx) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"on": on, "accounts": n, "canTurnOff": loginRemains(others, false)}, nil
+	admins, err := adminPasswordAccounts(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"on": on, "accounts": n, "adminAccounts": admins, "canTurnOff": loginRemains(others, false) && admins > 0}, nil
+}
+
+// adminPasswordAccounts 统计有本地密码、active、非服务账号的平台管理员。账号密码登录关闭后他们仍可用账号密码登录
+// （ADR-551），所以关闭前至少要有一位，保证外部登录方式全部失效时管理员还能进来。
+func adminPasswordAccounts(ctx context.Context, tx pgx.Tx) (int, error) {
+	var n int
+	if err := tx.QueryRow(ctx, idpQ("admin_password_accounts")).Scan(&n); err != nil {
+		return 0, fmt.Errorf("统计有密码的平台管理员: %w", err)
+	}
+	return n, nil
 }
 
 func (s *Service) loginPasswordGet(ctx context.Context, c *contract.Call) (*contract.Result, error) {
@@ -109,6 +124,15 @@ func (s *Service) loginPasswordSet(ctx context.Context, c *contract.Call) (*cont
 			if !loginRemains(others, false) {
 				e := contract.Errorf(contract.CodeConflict, "账号密码是最后一个可用的登录方式，关闭后所有人都无法登录")
 				e.Hint = "请先开启飞书、钉钉、企业微信扫码登录，或单点登录、LDAP，再关闭账号密码登录"
+				return nil, e
+			}
+			admins, err := adminPasswordAccounts(ctx, tx)
+			if err != nil {
+				return nil, err
+			}
+			if admins == 0 {
+				e := contract.Errorf(contract.CodeConflict, "没有设了本地密码的平台管理员，关闭后外部登录一旦失效，平台管理员将无法登录")
+				e.Hint = "请先给至少一位平台管理员设置本地密码（关闭账号密码登录后，平台管理员仍可用账号密码登录）"
 				return nil, e
 			}
 		}

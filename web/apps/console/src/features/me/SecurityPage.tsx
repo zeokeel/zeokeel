@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TotpSetup, WebAuthnCredential, WebAuthnListOutput } from '@zeokeel/api-client'
+import { registerSecurityKey, webauthnSupported } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { ConfirmButton, EmptyState, errorText, queryEmpty, RowActions, StatusTag, tokens } from '@zeokeel/ui'
@@ -9,7 +10,6 @@ import { useAction } from '../../shared/useAction.ts'
 import { MyLoginSessionsCard } from './LoginSessions.tsx'
 import { PasswordCard } from './PasswordCard.tsx'
 import { normalizeTotpCode } from './totp.ts'
-import { registerSecurityKey, webauthnSupported } from './webauthn.ts'
 
 const SESSION_KEY = ['auth.session']
 

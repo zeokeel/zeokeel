@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -186,6 +187,46 @@ func TestPasswordLoginSwitch(t *testing.T) {
 	e.mustInvoke(t, e.admin, "platform.enterprise_app.save", map[string]any{"kind": "feishu", "appId": "cli_demo", "secret": "s3cret"})
 	e.mustInvoke(t, e.admin, "platform.enterprise_app.set_use", map[string]any{"kind": "feishu", "use": "login", "on": true})
 	assert.Equal(t, true, get()["canTurnOff"], "有其他登录方式时可以关闭")
+	assert.Greater(t, get()["adminAccounts"], float64(0), "有本地密码的平台管理员数")
+
+	// 保留管理员登录（ADR-551）：没有设了本地密码的平台管理员时不能关闭，否则外部登录失效后管理员也进不来
+	type pw struct {
+		id   uuid.UUID
+		hash string
+	}
+	var saved []pw
+	e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT u.id, u.password_hash FROM platform.users u
+WHERE u.password_hash IS NOT NULL AND u.id IN (SELECT subject_id FROM platform.role_binding WHERE role = 'platform_admin' AND subject_type = 'user')`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x pw
+			if err := rows.Scan(&x.id, &x.hash); err != nil {
+				return err
+			}
+			saved = append(saved, x)
+		}
+		return rows.Err()
+	})
+	restore := func() {
+		for _, x := range saved {
+			e.exec(t, `UPDATE platform.users SET password_hash = $2 WHERE id = $1`, x.id, x.hash)
+		}
+	}
+	t.Cleanup(restore)
+	for _, x := range saved {
+		e.exec(t, `UPDATE platform.users SET password_hash = NULL WHERE id = $1`, x.id)
+	}
+	assert.Equal(t, float64(0), get()["adminAccounts"])
+	assert.Equal(t, false, get()["canTurnOff"], "没有带本地密码的平台管理员时不能关闭")
+	_, err = e.invoke(t, e.admin, "platform.login.password.set", map[string]any{"on": false})
+	assert.Equal(t, contract.CodeConflict, kbErrCode(err))
+	assert.Contains(t, contract.AsError(err).Message, "平台管理员")
+	restore()
+
 	v := e.mustInvoke(t, e.admin, "platform.login.password.set", map[string]any{"on": false})
 	assert.Equal(t, false, v["on"])
 	assert.Equal(t, false, get()["on"])

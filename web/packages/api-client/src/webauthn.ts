@@ -1,6 +1,6 @@
 // WebAuthn 注册仪式（POST /auth/webauthn/register/begin|finish，第 9.2.3 节）与重新认证仪式（reauth，ADR-550）。
 // 后端（go-webauthn）的 options 与提交的凭据中，二进制字段一律以 base64url 编码传输。
-import type { AuthApi } from '@zeokeel/api-client'
+import type { AuthApi } from './client.ts'
 
 export function b64urlEncode(buf: ArrayBuffer | Uint8Array): string {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf)

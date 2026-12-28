@@ -12,11 +12,11 @@ export const fakePicker: PickerSource = {
 }
 
 /** 测试用：在 i18n、路由与选择器上下文中渲染为 HTML。 */
-export async function renderHtml(node: ReactNode, lng = 'zh-CN'): Promise<string> {
+export async function renderHtml(node: ReactNode, lng = 'zh-CN', path = '/'): Promise<string> {
   const i18n = await createMobileI18n(lng)
   return renderToString(
     <I18nextProvider i18n={i18n}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <PickerSourceProvider source={fakePicker}>{node}</PickerSourceProvider>
       </MemoryRouter>
     </I18nextProvider>,

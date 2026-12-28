@@ -10,12 +10,8 @@ export interface ReauthPanelProps {
   onPasskey?: () => void
 }
 
-/** 身份源重新验证失败回到确认页时（?reauth_error=）按原因选提示（ADR-550）。 */
-export function reauthErrorKey(code: string | null): string {
-  if (code === 'no_auth_time') return 'confirm.reauthNoAuthTime'
-  if (code === 'idp_unavailable') return 'confirm.reauthUnavailable'
-  return 'confirm.reauthFailed'
-}
+// 桌面与移动端共用（ADR-551）；保留从这里导出，避免改动既有引用
+export { reauthErrorKey } from '@zeokeel/api-client'
 
 /**
  * 重新验证（第 9.2.4 节，ADR-089）：本地或目录账号输入密码；经 OIDC、企业微信、钉钉、飞书登录的用户跳转到

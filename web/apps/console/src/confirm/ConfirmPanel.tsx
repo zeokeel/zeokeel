@@ -9,13 +9,14 @@ import {
   type ReauthChoices,
   reauthChoices,
   toConfirmationView,
+  verifySecurityKey,
+  webauthnSupported,
 } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { errorText, useNow } from '@zeokeel/ui'
 import { Alert, Skeleton, Space, Typography } from 'antd'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
-import { verifySecurityKey, webauthnSupported } from '../features/me/webauthn.ts'
 import type { BatchDecision } from './BatchConfirmView.tsx'
 import { ConfirmView } from './ConfirmView.tsx'
 import { ReauthPanel, reauthErrorKey } from './ReauthPanel.tsx'

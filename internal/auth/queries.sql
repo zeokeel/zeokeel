@@ -158,3 +158,11 @@ SELECT EXISTS (SELECT 1 FROM platform.user_identity i JOIN platform.idp d ON d.i
 -- name: delete_other_sessions
 -- 修改本人密码后删除其他会话（$2 为当前会话，保留）
 DELETE FROM platform.web_session WHERE user_id = $1 AND id_hash <> $2;
+
+-- name: user_is_platform_admin
+-- 账号密码登录关闭后只有平台管理员（直接或经用户组绑定）仍可用账号密码登录（ADR-551）
+SELECT EXISTS (
+  SELECT 1 FROM platform.role_binding rb
+  WHERE rb.role = 'platform_admin'
+    AND ((rb.subject_type = 'user' AND rb.subject_id = $1)
+      OR (rb.subject_type = 'group' AND rb.subject_id IN (SELECT group_id FROM platform.group_member WHERE user_id = $1))));

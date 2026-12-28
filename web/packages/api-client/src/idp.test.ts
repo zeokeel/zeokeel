@@ -67,8 +67,28 @@ describe('登录页的账号类型（LDAP 目录账号，ADR-550）', () => {
     expect(a.showForm).toBe(true)
   })
   it('没有 LDAP：不需要选择；关闭账号密码且有其他入口时不显示表单', () => {
-    expect(loginAccounts({ items: [oidc], password: true })).toEqual({ options: [], defaultValue: '', showForm: true })
+    expect(loginAccounts({ items: [oidc], password: true })).toEqual({
+      options: [],
+      defaultValue: '',
+      showForm: true,
+      adminEntry: false,
+    })
     expect(loginAccounts({ items: [oidc], password: false }).showForm).toBe(false)
     expect(loginAccounts({ items: [], password: false }).showForm).toBe(true)
+  })
+  it('账号密码登录关闭时提供平台管理员入口；管理员模式只用平台账号（ADR-551）', () => {
+    expect(loginAccounts({ items: [oidc], password: false }).adminEntry).toBe(true)
+    expect(loginAccounts({ items: [oidc, ldap], password: false }).adminEntry).toBe(true)
+    expect(loginAccounts({ items: [oidc], password: true }).adminEntry).toBe(false)
+    // 没有任何其他入口时表单本来就显示，不再另给入口
+    expect(loginAccounts({ items: [], password: false }).adminEntry).toBe(false)
+    expect(loginAccounts({ items: [oidc, ldap], password: false }, { admin: true })).toEqual({
+      options: [],
+      defaultValue: '',
+      showForm: true,
+      adminEntry: true,
+    })
+    // 账号密码开启时管理员模式无意义，按普通处理
+    expect(loginAccounts({ items: [oidc, ldap], password: true }, { admin: true }).options).toHaveLength(2)
   })
 })

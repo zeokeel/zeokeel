@@ -46,12 +46,14 @@ export const messages = {
         accounts: '{{count}} 个账号设置了密码',
         offTitle: '关闭账号密码登录？',
         offBody:
-          '关闭后登录页不再显示账号密码，大家改用其他方式登录。如果其他方式都用不了，运维人员重置管理员密码时会自动重新打开账号密码登录。',
+          '关闭后登录页不再显示账号密码，大家改用其他方式登录。平台管理员仍可点登录页下方的 "平台管理员登录" 用账号密码登录；如果管理员也进不来，运维人员重置管理员密码时会自动重新打开账号密码登录。',
         offOk: '关闭',
         on: '已开启账号密码登录',
         off: '已关闭账号密码登录',
         lastBody:
           '账号密码是现在唯一可用的登录方式，关闭后所有人都无法登录。请先开启飞书、钉钉、企业微信扫码登录，或添加单点登录、LDAP，再关闭账号密码登录。',
+        noAdminBody:
+          '还没有设了本地密码的平台管理员。关闭账号密码登录后，平台管理员要靠本地密码从 "平台管理员登录" 进入，外部登录失效时才不会被锁在门外。请先给至少一位平台管理员设置本地密码。',
       },
       idpEnabled: '开启',
       lastTitle: '不能关闭这个登录方式',
@@ -1135,12 +1137,14 @@ export const messages = {
         accounts: '{{count}} accounts have a password',
         offTitle: 'Turn off username & password sign-in?',
         offBody:
-          'The sign-in page will no longer show username & password. If no other method works, resetting the admin password from the server turns it back on.',
+          'The sign-in page will no longer show username & password. Platform admins can still sign in with their password from "Platform admin sign-in" at the bottom of the sign-in page. If even admins can’t get in, resetting the admin password from the server turns it back on.',
         offOk: 'Turn off',
         on: 'Username & password sign-in is on',
         off: 'Username & password sign-in is off',
         lastBody:
           'Username & password is the only sign-in method available. Turning it off would lock everyone out. Turn on Feishu, DingTalk or WeCom sign-in, or add SSO or LDAP first.',
+        noAdminBody:
+          'No platform admin has a local password yet. After password sign-in is off, admins sign in with a local password from "Platform admin sign-in", so they are not locked out if external sign-in fails. Set a local password for at least one platform admin first.',
       },
       idpEnabled: 'On',
       lastTitle: 'This sign-in method can’t be turned off',

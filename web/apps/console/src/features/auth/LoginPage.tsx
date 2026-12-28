@@ -49,7 +49,7 @@ export function LoginPage() {
   const { t } = useTranslation()
   const client = useApiClient()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [mfa, setMfa] = useState(false)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -73,11 +73,27 @@ export function LoginPage() {
     const href = loginHref(p, returnTo)
     return href ? [{ id: p.id, name: ssoLabel(p, t), href }] : []
   })
-  // LDAP 目录账号（ADR-550）：有目录时在表单上方选择账号类型，登录请求带 idp
-  const accounts = options.data ? loginAccounts(options.data) : undefined
+  // LDAP 目录账号（ADR-550）：有目录时在表单上方选择账号类型，登录请求带 idp。
+  // 账号密码登录关闭后平台管理员仍可从 "平台管理员登录"（?admin=1）用平台账号登录（ADR-551）
+  const adminMode = params.get('admin') === '1'
+  const accounts = options.data ? loginAccounts(options.data, { admin: adminMode }) : undefined
+  const inAdmin = adminMode && accounts?.adminEntry === true
+  const setAdmin = (on: boolean) => {
+    setError(undefined)
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p)
+        if (on) n.set('admin', '1')
+        else n.delete('admin')
+        return n
+      },
+      { replace: true },
+    )
+  }
   const passwordForm = accounts ? accounts.showForm : showPasswordForm(options.data?.password, sso.length)
   const [account, setAccount] = useState<string | undefined>()
-  const accountValue = account ?? accounts?.defaultValue ?? ''
+  // 管理员模式固定用平台账号：之前选过的目录不能带进登录请求
+  const accountValue = inAdmin ? '' : (account ?? accounts?.defaultValue ?? '')
   const loginError = params.get('error')
   const [autoLogin, setAutoLogin] = useState<string>()
   useEffect(() => {
@@ -191,6 +207,11 @@ export function LoginPage() {
           className="zk-auth-seq"
           style={seq(3)}
         >
+          {inAdmin && (
+            <p className="zk-auth-hint" data-zk="login-admin-hint">
+              {t('login.adminHint')}
+            </p>
+          )}
           {accounts && accounts.options.length > 1 && (
             <Form.Item label={t('login.account')}>
               <Segmented
@@ -218,7 +239,7 @@ export function LoginPage() {
           </Button>
         </Form>
       ) : null}
-      {!mfa && sso.length > 0 && (
+      {!mfa && !inAdmin && sso.length > 0 && (
         <div className="zk-auth-seq" style={seq(4)}>
           {passwordForm && (
             <Divider plain style={{ marginTop: tokens.space[6], marginBottom: tokens.space[5] }}>
@@ -233,6 +254,18 @@ export function LoginPage() {
             ))}
           </div>
         </div>
+      )}
+      {!mfa && accounts?.adminEntry && (
+        <Button
+          type="link"
+          block
+          size="small"
+          data-zk={inAdmin ? 'login-admin-back' : 'login-admin'}
+          onClick={() => setAdmin(!inAdmin)}
+          style={{ marginTop: tokens.space[4] }}
+        >
+          {inAdmin ? t('login.adminBack') : t('login.adminLogin')}
+        </Button>
       )}
     </LoginLayout>
   )

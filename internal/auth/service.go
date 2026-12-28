@@ -584,11 +584,11 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	var u *userRow
 	var isLocked bool
-	passwordOn := true
+	passwordOn, isAdmin := true, false
 	err := s.tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		var err error
-		// 账号密码登录已关闭（ADR-423）：不查账号、不计失败次数，直接拒绝
-		if passwordOn, err = platform.PasswordLoginOn(ctx, tx); err != nil || !passwordOn {
+		// 账号密码登录已关闭（ADR-423）时仍照常校验密码（锁定与失败计数不变），密码正确后只放行平台管理员（ADR-551）
+		if passwordOn, err = platform.PasswordLoginOn(ctx, tx); err != nil {
 			return err
 		}
 		if isLocked, err = s.locked(ctx, tx, username); err != nil {
@@ -599,16 +599,18 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
+		if err != nil {
+			return err
+		}
 		u = row
-		return err
+		if !passwordOn {
+			return tx.QueryRow(ctx, q("user_is_platform_admin"), row.id).Scan(&isAdmin)
+		}
+		return nil
 	})
 	if err != nil {
 		s.o.Logger.ErrorContext(ctx, "登录查询失败", "err", err)
 		writeErr(w, contract.Errorf(contract.CodeUnavailable, "暂时无法登录"))
-		return
-	}
-	if !passwordOn {
-		writeErr(w, contract.Errorf(contract.CodeForbidden, "账号密码登录已关闭，请用登录页上的其他方式登录"))
 		return
 	}
 	if isLocked {
@@ -619,6 +621,10 @@ func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.checkPassword(u, in.Password) {
 		s.recordFailure(ctx, username)
 		writeErr(w, errLoginFailed())
+		return
+	}
+	if !passwordOn && !isAdmin {
+		writeErr(w, contract.Errorf(contract.CodeForbidden, "账号密码登录已关闭（仅平台管理员可用），请用登录页上的其他方式登录"))
 		return
 	}
 	s.maybeRehash(ctx, u, in.Password)

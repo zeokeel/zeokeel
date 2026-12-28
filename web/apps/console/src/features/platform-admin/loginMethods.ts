@@ -26,13 +26,19 @@ export function otherUses(app: Pick<EnterpriseApp, 'uses'>): AppUse[] {
 export interface PasswordLogin {
   on: boolean
   accounts: number
-  /** 还有其他可用的登录方式（服务端与关闭时的检查同一口径）；旧版本服务端不返回。 */
+  /** 设了本地密码的平台管理员数（关闭后他们仍可登录，ADR-551）；旧版本服务端不返回。 */
+  adminAccounts?: number
+  /** 还有其他可用的登录方式、且有设了本地密码的平台管理员（服务端与关闭时的检查同一口径）；旧版本服务端不返回。 */
   canTurnOff?: boolean
 }
 
-/** 点关闭账号密码时：它是最后一个可用的登录方式则直接说明不能关闭，否则二次确认（未知时确认，由服务端兜底）。 */
-export function passwordOffAction(p: PasswordLogin | undefined): 'blocked' | 'confirm' {
-  return p?.canTurnOff === false ? 'blocked' : 'confirm'
+/**
+ * 点关闭账号密码时：不能关闭则直接说明原因（没有设了本地密码的平台管理员为 noAdmin，ADR-551；它是最后一个可用的登录方式
+ * 为 blocked），否则二次确认（未知时确认，由服务端兜底）。
+ */
+export function passwordOffAction(p: PasswordLogin | undefined): 'blocked' | 'noAdmin' | 'confirm' {
+  if (p?.canTurnOff !== false) return 'confirm'
+  return p.adminAccounts === 0 ? 'noAdmin' : 'blocked'
 }
 
 /** 账号密码一行：未读到时按开启显示（与后端默认一致）。 */

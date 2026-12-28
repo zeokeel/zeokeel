@@ -49,5 +49,8 @@ describe('关闭账号密码（r8 复走查）', () => {
   it('旧版本服务端没有返回 canTurnOff 时照常确认，由服务端兜底拦住', () => {
     expect(passwordOffAction({ on: true, accounts: 2 })).toBe('confirm')
     expect(passwordOffAction(undefined)).toBe('confirm')
+    // 没有设了本地密码的平台管理员：单独说明先给管理员设密码（ADR-551）
+    expect(passwordOffAction({ on: true, accounts: 2, adminAccounts: 0, canTurnOff: false })).toBe('noAdmin')
+    expect(passwordOffAction({ on: true, accounts: 2, adminAccounts: 1, canTurnOff: false })).toBe('blocked')
   })
 })

@@ -31,6 +31,17 @@ export function loginPath(from: string): string {
   return `/login?next=${enc(from)}`
 }
 
+/**
+ * 会话过期（401）时要去的登录页；已经在登录页时返回 undefined。路由位置可能带 /m 前缀，先去掉再判断，
+ * 否则登录页自己的 401 请求会再跳一次登录页、next 一层层嵌套，登录后落到 /m/m/login。
+ */
+export function expiredLoginPath(pathname: string, search: string): string | undefined {
+  const inner =
+    pathname === BASENAME ? '/' : pathname.startsWith(`${BASENAME}/`) ? pathname.slice(BASENAME.length) : pathname
+  if (inner === '/login') return undefined
+  return loginPath(inner + search)
+}
+
 /** 应用站点（路由内路径）：正式版 /a/<key>，测试版 /t/<key>（第 12.6 节、第 12.12 节）。 */
 export const appPath = (app: string, env: SiteEnvName = 'prod') => siteBase(app, env)
 export const objectPath = (app: string, object: string, env: SiteEnvName = 'prod') =>

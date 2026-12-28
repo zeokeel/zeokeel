@@ -7,16 +7,29 @@ export interface ReauthPanelProps {
   choices: ReauthChoices
   onSubmit: (values: { password: string; code?: string }) => void
   onCancel: () => void
+  /** 用通行密钥重新验证（ADR-551）；浏览器不支持 WebAuthn 时不传。 */
+  onPasskey?: () => void
 }
 
 /**
  * 重新验证（移动端，第 9.2.4 节，ADR-089）：本地或目录账号输入密码；经 OIDC、企业微信、钉钉、飞书登录的用户
  * 跳转到对应身份源重新验证，完成后回到确认页。
  */
-export function ReauthPanel({ choices, onSubmit, onCancel }: ReauthPanelProps) {
+export function ReauthPanel({ choices, onSubmit, onCancel, onPasskey }: ReauthPanelProps) {
   const { t } = useTranslation()
   return (
     <div>
+      {choices.webauthn && onPasskey && (
+        <Button
+          block
+          color={choices.password || choices.idps.length > 0 ? 'default' : 'primary'}
+          data-action="reauth-passkey"
+          onClick={onPasskey}
+          style={{ marginBottom: tokens.space[3] }}
+        >
+          {t('confirm.reauthPasskey')}
+        </Button>
+      )}
       {choices.idps.map((i) => (
         // 整页跳转到身份源：用链接而不是按钮（按钮不能嵌在链接中），样式沿用 antd-mobile 按钮
         <a

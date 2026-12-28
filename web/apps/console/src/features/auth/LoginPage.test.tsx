@@ -7,7 +7,7 @@ import { LoginPage } from './LoginPage.tsx'
 
 const never = createApiClient({ transport: () => new Promise<Response>(() => {}) })
 
-async function render(options?: unknown): Promise<string> {
+async function render(options?: unknown, path = '/login'): Promise<string> {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (options) qc.setQueryData(['auth.login-options'], options)
   return renderHtml(
@@ -17,7 +17,7 @@ async function render(options?: unknown): Promise<string> {
       </RendererProvider>
     </QueryClientProvider>,
     'zh-CN',
-    '/login',
+    path,
   )
 }
 
@@ -73,5 +73,29 @@ describe('LDAP 目录账号登录（ADR-550）', () => {
   it('没有 LDAP 时不显示账号类型', async () => {
     const html = await render({ items: [], password: true })
     expect(html).not.toContain('data-zk="login-account"')
+  })
+})
+
+describe('平台管理员登录（ADR-551）', () => {
+  const oidcOnly = {
+    items: [{ id: 'o1', name: '公司统一登录', kind: 'oidc', loginUrl: '/auth/oidc/o1/login' }],
+    password: false,
+  }
+  it('账号密码登录关闭时不显示表单，但提供平台管理员登录入口', async () => {
+    const html = await render(oidcOnly)
+    expect(html).not.toMatch(/<label[^>]*for="password"/)
+    expect(html).toContain('data-zk="login-admin"')
+    expect(html).toContain('平台管理员登录')
+  })
+  it('?admin=1 显示平台账号表单与说明，可返回', async () => {
+    const html = await render(oidcOnly, '/login?admin=1')
+    expect(html).toMatch(/<label[^>]*for="password"[^>]*>密码<\/label>/)
+    expect(html).toContain('data-zk="login-admin-hint"')
+    expect(html).toContain('data-zk="login-admin-back"')
+    expect(html).not.toContain('data-zk="login-account"')
+  })
+  it('账号密码登录开启时没有管理员入口', async () => {
+    const html = await render({ ...oidcOnly, password: true })
+    expect(html).not.toContain('data-zk="login-admin"')
   })
 })

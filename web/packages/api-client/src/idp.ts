@@ -135,16 +135,24 @@ export interface LoginAccountOption {
  * loginAccounts 由登录方式得出账号密码表单的账号类型（ADR-550）：有 LDAP 身份源时列出各目录与平台账号（账号密码登录
  * 关闭时不含平台账号），默认第一个目录；没有 LDAP 时 options 为空、不需要选择。showForm 为是否显示账号密码表单：
  * 有目录账号、账号密码登录开启、或没有任何其他入口时显示。
+ * adminEntry 为账号密码登录已关闭、页面上另有入口时提供 "平台管理员登录"（ADR-551：关闭后平台管理员仍可用账号密码登录）；
+ * admin 模式下只用平台账号（options 为空、idp 为空）并显示表单。
  */
-export function loginAccounts(o: LoginOptions): {
+export function loginAccounts(
+  o: LoginOptions,
+  mode: { admin?: boolean } = {},
+): {
   options: LoginAccountOption[]
   defaultValue: string
   showForm: boolean
+  adminEntry: boolean
 } {
   const dirs = o.items.filter((i) => i.kind === 'ldap').map((i) => ({ value: i.id, label: i.name }))
   const others = o.items.filter((i) => i.kind !== 'ldap' && (i.loginUrl || i.inApp)).length
+  const adminEntry = o.password === false && dirs.length + others > 0
+  if (adminEntry && mode.admin) return { options: [], defaultValue: '', showForm: true, adminEntry }
   const showForm = dirs.length > 0 || o.password !== false || others === 0
-  if (dirs.length === 0) return { options: [], defaultValue: '', showForm }
+  if (dirs.length === 0) return { options: [], defaultValue: '', showForm, adminEntry }
   const options: LoginAccountOption[] = o.password !== false ? [...dirs, { value: '', label: null }] : dirs
-  return { options, defaultValue: dirs[0]?.value ?? '', showForm }
+  return { options, defaultValue: dirs[0]?.value ?? '', showForm, adminEntry }
 }

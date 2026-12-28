@@ -85,6 +85,9 @@ const coreZhCN = {
     account: '账号类型',
     localAccount: '平台账号',
     directoryAccount: '使用 {{name}} 账号登录',
+    adminLogin: '平台管理员登录',
+    adminHint: '账号密码登录已关闭，这里仅供平台管理员使用',
+    adminBack: '返回其他登录方式',
   },
   confirm: {
     title: '确认操作',
@@ -243,6 +246,9 @@ const coreEnUS: Widen<typeof coreZhCN> = {
     account: 'Account type',
     localAccount: 'Platform account',
     directoryAccount: 'Sign in with your {{name}} account',
+    adminLogin: 'Platform admin sign-in',
+    adminHint: 'Password sign-in is turned off. This form is for platform admins only.',
+    adminBack: 'Back to other sign-in options',
   },
   confirm: {
     title: 'Confirm operation',

@@ -38,3 +38,10 @@ export function reauthChoices(session: AuthSession | undefined, returnTo: string
       .map((i) => ({ ...i, href: `${i.url}?returnTo=${encodeURIComponent(returnTo)}` })),
   }
 }
+
+/** 身份源重新验证失败回到确认页时（?reauth_error=）按原因选提示（ADR-550）。 */
+export function reauthErrorKey(code: string | null): string {
+  if (code === 'no_auth_time') return 'confirm.reauthNoAuthTime'
+  if (code === 'idp_unavailable') return 'confirm.reauthUnavailable'
+  return 'confirm.reauthFailed'
+}

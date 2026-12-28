@@ -11,7 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { apiClient } from './client.ts'
 import { ConfirmPopup } from './confirm/ConfirmPopup.tsx'
-import { BASENAME, entryRedirect, loginPath } from './paths.ts'
+import { BASENAME, entryRedirect, expiredLoginPath } from './paths.ts'
 import { PUBLIC_BASENAME, publicRouteOf } from './public/model.ts'
 import { publicRouteTable } from './public/routes.tsx'
 import { createMobileI18n } from './pwa/i18n.ts'
@@ -46,10 +46,10 @@ const router = isPublic
 
 // 会话过期（401）：转到登录页，登录后回到当前页面
 const onError = (e: unknown) => {
+  if (isPublic || !isUnauthenticated(e)) return
   const here = router.state.location
-  if (!isPublic && isUnauthenticated(e) && here.pathname !== '/login') {
-    void router.navigate(loginPath(here.pathname + here.search), { replace: true })
-  }
+  const to = expiredLoginPath(here.pathname, here.search)
+  if (to) void router.navigate(to, { replace: true })
 }
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError }),

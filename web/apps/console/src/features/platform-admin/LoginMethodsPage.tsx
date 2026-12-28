@@ -423,8 +423,10 @@ export function LoginMethodsPage() {
       void setPassword(true)
       return
     }
-    if (passwordOffAction(pw.data) === 'blocked') {
-      modal.warning({ title: t(`${L}.lastTitle`), content: t(`${L}.password.lastBody`) })
+    const action = passwordOffAction(pw.data)
+    if (action !== 'confirm') {
+      const body = action === 'noAdmin' ? 'noAdminBody' : 'lastBody'
+      modal.warning({ title: t(`${L}.lastTitle`), content: t(`${L}.password.${body}`) })
       return
     }
     modal.confirm({

@@ -131,11 +131,11 @@ LDAP 登录：登录页（桌面与移动端）在 `GET /auth/idps` 有 `kind = 
 
 管理后台 "登录方式" 页（`/admin/login-methods`，第 12.11.1 节）列出全部登录方式，每种都能开关：账号密码、飞书、钉钉、企业微信（扫码登录，`platform.enterprise_app.set_use`，第 23 章 6.1.2）、单点登录（OIDC / OAuth）与 LDAP（身份源 `enabled`，`platform.idp.update`）。
 
-**账号密码登录开关**：平台设置 `auth.password_login`（布尔，未设置 = 开启；只能经 `platform.login.password.set {on}` 修改，`platform.settings.update` 视为只读键）。`platform.login.password.get` 返回 `{on, accounts, canTurnOff}`（accounts 为有本地密码、`active`、非服务账号的账号数；canTurnOff 为还有其他可用的登录方式，与关闭时的检查同一口径。为 false 时登录方式页点关闭直接说明 "不能关闭这个登录方式" 与下一步，不先弹 "确定关闭吗"，ADR-423 补充）。关闭后：`GET /auth/idps` 返回 `"password": false`，登录页（桌面与移动端）有其他登录入口时不显示账号密码表单（一个入口都没有时仍显示，避免页面空白）；`POST /auth/login` 的本地账号密码登录返回 `403 forbidden`（"账号密码登录已关闭，请用登录页上的其他方式登录"），不查账号、不计失败次数；LDAP 目录账号登录（`idp` 非空）不受影响。
+**账号密码登录开关**：平台设置 `auth.password_login`（布尔，未设置 = 开启；只能经 `platform.login.password.set {on}` 修改，`platform.settings.update` 视为只读键）。`platform.login.password.get` 返回 `{on, accounts, adminAccounts, canTurnOff}`（accounts 为有本地密码、`active`、非服务账号的账号数；adminAccounts 为其中的平台管理员数（直接或经用户组绑定 `platform_admin`）；canTurnOff 为还有其他可用的登录方式、且 adminAccounts > 0，与关闭时的检查同一口径（ADR-551）。为 false 时登录方式页点关闭直接说明 "不能关闭这个登录方式" 与下一步，不先弹 "确定关闭吗"，ADR-423 补充）。关闭后：`GET /auth/idps` 返回 `"password": false`，登录页（桌面与移动端）有其他登录入口时不显示账号密码表单（一个入口都没有时仍显示，避免页面空白），在入口下方提供 "平台管理员登录"（`/login?admin=1`，显示平台账号表单与 "仅供平台管理员使用" 说明，可返回）；`POST /auth/login` 的本地账号密码登录照常校验密码（锁定、失败计数不变），**密码正确后只放行平台管理员**，其他账号返回 `403 forbidden`（"账号密码登录已关闭（仅平台管理员可用），请用登录页上的其他方式登录"）（ADR-551）；LDAP 目录账号登录（`idp` 非空）不受影响。
 
 **至少保留一种**：关闭或删除某个登录方式前，服务端检查是否还剩可用的登录方式，没有时返回 `409 conflict`（"这是最后一个可用的登录方式，关闭后所有人都无法登录"，`hint` 说明先开启另一种方式；关闭账号密码时为 "账号密码是最后一个可用的登录方式……"）。适用于：关闭飞书 / 钉钉 / 企业微信扫码登录（`platform.enterprise_app.set_use`）、`platform.idp.update` 把提供登录的身份源停用或改为不提供登录（IM 类型 `qrLogin` 与 `inAppLogin` 都关）、`platform.idp.delete` 删除提供登录的身份源、`platform.login.password.set {on:false}`。
 
-"可用的登录方式"为以下任一：账号密码登录开着、且存在有本地密码（`password_hash` 非空）、状态为 `active`、非服务账号的用户；或其他启用的身份源提供登录（OIDC、LDAP；IM 类型 `qrLogin` / `inAppLogin` 任一开启）。只防止把所有人锁在门外，不检查某个具体用户是否还有方式登录。
+"可用的登录方式"为以下任一：账号密码登录开着、且存在有本地密码（`password_hash` 非空）、状态为 `active`、非服务账号的用户；或其他启用的身份源提供登录（OIDC、LDAP；IM 类型 `qrLogin` / `inAppLogin` 任一开启）。只防止把所有人锁在门外，不检查某个具体用户是否还有方式登录。关闭账号密码登录另外要求至少有一位有本地密码、`active`、非服务账号的平台管理员（`409 conflict`，提示先给平台管理员设置本地密码；ADR-551），保证外部登录方式全部失效时平台管理员仍能从 "平台管理员登录" 进入。
 
 **兜底**：外部登录方式全部失效（如飞书应用被停用）而账号密码已关闭时，运维命令 `zeokeel user reset-password <用户名>`（第 15.2 节）在重置密码的同一事务中把 `auth.password_login` 设回开启，管理员即可用账号密码登录。
 
@@ -217,7 +217,7 @@ LDAP 登录：登录页（桌面与移动端）在 `GET /auth/idps` 有 `kind = 
 
 - 成功后更新当前会话的 `auth_time = now()`（OIDC 为 ID Token 的 `auth_time`）和 `auth_methods`（本次使用的方式），不创建新会话。
 - 重新认证完成后回到发起页面（只允许站内相对路径，防止开放重定向）。
-- 可用方式由 `GET /auth/session` 的 `reauth: {password, webauthn, idps: [{id, name, kind, url}]}` 给出（ADR-089）：`password` 为有本地密码或关联了启用的 LDAP 身份；`webauthn` 为已注册通行密钥（ADR-550，控制台确认页据此显示 "用通行密钥验证"，单点登录用户在 IdP 不返回 `auth_time` 时可以用它）；`idps` 为用户有外部身份、启用的 OIDC 身份源与开启扫码的企业微信 / 钉钉 / 飞书身份源，`url` 为发起地址（`/auth/oidc|im/{idp}/reauth`）。确认页（控制台与移动端）据此显示密码表单与 "通过 xx 重新验证" 按钮，跳转时 `returnTo` 为确认页地址；回调失败时带 `?reauth_error=` 回到确认页并提示。
+- 可用方式由 `GET /auth/session` 的 `reauth: {password, webauthn, idps: [{id, name, kind, url}]}` 给出（ADR-089）：`password` 为有本地密码或关联了启用的 LDAP 身份；`webauthn` 为已注册通行密钥（ADR-550，控制台与移动端确认页据此显示 "用通行密钥验证"（移动端 ADR-551），单点登录用户在 IdP 不返回 `auth_time` 时可以用它）；`idps` 为用户有外部身份、启用的 OIDC 身份源与开启扫码的企业微信 / 钉钉 / 飞书身份源，`url` 为发起地址（`/auth/oidc|im/{idp}/reauth`）。确认页（控制台与移动端）据此显示密码表单与 "通过 xx 重新验证" 按钮，跳转时 `returnTo` 为确认页地址；回调失败时带 `?reauth_error=` 回到确认页并提示。
 - 服务账号和 `system` 用户没有浏览器会话，不能重新认证；需要重新认证的操作对它们返回 `confirmation_unavailable`（第 10.6.1 节）。
 
 ### 9.2.5 企业微信、钉钉、飞书登录（P1，ADR-083）

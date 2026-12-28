@@ -4,6 +4,7 @@ import {
   approvalPath,
   BASENAME,
   entryRedirect,
+  expiredLoginPath,
   loginPath,
   notificationPath,
   objectPath,
@@ -90,5 +91,21 @@ describe('siteReturnTo', () => {
     expect(siteReturnTo('/apps/crm?x=1')).toBe('/m/apps/crm?x=1')
     expect(siteReturnTo(null)).toBe('/m/')
     expect(siteReturnTo('//evil')).toBe('/m/')
+  })
+})
+
+describe('会话过期转登录页（不嵌套 next）', () => {
+  it('路由位置带不带 /m 前缀都按路由内路径处理', () => {
+    expect(expiredLoginPath('/a/crm', '?x=1')).toBe('/login?next=%2Fa%2Fcrm%3Fx%3D1')
+    expect(expiredLoginPath('/m/a/crm', '?x=1')).toBe('/login?next=%2Fa%2Fcrm%3Fx%3D1')
+    expect(expiredLoginPath('/m/', '')).toBe('/login')
+    expect(expiredLoginPath('/m', '')).toBe('/login')
+  })
+  it('已经在登录页时不再跳转（否则 next 会一层层嵌套）', () => {
+    expect(expiredLoginPath('/login', '?next=%2F')).toBeUndefined()
+    expect(expiredLoginPath('/m/login', '?next=%2Fm%2F&admin=1')).toBeUndefined()
+  })
+  it('/mx 之类不是前缀', () => {
+    expect(expiredLoginPath('/mx', '')).toBe('/login?next=%2Fmx')
   })
 })

@@ -15,7 +15,7 @@ export function LoginPage() {
   const { t } = useTranslation()
   const client = useApiClient()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [mfa, setMfa] = useState(false)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -34,10 +34,26 @@ export function LoginPage() {
     const name = IM.includes(p.kind) ? t(`imLogin.mobile.${p.kind}`) : p.name
     return href ? [{ id: p.id, name, href }] : []
   })
-  // LDAP 目录账号（ADR-550）：有目录时选择账号类型，登录请求带 idp
-  const accounts = options.data ? loginAccounts(options.data) : undefined
+  // LDAP 目录账号（ADR-550）：有目录时选择账号类型，登录请求带 idp。
+  // 账号密码登录关闭后平台管理员仍可从 "平台管理员登录"（?admin=1）用平台账号登录（ADR-551）
+  const adminMode = params.get('admin') === '1'
+  const accounts = options.data ? loginAccounts(options.data, { admin: adminMode }) : undefined
+  const inAdmin = adminMode && accounts?.adminEntry === true
+  const setAdmin = (on: boolean) => {
+    setError(undefined)
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p)
+        if (on) n.set('admin', '1')
+        else n.delete('admin')
+        return n
+      },
+      { replace: true },
+    )
+  }
   const [account, setAccount] = useState<string | undefined>()
-  const accountValue = account ?? accounts?.defaultValue ?? ''
+  // 管理员模式固定用平台账号：之前选过的目录不能带进登录请求
+  const accountValue = inAdmin ? '' : (account ?? accounts?.defaultValue ?? '')
   const showForm = accounts ? accounts.showForm : !(options.data?.password === false && sso.length > 0)
   const loginError = params.get('error')
   const [autoLogin, setAutoLogin] = useState<string>()
@@ -121,6 +137,11 @@ export function LoginPage() {
             </Button>
           }
         >
+          {inAdmin && (
+            <Form.Item>
+              <span data-zk="login-admin-hint">{t('login.adminHint')}</span>
+            </Form.Item>
+          )}
           {accounts && accounts.options.length > 1 && (
             <Form.Item label={t('login.account')}>
               <div data-zk="login-account">
@@ -148,7 +169,7 @@ export function LoginPage() {
           </Form.Item>
         </Form>
       )}
-      {!mfa && sso.length > 0 && (
+      {!mfa && !inAdmin && sso.length > 0 && (
         <>
           <Divider>{t('login.sso')}</Divider>
           <Space direction="vertical" block>
@@ -159,6 +180,17 @@ export function LoginPage() {
             ))}
           </Space>
         </>
+      )}
+      {!mfa && accounts?.adminEntry && (
+        <Button
+          block
+          fill="none"
+          size="small"
+          data-zk={inAdmin ? 'login-admin-back' : 'login-admin'}
+          onClick={() => setAdmin(!inAdmin)}
+        >
+          {inAdmin ? t('login.adminBack') : t('login.adminLogin')}
+        </Button>
       )}
     </div>
   )
