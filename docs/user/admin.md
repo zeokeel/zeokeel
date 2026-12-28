@@ -276,6 +276,59 @@
 | `ZeoKeelBudgetRejectionSpike`（预算拒绝激增） | 开启计费拦截后，短时间内大量调用因预算用完或缺价目被拒绝，员工用不了助理 | 打开 `/admin/billing`：检查组织、部门、个人预算与模型价目；临时可关闭拦截（只计量） |
 | `ZeoKeelSandboxRuntimeFailed`（运行环境失败） | 助理电脑无法创建或运行，员工让助理执行命令会失败 | 打开 `/admin/runtime` 看 "技术详情"；在服务器上执行 `zeokeel runtime doctor`，按提示处理 |
 
+### 评估同时执行数
+
+上线一两周后，用下面的只读查询看最近 14 天助理任务的实际负载，再决定要不要调整机器或 "运行环境 → 资源限额" 里的同时执行数（推荐配置的估算方法见 [安装与部署](install.md#推荐配置)）。把查询保存为 `concurrency.sql`，在 compose 目录执行：
+
+```bash
+docker compose exec -T -e PGOPTIONS="-c default_transaction_read_only=on" db \
+  psql -U postgres -d zeokeel -x < concurrency.sql
+```
+
+```sql
+-- 只读：最近 14 天助理任务的同时执行情况（按分钟采样）。
+WITH sc AS (
+  SELECT task_id, at, payload->>'to' AS to_state,
+         lead(at) OVER (PARTITION BY task_id ORDER BY seq) AS next_at
+  FROM platform.agent_task_event
+  WHERE type = 'state_change' AND at > now() - interval '15 days'
+), running AS (
+  SELECT t.user_id, sc.at AS s, coalesce(sc.next_at, now()) AS e
+  FROM sc JOIN platform.agent_task t ON t.id = sc.task_id
+  WHERE sc.to_state = 'running'
+), minutes AS (
+  SELECT generate_series(date_trunc('minute', now() - interval '14 days'), now(), interval '1 minute') AS m
+), per_min AS (
+  SELECT m.m, count(r.*) AS tasks, count(DISTINCT r.user_id) AS users,
+         (SELECT count(*) FROM platform.sandbox_exec_result x
+           WHERE x.started_at < m.m + interval '1 minute' AND coalesce(x.ended_at, now()) > m.m) AS cmds
+  FROM minutes m LEFT JOIN running r ON r.s < m.m + interval '1 minute' AND r.e > m.m
+  GROUP BY m.m
+), daily AS (
+  SELECT date_trunc('day', s) AS d, count(DISTINCT user_id) AS active_users FROM running GROUP BY 1
+)
+SELECT
+  (SELECT count(*) FROM platform.users WHERE NOT is_service AND left_at IS NULL)        AS 在职员工,
+  (SELECT round(avg(active_users), 1) FROM daily)                                     AS 日均使用助理人数,
+  (SELECT max(tasks) FROM per_min)                                                    AS 峰值同时执行任务,
+  (SELECT percentile_cont(0.95) WITHIN GROUP (ORDER BY tasks) FROM per_min
+     WHERE extract(isodow FROM m) < 6 AND extract(hour FROM m AT TIME ZONE 'Asia/Shanghai') BETWEEN 9 AND 17) AS 工作时段P95同时执行,
+  (SELECT max(users) FROM per_min)                                                    AS 峰值同时在用人数,
+  (SELECT max(cmds) FROM per_min)                                                     AS 峰值同时运行命令,
+  (SELECT round(100 * (SELECT coalesce(sum(extract(epoch FROM coalesce(ended_at, now()) - started_at)), 0)
+                         FROM platform.sandbox_exec_result WHERE started_at > now() - interval '14 days')
+                / nullif((SELECT sum(extract(epoch FROM e - s)) FROM running WHERE s > now() - interval '14 days'), 0), 1)) AS 命令时间占执行时间百分比;
+```
+
+| 结果 | 怎么看 |
+|---|---|
+| 峰值同时执行任务、工作时段 P95 同时执行 | 接近或超过当前同时执行数时，任务在排队；P95 长期高于同时执行数，就该调大同时执行数或换更大的机器 |
+| 峰值同时在用人数 ÷ 在职员工 | 高峰时同时让助理办事的员工比例，对照推荐配置里的 12%（一般）与 1/3（重度） |
+| 峰值同时运行命令 | 同一时刻真正在跑沙箱命令的任务数，内存按它估算 |
+| 命令时间占执行时间百分比 | 任务时间里有多少在跑命令；比例越低，同样的内存能容纳越多同时执行的任务 |
+
+查询按分钟采样 14 天，员工多、任务多时要跑几十秒，建议在下班后执行。
+
 ## 11. 通知
 
 - 站内通知：用户在 "通知" 中查看并标记已读（`platform.notification.list` / `mark_read`）。
