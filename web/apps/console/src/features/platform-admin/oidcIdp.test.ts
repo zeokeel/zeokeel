@@ -99,4 +99,3 @@ describe('没有改动的配置不改写', () => {
     expect(oidcInput(oidcForm(original), original).scopes).toEqual(['openid', 'profile', 'email'])
   })
 })
-
