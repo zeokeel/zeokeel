@@ -27,8 +27,9 @@ test('LDAP 身份源：配置组织同步与离职交接 @mock', async ({ page, 
   await page.getByRole('row').filter({ hasText: '公司目录' }).getByRole('button', { name: '编辑' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('目录地址')).toHaveValue('ldaps://ldap.corp.example')
-  // LDAP 不再显示 JSON 配置框
-  await expect(dialog.locator('textarea')).toBeHidden()
+  // LDAP 不再显示 JSON 配置框；唯一的多行输入是内部 CA 证书（ADR-550）
+  await expect(dialog.locator('textarea:not(#ldap_caCert)')).toBeHidden()
+  await expect(dialog.locator('#ldap_caCert')).toBeVisible()
   await dialog.getByLabel('职务 / 岗位').fill('title')
   await dialog.getByLabel('定时同步部门和人员').click()
   await dialog.getByText('按目录中的组').click()

@@ -71,7 +71,9 @@ export function oidcInput(f: OidcForm, original: Obj = {}): Obj {
   put(config, 'issuer', f.issuer)
   put(config, 'clientId', f.clientId)
   const scopes = f.scopes.split(/[\s,]+/).filter(Boolean)
-  put(config, 'scopes', scopes.length > 0 ? scopes : undefined)
+  // 原配置没写 scopes、表单仍是默认值时不补写（服务端缺省即为默认值），没改动的配置保存后保持原样
+  const untouched = original.scopes === undefined && scopes.join(' ') === DEFAULT_OIDC_SCOPES
+  put(config, 'scopes', scopes.length > 0 && !untouched ? scopes : undefined)
   put(config, 'tokenAuthMethod', f.tokenAuthMethod === 'client_secret_post' ? f.tokenAuthMethod : undefined)
   put(config, 'useUserInfo', f.useUserInfo)
   put(config, 'linkEmail', f.linkEmail)

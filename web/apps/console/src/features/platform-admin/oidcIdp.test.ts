@@ -11,7 +11,6 @@ describe('OIDC 身份源结构化表单（ADR-550：不再手写 JSON）', () =>
     expect(cfg).toEqual({
       issuer: 'https://sso.corp.com/realms/a',
       clientId: 'zeokeel',
-      scopes: ['openid', 'profile', 'email'],
       linkEmail: true,
     })
   })
@@ -85,3 +84,19 @@ describe('LDAP 表单的账号关联与 CA 证书（ADR-550）', () => {
     expect(off.existingUsersOnly).toBeUndefined()
   })
 })
+
+describe('没有改动的配置不改写', () => {
+  it('原配置没有 scopes、表单仍是默认值时保存不补写 scopes', () => {
+    const original = { issuer: 'https://open.work.weixin.qq.com', clientId: 'ww-app' }
+    expect(oidcInput(oidcForm(original), original)).toEqual(original)
+  })
+  it('原配置没有 scopes、管理员改了 scopes 时写入', () => {
+    const original = { issuer: 'https://idp.example', clientId: 'c' }
+    expect(oidcInput({ ...oidcForm(original), scopes: 'openid email' }, original).scopes).toEqual(['openid', 'email'])
+  })
+  it('原配置写了 scopes 时照常保存（即使等于默认值）', () => {
+    const original = { issuer: 'https://idp.example', clientId: 'c', scopes: ['openid', 'profile', 'email'] }
+    expect(oidcInput(oidcForm(original), original).scopes).toEqual(['openid', 'profile', 'email'])
+  })
+})
+
