@@ -1,12 +1,12 @@
 # 安装与部署
 
-> 适用于 v1.0.12。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
+> 适用于 v1.0.13。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
 
 ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三个容器**。Release 只发布这个 compose 文件，镜像从镜像仓库拉取：
 
 | 服务 | 镜像 | 来源 |
 |---|---|---|
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.12` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.13` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
 | `db` | `postgres:19.0` | Docker Hub 官方镜像 |
 | `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
 
@@ -26,7 +26,7 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
 | 资源 | 至少 4 核、4 GB 内存，按员工数选档位见下文 "推荐配置"；本体镜像下载约 0.8 GB、解压后约 3.1 GB |
 | 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。容量按下文 "推荐配置" 的硬盘一栏预留，上限可在管理界面调整（见第 4 节） |
-| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.12`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.13`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
 
 ### 版本要求
 
@@ -89,7 +89,7 @@ Release 页面只提供一个 `docker-compose.yaml`：
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.12/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.13/docker-compose.yaml
 
 # 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
 docker compose up -d
@@ -237,6 +237,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 
 | 版本 | 日期 | 平台库结构版本 | 能否直接回到上一版 |
 |---|---|---|---|
+| v1.0.13 | 2026-12-28 | 82 | 能 |
 | v1.0.12 | 2026-12-27 | 82 | **不能**，需恢复升级前的备份 |
 | v1.0.11 | 2026-12-23 | 72 | 能 |
 | v1.0.10 | 2026-12-22 | 71 | 能 |
@@ -369,7 +370,7 @@ docker compose exec zeokeel zeokeel version
 
 ```bash
 docker compose down                       # 停止并删除容器与网络，数据保留在 ./data
-docker image rm ghcr.io/zeokeel/zeokeel:v1.0.12 postgres:19.0 caddy:2.11.9-alpine
+docker image rm ghcr.io/zeokeel/zeokeel:v1.0.13 postgres:19.0 caddy:2.11.9-alpine
 ```
 
 确认不再需要数据（或已另行备份，含 KEK）后，再删除整个部署目录。删除 `./data` 后数据无法恢复。

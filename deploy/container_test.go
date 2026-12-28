@@ -63,8 +63,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 		!strings.Contains(cmd, "password_encryption=scram-sha-256") {
 		t.Errorf("db 启动参数缺少推荐的 PG 参数：%s", cmd)
 	}
-	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.12" {
-		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.12，实际 %v", got)
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.13" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.13，实际 %v", got)
 	}
 	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
 		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)
