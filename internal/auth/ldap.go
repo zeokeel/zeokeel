@@ -42,7 +42,11 @@ func parseLDAPConfig(row *idpRow) (LDAPConfig, error) {
 // ldapConn 连接目录并以服务账号绑定（BindDN 为空时不绑定，匿名搜索）。
 func (s *Service) ldapConn(cfg LDAPConfig, secret string) (*ldap.Conn, error) {
 	u, _ := url.Parse(cfg.URL)
-	tc := &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12, RootCAs: s.o.LDAPRootCAs}
+	roots, err := cfg.TrustedRoots(s.o.LDAPRootCAs)
+	if err != nil {
+		return nil, err
+	}
+	tc := &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12, RootCAs: roots}
 	conn, err := ldap.DialURL(cfg.URL, ldap.DialWithDialer(&net.Dialer{Timeout: ldapTimeout}), ldap.DialWithTLSConfig(tc))
 	if err != nil {
 		return nil, fmt.Errorf("连接 LDAP: %w", err)
@@ -176,8 +180,11 @@ func (s *Service) ldapLogin(w http.ResponseWriter, r *http.Request, idpID, usern
 		return
 	}
 	if err != nil {
+		// 连不上目录（地址、端口、证书）：可重试，并提示管理员检查方向，界面不当作平台缺陷（ADR-550）
 		s.o.Logger.ErrorContext(ctx, "LDAP 认证失败", "idp", row.id, "err", err)
-		writeErr(w, contract.Errorf(contract.CodeUnavailable, "暂时无法连接目录服务"))
+		e := contract.Errorf(contract.CodeUnavailable, "暂时连不上公司目录，请稍后重试，或请管理员检查目录地址与证书")
+		e.Retryable = true
+		writeErr(w, e)
 		return
 	}
 	u, err := s.resolveExternal(ctx, row, cfg.LinkRules, ext)

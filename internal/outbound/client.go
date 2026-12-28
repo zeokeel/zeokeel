@@ -1,8 +1,10 @@
 package outbound
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -188,7 +190,16 @@ func New(o Options) (*Client, error) {
 	}
 	var nd net.Dialer
 	c.dial = nd.DialContext
-	tr := &http.Transport{
+	var tc *tls.Config
+	if o.TLSConfig != nil {
+		tc = o.TLSConfig.Clone()
+	}
+	c.rt = &guardTransport{c: c, base: c.newTransport(tc)}
+	return c, nil
+}
+
+func (c *Client) newTransport(tc *tls.Config) *http.Transport {
+	return &http.Transport{
 		Proxy:                 nil, // 不使用环境变量中的代理
 		DialContext:           c.dialContext,
 		ForceAttemptHTTP2:     true,
@@ -196,12 +207,40 @@ func New(o Options) (*Client, error) {
 		MaxIdleConns:          100,
 		IdleConnTimeout:       90 * time.Second,
 		ExpectContinueTimeout: time.Second,
+		TLSClientConfig:       tc,
 	}
-	if o.TLSConfig != nil {
-		tr.TLSClientConfig = o.TLSConfig.Clone()
+}
+
+// WithExtraRootCAs 返回在系统根证书之外再信任 caPEM 中 CA 的客户端（如企业内部 CA 签发证书的 IdP，ADR-550）；
+// 限制、日志与解析器与原客户端相同，原客户端不受影响。caPEM 为空时返回原客户端。
+func (c *Client) WithExtraRootCAs(caPEM []byte) (*Client, error) {
+	if len(bytes.TrimSpace(caPEM)) == 0 {
+		return c, nil
 	}
-	c.rt = &guardTransport{c: c, base: tr}
-	return c, nil
+	pool, err := ExtraRootCAs(caPEM)
+	if err != nil {
+		return nil, err
+	}
+	nc := *c
+	tc := &tls.Config{MinVersion: tls.VersionTLS12}
+	if c.opts.TLSConfig != nil {
+		tc = c.opts.TLSConfig.Clone()
+	}
+	tc.RootCAs = pool
+	nc.rt = &guardTransport{c: &nc, base: nc.newTransport(tc)}
+	return &nc, nil
+}
+
+// ExtraRootCAs 返回系统根证书加上 caPEM 中全部证书的证书池；caPEM 不含任何有效证书时报错。
+func ExtraRootCAs(caPEM []byte) (*x509.CertPool, error) {
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(caPEM) {
+		return nil, errors.New("CA 证书无效：需要 PEM 格式（-----BEGIN CERTIFICATE----- 开头）")
+	}
+	return pool, nil
 }
 
 func checkLimits(timeout time.Duration, maxBytes int64) error {

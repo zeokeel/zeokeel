@@ -169,7 +169,11 @@ func (s *Service) agentReadiness(ctx context.Context, c *contract.Call) (*contra
 
 		// 7. 浏览器插件：可选
 		if s.d.Browser != nil {
-			push("browser", readyOK, false, nil)
+			if a, ok := s.d.Browser.(BrowserAvailability); ok && a.BrowserUnavailable() != "" {
+				push("browser", readyWarn, false, map[string]any{"reason": a.BrowserUnavailable()})
+			} else {
+				push("browser", readyOK, false, nil)
+			}
 		} else {
 			push("browser", readyOff, false, nil)
 		}

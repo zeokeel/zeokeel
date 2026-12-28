@@ -1511,7 +1511,7 @@ type Card struct {
 > | 4 使用 | 助理任务需要浏览器而插件不在线：对话出现"需要连接你的浏览器"卡片 + "去连接浏览器"按钮；在线时任务时间线逐条显示浏览器动作（"在 crm.example.com 上读取客户列表"，可展开站点/地址/结果）；首次操作某站点与每个提交类请求都以确认卡出现在对话与本页 | Agent 浏览器工具（ADR-193）、`confirmation.list`（`taskId` 过滤）/`decide` |
 > | 5 保护期 | 插件弹窗"N 个页面处于保护中 · 刷新以解除"；保护期内该页的提交需要确认 | ADR-192 |
 >
-> **管理员**：`/admin/browser` 首屏为"浏览器连接"开关（`browser.enabled`，关闭即断开全部连接、拒绝新配对、助理不再下发浏览器工具）与全员连接概况（`platform.browser.admin.overview`：员工、浏览器、在线/最近在线、配对时间；可移除任一设备），其下是站点黑名单；"查看浏览器操作审计"链接到审计页并预置 `platform.browser.evaluate` 筛选（ADR-194）。
+> **管理员**：`/admin/browser` 首屏为"浏览器连接"开关（`browser.enabled`，关闭即断开全部连接、拒绝新配对、助理不再下发浏览器工具）与全员连接概况（`platform.browser.admin.overview`：员工、浏览器、在线/最近在线、配对时间；可移除任一设备；桥没能启动时 `available=false` 并给出 `reason`，页面显示原因，ADR-550），其下是站点黑名单；"查看浏览器操作审计"链接到审计页并预置 `platform.browser.evaluate` 筛选（ADR-194）。
 >
 > **协议 v1 增量**（全部向后兼容；扩展版本 0.2.0）：
 > - 配对首帧 `{"type":"pair","protocol":1,"code","device":{"name","browser":"chrome|edge","version"},"replaces?"}` → `{"type":"paired","deviceId","deviceToken","userName"}` → `auth_ok`；`replaces` 只移除并断开配对用户本人的旧设备，指向他人设备时忽略（ADR-523）；设备认证首帧 `{"type":"auth","protocol":1,"deviceToken","version"}`（URL 不带 `session`）。连接码错误/过期/功能关闭 → `auth_error` 并断开。
@@ -1613,7 +1613,7 @@ type Card struct {
 | 计费模式 | 计费总开关 `billing.enforce`（第 20.5.3 节，默认关） | 关：「当前只记录用量，不拦截」+「了解并开启」；开：「超出预算会拦截」 | 否 |
 | 预算 | 计费开启时当期组织账户可用额度 > 0 | 「计费已开启但组织没有可用额度，所有调用都会被拦截」→ `/admin/billing?tab=budgets` | 计费开启时是 |
 | 运行环境（沙箱） | `RuntimeAvailable()` | 未开启：可选；环境不支持：业务原因 + 折叠的技术详情 → `/admin/runtime` | 否 |
-| 浏览器插件 | 浏览器桥已接线且能力开关打开 | 未开启：可选 → `/admin/browser` | 否 |
+| 浏览器插件 | 浏览器桥已接线且能力开关打开；桥没能启动（如站点地址不是 https）为 "需要注意" 并带原因（`facts.reason`，ADR-550） | 未开启：可选 → `/admin/browser` | 否 |
 | Skill / MCP 授权 | 启用的 Skill 数、人员授权数 | 信息项：「无需配置：默认按应用开放度」（P2）→ `/admin/skills`、`/admin/mcp` | 否 |
 
 每项的状态标签必须表达状态（ADR-218）：已就绪 / 待处理（阻塞）/ 需要注意 / 未开启，服务端的 `info`（不影响使用、附带说明）按项目换成状态词——模型价目「已配置 / 未配置」（缺价目为警告色）、计费模式「只计量 / 已开启计费」、预算「暂不生效 / 已配置」、Skill「已配置 / 未配置」、应用授权「无需配置 / 已配置」、已暂停的员工「无 / N 人已暂停」，不出现「说明」这类不表达状态的词；语义色按 `StatusTag` 规则（第 12.10.1 节：好的状态 success、需要留意 warning、未启用或不生效 neutral、阻塞 error）。

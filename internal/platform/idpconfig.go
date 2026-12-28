@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/url"
@@ -58,6 +59,8 @@ type OIDCConfig struct {
 	Claims          OIDCClaims     `json:"claims,omitzero"`
 	UseUserInfo     bool           `json:"useUserInfo,omitempty"`
 	TokenAuthMethod string         `json:"tokenAuthMethod,omitempty"`
+	// CACert 是额外信任的 CA 证书（PEM，可多张）：IdP 使用企业内部 CA 签发的证书时填写；系统根证书始终信任（ADR-550）。
+	CACert string `json:"caCert,omitempty"`
 }
 
 // LDAPAttributes 是 LDAP 条目到用户信息的属性映射；空串表示默认值。
@@ -78,8 +81,10 @@ type LDAPAttributes struct {
 // LDAPConfig 是 kind = ldap 的 platform.idp.config；服务账号绑定密码存在 platform.idp.secret（加密）。
 type LDAPConfig struct {
 	LinkRules
-	URL           string         `json:"url"`
-	StartTLS      bool           `json:"startTls,omitempty"`
+	URL      string `json:"url"`
+	StartTLS bool   `json:"startTls,omitempty"`
+	// CACert 是额外信任的 CA 证书（PEM），用于 ldaps:// 与 StartTLS（ADR-550）。
+	CACert        string         `json:"caCert,omitempty"`
 	AllowInsecure bool           `json:"allowInsecure,omitempty"`
 	BindDN        string         `json:"bindDn,omitempty"`
 	BaseDN        string         `json:"baseDn"`
@@ -115,6 +120,33 @@ func (c *LDAPConfig) NameAttr() string     { return orDefault(c.Attributes.Name,
 // Filter 返回用户搜索过滤器模板（默认 DefaultLDAPUserFilter）。
 func (c *LDAPConfig) Filter() string { return orDefault(c.UserFilter, DefaultLDAPUserFilter) }
 
+// validCACert 校验可选的 CA 证书：为空，或至少包含一张可解析的 PEM 证书。
+func validCACert(pemText string) error {
+	if strings.TrimSpace(pemText) == "" {
+		return nil
+	}
+	if !x509.NewCertPool().AppendCertsFromPEM([]byte(pemText)) {
+		return errors.New("caCert 不是有效的 PEM 证书（应以 -----BEGIN CERTIFICATE----- 开头）")
+	}
+	return nil
+}
+
+// TrustedRoots 返回校验 LDAP 服务器证书的证书池：没有 caCert 时为 base（nil 表示系统根证书）；
+// 有 caCert 时为系统根证书加上 caCert（ADR-550）。
+func (c *LDAPConfig) TrustedRoots(base *x509.CertPool) (*x509.CertPool, error) {
+	if strings.TrimSpace(c.CACert) == "" {
+		return base, nil
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM([]byte(c.CACert)) {
+		return nil, errors.New("caCert 不是有效的 PEM 证书")
+	}
+	return pool, nil
+}
+
 func httpsURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.Host != "" && u.Scheme == "https"
@@ -127,6 +159,9 @@ func (c *OIDCConfig) Validate() error {
 	}
 	if c.ClientID == "" {
 		return errors.New("clientId 必填")
+	}
+	if err := validCACert(c.CACert); err != nil {
+		return err
 	}
 	if len(c.Scopes) > 0 && !slices.Contains(c.Scopes, "openid") {
 		return errors.New("scopes 必须包含 openid")
@@ -157,6 +192,9 @@ func (c *LDAPConfig) Validate() error {
 	}
 	if u.Scheme == "ldap" && !c.StartTLS && !c.AllowInsecure {
 		return errors.New("ldap:// 必须开启 startTls（或显式 allowInsecure）")
+	}
+	if err := validCACert(c.CACert); err != nil {
+		return err
 	}
 	if c.BaseDN == "" {
 		return errors.New("baseDn 必填")

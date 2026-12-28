@@ -225,3 +225,26 @@ func TestAssistantSuspensionManagedOnly(t *testing.T) {
 		wantCode(t, err, contract.CodeForbidden)
 	}
 }
+
+// unavailableBrowser 模拟桥初始化失败（如站点地址不是 https）：实现可选的 BrowserAvailability（ADR-550）。
+type unavailableBrowser struct{ *fakeBrowserBridge }
+
+func (unavailableBrowser) BrowserUnavailable() string { return "站点地址不是 https" }
+
+// 浏览器插件桥不可用时，就绪清单显示 "需要注意" 并带原因，不再显示 "已就绪"（ADR-550）。
+func TestAgentReadinessBrowserUnavailable(t *testing.T) {
+	e := newTestEnv(t, func(d *Deps) { d.Browser = unavailableBrowser{newFakeBrowserBridge()} })
+	out := e.mustInvoke(t, e.admin, "platform.agent.readiness", map[string]any{})
+	if f := wantReadiness(t, out, "browser", "warn", false); f["reason"] != "站点地址不是 https" {
+		t.Fatalf("browser facts = %v", f)
+	}
+}
+
+// 浏览器插件管理页的概况也按桥的实际状态给出 available 与原因（ADR-550）。
+func TestBrowserAdminOverviewUnavailable(t *testing.T) {
+	e, _ := newBrowserDeviceEnv(t, func(d *Deps) { d.Browser = unavailableBrowser{newFakeBrowserBridge()} })
+	ov := e.mustBrowserInvoke(t, e.admin, "platform.browser.admin.overview", map[string]any{})
+	if ov["available"] != false || ov["reason"] != "站点地址不是 https" {
+		t.Fatalf("admin.overview = %v", ov)
+	}
+}

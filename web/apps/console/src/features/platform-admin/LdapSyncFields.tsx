@@ -1,6 +1,7 @@
 import { useTranslation } from '@zeokeel/i18n'
 import { tokens } from '@zeokeel/ui'
 import { Button, Col, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Switch, Typography } from 'antd'
+import { CaCertField, LinkRuleFields } from './OidcIdpFields.tsx'
 
 const P = 'ldap'
 
@@ -30,6 +31,8 @@ export function LdapSyncFields() {
       {text('bindDn', t('ldapSync.bindDn'))}
       {text('baseDn', t('ldapSync.baseDn'), undefined, true)}
       {text('userFilter', t('ldapSync.userFilter'), t('ldapSync.userFilterHint'))}
+      <CaCertField prefix={P} />
+      <LinkRuleFields prefix={P} emailVerified />
       <Divider titlePlacement="start">{t('ldapSync.mapping')}</Divider>
       <Typography.Paragraph type="secondary">{t('ldapSync.mappingHint')}</Typography.Paragraph>
       <Row gutter={12}>

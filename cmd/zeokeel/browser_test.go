@@ -617,3 +617,20 @@ func TestBrowserRuntimeConfirmAutoApprove(t *testing.T) {
 		t.Fatalf("应按任务判定: %v", asked)
 	}
 }
+
+// 桥未能启动时向就绪清单报告原因；站点地址是 http 时说明要改成 https（ADR-550）。
+func TestBrowserRuntimeUnavailableReason(t *testing.T) {
+	rt := &browserRuntime{}
+	if got := rt.BrowserUnavailable(); got != "" {
+		t.Fatalf("未禁用时应为空：%q", got)
+	}
+	rt.disable(browserDisabledReason("http://localhost", errors.New("x")))
+	if got := rt.BrowserUnavailable(); !strings.Contains(got, "https") {
+		t.Fatalf("http 地址应提示改成 https：%q", got)
+	}
+	rt2 := &browserRuntime{}
+	rt2.disable(browserDisabledReason("", nil))
+	if got := rt2.BrowserUnavailable(); !strings.Contains(got, "站点地址") {
+		t.Fatalf("未配置地址：%q", got)
+	}
+}

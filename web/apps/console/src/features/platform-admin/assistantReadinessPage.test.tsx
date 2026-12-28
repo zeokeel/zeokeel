@@ -120,3 +120,15 @@ describe('/admin/assistant 就绪清单（ADR-209）', () => {
     expect(html).not.toContain('data-zk="readiness-checklist"')
   })
 })
+
+describe('浏览器插件不可用（ADR-550）', () => {
+  it('warn 时显示服务端给出的原因，不再显示「已就绪」', async () => {
+    const html = await render({
+      ready: true,
+      billingMode: 'metering',
+      items: [{ key: 'browser', status: 'warn', blocking: false, facts: { reason: '站点地址是 http' } }],
+    })
+    expect(html).toContain('暂时不可用：站点地址是 http')
+    expect(html).not.toContain('已就绪：员工安装插件后')
+  })
+})

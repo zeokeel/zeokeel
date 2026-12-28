@@ -32,6 +32,26 @@ describe('管理概览视图（ADR-487）', () => {
     expect(html).not.toContain('进行中的助理任务')
   })
 
+  it('就绪项带原因时一并显示（浏览器插件不可用，ADR-550）', async () => {
+    const html = await renderHtml(
+      <AdminOverviewView
+        loading={false}
+        numbers={{}}
+        attention={[
+          {
+            key: 'readiness.browser',
+            tone: 'warning',
+            href: '/admin/browser',
+            readiness: { item: 'browser', status: 'warn' },
+            reason: '站点地址是 http',
+          },
+        ]}
+      />,
+    )
+    expect(html).toContain('暂时不可用：站点地址是 http')
+    expect(html).not.toContain('{{reason}}')
+  })
+
   it('没有待办时说明一切正常', async () => {
     const html = await renderHtml(<AdminOverviewView loading={false} numbers={{}} attention={[]} />)
     expect(html).toContain('没有需要处理的事项')

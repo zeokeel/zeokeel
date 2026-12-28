@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from './errors.ts'
-import { listIdps, listLoginOptions, oidcLoginHref } from './idp.ts'
+import { listIdps, listLoginOptions, loginAccounts, oidcLoginHref } from './idp.ts'
 import type { Transport } from './transport.ts'
 
 describe('listIdps', () => {
@@ -46,5 +46,29 @@ describe('oidcLoginHref', () => {
     expect(oidcLoginHref({ id: 'i2', name: 'b', kind: 'ldap' }, '/')).toBeUndefined()
     expect(oidcLoginHref({ id: 'i3', name: 'c', kind: 'oidc', loginUrl: 'https://evil/x' }, '/')).toBeUndefined()
     expect(oidcLoginHref({ id: 'i3', name: 'c', kind: 'oidc', loginUrl: '//evil/x' }, '/')).toBeUndefined()
+  })
+})
+
+describe('登录页的账号类型（LDAP 目录账号，ADR-550）', () => {
+  const ldap = { id: 'l1', name: '公司 LDAP', kind: 'ldap' }
+  const oidc = { id: 'o1', name: '公司统一登录', kind: 'oidc', loginUrl: '/auth/oidc/o1/login' }
+  it('有 LDAP 时列出平台账号与目录账号，默认目录账号', () => {
+    const a = loginAccounts({ items: [oidc, ldap], password: true })
+    expect(a.options).toEqual([
+      { value: 'l1', label: '公司 LDAP' },
+      { value: '', label: null },
+    ])
+    expect(a.defaultValue).toBe('l1')
+    expect(a.showForm).toBe(true)
+  })
+  it('账号密码登录关闭时只剩目录账号，表单仍显示', () => {
+    const a = loginAccounts({ items: [oidc, ldap], password: false })
+    expect(a.options).toEqual([{ value: 'l1', label: '公司 LDAP' }])
+    expect(a.showForm).toBe(true)
+  })
+  it('没有 LDAP：不需要选择；关闭账号密码且有其他入口时不显示表单', () => {
+    expect(loginAccounts({ items: [oidc], password: true })).toEqual({ options: [], defaultValue: '', showForm: true })
+    expect(loginAccounts({ items: [oidc], password: false }).showForm).toBe(false)
+    expect(loginAccounts({ items: [], password: false }).showForm).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-// WebAuthn 注册仪式（POST /auth/webauthn/register/begin|finish，第 9.2.3 节）。
+// WebAuthn 注册仪式（POST /auth/webauthn/register/begin|finish，第 9.2.3 节）与重新认证仪式（reauth，ADR-550）。
 // 后端（go-webauthn）的 options 与提交的凭据中，二进制字段一律以 base64url 编码传输。
 import type { AuthApi } from '@zeokeel/api-client'
 
@@ -93,5 +93,74 @@ export async function registerSecurityKey(
     name: name.trim(),
     credential: registrationJSON(cred as RegistrationCredential),
   })
+  return true
+}
+
+export interface RequestOptionsJSON {
+  challenge: string
+  rpId?: string
+  timeout?: number
+  userVerification?: string
+  allowCredentials?: CredDescriptorJSON[]
+}
+
+/** 服务端 JSON 形式的 PublicKeyCredentialRequestOptions → navigator.credentials.get 的参数。 */
+export function requestOptions(j: RequestOptionsJSON): PublicKeyCredentialRequestOptions {
+  return {
+    ...j,
+    challenge: b64urlDecode(j.challenge),
+    ...(j.allowCredentials
+      ? {
+          allowCredentials: j.allowCredentials.map((c) => ({
+            ...c,
+            id: b64urlDecode(c.id),
+          })) as PublicKeyCredentialDescriptor[],
+        }
+      : {}),
+  } as PublicKeyCredentialRequestOptions
+}
+
+/** navigator.credentials.get 的结果中断言需要的部分。 */
+export interface AssertionCredential {
+  id: string
+  rawId: ArrayBuffer
+  type: string
+  response: {
+    clientDataJSON: ArrayBuffer
+    authenticatorData: ArrayBuffer
+    signature: ArrayBuffer
+    userHandle: ArrayBuffer | null
+  }
+}
+
+export function assertionJSON(c: AssertionCredential) {
+  return {
+    id: c.id,
+    rawId: b64urlEncode(c.rawId),
+    type: c.type,
+    response: {
+      clientDataJSON: b64urlEncode(c.response.clientDataJSON),
+      authenticatorData: b64urlEncode(c.response.authenticatorData),
+      signature: b64urlEncode(c.response.signature),
+      ...(c.response.userHandle ? { userHandle: b64urlEncode(c.response.userHandle) } : {}),
+    },
+  }
+}
+
+/** verifySecurityKey 用通行密钥完成一次重新认证仪式；用户取消（get 抛错或返回 null）时返回 false。 */
+export async function verifySecurityKey(
+  auth: Pick<AuthApi, 'webauthnBegin' | 'webauthnFinish'>,
+  returnTo: string,
+  get: (o: CredentialRequestOptions) => Promise<unknown>,
+): Promise<boolean> {
+  const begin = await auth.webauthnBegin('reauth')
+  let cred: unknown
+  try {
+    cred = await get({ publicKey: requestOptions(begin.publicKey as unknown as RequestOptionsJSON) })
+  } catch {
+    return false
+  }
+  if (!cred) return false
+  await auth.webauthnFinish('reauth', { returnTo, credential: assertionJSON(cred as AssertionCredential) })
   return true
 }

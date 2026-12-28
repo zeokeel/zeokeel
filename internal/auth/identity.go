@@ -121,7 +121,8 @@ func (s *Service) linkOrCreate(ctx context.Context, tx pgx.Tx, idp *idpRow, rule
 	return uid, nil
 }
 
-// createExternalUser 自动创建用户：用户名优先取 IdP 提供的（合法且未占用），否则生成 "<idp 前缀>_<sub 摘要>"；
+// createExternalUser 自动创建用户：用户名优先取 IdP 提供的（合法且未占用），其次取已验证邮箱的 @ 前部分，
+// 否则生成 "<idp 前缀>_<sub 摘要>"；
 // email 只在已验证且未被占用时写入。
 func (s *Service) createExternalUser(ctx context.Context, tx pgx.Tx, idp *idpRow, ext externalUser, email, username string) (uuid.UUID, error) {
 	var emailArg *string
@@ -139,6 +140,11 @@ func (s *Service) createExternalUser(ctx context.Context, tx pgx.Tx, idp *idpRow
 	var candidates []string
 	if usernameRE.MatchString(username) && !reservedUsername(username) {
 		candidates = append(candidates, username)
+	}
+	// IdP 没给用户名（或已占用）时取已验证邮箱的 @ 前部分，管理员更容易辨认（ADR-550）
+	if local, _, ok := strings.Cut(strings.ToLower(email), "@"); ok && ext.EmailVerified && local != username &&
+		usernameRE.MatchString(local) && !reservedUsername(local) {
+		candidates = append(candidates, local)
 	}
 	base := idp.kind + "_" + digest[:12]
 	candidates = append(candidates, base, base+digest[12:16])

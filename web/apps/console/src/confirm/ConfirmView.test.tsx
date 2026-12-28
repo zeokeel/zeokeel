@@ -39,6 +39,16 @@ async function render(
 }
 
 describe('ConfirmView（第 12.4 节）', () => {
+  it('参数表固定列宽、长值折行：长 JSON 不挤压参数名、不撑出弹窗（ADR-550）', async () => {
+    const html = await render({
+      ...base,
+      params: [{ name: 'config', title: '配置', value: { issuer: `https://${'x'.repeat(200)}.example.com` } }],
+    })
+    expect(html).toMatch(/<table style="table-layout:fixed"/)
+    expect(html).toContain('data-zk="confirm-param-value"')
+    expect(html).toMatch(/overflow-wrap:anywhere/)
+  })
+
   it('显示能力名、应用、客户端、风险、参数、预览、倒计时', async () => {
     const html = await render(base)
     expect(html).toContain('删除商机')

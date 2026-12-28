@@ -200,6 +200,12 @@ type BrowserBridge interface {
 	DecideBrowserConfirmation(ctx context.Context, userID uuid.UUID, id string, allow bool) (status BrowserConfirmationStatus, found bool, err error)
 }
 
+// BrowserAvailability 是 BrowserBridge 可选实现的接口：桥没能启动时返回原因（如站点地址不是 https），
+// 可用时返回空串。就绪清单据此显示 "需要注意"（ADR-550）。
+type BrowserAvailability interface {
+	BrowserUnavailable() string
+}
+
 // BrowserConfirmationAudit 是一次逐次确认决策的审计明细（并入动作审计 result_summary.confirmations）。
 type BrowserConfirmationAudit struct {
 	ApprovalID   string    `json:"approvalId"`

@@ -17,7 +17,7 @@ OIDC 首次登录关联已有本地账号的规则（在 IdP 配置中指定；�
 - 已经关联过（`platform.user_identity` 中有 `(idp_id, sub)`）的身份始终按 `sub` 映射，不再按 email 或用户名重新关联。
 - `system` 用户（第 8.3 节）和服务用户不能被关联；已停用的用户、以及在同一 IdP 中已关联了其他 `sub` 的账号也不关联。
 - 以上关联规则 LDAP 同样适用（"preferred_username" 对应用户名属性）。**默认不按 email、也不按用户名关联**：两者都要在 IdP 配置中显式开启。
-- 自动创建的用户：用户名取 IdP 提供的用户名（小写，须符合用户名规则、不是保留名、未被占用），否则为 `<kind>_<sha256(idp_id ‖ sub) 前 12 位>`；email 只在已验证且未被其他用户占用时写入；无本地密码。每次登录同步显示名（第 9.4 节）。
+- 自动创建的用户：用户名取 IdP 提供的用户名（小写，须符合用户名规则、不是保留名、未被占用），其次取已验证邮箱的 `@` 前部分（同样的条件，ADR-550），否则为 `<kind>_<sha256(idp_id ‖ sub) 前 12 位>`；email 只在已验证且未被其他用户占用时写入；无本地密码。每次登录同步显示名（第 9.4 节）。
 
 ### 9.1.1 IdP 配置（`platform.idp.config`）
 
@@ -42,6 +42,7 @@ OIDC 首次登录关联已有本地账号的规则（在 IdP 配置中指定；�
 | `claims` | object | 见下表 | 否 | 声明名映射（IdP 使用非标准声明名时配置） |
 | `useUserInfo` | bool | `false` | 否 | 另请求 UserInfo 端点并合并声明：ID Token 中已有的声明优先；UserInfo 的 `sub` 必须与 ID Token 相同，否则登录失败 |
 | `tokenAuthMethod` | string | `client_secret_basic` | 否 | 令牌端点的客户端认证：`client_secret_basic` 或 `client_secret_post` |
+| `caCert` | string | 空 | 否 | 额外信任的 CA 证书（PEM，可多张）：IdP 的证书由企业内部 CA 签发时填写；发现文档、JWKS、令牌与 UserInfo 请求在系统根证书之外信任它；必须能解析出至少一张证书（ADR-550） |
 | `existingUsersOnly` / `linkEmail` / `linkUsername` | | | | 见关联规则 |
 
 `endpoints`：
@@ -74,6 +75,7 @@ OIDC 首次登录关联已有本地账号的规则（在 IdP 配置中指定；�
 |---|---|---|---|---|
 | `url` | string | — | 是 | `ldaps://host[:636]` 或 `ldap://host[:389]` |
 | `startTls` | bool | `false` | 否 | `ldap://` 连接后执行 StartTLS |
+| `caCert` | string | 空 | 否 | 额外信任的 CA 证书（PEM）：`ldaps://` 与 StartTLS 在系统根证书之外信任它（登录与组织同步都用，ADR-550） |
 | `allowInsecure` | bool | `false` | 否 | 允许不加密的 `ldap://`。**默认拒绝明文**：`ldap://` 既未开启 `startTls` 也未开启本项时配置校验失败、登录返回 `unavailable`。只用于测试或可信内网 |
 | `bindDn` | string | 空（匿名搜索） | 否 | 搜索用户时绑定的服务账号 DN；密码存在 `platform.idp.secret` |
 | `baseDn` | string | — | 是 | 搜索基准 DN（子树搜索） |
@@ -92,7 +94,7 @@ OIDC 首次登录关联已有本地账号的规则（在 IdP 配置中指定；�
 | `attributes.disabled` | string | 无 | 否 | 另行表示离职的属性（值为 `true` / `1` / `yes` 时视为停用）；AD 的 `userAccountControl` 0x2 位与 `nsAccountLock = true` 始终识别 |
 | `existingUsersOnly` / `linkEmail` / `linkUsername` | | | | 见关联规则 |
 
-LDAP 登录：`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 → 按 `userFilter` 搜索唯一条目 → 以条目 DN 和用户输入的密码绑定。空密码一律拒绝（防止"未认证绑定"被当作成功）。连接、搜索、绑定超时 10 秒。失败计数、锁定、TOTP / WebAuthn 第二步与本地登录相同（第 9.2.1 节）；没有本地密码的 LDAP 用户重新认证时用目录密码（第 9.2.4 节）。
+LDAP 登录：登录页（桌面与移动端）在 `GET /auth/idps` 有 `kind = ldap` 的身份源时，于账号密码表单上方显示 "账号类型"（各目录与 "平台账号"，默认第一个目录；账号密码登录关闭时只列目录且表单仍显示），提交时带该目录的 `idp`（ADR-550）。`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 → 按 `userFilter` 搜索唯一条目 → 以条目 DN 和用户输入的密码绑定。空密码一律拒绝（防止"未认证绑定"被当作成功）。连接、搜索、绑定超时 10 秒。连不上目录（地址、端口、证书）返回可重试的 `503 unavailable`，提示检查目录地址与证书（ADR-550）。失败计数、锁定、TOTP / WebAuthn 第二步与本地登录相同（第 9.2.1 节）；没有本地密码的 LDAP 用户重新认证时用目录密码（第 9.2.4 节）。
 
 ### 9.1.2 企业微信、钉钉、飞书（`kind = wecom | dingtalk | feishu`，ADR-083）
 
@@ -181,6 +183,7 @@ LDAP 登录：`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 
 - 成功：创建会话，`auth_methods = ["oidc"]`，`auth_time` 取 ID Token 的 `auth_time`（缺失时取当前时间）。
 - 端点：`GET /auth/idps` 列出启用的 IdP（`{items:[{id,name,kind,loginUrl}]}`，不返回配置；企业微信、钉钉、飞书另有 `inApp`、`inAppUrl`、`uaHint`，开启扫码时才有 `loginUrl`，第 9.2.5 节）；`GET /auth/oidc/{idp}/login?returnTo=` 发起登录；`GET /auth/oidc/{idp}/reauth?returnTo=` 发起重新认证（第 9.2.4 节）；`GET /auth/oidc/{idp}/callback` 为回调地址（在 IdP 登记的 `redirect_uri` = `<public_url>/auth/oidc/<idp_id>/callback`）。IdP 不存在或停用返回 404。
 - 上游的发现文档、JWKS、令牌与 UserInfo 请求都经过出站客户端（第 16.6 节）。
+- 发起登录时连不上 IdP（地址、证书、发现文档有问题）：重定向到登录页 `?error=idp_unavailable`，重新认证时回到确认页 `?reauth_error=idp_unavailable`，不输出 JSON（ADR-550）。
 - 回调失败时重定向到登录页 `?error=<原因>`：`access_denied`（IdP 返回错误）、`not_allowed`（不能映射为可登录用户，第 9.1 节）、`oidc_failed`（state Cookie 缺失 / 过期 / 被篡改 / 属于其他 IdP、`state` 或 `nonce` 不符、令牌交换失败、ID Token 校验失败等）。登录后回到 `returnTo`（只允许站内相对路径）。
 
 ### 9.2.3 WebAuthn（P1）
@@ -209,12 +212,12 @@ LDAP 登录：`POST /auth/login`（带 `idp` 字段）→ 以服务账号绑定 
 | 本地用户 | 输入密码；启用 TOTP 时另输入 TOTP 或恢复码（`POST /auth/reauth`）。失败计入第 9.2.1 节的失败计数 |
 | LDAP 用户（无本地密码，P1 起） | 同本地用户，密码以该用户关联的、启用的 LDAP IdP 绑定校验 |
 | 企业微信、钉钉、飞书用户（P1） | 跳转扫码（第 9.2.5 节）；回调的外部身份必须与会话用户的身份一致 |
-| OIDC 用户 | 跳转到该 IdP 重新认证，授权请求带 `prompt=login&max_age=0`；回调时校验 ID Token 的 `sub` 与会话用户的身份一致，且 `auth_time` 不早于发起重新认证的时间，否则失败 |
+| OIDC 用户 | 跳转到该 IdP 重新认证，授权请求带 `prompt=login&max_age=0`；回调时校验 ID Token 的 `sub` 与会话用户的身份一致，且 `auth_time` 不早于发起重新认证的时间，否则失败（`auth_time` 缺失为 `no_auth_time`，早于发起时间为 `stale`；缺失时不放宽，ADR-550） |
 | 已注册 WebAuthn 凭据的用户（P1 起） | 完成一次 WebAuthn 断言（需要用户验证，`userVerification: required`） |
 
 - 成功后更新当前会话的 `auth_time = now()`（OIDC 为 ID Token 的 `auth_time`）和 `auth_methods`（本次使用的方式），不创建新会话。
 - 重新认证完成后回到发起页面（只允许站内相对路径，防止开放重定向）。
-- 可用方式由 `GET /auth/session` 的 `reauth: {password, idps: [{id, name, kind, url}]}` 给出（ADR-089）：`password` 为有本地密码或关联了启用的 LDAP 身份；`idps` 为用户有外部身份、启用的 OIDC 身份源与开启扫码的企业微信 / 钉钉 / 飞书身份源，`url` 为发起地址（`/auth/oidc|im/{idp}/reauth`）。确认页（控制台与移动端）据此显示密码表单与 "通过 xx 重新验证" 按钮，跳转时 `returnTo` 为确认页地址；回调失败时带 `?reauth_error=` 回到确认页并提示。
+- 可用方式由 `GET /auth/session` 的 `reauth: {password, webauthn, idps: [{id, name, kind, url}]}` 给出（ADR-089）：`password` 为有本地密码或关联了启用的 LDAP 身份；`webauthn` 为已注册通行密钥（ADR-550，控制台确认页据此显示 "用通行密钥验证"，单点登录用户在 IdP 不返回 `auth_time` 时可以用它）；`idps` 为用户有外部身份、启用的 OIDC 身份源与开启扫码的企业微信 / 钉钉 / 飞书身份源，`url` 为发起地址（`/auth/oidc|im/{idp}/reauth`）。确认页（控制台与移动端）据此显示密码表单与 "通过 xx 重新验证" 按钮，跳转时 `returnTo` 为确认页地址；回调失败时带 `?reauth_error=` 回到确认页并提示。
 - 服务账号和 `system` 用户没有浏览器会话，不能重新认证；需要重新认证的操作对它们返回 `confirmation_unavailable`（第 10.6.1 节）。
 
 ### 9.2.5 企业微信、钉钉、飞书登录（P1，ADR-083）

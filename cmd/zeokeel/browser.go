@@ -33,6 +33,8 @@ type browserRuntime struct {
 	// disabled 表示浏览器桥被禁用（未配置 public_url / 初始化失败）。生产装配始终注入 browserRuntime，
 	// 因此不能仅凭 bridge==nil 判断禁用（单测直接构造 browserRuntime 验证确认队列时 bridge 也为 nil）。
 	disabled atomic.Bool
+	// disabledReason 是禁用原因（就绪清单显示，ADR-550）。
+	disabledReason atomic.Pointer[string]
 
 	confirmOnce sync.Once
 	confirms    *browser.ConfirmationQueue
@@ -234,7 +236,7 @@ func (w *wiring) setupBrowser(env *serveEnv) {
 	rt.svc = w.platform
 	platform.BrowserExtensionVersion = browserextVersion()
 	if strings.TrimSpace(env.cfg.Server.PublicURL) == "" {
-		rt.disabled.Store(true)
+		rt.disable(browserDisabledReason("", nil))
 		env.log.Warn("未配置 server.public_url，浏览器插件桥未启用")
 		return
 	}
@@ -261,7 +263,7 @@ func (w *wiring) setupBrowser(env *serveEnv) {
 		InstanceID: w.instanceID.String(),
 	})
 	if err != nil {
-		rt.disabled.Store(true)
+		rt.disable(browserDisabledReason(env.cfg.Server.PublicURL, err))
 		env.log.Error("初始化浏览器插件桥失败，浏览器插件功能不可用", "error", err)
 		return
 	}
@@ -273,6 +275,37 @@ func (w *wiring) setupBrowser(env *serveEnv) {
 		<-ctx.Done()
 		return rt.CloseBridge()
 	})
+}
+
+// disable 禁用浏览器桥并记录原因。
+func (r *browserRuntime) disable(reason string) {
+	r.disabledReason.Store(&reason)
+	r.disabled.Store(true)
+}
+
+// BrowserUnavailable 实现 platform.BrowserAvailability：桥被禁用时返回原因，否则为空串（ADR-550）。
+func (r *browserRuntime) BrowserUnavailable() string {
+	if !r.disabled.Load() {
+		return ""
+	}
+	if p := r.disabledReason.Load(); p != nil && *p != "" {
+		return *p
+	}
+	return "浏览器插件桥未启用"
+}
+
+// browserDisabledReason 把桥未能启动的情况写成管理员能处理的说明。
+func browserDisabledReason(publicURL string, err error) string {
+	u := strings.TrimSpace(publicURL)
+	switch {
+	case u == "":
+		return "没有配置站点地址（server.public_url），浏览器插件无法连接"
+	case strings.HasPrefix(strings.ToLower(u), "http://"):
+		return "站点地址是 http，浏览器插件只能通过 https 连接：把站点地址（compose 的 x-site-url）改成 https 域名后重启"
+	case err != nil:
+		return "浏览器插件桥启动失败：" + err.Error()
+	}
+	return "浏览器插件桥未启用"
 }
 
 // browserPublicHost 返回 server.public_url 的主机名。

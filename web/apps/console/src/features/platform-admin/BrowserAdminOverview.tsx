@@ -61,7 +61,16 @@ export function BrowserOverviewView({
           {data.enabled ? t('browserAdmin.enabledOnHint') : t('browserAdmin.enabledOffHint')}
         </Typography.Text>
       </Space>
-      {!data.available && <Alert type="warning" showIcon title={t('browserAdmin.unavailable')} />}
+      {!data.available && (
+        <Alert
+          type="warning"
+          showIcon
+          data-zk="browser-unavailable"
+          title={
+            data.reason ? t('browserAdmin.unavailableReason', { reason: data.reason }) : t('browserAdmin.unavailable')
+          }
+        />
+      )}
       <Space size={tokens.space[6]} wrap data-zk="browser-admin-summary">
         <Statistic title={t('browserAdmin.users')} value={data.summary.users} />
         <Statistic title={t('browserAdmin.devices')} value={data.summary.devices} />

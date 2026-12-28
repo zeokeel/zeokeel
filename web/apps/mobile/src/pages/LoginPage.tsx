@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, imAutoLoginHref, listLoginOptions, loginHref, loginNext } from '@zeokeel/api-client'
+import { ApiError, imAutoLoginHref, listLoginOptions, loginAccounts, loginHref, loginNext } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { Button, Divider, Form, Input, NoticeBar, Space } from 'antd-mobile'
+import { Button, Divider, Form, Input, NoticeBar, Selector, Space } from 'antd-mobile'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { siteReturnTo } from '../paths.ts'
@@ -34,6 +34,11 @@ export function LoginPage() {
     const name = IM.includes(p.kind) ? t(`imLogin.mobile.${p.kind}`) : p.name
     return href ? [{ id: p.id, name, href }] : []
   })
+  // LDAP 目录账号（ADR-550）：有目录时选择账号类型，登录请求带 idp
+  const accounts = options.data ? loginAccounts(options.data) : undefined
+  const [account, setAccount] = useState<string | undefined>()
+  const accountValue = account ?? accounts?.defaultValue ?? ''
+  const showForm = accounts ? accounts.showForm : !(options.data?.password === false && sso.length > 0)
   const loginError = params.get('error')
   const [autoLogin, setAutoLogin] = useState<string>()
   useEffect(() => {
@@ -98,14 +103,14 @@ export function LoginPage() {
             <Input autoComplete="one-time-code" inputMode="numeric" autoFocus />
           </Form.Item>
         </Form>
-      ) : options.data?.password === false && sso.length > 0 ? null : (
+      ) : !showForm ? null : (
         // 账号密码登录关闭、且有其他登录入口时不显示账号密码（ADR-423）
         <Form
           key="pwd"
           layout="vertical"
           onFinish={(v: { username: string; password: string }) =>
             run(async () => {
-              const r = await client.auth.login(v)
+              const r = await client.auth.login(accountValue ? { ...v, idp: accountValue } : v)
               if (r.status === 'mfa_required') setMfa(true)
               else done()
             })
@@ -116,6 +121,25 @@ export function LoginPage() {
             </Button>
           }
         >
+          {accounts && accounts.options.length > 1 && (
+            <Form.Item label={t('login.account')}>
+              <div data-zk="login-account">
+                <Selector
+                  columns={accounts.options.length}
+                  value={[accountValue]}
+                  onChange={(v) => v[0] !== undefined && setAccount(v[0])}
+                  options={accounts.options.map((o) => ({ value: o.value, label: o.label ?? t('login.localAccount') }))}
+                />
+              </div>
+            </Form.Item>
+          )}
+          {accounts && accounts.options.length === 1 && (
+            <Form.Item>
+              <span data-zk="login-account">
+                {t('login.directoryAccount', { name: accounts.options[0]?.label ?? '' })}
+              </span>
+            </Form.Item>
+          )}
           <Form.Item name="username" label={t('login.username')} rules={[{ required: true }]}>
             <Input autoComplete="username" autoCapitalize="off" />
           </Form.Item>

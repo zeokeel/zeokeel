@@ -112,6 +112,14 @@ async function renderPage(
 const buttonTag = (html: string, action: string) =>
   new RegExp(`<button[^>]*data-action="${action}"[^>]*>`).exec(html)?.[0] ?? ''
 
+describe('浏览器插件不可用的原因（ADR-550）', () => {
+  it('概况 available=false 时显示服务端给出的原因', async () => {
+    const html = await renderPage({ overview: { available: false, reason: '站点地址是 http' } })
+    expect(html).toContain('data-zk="browser-unavailable"')
+    expect(html).toContain('浏览器插件暂不能连接：站点地址是 http')
+  })
+})
+
 describe('/admin/browser：浏览器连接总开关与全员概况（ADR-194）', () => {
   it('显示总开关、汇总、员工设备与审计入口（不含浏览内容）', async () => {
     const html = await renderPage({ roles: ['platform_admin'] })

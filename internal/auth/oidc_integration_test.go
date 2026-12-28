@@ -548,8 +548,8 @@ func TestOIDCReauth(t *testing.T) {
 	if got := reauthFail(map[string]any{"sub": "re-1", "auth_time": e.clock().Add(-time.Minute).Unix()}); got != "/confirm/abc?stale" {
 		t.Fatalf("auth_time 过早: %s", got)
 	}
-	// 缺少 auth_time
-	if got := reauthFail(map[string]any{"sub": "re-1"}); got != "/confirm/abc?stale" {
+	// 缺少 auth_time：单独的原因，界面据此提示管理员让 IdP 返回 auth_time（ADR-550）
+	if got := reauthFail(map[string]any{"sub": "re-1"}); got != "/confirm/abc?no_auth_time" {
 		t.Fatalf("缺少 auth_time: %s", got)
 	}
 	p, _ = e.verify(sess, http.MethodGet)

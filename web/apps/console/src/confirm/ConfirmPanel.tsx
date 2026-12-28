@@ -15,9 +15,10 @@ import { useApiClient } from '@zeokeel/renderer'
 import { errorText, useNow } from '@zeokeel/ui'
 import { Alert, Skeleton, Space, Typography } from 'antd'
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from 'react'
+import { verifySecurityKey, webauthnSupported } from '../features/me/webauthn.ts'
 import type { BatchDecision } from './BatchConfirmView.tsx'
 import { ConfirmView } from './ConfirmView.tsx'
-import { ReauthPanel } from './ReauthPanel.tsx'
+import { ReauthPanel, reauthErrorKey } from './ReauthPanel.tsx'
 import { useConfirmDisplay } from './useParamRows.ts'
 
 // 批量确认卡只在对外批量发送时用到，按需加载（全局确认面板随首屏加载，首屏预算）。
@@ -51,8 +52,8 @@ export function ConfirmPanel({ id, onFinished, variant, labels, renderExtra, ren
   const [deciding, setDeciding] = useState(false)
   // 重新验证方式（ADR-089）：打开时按 /auth/session 的 reauth 取得；身份源验证失败回到确认页时带 ?reauth_error=
   const [reauthing, setReauthing] = useState<ReauthChoices>()
-  const [reauthFailed] = useState(
-    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('reauth_error'),
+  const [reauthFailed] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('reauth_error') : null,
   )
 
   const startReauth = useCallback(async () => {
@@ -132,6 +133,19 @@ export function ConfirmPanel({ id, onFinished, variant, labels, renderExtra, ren
     }
   }
 
+  const reauthPasskey = async () => {
+    try {
+      const ok = await verifySecurityKey(client.auth, `/confirm/${encodeURIComponent(id)}`, (o) =>
+        navigator.credentials.get(o),
+      )
+      if (!ok) return
+      setReauthing(undefined)
+      await load()
+    } catch (e) {
+      setError(e)
+    }
+  }
+
   const reauth = async (values: { password: string; code?: string }) => {
     try {
       await client.auth.reauth(values)
@@ -149,7 +163,9 @@ export function ConfirmPanel({ id, onFinished, variant, labels, renderExtra, ren
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
       {error !== undefined && <Alert type="error" showIcon title={errorText(t, error)} />}
-      {reauthFailed && data.status === 'pending' && <Alert type="warning" showIcon title={t('confirm.reauthFailed')} />}
+      {reauthFailed !== null && data.status === 'pending' && (
+        <Alert type="warning" showIcon title={t(reauthErrorKey(reauthFailed))} />
+      )}
       {renderHint?.(intro)}
       {data.kind === 'batch' && data.batch ? (
         <Suspense fallback={<Skeleton active />}>
@@ -164,7 +180,12 @@ export function ConfirmPanel({ id, onFinished, variant, labels, renderExtra, ren
           />
         </Suspense>
       ) : reauthing ? (
-        <ReauthPanel choices={reauthing} onSubmit={(v) => void reauth(v)} onCancel={() => setReauthing(undefined)} />
+        <ReauthPanel
+          choices={reauthing}
+          onSubmit={(v) => void reauth(v)}
+          onCancel={() => setReauthing(undefined)}
+          {...(webauthnSupported() ? { onPasskey: () => void reauthPasskey() } : {})}
+        />
       ) : (
         <ConfirmView
           data={data}

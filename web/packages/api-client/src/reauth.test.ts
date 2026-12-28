@@ -33,6 +33,12 @@ describe('重新认证方式（第 9.2.4 节，ADR-089）', () => {
     expect(c.idps[0]?.name).toBe('企业微信')
   })
 
+  it('已注册通行密钥：提供通行密钥验证（ADR-550）', () => {
+    const c = reauthChoices({ ...base, reauth: { password: false, idps: [], webauthn: true } }, '/confirm/c1')
+    expect(c.webauthn).toBe(true)
+    expect(reauthChoices({ ...base, reauth: { password: false, idps: [] } }, '/confirm/c1').webauthn).toBe(false)
+  })
+
   it('旧后端没有 reauth 字段：只提供密码', () => {
     expect(reauthChoices(base, '/confirm/c1')).toEqual({ password: true, idps: [] })
     expect(reauthChoices(undefined, '/confirm/c1')).toEqual({ password: true, idps: [] })

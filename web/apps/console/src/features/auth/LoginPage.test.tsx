@@ -7,8 +7,9 @@ import { LoginPage } from './LoginPage.tsx'
 
 const never = createApiClient({ transport: () => new Promise<Response>(() => {}) })
 
-async function render(): Promise<string> {
+async function render(options?: unknown): Promise<string> {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  if (options) qc.setQueryData(['auth.login-options'], options)
   return renderHtml(
     <QueryClientProvider client={qc}>
       <RendererProvider client={never}>
@@ -42,5 +43,35 @@ describe('登录页表单（可访问性）', () => {
     const seq = [...card.matchAll(/--zk-auth-i:(\d+)/g)].map((m) => Number(m[1]))
     expect(seq.length).toBeGreaterThanOrEqual(3)
     expect([...seq].sort((a, b) => a - b)).toEqual(seq)
+  })
+})
+
+describe('LDAP 目录账号登录（ADR-550）', () => {
+  it('有 LDAP 身份源时显示账号类型，默认目录账号', async () => {
+    const html = await render({
+      items: [
+        { id: 'l1', name: '公司 LDAP', kind: 'ldap' },
+        { id: 'o1', name: '公司统一登录', kind: 'oidc', loginUrl: '/auth/oidc/o1/login' },
+      ],
+      password: true,
+    })
+    expect(html).toContain('data-zk="login-account"')
+    expect(html).toContain('公司 LDAP')
+    expect(html).toContain('平台账号')
+  })
+  it('账号密码登录关闭、只有 LDAP 与单点登录时仍显示目录账号表单', async () => {
+    const html = await render({
+      items: [
+        { id: 'l1', name: '公司 LDAP', kind: 'ldap' },
+        { id: 'o1', name: '公司统一登录', kind: 'oidc', loginUrl: '/auth/oidc/o1/login' },
+      ],
+      password: false,
+    })
+    expect(html).toMatch(/<label[^>]*for="password"[^>]*>密码<\/label>/)
+    expect(html).not.toContain('平台账号')
+  })
+  it('没有 LDAP 时不显示账号类型', async () => {
+    const html = await render({ items: [], password: true })
+    expect(html).not.toContain('data-zk="login-account"')
   })
 })

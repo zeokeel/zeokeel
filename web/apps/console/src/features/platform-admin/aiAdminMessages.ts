@@ -79,6 +79,7 @@ export const aiAdminZhCN = {
         title: '浏览器插件',
         ok: '已就绪：员工安装插件后，助理可以在浏览器里帮忙查资料、填表',
         off: '未开启（可选）：开启后员工可以让助理在自己的浏览器里操作',
+        warn: '暂时不可用：{{reason}}',
         action: '查看浏览器插件',
       },
       skills: {
@@ -374,6 +375,7 @@ export const aiAdminEnUS: typeof aiAdminZhCN = {
         title: 'Browser extension',
         ok: 'Ready: once employees install the extension, the assistant can help in their browser',
         off: 'Off (optional): when on, employees can let the assistant work in their own browser',
+        warn: 'Not available: {{reason}}',
         action: 'Open browser extension',
       },
       skills: {

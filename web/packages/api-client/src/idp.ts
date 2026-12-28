@@ -124,3 +124,27 @@ export function imAutoLoginHref(
   }
   return undefined
 }
+
+/** 登录页账号密码表单的账号类型：value 为空串表示平台账号，否则为 LDAP 身份源 ID；label 为 null 时由界面显示 "平台账号"。 */
+export interface LoginAccountOption {
+  value: string
+  label: string | null
+}
+
+/**
+ * loginAccounts 由登录方式得出账号密码表单的账号类型（ADR-550）：有 LDAP 身份源时列出各目录与平台账号（账号密码登录
+ * 关闭时不含平台账号），默认第一个目录；没有 LDAP 时 options 为空、不需要选择。showForm 为是否显示账号密码表单：
+ * 有目录账号、账号密码登录开启、或没有任何其他入口时显示。
+ */
+export function loginAccounts(o: LoginOptions): {
+  options: LoginAccountOption[]
+  defaultValue: string
+  showForm: boolean
+} {
+  const dirs = o.items.filter((i) => i.kind === 'ldap').map((i) => ({ value: i.id, label: i.name }))
+  const others = o.items.filter((i) => i.kind !== 'ldap' && (i.loginUrl || i.inApp)).length
+  const showForm = dirs.length > 0 || o.password !== false || others === 0
+  if (dirs.length === 0) return { options: [], defaultValue: '', showForm }
+  const options: LoginAccountOption[] = o.password !== false ? [...dirs, { value: '', label: null }] : dirs
+  return { options, defaultValue: dirs[0]?.value ?? '', showForm }
+}

@@ -1,10 +1,17 @@
 import { LockOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { imAutoLoginHref, type LoginIdp, listLoginOptions, loginHref, loginReturnTo } from '@zeokeel/api-client'
+import {
+  imAutoLoginHref,
+  type LoginIdp,
+  listLoginOptions,
+  loginAccounts,
+  loginHref,
+  loginReturnTo,
+} from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { errorText, tokens } from '@zeokeel/ui'
-import { Alert, Button, Divider, Form, Input, type InputRef } from 'antd'
+import { Alert, Button, Divider, Form, Input, type InputRef, Segmented } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import type { AuthState } from './AuthScene.tsx'
@@ -66,7 +73,11 @@ export function LoginPage() {
     const href = loginHref(p, returnTo)
     return href ? [{ id: p.id, name: ssoLabel(p, t), href }] : []
   })
-  const passwordForm = showPasswordForm(options.data?.password, sso.length)
+  // LDAP 目录账号（ADR-550）：有目录时在表单上方选择账号类型，登录请求带 idp
+  const accounts = options.data ? loginAccounts(options.data) : undefined
+  const passwordForm = accounts ? accounts.showForm : showPasswordForm(options.data?.password, sso.length)
+  const [account, setAccount] = useState<string | undefined>()
+  const accountValue = account ?? accounts?.defaultValue ?? ''
   const loginError = params.get('error')
   const [autoLogin, setAutoLogin] = useState<string>()
   useEffect(() => {
@@ -96,7 +107,7 @@ export function LoginPage() {
     setBusy(true)
     setError(undefined)
     try {
-      const r = await client.auth.login(v)
+      const r = await client.auth.login(accountValue ? { ...v, idp: accountValue } : v)
       if (r.status === 'mfa_required') setMfa(true)
       else done()
     } catch (e) {
@@ -180,6 +191,22 @@ export function LoginPage() {
           className="zk-auth-seq"
           style={seq(3)}
         >
+          {accounts && accounts.options.length > 1 && (
+            <Form.Item label={t('login.account')}>
+              <Segmented
+                block
+                data-zk="login-account"
+                value={accountValue}
+                onChange={(v) => setAccount(String(v))}
+                options={accounts.options.map((o) => ({ value: o.value, label: o.label ?? t('login.localAccount') }))}
+              />
+            </Form.Item>
+          )}
+          {accounts && accounts.options.length === 1 && (
+            <p className="zk-auth-hint" data-zk="login-account">
+              {t('login.directoryAccount', { name: accounts.options[0]?.label ?? '' })}
+            </p>
+          )}
           <Form.Item name="username" label={t('login.username')} rules={[{ required: true }]}>
             <Input prefix={<UserOutlined />} autoComplete="username" autoFocus />
           </Form.Item>

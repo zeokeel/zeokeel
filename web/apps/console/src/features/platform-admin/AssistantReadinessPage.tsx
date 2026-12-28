@@ -71,6 +71,7 @@ export function readinessText(t: TFn, i: ReadinessItem, mode: ReadinessOutput['b
     case 'runtime':
       return t(i.status === 'ok' ? `${k}.ok` : i.status === 'off' ? `${k}.off` : `${k}.warn`)
     case 'browser':
+      if (i.status === 'warn') return t(`${k}.warn`, { reason: stringFact(i, 'reason') ?? '' })
       return t(i.status === 'ok' ? `${k}.ok` : `${k}.off`)
     case 'skills': {
       const n = numberFact(i, 'enabled') ?? 0

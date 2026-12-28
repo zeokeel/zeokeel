@@ -46,3 +46,16 @@ describe('LoginPage', () => {
     expect(await render([], false)).toContain('用户名')
   })
 })
+
+describe('LDAP 目录账号登录（ADR-550）', () => {
+  it('有 LDAP 时显示账号类型；账号密码关闭时仍可用目录账号登录', async () => {
+    const ldap = { id: 'l1', name: '公司 LDAP', kind: 'ldap' }
+    const oidc = { id: 'o1', name: 'SSO', kind: 'oidc', loginUrl: '/auth/oidc/o1/login' }
+    const on = await render([ldap, oidc])
+    expect(on).toContain('data-zk="login-account"')
+    expect(on).toContain('平台账号')
+    const off = await render([ldap, oidc], false)
+    expect(off).toContain('用户名')
+    expect(off).toContain('使用 公司 LDAP 账号登录')
+  })
+})

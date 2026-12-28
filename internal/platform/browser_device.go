@@ -312,7 +312,7 @@ func (s *Service) browserDeviceSpecs() []contract.CapabilitySpec {
 	ovItem := `{"type":"object","properties":{"deviceId":` + uuidType + `,"userId":` + uuidType + `,"userName":{"type":"string"},"name":{"type":"string"},` +
 		`"browser":{"type":"string"},"extVersion":{"type":"string"},"online":{"type":"boolean"},"lastSeenAt":` + dateTime + `,"createdAt":` + dateTime +
 		`},"required":["deviceId","userId","userName","name","browser","online","createdAt"]}`
-	ovOut := outSchema(`"enabled":{"type":"boolean"},"available":{"type":"boolean"},"summary":{"type":"object","properties":{"users":{"type":"integer"},"devices":{"type":"integer"},"online":{"type":"integer"}}},`+
+	ovOut := outSchema(`"enabled":{"type":"boolean"},"available":{"type":"boolean"},"reason":{"type":"string"},"summary":{"type":"object","properties":{"users":{"type":"integer"},"devices":{"type":"integer"},"online":{"type":"integer"}}},`+
 		`"items":{"type":"array","items":`+ovItem+`}`, "enabled", "available", "summary", "items")
 	overview := querySpec("platform.browser.admin.overview", "浏览器连接概况",
 		"管理员查看全员已配对的浏览器与在线状态（不含浏览内容）；平台管理员与审计员可用。",
@@ -493,9 +493,14 @@ func (s *Service) browserAdminOverview(ctx context.Context, c *contract.Call) (*
 		items = append(items, m)
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i]["online"] == true && items[j]["online"] != true })
-	return result(map[string]any{
+	out := map[string]any{
 		"enabled": enabled, "available": devs != nil,
 		"summary": map[string]any{"users": len(users), "devices": len(rows), "online": onlineCount},
 		"items":   items,
-	}), nil
+	}
+	// 桥没能启动（如站点地址不是 https）：不可用并给出原因（ADR-550）
+	if a, ok := s.d.Browser.(BrowserAvailability); ok && a.BrowserUnavailable() != "" {
+		out["available"], out["reason"] = false, a.BrowserUnavailable()
+	}
+	return result(out), nil
 }

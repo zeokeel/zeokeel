@@ -13,11 +13,14 @@ export interface ReauthIdp {
 export interface ReauthOptions {
   password: boolean
   idps: ReauthIdp[]
+  /** 已注册通行密钥，可以用它重新验证（ADR-550）；旧后端没有该字段。 */
+  webauthn?: boolean
 }
 
 export interface ReauthChoices {
   password: boolean
   idps: Array<ReauthIdp & { href: string }>
+  webauthn?: boolean
 }
 
 /**
@@ -29,6 +32,7 @@ export function reauthChoices(session: AuthSession | undefined, returnTo: string
   if (!opts) return { password: true, idps: [] }
   return {
     password: opts.password,
+    webauthn: opts.webauthn === true,
     idps: opts.idps
       .filter((i) => i.url.startsWith('/auth/'))
       .map((i) => ({ ...i, href: `${i.url}?returnTo=${encodeURIComponent(returnTo)}` })),

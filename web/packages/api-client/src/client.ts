@@ -83,7 +83,8 @@ export interface WebAuthnFinishInput {
 }
 
 export interface AuthApi {
-  login(input: { username: string; password: string }): Promise<LoginResult>
+  /** idp 为 LDAP 身份源 ID 时以目录账号登录（第 9.1 节）。 */
+  login(input: { username: string; password: string; idp?: string }): Promise<LoginResult>
   /** TOTP 验证码 code 或恢复码 recoveryCode 二选一。 */
   mfa(input: { code: string } | { recoveryCode: string }): Promise<LoginResult>
   reauth(input: { password: string; code?: string }): Promise<LoginResult>

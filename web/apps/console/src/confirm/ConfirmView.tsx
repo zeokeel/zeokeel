@@ -113,9 +113,19 @@ export function ConfirmView({
             pagination={false}
             rowKey="name"
             dataSource={rows}
+            // 固定列宽 + 长值任意处折行：长 JSON / URL 不挤压参数名，也不撑出弹窗（ADR-550）
+            tableLayout="fixed"
             columns={[
               { key: 'title', dataIndex: 'title', width: '30%' },
-              { key: 'value', dataIndex: 'text' },
+              {
+                key: 'value',
+                dataIndex: 'text',
+                render: (v: string) => (
+                  <span data-zk="confirm-param-value" style={{ overflowWrap: 'anywhere' }}>
+                    {v}
+                  </span>
+                ),
+              },
             ]}
             showHeader={false}
           />

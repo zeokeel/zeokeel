@@ -107,6 +107,12 @@ export interface LdapForm {
   managerFrom: 'explicit' | 'deptLeader'
   /** 职务 → 岗位编码（config.positionMap）；配置后同步按映射整体替换人员岗位（ADR-079）。 */
   positionMap: PositionMapRow[]
+  /** 账号关联与 CA 证书（ADR-550）。 */
+  linkEmail: boolean
+  emailVerified: boolean
+  linkUsername: boolean
+  existingUsersOnly: boolean
+  caCert: string
 }
 
 /** positionMap 编辑表格的一行。 */
@@ -151,6 +157,11 @@ export function ldapForm(config: Obj, sync: Obj | null | undefined): LdapForm {
     positionMap: Object.entries(obj(config.positionMap))
       .filter((e): e is [string, string] => typeof e[1] === 'string')
       .map(([title, code]) => ({ title, code })),
+    linkEmail: config.linkEmail === true,
+    emailVerified: config.emailVerified === true,
+    linkUsername: config.linkUsername === true,
+    existingUsersOnly: config.existingUsersOnly === true,
+    caCert: str(config.caCert),
   }
 }
 
@@ -195,6 +206,11 @@ export function ldapInput(f: LdapForm, original: Obj = {}): { config: Obj; sync:
   put(config, 'syncUserFilter', f.syncUserFilter)
   put(config, 'pageSize', f.pageSize ? Math.trunc(f.pageSize) : undefined)
   put(config, 'positionMap', positionMapOf(f.positionMap))
+  put(config, 'linkEmail', f.linkEmail || undefined)
+  put(config, 'emailVerified', f.emailVerified || undefined)
+  put(config, 'linkUsername', f.linkUsername || undefined)
+  put(config, 'existingUsersOnly', f.existingUsersOnly || undefined)
+  put(config, 'caCert', f.caCert)
   if (!f.syncEnabled) return { config, sync: null }
   const sync: IdpSyncSettings = { provider: 'ldap', enabled: true }
   if (f.schedule.trim()) sync.schedule = f.schedule.trim()

@@ -31,6 +31,9 @@ func dialLDAP(ctx context.Context, cfg platform.LDAPConfig, secret string, roots
 	if err != nil {
 		return nil, fmt.Errorf("LDAP 地址无效: %w", err)
 	}
+	if roots, err = cfg.TrustedRoots(roots); err != nil {
+		return nil, err
+	}
 	tc := &tls.Config{ServerName: u.Hostname(), MinVersion: tls.VersionTLS12, RootCAs: roots}
 	d := &net.Dialer{Timeout: ldapTimeout}
 	if dl, ok := ctx.Deadline(); ok {

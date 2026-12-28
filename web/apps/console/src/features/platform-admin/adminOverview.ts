@@ -11,6 +11,8 @@ export interface AttentionItem {
   readiness?: { item: string; status: string }
   /** 缺价目的模型名（逗号分隔）。 */
   models?: string
+  /** 就绪项的原因（facts.reason，如浏览器插件不可用的原因）。 */
+  reason?: string
   count?: number
   /** 运维检查的名称与说明（后端原文）。 */
   title?: string
@@ -30,12 +32,14 @@ export function adminAttention({ readiness, status, apps }: OverviewInput): Atte
   for (const i of readiness?.items ?? []) {
     if (i.status !== 'todo' && i.status !== 'warn') continue
     const models = missingModels(i).join('、')
+    const reason = typeof i.facts.reason === 'string' ? i.facts.reason : ''
     out.push({
       key: `readiness.${i.key}`,
       tone: i.blocking || i.status === 'todo' ? 'error' : 'warning',
       href: readinessHref(i),
       readiness: { item: i.key, status: i.status },
       ...(models ? { models } : {}),
+      ...(reason ? { reason } : {}),
     })
   }
   const ownerless = (apps ?? []).filter((a) => ALIVE.has(a.status) && a.ownerCount === 0).length

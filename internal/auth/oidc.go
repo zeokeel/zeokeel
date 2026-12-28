@@ -43,11 +43,13 @@ const (
 
 // 回调失败时重定向到登录页的 error 参数（重新认证失败时为发起页的 reauth_error 参数）。
 const (
-	oidcErrFailed     = "oidc_failed"   // 协议或校验失败（state、nonce、签名、令牌交换等）
-	oidcErrDenied     = "access_denied" // 用户在 IdP 拒绝或 IdP 返回错误
-	oidcErrNotAllowed = "not_allowed"   // 不能映射为可登录的平台用户（第 9.1 节）
-	oidcErrMismatch   = "mismatch"      // 重新认证：sub 与会话用户的身份不一致
-	oidcErrStale      = "stale"         // 重新认证：auth_time 缺失或早于发起时间
+	oidcErrFailed      = "oidc_failed"     // 协议或校验失败（state、nonce、签名、令牌交换等）
+	oidcErrDenied      = "access_denied"   // 用户在 IdP 拒绝或 IdP 返回错误
+	oidcErrNotAllowed  = "not_allowed"     // 不能映射为可登录的平台用户（第 9.1 节）
+	oidcErrMismatch    = "mismatch"        // 重新认证：sub 与会话用户的身份不一致
+	oidcErrUnavailable = "idp_unavailable" // 连不上 IdP：地址、证书或发现文档有问题（ADR-550）
+	oidcErrStale       = "stale"           // 重新认证：auth_time 早于发起时间
+	oidcErrNoAuthTime  = "no_auth_time"    // 重新认证：IdP 没有返回 auth_time（ADR-550）
 )
 
 // defaultIDTokenAlgs 是手工配置端点且未声明算法时接受的 ID Token 签名算法（不含 none 与 HMAC）。
@@ -111,11 +113,16 @@ type oidcCache struct {
 	m  map[string]*oidcClient // 键：idp id + 配置摘要
 }
 
-func (s *Service) httpClient() (*http.Client, error) {
+// httpClientWithCA 返回额外信任 caPEM 的出站 HTTP 客户端（身份源配置的企业内部 CA，ADR-550）。
+func (s *Service) httpClientWithCA(caPEM string) (*http.Client, error) {
 	if s.o.Outbound == nil {
 		return nil, errors.New("未配置出站客户端，不能对接上游 OIDC")
 	}
-	return &http.Client{Transport: outboundTransport{s.o.Outbound}}, nil
+	ob, err := s.o.Outbound.WithExtraRootCAs([]byte(caPEM))
+	if err != nil {
+		return nil, err
+	}
+	return &http.Client{Transport: outboundTransport{ob}}, nil
 }
 
 func (s *Service) oidcClientFor(ctx context.Context, row *idpRow) (*oidcClient, error) {
@@ -138,7 +145,7 @@ func (s *Service) oidcClientFor(ctx context.Context, row *idpRow) (*oidcClient, 
 	if err != nil {
 		return nil, err
 	}
-	hc, err := s.httpClient()
+	hc, err := s.httpClientWithCA(cfg.CACert)
 	if err != nil {
 		return nil, err
 	}
@@ -230,8 +237,9 @@ func (s *Service) handleOIDCStart(mode string) http.HandlerFunc {
 		}
 		c, err := s.oidcClientFor(ctx, row)
 		if err != nil {
+			// 连不上 IdP（地址、证书、发现文档）：回到登录页或确认页提示，不输出 JSON（ADR-550）
 			s.o.Logger.ErrorContext(ctx, "初始化上游 OIDC 失败", "idp", row.id, "err", err)
-			writeErr(w, contract.Errorf(contract.CodeUnavailable, "暂时无法连接身份提供方"))
+			s.oidcFail(w, r, &st, oidcErrUnavailable, "暂时无法连接身份提供方", err)
 			return
 		}
 		opts := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(st.Verifier), oidc.Nonce(st.Nonce)}, extra...)
@@ -356,8 +364,13 @@ func (s *Service) oidcFinishReauth(w http.ResponseWriter, r *http.Request, row *
 		s.oidcFail(w, r, st, oidcErrMismatch, "ID Token 的 sub 与会话用户的身份不一致", err)
 		return
 	}
-	if authTime == nil || authTime.Unix() < st.Started {
-		s.oidcFail(w, r, st, oidcErrStale, "auth_time 缺失或早于发起重新认证的时间", nil)
+	if authTime == nil {
+		// IdP 没有按 max_age 返回 auth_time，无法确认刚刚重新登录过；不放宽，单独给出原因（ADR-550）
+		s.oidcFail(w, r, st, oidcErrNoAuthTime, "ID Token 缺少 auth_time", nil)
+		return
+	}
+	if authTime.Unix() < st.Started {
+		s.oidcFail(w, r, st, oidcErrStale, "auth_time 早于发起重新认证的时间", nil)
 		return
 	}
 	err = s.tx(ctx, func(ctx context.Context, tx pgx.Tx) error {

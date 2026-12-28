@@ -82,6 +82,9 @@ const coreZhCN = {
     mfaSubmit: '验证',
     failed: '用户名或密码错误',
     sso: '其他登录方式',
+    account: '账号类型',
+    localAccount: '平台账号',
+    directoryAccount: '使用 {{name}} 账号登录',
   },
   confirm: {
     title: '确认操作',
@@ -103,6 +106,10 @@ const coreZhCN = {
     reauthWith: '通过{{name}}重新验证',
     reauthOr: '或使用密码',
     reauthFailed: '重新验证没有成功，请重试。如果换了账号登录，请用当前账号验证',
+    reauthNoAuthTime:
+      '公司统一登录没有返回登录时间（auth_time），无法确认你刚刚重新登录过。请改用通行密钥验证，或请管理员让身份源在 ID Token 中返回 auth_time',
+    reauthUnavailable: '暂时连不上公司统一登录，请稍后重试，或请管理员检查身份源的地址与证书',
+    reauthPasskey: '用通行密钥验证',
     status: {
       pending: '等待确认',
       approved: '正在执行',
@@ -233,6 +240,9 @@ const coreEnUS: Widen<typeof coreZhCN> = {
     mfaSubmit: 'Verify',
     failed: 'Incorrect username or password',
     sso: 'Other sign-in options',
+    account: 'Account type',
+    localAccount: 'Platform account',
+    directoryAccount: 'Sign in with your {{name}} account',
   },
   confirm: {
     title: 'Confirm operation',
@@ -254,6 +264,11 @@ const coreEnUS: Widen<typeof coreZhCN> = {
     reauthWith: 'Verify with {{name}}',
     reauthOr: 'Or use your password',
     reauthFailed: 'Verification did not succeed. Please try again with the account you are signed in with',
+    reauthNoAuthTime:
+      'Your company sign-in did not return the login time (auth_time), so a fresh sign-in cannot be confirmed. Use a passkey instead, or ask your administrator to have the identity provider include auth_time in the ID token',
+    reauthUnavailable:
+      'Your company sign-in cannot be reached right now. Try again later, or ask your administrator to check the identity provider address and certificate',
+    reauthPasskey: 'Verify with a passkey',
     status: {
       pending: 'Waiting for confirmation',
       approved: 'Executing',

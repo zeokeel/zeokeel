@@ -291,8 +291,20 @@ func TestWebAuthnReauth(t *testing.T) {
 	e := newEnv(t)
 	u := e.newUser()
 	c := e.login(u, u.password).cookie(CookieName)
+	reauthWebAuthn := func() any {
+		r := e.do(http.MethodGet, "/auth/session", nil, c)
+		opts, _ := r.body["reauth"].(map[string]any)
+		return opts["webauthn"]
+	}
+	// 会话的重新认证方式列出通行密钥（单点登录用户可以用它重新验证，ADR-550）
+	if got := reauthWebAuthn(); got != false {
+		t.Fatalf("没有通行密钥时 reauth.webauthn 应为 false: %v", got)
+	}
 	a := newAuthenticator(t)
 	e.ceremony("register", a, nil, c)
+	if got := reauthWebAuthn(); got != true {
+		t.Fatalf("有通行密钥时 reauth.webauthn 应为 true: %v", got)
+	}
 	e.advance(10 * time.Minute)
 	p, _ := e.verify(c, http.MethodGet)
 	if !e.svc.ReauthRequired(p) {

@@ -20,7 +20,7 @@ function AttentionText({ item }: { item: AttentionItem }) {
     return (
       <>
         <strong>{t(`${base}.title`)}</strong>
-        <span>{t(textKey, { models: item.models ?? '', defaultValue: '' })}</span>
+        <span>{t(textKey, { models: item.models ?? '', reason: item.reason ?? '', defaultValue: '' })}</span>
       </>
     )
   }

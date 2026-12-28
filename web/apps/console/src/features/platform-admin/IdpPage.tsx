@@ -6,11 +6,13 @@ import { EmptyState, errorText, queryEmpty, RowActions, tokens } from '@zeokeel/
 import { App, Button, Card, Form, Input, Modal, Select, Switch, Table, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { idem, useAction } from '../../shared/useAction.ts'
-import { type IdpForm as IdpFields, idpConfigTemplate, idpInput, parseJsonObject } from './adminLogic.ts'
+import { type IdpForm as IdpFields, idpConfigTemplate, idpInput } from './adminLogic.ts'
 import { ImIdpFields } from './ImIdpFields.tsx'
 import { IM_KINDS, type ImIdpForm, imIdpForm, imIdpInput, isImKind } from './imIdp.ts'
 import { LdapSyncFields } from './LdapSyncFields.tsx'
+import { OidcIdpFields } from './OidcIdpFields.tsx'
 import { OidcSyncFields } from './OidcSyncFields.tsx'
+import { type OidcForm, oidcForm, oidcInput } from './oidcIdp.ts'
 import { type LdapForm, ldapForm, ldapInput, type OidcSyncForm, oidcSyncForm, oidcSyncInput } from './org.ts'
 
 export const IDP_LIST_KEY = ['platform.idp.list']
@@ -20,6 +22,8 @@ interface IdpForm extends IdpFields {
   config: string
   /** kind = ldap 时的结构化表单（目录连接、属性映射、组织同步）。 */
   ldap?: LdapForm
+  /** kind = oidc 的结构化表单（ADR-550）。 */
+  oidc?: OidcForm
   /** kind = oidc 时企业微信 / 钉钉的组织同步设置。 */
   oidcSync?: OidcSyncForm
   /** kind = wecom | dingtalk | feishu 的结构化表单（ADR-083）。 */
@@ -75,6 +79,7 @@ export function LoginMethodsSection({
             config: JSON.stringify(idpConfigTemplate('oidc'), null, 2),
             secret: '',
             ldap: ldapForm(idpConfigTemplate('ldap') as unknown as Record<string, unknown>, null),
+            oidc: oidcForm({}),
             oidcSync: oidcSyncForm(null),
             im: imIdpForm('wecom', {}, null),
           }
@@ -85,11 +90,21 @@ export function LoginMethodsSection({
             config: JSON.stringify(i.config, null, 2),
             secret: '',
             ldap: ldapForm(i.config, i.sync),
+            oidc: oidcForm(i.kind === 'oidc' ? i.config : {}),
             oidcSync: oidcSyncForm(i.kind === 'oidc' ? i.sync : null),
             im: imIdpForm(isImKind(i.kind) ? i.kind : 'wecom', i.config, isImKind(i.kind) ? i.sync : null),
           },
     )
   }
+  const [reopenId, setReopenId] = useState<string | undefined>()
+  const reopen = reopenId ? items?.find((i) => i.id === reopenId) : undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 只在新建的身份源出现在列表里时打开一次
+  useEffect(() => {
+    if (reopen) {
+      setReopenId(undefined)
+      open(reopen)
+    }
+  }, [reopen?.id])
   // "更多设置"：身份源列表就绪后打开对应的完整设置（只随 editId / 列表变化触发）
   const wanted = editId ? items?.find((i) => i.id === editId) : undefined
   const wantedId = wanted?.id
@@ -115,14 +130,21 @@ export function LoginMethodsSection({
       config = out.config
       sync = out.sync
     } else {
-      const cfg = parseJsonObject(v.config)
-      if (!cfg.ok) return
-      config = cfg.value
+      // OIDC：结构化表单（ADR-550），保留原配置中表单没有的项
+      const original = editing && editing !== 'new' ? editing.config : {}
+      config = oidcInput({ ...oidcForm(original), ...v.oidc }, original)
       if (v.oidcSync) sync = oidcSyncInput({ ...oidcSyncForm(null), ...v.oidcSync })
     }
+    let createdId: string | undefined
     const ok = await run(async () => {
       if (editing === 'new') {
-        await client.call('platform.idp.create', { ...idpInput('new', v, config), ...(sync ? { sync } : {}) }, idem())
+        const res = await client.call<{ id?: string }>(
+          'platform.idp.create',
+          { ...idpInput('new', v, config), ...(sync ? { sync } : {}) },
+          idem(),
+        )
+        // 新建 OIDC 后重新打开编辑，显示要到 IdP 登记的回调地址（ADR-550）
+        if (v.kind === 'oidc' && typeof res?.id === 'string') createdId = res.id
       } else if (editing) {
         const args: Record<string, unknown> = { ...idpInput(editing.id, v, config) }
         if (sync !== undefined && (sync !== null || editing.sync)) args.sync = sync
@@ -130,9 +152,10 @@ export function LoginMethodsSection({
       }
     })
     if (ok) {
-      void message.success(t('ops.saved'))
+      void message.success(t(createdId ? 'oidcIdp.createdRegister' : 'ops.saved'))
       close()
       await refresh()
+      if (createdId) setReopenId(createdId)
     }
   }
 
@@ -284,24 +307,14 @@ export function LoginMethodsSection({
                       hasSecret={editing !== 'new' && editing?.hasSecret === true}
                     />
                   )
-                return k === 'ldap' ? <LdapSyncFields /> : <OidcSyncFields />
+                if (k === 'ldap') return <LdapSyncFields />
+                return (
+                  <>
+                    <OidcIdpFields id={editing && editing !== 'new' ? editing.id : undefined} />
+                    <OidcSyncFields />
+                  </>
+                )
               }}
-            </Form.Item>
-            <Form.Item
-              hidden={kind === 'ldap' || isImKind(kind)}
-              name="config"
-              label={t('idp.config')}
-              extra={t('idp.configHint')}
-              rules={[
-                {
-                  validator: (_r, v: string) =>
-                    kind === 'ldap' || isImKind(kind) || parseJsonObject(v ?? '').ok
-                      ? Promise.resolve()
-                      : Promise.reject(new Error(t('ops.invalidJson'))),
-                },
-              ]}
-            >
-              <Input.TextArea rows={8} style={{ fontFamily: 'monospace' }} />
             </Form.Item>
             <Form.Item
               hidden={isImKind(kind)}

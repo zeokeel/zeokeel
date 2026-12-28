@@ -18,12 +18,19 @@ type reauthIdP struct {
 	URL  string `json:"url"`
 }
 
-// reauthOptions 列出当前用户可用的重新认证方式：password 为本地密码或目录（LDAP）密码；idps 为用户有外部身份、
+// reauthOptions 列出当前用户可用的重新认证方式：password 为本地密码或目录（LDAP）密码；webauthn 为用户已注册
+// 通行密钥（ADR-550）；idps 为用户有外部身份、
 // 启用的 OIDC 身份源，以及开启扫码登录的企业微信 / 钉钉 / 飞书身份源（发起地址见第 9.2.4、9.2.5 节）。
 func (s *Service) reauthOptions(ctx context.Context, u *userRow) (map[string]any, error) {
 	idps := []reauthIdP{}
 	password := u.pwHash != ""
+	var passkey bool
 	err := s.tx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		if !u.service {
+			if err := tx.QueryRow(ctx, q("has_webauthn"), u.id).Scan(&passkey); err != nil {
+				return err
+			}
+		}
 		if !password && !u.service {
 			if err := tx.QueryRow(ctx, q("user_has_ldap_identity"), u.id).Scan(&password); err != nil {
 				return err
@@ -61,5 +68,5 @@ func (s *Service) reauthOptions(ctx context.Context, u *userRow) (map[string]any
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"password": password, "idps": idps}, nil
+	return map[string]any{"password": password, "idps": idps, "webauthn": passkey}, nil
 }

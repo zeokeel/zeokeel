@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { b64urlDecode, b64urlEncode, creationOptions, registerSecurityKey, registrationJSON } from './webauthn.ts'
+import {
+  b64urlDecode,
+  b64urlEncode,
+  creationOptions,
+  registerSecurityKey,
+  registrationJSON,
+  verifySecurityKey,
+} from './webauthn.ts'
 
 describe('WebAuthn 注册仪式的编解码（第 9.2.3 节）', () => {
   it('base64url 往返', () => {
@@ -112,6 +119,76 @@ describe('registerSecurityKey（POST /auth/webauthn/register/begin|finish）', (
         throw new DOMException('cancel', 'NotAllowedError')
       }),
     ).toBe(false)
+    expect(finished).toBe(false)
+  })
+})
+
+describe('verifySecurityKey（重新认证：POST /auth/webauthn/reauth/begin|finish，ADR-550）', () => {
+  it('解码 challenge 与 allowCredentials 交给浏览器，finish 提交断言与 returnTo', async () => {
+    const challenge = b64urlEncode(new Uint8Array([1, 2, 3]))
+    const credId = b64urlEncode(new Uint8Array([9, 9]))
+    const calls: Array<[string, unknown]> = []
+    const auth = {
+      webauthnBegin: async (c: string) => {
+        calls.push(['begin', c])
+        return { publicKey: { challenge, rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: credId }] } }
+      },
+      webauthnFinish: async (c: string, input: unknown) => {
+        calls.push(['finish', [c, input]])
+        return { status: 'ok' }
+      },
+    }
+    let got: CredentialRequestOptions | undefined
+    const ok = await verifySecurityKey(auth as never, '/confirm/c1', async (o) => {
+      got = o
+      return {
+        id: 'cred-1',
+        rawId: new Uint8Array([9, 9]).buffer,
+        type: 'public-key',
+        response: {
+          clientDataJSON: new Uint8Array([1]).buffer,
+          authenticatorData: new Uint8Array([2]).buffer,
+          signature: new Uint8Array([3]).buffer,
+          userHandle: null,
+        },
+      }
+    })
+    expect(ok).toBe(true)
+    expect([...new Uint8Array(got?.publicKey?.challenge as ArrayBuffer)]).toEqual([1, 2, 3])
+    const allow = got?.publicKey?.allowCredentials?.[0]
+    expect([...new Uint8Array(allow?.id as ArrayBuffer)]).toEqual([9, 9])
+    expect(calls[0]).toEqual(['begin', 'reauth'])
+    expect(calls[1]).toEqual([
+      'finish',
+      [
+        'reauth',
+        {
+          returnTo: '/confirm/c1',
+          credential: {
+            id: 'cred-1',
+            rawId: credId,
+            type: 'public-key',
+            response: {
+              clientDataJSON: b64urlEncode(new Uint8Array([1])),
+              authenticatorData: b64urlEncode(new Uint8Array([2])),
+              signature: b64urlEncode(new Uint8Array([3])),
+            },
+          },
+        },
+      ],
+    ])
+  })
+
+  it('用户取消时返回 false，不提交', async () => {
+    let finished = false
+    const auth = {
+      webauthnBegin: async () => ({ publicKey: { challenge: 'AQ' } }),
+      webauthnFinish: async () => {
+        finished = true
+        return { status: 'ok' }
+      },
+    }
+    expect(await verifySecurityKey(auth as never, '/x', async () => null)).toBe(false)
     expect(finished).toBe(false)
   })
 })

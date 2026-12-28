@@ -42,6 +42,8 @@ export interface BrowserOverviewItem {
 export interface BrowserOverview {
   enabled: boolean
   available: boolean
+  /** 不可用的原因（如站点地址不是 https，ADR-550）。 */
+  reason?: string
   summary: { users: number; devices: number; online: number }
   items: BrowserOverviewItem[]
 }
