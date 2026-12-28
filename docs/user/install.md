@@ -19,14 +19,43 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | 项目 | 要求 |
 |---|---|
 | 操作系统 | **Linux amd64（x86_64）**；不支持 macOS / Windows 容器运行沙箱 |
-| Docker | Docker Engine + Docker Compose v2（`docker compose version` 可用） |
+| Docker | Docker Engine ≥ 20.10、Docker Compose ≥ v2.23.1（`docker compose version` 可用；版本说明见下文 "版本要求"） |
 | 端口 | 宿主机 `80`、`443` 可用（Caddy 对外）；`zeokeel` 的 8080 与 `db` 的 5432 不发布到宿主机 |
-| 内核 | cgroup v2（`stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs`）、user namespace 可用 |
+| 内核 | Linux ≥ 5.11（推荐 6.1 及以上）、cgroup v2（`stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs`）、user namespace 可用 |
 | loop | 宿主机 loop 模块可用、容器有 loop 设备访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行；`/dev/loop-control` 节点不存在时启动代码会按 10:237 自行 `mknod`，不需要 compose 映射设备节点）。沙箱的 `sandbox.img` 只读挂载与每用户磁盘限额都依赖 loop；宿主缺少 loop 模块/权限时平台仍可启动，但沙箱自动降级并打印原因 |
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
-| 资源 | 至少 4 核、4 GB 内存（建议 8 GB 以上）；每个正在执行命令的助理电脑默认最多用 1 核、1 GB 内存，按同时使用的人数加。本体镜像下载约 0.8 GB、解压后约 3.1 GB，Docker 所在磁盘至少留 20 GB |
-| 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。按「员工数 × 工作区上限 + 同时会话数 × 临时空间上限」预留，上限可在管理界面调整（见第 4 节） |
+| 资源 | 至少 4 核、4 GB 内存，按员工数选档位见下文 "推荐配置"；本体镜像下载约 0.8 GB、解压后约 3.1 GB |
+| 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。容量按下文 "推荐配置" 的硬盘一栏预留，上限可在管理界面调整（见第 4 节） |
 | 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.12`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+
+### 版本要求
+
+| 项目 | 最低 | 推荐 | 说明 |
+|---|---|---|---|
+| CPU 架构 | x86_64（amd64） | — | 镜像只发布 linux/amd64 |
+| Linux 内核 | 5.11 | 6.1 及以上 | 沙箱在 user namespace 里挂 overlay 需要 5.11 起的 `userxattr`；loop 磁盘镜像用的 `LOOP_CONFIGURE` 需要 5.8；5.14 起有 `cgroup.kill`（更早的内核逐个结束进程）。CentOS 7、RHEL 8 等 5.11 以下的内核不能运行沙箱 |
+| cgroup | v2（统一层级） | — | `stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs` |
+| Docker Engine | 20.10 | 最新稳定版 | 20.10 起支持容器私有 cgroup namespace（compose 的 `cgroup: private`） |
+| Docker Compose | v2.23.1 | 最新 v2 | compose 文件用内联 `configs.content` 提供初始化脚本与 Caddyfile，v2.23.1 起支持 |
+| 发行版 | — | Ubuntu 22.04 / 24.04 LTS、Debian 12 / 13 | 满足上面内核与 cgroup 要求的其他发行版也可以。已实测：Ubuntu 24.04（内核 6.8）、Debian 13（内核 6.12），Docker 29 |
+| 硬盘 | 本地 ext4 / xfs | SSD 或 NVMe | 不能放在 NFS、tmpfs 上 |
+
+### 推荐配置
+
+| 档位 | CPU | 内存 | 硬盘 | 同时执行的助理任务（默认） | 推荐员工数 |
+|---|---|---|---|---|---|
+| 体验 | 4 核 | 4 GB | 100 GB | 约 3 个 | 试用，20 人以内 |
+| 小团队 | 4 核 | 8 GB | 250 GB | 约 6 个 | 50 人以内 |
+| 部门 / 小型企业 | 8 核 | 16 GB | 1 TB | 约 12 个 | 50–200 人 |
+| 中型企业 | 16 核 | 32 GB | 2 TB | 约 25 个 | 200–500 人 |
+| 大型企业 | 32 核 | 64 GB | 4 TB | 约 50 个 | 500–1000 人 |
+
+- **人数怎么估的**：同时执行的助理任务数默认取本机可用内存（GB）× 80%（每个任务按默认内存上限 1 GB 计），超出的任务排队，对话优先，不会报错（管理员可在 "运行环境 → 资源限额" 调整）。推荐员工数按 "高峰时 5%–10% 的员工同时在让助理办事" 估算。只用业务应用、不用助理的员工占用的资源少得多，同一台机器能支持更多人。
+- **CPU**：每个正在执行命令的助理电脑默认最多用 1 核；助理大部分时间在等模型回复，所以核数按同时执行数的一半左右配置，其余留给数据库与平台。
+- **硬盘**：每位员工一个工作区（默认上限 2 GB）；它们是稀疏文件，按实际写入占用。表中按 "系统与数据库约 50 GB + 员工数 × 工作区上限 × 2" 估算，留出增长与备份前复制的余量。调低工作区上限（"运行环境 → 资源限额"）可以相应减少。
+- **数据库内存**：16 GB 及以上的档位，在 compose 的 `db.command` 里加 `-c shared_buffers=<约内存的 1/8>`（例如 32 GB 机器设 `4GB`）与 `-c effective_cache_size=<约内存的 1/2>`；平台与数据库同机，不要按数据库独占时的 25% 设置。
+- **超过 1000 人**：先按大型企业档部署，上线后按实际的同时执行数、数据库负载评估，再决定是否换更大的机器。
+- 这些档位是规划估算，还没有在每一档硬件上做压测。上线后用 `zeokeel doctor` 与管理后台 "系统状态"、"运行环境" 页观察，按需调整。
 
 ### 安装前逐项检查
 
@@ -34,7 +63,9 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 
 ```bash
 uname -m                              # x86_64
-docker compose version                # Docker Compose version v2.x
+uname -r                              # ≥ 5.11
+docker version --format '{{.Server.Version}}'   # ≥ 20.10
+docker compose version                # ≥ v2.23.1
 stat -fc %T /sys/fs/cgroup            # cgroup2fs
 sudo modprobe loop && ls /dev/loop-control   # 存在（没有也能启动，但沙箱会降级）
 cat /proc/sys/user/max_user_namespaces       # 大于 0

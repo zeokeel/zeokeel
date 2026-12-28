@@ -302,7 +302,7 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 | 镜像与编排 | 唯一本体镜像 `ghcr.io/zeokeel/zeokeel:v1.0.1`（root、iproute2/nftables/e2fsprogs、`/app/sandbox.img`、`/etc/subuid`）；唯一 compose 已设置 root、`cap_add: [SYS_ADMIN, MKNOD, SETUID, SETGID, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, NET_ADMIN, SYS_RESOURCE]`、`seccomp=unconfined`、`apparmor=unconfined`、`cgroup: private`、`read_only: true`、tmpfs `/tmp`/`/run`、`device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']`；compose 不映射 `/dev/loop-control` 设备节点，启动代码在节点缺失时自行 `mknod c 10:237`。**禁止 `--privileged`**（第 16.7 节）；只有唯一本体镜像与唯一 compose 编排 |
 | cgroup 初始化 | compose 使用 `cgroup: private`，不挂载宿主 `/sys/fs/cgroup`（ADR-457）。启动代码把容器自己的 `/sys/fs/cgroup` 重新挂成可写 cgroup2，把容器内现有进程迁入叶子 `/sys/fs/cgroup/init`，在根启用 `cpu`/`memory`/`pids`，再创建 `/sys/fs/cgroup/zeokeel` 委派子树；沙箱 cgroup 嵌套在容器 cgroup 下，受容器资源限制约束，容器内看不到宿主 cgroup 树。cgroup v2 不允许有进程的节点给子节点启用控制器，所以必须先迁入 `init`。每次启动幂等；没有独立的初始化服务 |
 | 内核能力 | user namespace（`/proc/sys/user/max_user_namespaces` > 0）、cgroup v2 已挂载且可委派、`/etc/subuid` 与 `/etc/subgid` 覆盖配置的 `runtime.uid_range`（镜像内置 `root:100000:2147383648`，默认 `100000–2147483647`；平台以 root 直接写 `uid_map`，不覆盖时 doctor 只告警，ADR-524）；当前实现通过 userns 单映射 `0→host_uid` + workspace 递归 `Lchown` 切换属主（同用户并发会话需串行化） |
-| 卷与数据盘 | `./data/users` 挂为 `/var/lib/zeokeel/users`（根文件系统仍 `read_only: true`），属于用户数据并纳入备份；`./data` 必须在本地 ext4/xfs，不能是 NFS/tmpfs；rootfs **不**落宿主机、不在宿主机保留 rootfs 目录；数据盘容量按 500 用户 × 2GB × 2 冗余估算约 2TB，workspace 不随重置清空 |
+| 卷与数据盘 | `./data/users` 挂为 `/var/lib/zeokeel/users`（根文件系统仍 `read_only: true`），属于用户数据并纳入备份；`./data` 必须在本地 ext4/xfs，不能是 NFS/tmpfs；rootfs **不**落宿主机、不在宿主机保留 rootfs 目录；数据盘容量按 15.3.5 估算（500 用户约 2 TB），workspace 不随重置清空 |
 | rootfs 镜像 | 镜像内置 `/app/sandbox.img`（ext4；Node 26.15、Python 3/pip/uv、pnpm/yarn、pandoc、OfficeCLI、LibreOffice headless、tesseract OCR 与办公软件、OfficeCLI 官方技能、`zeokeel-call`，来源见 `deploy/rootfs/sources.lock` 与 `pip-requirements.txt`）；由 `deploy/rootfs/build-rootfs.sh --format img` 构建；启动代码只读 loop 挂载到容器内 `/run/zeokeel/sandbox/<sha256>` 作为 overlay lowerdir。**不落宿主机、不解压碎文件、没有手工导入/列出 rootfs 的步骤**；改动 rootfs 需要重建并发布本体镜像。宿主缺少 loop 模块/容器无 loop 设备权限时 rootfs 无法挂载：容器仍可创建，启动代码告警、沙箱自动降级；需宿主加载 loop 模块（`modprobe loop`）后重启容器 |
 | 磁盘硬限制 | 镜像带 e2fsprogs（`mkfs.ext4`/`resize2fs`/`e2fsck`）；compose 放行 `b 7:*`、`c 10:237`，启动代码在 `/dev/loop-control` 缺失时自行 `mknod`（compose 不映射设备节点）。`runtime.disk.mode: auto`：loop 可用时每用户稀疏 ext4 镜像（`users/.disks/<用户>.img`，硬限制，`df` 显示配额）；不可用时退回 `measure` 软限制并告警；`./data` 不能在多宿主间共享 |
 | 出网 | `runtime.egress.network: auto`：容器有 `NET_ADMIN` 与 `ip`/`nft`，每会话 veth + nftables 透明代理；失败自动回退环回代理并写 `Warnings`，不声称强制出网。只有 `NetworkProbe` 通过、doctor `egress-network=ok` 且执行结果无回退告警时，才可声称该次执行强制经代理 |
@@ -344,6 +344,37 @@ v1.0.0 唯一交付形态是**单 compose 三服务**（ADR-454）：Release 只
 - 哈希分区的 32 个分区各自由 autovacuum 处理，阈值按分区大小计算，默认参数即可；不要对分区单独关闭 autovacuum。
 
 **降级与回退**：单 compose 没有关闭沙箱的功能开关。宿主不支持时启动自检自动降级，沙箱不再可用但其他功能继续；`/var/lib/zeokeel/users` 保留不删（`zeokeel runtime gc` 另行回收），已产生的任务卡转为 `blocked` 并提示用户，不丢数据。版本回退通过备份 `./data` 后使用旧版本 compose 与镜像；跨大版本不支持直接回退。
+
+### 15.3.5 版本要求与推荐配置（ADR-547）
+
+单 compose 部署（15.3.1）把平台、数据库与助理电脑放在同一台机器上。
+
+| 项目 | 最低 | 推荐 | 说明 |
+|---|---|---|---|
+| CPU 架构 | x86_64（amd64） | — | 镜像只发布 linux/amd64 |
+| Linux 内核 | 5.11 | 6.1 及以上 | 沙箱在 user namespace 里挂 overlay 需要 5.11 起的 `userxattr`；loop 磁盘镜像用的 `LOOP_CONFIGURE` 需要 5.8；5.14 起有 `cgroup.kill`（更早的内核逐个结束进程）。CentOS 7、RHEL 8 等 5.11 以下的内核不能运行沙箱 |
+| cgroup | v2（统一层级） | — | `stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs` |
+| Docker Engine | 20.10 | 最新稳定版 | 20.10 起支持容器私有 cgroup namespace（compose 的 `cgroup: private`） |
+| Docker Compose | v2.23.1 | 最新 v2 | compose 文件用内联 `configs.content` 提供初始化脚本与 Caddyfile，v2.23.1 起支持 |
+| 发行版 | — | Ubuntu 22.04 / 24.04 LTS、Debian 12 / 13 | 满足上面内核与 cgroup 要求的其他发行版也可以。已实测：Ubuntu 24.04（内核 6.8）、Debian 13（内核 6.12），Docker 29 |
+| 硬盘 | 本地 ext4 / xfs | SSD 或 NVMe | 不能放在 NFS、tmpfs 上 |
+
+按员工数的推荐配置：
+
+| 档位 | CPU | 内存 | 硬盘 | 同时执行的助理任务（默认） | 推荐员工数 |
+|---|---|---|---|---|---|
+| 体验 | 4 核 | 4 GB | 100 GB | 约 3 个 | 试用，20 人以内 |
+| 小团队 | 4 核 | 8 GB | 250 GB | 约 6 个 | 50 人以内 |
+| 部门 / 小型企业 | 8 核 | 16 GB | 1 TB | 约 12 个 | 50–200 人 |
+| 中型企业 | 16 核 | 32 GB | 2 TB | 约 25 个 | 200–500 人 |
+| 大型企业 | 32 核 | 64 GB | 4 TB | 约 50 个 | 500–1000 人 |
+
+- **人数怎么估的**：同时执行的助理任务数默认取本机可用内存（GB）× 80%（每个任务按默认内存上限 1 GB 计），超出的任务排队，对话优先，不会报错（管理员可在 "运行环境 → 资源限额" 调整）。推荐员工数按 "高峰时 5%–10% 的员工同时在让助理办事" 估算。只用业务应用、不用助理的员工占用的资源少得多，同一台机器能支持更多人。
+- **CPU**：每个正在执行命令的助理电脑默认最多用 1 核；助理大部分时间在等模型回复，所以核数按同时执行数的一半左右配置，其余留给数据库与平台。
+- **硬盘**：每位员工一个工作区（默认上限 2 GB）；它们是稀疏文件，按实际写入占用。表中按 "系统与数据库约 50 GB + 员工数 × 工作区上限 × 2" 估算，留出增长与备份前复制的余量。调低工作区上限（"运行环境 → 资源限额"）可以相应减少。
+- **数据库内存**：16 GB 及以上的档位，在 compose 的 `db.command` 里加 `-c shared_buffers=<约内存的 1/8>`（例如 32 GB 机器设 `4GB`）与 `-c effective_cache_size=<约内存的 1/2>`；平台与数据库同机，不要按数据库独占时的 25% 设置。
+- **超过 1000 人**：先按大型企业档部署，上线后按实际的同时执行数、数据库负载评估，再决定是否换更大的机器。
+- 这些档位是规划估算，还没有在每一档硬件上做压测。上线后用 `zeokeel doctor` 与管理后台 "系统状态"、"运行环境" 页观察，按需调整。
 
 ## 15.4 升级
 

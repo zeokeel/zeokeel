@@ -6,8 +6,8 @@
 
 | 项目 | 最低要求 |
 |---|---|
-| 系统 | Linux amd64，cgroup v2，Docker Engine + Docker Compose v2 |
-| 资源 | 4 核、4 GB 内存（建议 8 GB）；Docker 所在磁盘至少 20 GB 空闲 |
+| 系统 | Linux amd64，内核 ≥ 5.11，cgroup v2，Docker Engine ≥ 20.10 + Docker Compose ≥ v2.23.1 |
+| 资源 | 4 核、4 GB 内存、100 GB 硬盘可以试用；正式使用按员工数选档位，见 [推荐配置](install.md#推荐配置) |
 | 网络 | 能拉取 `ghcr.io` 与 Docker Hub 的镜像；宿主 80、443 端口空闲 |
 | 域名（可选） | 想用 HTTPS 和浏览器插件时，准备一个解析到这台机器的域名 |
 

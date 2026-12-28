@@ -80,10 +80,22 @@ curl -fsSLO https://github.com/zeokeel/zeokeel/releases/latest/download/docker-c
 docker compose up -d
 ```
 
-- 需要 Linux amd64、Docker Compose v2、cgroup v2、user namespace 与 loop 设备（沙箱用；不满足时平台照常启动，沙箱自动降级并打印原因），以及能访问 GHCR 与 Docker Hub（或内网镜像）。
+- 需要 Linux amd64、内核 ≥ 5.11（推荐 6.1 及以上）、Docker Engine ≥ 20.10、Docker Compose ≥ v2.23.1、cgroup v2、user namespace 与 loop 设备（沙箱用；不满足时平台照常启动，沙箱自动降级并打印原因），以及能访问 GHCR 与 Docker Hub（或内网镜像）。
 - 首次启动自动生成密钥、初始化数据库；管理员 `admin` 的初始密码在首次启动日志和 `./data/secrets/platform_admin_password`。默认访问 `http://localhost`，正式环境只改 compose 里的 `x-site-url` 一行（Caddy 自动 HTTPS）。
 - 首次使用前在 "平台管理 → AI 模型" 配置模型；在 "平台管理 → 应用" 从模板新建应用。
 - 升级：`docker compose pull && docker compose up -d`。备份：`docker compose down` 后复制 `./data`，KEK 离线另存。
+
+## 推荐配置
+
+| 档位 | CPU | 内存 | 硬盘 | 同时执行的助理任务（默认） | 推荐员工数 |
+|---|---|---|---|---|---|
+| 体验 | 4 核 | 4 GB | 100 GB | 约 3 个 | 试用，20 人以内 |
+| 小团队 | 4 核 | 8 GB | 250 GB | 约 6 个 | 50 人以内 |
+| 部门 / 小型企业 | 8 核 | 16 GB | 1 TB | 约 12 个 | 50–200 人 |
+| 中型企业 | 16 核 | 32 GB | 2 TB | 约 25 个 | 200–500 人 |
+| 大型企业 | 32 核 | 64 GB | 4 TB | 约 50 个 | 500–1000 人 |
+
+人数按高峰时 5%–10% 的员工同时让助理办事估算；同时执行的助理任务默认取内存（GB）× 80%，超出的排队。硬盘按 "约 50 GB + 员工数 × 工作区上限 2 GB × 2" 估算。版本要求、估算方法与数据库内存设置见 [安装与部署](docs/user/install.md#推荐配置)。这些档位是规划估算，还没有在每一档硬件上做压测。
 
 ## 文档
 
