@@ -216,7 +216,7 @@ func TestM2DocumentTemplates(t *testing.T) {
 		require.NotEmpty(t, deps, "%v", me)
 		dept := deps[0].(map[string]any)["id"]
 		cat := f.must("expense_category", "create", map[string]any{"code": "M2CAT", "name": "M2 培训费", "single_limit": "100000.00"})["id"].(string)
-		bud := f.must("budget", "create", map[string]any{"department": dept, "year": time.Now().Year(), "category": cat, "amount": "500.00"})["id"].(string)
+		bud := f.must("budget", "create", map[string]any{"department": dept, "year": appNow().Year(), "category": cat, "amount": "500.00"})["id"].(string)
 		used := func() string { return num(f.rec("budget", bud)["used"]) }
 
 		claim := func(alias, amount string) string {
@@ -258,7 +258,7 @@ func TestM2DocumentTemplates(t *testing.T) {
 		// M3 组织审批（ADR-072、073）：超过 5 万元 → 逐级上级（与部门经理同一人时去重跳过）→ 财务总监与财务并行会签；
 		// 部门经理通过后抄送财务。
 		cat3 := f.must("expense_category", "create", map[string]any{"code": "M3CAT", "name": "M3 设备费", "single_limit": "1000000.00"})["id"].(string)
-		bud3 := f.must("budget", "create", map[string]any{"department": dept, "year": time.Now().Year(), "category": cat3, "amount": "100000.00"})["id"].(string)
+		bud3 := f.must("budget", "create", map[string]any{"department": dept, "year": appNow().Year(), "category": cat3, "amount": "100000.00"})["id"].(string)
 		big := f.must("expense_claim", "create", map[string]any{"title": "M3 大额报销", "payee_name": "测试员工", "payee_account": "6222000011112222",
 			"lines": []any{map[string]any{"category": cat3, "summary": "设备采购", "occurred_on": "%today", "amount": "60000.00"}}})["id"].(string)
 		f.ids["big"], f.obj["big"] = big, "expense_claim"

@@ -165,6 +165,8 @@ test.describe
       key = `trip${Date.now().toString(36).slice(-5)}`
       const describe = page.locator('[data-zk="describe"]')
       await describe.getByLabel('需求描述').fill('我需要一个出差管理系统：员工提交出差申请')
+      // 名称与标识收在 "应用名称与标识" 高级区里，展开后仍可自定义（ADR-555）
+      await describe.locator('[data-zk="identity-advanced"] summary').click()
       await describe.getByLabel('应用名称').fill('出差管理')
       await describe.getByLabel('应用标识').fill(key)
       await describe.locator('[data-action="create"]').click()

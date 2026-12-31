@@ -176,6 +176,8 @@ test('e2e 10：/new 描述需求 → 假模型提议 → 全部接受 → 预览
   const key = `leave${Date.now().toString(36).slice(-5)}`
   const describe = page.locator('[data-zk="describe"]')
   await describe.getByLabel('需求描述').fill(REQUIREMENT)
+  // 名称与标识收在 "应用名称与标识" 高级区里，展开后仍可自定义（ADR-555）
+  await describe.locator('[data-zk="identity-advanced"] summary').click()
   await describe.getByLabel('应用名称').fill('请假管理')
   await describe.getByLabel('应用标识').fill(key)
   await describe.locator('[data-action="create"]').click()
