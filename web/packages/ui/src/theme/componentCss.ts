@@ -16,6 +16,8 @@ export function componentCss(t: Tokens): string {
 .zk-card-link:focus-visible{outline:2px solid ${v('color.focusRing')};outline-offset:2px;}
 /* 默认实底同样使用 16px 面板圆角（antd 默认取 borderRadiusLG=卡片 12px）；重复类名盖过 antd CSS-in-JS 注入顺序 */
 .ant-dropdown .ant-dropdown-menu.ant-dropdown-menu,.ant-select-dropdown.ant-select-dropdown,.ant-popover .ant-popover-container.ant-popover-container,.ant-picker-dropdown .ant-picker-panel-container.ant-picker-panel-container{border-radius:var(--zk-radius-panel);}
+/* 实底默认也不让 antd 的进场缩放改外层浮层位置（ADR-499 的玻璃修正同样适用于实底）；缩放只在内层面板做 */
+.ant-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-select-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-picker-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-popover:is([class*="-enter"],[class*="-appear"]),.ant-cascader-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-tree-select-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-mentions-dropdown:is([class*="-enter"],[class*="-appear"]),.ant-modal:is([class*="-enter"],[class*="-appear"]){transform:none!important;}
 .zk-section{background:${v('color.bgContainer')};border:1px solid ${v('color.border')};border-radius:${t.radius.card}px;}
 .zk-section-head{display:flex;align-items:center;justify-content:space-between;gap:${t.space[3]}px;padding:${t.space[4]}px ${t.layout.cardPadding}px;border-bottom:1px solid ${v('color.split')};}
 .zk-section-title{margin:0;font-size:${t.font.size.md}px;line-height:${t.font.lineHeight.md}px;font-weight:${t.font.weight.semibold};color:${v('color.text')};}

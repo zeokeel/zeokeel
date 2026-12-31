@@ -166,6 +166,23 @@ describe('登录页品牌区 token（第 12.12.1 节）', () => {
     }
   })
 
+  it('v3：实底默认下弹层进场不改外层缩放/位移，位置不漂移（不依赖沉浸外观）', () => {
+    const css = componentCss(tokens)
+    for (const sel of [
+      '.ant-dropdown',
+      '.ant-select-dropdown',
+      '.ant-picker-dropdown',
+      '.ant-popover',
+      '.ant-cascader-dropdown',
+      '.ant-tree-select-dropdown',
+      '.ant-mentions-dropdown',
+      '.ant-modal',
+    ]) {
+      expect(css).toContain(`${sel}:is([class*="-enter"],[class*="-appear"])`)
+    }
+    expect(css).toMatch(/\[class\*="-enter"\],\[class\*="-appear"\]\)\{transform:none!important;\}/)
+  })
+
   it('焦点环一律用 color.focusRing（不用 antd 的浅色 colorPrimaryBorder）', () => {
     const css = componentCss(tokens)
     for (const m of css.matchAll(/:focus-visible[^{]*\{([^}]*)\}/g)) {
