@@ -128,13 +128,16 @@ export function MobileLines(p: MobileLinesProps) {
             {shown.map((f) => {
               const v = formatValue(f, r[f.name], fmt)
               return v ? (
-                <div key={f.name} style={{ color: 'var(--adm-color-text-secondary, #666)', fontSize: 13 }}>
+                <div
+                  key={f.name}
+                  style={{ color: 'var(--adm-color-text-secondary, #666)', fontSize: tokens.font.size.compact }}
+                >
                   {f.title}：{v}
                 </div>
               ) : null
             })}
             {n > 0 && (
-              <div style={{ color: 'var(--m-error, #ff3141)', fontSize: 13 }} data-line-error={i}>
+              <div style={{ color: 'var(--m-error, #ff3141)', fontSize: tokens.font.size.compact }} data-line-error={i}>
                 {t('lines.rowHasErrors', { count: n })}
               </div>
             )}
@@ -154,7 +157,7 @@ export function MobileLines(p: MobileLinesProps) {
         </div>
       )}
       {errs.table.length > 0 && (
-        <div style={{ color: 'var(--m-error, #ff3141)', fontSize: 13 }} role="alert">
+        <div style={{ color: 'var(--m-error, #ff3141)', fontSize: tokens.font.size.compact }} role="alert">
           {errs.table.join('；')}
         </div>
       )}

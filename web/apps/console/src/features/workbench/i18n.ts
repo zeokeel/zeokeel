@@ -77,10 +77,13 @@ export const messages = {
       publish: '发布与版本',
       settings: '设置',
       advanced: '高级',
+      manual: '手动编辑',
+      manualHint: '通常用 AI 构建或修改即可；需要精细调整时再展开（数据模型、流程、页面、角色与高级设置）',
     },
     workbench: {
       browseTemplates: '浏览模板库',
       fromBlank: '从空白分步搭建',
+      aiCreate: '用 AI 创建',
       fromTemplateTitle: '从模板开始',
       fromTemplateHint: '每个模板都是可直接试用的完整应用，选一个最接近的，再按需调整。',
       browseAll: '浏览全部模板',
@@ -164,10 +167,14 @@ export const messages = {
       publish: 'Publish & versions',
       settings: 'Settings',
       advanced: 'Advanced',
+      manual: 'Manual editing',
+      manualHint:
+        'Usually AI can build or change the app; expand here for fine-grained model, flow, page, role and advanced settings',
     },
     workbench: {
       browseTemplates: 'Browse templates',
       fromBlank: 'Build step by step',
+      aiCreate: 'Create with AI',
       fromTemplateTitle: 'Start from a template',
       fromTemplateHint: 'Every template is a complete app you can try right away. Pick the closest one and adjust.',
       browseAll: 'Browse all templates',

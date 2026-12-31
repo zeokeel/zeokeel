@@ -871,7 +871,7 @@ body {
   min-height: 44px;
   padding: var(--zk-space-2) var(--zk-space-3);
   border: 1px solid var(--zk-color-split);
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: transparent;
   color: var(--zk-color-text);
   font: inherit;

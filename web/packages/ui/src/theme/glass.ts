@@ -274,7 +274,6 @@ ${on} .zk-glass-condense{animation:zk-glass-condense .5s ease-out both,zk-glass-
 @keyframes zk-glass-content{0%{opacity:0}40%{opacity:0}100%{opacity:1}}
 ${on} .ant-btn:not(.ant-btn-link){transition:transform .5s ${ease},background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .25s ease,--zk-glass-lit .4s ease,--zk-glass-press .45s ease;}
 ${on} :is(.ant-btn:not(.ant-btn-link),.zk-glass[data-pressable])[data-zk-press]{transform:scale(0.965);--zk-glass-press:1;--zk-glass-lit:1;transition-duration:.12s;}
-${on} .ant-btn:not(.ant-btn-icon-only):not(.ant-btn-link):not(.ant-btn-text){border-radius:999px;}
 ${primary},${primary}:is(:hover,:active,:focus-visible){background-color:color-mix(in srgb,var(--zk-color-primary) var(--zk-glass-tint),transparent);background-image:${glow('rgba(255,255,255,.4)', '40px + 200px')},linear-gradient(180deg,rgba(255,255,255,${TINT_SHEEN / 100}),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.1),0 6px 16px -8px color-mix(in srgb,var(--zk-color-primary) 70%,transparent);}
 ${primary}:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.14),0 10px 22px -10px color-mix(in srgb,var(--zk-color-primary) 80%,transparent);}
 ${on} .ant-btn-primary.ant-btn-loading{background-image:linear-gradient(105deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.32) 50%,rgba(255,255,255,0) 70%);background-size:220% 100%;animation:zk-glass-sweep 1.4s linear infinite;}

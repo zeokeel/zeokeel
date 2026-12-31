@@ -1,4 +1,5 @@
-// 第八轮 r8glass（ADR-435～439）：液态玻璃主题、内置矢量背景、自定义背景、减少透明度、全站默认；
+// 第八轮 r8glass（ADR-435～439）+ v3 默认实底 / 沉浸外观开关（ADR-553）：默认实底、可选液态玻璃、
+// 内置矢量背景、自定义背景、减少透明度、全站默认；
 // 自查截图（ZEOKEEL_R8GLASS_SHOTS=1 时生成全部宽度 × 明暗 × 背景的组合）。
 import type { Page } from '@playwright/test'
 import type { MockBackend } from '../../mock/backend.ts'
@@ -71,7 +72,14 @@ test('AI 首页敞开：背景直接透出来，待办与下一步是玻璃卡�
   expect(await siderAlpha(page, '.zk-shell-col')).toBeGreaterThan(0.5)
 })
 
-test('选择内置背景：外壳变为玻璃侧栏 + 内容层，背景是独立 SVG；减少透明度后为实底；刷新后保持 @mock', async ({
+test('认证页（登录）是固定品牌场景：默认保持液态玻璃 @mock', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/login')
+  await expect(page.locator('.zk-auth-card')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-zk-glass', 'on')
+})
+
+test('默认实底；开启沉浸外观后外壳变为玻璃侧栏 + 内容层、可选内置背景；减少透明度后为实底；刷新后保持 @mock', async ({
   page,
   context,
   backend,
@@ -83,7 +91,14 @@ test('选择内置背景：外壳变为玻璃侧栏 + 内容层，背景是独�
   await loginAs('sales1')
   await page.goto('/me/appearance')
   await expect(page.locator('[data-page="me-appearance"]')).toBeVisible()
-  // 默认纯色：没有背景层
+  // 默认实底：不开启玻璃、不铺环境光、没有背景层；背景选择在开启沉浸外观后才出现
+  await expect(page.locator('html')).toHaveAttribute('data-zk-glass', 'off')
+  await expect(page.locator('[data-zk="backdrop"]')).toHaveCount(0)
+  await expect(page.locator('[data-action="appearance-bg-ridge"]')).toHaveCount(0)
+  expect(await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundImage)).toBe('none')
+  // 开启沉浸外观：纯色也有玻璃与环境光，仍没有背景图
+  await page.locator('[data-zk="appearance-immersive"]').click()
+  await expect(page.locator('html')).toHaveAttribute('data-zk-glass', 'on')
   await expect(page.locator('[data-zk="backdrop"]')).toHaveCount(0)
   await page.locator('[data-action="appearance-bg-ridge"]').click()
   await expect(page.locator('[data-action="appearance-bg-ridge"]')).toHaveAttribute('aria-checked', 'true')
@@ -128,6 +143,8 @@ test('自定义背景：上传 → 选中 "我的图片"，出现模糊与淡化
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
   await page.goto('/me/appearance')
+  await page.locator('[data-zk="appearance-immersive"]').click()
+  await expect(page.locator('html')).toHaveAttribute('data-zk-glass', 'on')
   await page.locator('[data-zk="appearance-file-me"]').setInputFiles({
     name: 'bg.png',
     mimeType: 'image/png',
@@ -159,7 +176,7 @@ test('管理员设置全站默认背景；成员没选过背景时看到它 @moc
   await expect(page.locator('[data-action="appearance-bg-mist"]')).toContainText('全站默认')
 })
 
-test('员工没有全站默认设置；个人菜单 "外观" 里有 "背景与透明度" 入口 @mock', async ({ page, crm: _crm, loginAs }) => {
+test('员工没有全站默认设置；个人菜单 "外观" 里有 "外观设置" 入口 @mock', async ({ page, crm: _crm, loginAs }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
   await page.goto('/assistant')

@@ -334,6 +334,26 @@ test("真实 Chromium：页内横幅与「停止」", { skip: chromium ? false :
     };
     const btn = find(doc.root);
     assert.ok(btn, "横幅里应有「停止」按钮");
+    // v3 浮动控制条（ADR-554）：居中、白底、12px 圆角；停止按钮 8px 圆角 / 28px 高，不再是整行黑色调试条。
+    await probe.send("DOM.enable");
+    await probe.send("CSS.enable");
+    const findClass = (n, cls) => {
+      if (n.nodeName === "DIV" && (n.attributes || []).join(" ").includes(cls)) return n;
+      for (const c of [...(n.children || []), ...(n.shadowRoots || [])]) { const r = findClass(c, cls); if (r) return r; }
+      return null;
+    };
+    const bar = findClass(doc.root, "bar");
+    assert.ok(bar, "横幅里应有浮动控制条");
+    const computed = async (node) => Object.fromEntries((await probe.send("CSS.getComputedStyleForNode", { nodeId: node.nodeId })).computedStyle.map((v) => [v.name, v.value]));
+    const barStyle = await computed(bar);
+    assert.equal(barStyle["border-top-left-radius"], "12px");
+    assert.equal(barStyle["background-color"], "rgb(255, 255, 255)");
+    assert.equal(barStyle["margin-top"], "12px");
+    assert.ok(parseFloat(barStyle.width) < 600, "横幅应为紧凑浮动条，不铺满整行：" + barStyle.width);
+    const stopStyle = await computed(btn);
+    assert.equal(stopStyle["border-top-left-radius"], "8px");
+    assert.equal(stopStyle["height"], "28px");
+    assert.equal(stopStyle["background-color"], "rgb(200, 50, 47)");
     const box = await probe.send("DOM.getBoxModel", { backendNodeId: btn.backendNodeId });
     const q = box.model.content;
     const x = (q[0] + q[2]) / 2, y = (q[1] + q[5]) / 2;

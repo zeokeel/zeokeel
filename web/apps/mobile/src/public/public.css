@@ -323,7 +323,7 @@
 .pf-tag {
   display: inline-block;
   padding: 0 10px;
-  border-radius: 999px;
+  border-radius: var(--zk-radius-tag);
   background: color-mix(in srgb, var(--pf-primary) 12%, white);
   color: var(--pf-primary);
   font-weight: 600;

@@ -20,7 +20,7 @@ body{background:${v('color.bgLayout')};color:${v('color.text')};font-family:${t.
 code,kbd,pre,samp{font-family:${t.font.familyMono};}
 a{text-underline-offset:3px;}
 mark{background:color-mix(in srgb, ${v('color.primary')} 18%, transparent);color:inherit;border-radius:2px;padding:0 1px;}
-.ant-table-thead>tr>th{white-space:nowrap;}
+.ant-table-wrapper .ant-table-thead>tr>th.ant-table-cell{white-space:nowrap;font-size:${t.font.size.compact}px;line-height:${t.font.lineHeight.compact}px;font-weight:${t.font.weight.medium};}
 .zk-col-actions{box-shadow:-6px 0 6px -6px ${v('color.split')}, inset 1px 0 0 ${v('color.split')};}
 .zk-num{font-variant-numeric:tabular-nums;text-align:right;}
 .zk-tabular{font-variant-numeric:tabular-nums;}

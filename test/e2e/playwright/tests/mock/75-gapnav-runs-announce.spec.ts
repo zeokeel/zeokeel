@@ -100,6 +100,7 @@ test('工作室设置：集成与访问卡片按能力链接密钥、入站接�
   backend.on('crm.inbound.list', () => ({ items: [] }))
   await loginAs('admin')
   await page.goto('/studio/crm/settings')
+  await page.locator('[data-zk="app-settings-more"] summary').click()
   const card = page.locator('[data-zk="settings-subpages"]')
   await expect(card).toContainText('集成与访问')
   await expect(card.locator('[data-action="settings-secrets"]')).toHaveAttribute('href', '/studio/crm/settings/secrets')

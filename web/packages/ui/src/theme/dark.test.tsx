@@ -23,9 +23,12 @@ describe('暗色 token', () => {
     textSecondary: c.textSecondary,
     textTertiary: c.textTertiary,
     primary: c.primary,
+    primaryHover: c.primaryHover,
+    primaryActive: c.primaryActive,
     success: c.success,
     warning: c.warning,
     error: c.error,
+    errorHover: c.errorHover,
   }
   for (const [tn, tv] of Object.entries(texts)) {
     for (const [bn, bv] of Object.entries(backgrounds)) {
@@ -66,6 +69,9 @@ describe('暗色主题接线', () => {
     expect(antdTheme(darkTokens).algorithm).toBeDefined()
     expect(antdTheme(tokens).algorithm).toBeUndefined()
     expect(antdTheme(darkTokens).token?.colorBgContainer).toBe(darkTokens.color.bgContainer)
+    expect(antdTheme(darkTokens).token?.colorPrimaryHover).toBe(darkTokens.color.primaryHover)
+    expect(antdTheme(darkTokens).token?.colorPrimaryActive).toBe(darkTokens.color.primaryActive)
+    expect(antdTheme(darkTokens).token?.colorErrorHover).toBe(darkTokens.color.errorHover)
   })
   it('CSS 变量含状态色；暗色时声明 color-scheme', () => {
     expect(cssVariables()['--zk-status-green-fg']).toBe(tokens.status.green.fg)

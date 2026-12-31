@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createApiClient } from '@zeokeel/api-client'
+import { type AppItemV2, createApiClient } from '@zeokeel/api-client'
 import { PERMISSIONS_QUERY_KEY, RendererProvider } from '@zeokeel/renderer'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -77,5 +77,27 @@ describe('统一外壳的二级侧栏（ADR-424）', () => {
     expect(html).not.toContain('>工作台<')
     expect(html).not.toContain('href="/admin/users"')
     expect(html).not.toContain('data-action="back-to-ai"')
+  })
+
+  it('构建工作室：AI 优先，手动编辑收进折叠子菜单；进入手动编辑页时自动展开（ADR-555）', async () => {
+    const app = {
+      key: 'crm',
+      name: '客户关系管理',
+      status: 'active',
+      origin: 'blank',
+      hasDraft: false,
+      myAccess: { admin: true, develop: true, manage: true, prod: true, test: true },
+    } as AppItemV2
+    const nav = (path: string) =>
+      render(<SidebarNav context={{ kind: 'studio', app: 'crm' }} canSeeTemplates={false} apps={[app]} />, path)
+    const overview = await nav('/studio/crm')
+    expect(overview).toContain('href="/studio/crm/build"')
+    expect(overview).toContain('AI 构建')
+    expect(overview).toContain('ant-menu-submenu')
+    expect(overview).toContain('手动编辑')
+    expect(overview).not.toContain('href="/studio/crm/model"')
+    const manual = await nav('/studio/crm/model')
+    expect(manual).toContain('href="/studio/crm/model"')
+    expect(manual).toContain('href="/studio/crm/settings"')
   })
 })

@@ -2,13 +2,16 @@
 export const messages = {
   'zh-CN': {
     appearancePage: {
-      hint: '主题、背景图和透明度只影响你自己看到的界面，换一台设备登录也一样。',
+      hint: '主题、界面效果、背景图和透明度只影响你自己看到的界面，换一台设备登录也一样。',
       theme: '主题',
       themes: { light: '浅色', dark: '深色', system: '跟随系统' },
+      effect: '界面效果',
+      immersive: '沉浸玻璃',
+      immersiveHint: '开启后侧栏、菜单、弹窗与输入框使用液态玻璃，可叠加环境光与背景图；关闭为默认的清晰实底。',
       background: '背景',
       backgroundHint:
-        '默认的「纯色」也是液态玻璃：侧栏、卡片、弹层与输入框半透明，透出柔和的背景光；选一张背景图后换成透出图片。表格与对话正文始终清晰。',
-      plain: '纯色（液态玻璃）',
+        '开启沉浸玻璃后可选择背景图：内置背景与「我的图片」会透过侧栏和浮层显示；表格与对话正文始终清晰。',
+      plain: '纯色',
       custom: '我的图片',
       builtin: {
         aurora: '柔光',
@@ -56,13 +59,17 @@ export const messages = {
   },
   'en-US': {
     appearancePage: {
-      hint: 'Theme, background and transparency only affect what you see, on every device you sign in to.',
+      hint: 'Theme, interface effect, background and transparency only affect what you see, on every device you sign in to.',
       theme: 'Theme',
       themes: { light: 'Light', dark: 'Dark', system: 'Match system' },
+      effect: 'Interface effect',
+      immersive: 'Immersive glass',
+      immersiveHint:
+        'Adds liquid glass to sidebars, menus, dialogs and inputs, with an optional ambient glow and background image. Off keeps the default crisp solid surfaces.',
       background: 'Background',
       backgroundHint:
-        'Even the default Solid uses liquid glass: sidebars, cards, pop-ups and inputs are translucent over a soft ambient glow; pick a background image to show that image instead. Tables and chat text stay crisp.',
-      plain: 'Solid (liquid glass)',
+        'With immersive glass on, pick a background image. Built-in images and My image show through sidebars and overlays; tables and chat text stay crisp.',
+      plain: 'Solid',
       custom: 'My image',
       builtin: {
         aurora: 'Soft light',

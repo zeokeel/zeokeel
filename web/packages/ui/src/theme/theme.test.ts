@@ -12,10 +12,15 @@ describe('antdTheme', () => {
     expect(t.token?.colorText).toBe('#1D2129')
     expect(t.token?.colorTextTertiary).toBe(tokens.color.textTertiary)
     expect(t.token?.controlHeight).toBe(36)
-    expect(t.token?.borderRadius).toBe(6)
-    expect(t.token?.borderRadiusLG).toBe(8)
+    expect(t.token?.borderRadius).toBe(8)
+    expect(t.token?.borderRadiusLG).toBe(12)
     expect(t.token?.fontSize).toBe(14)
     expect(t.token?.fontFamily).toBe(tokens.font.family)
+    expect(t.token?.colorPrimaryHover).toBe(tokens.color.primaryHover)
+    expect(t.token?.colorPrimaryActive).toBe(tokens.color.primaryActive)
+    expect(t.token?.colorLinkHover).toBe(tokens.color.primaryHover)
+    expect(t.token?.colorLinkActive).toBe(tokens.color.primaryActive)
+    expect(t.token?.colorErrorHover).toBe(tokens.color.errorHover)
   })
   it('顶栏与侧边栏为浅色（禁止深色大色块）', () => {
     const t = antdTheme(tokens)
@@ -31,9 +36,10 @@ describe('antdTheme', () => {
     expect(t.components?.Menu?.itemHeight).toBe(tokens.control.heightSM + 2)
     expect(tokens.color.fillActive).not.toBe(tokens.color.fillHover)
   })
-  it('对话框、抽屉圆角 12', () => {
+  it('对话框、抽屉圆角 16', () => {
     const t = antdTheme(tokens)
-    expect(t.components?.Modal?.borderRadiusLG).toBe(12)
+    expect(t.components?.Modal?.borderRadiusLG).toBe(16)
+    expect(t.components?.Drawer?.borderRadiusLG).toBe(16)
   })
   it('branding.primaryColor 只替换主色', () => {
     const base = antdTheme(tokens)
@@ -47,6 +53,10 @@ describe('antdTheme', () => {
       colorInfo: 0,
       colorPrimaryBorder: 0,
       controlOutline: 0,
+      colorPrimaryHover: 0,
+      colorPrimaryActive: 0,
+      colorLinkHover: 0,
+      colorLinkActive: 0,
     }).toEqual({
       ...base.token,
       colorPrimary: 0,
@@ -54,6 +64,10 @@ describe('antdTheme', () => {
       colorInfo: 0,
       colorPrimaryBorder: 0,
       controlOutline: 0,
+      colorPrimaryHover: 0,
+      colorPrimaryActive: 0,
+      colorLinkHover: 0,
+      colorLinkActive: 0,
     })
   })
   it('主色与白色对比度 < 3:1 时主色按钮文字改为 colorText', () => {
@@ -88,7 +102,9 @@ describe('CSS 变量（--zk-*）', () => {
     expect(v['--zk-font-size-base']).toBe('14px')
     expect(v['--zk-font-weight-semibold']).toBe('600')
     expect(v['--zk-motion-fast']).toBe('150ms')
-    expect(v['--zk-radius-card']).toBe('8px')
+    expect(v['--zk-radius-card']).toBe('12px')
+    expect(v['--zk-radius-full']).toBe('9999px')
+    expect(v['--zk-font-size-compact']).toBe('13px')
   })
   it('branding 覆盖主色变量与焦点环', () => {
     expect(cssVariables(tokens, { primaryColor: '#0F766E' })['--zk-color-primary']).toBe('#0F766E')
@@ -193,7 +209,7 @@ describe('全局样式', () => {
     const { globalCss } = await import('./globalCss.ts')
     const s = globalCss(tokens)
     expect(s).toMatch(/\.zk-col-actions\{[^}]*box-shadow:[^}]*var\(--zk-color-split\)/)
-    expect(s).toMatch(/\.ant-table-thead>tr>th\{[^}]*white-space:nowrap/)
+    expect(s).toMatch(/\.ant-table-thead>tr>th\.ant-table-cell\{[^}]*white-space:nowrap/)
   })
 })
 

@@ -49,7 +49,10 @@ test('确认后触发按钮消失：焦点回到原来所在的区块，Shift+Ta
   expect(await page.evaluate(() => !!document.activeElement?.closest('#main'))).toBe(true)
 })
 
-test('AI 首页（整高对话页）的页面工具条不铺玻璃层，侧栏右侧没有浅色矩形 @mock', async ({ page, loginAs }) => {
+test('AI 首页（整高对话页）默认实底：页面工具条不铺玻璃层，底色与外壳一致，侧栏右侧没有浅色矩形 @mock', async ({
+  page,
+  loginAs,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('admin')
   await page.goto('/assistant')
@@ -58,7 +61,13 @@ test('AI 首页（整高对话页）的页面工具条不铺玻璃层，侧栏�
   const look = await bar.evaluate((e) => {
     const cs = getComputedStyle(e)
     const before = getComputedStyle(e, '::before')
-    return { bg: cs.backgroundColor, border: cs.borderBottomStyle, before: before.content }
+    const shell = e.closest('.zk-shell')
+    return {
+      bg: cs.backgroundColor,
+      shellBg: shell ? getComputedStyle(shell).backgroundColor : '',
+      border: cs.borderBottomStyle,
+      before: before.content,
+    }
   })
-  expect(look).toEqual({ bg: 'rgba(0, 0, 0, 0)', border: 'none', before: 'none' })
+  expect(look).toEqual({ bg: 'rgb(255, 255, 255)', shellBg: 'rgb(255, 255, 255)', border: 'none', before: 'none' })
 })

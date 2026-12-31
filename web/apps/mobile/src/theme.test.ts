@@ -15,6 +15,9 @@ describe('移动端主题', () => {
     expect(read('./styles.css').toLowerCase()).not.toContain('#1677ff')
     expect(read('./styles.css').toLowerCase()).toContain(tokens.color.primary.toLowerCase())
   })
+  it('公开表单标签用 4px 标签圆角，不再用 999px 胶囊（v3，ADR-553）', () => {
+    expect(read('./public/public.css')).toMatch(/\.pf-tag \{[^}]*border-radius: var\(--zk-radius-tag\)/)
+  })
 })
 
 // 暗色主题（ADR-147）：跟随个人偏好 theme（light / dark / system），antd-mobile 变量与 --zk-* 换为暗色 token。

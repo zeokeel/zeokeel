@@ -169,7 +169,7 @@ html[data-zk-bg="image"] body {
 }
 .zk-ap-tile-tag {
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--zk-radius-tag);
   background: var(--zk-color-fill-hover);
   color: var(--zk-color-text-secondary);
   font-size: var(--zk-font-size-xs);

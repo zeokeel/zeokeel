@@ -32,33 +32,75 @@ describe('外观偏好（ADR-438）', () => {
   it('normalizeAppearance：非法值回落到默认，数值夹在范围内', () => {
     expect(normalizeAppearance(null)).toBeNull()
     expect(normalizeAppearance('x')).toBeNull()
-    expect(normalizeAppearance({ background: 'builtin:ridge', blur: 99, dim: -3, reduceTransparency: 'yes' })).toEqual({
+    expect(
+      normalizeAppearance({
+        background: 'builtin:ridge',
+        blur: 99,
+        dim: -3,
+        reduceTransparency: 'yes',
+        immersive: 'yes',
+      }),
+    ).toEqual({
       background: 'builtin:ridge',
       blur: 40,
       dim: 0,
     })
     expect(normalizeAppearance({ background: 'builtin:nope' })).toEqual({})
-    expect(normalizeAppearance({ background: 'custom', customVersion: 'abc123', reduceTransparency: true })).toEqual({
+    expect(
+      normalizeAppearance({
+        background: 'custom',
+        customVersion: 'abc123',
+        reduceTransparency: true,
+        immersive: true,
+      }),
+    ).toEqual({
       background: 'custom',
       customVersion: 'abc123',
       reduceTransparency: true,
+      immersive: true,
     })
   })
-  it('effectiveAppearance：本人选过背景时用本人的；否则用全站默认；都没有时纯色', () => {
+  it('effectiveAppearance：默认清晰实底；本人/全站选了背景图视为开启沉浸外观；false 可强制实底', () => {
     expect(effectiveAppearance(undefined, undefined)).toEqual({ ...DEFAULT_APPEARANCE, source: 'default' })
+    expect(DEFAULT_APPEARANCE.immersive).toBe(false)
     const site = { background: 'builtin:mist', blur: 0, dim: 10 }
-    expect(effectiveAppearance(undefined, site)).toMatchObject({ background: 'builtin:mist', dim: 10, source: 'site' })
+    expect(effectiveAppearance(undefined, site)).toMatchObject({
+      background: 'builtin:mist',
+      dim: 10,
+      immersive: true,
+      source: 'site',
+    })
     // 只设置了 "减少透明度" 的本人偏好仍沿用全站背景
     expect(effectiveAppearance({ reduceTransparency: true }, site)).toMatchObject({
       background: 'builtin:mist',
       reduceTransparency: true,
+      immersive: true,
       source: 'site',
     })
-    expect(effectiveAppearance({ background: 'plain' }, site)).toMatchObject({ background: 'plain', source: 'me' })
+    expect(effectiveAppearance({ background: 'plain' }, site)).toMatchObject({
+      background: 'plain',
+      immersive: false,
+      source: 'me',
+    })
     expect(effectiveAppearance({ background: 'custom', customVersion: 'a1b2c3d4' }, site)).toMatchObject({
       background: 'custom',
       customVersion: 'a1b2c3d4',
+      immersive: true,
       source: 'me',
+    })
+    expect(effectiveAppearance({ immersive: true }, site)).toMatchObject({
+      background: 'builtin:mist',
+      immersive: true,
+      source: 'site',
+    })
+    expect(effectiveAppearance({ immersive: true, background: 'plain' }, site)).toMatchObject({
+      background: 'plain',
+      immersive: true,
+      source: 'me',
+    })
+    expect(effectiveAppearance({ immersive: false }, site)).toMatchObject({
+      background: 'plain',
+      immersive: false,
     })
   })
   it('背景图地址：内置为独立 SVG 文件（按需加载）；纯色与自定义没有地址', () => {
@@ -69,10 +111,11 @@ describe('外观偏好（ADR-438）', () => {
   })
 })
 
-describe('玻璃开关（减少透明度与降级）', () => {
-  const ok = { reduce: false, systemReduce: false, supported: true, lowEnd: false }
+describe('玻璃开关（沉浸开关、减少透明度与降级）', () => {
+  const ok = { immersive: true, reduce: false, systemReduce: false, supported: true, lowEnd: false }
   it('全部满足时开启', () => expect(glassEnabled(ok)).toBe(true))
-  it('本人选择减少透明度、系统要求、浏览器不支持、低性能设备时关闭', () => {
+  it('未开启沉浸外观、本人选择减少透明度、系统要求、浏览器不支持、低性能设备时关闭', () => {
+    expect(glassEnabled({ ...ok, immersive: false })).toBe(false)
     expect(glassEnabled({ ...ok, reduce: true })).toBe(false)
     expect(glassEnabled({ ...ok, systemReduce: true })).toBe(false)
     expect(glassEnabled({ ...ok, supported: false })).toBe(false)

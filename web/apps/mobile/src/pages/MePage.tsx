@@ -2,7 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { PlatformUser } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient, useMe } from '@zeokeel/renderer'
-import { BUILTIN_BACKGROUNDS, errorText, normalizeAppearance, StatusTag, usePwa } from '@zeokeel/ui'
+import {
+  BUILTIN_BACKGROUNDS,
+  effectiveAppearance,
+  errorText,
+  normalizeAppearance,
+  StatusTag,
+  usePwa,
+} from '@zeokeel/ui'
 import { ActionSheet, List, Switch, Toast } from 'antd-mobile'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -99,7 +106,8 @@ function GeneralList() {
   const install = usePwa().install
   const current = THEMES.find((x) => x === prefs.data?.theme) ?? 'light'
   const mine = normalizeAppearance(prefs.data?.appearance) ?? {}
-  const bg = mine.background ?? site.background ?? 'plain'
+  const eff = effectiveAppearance(prefs.data?.appearance, site)
+  const bg = eff.background
   const bgName = (c: string) => t(`mobileMe.backgrounds.${c === 'plain' || c === 'custom' ? c : c.slice(8)}`)
   const bgChoices = [
     'plain',
@@ -122,24 +130,39 @@ function GeneralList() {
           {t('mobileMe.appearance')}
         </List.Item>
         <List.Item
-          data-action="background"
-          extra={bgName(bg)}
-          description={mine.customVersion ? undefined : t('mobileMe.backgroundHint')}
-          onClick={() => setPickingBg(true)}
-        >
-          {t('mobileMe.background')}
-        </List.Item>
-        <List.Item
           extra={
             <Switch
-              data-zk="reduce-transparency"
-              checked={mine.reduceTransparency === true}
-              onChange={(v) => void setPref('appearance', { ...mine, reduceTransparency: v })}
+              data-zk="immersive"
+              checked={eff.immersive}
+              onChange={(v) => void setPref('appearance', { ...mine, immersive: v })}
             />
           }
         >
-          {t('mobileMe.reduceTransparency')}
+          {t('mobileMe.immersiveGlass')}
         </List.Item>
+        {eff.immersive && (
+          <>
+            <List.Item
+              data-action="background"
+              extra={bgName(bg)}
+              description={mine.customVersion ? undefined : t('mobileMe.backgroundHint')}
+              onClick={() => setPickingBg(true)}
+            >
+              {t('mobileMe.background')}
+            </List.Item>
+            <List.Item
+              extra={
+                <Switch
+                  data-zk="reduce-transparency"
+                  checked={mine.reduceTransparency === true}
+                  onChange={(v) => void setPref('appearance', { ...mine, reduceTransparency: v })}
+                />
+              }
+            >
+              {t('mobileMe.reduceTransparency')}
+            </List.Item>
+          </>
+        )}
         {/* 桌面版在站点根路径，不在移动端路由内 */}
         <List.Item onClick={() => window.location.assign('/?desktop=1')}>{t('mobile.openDesktop')}</List.Item>
         {/* 添加到主屏幕（第 12.14 节）：浏览器支持且尚未安装时才有 */}

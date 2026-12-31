@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   askTarget,
+  autoAppKey,
+  autoAppName,
   copyCandidates,
   draftChangeItems,
   FOCUS_KINDS,
@@ -19,6 +21,22 @@ import {
   versionChanges,
   wizardStep,
 } from './logic.ts'
+
+describe('AI 优先创建：应用名称与标识自动生成（ADR-555）', () => {
+  it('名称优先取模板标题，否则取需求描述的第一个短句；空描述回退默认名', () => {
+    expect(autoAppName('客户关系管理', '客户关系管理', '未命名应用')).toBe('客户关系管理')
+    expect(autoAppName('员工在线提交请假申请，部门经理审批', undefined, '未命名应用')).toBe('员工在线提交请假申请')
+    expect(autoAppName('  第一行\n第二行', undefined, '未命名应用')).toBe('第一行')
+    expect(autoAppName('   ', undefined, '未命名应用')).toBe('未命名应用')
+    expect(autoAppName('长'.repeat(80), undefined, '未命名应用')).toHaveLength(24)
+  })
+  it('标识优先取模板名，不符合规则或已被占用时回退到 app + 5 位随机字符', () => {
+    expect(autoAppKey('leave', new Set(), () => 0)).toBe('leave')
+    expect(autoAppKey('leave', new Set(['leave']), () => 0)).toMatch(/^app[a-z0-9]{5}$/)
+    expect(autoAppKey('账单', new Set(), () => 0)).toMatch(/^app[a-z0-9]{5}$/)
+    expect(autoAppKey(undefined, new Set(), () => 0)).toMatch(/^app[a-z0-9]{5}$/)
+  })
+})
 
 describe('wizardStep（第 14.6 节：向导当前步骤由状态推导，不另存）', () => {
   const app = { launchedAt: null }

@@ -78,6 +78,11 @@ export function antdTheme(t: Tokens, branding?: BrandingTheme | null, opts: Them
   // 否则实际链接/按钮色比 --zk-color-primary 暗、对比度不达标（第八轮审计：业务应用站点深色 3.8:1）。
   const brandDark = t.scheme === 'dark' && !!branding?.primaryColor && HEX.test(branding.primaryColor)
   const seed = brandDark ? antdDarkSeed(primary, c.bgContainer) : primary
+  // 悬停 / 按下态：默认取设计 token；应用站点的品牌主色按同一方向派生（浅色压暗、深色提亮），
+  // 避免硬套默认蓝色悬停色（ADR-553）。
+  const branded = !!branding?.primaryColor && HEX.test(branding.primaryColor)
+  const primaryHover = branded ? mixHex(primary, t.scheme === 'dark' ? '#FFFFFF' : '#000000', 0.2) : c.primaryHover
+  const primaryActive = branded ? mixHex(primary, '#000000', 0.18) : c.primaryActive
   const f = t.font
   const focus = focusRingColor(t, primary)
   return {
@@ -88,6 +93,11 @@ export function antdTheme(t: Tokens, branding?: BrandingTheme | null, opts: Them
       colorPrimary: seed,
       colorLink: seed,
       colorInfo: seed,
+      colorPrimaryHover: primaryHover,
+      colorPrimaryActive: primaryActive,
+      colorLinkHover: primaryHover,
+      colorLinkActive: primaryActive,
+      colorErrorHover: c.errorHover,
       // antd 的焦点 outline 一律取 colorPrimaryBorder（默认是主色的浅色阶，与背景约 1.5:1）：改为焦点环色
       colorPrimaryBorder: focus,
       // 输入框、选择框聚焦时的外描边：1px 焦点环色，与主色边框合计 2px

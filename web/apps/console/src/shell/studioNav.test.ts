@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STUDIO_NAV, studioEntry, studioNavFor, studioSelected } from './studioNav.ts'
+import { STUDIO_NAV, studioEntry, studioNavFor, studioNavGroups, studioSelected } from './studioNav.ts'
 
 describe('构建工作室二级导航（第 12.11.3 节）', () => {
   it('十项，顺序与规格一致', () => {
@@ -15,6 +15,11 @@ describe('构建工作室二级导航（第 12.11.3 节）', () => {
       'settings',
       'advanced',
     ])
+  })
+  it('导航分主组与手动编辑组：AI 优先，手工设计器收进折叠子菜单（ADR-555）', () => {
+    const groups = studioNavGroups(STUDIO_NAV)
+    expect(groups.primary.map((n) => n.key)).toEqual(['overview', 'build', 'test', 'publish'])
+    expect(groups.manual.map((n) => n.key)).toEqual(['model', 'flows', 'pages', 'roles', 'settings', 'advanced'])
   })
   it.each([
     ['/studio/crm', 'overview'],

@@ -196,7 +196,10 @@ export function useMobileStick(chat: ConversationState, paused: boolean): Mobile
         ? undefined
         : new MutationObserver(() => {
             const el = scroller()
-            if (el && stuck.current) el.scrollTop = el.scrollHeight
+            // 新对话没有消息条目时不要被空态 / 加载占位的高度变化推到页面底部（ADR-553）
+            if (el && stuck.current && document.querySelector('.m-assistant-entries [data-zk="m-chat-entry"]')) {
+              el.scrollTop = el.scrollHeight
+            }
           })
     const root = document.querySelector('.m-assistant-entries')
     if (root) mo?.observe(root, { childList: true, subtree: true, characterData: true })
@@ -210,14 +213,17 @@ export function useMobileStick(chat: ConversationState, paused: boolean): Mobile
   useIsoLayoutEffect(() => {
     const el = scroller()
     if (!el) return
-    if (users > usersRef.current) {
+    const grew = users > usersRef.current
+    if (grew) {
       stuck.current = true
       setAtBottom(true)
       setHasNew(false)
     }
     usersRef.current = users
+    // 新对话空态不自动滚到底部：没有条目时保持页面在顶部，空态与输入框都在首屏可见
+    if (chat.entries.length === 0) return
     if (stuck.current) el.scrollTop = el.scrollHeight
-    else if (chat.entries.length > 0) setHasNew(true)
+    else setHasNew(true)
   }, [chat, users])
   const toBottom = useCallback(() => {
     const el = scroller()

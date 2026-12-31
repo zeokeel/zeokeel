@@ -131,7 +131,7 @@
   height: 28px;
   padding: 0 var(--zk-space-3);
   border: 1px solid var(--zk-color-border-secondary, var(--zk-color-split));
-  border-radius: 999px;
+  border-radius: var(--zk-radius-control);
   background: var(--zk-color-bg-container);
   color: var(--zk-color-text);
   font: inherit;

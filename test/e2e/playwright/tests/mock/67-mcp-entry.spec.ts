@@ -94,6 +94,7 @@ test('应用设置 → MCP 接入：本应用地址、测试版地址与阶段�
   if (app) app.testEnvStatus = 'ready'
   await loginAs('admin')
   await page.goto('/studio/crm/settings')
+  await page.locator('[data-zk="app-settings-more"] summary').click()
   const eps = page.locator('[data-zk="mcp-app-endpoints"]')
   await expect(eps.locator('[data-zk="mcp-app-url"] [data-zk="mcp-url"]')).toHaveText(`${MOCK_PUBLIC_URL}/mcp/apps/crm`)
   await expect(eps.locator('[data-zk="mcp-app-test-url"] [data-zk="mcp-url"]')).toHaveText(
@@ -123,6 +124,27 @@ test('应用设置：接入阶段为关闭时提示不会出现在聚合地址�
   }))
   await loginAs('admin')
   await page.goto('/studio/crm/settings')
+  await page.locator('[data-zk="app-settings-more"] summary').click()
   await expect(page.getByText('该应用不会出现在聚合地址中')).toBeVisible()
   await expect(page.locator('[data-zk="mcp-app-test-url"]')).toHaveCount(0)
+})
+
+test('应用设置：默认只展开基本信息，公司、集成与 MCP 等收进 "更多设置" @mock', async ({
+  page,
+  backend,
+  loginAs,
+}) => {
+  backend.on('crm.secret.list', () => ({ items: [] }))
+  backend.on('crm.inbound.list', () => ({ items: [] }))
+  await loginAs('admin')
+  await page.goto('/studio/crm/settings')
+  const more = page.locator('[data-zk="app-settings-more"]')
+  await expect(more).toBeVisible()
+  await expect(more).toHaveJSProperty('open', false)
+  await expect(page.locator('[data-zk="mcp-app-endpoints"]')).toBeHidden()
+  await expect(page.locator('[data-zk="settings-subpages"]')).toBeHidden()
+  await more.locator('summary').click()
+  await expect(more).toHaveJSProperty('open', true)
+  await expect(page.locator('[data-zk="mcp-app-endpoints"]')).toBeVisible()
+  await expect(page.locator('[data-zk="settings-subpages"]')).toBeVisible()
 })

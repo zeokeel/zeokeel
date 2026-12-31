@@ -408,7 +408,7 @@ button.zk-ai-link {
   min-width: 0;
   padding: var(--zk-space-3);
   border: 1px solid var(--zk-color-split);
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: var(--zk-color-bg-container);
   transition:
     border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -471,7 +471,7 @@ button.zk-ai-link {
 .zk-ai-count-pill {
   flex: none;
   padding: 0 var(--zk-space-2);
-  border-radius: 999px;
+  border-radius: var(--zk-radius-tag);
   background: var(--zk-color-primary-bg-subtle);
   color: var(--zk-color-primary);
   font-size: var(--zk-font-size-xs);

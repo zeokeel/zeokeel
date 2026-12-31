@@ -20,7 +20,7 @@ import {
 import { Input, Menu, Segmented, Select, Skeleton, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { useTemplates } from '../../shell/useConsole.ts'
+import { useAiConfigured, useConsoleContext, useTemplates } from '../../shell/useConsole.ts'
 import './templates.css'
 import { filterTemplates, shownShots, templateIndustries } from './logic.ts'
 
@@ -30,6 +30,11 @@ const enc = encodeURIComponent
 export function TemplatesPage() {
   const { t } = useTranslation()
   const templates = useTemplates()
+  const ctx = useConsoleContext()
+  // AI 可用时默认用一句话创建；未配置 AI 时才回退到手工分步构建（第 14.7 节兜底，ADR-555）
+  const ai = useAiConfigured(ctx.apps, true)
+  const createHref = ai.data === false ? '/new?mode=steps' : '/new'
+  const createLabel = ai.data === false ? t('workbench.fromBlank') : t('workbench.aiCreate')
   const [params, setParams] = useSearchParams()
   const category = params.get('category') ?? undefined
   const [q, setQ] = useState('')
@@ -46,7 +51,7 @@ export function TemplatesPage() {
       <PageHeader
         title={t('shell.templates')}
         description={t('builder.templates.hint')}
-        actions={<LinkButton to="/new?mode=steps">{t('workbench.fromBlank')}</LinkButton>}
+        actions={<LinkButton to={createHref}>{createLabel}</LinkButton>}
       />
       <div className="zk-templates-layout">
         <nav className="zk-templates-nav">
@@ -96,8 +101,8 @@ export function TemplatesPage() {
               illustration="search"
               title={all.length === 0 ? t('builder.templates.none') : t('builder.templates.noMatch')}
               action={
-                <LinkButton to="/new?mode=steps" type="primary">
-                  {t('workbench.fromBlank')}
+                <LinkButton to={createHref} type="primary">
+                  {createLabel}
                 </LinkButton>
               }
             />

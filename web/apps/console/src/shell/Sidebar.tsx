@@ -29,7 +29,7 @@ import { adminNavSections, adminSectionLabel } from './consoleNav.ts'
 import { ADMIN_HOME_ICON, ADMIN_SECTION_ICON, adminNavIcon, MY_APPS_ICON, meNavIcon } from './navIcons.tsx'
 import { BackToAi } from './ShellFrame.tsx'
 import type { ShellContext } from './shellNav.ts'
-import { type StudioNavKey, studioNavFor, studioSelected } from './studioNav.ts'
+import { type StudioNavItem, type StudioNavKey, studioNavFor, studioNavGroups, studioSelected } from './studioNav.ts'
 
 type Items = NonNullable<MenuProps['items']>
 
@@ -148,6 +148,31 @@ function StudioMenu({ app, info }: { app: string; info?: AppItemV2 }) {
   const perms = usePermissionSet()
   // 按本人在该应用的权限过滤：业务管理员只见 "角色与成员"、"运行记录"，标题 "应用设置"（ADR-229、232）
   const studio = studioNavFor(perms === undefined ? undefined : appAccessOf(info ?? { key: app }, perms))
+  const selected = studioSelected(pathname, studio.items)
+  const groups = studioNavGroups(studio.items)
+  const manualActive = groups.manual.some((n) => n.key === selected)
+  const [manualOpen, setManualOpen] = useState(manualActive)
+  // 直接进入 / 手动编辑页时自动展开；用户主动收起后不在同一页强行打开
+  useEffect(() => {
+    if (manualActive) setManualOpen(true)
+  }, [manualActive])
+  const item = (n: StudioNavItem) => ({
+    key: n.key,
+    icon: STUDIO_ICON[n.key],
+    label: <Link to={n.path ? `${base}/${n.path}` : base}>{t(n.label)}</Link>,
+  })
+  const menuItems: Items =
+    groups.primary.length === 0 || groups.manual.length === 0
+      ? studio.items.map(item)
+      : [
+          ...groups.primary.map(item),
+          {
+            key: '__manual',
+            icon: <CodeOutlined />,
+            label: <span title={t('studioNav.manualHint')}>{t('studioNav.manual')}</span>,
+            children: groups.manual.map(item),
+          },
+        ]
   return (
     <>
       <div
@@ -187,12 +212,14 @@ function StudioMenu({ app, info }: { app: string; info?: AppItemV2 }) {
       </div>
       <Menu
         mode="inline"
-        selectedKeys={[studioSelected(pathname, studio.items)]}
-        items={studio.items.map((n) => ({
-          key: n.key,
-          icon: STUDIO_ICON[n.key],
-          label: <Link to={n.path ? `${base}/${n.path}` : base}>{t(n.label)}</Link>,
-        }))}
+        selectedKeys={[selected]}
+        items={menuItems}
+        {...(groups.primary.length > 0 && groups.manual.length > 0
+          ? {
+              openKeys: manualOpen ? ['__manual'] : [],
+              onOpenChange: (keys: string[]) => setManualOpen(keys.includes('__manual')),
+            }
+          : {})}
       />
     </>
   )

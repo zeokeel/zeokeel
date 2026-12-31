@@ -154,6 +154,7 @@ test('应用设置：平台管理员选择应用所属公司 @mock', async ({ pa
   installOrg(backend, crm)
   await loginAs('admin')
   await page.goto('/studio/crm/settings')
+  await page.locator('[data-zk="app-settings-more"] summary').click()
   const card = page.locator('.ant-card').filter({ hasText: '所属公司' }).last()
   await expect(card).toBeVisible()
   await card.getByTestId('app-company-select').click()

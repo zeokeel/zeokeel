@@ -22,7 +22,7 @@ const small = { margin: 0, fontSize: tokens.font.size.xs, color: cssVar('color.t
  * 热门模板芯片 + "浏览模板库"、"从空白分步搭建"。芯片只有文字（ADR-441）：模板图标有字块、线条图标、Logo 三种来源，
  * 尺寸与风格无法统一，一律不显示。
  */
-function TemplateLinks({ templates }: { templates: readonly TemplateItem[] }) {
+function TemplateLinks({ templates, ai }: { templates: readonly TemplateItem[]; ai: boolean }) {
   const { t } = useTranslation()
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: tokens.space[2], flexWrap: 'wrap' }}>
@@ -36,9 +36,11 @@ function TemplateLinks({ templates }: { templates: readonly TemplateItem[] }) {
       <Link to="/templates" className="zk-tap zk-home-link">
         {t('workbench.browseTemplates')}
       </Link>
-      <Link to={newAppHref.steps} className="zk-tap zk-home-link">
-        {t('workbench.fromBlank')}
-      </Link>
+      {!ai && (
+        <Link to={newAppHref.steps} className="zk-tap zk-home-link">
+          {t('workbench.fromBlank')}
+        </Link>
+      )}
     </div>
   )
 }
@@ -58,8 +60,8 @@ function Describe({ autoFocus }: { autoFocus?: boolean | undefined }) {
       className="zk-composer zk-home-build"
       style={{
         background: cssVar('color.bgContainer'),
-        borderRadius: tokens.radius.panel,
-        boxShadow: `${ring(cssVar('color.border'))}, ${tokens.shadow.sm}`,
+        borderRadius: tokens.radius.card,
+        boxShadow: ring(cssVar('color.border')),
         padding: tokens.space[4],
       }}
     >
@@ -173,7 +175,7 @@ export function QuickCreate({
           )}
         </p>
       )}
-      <TemplateLinks templates={templates} />
+      <TemplateLinks templates={templates} ai={ai} />
     </section>
   )
 }

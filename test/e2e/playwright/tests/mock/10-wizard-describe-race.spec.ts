@@ -32,13 +32,43 @@ test('向导：应用列表晚到时已输入的需求描述保留并随新建�
   // 等应用列表返回并据此完成重新查询
   await expect.poll(() => backend.callsOf('platform.app.list').length).toBeGreaterThan(0)
   await expect.poll(() => backend.callsOf('platform.assistant.status').length).toBeGreaterThan(1)
-  await expect(page.getByLabel('应用标识')).toBeVisible()
   // 用户继续键入：焦点仍在描述框中
   await page.keyboard.type('部门经理审批')
   await expect(box).toHaveValue(description)
+  // 名称与标识收在 "应用名称与标识" 高级区里，展开后仍可自定义（ADR-555）
+  await describe.locator('[data-zk="identity-advanced"] summary').click()
+  await expect(page.getByLabel('应用标识')).toBeVisible()
   await describe.getByLabel('应用名称').fill('请假管理')
   await describe.getByLabel('应用标识').fill('leave')
   await describe.locator('[data-action="create"]').click()
   await expect.poll(() => backend.callsOf('platform.app.create').length).toBe(1)
   expect(backend.callsOf('platform.app.create')[0]?.args).toMatchObject({ key: 'leave', description })
+})
+
+test('向导：默认只描述需求即可开始，名称与标识自动生成 @mock', async ({ page, backend, crm }) => {
+  void crm
+  backend.on('platform.assistant.status', () => ({ enabled: true, configured: true }))
+  const login = new LoginPage(page)
+  await login.goto()
+  await login.login('admin', PASSWORD)
+
+  await page.goto('/new')
+  const describe = page.locator('[data-zk="describe"]')
+  await expect(describe.getByLabel('需求描述')).toBeVisible()
+  await expect(describe.getByLabel('应用名称')).toBeHidden()
+  await expect(describe.getByLabel('应用标识')).toBeHidden()
+  await expect(describe.locator('[data-zk="identity-advanced"] summary')).toBeVisible()
+  await expect(describe.getByRole('link', { name: '从空白分步搭建' })).toHaveCount(0)
+
+  await describe.getByLabel('需求描述').fill('员工在线提交请假申请，部门经理审批')
+  await describe.locator('[data-action="create"]').click()
+  await expect.poll(() => backend.callsOf('platform.app.create').length).toBe(1)
+  const args = backend.callsOf('platform.app.create')[0]?.args as Record<string, unknown>
+  expect(args).toMatchObject({
+    name: '员工在线提交请假申请',
+    description: '员工在线提交请假申请，部门经理审批',
+    origin: 'ai',
+    stage: 'draft',
+  })
+  expect(args.key).toMatch(/^app[a-z0-9]{5}$/)
 })

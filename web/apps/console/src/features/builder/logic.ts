@@ -1,5 +1,43 @@
 // 新建向导与构建工作室的纯逻辑（第 14.6、14.7、12.11.3 节）。
 
+import { appKeyProblem } from '@zeokeel/api-client'
+
+/** AI 创建时自动生成应用名称（ADR-555）：模板标题优先，否则取需求描述的第一个短句，最长 24 字。 */
+export function autoAppName(description: string, templateTitle?: string, fallback = '未命名应用'): string {
+  const tpl = templateTitle?.trim()
+  if (tpl) return tpl.slice(0, 64)
+  const first = (description ?? '')
+    .split(/[\r\n，。；;,.!?！？]/)
+    .map((s) => s.trim())
+    .find(Boolean)
+  const name = (first ?? '').replace(/\s+/g, ' ').trim().slice(0, 24).trim()
+  return name || fallback
+}
+
+/** AI 创建时自动生成应用标识（ADR-555）：模板名优先；不可用或已被占用时回退到 app + 5 位随机字符。 */
+export function autoAppKey(
+  template: string | undefined,
+  taken: ReadonlySet<string> = new Set(),
+  random: () => number = Math.random,
+): string {
+  if (template) {
+    const fromTemplate = template
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 24)
+    if (!appKeyProblem(fromTemplate) && !taken.has(fromTemplate)) return fromTemplate
+  }
+  for (let i = 0; i < 32; i++) {
+    const key =
+      'app' +
+      Math.floor(random() * 36 ** 5)
+        .toString(36)
+        .padStart(5, '0')
+    if (!appKeyProblem(key) && !taken.has(key)) return key
+  }
+  return 'app' + Date.now().toString(36).slice(-5)
+}
+
 /** 向导步骤（0 起）：① 描述 / 选模板 ② AI 生成或分步构建 ③ 预览 ④ 测试版试用 ⑤ 发布。 */
 export type WizardStepIndex = 0 | 1 | 2 | 3 | 4
 
