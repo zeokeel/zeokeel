@@ -29,6 +29,8 @@ import { builderKeys, rememberStep, useDraft, useDraftValidation, useTestEnv } f
 import { DraftChanges } from './DraftChanges.tsx'
 import {
   type AskTarget,
+  autoAppKey,
+  autoAppName,
   firstMessage,
   generateStart,
   STEPS_SUBSTEPS,
@@ -80,8 +82,10 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
   const [template, setTemplate] = useState<string | undefined>(params.get('template') ?? undefined)
   const [creating, setCreating] = useState(false)
   const [failed, setFailed] = useState<unknown>()
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const tp = templates.data?.find((x) => x.name === template)
   const aiMode = !!ai.data && !stepsMode
+  const taken = useMemo(() => new Set(ctx.apps.map((a) => a.key)), [ctx.apps])
 
   useEffect(() => {
     const d = params.get('description')
@@ -108,16 +112,37 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
       return
     }
     if (!form.isFieldTouched('name')) form.setFieldValue('name', tp.title)
-    if (!form.isFieldTouched('key')) form.setFieldValue('key', keyFromTemplate(tp.name))
-  }, [tp, form, aiMode, t])
+    if (!form.isFieldTouched('key')) {
+      const templateKey = keyFromTemplate(tp.name)
+      form.setFieldValue('key', templateKey && !taken.has(templateKey) ? templateKey : '')
+    }
+  }, [tp, form, aiMode, t, taken])
 
-  const submit = async (v: { description?: string; name: string; key: string }) => {
+  const submit = async (v: { description?: string; name?: string; key?: string }) => {
     setCreating(true)
     setFailed(undefined)
     const description = v.description?.trim() ?? ''
+    const name = (v.name ?? '').trim() || autoAppName(description, tp?.title, t('builder.wizard.untitledApp'))
+    let key = (v.key ?? '').trim()
+    // AI 主路径不要求用户填写名称与标识：留空即自动生成；模板预填的标识若已被占用也自动回退（ADR-555）
+    if (!key) key = autoAppKey(template, taken)
+    else if (taken.has(key) && tp && key === keyFromTemplate(tp.name)) key = autoAppKey(template, taken)
+    const problem = appKeyProblem(key)
+    if (problem || taken.has(key)) {
+      setCreating(false)
+      setAdvancedOpen(true)
+      form.setFields([
+        {
+          name: 'key',
+          value: key,
+          errors: [problem ? t(`builder.wizard.keyProblem.${problem}`) : t('builder.wizard.keyTaken')],
+        },
+      ])
+      return
+    }
     const input: AppCreateV2Input = {
-      key: v.key,
-      name: v.name.trim(),
+      key,
+      name,
       stage: 'draft',
       ...(description ? { description } : {}),
       ...(template ? { template } : {}),
@@ -127,16 +152,17 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
       await client.call<AppCreateOutput>('platform.app.create', { ...input }, idem())
       // 等待 status = active（通常数秒）
       for (let i = 0; i < 120; i++) {
-        const a = await client.call<AppItemV2>('platform.app.get', { key: v.key })
+        const a = await client.call<AppItemV2>('platform.app.get', { key })
         if (a.status === 'active') break
         if (a.status === 'failed') throw new Error(t('builder.wizard.createFailed'))
         await new Promise((r) => setTimeout(r, 1000))
       }
       await qc.invalidateQueries({ queryKey: APPS_QUERY_KEY })
-      onCreated(v.key, stepsMode || !ai.data)
+      onCreated(key, stepsMode || !ai.data)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'conflict') {
-        form.setFields([{ name: 'key', errors: [e.message || t('builder.wizard.keyTaken')] }])
+        setAdvancedOpen(true)
+        form.setFields([{ name: 'key', value: key, errors: [e.message || t('builder.wizard.keyTaken')] }])
       } else setFailed(e)
     } finally {
       setCreating(false)
@@ -144,8 +170,43 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
   }
 
   if (ai.isPending) return <Skeleton active />
-  const taken = new Set(ctx.apps.map((a) => a.key))
   const shownTemplates = (templates.data ?? []).slice(0, 8)
+  const identityFields = (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(auto-fit, minmax(${px(240)}, 1fr))`,
+        gap: tokens.space[4],
+      }}
+    >
+      <Form.Item
+        name="name"
+        label={t('builder.wizard.name')}
+        rules={aiMode ? [] : [{ required: true, whitespace: true, message: t('builder.wizard.nameRequired') }]}
+      >
+        <Input maxLength={64} />
+      </Form.Item>
+      <Form.Item
+        name="key"
+        label={t('builder.wizard.key')}
+        extra={t('builder.wizard.keyHint')}
+        rules={[
+          ...(aiMode ? [] : [{ required: true, message: t('builder.wizard.keyProblem.required') }]),
+          {
+            validator: async (_, v: string | undefined) => {
+              const k = (v ?? '').trim()
+              if (!k && aiMode) return // 留空由提交时自动生成
+              const p = appKeyProblem(k)
+              if (p) throw new Error(t(`builder.wizard.keyProblem.${p}`))
+              if (taken.has(k)) throw new Error(t('builder.wizard.keyTaken'))
+            },
+          },
+        ]}
+      >
+        <Input maxLength={24} style={{ fontFamily: tokens.font.familyMono }} autoComplete="off" spellCheck={false} />
+      </Form.Item>
+    </div>
+  )
   return (
     <Form
       form={form}
@@ -196,7 +257,7 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
             {t('workbench.browseTemplates')}
             <RightOutlined aria-hidden="true" style={{ fontSize: '0.75em' }} />
           </Link>
-          {!stepsMode && (
+          {!aiMode && !stepsMode && (
             <Link to="/new?mode=steps" className="zk-text-link">
               {t('workbench.fromBlank')}
               <RightOutlined aria-hidden="true" style={{ fontSize: '0.75em' }} />
@@ -204,37 +265,31 @@ function DescribeStep({ onCreated }: { onCreated: (key: string, steps: boolean) 
           )}
         </div>
       </Form.Item>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(auto-fit, minmax(${px(240)}, 1fr))`,
-          gap: tokens.space[4],
-        }}
-      >
-        <Form.Item
-          name="name"
-          label={t('builder.wizard.name')}
-          rules={[{ required: true, whitespace: true, message: t('builder.wizard.nameRequired') }]}
+      {aiMode ? (
+        <details
+          data-zk="identity-advanced"
+          open={advancedOpen}
+          onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+          style={{
+            marginBottom: tokens.space[4],
+            padding: `${px(tokens.space[2])} ${px(tokens.space[3])}`,
+            border: hairline(cssVar('color.border')),
+            borderRadius: tokens.radius.control,
+          }}
         >
-          <Input maxLength={64} />
-        </Form.Item>
-        <Form.Item
-          name="key"
-          label={t('builder.wizard.key')}
-          extra={t('builder.wizard.keyHint')}
-          rules={[
-            {
-              validator: async (_, v: string | undefined) => {
-                const p = appKeyProblem(v ?? '')
-                if (p) throw new Error(t(`builder.wizard.keyProblem.${p}`))
-                if (taken.has(v ?? '')) throw new Error(t('builder.wizard.keyTaken'))
-              },
-            },
-          ]}
-        >
-          <Input maxLength={24} style={{ fontFamily: tokens.font.familyMono }} autoComplete="off" spellCheck={false} />
-        </Form.Item>
-      </div>
+          <summary
+            style={{ cursor: 'pointer', color: cssVar('color.textSecondary'), fontSize: tokens.font.size.compact }}
+          >
+            {t('builder.wizard.identityAdvanced')}
+          </summary>
+          <Typography.Paragraph type="secondary" style={{ margin: `${px(tokens.space[2])} 0 ${px(tokens.space[3])}` }}>
+            {t('builder.wizard.identityAutoHint')}
+          </Typography.Paragraph>
+          {identityFields}
+        </details>
+      ) : (
+        identityFields
+      )}
       {failed !== undefined && <ErrorState error={failed} />}
       <Space>
         <Button type="primary" size="large" htmlType="submit" loading={creating} data-action="create">

@@ -87,8 +87,8 @@ export function AiHome({ composer, onPick }: { composer: ReactNode; onPick: (tex
             data-zk="ai-greeting"
             style={{
               margin: 0,
-              fontSize: tokens.font.size.xl,
-              lineHeight: px(tokens.font.lineHeight.xl),
+              fontSize: tokens.font.size.xxl,
+              lineHeight: px(tokens.font.lineHeight.xxl),
               fontWeight: tokens.font.weight.semibold,
               color: cssVar('color.text'),
               textWrap: 'balance',

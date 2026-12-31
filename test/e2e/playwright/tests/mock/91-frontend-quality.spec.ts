@@ -266,6 +266,19 @@ test.describe('移动端 375', () => {
     await expect(page.locator('[data-action="m-assistant-upload"]')).toHaveCount(0)
   })
 
+  test('新对话空态在首屏可见，不被自动滚动推走 @mock', async ({ page, context, backend, crm: _crm, loginAs }) => {
+    await installAssistant(backend, context)
+    await loginAs('sales1')
+    await page.goto('/m/assistant/new')
+    const empty = page.getByText('还没有对话。说一件要办的事，助理会帮你处理。')
+    await expect(empty).toBeVisible()
+    const box = await empty.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(0)
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(812)
+    expect(await page.evaluate(() => document.scrollingElement?.scrollTop ?? 0)).toBe(0)
+  })
+
   test('应用站点 "问助理"：浮动按钮 → 底部弹层（关于：应用 · 对象）→ 新对话带页面上下文自动发送 @mock', async ({
     page,
     context,

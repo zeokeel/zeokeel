@@ -17,7 +17,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 
 /** 应用图标块：Logo，或 icon / 首字 + 主色底（第 12.10.4 节 AppTile）。 */
 export function AppIcon({ name, icon, logo, color, size = 40 }: AppIconProps) {
-  const radius = size >= 40 ? tokens.radius.card + 2 : tokens.radius.control
+  const radius = size >= 40 ? tokens.radius.card : tokens.radius.control
   if (logo?.startsWith('data:image/')) {
     // 上传的 Logo（常为透明底的线稿）放在带底色与描边的图标块里，和首字图标一样是一个方块
     const pad = Math.round(size * 0.14)

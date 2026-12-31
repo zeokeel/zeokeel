@@ -23,6 +23,13 @@ ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网�
 
 保护期内 Chrome 顶部持续显示「正在调试此浏览器」，弹窗显示「N 个页面处于保护中 · 刷新页面即可解除」。
 
+## 弹窗与页内控制条（ADR-554）
+
+- 弹窗与控制台共用 v3「清晰」token（标签 4 / 控件 8 / 卡片 12 圆角、14/22 正文、12/18 辅助），并跟随系统 `prefers-color-scheme` 提供暗色。
+- 已连接卡片在助理操作时直接切换为「助理正在操作 N 个页面」状态（蓝点脉冲、紧凑红色「停止助理」按钮、下一行说明），不再插入单独的蓝色通知条与大红色按钮；空闲时停止入口为卡片内较小的红色文字按钮。
+- 保护期提示改为卡片下方一行次要提示；点击停止立即显示「正在停止…」，完成后回到「已连接」；移除连接改为弹窗内两步确认（取消 / 移除），不使用浏览器原生 `confirm()`。
+- 被操作页面的横幅为顶部居中的紧凑浮动控制条（最大 520px、12px 圆角、浅/暗色跟随系统），仍是 closed Shadow DOM + 顶层 popover，只有「停止」可点且只认真实点击。
+
 ## 结构化页面动作（ADR-471）
 
 平台下发 `{"type":"pageAction","requestId","tabId","expectedOrigin","action","args","digest?"}`，插件回 `{"type":"pageActionResult","requestId","ok":true,"action","tabId","url","title","data","durationMs"}` 或 `error` 帧。`action`：`read`（`mode: text|outline`）、`screenshot`、`wait`（`for: load|text|ref`）、`click`、`type`、`select`、`press`、`scroll`、`back`、`close`。
@@ -59,9 +66,9 @@ ZeoKeel 的 MV3 浏览器插件：让员工的个人助理在员工允许的网�
 - `src/protocol.js`：纯函数（URL 判定、连接码解析、首帧构造、保护期请求判定 `decideRequest`）。
 - `src/bridge-core.js`：核心逻辑（连接/配对/执行/拦截/保护期/调试器会话/页面动作），依赖经 `create(deps)` 注入，可在 Node 中用假 chrome 测试。
 - `src/page-actions.js`：页面动作的纯函数部分（在隔离环境中执行的页面库、按键白名单、截图尺寸、参数校验）。
-- `src/service-worker.js`：装配；`src/popup.*`：弹窗（文案与平台页面一致）。
+- `src/service-worker.js`：装配；`src/popup.*`：v3 弹窗（文案与平台页面一致；被控状态卡、两步移除确认与暗色）。
 - `scripts/edge-sleep-check.mjs`：真实 Edge 睡眠标签页唤醒验证（手动运行，见上文）。
-- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页与唤醒、标签组与横幅、托管配置）；`go test ./browser-extension/`（内嵌安装包、CRX3 签名包与 update.xml）。
+- 测试：`node --test tests/*.test.cjs`（协议、配对、保护期、标签页与唤醒、标签组与横幅、托管配置，以及 Playwright 可用时真实 Chromium 的弹窗状态 / 交互与横幅样式测试 `popup-ui.test.cjs`、`cdp-e2e.test.cjs`）；`go test ./browser-extension/`（内嵌安装包、CRX3 签名包与 update.xml）。
 
 ## 打包与发布
 
@@ -70,6 +77,8 @@ bash scripts/package.sh
 ```
 
 脚本会先校验 `manifest.json` 引用的文件都存在，再生成 `dist/zeokeel-agent-browser-<version>.zip`（含 `manifest.json`、`src/`、`icons/`、`README.md`）。`dist/` 不纳入版本控制。
+
+扩展名称与「ZeoKeel 浏览器助手」品牌文案保持静态，不参与 OEM 品牌注入（ADR-554）；扩展以外的品牌单一来源规则不变。
 
 发布建议：**优先企业内部扩展分发**（私有分发或加载解压包）。若上传 Chrome Web Store，`debugger` 权限会触发严格审核，需要隐私政策、用途说明、权限 justification 与真实 Chrome 测试；在 Chrome 真机端到端未验收前不应提交公开商店。
 

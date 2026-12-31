@@ -155,7 +155,9 @@ function AuthPopup({ card, onClose }: { card: Card; onClose: (done: boolean) => 
                 {t('mobileMe.connectorAuthOpen')}
               </Button>
             )}
-            <div style={{ color: 'var(--adm-color-weak)', fontSize: 13 }}>{t('mobileMe.connectorAuthWaiting')}</div>
+            <div style={{ color: 'var(--adm-color-weak)', fontSize: tokens.font.size.compact }}>
+              {t('mobileMe.connectorAuthWaiting')}
+            </div>
           </>
         ) : (
           <>

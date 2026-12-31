@@ -21,6 +21,23 @@ export interface StudioNavItem {
   also?: readonly string[]
 }
 
+/** 主组：AI 构建与发布主流程（ADR-555）；其余手工设计器 / 设置收进默认折叠的 "手动编辑" 子菜单。 */
+export const STUDIO_PRIMARY_KEYS = ['overview', 'build', 'test', 'publish'] as const
+
+/** 把导航分成主组与手动编辑组；主组顺序固定为 概览 → AI 构建 → 测试版 → 发布与版本。 */
+export function studioNavGroups(items: readonly StudioNavItem[] = STUDIO_NAV): {
+  primary: StudioNavItem[]
+  manual: StudioNavItem[]
+} {
+  const primarySet = new Set<string>(STUDIO_PRIMARY_KEYS)
+  const primary: StudioNavItem[] = []
+  for (const key of STUDIO_PRIMARY_KEYS) {
+    const item = items.find((n) => n.key === key)
+    if (item) primary.push(item)
+  }
+  return { primary, manual: items.filter((n) => !primarySet.has(n.key)) }
+}
+
 /** 只有业务管理员时的 "应用设置"：角色与成员、运行记录（第 12.11.3 节）。 */
 const MANAGE_NAV: readonly StudioNavItem[] = [
   { key: 'roles', path: 'roles', label: 'studioNav.members' },

@@ -37,7 +37,7 @@ export const FILE_PREVIEW_CSS = `
 .zk-fp-code{display:grid;grid-template-columns:auto 1fr;font-family:${f.familyMono};font-size:${f.size.base - 1}px;line-height:1.6;min-width:0}
 .zk-fp-code pre{margin:0;padding:${sp[2]}px ${sp[3]}px;white-space:pre;font:inherit}
 .zk-fp-code .zk-fp-gutter{color:${cssVar('color.textTertiary')};text-align:right;user-select:none;border-right:${hairline(cssVar('color.split'))};background:${cssVar('color.bgSider')}}
-.zk-fp-tab{border:${hairline(cssVar('color.border'))};background:${cssVar('color.bgContainer')};color:${cssVar('color.textSecondary')};border-radius:9999em;padding:${sp[1] / 2}px ${sp[3]}px;font:inherit;font-size:${f.size.base - 1}px;cursor:pointer;white-space:nowrap;min-height:${tokens.control.heightSM}px}
+.zk-fp-tab{border:${hairline(cssVar('color.border'))};background:${cssVar('color.bgContainer')};color:${cssVar('color.textSecondary')};border-radius:${tokens.radius.control}px;padding:${sp[1] / 2}px ${sp[3]}px;font:inherit;font-size:${f.size.compact}px;cursor:pointer;white-space:nowrap;min-height:${tokens.control.heightSM}px}
 .zk-fp-tab[aria-pressed=true]{border-color:${cssVar('color.primary')};color:${cssVar('color.primary')};background:${cssVar('color.primaryBgSubtle')}}
 .zk-fp-tab:disabled{opacity:.5;cursor:default}
 .zk-fp-tab:focus-visible{outline:${sp[1] / 2}px solid ${cssVar('color.focusRing')};outline-offset:${sp[1] / 2}px}

@@ -90,14 +90,15 @@ export function MobileTheme({ enabled, children }: { enabled: boolean; children:
       : effectiveAppearance(cache.appearance, cache.site)
     : effectiveAppearance(undefined, undefined)
   const reduce = appearance.reduceTransparency
+  const immersive = appearance.immersive
   useEffect(() => {
     const el = document.documentElement
     el.dataset.zkScheme = scheme
     el.dataset.prefersColorScheme = scheme
   }, [scheme])
   useEffect(() => {
-    document.documentElement.dataset.zkGlass = detectGlass(reduce) && !systemReduce ? 'on' : 'off'
-  }, [reduce, systemReduce])
+    document.documentElement.dataset.zkGlass = detectGlass(immersive, reduce) && !systemReduce ? 'on' : 'off'
+  }, [immersive, reduce, systemReduce])
   // 液态玻璃运行时：性能分档、触点光与按压弹性（幂等，ADR-478）
   useEffect(() => {
     installGlassRuntime()

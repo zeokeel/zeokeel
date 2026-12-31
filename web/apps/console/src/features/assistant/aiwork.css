@@ -6,7 +6,7 @@
   gap: var(--zk-space-1);
   height: var(--zk-control-height-s-m);
   padding: 0 var(--zk-space-3);
-  border-radius: 999px;
+  border-radius: var(--zk-radius-control);
   background: var(--zk-color-primary-bg-subtle);
   color: var(--zk-color-primary);
   font-size: var(--zk-font-size-base);
@@ -116,23 +116,23 @@ button.zk-ai-pill {
   color: var(--zk-color-text);
 }
 
-/* 输入区：大圆角面板，聚焦时主色描边 */
+/* 输入区：卡片圆角、无默认阴影，聚焦时主色描边 + 轻外圈 */
 .zk-ai-composer {
   display: flex;
   flex-direction: column;
   gap: var(--zk-space-1);
   padding: var(--zk-space-3) var(--zk-space-3) var(--zk-space-2);
   border: 1px solid var(--zk-color-border);
-  border-radius: 16px;
+  border-radius: var(--zk-radius-card);
   background: var(--zk-color-bg-container);
-  box-shadow: var(--zk-shadow-sm);
+  box-shadow: none;
   transition:
     border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .zk-ai-composer:focus-within {
-  border-color: color-mix(in srgb, var(--zk-color-primary) 55%, var(--zk-color-border));
-  box-shadow: var(--zk-shadow-md);
+  border-color: var(--zk-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--zk-color-primary) 16%, transparent);
 }
 .zk-ai-composer textarea.ant-input {
   padding-inline: var(--zk-space-1);
@@ -154,7 +154,7 @@ button.zk-ai-pill {
   min-height: 48px;
   padding: var(--zk-space-2) var(--zk-space-3);
   border: 1px solid var(--zk-color-split);
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: transparent;
   color: var(--zk-color-text);
   font: inherit;

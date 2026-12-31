@@ -216,7 +216,7 @@ export const messages = {
       density: '密度',
       densities: { comfortable: '舒适', compact: '紧凑' },
       pageSize: '每页条数',
-      themeInAppearance: '主题、背景与透明度统一在「外观」中设置，换一台设备登录也一样。',
+      themeInAppearance: '主题、界面效果、背景与透明度统一在「外观」中设置，换一台设备登录也一样。',
       appearanceLink: '前往外观设置',
     },
     meBrowser: {
@@ -668,7 +668,8 @@ export const messages = {
       density: 'Density',
       densities: { comfortable: 'Comfortable', compact: 'Compact' },
       pageSize: 'Rows per page',
-      themeInAppearance: 'Theme, background and transparency are set under Appearance and follow you across devices.',
+      themeInAppearance:
+        'Theme, interface effect, background and transparency are set under Appearance and follow you across devices.',
       appearanceLink: 'Open appearance settings',
     },
     meBrowser: {

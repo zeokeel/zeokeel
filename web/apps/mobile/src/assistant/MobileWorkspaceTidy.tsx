@@ -81,7 +81,7 @@ export function MobileProcessBar({
         flexDirection: 'column',
         gap: tokens.space[2],
         color: 'var(--adm-color-weak)',
-        fontSize: 13,
+        fontSize: tokens.font.size.compact,
       }}
     >
       <span>{showAll ? t('workspaceTidy.showingAll') : t('workspaceTidy.hiddenBar', { count: hidden })}</span>

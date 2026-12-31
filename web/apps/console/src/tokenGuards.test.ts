@@ -24,7 +24,7 @@ const SPACING =
   'margin|marginTop|marginBottom|marginLeft|marginRight|marginInline|marginBlock|marginInlineStart|marginInlineEnd|marginBlockStart|marginBlockEnd|padding|paddingTop|paddingBottom|paddingLeft|paddingRight|paddingInline|paddingBlock|paddingInlineStart|paddingInlineEnd|paddingBlockStart|paddingBlockEnd|gap|rowGap|columnGap'
 /** 有对应 token 的数字字面量：间距刻度、字号、字重、圆角。 */
 const ON_SCALE = new RegExp(
-  `\\b(?:(?:${SPACING}): (?:4|8|12|16|20|24|32|40|48|64)|fontSize: (?:12|14|16|20|24|30)|fontWeight: (?:400|500|600)|borderRadius: (?:4|6|8|12))(?=[,\\s}])`,
+  `\\b(?:(?:${SPACING}): (?:4|8|12|16|20|24|32|40|48|64)|fontSize: (?:12|13|14|16|20|24|30)|fontWeight: (?:400|500|600)|borderRadius: (?:4|8|12|16))(?=[,\\s}])`,
 )
 
 describe('间距、字号、字重、圆角用 tokens（第 12.10.3 节，ADR-472）', () => {
@@ -45,6 +45,9 @@ describe('间距、字号、字重、圆角用 tokens（第 12.10.3 节，ADR-47
   it('守卫能识别写死的值，也放过 token 与刻度外的值', () => {
     expect(ON_SCALE.test('style={{ marginBottom: 16 }}')).toBe(true)
     expect(ON_SCALE.test('{ fontSize: 12, color }')).toBe(true)
+    expect(ON_SCALE.test('{ fontSize: 13, color }')).toBe(true)
+    expect(ON_SCALE.test('style={{ borderRadius: 16 }}')).toBe(true)
+    expect(ON_SCALE.test('style={{ borderRadius: 6 }}')).toBe(false)
     expect(ON_SCALE.test('{ marginBottom: tokens.space[4] }')).toBe(false)
     expect(ON_SCALE.test('{ marginTop: 0 }')).toBe(false)
     expect(ON_SCALE.test('{ width: 160 }')).toBe(false)

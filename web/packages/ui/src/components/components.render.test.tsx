@@ -70,6 +70,10 @@ describe('PageHeader', () => {
     expect(s).toContain('新建用户')
     expect(s).not.toContain('ant-breadcrumb')
   })
+  it('v3 页面标题为 24/32（不再用 20px）', () => {
+    const s = html(<PageHeader title="用户" />)
+    expect(s).toMatch(/<h1[^>]*font-size:24px;line-height:32px/)
+  })
   it('三级页面显示面包屑', () => {
     expect(html(<PageHeader title="字段" breadcrumb={[{ title: '数据模型' }, { title: '客户' }]} />)).toContain(
       'ant-breadcrumb',
@@ -276,6 +280,7 @@ describe('AppIcon', () => {
     const s = html(<AppIcon name="固定资产" logo="data:image/svg+xml;base64,AAAA" size={40} />)
     expect(s).toContain('data-zk="app-icon"')
     expect(s).toMatch(/data-zk="app-icon"[^>]*style="[^"]*width:40px;height:40px/)
+    expect(s).toMatch(/data-zk="app-icon"[^>]*style="[^"]*border-radius:12px/)
     expect(s).toMatch(/<img[^>]*src="data:image\/svg\+xml;base64,AAAA"/)
   })
 })

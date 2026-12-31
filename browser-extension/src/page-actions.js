@@ -222,20 +222,29 @@
       host.setAttribute("popover", "manual");
       const root = host.attachShadow({ mode: "closed" });
       const css = document.createElement("style");
+      // v3 清晰（ADR-554）：顶部居中的紧凑浮动控制条（不再铺满整行的黑色调试条）；浅色 / 暗色跟随系统。
       css.textContent = ":host{all:initial}" +
-        ".bar{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:32px;padding:4px 12px;" +
-        "background:rgba(20,24,33,.92);color:#fff;font:500 13px/1.4 system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;" +
-        "box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:none;user-select:none}" +
-        ".dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}" +
-        ".stop{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,255,255,.7);border-radius:4px;background:#d92d20;color:#fff;" +
-        "font:600 12px/1 inherit;font-family:inherit;padding:5px 12px}" +
-        ".stop:hover{background:#b42318}";
+        ".bar{box-sizing:border-box;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(520px,calc(100vw - 24px));" +
+        "margin:12px auto 0;padding:6px 8px 6px 12px;border:1px solid #E3E5EA;border-radius:12px;background:#FFFFFF;color:#1D2129;" +
+        "font:500 13px/20px system-ui,-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;" +
+        "box-shadow:0 4px 12px rgba(29,33,41,.12),0 1px 3px rgba(29,33,41,.08);pointer-events:none;user-select:none}" +
+        ".dot{width:7px;height:7px;border-radius:9999px;background:#3358D4;flex:none;animation:zk-control-pulse 1.8s ease-in-out infinite}" +
+        ".label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+        ".stop{pointer-events:auto;cursor:pointer;flex:none;height:28px;padding:0 10px;border:0;border-radius:8px;background:#C8322F;color:#FFFFFF;" +
+        "font:500 12px/20px inherit;font-family:inherit;transition:background 150ms cubic-bezier(.22,1,.36,1)}" +
+        ".stop:hover{background:#A92724}" +
+        ".stop:focus-visible{outline:2px solid #3358D4;outline-offset:2px}" +
+        "@keyframes zk-control-pulse{0%,100%{box-shadow:0 0 0 0 rgba(51,88,212,.28)}50%{box-shadow:0 0 0 3px rgba(51,88,212,.08)}}" +
+        "@media (prefers-color-scheme:dark){.bar{border-color:#2E333E;background:#171A21;color:#E6E8EE;box-shadow:0 4px 12px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.4)}" +
+        ".dot{background:#7B96F7}.stop{background:#F47C78;color:#0B1020}.stop:hover{background:#FF9E9A}.stop:focus-visible{outline-color:#7B96F7}}" +
+        "@media (prefers-reduced-motion:reduce){.dot{animation:none}.stop{transition:none}}";
       const bar = document.createElement("div");
       bar.className = "bar";
       bar.setAttribute("role", "status");
       const dot = document.createElement("span");
       dot.className = "dot";
       const text = document.createElement("span");
+      text.className = "label";
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "stop";

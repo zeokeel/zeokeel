@@ -47,6 +47,7 @@ test('向导：点模板芯片立即选中并预填对象到需求描述 @mock',
   expect(bg).not.toBe(idle)
   await expect(crmChip.locator('[data-zk="chip-check"]')).toBeVisible()
   await expect(box).toHaveValue('基于客户关系管理：客户、联系人、商机、合同')
+  await describe.locator('[data-zk="identity-advanced"] summary').click()
   await expect(describe.getByLabel('应用名称')).toHaveValue('客户关系管理')
 
   // 换模板：自动文本被替换，单选
@@ -66,10 +67,9 @@ test('向导：点模板芯片立即选中并预填对象到需求描述 @mock',
   await expect(crmChip).toHaveAttribute('aria-pressed', 'true')
   await expect(box).toHaveValue('我们要管理经销商')
 
-  // 浏览模板库与从空白搭建是文字链接，不是芯片
-  for (const name of ['浏览模板库', '从空白分步搭建']) {
-    const link = describe.getByRole('link', { name })
-    await expect(link).toBeVisible()
-    await expect(link).not.toHaveClass(/zk-chip/)
-  }
+  // 浏览模板库仍是文字链接；AI 可用时不再把 "从空白分步搭建" 摆在主路径上（ADR-555）
+  const browse = describe.getByRole('link', { name: '浏览模板库' })
+  await expect(browse).toBeVisible()
+  await expect(browse).not.toHaveClass(/zk-chip/)
+  await expect(describe.getByRole('link', { name: '从空白分步搭建' })).toHaveCount(0)
 })

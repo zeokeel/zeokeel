@@ -11,9 +11,11 @@ export function componentCss(t: Tokens): string {
   const ease = `${t.motion.fast}ms ${t.motion.easing}`
   return `
 .zk-card{display:block;position:relative;background:${v('color.bgContainer')};border:1px solid ${v('color.border')};border-radius:${t.radius.card}px;padding:${t.layout.cardPadding}px;color:inherit;text-decoration:none;transition:border-color ${ease},box-shadow ${ease},transform ${ease};}
-.zk-card-interactive:hover{border-color:color-mix(in srgb, ${v('color.primary')} 35%, ${v('color.border')});box-shadow:${t.shadow.sm};}
+.zk-card-interactive:hover{border-color:color-mix(in srgb, ${v('color.primary')} 35%, ${v('color.border')});}
 .zk-card-link:active{transform:translateY(1px);}
 .zk-card-link:focus-visible{outline:2px solid ${v('color.focusRing')};outline-offset:2px;}
+/* 默认实底同样使用 16px 面板圆角（antd 默认取 borderRadiusLG=卡片 12px）；重复类名盖过 antd CSS-in-JS 注入顺序 */
+.ant-dropdown .ant-dropdown-menu.ant-dropdown-menu,.ant-select-dropdown.ant-select-dropdown,.ant-popover .ant-popover-container.ant-popover-container,.ant-picker-dropdown .ant-picker-panel-container.ant-picker-panel-container{border-radius:var(--zk-radius-panel);}
 .zk-section{background:${v('color.bgContainer')};border:1px solid ${v('color.border')};border-radius:${t.radius.card}px;}
 .zk-section-head{display:flex;align-items:center;justify-content:space-between;gap:${t.space[3]}px;padding:${t.space[4]}px ${t.layout.cardPadding}px;border-bottom:1px solid ${v('color.split')};}
 .zk-section-title{margin:0;font-size:${t.font.size.md}px;line-height:${t.font.lineHeight.md}px;font-weight:${t.font.weight.semibold};color:${v('color.text')};}
@@ -23,7 +25,7 @@ export function componentCss(t: Tokens): string {
 .zk-row-link{display:flex;align-items:center;gap:${t.space[3]}px;padding:${t.space[3]}px ${t.layout.cardPadding}px;color:${v('color.text')};text-decoration:none;border-top:1px solid ${v('color.split')};transition:background ${ease};}
 .zk-row-link:first-child{border-top:none;}
 .zk-row-link:hover{background:${v('color.bgSider')};}
-.zk-chip{display:inline-flex;align-items:center;gap:${t.space[1] + 2}px;height:${t.control.heightSM}px;min-height:${t.control.heightSM}px;padding:0 ${t.space[3]}px;border-radius:999px;border:1px solid ${v('color.border')};background:${v('color.bgContainer')};color:${v('color.textSecondary')};font:inherit;font-size:${t.font.size.base}px;cursor:pointer;text-decoration:none;white-space:nowrap;transition:border-color ${ease},color ${ease},background ${ease};}
+.zk-chip{display:inline-flex;align-items:center;gap:${t.space[1] + 2}px;height:${t.control.heightSM}px;min-height:${t.control.heightSM}px;padding:0 ${t.space[3]}px;border-radius:${t.radius.control}px;border:1px solid ${v('color.border')};background:${v('color.bgContainer')};color:${v('color.textSecondary')};font:inherit;font-size:${t.font.size.base}px;cursor:pointer;text-decoration:none;white-space:nowrap;transition:border-color ${ease},color ${ease},background ${ease};}
 .zk-chip:hover{border-color:${v('color.primary')};color:${v('color.primary')};}
 .zk-chip[aria-pressed="true"],.zk-chip[aria-checked="true"]{border-color:${v('color.primary')};background:color-mix(in srgb, ${v('color.primary')} 12%, ${v('color.bgContainer')});color:${v('color.primary')};font-weight:${t.font.weight.medium};box-shadow:inset 0 0 0 1px ${v('color.primary')};}
 .zk-chip-check{font-size:.85em;}

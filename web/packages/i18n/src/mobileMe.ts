@@ -6,6 +6,7 @@ export const mobileMeZhCN = {
     // "我的" 页的分组与外观（ADR-145、ADR-147）
     general: '通用',
     appearance: '外观',
+    immersiveGlass: '沉浸玻璃',
     themes: { light: '浅色', dark: '深色', system: '跟随系统' },
     background: '背景',
     backgrounds: {
@@ -185,6 +186,7 @@ export const mobileMeEnUS: Widen<typeof mobileMeZhCN> = {
   mobileMe: {
     general: 'General',
     appearance: 'Appearance',
+    immersiveGlass: 'Immersive glass',
     themes: { light: 'Light', dark: 'Dark', system: 'System' },
     background: 'Background',
     backgrounds: {

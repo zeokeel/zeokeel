@@ -2,8 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AppItemV2, CompanyItem, CompanyListOutput, SettingsGetOutput } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
-import { errorText, PageHeader, StatusTag, type StatusTone, tokens } from '@zeokeel/ui'
+import { cssVar, errorText, hairline, PageHeader, StatusTag, type StatusTone, tokens } from '@zeokeel/ui'
 import { Alert, Card, Descriptions, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { McpAddress, useSiteBase } from '../../shared/McpConnect.tsx'
 import { mcpEndpoints } from '../../shared/mcpConnect.ts'
@@ -209,6 +210,7 @@ export function AppSettingsPage() {
   const { app = '' } = useParams()
   const { t } = useTranslation()
   const client = useApiClient()
+  const [moreOpen, setMoreOpen] = useState(false)
   const platformCaps = useCapabilities()
   const canReadSettings = platformCaps?.has('platform.settings.get') ?? false
   const dsl = useQuery({
@@ -233,16 +235,45 @@ export function AppSettingsPage() {
       <PageHeader title={t('appSettings.title')} />
       <Space orientation="vertical" size={tokens.space[4]} style={{ width: '100%' }} data-zk="app-settings">
         <BasicInfoCard app={app} />
-        <AppCompanyCard app={app} />
-        <SettingsSubpages app={app} />
-        <AppSettingsView
-          app={app}
-          base={base}
-          hasTest={testEnvLoaded(info.data?.testEnvStatus)}
-          mcp={appMcpSettings(dsl.data.content)}
-          policies={policy.data ? clientPoliciesFor(policy.data.settings['mcp.client_policy'], app) : undefined}
-          canManagePolicies={platformCaps?.has('platform.oauth.client.policy.update') ?? false}
-        />
+        {/* 绝大多数应用只需要改基本信息；外观、公司、集成与 MCP 等低频高级设置默认收起（ADR-555） */}
+        <details
+          data-zk="app-settings-more"
+          open={moreOpen}
+          onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+          style={{
+            padding: tokens.layout.cardPadding,
+            border: hairline(cssVar('color.border')),
+            borderRadius: tokens.radius.card,
+            background: cssVar('color.bgContainer'),
+          }}
+        >
+          <summary style={{ cursor: 'pointer', fontWeight: tokens.font.weight.semibold }}>
+            {t('appSettings.moreSettings')}
+            <Typography.Text
+              type="secondary"
+              style={{
+                display: 'block',
+                marginTop: tokens.space[1],
+                fontWeight: tokens.font.weight.regular,
+                fontSize: tokens.font.size.xs,
+              }}
+            >
+              {t('appSettings.moreSettingsHint')}
+            </Typography.Text>
+          </summary>
+          <Space orientation="vertical" size={tokens.space[4]} style={{ width: '100%', marginTop: tokens.space[4] }}>
+            <AppCompanyCard app={app} />
+            <SettingsSubpages app={app} />
+            <AppSettingsView
+              app={app}
+              base={base}
+              hasTest={testEnvLoaded(info.data?.testEnvStatus)}
+              mcp={appMcpSettings(dsl.data.content)}
+              policies={policy.data ? clientPoliciesFor(policy.data.settings['mcp.client_policy'], app) : undefined}
+              canManagePolicies={platformCaps?.has('platform.oauth.client.policy.update') ?? false}
+            />
+          </Space>
+        </details>
       </Space>
     </>
   )

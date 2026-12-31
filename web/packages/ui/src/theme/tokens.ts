@@ -6,10 +6,14 @@
 const color = {
   /** 主操作、选中态、链接；应用站点可由 branding.primaryColor 覆盖（仅此一项）。 */
   primary: '#3358D4',
+  /** 主按钮与链接的悬停 / 按下态（浅色压暗、深色提亮，文字对比度仍 ≥ 4.5:1）。 */
+  primaryHover: '#2848B8',
+  primaryActive: '#213C9E',
   success: '#1A7F4B',
   /** 规格原值 #B25E09 在页面背景上对比度 4.32:1，按第 12.10.6 节调深（见第 19 章）。 */
   warning: '#A15C07',
   error: '#C8322F',
+  errorHover: '#A92724',
   info: '#3358D4',
   /** 测试版专用标识色：色带、描边；其他场景禁止使用。 */
   envTest: '#D97706',
@@ -25,6 +29,8 @@ const color = {
   fillHover: '#F0F2F5',
   /** 导航选中、按下等比悬停略深的中性填充（ADR-352：选中态不用主色大块）。 */
   fillActive: '#E8EBF0',
+  /** 模态遮罩（对话框后方的页面压暗层）。 */
+  scrim: 'rgba(15, 17, 21, 0.48)',
   primaryBgSubtle: '#EEF2FD',
   border: '#E3E5EA',
   split: '#EDEFF2',
@@ -77,9 +83,12 @@ export type StatusPalette = {
  */
 const darkColor: ColorTokens = {
   primary: '#7B96F7',
+  primaryHover: '#94ABFF',
+  primaryActive: '#6B86E8',
   success: '#4CC38A',
   warning: '#E5A13A',
   error: '#F47C78',
+  errorHover: '#FF9E9A',
   info: '#7B96F7',
   envTest: '#D97706',
   envTestBg: '#33250F',
@@ -90,6 +99,7 @@ const darkColor: ColorTokens = {
   bgSider: '#13161C',
   fillHover: '#242833',
   fillActive: '#2C313D',
+  scrim: 'rgba(0, 0, 0, 0.58)',
   primaryBgSubtle: '#1D2645',
   border: '#2E333E',
   split: '#252933',
@@ -119,10 +129,10 @@ const font = {
   family:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
   familyMono: '"SFMono-Regular", Consolas, "Liberation Mono", "Noto Sans Mono CJK SC", monospace',
-  /** 字号（px）：xs 辅助说明、base 正文、md 卡片标题、lg 页面标题、xl 问候 / 向导步骤、xxl 空状态与向导大标题。 */
-  size: { xs: 12, base: 14, md: 16, lg: 20, xl: 24, xxl: 30 },
+  /** 字号（px）：xs 辅助说明、compact 表头 / 密集文本、base 正文、md 卡片与分区标题、lg 次级标题、xl 页面标题 / KPI 数值、xxl 问候与大空态。 */
+  size: { xs: 12, compact: 13, base: 14, md: 16, lg: 20, xl: 24, xxl: 30 },
   /** 与 size 一一对应的行高（px）。 */
-  lineHeight: { xs: 20, base: 22, md: 24, lg: 28, xl: 32, xxl: 38 },
+  lineHeight: { xs: 20, compact: 20, base: 22, md: 24, lg: 28, xl: 32, xxl: 38 },
   weight: { regular: 400, medium: 500, semibold: 600 },
 } as const
 
@@ -162,7 +172,8 @@ const control = {
   width: { sm: 140, md: 200, lg: 240 },
 } as const
 
-const radius = { tag: 4, control: 6, card: 8, panel: 12 } as const
+/** 圆角：标签 4、控件 / 芯片 8、卡片 12、浮层与面板 16；full 仅用于头像、状态点与圆形图标按钮。 */
+const radius = { tag: 4, control: 8, card: 12, panel: 16, full: 9999 } as const
 
 /** 只有三级阴影；平铺卡片不加阴影，用边框。 */
 const shadow = {

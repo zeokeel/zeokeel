@@ -60,3 +60,36 @@ test('普通员工：/apps 只有卡片，没有管理菜单、视图切换与�
   await expect(hub.locator('[data-action="apps-view"]')).toHaveCount(0)
   await expect(hub.locator('[data-action="import-app"]')).toHaveCount(0)
 })
+
+test('v3 默认主题：页标题 24/32、主按钮 8px、列表卡片 12px 无阴影、表头 13/500 @mock', async ({
+  page,
+  backend,
+  loginAs,
+}) => {
+  backend.on('platform.app.list', () => ({
+    items: [app('crm', '客户管理', 'active'), app('oa', '办公', 'disabled')],
+  }))
+  await loginAs('admin')
+  await page.goto('/admin/apps')
+  const h1 = page.locator('[data-zk="page-header"] h1').first()
+  await expect(h1).toBeVisible()
+  expect(await h1.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { fontSize: cs.fontSize, lineHeight: cs.lineHeight }
+  })).toEqual({ fontSize: '24px', lineHeight: '32px' })
+  const create = page.locator('[data-action="create-app"]').first()
+  await expect(create).toBeVisible()
+  expect(await create.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('8px')
+  const card = page.locator('.ant-card').first()
+  await expect(card).toBeVisible()
+  expect(await card.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { borderRadius: cs.borderRadius, boxShadow: cs.boxShadow }
+  })).toEqual({ borderRadius: '12px', boxShadow: 'none' })
+  const th = page.locator('.ant-table-thead th').first()
+  await expect(th).toBeVisible()
+  expect(await th.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return { fontSize: cs.fontSize, fontWeight: cs.fontWeight }
+  })).toEqual({ fontSize: '13px', fontWeight: '500' })
+})

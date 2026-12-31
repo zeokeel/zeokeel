@@ -46,14 +46,22 @@ describe('token 取值（第 12.10.1 节）', () => {
     expect(tokens.control.heightLG).toBe(40)
     // 筛选 / 输入控件宽度三档（ADR-480）：短选项、普通下拉与数字、搜索框与人员 / 部门选择
     expect(tokens.control.width).toEqual({ sm: 140, md: 200, lg: 240 })
-    expect(tokens.radius).toEqual({ tag: 4, control: 6, card: 8, panel: 12 })
+    expect(tokens.radius).toEqual({ tag: 4, control: 8, card: 12, panel: 16, full: 9999 })
     expect(Object.values(tokens.space).every((v) => v % 4 === 0)).toBe(true)
     expect(tokens.motion.fast).toBe(150)
     expect(tokens.motion.slow).toBe(240)
   })
   it('字号与行高成对（第 12.10.2 节）', () => {
-    expect(tokens.font.size).toEqual({ xs: 12, base: 14, md: 16, lg: 20, xl: 24, xxl: 30 })
-    expect(tokens.font.lineHeight).toEqual({ xs: 20, base: 22, md: 24, lg: 28, xl: 32, xxl: 38 })
+    expect(tokens.font.size).toEqual({ xs: 12, compact: 13, base: 14, md: 16, lg: 20, xl: 24, xxl: 30 })
+    expect(tokens.font.lineHeight).toEqual({
+      xs: 20,
+      compact: 20,
+      base: 22,
+      md: 24,
+      lg: 28,
+      xl: 32,
+      xxl: 38,
+    })
     expect(tokens.font.weight).toEqual({ regular: 400, medium: 500, semibold: 600 })
   })
 })
@@ -66,9 +74,12 @@ describe('对比度（第 12.10.6 节：全部文字 / 背景组合 ≥ 4.5:1）
     textSecondary: c.textSecondary,
     textTertiary: c.textTertiary,
     primary: c.primary,
+    primaryHover: c.primaryHover,
+    primaryActive: c.primaryActive,
     success: c.success,
     warning: c.warning,
     error: c.error,
+    errorHover: c.errorHover,
   }
   for (const [tn, tv] of Object.entries(texts)) {
     for (const [bn, bv] of Object.entries(backgrounds)) {
@@ -97,6 +108,11 @@ describe('对比度（第 12.10.6 节：全部文字 / 背景组合 ≥ 4.5:1）
   it('主色按钮白字 ≥ 4.5:1', () => {
     expect(contrastRatio('#FFFFFF', c.primary)).toBeGreaterThanOrEqual(4.5)
   })
+  it('主色悬停/按下与错误悬停色白字 ≥ 4.5:1', () => {
+    for (const bg of [c.primaryHover, c.primaryActive, c.errorHover]) {
+      expect(contrastRatio('#FFFFFF', bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
   for (const [name, s] of Object.entries(STATUS_COLORS)) {
     it(`状态标签 ${name} 文字 on 底色`, () => {
       expect(contrastRatio(s.fg, s.bg)).toBeGreaterThanOrEqual(4.5)
@@ -122,6 +138,32 @@ describe('登录页品牌区 token（第 12.12.1 节）', () => {
     expect(sel).toContain('font-weight:500')
     expect(sel).toContain('box-shadow:inset 0 0 0 1px')
     expect(css).toContain('.zk-text-link{')
+  })
+
+  it('v3：芯片改用 8px 控件圆角；卡片 hover 不叠加阴影；表头 13/500', async () => {
+    const css = componentCss(tokens)
+    expect(css).toMatch(/\.zk-chip\{[^}]*border-radius:8px/)
+    const hover = css.match(/\.zk-card-interactive:hover\{([^}]*)\}/)?.[1] ?? ''
+    expect(hover).toContain('border-color:')
+    expect(hover).not.toContain('box-shadow')
+    const { globalCss } = await import('./globalCss.ts')
+    expect(globalCss(tokens)).toMatch(/\.ant-table-thead>tr>th\.ant-table-cell\{[^}]*font-size:13px/)
+    expect(globalCss(tokens)).toMatch(/\.ant-table-thead>tr>th\.ant-table-cell\{[^}]*font-weight:500/)
+  })
+
+  it('v3：下拉、选择、气泡与日期浮层默认用 16px 面板圆角（不依赖沉浸外观）', () => {
+    const css = componentCss(tokens)
+    expect(css).toMatch(
+      /\.ant-dropdown \.ant-dropdown-menu\.ant-dropdown-menu,[^{]*\{border-radius:var\(--zk-radius-panel\);/,
+    )
+    const rule = css.match(/\.ant-dropdown [^{]*\{[^}]*\}/)?.[0] ?? ''
+    for (const sel of [
+      '.ant-select-dropdown.ant-select-dropdown',
+      '.ant-popover .ant-popover-container.ant-popover-container',
+      '.ant-picker-dropdown .ant-picker-panel-container.ant-picker-panel-container',
+    ]) {
+      expect(rule).toContain(sel)
+    }
   })
 
   it('焦点环一律用 color.focusRing（不用 antd 的浅色 colorPrimaryBorder）', () => {

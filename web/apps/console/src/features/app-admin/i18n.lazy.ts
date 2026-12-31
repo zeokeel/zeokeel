@@ -114,6 +114,8 @@ export const messages = {
       repairConfirm: '按快照修复数据库结构，将发起迁移，确定修复？',
     },
     appSettings: {
+      moreSettings: '更多设置',
+      moreSettingsHint: '外观、所属公司、集成与访问、MCP 接入与客户端策略',
       integrations: '集成与访问',
       secretsHint: '连接外部系统时使用的密码、令牌等，加密保存',
       inboundHint: '外部系统推送数据的接收地址与调用日志',
@@ -287,6 +289,8 @@ export const messages = {
       repairConfirm: 'Repair the database structure from the snapshot? A migration will be started.',
     },
     appSettings: {
+      moreSettings: 'More settings',
+      moreSettingsHint: 'Appearance, company, integrations, MCP access and client policies',
       integrations: 'Integrations & access',
       secretsHint: 'Passwords and tokens used to connect external systems, stored encrypted',
       inboundHint: 'Addresses where external systems push data, with call logs',

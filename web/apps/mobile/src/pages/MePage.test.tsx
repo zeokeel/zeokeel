@@ -81,4 +81,25 @@ describe('MePage', () => {
       /data-zk="reduce-transparency"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-zk="reduce-transparency"/,
     )
   })
+  it('外观 v3：默认实底只显示沉浸玻璃开关；开启后才显示背景与减少透明度（ADR-553）', async () => {
+    const render = async (appearance: Record<string, unknown>) => {
+      const qc = new QueryClient()
+      qc.setQueryData(['platform.user.me'], { id: 'u1', username: 'zhangsan', displayName: '张三', platformRoles: [] })
+      qc.setQueryData(['platform.ui.preferences.get'], { appearance })
+      return renderHtml(
+        <QueryClientProvider client={qc}>
+          <RendererProvider client={never}>
+            <MePage />
+          </RendererProvider>
+        </QueryClientProvider>,
+      )
+    }
+    const solid = await render({})
+    expect(solid).toContain('data-zk="immersive"')
+    expect(solid).not.toContain('data-action="background"')
+    expect(solid).not.toContain('data-zk="reduce-transparency"')
+    const immersive = await render({ immersive: true })
+    expect(immersive).toContain('data-action="background"')
+    expect(immersive).toContain('data-zk="reduce-transparency"')
+  })
 })

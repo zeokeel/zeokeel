@@ -14,8 +14,8 @@
 }
 .zk-home-title {
   margin: 0;
-  font-size: var(--zk-font-size-base);
-  line-height: var(--zk-font-line-height-base);
+  font-size: var(--zk-font-size-md);
+  line-height: var(--zk-font-line-height-md);
   font-weight: var(--zk-font-weight-semibold);
   color: var(--zk-color-text);
 }
@@ -51,7 +51,7 @@
   gap: 2px;
   min-width: 0;
   padding: var(--zk-space-3) var(--zk-space-4);
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: var(--zk-color-bg-layout);
   color: var(--zk-color-text-secondary);
   text-decoration: none;
@@ -92,7 +92,7 @@
 }
 .zk-home-busy {
   min-height: 92px;
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: var(--zk-color-bg-layout);
 }
 
@@ -107,7 +107,7 @@
   flex-direction: column;
   gap: var(--zk-space-1);
   padding: var(--zk-space-3) var(--zk-space-4);
-  border-radius: var(--zk-radius-panel);
+  border-radius: var(--zk-radius-card);
   background: var(--zk-color-bg-layout);
   min-width: 0;
 }

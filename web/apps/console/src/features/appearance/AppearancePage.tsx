@@ -41,13 +41,14 @@ const SITE_CAP = 'platform.ui.appearance.default.set'
 function Thumb({ choice, image, a }: { choice: BackgroundChoice; image?: BackdropImage | undefined; a: Appearance }) {
   const t = themeTokens(useColorScheme())
   const model = backdropModel({ ...a, background: choice, source: 'me' }, t, image)
-  const style = (model ? { ...glassVars(model.levels) } : {}) as CSSProperties
+  const glass = a.immersive && !a.reduceTransparency
+  const style = (model && glass ? { ...glassVars(model.levels) } : {}) as CSSProperties
   return (
     <span
       className="zk-ap-thumb"
       style={style}
-      data-image={a.reduceTransparency ? 'false' : 'true'}
-      data-ambient={model ? 'false' : 'true'}
+      data-image={glass ? 'true' : 'false'}
+      data-ambient={glass && !model ? 'true' : 'false'}
     >
       {model && (
         <span
@@ -111,7 +112,7 @@ function Preview({ a, image, solid }: { a: EffectiveAppearance; image?: Backdrop
       className="zk-ap-preview"
       style={style}
       data-image={solid ? 'false' : 'true'}
-      data-ambient={model ? 'false' : 'true'}
+      data-ambient={!solid && !model ? 'true' : 'false'}
       data-zk="appearance-preview"
     >
       {model && (
@@ -249,7 +250,7 @@ function useImagePicker(scope: 'me' | 'site', onDone: (out: UiBackgroundImage) =
   return { input, open: () => ref.current?.click(), busy }
 }
 
-/** /me/appearance：主题、背景（纯色 / 内置 / 我的图片）、模糊与淡化、减少透明度；管理员另有全站默认背景。 */
+/** /me/appearance：主题、界面效果（默认实底 / 可选沉浸玻璃）、背景（纯色 / 内置 / 我的图片）、模糊与淡化、减少透明度；管理员另有全站默认背景。 */
 export function AppearancePage() {
   const { t } = useTranslation()
   const client = useApiClient()
@@ -298,7 +299,8 @@ export function AppearancePage() {
       await client.call('platform.ui.preferences.set', { key: 'appearance', value: next })
     })
 
-  const glassAuto = typeof window !== 'undefined' && !detectGlass(false)
+  // 设备 / 浏览器 / 系统是否能呈现沉浸玻璃；不能时无论开关如何都回退实底
+  const glassAuto = typeof window !== 'undefined' && !detectGlass(true, false)
   const lowEnd = typeof navigator !== 'undefined' && lowEndDevice(navigator as never)
   const customActive = eff.background === 'custom' && eff.source === 'me'
   const opaque = (() => {
@@ -320,95 +322,122 @@ export function AppearancePage() {
               onChange={(v) => void setPref('theme', v)}
             />
           </Section>
-          <Section title={t('appearancePage.background')}>
-            <Typography.Paragraph type="secondary">{t('appearancePage.backgroundHint')}</Typography.Paragraph>
-            <BackgroundGrid
-              value={eff.background}
-              a={current}
-              customImage={myImage}
-              siteChoice={siteNorm.background}
-              onPick={(c) => void saveAppearance({ background: c })}
-              onUpload={me.open}
-              prefix="appearance-bg"
-            />
-            {me.input}
-            <div className="zk-ap-custom" data-zk="appearance-custom">
-              <Space wrap>
-                <Button onClick={me.open} loading={me.busy} data-action="appearance-upload">
-                  {me.busy
-                    ? t('appearancePage.uploading')
-                    : myImage
-                      ? t('appearancePage.replace')
-                      : t('appearancePage.upload')}
-                </Button>
-                {myImage && (
-                  <Button type="text" danger onClick={removeMine} data-action="appearance-remove">
-                    {t('appearancePage.remove')}
-                  </Button>
-                )}
-              </Space>
-              <Typography.Text type="secondary" className="zk-ap-note">
-                {t('appearancePage.uploadHint')}
-              </Typography.Text>
-              {customActive && (
-                <div className="zk-ap-sliders">
-                  <div className="zk-ap-slider" data-zk="appearance-blur">
-                    <span>{t('appearancePage.blur')}</span>
-                    <Slider
-                      aria-label={t('appearancePage.blur')}
-                      min={0}
-                      max={BLUR_MAX}
-                      value={current.blur}
-                      onChange={(v) => setDraft({ blur: v, dim: current.dim })}
-                      onChangeComplete={(v) =>
-                        void saveAppearance({ blur: v, dim: current.dim }).then(() => setDraft(null))
-                      }
-                    />
-                  </div>
-                  <div className="zk-ap-slider" data-zk="appearance-dim">
-                    <span>{t('appearancePage.dim')}</span>
-                    <Slider
-                      aria-label={t('appearancePage.dim')}
-                      min={0}
-                      max={DIM_MAX}
-                      value={current.dim}
-                      onChange={(v) => setDraft({ blur: current.blur, dim: v })}
-                      onChangeComplete={(v) =>
-                        void saveAppearance({ blur: current.blur, dim: v }).then(() => setDraft(null))
-                      }
-                    />
-                  </div>
-                  <Typography.Text type="secondary" className="zk-ap-note">
-                    {opaque ? t('appearancePage.autoContrast') : t('appearancePage.dimHint')}
-                  </Typography.Text>
-                </div>
-              )}
-            </div>
-          </Section>
-          <Section title={t('appearancePage.transparency')}>
+          <Section title={t('appearancePage.effect')}>
             <div className="zk-ap-switch">
               <div>
-                <div>{t('appearancePage.reduce')}</div>
-                <Typography.Text type="secondary">{t('appearancePage.reduceHint')}</Typography.Text>
+                <div>{t('appearancePage.immersive')}</div>
+                <Typography.Text type="secondary">{t('appearancePage.immersiveHint')}</Typography.Text>
               </div>
               <Switch
-                data-zk="appearance-reduce"
-                checked={eff.reduceTransparency || systemReduce}
-                disabled={systemReduce}
-                onChange={(v) => void saveAppearance({ reduceTransparency: v })}
-                aria-label={t('appearancePage.reduce')}
+                data-zk="appearance-immersive"
+                checked={eff.immersive}
+                onChange={(v) => void saveAppearance({ immersive: v })}
+                aria-label={t('appearancePage.immersive')}
               />
             </div>
-            {glassAuto && !eff.reduceTransparency && (
+            {glassAuto && eff.immersive && !eff.reduceTransparency && (
               <Typography.Paragraph type="secondary" className="zk-ap-note">
                 {systemReduce ? t('appearancePage.systemReduce') : lowEnd ? t('appearancePage.lowEnd') : null}
               </Typography.Paragraph>
             )}
           </Section>
+          {eff.immersive && (
+            <Section title={t('appearancePage.background')}>
+              <Typography.Paragraph type="secondary">{t('appearancePage.backgroundHint')}</Typography.Paragraph>
+              <BackgroundGrid
+                value={eff.background}
+                a={current}
+                customImage={myImage}
+                siteChoice={siteNorm.background}
+                onPick={(c) => void saveAppearance({ background: c })}
+                onUpload={me.open}
+                prefix="appearance-bg"
+              />
+              {me.input}
+              <div className="zk-ap-custom" data-zk="appearance-custom">
+                <Space wrap>
+                  <Button onClick={me.open} loading={me.busy} data-action="appearance-upload">
+                    {me.busy
+                      ? t('appearancePage.uploading')
+                      : myImage
+                        ? t('appearancePage.replace')
+                        : t('appearancePage.upload')}
+                  </Button>
+                  {myImage && (
+                    <Button type="text" danger onClick={removeMine} data-action="appearance-remove">
+                      {t('appearancePage.remove')}
+                    </Button>
+                  )}
+                </Space>
+                <Typography.Text type="secondary" className="zk-ap-note">
+                  {t('appearancePage.uploadHint')}
+                </Typography.Text>
+                {customActive && (
+                  <div className="zk-ap-sliders">
+                    <div className="zk-ap-slider" data-zk="appearance-blur">
+                      <span>{t('appearancePage.blur')}</span>
+                      <Slider
+                        aria-label={t('appearancePage.blur')}
+                        min={0}
+                        max={BLUR_MAX}
+                        value={current.blur}
+                        onChange={(v) => setDraft({ blur: v, dim: current.dim })}
+                        onChangeComplete={(v) =>
+                          void saveAppearance({ blur: v, dim: current.dim }).then(() => setDraft(null))
+                        }
+                      />
+                    </div>
+                    <div className="zk-ap-slider" data-zk="appearance-dim">
+                      <span>{t('appearancePage.dim')}</span>
+                      <Slider
+                        aria-label={t('appearancePage.dim')}
+                        min={0}
+                        max={DIM_MAX}
+                        value={current.dim}
+                        onChange={(v) => setDraft({ blur: current.blur, dim: v })}
+                        onChangeComplete={(v) =>
+                          void saveAppearance({ blur: current.blur, dim: v }).then(() => setDraft(null))
+                        }
+                      />
+                    </div>
+                    <Typography.Text type="secondary" className="zk-ap-note">
+                      {opaque ? t('appearancePage.autoContrast') : t('appearancePage.dimHint')}
+                    </Typography.Text>
+                  </div>
+                )}
+              </div>
+            </Section>
+          )}
+          {eff.immersive && (
+            <Section title={t('appearancePage.transparency')}>
+              <div className="zk-ap-switch">
+                <div>
+                  <div>{t('appearancePage.reduce')}</div>
+                  <Typography.Text type="secondary">{t('appearancePage.reduceHint')}</Typography.Text>
+                </div>
+                <Switch
+                  data-zk="appearance-reduce"
+                  checked={eff.reduceTransparency || systemReduce}
+                  disabled={systemReduce}
+                  onChange={(v) => void saveAppearance({ reduceTransparency: v })}
+                  aria-label={t('appearancePage.reduce')}
+                />
+              </div>
+              {glassAuto && !eff.reduceTransparency && (
+                <Typography.Paragraph type="secondary" className="zk-ap-note">
+                  {systemReduce ? t('appearancePage.systemReduce') : lowEnd ? t('appearancePage.lowEnd') : null}
+                </Typography.Paragraph>
+              )}
+            </Section>
+          )}
           {caps?.has(SITE_CAP) && <SiteDefault site={siteNorm} siteImage={siteImage} />}
         </div>
         <aside className="zk-ap-aside" aria-label={t('appearancePage.preview')}>
-          <Preview a={current} image={shownImage} solid={current.reduceTransparency || glassAuto} />
+          <Preview
+            a={current}
+            image={shownImage}
+            solid={!current.immersive || current.reduceTransparency || glassAuto}
+          />
         </aside>
       </div>
     </div>
@@ -422,7 +451,13 @@ function SiteDefault({ site, siteImage }: { site: Partial<Appearance>; siteImage
   const qc = useQueryClient()
   const { run, message } = useAction()
   const [pick, setPick] = useState<BackgroundChoice>(site.background ?? 'plain')
-  const base: Appearance = { background: pick, blur: site.blur ?? 24, dim: site.dim ?? 20, reduceTransparency: false }
+  const base: Appearance = {
+    background: pick,
+    blur: site.blur ?? 24,
+    dim: site.dim ?? 20,
+    reduceTransparency: false,
+    immersive: true,
+  }
   const save = (appearance: { background: BackgroundChoice; blur: number; dim: number } | null, version?: string) =>
     run(async () => {
       await client.call('platform.ui.appearance.default.set', { appearance })

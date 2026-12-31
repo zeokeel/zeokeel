@@ -332,3 +332,11 @@ describe('弹层消散（ADR-478 第 8 条）', () => {
     expect(css).toMatch(/\[class\*="-leave"\]\{[^}]*pointer-events:none/)
   })
 })
+
+describe('v3：玻璃模式不强制按钮为胶囊（ADR-553）', () => {
+  it('沉浸外观下按钮仍走 8px 控件圆角，不再被全局改成 999px', () => {
+    const css = glassCss(tokens)
+    expect(css).not.toContain('border-radius:999px')
+    expect(css).not.toMatch(/\.ant-btn[^{]*\{[^}]*border-radius\s*:\s*999px/)
+  })
+})

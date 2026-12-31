@@ -46,8 +46,8 @@ export function PageHeader({ title, description, actions, breadcrumb, icon, tags
               <h1
                 style={{
                   margin: 0,
-                  fontSize: f.size.lg,
-                  lineHeight: px(f.lineHeight.lg),
+                  fontSize: f.size.xl,
+                  lineHeight: px(f.lineHeight.xl),
                   fontWeight: f.weight.semibold,
                   color: cssVar('color.text'),
                   overflowWrap: 'anywhere',
