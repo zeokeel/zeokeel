@@ -5,7 +5,14 @@ import type { Args, MockBackend } from '../../mock/backend.ts'
 import { expect, mockTest as test } from '../../support/fixtures.ts'
 
 const NOW = new Date()
-const MONTH = `${NOW.getFullYear()}-${String(NOW.getMonth() + 1).padStart(2, '0')}`
+// 页面按 Playwright 的 timezoneId（Asia/Shanghai）取当前月份；CI 的 Node 在 UTC 时不能直接用本地月份。
+const NOW_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+}).formatToParts(NOW)
+const part = (type: string) => NOW_PARTS.find((p) => p.type === type)?.value ?? ''
+const PERIOD = `${part('year')}-${part('month')}`
 
 function install(backend: MockBackend, opts: { enforcing?: boolean; pricesComplete?: boolean } = {}) {
   const users = [...backend.users.values()]
@@ -41,7 +48,7 @@ function install(backend: MockBackend, opts: { enforcing?: boolean; pricesComple
     id,
     ownerType,
     ownerId,
-    period: `${MONTH}-01`,
+    period: `${PERIOD}-01`,
     budget,
     used,
     carryOver: 0,
@@ -62,7 +69,7 @@ function install(backend: MockBackend, opts: { enforcing?: boolean; pricesComple
         outputPerMtok: 8,
         cacheReadPerMtok: 0.5,
         currency: 'CNY',
-        effectiveFrom: `${MONTH}-01T00:00:00Z`,
+        effectiveFrom: `${PERIOD}-01T00:00:00Z`,
         effectiveTo: null,
       },
     ],

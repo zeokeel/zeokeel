@@ -824,3 +824,19 @@ func TestConversionButtonsOnDetailViews(t *testing.T) {
 		}
 	}
 }
+
+// 过账键里的日期分量必须显式写应用时区：CEL 的 getFullYear() 不带时区时按 UTC 取分量，
+// 东八区元旦 00:00–08:00 会把本地新年的日期算成上一年（报销预算按年度占用时找不到预算）。
+func TestPostingDateComponentsUseExplicitTimezone(t *testing.T) {
+	bare := regexp.MustCompile(`\bget(?:FullYear|Month|Date|DayOfWeek|Hours|Minutes|Seconds)\(\)`)
+	for _, name := range Names() {
+		app := mustApp(t, name)
+		for _, p := range app.Postings {
+			for field, ex := range p.Spec.Key {
+				if bare.MatchString(ex) {
+					t.Errorf("%s Posting/%s key[%s] = %q：日期分量必须显式写应用时区，如 getFullYear('Asia/Shanghai')", name, p.Metadata.Name, field, ex)
+				}
+			}
+		}
+	}
+}

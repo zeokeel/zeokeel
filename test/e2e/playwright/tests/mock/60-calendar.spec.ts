@@ -114,7 +114,8 @@ function installCalendars(backend: MockBackend) {
   return cals
 }
 
-const year = new Date().getFullYear()
+// 页面按 Playwright 的 timezoneId（Asia/Shanghai）取当前年份；CI 的 Node 在 UTC 时不能直接用本地年份。
+const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Shanghai', year: 'numeric' }).format(new Date()))
 
 test('工作日历：查看内置日历，把某天设为放假，导入节假日 @mock', async ({ page, backend, loginAs }) => {
   const cals = installCalendars(backend)

@@ -12,7 +12,7 @@ spec:
   target: budget
   key:
     department: "self.?department"
-    year: "has(self.apply_date) ? self.apply_date.getFullYear() : now.getFullYear()"
+    year: "has(self.apply_date) ? self.apply_date.getFullYear('Asia/Shanghai') : now.getFullYear('Asia/Shanghai')"
     category: "line.category"
   create: false
   increment:
