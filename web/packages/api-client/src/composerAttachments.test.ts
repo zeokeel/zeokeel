@@ -28,6 +28,28 @@ describe('输入框附件状态（ADR-431）', () => {
     expect(s).toHaveLength(1)
     expect(r(s, { type: 'clear' })).toEqual([])
   })
+  it('先插入占位卡、准备完成后再更新名称/大小/类型：顺序按用户选择，不按准备完成顺序', () => {
+    let s = r([], { type: 'add', item: a('1') })
+    s = r(s, { type: 'add', item: a('2') })
+    s = r(s, {
+      type: 'prepared',
+      id: '2',
+      name: '压缩后.png',
+      size: 5,
+      kind: 'image',
+      previewUrl: 'data:image/png;base64,eA==',
+    })
+    s = r(s, { type: 'prepared', id: '1', name: '改名.pdf', size: 20, kind: 'file' })
+    expect(s.map((x) => x.id)).toEqual(['1', '2'])
+    expect(s[0]).toMatchObject({ name: '改名.pdf', size: 20, kind: 'file', status: 'uploading' })
+    expect(s[1]).toMatchObject({
+      name: '压缩后.png',
+      size: 5,
+      kind: 'image',
+      status: 'uploading',
+      previewUrl: 'data:image/png;base64,eA==',
+    })
+  })
   it('只发送上传完成的附件（path + 名称 + 类型）', () => {
     const s: ComposerAttachment[] = [
       { ...a('1'), status: 'done', path: 'uploads/1.pdf' },

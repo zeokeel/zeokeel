@@ -479,12 +479,36 @@ function TaskFiles({ taskId }: { taskId: string }) {
     <>
       <List header={t('mobile.assistant.files')} data-zk="m-assistant-files">
         {items.map((f) => (
-          <List.Item
-            key={f.path}
-            data-zk="m-assistant-file"
-            extra={
-              canRead || f.appFile ? (
-                <span style={{ display: 'inline-flex', gap: tokens.space[2] }}>
+          <List.Item key={f.path} data-zk="m-assistant-file">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[2], minWidth: 0, width: '100%' }}>
+              <div
+                title={f.path}
+                style={{
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  wordBreak: 'break-word',
+                  lineHeight: 1.45,
+                }}
+              >
+                {canRead && f.source === 'workspace' ? (
+                  <Link to={filePreviewHref(f.path)} data-action="m-file-open">
+                    {f.name}
+                  </Link>
+                ) : (
+                  f.name
+                )}
+              </div>
+              {(canRead || f.appFile) && (
+                <span
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'flex-end',
+                    gap: tokens.space[2],
+                  }}
+                >
                   {canRead && f.source === 'workspace' && (
                     <Button size="mini" data-action="m-file-save-to" onClick={() => setSaveTo(f)}>
                       {t('assistantFiles.saveTo')}
@@ -494,16 +518,8 @@ function TaskFiles({ taskId }: { taskId: string }) {
                     {t('mobile.assistant.download')}
                   </Button>
                 </span>
-              ) : undefined
-            }
-          >
-            {canRead && f.source === 'workspace' ? (
-              <Link to={filePreviewHref(f.path)} data-action="m-file-open" style={{ overflowWrap: 'anywhere' }}>
-                {f.name}
-              </Link>
-            ) : (
-              f.name
-            )}
+              )}
+            </div>
           </List.Item>
         ))}
         <MobileProcessFold taskId={taskId} count={q.data?.hiddenCount} />
@@ -712,7 +728,19 @@ export function MobileChatPage() {
         // 计划卡（ADR-328）：任务进行中默认展开
         return <MobilePlanCard plan={e.plan} active={!isTerminalTaskState(th.chat.tasks?.[e.taskId]?.state)} />
       default:
-        return <AnswerBubble text={e.text ?? ''} />
+        return e.kind === 'result' ? (
+          <div data-zk="m-chat-result" style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
+            <span
+              data-zk="m-chat-result-label"
+              style={{ fontSize: tokens.font.size.xs, lineHeight: 1.5, color: 'var(--adm-color-weak)' }}
+            >
+              {t('assistantSteps.detail.result')}
+            </span>
+            <AnswerBubble text={e.text ?? ''} />
+          </div>
+        ) : (
+          <AnswerBubble text={e.text ?? ''} />
+        )
     }
   }
 

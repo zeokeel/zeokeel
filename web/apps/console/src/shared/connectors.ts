@@ -1,11 +1,11 @@
 // 连接器与企业应用（第 23 章 5.7、ADR-381～386）：前端类型与纯逻辑。接口约定见 r7connfw API 约定。
-import { ApiError, type assistantThread } from '@zeokeel/api-client'
+import { ApiError, assistantThread } from '@zeokeel/api-client'
 import type { useTranslation } from '@zeokeel/i18n'
 import { CONNECTORS_PATH, CUSTOM_ANCHOR } from './connectorPaths.ts'
 
 type AssistantQuestion = assistantThread.AssistantQuestion
-type ThreadConnectorInfo = assistantThread.ThreadConnectorInfo
-type ThreadReauthInfo = assistantThread.ThreadReauthInfo
+export type ConnectorStepNotice = assistantThread.ConnectorStepNotice
+export const connectorStepNotices = assistantThread.connectorStepNotices
 
 export type ConnectorStatus = 'available' | 'not_connected' | 'expired' | 'error' | 'not_enabled'
 export type ConnectorAction = 'detail' | 'authorize' | 'reauthorize' | 'retry' | 'none'
@@ -425,38 +425,6 @@ export function connectDoneKey(summary: string): 'connected' | 'skipped' | 'answ
   if (summary === CONNECT_ANSWER.done) return 'connected'
   if (summary === CONNECT_ANSWER.skip) return 'skipped'
   return 'answered'
-}
-
-export interface ConnectorStepNotice {
-  key: string
-  /** not_enabled：公司没开通（无按钮）；off：你关掉了；wechat：微信里不能授权；reauth：自定义连接过期。 */
-  kind: 'not_enabled' | 'off' | 'wechat' | 'reauth'
-  title: string
-  url?: string
-}
-
-/** 一组步骤里需要员工知道的连接情况（同一连接器只提示一次）。需要连接 / 重新授权由问题卡处理，这里不重复。 */
-export function connectorStepNotices(
-  steps: ReadonlyArray<{ connector?: ThreadConnectorInfo | undefined; reauth?: ThreadReauthInfo | undefined }>,
-): ConnectorStepNotice[] {
-  const out: ConnectorStepNotice[] = []
-  const seen = new Set<string>()
-  const push = (n: ConnectorStepNotice) => {
-    if (seen.has(n.key)) return
-    seen.add(n.key)
-    out.push(n)
-  }
-  for (const s of steps) {
-    const c = s.connector
-    if (c) {
-      if (c.status === 'not_enabled' || c.status === 'off') push({ key: `c:${c.name}`, kind: c.status, title: c.title })
-      else if (c.wechat && (c.status === 'not_connected' || c.status === 'expired'))
-        push({ key: `c:${c.name}`, kind: 'wechat', title: c.title })
-    }
-    const r = s.reauth
-    if (r) push({ key: `r:${r.connectionId}`, kind: 'reauth', title: r.connection, ...(r.url ? { url: r.url } : {}) })
-  }
-  return out
 }
 
 /** auth.start 返回"公司还没有开通"（details.reason = connector_org_disabled）。 */

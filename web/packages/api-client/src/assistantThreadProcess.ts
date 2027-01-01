@@ -23,6 +23,8 @@ export interface ProcessGroup {
   steps: ChatEntry[]
   /** 同一任务里最新的一段（只有它可能显示 "正在处理"）。 */
   latest?: boolean
+  /** 这段处理之后已经开始输出最终回答：处理过程已经完成，状态不再显示 "正在想下一步"。 */
+  answering?: boolean
 }
 
 export type ProcessThreadItem = { kind: 'entry'; entry: ChatEntry } | ProcessGroup
@@ -93,6 +95,8 @@ export function groupProcess(entries: readonly ChatEntry[]): ProcessThreadItem[]
       if (hasThinking(e)) groupFor(e.taskId, e.id).items.push({ kind: 'thinking', entry: e })
       if (!hasText(e) && !answer) continue
       if (answer) {
+        const g = open.get(e.taskId)
+        if (g) g.answering = true
         const item: ProcessThreadItem = { kind: 'entry', entry: hasThinking(e) ? withoutThinking(e) : e }
         out.push(item)
       } else {
@@ -168,6 +172,7 @@ export function processSummary(
     if (running) return { status: 'running', steps, failed, current: running }
     if (g.steps.some((s) => s.toolStatus === 'pending' || s.toolStatus === 'waiting_user'))
       return { status: 'waiting', steps, failed }
+    if (g.answering) return { status: 'done', steps, failed }
     if (latest && WORKING.has(taskState ?? '')) {
       const last = g.items.at(-1)
       if (last?.kind === 'thinking' && thinkingRunning(last.entry)) return { status: 'thinking', steps, failed }

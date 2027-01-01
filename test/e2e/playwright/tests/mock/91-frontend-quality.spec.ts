@@ -10,6 +10,10 @@ import { expect, mockTest as test } from '../../support/fixtures.ts'
 import { animationsSettled } from '../../support/visible.ts'
 
 const SHOTS = process.env.ZEOKEEL_E2E_SHOTS_DIR
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
 async function shot(page: Page, name: string) {
   if (!SHOTS) return
   mkdirSync(SHOTS, { recursive: true })
@@ -256,6 +260,18 @@ test.describe('移动端 375', () => {
       attachments: [{ path: 'uploads/报价单.csv', name: '报价单.csv' }],
     })
     await expect(page.locator('[data-zk="m-assistant-attachments"]')).toHaveCount(0)
+  })
+
+  test('多个附件：显示已选数量与左右滑动提示 @mock', async ({ page, context, backend, crm: _crm, loginAs }) => {
+    await installAssistant(backend, context)
+    await loginAs('sales1')
+    await page.goto('/m/assistant/new')
+    await page
+      .locator('[data-zk="m-assistant-upload-input"]')
+      .setInputFiles(['1', '2', '3'].map((n) => ({ name: `图-${n}.png`, mimeType: 'image/png', buffer: PNG })))
+    await expect(page.locator('[data-zk="m-assistant-attachments"] [data-status="done"]')).toHaveCount(3)
+    await expect(page.locator('[data-zk="m-attachment-count"]')).toContainText('已选 3 个附件')
+    await expect(page.locator('[data-zk="m-attachment-scroll-hint"]')).toContainText('左右滑动查看更多')
   })
 
   test('助理电脑未开启：没有附件按钮 @mock', async ({ page, context, backend, crm: _crm, loginAs }) => {

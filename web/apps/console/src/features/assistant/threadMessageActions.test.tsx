@@ -87,6 +87,18 @@ describe('对话中的回答操作栏', () => {
     expect(html).toContain('data-action="msg-edit"')
     expect(html).toContain('data-action="msg-user-copy"')
   })
+  it('只有工具调用、没有文字的空结果也显示操作栏（可重新生成）', async () => {
+    let s = appendUserMessage(initialConversationState(), 't1', '查一下')
+    s = run(s, [
+      ev('t1', 1, 'state_change', { to: 'running' }),
+      ev('t1', 2, 'tool_started', { callId: 'c1', capabilityId: 'crm.customer.list', title: '查询客户' }),
+      ev('t1', 3, 'tool_result', { callId: 'c1', capabilityId: 'crm.customer.list', ok: true }),
+      ev('t1', 4, 'state_change', { to: 'done' }),
+    ])
+    const html = await render(s)
+    expect(html).toContain('data-zk="message-actions"')
+    expect(html).toContain('data-action="msg-regenerate"')
+  })
   it('进行中的任务：没有操作栏，员工消息不能编辑', async () => {
     let s = appendUserMessage(initialConversationState(), 't1', '统计合同')
     s = run(s, [

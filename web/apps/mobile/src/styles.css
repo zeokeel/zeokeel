@@ -978,6 +978,35 @@ body {
   gap: 4px;
   padding: 0 4px 6px;
 }
+.m-att-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--adm-color-weak);
+}
+.m-att-count {
+  font-weight: 600;
+  color: var(--adm-color-text);
+}
+.m-att-scroll-hint {
+  white-space: nowrap;
+}
+.m-att-list-wrap {
+  position: relative;
+}
+.m-att-list-wrap[data-overflow="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 24px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--adm-color-background));
+}
 .m-att-list {
   display: flex;
   gap: 8px;
@@ -1515,4 +1544,99 @@ html[data-zk-glass="on"] .adm-center-popup-body {
 .m-message-actions .zk-msg-btn {
   min-width: 44px;
   height: 44px;
+}
+
+/* 手机端工具详情（复走查）：联网来源、MCP 失败原因、浏览器动作与连接器提示 */
+.m-tool-detail {
+  width: 100%;
+  padding: 4px 0 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--adm-color-weak);
+}
+.m-tool-detail summary {
+  cursor: pointer;
+  color: var(--adm-color-primary);
+}
+.m-tool-detail a {
+  color: var(--adm-color-primary);
+  overflow-wrap: anywhere;
+}
+.m-tool-note {
+  width: 100%;
+  padding: 4px 0 2px;
+  font-size: 12px;
+  color: var(--adm-color-weak);
+}
+.m-tool-links {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+.m-tool-links li {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+.m-tool-meta {
+  margin-inline-start: 6px;
+  color: var(--adm-color-weak);
+}
+.m-tool-error {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.m-tool-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 4px 0 0;
+}
+.m-tool-kv dt {
+  color: var(--adm-color-weak);
+}
+.m-tool-kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.m-tool-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 0 8px 4px;
+}
+.m-tool-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--adm-color-weak);
+}
+
+/* 回复顶部的引用来源入口 */
+.m-citations {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.m-citations > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--adm-color-primary);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--adm-color-primary) 10%, var(--adm-color-background));
+  color: var(--adm-color-primary);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.m-citations > summary::-webkit-details-marker {
+  display: none;
+}
+.m-citations[open] > summary {
+  margin-bottom: 4px;
+}
+.m-citations .m-tool-links {
+  margin-top: 0;
 }

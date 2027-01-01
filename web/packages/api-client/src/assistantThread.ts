@@ -19,7 +19,12 @@ export type { ThreadFileHit, ThreadFileInfo, ThreadFileOp } from './assistantThr
 export { type FileToolTitleKey, fileToolTitle } from './assistantThreadFile.ts'
 export * from './assistantThreadFollow.ts'
 export * from './assistantThreadHydrate.ts'
-export type { ThreadConnectorInfo, ThreadReauthInfo } from './assistantThreadMcp.ts'
+export {
+  type ConnectorStepNotice,
+  connectorStepNotices,
+  type ThreadConnectorInfo,
+  type ThreadReauthInfo,
+} from './assistantThreadMcp.ts'
 export * from './assistantThreadProcess.ts'
 export * from './assistantThreadQuestions.ts'
 export * from './assistantThreadState.ts'

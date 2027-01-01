@@ -46,6 +46,24 @@ describe('MobileAttachmentCards', () => {
     expect(html).toContain('当前模型不能直接看图，助理只能读取文件信息')
     expect(html).not.toContain('uploads/')
   })
+  it('显示已选附件数量，便于知道横向列表里还有内容', async () => {
+    const html = await renderHtml(
+      wrap(
+        <MobileAttachmentCards
+          items={[
+            { id: '1', name: 'a.png', size: 10, kind: 'image', status: 'done', path: 'uploads/a.png' },
+            { id: '2', name: 'b.png', size: 10, kind: 'image', status: 'done', path: 'uploads/b.png' },
+            { id: '3', name: 'c.png', size: 10, kind: 'image', status: 'done', path: 'uploads/c.png' },
+          ]}
+          seesImages
+          onRemove={() => {}}
+        />,
+      ),
+    )
+    expect(html).toContain('data-zk="m-attachment-count"')
+    expect(html).toContain('已选 3 个附件')
+    expect(html).toContain('class="m-att-list"')
+  })
   it('没有附件不渲染', async () => {
     expect(await renderHtml(wrap(<MobileAttachmentCards items={[]} seesImages onRemove={() => {}} />))).not.toContain(
       'm-assistant-attachments',

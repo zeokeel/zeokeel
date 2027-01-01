@@ -159,6 +159,15 @@ export interface ComposerAttachment {
 
 export type ComposerAttachmentAction =
   | { type: 'add'; item: ComposerAttachment }
+  /** 预处理完成（压缩 / 读出缩略图）：更新占位卡片的名称、大小、类型与本地预览图，顺序保持不变。 */
+  | {
+      type: 'prepared'
+      id: string
+      name: string
+      size: number
+      kind: 'image' | 'file'
+      previewUrl?: string | undefined
+    }
   | { type: 'uploaded'; id: string; path: string; name: string }
   | { type: 'failed'; id: string }
   | { type: 'remove'; id: string }
@@ -171,6 +180,10 @@ export function composerAttachmentsReducer(
   switch (a.type) {
     case 'add':
       return [...s, a.item]
+    case 'prepared':
+      return s.map((x) =>
+        x.id === a.id ? { ...x, name: a.name, size: a.size, kind: a.kind, previewUrl: a.previewUrl } : x,
+      )
     case 'uploaded':
       return s.map((x) => (x.id === a.id ? { ...x, status: 'done', path: a.path, name: a.name } : x))
     case 'failed':

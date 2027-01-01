@@ -68,7 +68,9 @@ export function ConfirmView({
 
   const riskTag = (
     <StatusTag tone={RISK_TONE[data.risk] ?? 'warning'} data-risk={data.risk}>
-      {t(`confirm.riskLevel.${data.risk}`)}
+      {inline
+        ? t('confirm.riskWithLevel', { level: t(`confirm.riskLevel.${data.risk}`) })
+        : t(`confirm.riskLevel.${data.risk}`)}
     </StatusTag>
   )
   return (

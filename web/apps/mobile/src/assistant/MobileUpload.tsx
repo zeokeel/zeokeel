@@ -24,7 +24,7 @@ import { useTranslation } from '@zeokeel/i18n'
 import { useApiClient } from '@zeokeel/renderer'
 import { errorText, formatFileSize } from '@zeokeel/ui'
 import { SpinLoading, Toast } from 'antd-mobile'
-import { useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { idem } from '../client.ts'
 import { AttachIcon } from '../layout/icons.tsx'
@@ -69,12 +69,17 @@ export function useMobileAttachments() {
   const [items, dispatch] = useReducer(composerAttachmentsReducer, [])
   const ref = useRef(items)
   ref.current = items
-  const uploadOne = async (raw: File) => {
+  const drop = (id: string) => {
+    ref.current = ref.current.filter((x) => x.id !== id)
+    dispatch({ type: 'remove', id })
+  }
+  const uploadOne = async (raw: File, item: ComposerAttachment) => {
     let file: File
     try {
       // 大文件分片上传，单文件上限由服务端 agent.workspace.upload_max 校验（ADR-481）
       file = (await prepareUpload(raw, { maxBytes: ATTACHMENT_PREPARE_MAX_BYTES })).file
     } catch (e) {
+      drop(item.id)
       const big = e instanceof UploadPrepareError && e.reason === 'tooLargeAfterCompress'
       Toast.show({ icon: 'fail', content: t(big ? 'mobileAsk.tooBig' : 'mobileAsk.tooLarge') })
       return
@@ -86,25 +91,18 @@ export function useMobileAttachments() {
       try {
         b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
       } catch {
+        drop(item.id)
         return
       }
     }
-    seq += 1
-    const item: ComposerAttachment = {
-      id: `m-att-${seq}`,
+    dispatch({
+      type: 'prepared',
+      id: item.id,
       name: file.name,
       size: file.size,
       kind: image ? 'image' : 'file',
-      status: 'uploading',
       previewUrl: b64 === undefined ? undefined : thumbnailDataUrl(file.name, file.type, b64),
-    }
-    const added = addAttachment(ref.current, item)
-    if (added.full) {
-      Toast.show({ content: t('mobileAsk.full', { max: MESSAGE_ATTACHMENTS_MAX }) })
-      return
-    }
-    ref.current = added.list
-    dispatch({ type: 'add', item })
+    })
     try {
       const out = await uploadComposerAttachment(client, file, {
         ...idem(),
@@ -131,7 +129,25 @@ export function useMobileAttachments() {
     forSend: () => attachmentsForSend(ref.current),
     canSend: (text: string) => canSendWith(text, items),
     upload: (files: readonly File[]) => {
-      for (const f of files) void uploadOne(f)
+      // 先按用户选择顺序插入占位卡片，再异步准备 / 上传：卡片顺序不随压缩或上传完成先后变化。
+      for (const raw of files) {
+        seq += 1
+        const item: ComposerAttachment = {
+          id: `m-att-${seq}`,
+          name: raw.name,
+          size: raw.size,
+          kind: isImageFile(raw.name, raw.type) ? 'image' : 'file',
+          status: 'uploading',
+        }
+        const added = addAttachment(ref.current, item)
+        if (added.full) {
+          Toast.show({ content: t('mobileAsk.full', { max: MESSAGE_ATTACHMENTS_MAX }) })
+          break
+        }
+        ref.current = added.list
+        dispatch({ type: 'add', item })
+        void uploadOne(raw, item)
+      }
     },
     remove,
     clear,
@@ -198,34 +214,60 @@ export function MobileAttachmentCards({
   onRemove: (id: string) => void
 }) {
   const { t } = useTranslation()
+  const listRef = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    // 附件数量 / 尺寸变化后重新测量横向溢出，决定是否显示滑动提示和右侧渐隐
+    void items
+    const measure = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [items])
   if (items.length === 0) return null
   const hints = attachmentHints(items, seesImages)
   return (
     <div data-zk="m-assistant-attachments" className="m-att-area">
-      <div className="m-att-list">
-        {items.map((a) => (
-          <div key={a.id} className="m-att-card" data-kind={a.kind} data-status={a.status} data-name={a.name}>
-            <Thumb a={a} />
-            <span className="m-att-meta">
-              <span className="m-att-name">{a.name}</span>
-              <span className="m-att-sub">
-                {a.status === 'uploading'
-                  ? t('mobileAsk.uploading')
-                  : a.status === 'failed'
-                    ? t('mobileAsk.uploadFailed')
-                    : formatFileSize(a.size, { style: 'fixed' })}
+      <div className="m-att-head">
+        <span data-zk="m-attachment-count" className="m-att-count">
+          {t('mobileAsk.attachmentsCount', { count: items.length })}
+        </span>
+        {overflow && (
+          <span data-zk="m-attachment-scroll-hint" className="m-att-scroll-hint">
+            {t('mobileAsk.swipeHint')}
+          </span>
+        )}
+      </div>
+      <div className="m-att-list-wrap" data-overflow={overflow ? 'true' : undefined}>
+        <div ref={listRef} className="m-att-list">
+          {items.map((a) => (
+            <div key={a.id} className="m-att-card" data-kind={a.kind} data-status={a.status} data-name={a.name}>
+              <Thumb a={a} />
+              <span className="m-att-meta">
+                <span className="m-att-name">{a.name}</span>
+                <span className="m-att-sub">
+                  {a.status === 'uploading'
+                    ? t('mobileAsk.uploading')
+                    : a.status === 'failed'
+                      ? t('mobileAsk.uploadFailed')
+                      : formatFileSize(a.size, { style: 'fixed' })}
+                </span>
               </span>
-            </span>
-            <button
-              type="button"
-              data-action="m-attachment-remove"
-              aria-label={t('mobileAsk.remove', { name: a.name })}
-              onClick={() => onRemove(a.id)}
-            >
-              ×
-            </button>
-          </div>
-        ))}
+              <button
+                type="button"
+                data-action="m-attachment-remove"
+                aria-label={t('mobileAsk.remove', { name: a.name })}
+                onClick={() => onRemove(a.id)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
       {(hints.noVision || hints.tooManyImages) && (
         <div role="status" className="m-att-hint" data-zk="m-attachment-hint">

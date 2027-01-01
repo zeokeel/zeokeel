@@ -194,7 +194,9 @@ export function ProcessGroupView({
   const meta: string[] = []
   if (live) {
     if (sum.steps > 0) meta.push(t('assistantProcess.meta.steps', { count: sum.steps }))
-    if (sofar !== undefined && sofar >= 1000) meta.push(t('assistantProcess.meta.elapsed', { time: dur(sofar) }))
+    // 展开纯思考时，思考项自己已经显示计时，外层摘要不再重复同一秒数
+    if (sofar !== undefined && sofar >= 1000 && !(open && sum.status === 'thinking'))
+      meta.push(t('assistantProcess.meta.elapsed', { time: dur(sofar) }))
   }
 
   const retried = sum.status === 'done' && sum.failed > 0

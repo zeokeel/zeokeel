@@ -5,7 +5,7 @@ import { useTranslation } from '@zeokeel/i18n'
 import { useState } from 'react'
 import { useApps } from '../pages/AppsPage.tsx'
 import { MobileFileDetail, MobileFileStepTitle } from './FileStep.tsx'
-import { useLocalizedToolEntry } from './localizeTool.ts'
+import { MobileBrowserDetail, MobileMcpDetail, MobileWebDetail } from './MobileToolDetail.tsx'
 
 type ChatEntry = assistantThread.ChatEntry
 type ThreadPlan = assistantThread.ThreadPlan
@@ -43,6 +43,10 @@ export function useTitle(): (e: ChatEntry) => string {
   return (raw) => {
     // 工具名按界面语言显示（ADR-503）
     const e = localizeToolEntry(raw, zh, toolName)
+    if (e.web?.kind === 'search' && e.web.query && typeof e.web.count === 'number')
+      return t('assistantSteps.toolDetail.webSearchTitle', { query: e.web.query, count: e.web.count })
+    if (e.web?.kind === 'fetch' && (e.web.title || e.web.site))
+      return t('assistantSteps.toolDetail.webFetchTitle', { name: e.web.title ?? e.web.site ?? '' })
     const l = stepLabel(e)
     const name = l.app ? ((apps.data ?? []) as AppItemV2[]).find((a) => a.key === l.app)?.name : undefined
     const r = withAppName(l, name)
@@ -96,6 +100,9 @@ function MobileStep({ entry, taskState }: { entry: ChatEntry; taskState?: string
       </div>
       <MobileCommand entry={entry} />
       <MobileFileDetail entry={entry} />
+      <MobileWebDetail entry={entry} />
+      <MobileMcpDetail entry={entry} />
+      <MobileBrowserDetail entry={entry} />
     </div>
   )
 }

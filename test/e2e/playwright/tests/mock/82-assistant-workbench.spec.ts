@@ -239,6 +239,10 @@ test('375 宽度：AI 工作台单栏，会话历史与本对话为抽屉，不�
   await noHorizontalScroll(page)
   await send(page, '帮我看看本周的商机')
   await expect(page.locator('[data-zk="chat-entries"]')).toContainText('本周新增 2 条商机')
+  const fileCard = page.locator('[data-zk="assistant-file-card"]').first()
+  const fileName = fileCard.locator('[data-action="assistant-file-open"]')
+  const [cardBox, nameBox] = [await fileCard.boundingBox(), await fileName.boundingBox()]
+  expect(nameBox?.width).toBeGreaterThan((cardBox?.width ?? 0) * 0.45)
   await noHorizontalScroll(page)
   await shot(page, '07-chat-375')
   await page.locator('[data-action^="sider-"]').click()

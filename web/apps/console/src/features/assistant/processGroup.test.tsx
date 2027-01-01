@@ -121,6 +121,14 @@ describe('处理过程一行（U1）', () => {
     expect(h).not.toContain('hm<')
   })
 
+  it('展开纯思考运行中：思考用时只显示一次，外层摘要不重复计时', async () => {
+    const s = run([ev(1, 'state_change', { to: 'running' }), ev(2, 'assistant_thinking_delta', { seq: 1, text: 'hm' })])
+    const h = await html(<ProcessGroupView group={groupOf(s)} taskState="running" defaultOpen />)
+    expect(h).toContain('正在思考…')
+    expect(h.match(/已用/g) ?? []).toHaveLength(1)
+    expect(h).toContain('思考中…')
+  })
+
   it('只有思考的简单问答：已思考 N 秒；不到 1 秒也写清楚', async () => {
     const s = run([
       ev(1, 'state_change', { to: 'running' }),

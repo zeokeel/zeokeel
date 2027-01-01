@@ -89,6 +89,8 @@ export const MARKDOWN_ANSWER = [
   '---',
   '',
   '<script>alert(1)</script> [危险链接](javascript:alert(1)) ![外部图片](https://example.com/a.png) 行内 `code`',
+  '',
+  '![本地图表](/agent/files/mock-chart-token)',
 ].join('\n')
 const now = () => new Date().toISOString()
 

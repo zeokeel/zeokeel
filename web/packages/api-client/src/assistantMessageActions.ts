@@ -30,8 +30,10 @@ export function messageActionTargets(state: ConversationState): MessageActionTar
   const lastAnswer = new Map<string, string>()
   for (const e of state.entries) {
     if (e.kind === 'user' && !order.includes(e.taskId)) order.push(e.taskId)
-    if ((e.kind === 'assistant' || e.kind === 'result') && e.text?.trim() && !e.streaming)
-      lastAnswer.set(e.taskId, e.id)
+    if ((e.kind === 'assistant' || e.kind === 'result') && !e.streaming) {
+      // 空结果的兜底文字由界面补；它仍是一轮已结束的结果，也要有重新生成 / 评价入口。
+      if (e.text?.trim() || e.kind === 'result') lastAnswer.set(e.taskId, e.id)
+    }
   }
   // 停止时还没有回答文字：操作栏挂在 "已停止" 提示下（U5）
   for (const e of state.entries) {

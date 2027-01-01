@@ -6,6 +6,10 @@ import { expect, mockTest as test } from '../../support/fixtures.ts'
 import { animationsSettled } from '../../support/visible.ts'
 
 const SHOTS = process.env.ZEOKEEL_E2E_SHOTS_DIR
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
 
 async function shot(page: Page, name: string, fullPage = false) {
   if (!SHOTS) return
@@ -40,6 +44,11 @@ test('1440 浅色：助理回答渲染标题、列表、引用、表格、代码
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.setViewportSize({ width: 1440, height: 900 })
   await loginAs('sales1')
+  let imageRequests = 0
+  await page.route(/\/agent\/files\/mock-chart-token$/, async (route) => {
+    imageRequests += 1
+    await route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
+  })
   const answer = await ask(page)
 
   await expect(answer.locator('h3').first()).toHaveText('重点跟进')
@@ -67,6 +76,21 @@ test('1440 浅色：助理回答渲染标题、列表、引用、表格、代码
   await expect(answer).toContainText('危险链接')
   await expect(answer.locator('img')).toHaveCount(0)
   await expect(answer.locator('a[href="https://example.com/a.png"]')).toContainText('图片：外部图片')
+  // 外部图片受 CSP 限制只保留链接，不提供内联加载；同源图片按需加载，不在回答渲染时自动请求
+  await expect(answer.locator('[data-action="md-image-toggle"]')).toHaveCount(1)
+  await expect(answer.locator('a[href="https://example.com/a.png"]')).toContainText('图片：外部图片')
+  expect(imageRequests).toBe(0)
+  const imageToggle = answer.locator('[data-action="md-image-toggle"]')
+  await expect(imageToggle).toContainText('显示图片')
+  await imageToggle.click()
+  const preview = answer.locator('[data-zk="md-image-preview"]')
+  await expect(preview).toBeVisible()
+  expect(imageRequests).toBe(1)
+  await expect(preview).toHaveAttribute('src', '/agent/files/mock-chart-token')
+  expect(await preview.getAttribute('referrerpolicy')).toBe('no-referrer')
+  await expect(imageToggle).toContainText('收起图片')
+  await imageToggle.click()
+  await expect(preview).toHaveCount(0)
   // 结果与最后一段回复相同：只显示一次
   await expect(page.locator('[data-zk="chat-result"]')).toHaveCount(0)
   await shot(page, 'md-01-answer-1440', true)

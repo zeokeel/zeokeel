@@ -2,7 +2,7 @@
 
 import type { assistantThread } from '@zeokeel/api-client'
 import { useTranslation } from '@zeokeel/i18n'
-import { cssVar, tokens } from '@zeokeel/ui'
+import { cssVar, hairline, px, tokens } from '@zeokeel/ui'
 import type { ChatEntry } from './personalAssistant.ts'
 
 /** 步骤标题：联网步骤在结果到达后补上条数 / 网页标题，其余原样。 */
@@ -40,15 +40,35 @@ function WebSourceList({ sources }: { sources: readonly assistantThread.ThreadWe
   )
 }
 
-/** 回复下方的引用来源（模型自带搜索的 citations，ADR-481）：可展开，没有引用时不显示。 */
+/** 回复顶部醒目的引用来源入口（模型自带搜索的 citations，ADR-481）：可展开，没有引用时不显示。 */
 export function ReplyCitations({ entry }: { entry: ChatEntry }) {
   const { t } = useTranslation()
   const sources = entry.citations ?? []
   if (sources.length === 0) return null
   return (
-    <details data-zk="chat-citations" style={{ width: '100%', fontSize: tokens.font.size.xs }}>
-      <summary style={{ cursor: 'pointer', color: cssVar('color.textTertiary') }}>
-        {t('assistantWeb.citations', { count: sources.length })}
+    <details
+      data-zk="chat-citations"
+      style={{ width: '100%', marginBottom: tokens.space[2], fontSize: tokens.font.size.compact }}
+    >
+      <summary
+        data-zk="chat-citations-summary"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: px(tokens.space[1]),
+          padding: `${px(tokens.space[1])} ${px(tokens.space[2])}`,
+          border: hairline(cssVar('color.primary')),
+          borderRadius: tokens.radius.tag,
+          background: cssVar('color.primaryBgSubtle'),
+          color: cssVar('color.primary'),
+          fontSize: tokens.font.size.xs,
+          fontWeight: tokens.font.weight.medium,
+          cursor: 'pointer',
+          listStyle: 'none',
+        }}
+      >
+        {t('assistantSteps.toolDetail.citationsTop', { count: sources.length })}
+        <span aria-hidden="true">▾</span>
       </summary>
       <WebSourceList sources={sources} />
     </details>

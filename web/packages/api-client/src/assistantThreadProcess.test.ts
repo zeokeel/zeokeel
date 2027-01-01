@@ -222,6 +222,17 @@ describe('处理过程的状态与用时（B4、B5）', () => {
     expect(processSummary(g, 'running', { latest: false }).status).toBe('done')
   })
 
+  it('工具后已经开始输出最终回答：处理过程立即算完成，不显示 "正在想下一步"', () => {
+    const s = run([
+      ev(1, 'state_change', { to: 'running' }),
+      ev(2, 'tool_started', { callId: 'c1', capabilityId: 'bash', command: 'ls' }),
+      ev(3, 'tool_result', { callId: 'c1', capabilityId: 'bash', ok: true }),
+      ev(4, 'assistant_delta', { seq: 1, delta: '已经开始回答' }),
+    ])
+    const g = processes(groupProcess(s.entries))[0] as ProcessGroup
+    expect(processSummary(g, 'running')).toMatchObject({ status: 'done', steps: 1 })
+  })
+
   it('B4：任务停止后，全部成功的处理过程不显示已中断', () => {
     const s = run([
       ev(1, 'state_change', { to: 'running' }),

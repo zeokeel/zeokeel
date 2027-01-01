@@ -21,6 +21,7 @@
   max-width: 100%;
   min-height: 52px;
   padding: 6px 28px 6px 6px;
+  box-sizing: border-box;
   border: 1px solid var(--zk-color-border);
   border-radius: 10px;
   background: var(--zk-color-bg-container);

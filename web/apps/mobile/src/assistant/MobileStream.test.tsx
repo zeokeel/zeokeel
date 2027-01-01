@@ -56,6 +56,26 @@ describe('手机端回复', () => {
     expect(stopped).not.toContain('m-stream-caret')
     expect(stopped).toMatch(/data-zk="m-chat-stopped"[^>]*>已停止/)
   })
+  it('回复引用在回答顶部显示来源数量与链接', async () => {
+    const html = await wrap(
+      <MobileAssistantAnswer
+        entry={answer([
+          ev(2, 'assistant_message', {
+            seq: 1,
+            text: '晴',
+            citations: [
+              { title: '上海天气', url: 'https://w.example/sh' },
+              { title: 'b.example', url: 'https://b.example/t' },
+            ],
+          }),
+        ])}
+      />,
+    )
+    expect(html).toContain('data-zk="m-chat-citations"')
+    expect(html).toContain('有 2 个来源')
+    expect(html).toContain('href="https://w.example/sh"')
+    expect(html.indexOf('m-chat-citations')).toBeLessThan(html.indexOf('class="m-bubble"'))
+  })
   it('思考过程：结束后折叠为 "已思考 N 秒"', async () => {
     const html = await wrap(
       <MobileAssistantAnswer

@@ -73,7 +73,8 @@ describe('回复引用的来源（ADR-481）', () => {
     }
     const html = await renderHtml(<ReplyCitations entry={e} />)
     expect(html).toContain('data-zk="chat-citations"')
-    expect(html).toContain('来源（2）')
+    expect(html).toContain('data-zk="chat-citations-summary"')
+    expect(html).toContain('有 2 个来源')
     expect(html).toContain('href="https://w.example/sh"')
     expect(html).toContain('上海天气')
     expect(html).toContain('rel="noopener noreferrer"')

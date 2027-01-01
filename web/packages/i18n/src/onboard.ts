@@ -286,6 +286,8 @@ export const onboardZhCN = {
     manyImages: '最多 5 张图片会直接给助理看，其余按文件处理',
     record: '当前记录',
     close: '关闭',
+    attachmentsCount: '已选 {{count}} 个附件',
+    swipeHint: '左右滑动查看更多',
   },
 }
 
@@ -575,5 +577,7 @@ export const onboardEnUS: Widen<typeof onboardZhCN> = {
     manyImages: 'Up to 5 images go to the assistant directly; the rest are treated as files.',
     record: 'this record',
     close: 'Close',
+    attachmentsCount: '{{count}} attachments selected',
+    swipeHint: 'Swipe to see more',
   },
 }

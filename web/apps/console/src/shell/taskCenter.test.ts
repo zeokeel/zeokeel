@@ -6,6 +6,7 @@ import {
   desktopNotifyMode,
   groupTasks,
   notifyDelivery,
+  taskNoticeStyle,
   taskPath,
   taskStateLabelKey,
   taskTransitions,
@@ -113,6 +114,12 @@ describe('桌面通知开关与投递方式', () => {
     expect(notifyDelivery({ visible: false, pathname: '/apps', desktop: 'off' }, t)).toBe('none')
     expect(notifyDelivery({ visible: true, pathname: '/apps', desktop: 'on' }, t)).toBe('toast')
     expect(notifyDelivery({ visible: true, pathname: '/assistant/c/c-a', desktop: 'on' }, t)).toBe('none')
+  })
+  it('站内任务通知上移，避开底部输入区与发送键', () => {
+    const style = taskNoticeStyle()
+    expect(String(style.bottom)).toMatch(/var\(--notification-y\)/)
+    const px = Number(/\+\s*(\d+)px/.exec(String(style.bottom))?.[1])
+    expect(px).toBeGreaterThanOrEqual(100)
   })
 })
 

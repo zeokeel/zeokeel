@@ -118,6 +118,18 @@ test('能看图：超过 5 张提示其余按文件处理；只发附件也能�
   await expect(page.locator('[data-zk="assistant-attachment-hint"]')).toContainText(
     '最多 5 张图片会直接给助理看，其余按文件处理',
   )
+  // 窄屏里附件卡两列排布，且输入区与发送键仍在首屏，不把发送前的主要操作挤出视口
+  const boxes = await page.locator('[data-zk="assistant-attachment"]').evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, w: r.width }
+    }),
+  )
+  expect(boxes.length).toBe(6)
+  expect(boxes[0]?.y).toBe(boxes[1]?.y)
+  expect((boxes[0]?.w ?? 0) < 220).toBe(true)
+  const sendBox = await page.locator('[data-action="assistant-send"]').boundingBox()
+  expect(sendBox && sendBox.y + sendBox.height).toBeLessThanOrEqual(812)
   await shot(page, 'r8v-03-many-images-dark-375')
   const send = page.locator('[data-action="assistant-send"]')
   await expect(send).toBeEnabled()

@@ -151,3 +151,65 @@ describe('等员工授权连接器的步骤（r7 遗留 2）', () => {
     expect(open).toContain('需要授权')
   })
 })
+
+describe('手机端工具详情（复走查：与桌面同口径）', () => {
+  const events = [
+    ev(1, 'state_change', { to: 'running' }),
+    ev(2, 'tool_started', { callId: 'w1', capabilityId: 'web_search', title: '搜索：差旅住宿标准' }),
+    ev(3, 'tool_result', {
+      callId: 'w1',
+      capabilityId: 'web_search',
+      ok: true,
+      web: {
+        kind: 'search',
+        query: '差旅住宿标准',
+        count: 1,
+        sources: [{ title: '2026 年差旅住宿标准', url: 'http://policy.intra/travel' }],
+      },
+    }),
+    ev(4, 'tool_started', { callId: 'm1', capabilityId: 'mcp__jira__get_issue', title: '工单系统 · 查看工单' }),
+    ev(5, 'tool_result', {
+      callId: 'm1',
+      capabilityId: 'mcp__jira__get_issue',
+      ok: false,
+      mcp: { connection: '工单系统', tool: 'get_issue', toolTitle: '查看工单', error: '连接超时（60 秒内没有响应）' },
+    }),
+    ev(6, 'tool_started', { callId: 'br1', capabilityId: 'browser_run_script', title: '在浏览器中读取客户列表' }),
+    ev(7, 'tool_result', {
+      callId: 'br1',
+      capabilityId: 'browser_run_script',
+      ok: true,
+      browser: {
+        site: 'crm.example.com',
+        title: '客户列表',
+        purpose: '读取客户列表',
+        url: 'https://crm.example.com/list',
+      },
+    }),
+    ev(8, 'tool_started', { callId: 'c1', capabilityId: 'connector_run', title: '使用演示企业连接器' }),
+    ev(9, 'tool_result', {
+      callId: 'c1',
+      capabilityId: 'connector_run',
+      ok: false,
+      connector: { name: 'demo_org', title: '演示企业连接器', status: 'not_enabled' },
+    }),
+    ev(10, 'assistant_delta', { seq: 1, delta: '已处理' }),
+    ev(11, 'state_change', { to: 'done' }),
+  ]
+  it('展开处理过程：显示条数、联网来源、MCP 失败原因与检查连接入口、浏览器详情、连接器未开通说明', async () => {
+    const h = await wrap(<MobileProcessGroup group={groupOf(events)} taskState="done" defaultOpen />)
+    expect(h).toContain('搜索：差旅住宿标准（1 条结果）')
+    expect(h).toContain('来源（1）')
+    expect(h).toContain('2026 年差旅住宿标准')
+    expect(h).toContain('连接超时（60 秒内没有响应）')
+    expect(h).toContain('去检查这个连接')
+    expect(h).toContain('网站 crm.example.com')
+    expect(h).toContain('读取客户列表')
+    expect(h).toContain('https://crm.example.com/list')
+    expect(h).toContain('公司还没有开通演示企业连接器，需要管理员开通后助理才能使用')
+  })
+  it('连接器未开通说明在收起状态也显示，不需要先展开步骤', async () => {
+    const h = await wrap(<MobileProcessGroup group={groupOf(events)} taskState="done" />)
+    expect(h).toContain('公司还没有开通演示企业连接器，需要管理员开通后助理才能使用')
+  })
+})

@@ -139,6 +139,7 @@ describe('ConfirmView 对话版式（variant="inline"，ADR-243）', () => {
     expect(html).toContain('data-zk="confirm-inline-head"')
     expect(html).toContain('客户管理 · 删除商机')
     expect(html).toContain('data-risk="low"')
+    expect(html).toContain('风险：低')
     expect(html).toContain('允许执行')
     expect(html).toContain('不执行')
     expect(html).toContain('发起方：Claude &lt;b&gt;Desktop&lt;/b&gt;')

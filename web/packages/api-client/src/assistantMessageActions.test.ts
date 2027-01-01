@@ -107,6 +107,18 @@ describe('回答操作栏的目标（ADR-331）', () => {
     expect(messageActionTargets(s).answers.size).toBe(0)
     expect(messageActionTargets(s).editable.has('user:t1')).toBe(true)
   })
+  it('只有工具调用没有回复文字的空结果也挂操作栏，可重新生成和评价', () => {
+    let s = appendUserMessage(initialConversationState(), 't1', '查一下')
+    s = run(s, [
+      ev('t1', 1, 'state_change', { to: 'running' }),
+      ev('t1', 2, 'tool_started', { callId: 'c1', capabilityId: 'crm.customer.list', title: '查询客户' }),
+      ev('t1', 3, 'tool_result', { callId: 'c1', capabilityId: 'crm.customer.list', ok: true }),
+      ev('t1', 4, 'state_change', { to: 'done' }),
+    ])
+    const result = s.entries.find((e) => e.kind === 'result')
+    expect(result?.text).toBe('')
+    expect(messageActionTargets(s).answers.get(result?.id ?? '')).toEqual({ taskId: 't1', canRegenerate: true })
+  })
 })
 
 describe('任务用时', () => {

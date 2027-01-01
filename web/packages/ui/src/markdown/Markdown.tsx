@@ -1,5 +1,5 @@
 import { useTranslation } from '@zeokeel/i18n'
-import { type CSSProperties, type ReactNode, useMemo } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { ZkLink } from '../components/nav.tsx'
 import { cssVar } from '../theme/cssVars.ts'
 import { hairline, px } from '../theme/helpers.ts'
@@ -50,12 +50,88 @@ function ExtLink({ kind, href, children }: { kind: LinkKind; href: string; child
 
 function ImageLink({ node }: { node: Extract<Inline, { t: 'image' }> }) {
   const { t } = useTranslation()
+  const [show, setShow] = useState(false)
+  const [failed, setFailed] = useState(false)
   const label = t('zk.markdown.image', { alt: node.alt || node.href || '' })
   if (!node.kind || !node.href) return <span>{label}</span>
+  // 图片不随回答自动请求：员工显式点「显示图片」后才加载，避免外部追踪像素 / 任意 img src。
+  // 站点 CSP img-src 只允许 'self' 与 data:；外部图片仍只保留链接，同源图片可按需加载。
+  const previewable = node.kind === 'internal'
+  const alt = node.alt || node.href
+  const toggle = () => {
+    setFailed(false)
+    setShow((v) => !v)
+  }
   return (
-    <ExtLink kind={node.kind} href={node.href}>
-      {label}
-    </ExtLink>
+    <span
+      data-zk="md-image"
+      style={{
+        display: 'inline-flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: px(s[1]),
+        maxWidth: '100%',
+        verticalAlign: 'top',
+      }}
+    >
+      <span style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: px(s[2]) }}>
+        <ExtLink kind={node.kind} href={node.href}>
+          {label}
+        </ExtLink>
+        {previewable && (
+          <button
+            type="button"
+            data-action="md-image-toggle"
+            aria-expanded={show}
+            aria-label={t(show ? 'zk.markdown.hideImageAria' : 'zk.markdown.showImageAria', { alt })}
+            onClick={toggle}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: `${px(s[1] / 2)} ${px(s[2])}`,
+              border: hairline(cssVar('color.border')),
+              borderRadius: tokens.radius.tag,
+              background: cssVar('color.bgContainer'),
+              color: cssVar('color.primary'),
+              font: 'inherit',
+              fontSize: '0.85em',
+              lineHeight: 1.5,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {t(show ? 'zk.markdown.hideImage' : 'zk.markdown.showImage')}
+          </button>
+        )}
+      </span>
+      {show && previewable && !failed && (
+        <img
+          data-zk="md-image-preview"
+          src={node.href}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          style={{
+            display: 'block',
+            maxWidth: '100%',
+            maxHeight: '60vh',
+            border: hairline(cssVar('color.split')),
+            borderRadius: tokens.radius.control,
+          }}
+        />
+      )}
+      {show && previewable && failed && (
+        <span
+          role="status"
+          data-zk="md-image-failed"
+          style={{ fontSize: '0.85em', color: cssVar('color.textTertiary') }}
+        >
+          {t('zk.markdown.imageLoadFailed')}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -131,47 +207,81 @@ function CodeBlock({ lang, text, style }: { lang: string; text: string; style: C
 }
 
 function TableBlock({ b, style }: { b: Extract<Block, { type: 'table' }>; style: CSSProperties }) {
+  const { t } = useTranslation()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState(false)
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    // 表格内容变化时重新测量（容器尺寸不变时 ResizeObserver 不会触发）
+    void b
+    const measure = () => setOverflow(el.scrollWidth > el.clientWidth + 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [b])
   const cell = (k: number): CSSProperties => ({
     borderBottom: hairline(cssVar('color.split')),
     padding: `${px(s[1])} ${px(s[3])} ${px(s[1])} 0`,
     textAlign: b.align[k] ?? 'left',
     verticalAlign: 'top',
+    // 宽表保持单行、由外层横向滚动：避免屏外长列把可见列的行高一起撑大。
+    whiteSpace: 'nowrap',
   })
   return (
-    <div data-zk="answer-table" style={{ ...style, overflowX: 'auto', maxWidth: '100%' }}>
-      <table style={{ borderCollapse: 'collapse', fontSize: '0.925em', lineHeight: 1.6, width: '100%' }}>
-        <thead>
-          <tr>
-            {b.header.map((c, k) => (
-              <th
-                // biome-ignore lint/suspicious/noArrayIndexKey: 列顺序固定
-                key={k}
-                style={{
-                  ...cell(k),
-                  borderBottom: hairline(cssVar('color.border')),
-                  fontWeight: f.weight.semibold,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {inlines(c)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {b.rows.map((r, n) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: 行顺序固定
-            <tr key={n} data-zk="md-table-row">
-              {r.map((c, k) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: 列顺序固定
-                <td key={k} style={cell(k)}>
+    <div style={{ ...style, maxWidth: '100%' }}>
+      <div ref={scrollRef} data-zk="answer-table" style={{ overflowX: 'auto', maxWidth: '100%' }}>
+        <table
+          style={{
+            borderCollapse: 'collapse',
+            fontSize: '0.925em',
+            lineHeight: 1.6,
+            width: 'max-content',
+            minWidth: '100%',
+          }}
+        >
+          <thead>
+            <tr>
+              {b.header.map((c, k) => (
+                <th
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 列顺序固定
+                  key={k}
+                  style={{
+                    ...cell(k),
+                    borderBottom: hairline(cssVar('color.border')),
+                    fontWeight: f.weight.semibold,
+                  }}
+                >
                   {inlines(c)}
-                </td>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {b.rows.map((r, n) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: 行顺序固定
+              <tr key={n} data-zk="md-table-row">
+                {r.map((c, k) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 列顺序固定
+                  <td key={k} style={cell(k)}>
+                    {inlines(c)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {overflow && (
+        <div
+          data-zk="answer-table-scroll-hint"
+          style={{ marginTop: px(s[1]), fontSize: '0.75em', color: cssVar('color.textTertiary') }}
+        >
+          {t('zk.markdown.tableScroll')}
+        </div>
+      )}
     </div>
   )
 }
@@ -326,7 +436,8 @@ function blocks(list: Block[], tail: ReactNode, tight = false): ReactNode[] {
 
 /**
  * 受限 Markdown 渲染（助理回答、定时任务结果；规格第 14.10、21.3.4 节，ADR-267）。
- * 无依赖、不使用 dangerouslySetInnerHTML：原始 HTML 按文字显示，链接只接受 http(s) / mailto / 站内路径，图片显示为链接。
+ * 无依赖、不使用 dangerouslySetInnerHTML：原始 HTML 按文字显示，链接只接受 http(s) / mailto / 站内路径；
+ * 图片默认不加载，员工显式点击后才请求外链图片。
  * 站内链接经 ZkNavigationProvider 单页导航；样式全部取设计 token，浅色暗色一致。
  */
 export function Markdown({ text, tail, zk = 'markdown' }: MarkdownProps) {

@@ -169,9 +169,11 @@ export function FileCard({
     <div
       data-zk="assistant-file-card"
       data-path={file.path}
+      className="zk-file-card"
       style={{
         display: 'flex',
         alignItems: 'center',
+        flexWrap: 'wrap',
         gap: tokens.space[2],
         padding: `${px(tokens.space[2])} ${px(tokens.space[3])}`,
         border: `solid ${cssVar('color.border')}`,
@@ -229,41 +231,46 @@ export function FileCard({
           {readable ? '' : ` · ${t('assistantWorkbench.files.notDownloadable')}`}
         </span>
       </div>
-      {previewable && (
-        <Button
-          size="small"
-          type="text"
-          icon={<EyeOutlined />}
-          data-action="assistant-file-preview"
-          loading={actions.busy === file.path}
-          onClick={() => actions.open(file)}
-          aria-label={t('assistantWorkbench.files.preview')}
-          title={t('assistantWorkbench.files.preview')}
-        />
-      )}
-      {canRead && file.source === 'workspace' && (
-        <Button
-          size="small"
-          type="text"
-          icon={<FolderAddOutlined />}
-          data-action="assistant-file-save-to"
-          onClick={() => actions.saveToRecord(file)}
-          title={t('assistantFiles.saveTo')}
-        >
-          {t('assistantFiles.saveTo')}
-        </Button>
-      )}
-      {readable && (
-        <Button
-          size="small"
-          icon={<DownloadOutlined />}
-          data-action="assistant-file-download"
-          loading={actions.busy === file.path}
-          onClick={() => void actions.download(file)}
-        >
-          {t('assistantWorkbench.files.download')}
-        </Button>
-      )}
+      <div
+        className="zk-file-card-actions"
+        style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: tokens.space[1] }}
+      >
+        {previewable && (
+          <Button
+            size="small"
+            type="text"
+            icon={<EyeOutlined />}
+            data-action="assistant-file-preview"
+            loading={actions.busy === file.path}
+            onClick={() => actions.open(file)}
+            aria-label={t('assistantWorkbench.files.preview')}
+            title={t('assistantWorkbench.files.preview')}
+          />
+        )}
+        {canRead && file.source === 'workspace' && (
+          <Button
+            size="small"
+            type="text"
+            icon={<FolderAddOutlined />}
+            data-action="assistant-file-save-to"
+            onClick={() => actions.saveToRecord(file)}
+            title={t('assistantFiles.saveTo')}
+          >
+            {t('assistantFiles.saveTo')}
+          </Button>
+        )}
+        {readable && (
+          <Button
+            size="small"
+            icon={<DownloadOutlined />}
+            data-action="assistant-file-download"
+            loading={actions.busy === file.path}
+            onClick={() => void actions.download(file)}
+          >
+            {t('assistantWorkbench.files.download')}
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
@@ -769,8 +776,8 @@ export function ThreadEntries({ chat, onAnswered, onRetry, onNavigate, messageAc
             entry={entry}
             render={(text, tail) => (
               <Bubble mine={false} zk="chat-assistant">
-                <AnswerMarkdown text={text} onNavigate={onNavigate} tail={tail} />
                 <ReplyCitations entry={entry} />
+                <AnswerMarkdown text={text} onNavigate={onNavigate} tail={tail} />
               </Bubble>
             )}
           />
@@ -866,9 +873,27 @@ export function ThreadEntries({ chat, onAnswered, onRetry, onNavigate, messageAc
         }
       default:
         return (
-          <Bubble mine={false} zk="chat-result">
-            <AnswerMarkdown text={entry.text?.trim() || t('assistantWorkbench.doneFallback')} onNavigate={onNavigate} />
-          </Bubble>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.space[1] }}>
+            {entry.kind === 'result' && (
+              <span
+                data-zk="chat-result-label"
+                style={{
+                  fontSize: tokens.font.size.xs,
+                  fontWeight: tokens.font.weight.medium,
+                  color: cssVar('color.textSecondary'),
+                  lineHeight: 1.5,
+                }}
+              >
+                {t('assistantSteps.detail.result')}
+              </span>
+            )}
+            <Bubble mine={false} zk="chat-result">
+              <AnswerMarkdown
+                text={entry.text?.trim() || t('assistantWorkbench.doneFallback')}
+                onNavigate={onNavigate}
+              />
+            </Bubble>
+          </div>
         )
     }
   }

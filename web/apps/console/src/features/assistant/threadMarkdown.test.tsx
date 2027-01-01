@@ -58,12 +58,31 @@ describe('ThreadEntries Markdown 渲染', () => {
     expect(html).not.toContain('## 本周商机')
   })
 
+  it('回复引用的来源在回答顶部以「有 N 个来源」提示', async () => {
+    const s = [
+      ev(1, 'assistant_message', {
+        seq: 1,
+        text: '结论',
+        citations: [
+          { title: '来源 A', url: 'https://a.example/x' },
+          { title: '来源 B', url: 'https://b.example/y' },
+        ],
+      }),
+    ].reduce(applyAgentEvent, appendUserMessage(initialConversationState(), 't1', '查一下'))
+    const html = await entries(s)
+    expect(html).toContain('data-zk="chat-citations"')
+    expect(html).toContain('有 2 个来源')
+    expect(html.indexOf('chat-citations')).toBeLessThan(html.indexOf('data-zk="markdown"'))
+  })
+
   it('任务结果：渲染 Markdown，HTML 按文字', async () => {
     const s = [
       ev(11, 'state_change', { to: 'done', result: { summary: '已完成 **12** 份 <script>x</script>' } }),
     ].reduce(applyAgentEvent, appendUserMessage(initialConversationState(), 't1', '整理合同'))
     const html = await entries(s)
     expect(html).toMatch(/data-zk="chat-result"[^>]*>.*data-zk="markdown"/s)
+    expect(html).toContain('data-zk="chat-result-label"')
+    expect(html).toContain('任务结果')
     expect(html).toContain('<strong>12</strong>')
     expect(html).not.toContain('<script>')
   })

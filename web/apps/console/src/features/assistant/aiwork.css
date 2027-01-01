@@ -310,3 +310,15 @@ button.zk-ai-pill {
     box-shadow: 0 0 0 2px var(--zk-color-primary);
   }
 }
+
+/* 文件卡片的操作区：足够宽时与文件名同一行；窄屏另起一行，不再把文件名挤成逐字竖排 */
+.zk-file-card-actions {
+  margin-inline-start: auto;
+}
+@media (max-width: 480px) {
+  .zk-file-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-inline-start: 0;
+  }
+}

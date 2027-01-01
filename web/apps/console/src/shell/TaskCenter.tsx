@@ -24,6 +24,7 @@ import {
   NOTICE_SETTLE_MS,
   notifyDelivery,
   type TaskNotice,
+  taskNoticeStyle,
   taskPath,
   taskStateLabelKey,
   taskTransitions,
@@ -122,6 +123,7 @@ function useTaskNotices(items: readonly AgentTaskItem[] | undefined, mode: Deskt
         notification.open({
           key,
           placement: 'bottomRight',
+          style: taskNoticeStyle(),
           title,
           description: <span className="zk-chrome-clamp">{n.task.goal}</span>,
           actions: (

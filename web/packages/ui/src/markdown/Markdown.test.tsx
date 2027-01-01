@@ -90,10 +90,17 @@ describe('Markdown（助理回答受限渲染，ADR-267）', () => {
     expect(textOf(h)).toContain('坏')
   })
 
-  it('图片不加载，显示为链接', () => {
-    const h = html(<Markdown text={'![架构图](https://x.cn/a.png)'} />)
-    expect(h).not.toContain('<img')
-    expect(h).toMatch(/<a[^>]*href="https:\/\/x.cn\/a.png"[^>]*>[^<]*架构图/)
+  it('外部图片只保留链接（CSP 不允许外链）；同源图片默认不加载，可按需显示', () => {
+    const external = html(<Markdown text={'![架构图](https://x.cn/a.png)'} />)
+    expect(external).not.toContain('<img')
+    expect(external).not.toContain('data-action="md-image-toggle"')
+    expect(external).toMatch(/<a[^>]*href="https:\/\/x.cn\/a.png"[^>]*>[^<]*架构图/)
+    const local = html(<Markdown text={'![本地图表](/agent/files/mock-chart-token)'} />)
+    expect(local).not.toContain('<img')
+    expect(local).toContain('data-action="md-image-toggle"')
+    expect(local).toContain('显示图片')
+    const bad = html(<Markdown text={'![坏图](javascript:alert(1))'} />)
+    expect(bad).not.toContain('data-action="md-image-toggle"')
   })
 
   it('表格：沿用 answer-table 选择器，窄屏横向滚动，单元格行内语法', () => {
@@ -102,6 +109,18 @@ describe('Markdown（助理回答受限渲染，ADR-267）', () => {
     expect(h).toContain('<table')
     expect(h).toContain('<strong>华东</strong>')
     expect(h).toMatch(/<td[^>]*text-align:right[^>]*>1<\/td>/)
+  })
+
+  it('宽表格：单元格不折行，表格按内容宽度横向滚动，不被容器压成逐字换行', () => {
+    const head =
+      '| 区域 | 负责人 | 收入 | 同比 | 毛利率 | 回款周期 | 风险 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n'
+    const row = '| 华东大区 | 张销售 | 1,280.50 | +22.4% | 31.2% | 46 | 中 | 华东精密扩容，预计下月回款 |\n'
+    const h = html(<Markdown text={`${head}${row}`} />)
+    expect(h).toMatch(/<table[^>]*width:max-content/)
+    expect(h).toMatch(/<table[^>]*min-width:100%/)
+    expect(h).toMatch(/<td[^>]*white-space:nowrap/)
+    expect(h).toContain('<th')
+    expect(h).toContain('华东大区')
   })
 
   it('XSS：原始 HTML、事件属性、危险协议都按文字显示', () => {

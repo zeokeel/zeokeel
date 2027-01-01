@@ -9,6 +9,7 @@ import {
   CHAT_REFS_MAX,
   type ChatRef,
   type ChatRefTrigger,
+  type ComposerAttachment,
   canSendWith,
   composerAttachmentsReducer,
   getAssistantStatus,
@@ -265,15 +266,21 @@ export function Composer({
       dispatchAtt({ type: 'clear' })
     }
   }
-  /** 上传一个文件为附件卡片：图片超限时先在浏览器中压缩（ADR-432）。 */
-  const uploadOne = async (raw: File) => {
+  /** 上传一个占位卡片对应的文件：图片超限时先在浏览器中压缩（ADR-432）。 */
+  const uploadOne = async (raw: File, item: ComposerAttachment) => {
+    const drop = () => {
+      attRef.current = attRef.current.filter((x) => x.id !== item.id)
+      dispatchAtt({ type: 'remove', id: item.id })
+    }
     let file: File
+    let compressed = false
     try {
       // 不再按 2 MB 拦截：大文件分片上传，单文件上限由服务端 agent.workspace.upload_max 校验（ADR-481）
       const out = await prepareUpload(raw, { maxBytes: ATTACHMENT_PREPARE_MAX_BYTES })
       file = out.file
-      if (out.compressed) void message.info(t('assistantAttachments.compressed', { name: raw.name }))
+      compressed = out.compressed
     } catch (e) {
+      drop()
       const key =
         e instanceof UploadPrepareError && e.reason === 'tooLargeAfterCompress'
           ? 'assistantAttachments.tooLargeAfterCompress'
@@ -281,6 +288,7 @@ export function Composer({
       void message.error(t(key, { name: raw.name }))
       return
     }
+    if (compressed) void message.info(t('assistantAttachments.compressed', { name: raw.name }))
     const image = isImageFile(file.name, file.type)
     // 小文件读出 base64（一次性上传与缩略图）；大文件不整读进内存
     let b64: string | undefined
@@ -288,26 +296,18 @@ export function Composer({
       try {
         b64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
       } catch {
+        drop()
         return
       }
     }
-    attachmentSeq += 1
-    const item = {
-      id: `att-${attachmentSeq}`,
+    dispatchAtt({
+      type: 'prepared',
+      id: item.id,
       name: file.name,
       size: file.size,
-      kind: image ? ('image' as const) : ('file' as const),
-      status: 'uploading' as const,
+      kind: image ? 'image' : 'file',
       previewUrl: b64 === undefined ? undefined : thumbnailDataUrl(file.name, file.type, b64),
-    }
-    const added = addAttachment(attRef.current, item)
-    if (added.full) {
-      void message.info(t('assistantAttachments.full', { max: MESSAGE_ATTACHMENTS_MAX }))
-      return
-    }
-    attRef.current = added.list
-    dispatchAtt({ type: 'add', item })
-    onEdit()
+    })
     try {
       const out = await uploadComposerAttachment(client, file, {
         ...idem(),
@@ -327,7 +327,26 @@ export function Composer({
       setUploadHint(true)
       return
     }
-    for (const f of files) void uploadOne(f)
+    // 先按用户选择顺序插入占位卡片，再异步准备 / 上传：卡片顺序不随压缩或上传完成先后变化。
+    for (const raw of files) {
+      attachmentSeq += 1
+      const item: ComposerAttachment = {
+        id: `att-${attachmentSeq}`,
+        name: raw.name,
+        size: raw.size,
+        kind: isImageFile(raw.name, raw.type) ? 'image' : 'file',
+        status: 'uploading',
+      }
+      const added = addAttachment(attRef.current, item)
+      if (added.full) {
+        void message.info(t('assistantAttachments.full', { max: MESSAGE_ATTACHMENTS_MAX }))
+        break
+      }
+      attRef.current = added.list
+      dispatchAtt({ type: 'add', item })
+      onEdit()
+      void uploadOne(raw, item)
+    }
   }
   const addRef = (r: ChatRef) => {
     if (refs.length >= CHAT_REFS_MAX) void message.info(t('assistantWorkbench.mention.full', { max: CHAT_REFS_MAX }))

@@ -7,6 +7,7 @@ import { Button, Toast } from 'antd-mobile'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { idem } from '../client.ts'
 import { AnswerBubble } from './AnswerBubble.tsx'
+import { MobileReplyCitations } from './MobileToolDetail.tsx'
 
 // 手机端流式呈现（第 21.3.4.2 节，ADR-323～325，修 B5）：平滑吐字、光标、思考过程、已停止、思考态、
 // 智能滚动与 "回到底部"、停止按钮。判定逻辑与桌面共用 @zeokeel/api-client 的纯函数。
@@ -80,6 +81,7 @@ export function MobileAssistantAnswer({ entry }: { entry: ChatEntry }) {
           </div>
         </details>
       )}
+      <MobileReplyCitations entry={entry} />
       {(entry.text ?? '') !== '' && (
         <AnswerBubble
           text={text}

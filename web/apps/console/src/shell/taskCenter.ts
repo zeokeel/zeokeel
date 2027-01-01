@@ -140,3 +140,11 @@ export function notifyDelivery(
   const here = t.conversationId && env.pathname === `/assistant/c/${encodeURIComponent(t.conversationId)}`
   return here ? 'none' : 'toast'
 }
+
+/** 站内任务通知与底部输入区之间的留白（工作台输入框约 100px 高；通知固定在右下角时上移避开）。 */
+export const TASK_NOTICE_BOTTOM_GAP = 120
+
+/** 通知卡片样式：保留层叠通知自身的 --notification-y 偏移，再统一上移。 */
+export function taskNoticeStyle(): { bottom: string } {
+  return { bottom: `calc(var(--notification-y) + ${TASK_NOTICE_BOTTOM_GAP}px)` }
+}

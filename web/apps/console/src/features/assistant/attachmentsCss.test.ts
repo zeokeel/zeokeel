@@ -13,4 +13,7 @@ describe('附件卡片在窄屏（r8 复走查：375 宽下已发送的图片卡
     expect(css).toMatch(/\.zk-att-sub\s*\{[^}]*white-space:\s*nowrap/)
     expect(css).toMatch(/\.zk-att-sub\s*\{[^}]*text-overflow:\s*ellipsis/)
   })
+  it('附件卡按 border-box 计算宽度，窄屏半宽两列不会被 padding 撑成单列', () => {
+    expect(css).toMatch(/\.zk-att-card\s*\{[^}]*box-sizing:\s*border-box/)
+  })
 })

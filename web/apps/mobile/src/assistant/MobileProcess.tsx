@@ -6,6 +6,7 @@ import { useNow } from '@zeokeel/ui'
 import { type ReactNode, useState } from 'react'
 import { AnswerBubble } from './AnswerBubble.tsx'
 import { MobileStepList, useTitle } from './MobileSteps.tsx'
+import { MobileConnectorNotices } from './MobileToolDetail.tsx'
 
 type ChatEntry = assistantThread.ChatEntry
 type ProcessGroup = assistantThread.ProcessGroup
@@ -165,6 +166,7 @@ export function MobileProcessGroup({
         <span aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open && <div className="m-steps-body">{body}</div>}
+      <MobileConnectorNotices steps={group.steps} />
     </div>
   )
 }
