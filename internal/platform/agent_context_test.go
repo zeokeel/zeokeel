@@ -64,3 +64,33 @@ func TestAgentCompactSplit(t *testing.T) {
 		t.Fatalf("压缩后消息 = %+v", compacted[:2])
 	}
 }
+
+// 压缩摘要系统提示必须覆盖交接所需信息：原始请求与约束、已验证结果、关键事实/决策、失败方法与未完成事项。
+func TestAgentCompactSystemPromptSections(t *testing.T) {
+	for _, want := range []string{"原始请求", "约束", "已完成且已验证", "关键事实", "失败的方法", "尚未完成", "不要编造"} {
+		if !strings.Contains(agentCompactSystem, want) {
+			t.Errorf("压缩摘要提示缺少 %q：%s", want, agentCompactSystem)
+		}
+	}
+}
+
+// 摘要输入转录必须受窗口约束：16k 窗口下不能按 window*2 个字符塞入（中文约 1 token/字，会超过窗口），
+// 否则摘要请求本身超长会失败/退化，长任务在最小窗口下反复压缩也难有进展。
+func TestAgentCompactTranscriptStaysWithinWindowBudget(t *testing.T) {
+	maxRunes := agentCompactTranscriptMaxRunes(16000)
+	if maxRunes < 2000 || maxRunes > 6000 {
+		t.Fatalf("16k 窗口的摘要转录上限应在 2000–6000 字之间，实际 %d", maxRunes)
+	}
+	if got := agentCompactTranscriptMaxRunes(128000); got <= maxRunes {
+		t.Fatalf("更大窗口应允许更长转录：%d <= %d", got, maxRunes)
+	}
+	msgs := []AgentMessage{limitsUser(limitsText(strings.Repeat("长文本内容", 3000)))}
+	for i := range 4 {
+		id := "c" + string(rune('0'+i))
+		msgs = append(msgs, limitsAsst(limitsUse(id, "bash", `{"command":"echo hi"}`)), limitsUser(agentToolResultBlock(id, strings.Repeat("输出数据", 3000), false)))
+	}
+	out := agentCompactTranscript(msgs, maxRunes)
+	if n := len([]rune(out)); n > maxRunes {
+		t.Fatalf("转录长度 %d 超过上限 %d", n, maxRunes)
+	}
+}

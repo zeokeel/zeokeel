@@ -101,6 +101,13 @@ func buildSystemPrompt(in promptInput) string {
 - 命名：metadata.name 用英文 snake_case（api_name），title 用中文。已有资源与字段保留原有的 id（metadata.id、x-zeokeel-id），不要修改或删除 id。
 - 每个对象的 Form 与 table 类型的 View 都必须有；Navigation 覆盖全部对象（新建应用缺少这些时平台会要求继续提交）。
 - 角色按最小权限设计（数据范围本人 / 本部门 / 下属 / 全部）；金额字段用 x-zeokeel-type: money。
+
+## 提交前自检
+- Application 顶层只允许 apiVersion、kind、metadata、spec；站点外观 branding 必须放在 spec.branding 下，不能写到顶层。
+- Workflow 调用本应用对象的 update / transition（close、reopen、finish 等）能力时，args 必须带 row_version（先 query 取记录，或引用上一步返回的 row_version）；事件触发器 one 是单个过滤对象，any 是过滤器数组，不要写成 all / until。
+- 表达式只能引用已声明变量（input、context、循环变量 each 名）；上一步输出先用 export.as 写入 context 再引用；double 与 int 不能直接比较，金额或小数常量写成 100.0 这类小数。
+- Form 元素的显示/隐藏规则条件必须同时给出 scope 与 schema（或用 type: x-zeokeel-cel 写 expression）；不需要的条件整段删除，不要只留 scope。
+- 每个对象的 Form 与 table 类型 View、覆盖全部对象的唯一 Navigation、至少一个非 admin 角色缺一不可；无校验错误且应用完整时最后一批再设 final: true。
 `, in.App, maxOut, ResourcesPerProposal(maxOut), in.MaxFixRounds, in.App)
 	if in.Knowledge.DSLSummary != "" {
 		b.WriteString("\n## DSL 规范摘要\n" + in.Knowledge.DSLSummary + "\n")
@@ -148,7 +155,7 @@ func buildSystemPrompt(in promptInput) string {
 ## 新应用
 这是一个新应用（目前只有 Application）。请在本轮生成完整可用的应用（按上面的工作流程分多次 propose_changes 提交）：对象与字段（含关联、校验、必要的计算字段）、角色与权限（至少一个非 admin 角色）、` +
 			`流转与审批、自动化（Workflow）、每个对象的表单与列表视图（以及适合的看板 / 日历 / 仪表盘视图）、覆盖全部对象的导航菜单（Navigation）、` +
-			`Application 的 branding（主色、图标）。可以参考下面的模板目录，但按用户的需求生成，不要直接照搬整个模板。
+			`Application 的 branding（主色、图标）。可以参考下面的模板目录：如果需求与某个模板的场景、业务对象相近，先用 template_get 读取该模板的完整清单（需要对象字段与角色结构时设 include_sources: true），沿用该模板的对象划分与命名（每个记录类业务单据都应有自己的对象），模板列出的核心对象都要保留，不要用流程或状态替代对象；不要把模板里的核心数据对象合并成状态或动作，也不要为了简化省掉与需求相符的对象，再按需求增删。不要直接照搬整个模板。
 `)
 		if in.Knowledge.TemplateCatalog != "" {
 			b.WriteString("\n### 模板目录摘要\n" + in.Knowledge.TemplateCatalog + "\n")

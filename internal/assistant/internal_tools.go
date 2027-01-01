@@ -197,6 +197,8 @@ func (t *turn) runInternal(ctx context.Context, u Block) Block {
 		res, e = t.askUser(args)
 	case ToolCapabilityDescribe:
 		res, e = t.capIdx.describe(args)
+	case ToolTemplateGet:
+		res, e = t.templateGet(ctx, args)
 	}
 	p := &t.out.Message.Parts[idx]
 	if e != nil {

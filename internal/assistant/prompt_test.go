@@ -70,6 +70,34 @@ func TestSystemPromptSplitsLargeProposals(t *testing.T) {
 	assert.Contains(t, sys, "每次不超过约 2 个资源")
 }
 
+// 模板目录不仅是参考列表：需求与模板场景相近时沿用其对象划分与命名，不把核心数据对象合并成状态或动作。
+func TestSystemPromptTemplateAdherence(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", Knowledge: Knowledge{TemplateCatalog: "TEMPLATE_MARKER"}, NewApp: true, MaxFixRounds: 3})
+	assert.Contains(t, sys, "沿用该模板的对象划分与命名")
+	assert.Contains(t, sys, "不要把模板里的核心数据对象合并成状态或动作")
+	assert.Contains(t, sys, "模板列出的核心对象都要保留")
+	assert.Contains(t, sys, "不要用流程或状态替代对象")
+	assert.Contains(t, sys, "template_get")
+}
+
+// 提交前自检清单：把评测里高频出现的结构/工作流/表达式/表单错误写进静态提示，减少修复轮次与无效循环。
+func TestSystemPromptSelfCheckChecklist(t *testing.T) {
+	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 5, MaxOutputTokens: 16000, NewApp: true})
+	for _, want := range []string{
+		"## 提交前自检",
+		"Application 顶层只允许 apiVersion、kind、metadata、spec",
+		"spec.branding",
+		"args 必须带 row_version",
+		"one 是单个过滤对象，any 是过滤器数组",
+		"double 与 int 不能直接比较",
+		"100.0",
+		"同时给出 scope 与 schema",
+		"final: true",
+	} {
+		assert.Contains(t, sys, want)
+	}
+}
+
 // 分批提交的完成信号与修复轮次（第 14.3.2 节、ADR-034）：提示词说明 final、待定引用与修正指引。
 func TestSystemPromptExplainsBatchesAndFinal(t *testing.T) {
 	sys := buildSystemPrompt(promptInput{App: "crm", MaxFixRounds: 3, MaxOutputTokens: 16000, NewApp: true})

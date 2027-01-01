@@ -23,7 +23,7 @@
 | `assistant.api_key` | `platform.setting` | 用 DEK 加密存储（第 4.4 节）；永不回显，修改时只能整体替换（第 16.3 节） |
 | `assistant.model` | `platform.setting` | 模型名 |
 | `assistant.max_tokens_per_day` | `platform.setting` | 全平台每日 token 上限；达到后当天拒绝新的对话轮次 |
-| `assistant.max_fix_rounds`（v2） | `platform.setting` | 自动修复循环的最大轮数，默认 3，范围 0–5（第 14.3.2 节） |
+| `assistant.max_fix_rounds`（v2） | `platform.setting` | 自动修复循环的最大轮数，默认 5，范围 0–5（第 14.3.2 节） |
 | `assistant.supports_vision`（第八轮） | `platform.setting` | 默认模型是否支持读图（布尔）；缺省按协议与型号推断（ADR-430，第 21.15 节）。其他模型的同名开关在 `platform.ai_model.supports_vision` |
 | `assistant.context_window` | `platform.setting` | 默认模型的上下文长度（token，8000–2000000，缺省 128000，ADR-465）；在 "AI 模型" 页默认模型表单中填写。其他模型的同名设置在 `platform.ai_model.context_window`。应用搭建助手按它的 70% 截断较早的对话历史；模型仍返回 "输入超过上下文长度" 时把历史减半重试一次 |
 | `assistant.model_params`（ADR-520） | `platform.setting` | 默认模型的模型参数：JSON 对象，原样并入每次请求体的顶层（如 `temperature`、`top_p`、`reasoning`、`enable_thinking`）；缺省或 `{}` = 无。其他模型的同名设置在 `platform.ai_model.params` |
@@ -59,7 +59,7 @@
   → ③ 生成：调用内部工具 propose_changes 输出资源级变更（新增 / 修改 / 删除，每个资源的完整 YAML）；
        变更较大（如新建整套应用）时分多次 propose_changes 提交，同一轮内的多次提交累积为一个提议，最后一批带 final: true（14.3.2）
   → ④ 组装候选 = 基线草稿 + 变更（只在内存中，不保存）
-  → ⑤ 校验：dsl.draft.validate {sources: 候选}；有 error 时把诊断连同修正指引交回模型修正，回到 ③（自动修复，最多 assistant.max_fix_rounds 轮，默认 3；
+  → ⑤ 校验：dsl.draft.validate {sources: 候选}；有 error 时把诊断连同修正指引交回模型修正，回到 ③（自动修复，最多 assistant.max_fix_rounds 轮，默认 5；
        中间批次中引用尚未提交的资源为待定，不计错误；模型以文本结束但仍有错误或新建应用不完整时平台提示继续，14.3.2）
   → ⑥ 计划：dsl.draft.plan {sources: 候选}：与正式版的差异、迁移计划与风险
   → ⑦ 输出提议（proposal）：说明 + 按资源分组的变更项 + 校验结果 + 计划
@@ -69,7 +69,7 @@
 
 ### 14.3.1 工具集
 
-助手的工具集 = 当前用户有权调用的以下能力（能力 ID 按第 10.4 节；发给模型的工具名按第 10.2 节规则去掉 `<app>.` 前缀）+ 内部工具（`propose_changes`、`ask_user`、`capability_describe`）：
+助手的工具集 = 当前用户有权调用的以下能力（能力 ID 按第 10.4 节；发给模型的工具名按第 10.2 节规则去掉 `<app>.` 前缀）+ 内部工具（`propose_changes`、`ask_user`、`capability_describe`、`template_get`）：
 
 | 工具 | 用途 |
 |---|---|
@@ -86,11 +86,12 @@
 | `propose_changes`（内部） | 输入 `{summary, final?: bool, changes: [{op: upsert\|delete\|patch, kind, name, yaml?, ifHash?, ops?}], renames?: [{target, to}]}`（`patch` 与 `renames` 见第 5.17 节，ADR-511；校验后变更的资源以完整文本进入提议）；由助手适配层组装候选并执行 ④–⑥，把校验结果作为工具结果返回给模型：`{valid, batch, final, errors: [修正错误], pending: [修正错误], warnings, changes, incomplete?, instruction, plan?}`（14.3.2）；`plan` 只含 `{risk, summary, executable, blocked}`——业务语言摘要，不含计划说明 `text`、步骤与 SQL（ADR-040；完整计划在提议的 `plan` 中供界面的技术详情使用）。同一轮内可多次调用（分批提交或修复），每次叠加在本轮的同一候选上，本轮只输出一个提议（`summary` 取最后一次非空的值）。`final = true` 是完成信号：本批是本轮最后一批（ADR-035） |
 | `ask_user`（内部） | 输入 `{questions: [{id, text, options?: [string], multiple?: bool, allowOther?: bool}]}`（≤ 3 个问题、每题 ≤ 8 个选项）；本轮以 `question` 片段结束，等待用户回答 |
 | `capability_describe`（内部） | 输入 `{ids?: [能力 ID]（1–10 个）, prefix?: string}`（给出其一）。`ids`：返回 `{tools: [{id, title, description, kind, risk, confirm, idempotent, workflowCallable, inputSchema, outputSchema, examples?}], notFound?: [能力 ID]}`；`prefix`：返回该前缀下能力的紧凑索引 `{index, count, truncated}`（至多 100 个，每行格式同下文的可调用能力索引）。数据只来自本轮可调用能力索引的来源（以助手调用者身份 `Catalog.ListFor` 列出、已按暴露与能力级授权裁剪的能力，另加 system 流程可调用的平台能力，见下），因此只含当前用户有权调用（或其流程可调用）的能力；不存在或无权的 ID 列在 `notFound`。只读，不调用被描述的能力。可调用能力索引可用时（列出成功）才在工具集中 |
+| `template_get`（内部，构建轮次） | 输入 `{name: 模板标识, include_sources?: bool}`（`name` 必须匹配模板标识规则；`include_sources` 默认 false）。以助手调用者身份调用平台能力 `platform.template.get`，返回模板的说明与 `scopeDetail`（对象/角色/审批/流程/视图/表单清单）；默认去掉较大的 `sources` 原文并给出 `sourcesBytes`，`include_sources=true` 时原样返回 DSL 原文；另附 `note` 提醒保留模板核心对象、不要整段照抄。用于新应用需求与模板相近时先读模板清单，避免只凭模板目录摘要漏掉核心对象。数据问答轮次不下发 |
 
 - v2 起助手**不能**调用 `<app>.dsl.draft.save`（v1 中它是唯一允许的 mutation）：草稿只由用户接受提议时写入。助手也不能调用 `<app>.dsl.publish`、`<app>.migration.*` 的 mutation、`<app>.testenv.reset` / `clear` / `seed` 及任何其他 mutation 与 job（`allowTestWrites` 下测试版的 `create` 除外）；适配层对工具集之外的能力 ID 直接拒绝。**窄例外**（ADR-468，用户决策）：`<app>.testenv.sync`——它不写草稿、不动正式版，只是把用户已保存的草稿同步到可丢弃的测试版，与 "保存草稿后自动同步" 的效果相同，允许助手在用户接受修复后重试。正式发布仍只由用户完成。
 - **测试版失败的修复流程**（系统提示词 "约束" 部分写明）：读原因（`testenv_get` 的 `status` / `lastError` / `blockedBy` / `loadError` / `capabilityErrors`，`migration_get` / `migration_list` 的错误，`dsl_load_status`，必要时 `migration_drift_check`）→ 原因来自草稿定义时用 `propose_changes` 修改出错的资源（用户接受后保存并自动同步）→ 用户已接受或原因是临时故障时调用 `testenv_sync` 重试 → 再用 `testenv_get` 确认。需要重置测试版时请用户在界面上操作。构建工作室 · 测试版有问题时提供 "让助手修复"：把具体原因作为预填消息发给本应用的搭建助手（第 6.20.9 节）。
 - **系统提示词的组成与顺序**（实现 `internal/assistant/prompt.go`）：静态内容在前、随轮次 / 用户 / 应用变化的内容在后，使同一部署、同一应用的请求共享最长的前缀（利于提示缓存）。
-  1. 角色、工作流程、约束、设计约定（命名用英文 api_name + 中文 title、每个对象应有 `Form` 与 `View`、角色最小权限、金额用 `money`）。工作流程说明单次输出上限（`assistant.max_output_tokens`）及 "变更较大时分多次 `propose_changes` 提交，每次不超过约 X 个资源"，X = `ResourcesPerProposal(上限)` = 上限 / 2000（每个资源的完整 YAML 经 JSON 转义加说明约 2000 个输出 token），取 2–40；默认 16000 时 X = 8。顺序建议先对象与字段、再视图、表单与导航、再流程、审批与权限，公开表单、入站接口与打印模板放在所引用的表单、对象与能力之后（ADR-089），相互引用的资源尽量放在同一次提交；最后一批设 `final: true`；说明 `pending`（待定引用不计修复轮次）与错误的修正指引字段（14.3.2）。
+  1. 角色、工作流程、约束、设计约定（命名用英文 api_name + 中文 title、每个对象应有 `Form` 与 `View`、角色最小权限、金额用 `money`）。工作流程说明单次输出上限（`assistant.max_output_tokens`）及 "变更较大时分多次 `propose_changes` 提交，每次不超过约 X 个资源"，X = `ResourcesPerProposal(上限)` = 上限 / 2000（每个资源的完整 YAML 经 JSON 转义加说明约 2000 个输出 token），取 2–40；默认 16000 时 X = 8。顺序建议先对象与字段、再视图、表单与导航、再流程、审批与权限，公开表单、入站接口与打印模板放在所引用的表单、对象与能力之后（ADR-089），相互引用的资源尽量放在同一次提交；最后一批设 `final: true`；说明 `pending`（待定引用不计修复轮次）与错误的修正指引字段（14.3.2）。提示词另有"提交前自检"静态清单（Application 顶层结构、branding 在 spec.branding、Workflow 的 row_version、事件触发器 one/any 形态、表达式变量与 double/int 比较、Form 条件 scope/schema、完整应用与 final）与模板使用要求（需求与模板相近时先调用 template_get，保留模板核心对象与角色）。
   2. **DSL 规范摘要**（`Knowledge.DSLSummary` = `dsl.AssistantSummary(zeokeel.com)`，第 5 章的生成版本）：资源类型与 ID 前缀、字段逻辑类型表（JSON 表示、CEL 类型、默认控件）、运行时默认值（`$me` 等）、发布后生成的能力与生成动词、领域保留名、`Role` 固定动作、平台事件（type 带本部署反转组名、data 结构）均由代码中的注册表生成；各 kind 的写法要点（字段与扩展关键字、校验 / 公式 / 汇总、状态机与审批、自动化、视图类型及参数、过滤语法、导航、角色与数据范围、`branding`、命名与 id 约定、常见错误）为嵌入文件 `internal/schema/dsl/assistant_guide.md`。测试保证摘要覆盖全部 kind、全部逻辑类型、各 kind JSON Schema 中的全部枚举取值（视图类型、数据范围、审批方式、导航内置页、`branding` 取值等）、全部查询过滤操作符与聚合函数：代码中新增取值而摘要未更新时测试失败。
   3. **工作流与脚本**（`Knowledge.Workflow` = `workflow.KnowledgeText()`）：文档骨架、触发方式（`schedule.on` / `schedule.cron` / Action / 子流程）、运行身份与应用边界、限制；每种受支持任务类型（`call: zeokeel`、`set`、`switch`、`do`、`for`、`try`、`raise`、`wait`、`emit`、`listen`、`call: http`、`run: script`、`run: workflow`、`fork`、`call: mcp`）的参数与最小示例，以及不支持的写法；`Script` 的运行时限制与 `ctx` 成员（`ctx.call` 等）。测试把每个示例交给执行器编译、确认不支持的写法被拒绝，并比对 `ctx` 成员与运行时实际提供的成员。
   4. **CEL 函数库**（`Knowledge.CELFunctions` = `expr.KnowledgeText()`）：变量及可用位置、平台函数（签名由 CEL 环境中的声明生成）、可用的标准库函数名（由 CEL 环境生成）、未启用的扩展函数、写法要点（`has()`、double 与 int、可翻译为 SQL 的子集、出错语义）与限制。测试保证平台函数与变量说明与注册表一致、列为未启用的函数确实编译失败。
@@ -119,12 +120,12 @@
 - **重复错误升级：** 某条错误与上一次校验中的错误**原样相同**（资源、错误码、路径与消息相同；行号不计）时标记 `repeated = true`，`escalation` 说明 "上一轮未修改此处"、给出当前片段与具体替换建议，`instruction` 同时提示。
 - **分批提交（ADR-035）：** 一轮中的多次 `propose_changes` 都叠加在同一候选上，本轮结束时只输出一个提议，包含全部批次的变更项。每次校验后发 `batch {batch, final, errors, pending}`。
   - **待定引用：** 未带 `final: true` 的批次中，"引用了尚未提交的资源" 类错误（注册表中 `Pending` 的项：对象、角色、视图、审批、脚本、流程、应用级动作、流程调用的能力 "… 不存在"，以及视图 `actions` 引用尚未提交的对象级动作 "… 不是对象 … 的流转或动作"）列在 `pending`，不计为错误、不消耗修复轮次；`final: true` 的批次与本轮结束时它们是错误。
-  - **修复轮次：** `fixRounds` 只计 "修改了上一次校验中出错资源的提交"（发 `fix_round {round, errors}`，`errors` 为上一次校验的错误数）；只新增其他资源的批次不计。修复轮数达到 `assistant.max_fix_rounds`（`platform.setting`，默认 3，范围 0–5）后，再修改出错资源的提交被拒绝（`conflict`），**不涉及出错资源的其余批次仍可提交**，使整套应用的生成不因修复上限而中断。
+  - **修复轮次：** `fixRounds` 只计 "修改了上一次校验中出错资源的提交"（发 `fix_round {round, errors}`，`errors` 为上一次校验的错误数）；只新增其他资源的批次不计。修复轮数达到 `assistant.max_fix_rounds`（`platform.setting`，默认 5，范围 0–5）后，再修改出错资源的提交被拒绝（`conflict`），**不涉及出错资源的其余批次仍可提交**，使整套应用的生成不因修复上限而中断。
   - 新建应用（14.3.1 第 8 部分）时每批结果附 `incomplete`：按 "完整应用" 的定义（第 14.4 节：至少一个对象；每个对象有 `Form` 与 `type: table` 的 `View`；至少一个非 admin 角色；有 `Navigation` 且覆盖全部对象）尚缺的各项。
   - **完整应用的判定只有一个实现（ADR-039）：** `assistant.CompleteAppGaps` 返回各缺项 `{problem, hint}`；每批结果的 `incomplete`、自动续写、提议的 `incomplete` 与评测断言 `complete_app`（第 14.4 节）都取自它，评测的失败消息逐项等于平台给出的缺项。交给模型的说明（每批结果的 `instruction`、续写说明）逐项写出 "缺项：修正指引"，例如 "导航未覆盖对象 contact：请在 Navigation/main_nav 的 spec.items 中为其添加入口 {view: contact_table}"（该对象已有 table 视图时给出视图名，否则 `{object: <对象名>}`），导航缺项另附一次 "Navigation 每个应用只有一个，重新提交时给出包含已有菜单项的完整 YAML"。
   - **`final: true` 不能结束不完整的新应用：** 带 `final: true` 的批次后新建应用仍不完整时，`instruction` 说明 "你设了 final: true，但新建应用尚不完整，本轮还不能结束" 并列出缺项与指引；模型随后以文本结束时照常自动续写。
 - **自动续写（ADR-035）：** 模型以文本结束本轮（非截断、非追问）、本轮调用过 `propose_changes`，且 (a) 候选仍有错误（含待定引用）而修复轮数未用尽，或 (b) 新建应用尚不完整时，平台在对话中追加一条平台说明（用户角色的文本消息，内容块标记 `note`，不显示为界面上的用户消息，也不作为历史裁剪的起点）："【系统说明】你以文本结束了本轮，但提议还不能交付……"（列出带修正指引的错误与尚缺的部分，要求继续用 `propose_changes` 提交，最后一批设 `final: true`），发 `continue_round {round, max, reason: errors|incomplete}`，随后继续本轮。自动续写（含下述输出截断）每轮至多 `Limits.MaxContinueRounds` 次（服务常量，默认 6），与修复轮次分开计数；达到上限后本轮按原样结束。一轮中的模型调用次数上限为 24（`Limits.MaxModelCalls`）。
-- **调用次数用尽时补齐新建应用（ADR-039）：** 模型调用次数达到上限时，若本轮已有提议、新建应用尚不完整且续写次数未用尽，计为一次自动续写（发 `continue_round {reason: incomplete}`），在最后一条工具结果之后追加平台说明（"本轮的模型调用次数已用尽，只为补齐新建应用再继续一次……直接用一次 propose_changes 提交缺少或需修改的资源并设 final: true。尚缺：……"）再调用一次模型；每次消耗一次续写，因此一轮的模型调用至多 `MaxModelCalls + MaxContinueRounds` 次。续写也用尽时本轮以 `limit` 结束，结束说明列出尚缺的部分："（已达到本轮模型调用次数上限，新建应用尚缺：…；请继续对话让 AI 补完。）"。
+- **调用次数用尽时继续修复/补齐新建应用（ADR-039）：** 模型调用次数达到上限时，若本轮已有提议、且（a）候选仍有可修复的校验错误且修复轮数未用尽（发 `continue_round {reason: errors}`），或（b）新建应用尚不完整（发 `continue_round {reason: incomplete}`），或两者同时存在（reason 为 `errors`），且续写次数未用尽，计为一次自动续写：在最后一条工具结果之后追加平台说明（"本轮的模型调用次数已用尽，但提议还不能交付，为完成本轮再继续一次……"并逐项列出带修正指引的错误与缺项，要求直接调用 propose_changes 修正/补齐、最后一批设 `final: true`）再调用一次模型；每次消耗一次续写，因此一轮的模型调用至多 `MaxModelCalls + MaxContinueRounds` 次。续写也用尽时本轮以 `limit` 结束，结束说明列出尚缺的部分："（已达到本轮模型调用次数上限，新建应用尚缺：…；请继续对话让 AI 补完。）"。
 - 本轮结束时仍有错误：仍输出提议，`validation.errors` 非空；界面在提议顶部显示 "有 N 个问题未能自动修复"，提供 "继续修复"（发送一轮固定消息）与 "仍然接受"（接受后草稿 `valid = false`，测试版不更新，第 6.20.2 节）。
 - 警告（`severity = warning`）不触发修复，随提议展示。
 - **输出截断（ADR-032、ADR-035）：** 模型回复的停止原因为 `max_tokens`（Anthropic `stop_reason = max_tokens`、OpenAI 兼容 `finish_reason = length`；后者即使已有工具调用片段也不视为 `tool_use`）时，无论截断在文本还是工具调用参数中途：
@@ -180,7 +181,7 @@
 | `<app>.assistant.conversation.delete` | mutation（幂等） | `{conversationId, idempotency_key?}` | `{deleted: true}`；不影响已保存的草稿与已发布的 DSL |
 
 - **Message**（界面消息）：`{id, role: user | assistant, createdAt, parts}`。每个轮次对应两条：用户消息（一个 `text` 片段）与助手的整轮回复。`id` 为 `<conversationId>:<seq>`（助手回复取本轮最后一条存储消息的序号）。
-- **parts**：`{type: "text", text}`；`{type: "tool_call", id, tool, args, ok?, result?, error?, confirmation?}`（`tool` 为去掉 `<app>.` 前缀的能力 ID，如 `dsl.draft.validate`，内部工具为 `propose_changes` / `ask_user`；界面的工具调用卡片按业务语言显示名称（例如 `dsl.draft.plan` → "评估发布影响"，未知工具显示 "调用平台能力"），结果带 `summary` 时直接显示摘要，内部工具名、参数与原始结果只在折叠的技术详情中（ADR-040）；`result` 为工具结果值，超过单个工具结果上限 64 KB 时省略；`error` 为统一错误结构；`confirmation` 见 14.5.3）；`{type: "proposal", proposal}`；`{type: "question", questions: [{id, text, options?, multiple?, allowOther?}]}`（v2）。
+- **parts**：`{type: "text", text}`；`{type: "tool_call", id, tool, args, ok?, result?, error?, confirmation?}`（`tool` 为去掉 `<app>.` 前缀的能力 ID，如 `dsl.draft.validate`，内部工具为 `propose_changes` / `ask_user` / `capability_describe` / `template_get`；界面的工具调用卡片按业务语言显示名称（例如 `dsl.draft.plan` → "评估发布影响"，未知工具显示 "调用平台能力"），结果带 `summary` 时直接显示摘要，内部工具名、参数与原始结果只在折叠的技术详情中（ADR-040）；`result` 为工具结果值，超过单个工具结果上限 64 KB 时省略；`error` 为统一错误结构；`confirmation` 见 14.5.3）；`{type: "proposal", proposal}`；`{type: "question", questions: [{id, text, options?, multiple?, allowOther?}]}`（v2）。
 - **proposal**（v2，第 14.3 节第 ⑦ 步）：`{id, summary, baseContentHash, candidateHash, items: [{id, kind, name, resourceId?, title, group: model|permission|flow|ui|settings|integration, change: added|modified|removed, before?, after?, afterHash?, requires: [itemId]}], validation: {errors: [{resource?, line?, column?, message}], warnings: [...]}, plan, fixRounds, publishCapability, incomplete?, interrupted?}`。`id` 为 `<conversationId>:<seq>`；`baseContentHash` 为生成时的草稿（无草稿时为发布版本）哈希；`plan` 与 `<app>.dsl.draft.plan` 对候选的输出一致（原样）；`before` / `after` 为资源完整 YAML（v2 必须提供，删除项无 `after`）；`validation` 为最后一次候选校验的诊断（`resource` 为 `<Kind>/<name>`）；`incomplete` 为新建应用按 "完整应用" 的定义（第 14.4 节）尚缺的各项（完整时省略）；`interrupted` 为形成提议后中断本轮的错误（ADR-037，正常结束时省略），界面在提议卡片中显示 "生成未完成" 与原因，并提供 "继续生成"。一轮中调用过 `propose_changes` 才有提议；有 `question` 时没有提议。发布由用户在界面点击，以本人身份调用 `publishCapability`（`<app>.dsl.publish`），走正常确认流程。
 
 ### 14.5.2 会话存储与并发

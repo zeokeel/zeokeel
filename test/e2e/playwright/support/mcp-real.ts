@@ -140,7 +140,7 @@ export async function callTool(
   token: string,
   name: string,
   args: Record<string, unknown>,
-  opts: { via?: 'direct' | 'catalog' } = {},
+  opts: { via?: 'direct' | 'catalog'; clientName?: string } = {},
 ): Promise<{ structured: Record<string, unknown>; confirmed: boolean }> {
   // exposure: progressive 时 extended 层的工具（对象的 create / delete 等，默认 tier）不在 tools/list 中，
   // 只能经 catalog_invoke 调用（第 10.9.1 节）；直接 tools/call 返回 JSON-RPC -32602
@@ -160,7 +160,7 @@ export async function callTool(
   const id = m[1] ?? ''
   const confirm = new ConfirmPage(page)
   await confirm.goto(id)
-  await expect(confirm.panel.root.getByText('E2E Agent')).toBeVisible()
+  await expect(confirm.panel.root.getByText(opts.clientName ?? 'E2E Agent')).toBeVisible()
   await confirm.panel.approve()
   await confirm.panel.expectStatus('executed')
   const got = await rpc(request, resource, token, 'tools/call', { name: 'confirmation_get', arguments: { id } })

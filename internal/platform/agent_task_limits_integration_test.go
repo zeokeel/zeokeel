@@ -153,7 +153,8 @@ func TestAgentContextManagement(t *testing.T) {
 	bigOut := strings.Repeat("0123456789", 600) // 6000 字节 ≈ 1500 token
 	t.Run("第一层：清理旧工具结果，不调用模型", func(t *testing.T) {
 		e := newTestEnv(t)
-		e.billingSetSetting(t, SettingAssistantContextWindow, "16000")
+		// 24k：系统提示与工具定义较完整时清理后仍低于 70%，确保本子用例覆盖的是第一层而不是第二层摘要。
+		e.billingSetSetting(t, SettingAssistantContextWindow, "24000")
 		sh := &agentFakeShell{res: &AgentShellResult{ExitCode: 0, Stdout: bigOut}}
 		steps := make([]func(context.Context, AgentModelRequest) (*AgentModelResponse, error), 8)
 		for i := range steps {
@@ -181,7 +182,7 @@ func TestAgentContextManagement(t *testing.T) {
 		if n := strings.Count(agentRequestText(last), bigOut); n < 3 {
 			t.Fatalf("最近 3 条工具结果应保留，实际 %d", n)
 		}
-		if est := agentEstimatePromptTokens(last.System, last.Messages, last.Tools); est > 16000*7/10 {
+		if est := agentEstimatePromptTokens(last.System, last.Messages, last.Tools); est > 24000*7/10 {
 			t.Fatalf("清理后应低于阈值: %d", est)
 		}
 		for _, ev := range agentEventsOfType(mustEvents(t, e, task.ID), "context_compacted") {

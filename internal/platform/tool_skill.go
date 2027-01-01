@@ -226,7 +226,8 @@ func (s *Service) agentToolSkillPrompt(ctx context.Context, task *Task, shell bo
 			items = append(items, agentIndexItem{Key: key, Name: sk.Title, Desc: sk.Description})
 		}
 	}
-	return agentIndexSection("工具技能", "随助理电脑提供；处理对应文件前先 load_skill(<工具>/<名称>) 读取用法，一次只加载最匹配的一个", items, 0)
+	return agentIndexSection("工具技能", "随助理电脑提供；处理对应文件前先 load_skill(<工具>/<名称>) 读取用法，一次只加载最匹配的一个；"+
+		"如果之前加载的用法已因上下文压缩而看不到或记不清命令，先重新 load_skill 再执行，不要凭猜测反复试参数；Office 文件可先用 officecli view <文件> outline 或 officecli query <文件> ... --json 定位结构", items, 0)
 }
 
 // loadToolSkill 执行 load_skill("<工具>/<名称>[/<引用>]")。

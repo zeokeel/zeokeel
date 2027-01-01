@@ -113,3 +113,34 @@ func TestModelCallLimitIncompleteNoteListsGaps(t *testing.T) {
 	require.NotNil(t, out.Proposal)
 	assert.Equal(t, []string{"导航未覆盖对象 b", "导航未覆盖对象 c"}, out.Proposal.Incomplete)
 }
+
+// 模型调用次数用尽时若候选仍有可修复的校验错误（修复轮次未用尽），也应追加一次续写让模型修复，而不是直接以“调用上限”结束。
+func TestModelCallLimitContinuesToFixValidationErrors(t *testing.T) {
+	changes := threeObjects()
+	changes = append(changes[:len(changes)-1], upsert("Navigation", "main", navAll))
+	h := newHarness(t,
+		toolReply("propose_changes", proposeArgs("完整应用", changes...)),
+		toolReply("propose_changes", proposeArgs("修复对象", upsert("Object", "a", hintObjectYAML("a", "title")))),
+		textReply("已完成"))
+	h.svc.opts.Limits.MaxModelCalls = 1
+	h.inv.handlers["crm.dsl.get"] = value(map[string]any{"source": blankApp})
+	f := &fakeDSL{errsFor: func(n int) []any {
+		if n == 0 {
+			return []any{map[string]any{"severity": "error", "code": "structure", "kind": "Object", "name": "a", "path": "/spec", "message": "对象 a 缺少 title"}}
+		}
+		return nil
+	}}
+	f.install(t, h)
+	out, err := h.chat(t, ChatInput{Message: "新建一个应用"})
+	require.NoError(t, err)
+	assert.Equal(t, 2, h.model.calls(), "模型调用上限 1 次 + 1 次校验修复续写")
+	note := lastUserText(h.model.request(1))
+	assert.Contains(t, note, "校验错误")
+	assert.Contains(t, note, "对象 a 缺少 title")
+	cr := h.sink.byName(EventContinueRound)
+	require.Len(t, cr, 1)
+	assert.Equal(t, "errors", cr[0]["reason"])
+	require.NotNil(t, out.Proposal)
+	assert.Empty(t, out.Proposal.Validation.Errors)
+	assert.Equal(t, 1, out.Proposal.FixRounds)
+}

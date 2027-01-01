@@ -273,6 +273,54 @@ spec:
   fields: [name]
   form: customer_public
 `),
+	"application_branding_under_spec": `apiVersion: zeokeel.com/v1
+kind: Application
+metadata: {name: crm, title: 客户}
+spec: {timezone: Asia/Shanghai}
+branding: {title: 客户}
+`,
+	"call_args_missing_row_version": hintDocs(`apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: close_customer, title: 关闭客户}
+spec:
+  document: {dsl: 1.1.0, namespace: crm, name: close_customer, version: 1.0.0}
+  evaluate: {language: cel}
+  schedule: {cron: '0 9 * * *'}
+  do:
+    - close:
+        call: zeokeel
+        with:
+          capability: crm.customer.update
+          args: {id: '${ input.id }'}
+`),
+	"form_condition_scope_schema": hintDocs(`apiVersion: zeokeel.com/v1
+kind: Form
+metadata: {name: contract_form, title: 合同}
+spec:
+  object: customer
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Control
+        scope: '#/properties/name'
+        rule:
+          effect: HIDE
+          condition:
+            scope: '#/properties/name'
+`),
+	"cel_type_mismatch": hintDocs(`apiVersion: zeokeel.com/v1
+kind: Object
+metadata: {name: invoice, title: 发票}
+spec:
+  titleField: name
+  schema:
+    type: object
+    properties:
+      name: {type: string, title: 名称}
+      amount: {type: number, title: 金额}
+    x-zeokeel-validations:
+      - {rule: 'self.amount > "x"', message: 金额校验}
+`),
 }
 
 // 入站接口调用尚未提交的能力（ADR-089）：同样由 missing_capability 匹配，中间批次视为待定。
@@ -322,7 +370,8 @@ func TestFixHintsMatchValidator(t *testing.T) {
 		t.Run(h.Key, func(t *testing.T) {
 			src, ok := fixHintSamples[h.Key]
 			require.True(t, ok, "注册表项 %s 缺少触发它的样例", h.Key)
-			r := dsl.ValidateSource([]byte(src), dsl.Options{APIGroup: dsl.ExampleAPIGroup, Features: dsl.FeaturesAll, Expr: checker, Calendars: hintCalendars{}})
+			r := dsl.ValidateSource([]byte(src), dsl.Options{APIGroup: dsl.ExampleAPIGroup, Features: dsl.FeaturesAll, Expr: checker, Calendars: hintCalendars{},
+				OwnCapabilities: adapt.DraftInputSchemas})
 			var got []string
 			for _, d := range r.Diagnostics.Errors() {
 				got = append(got, d.Code+" "+d.Message)

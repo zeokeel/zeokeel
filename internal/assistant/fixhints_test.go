@@ -251,3 +251,82 @@ func TestFixHintSLAFieldWritable(t *testing.T) {
 	assert.Contains(t, e.Good, "readOnly: true")
 	assert.Contains(t, e.Suggestion, "due_at")
 }
+
+// 流程调用更新/流转能力缺少必填的 row_version：给出可操作的修正指引与正例。
+func TestFixHintCallArgsMissingRowVersion(t *testing.T) {
+	res := hintResources(t, `apiVersion: zeokeel.com/v1
+kind: Workflow
+metadata: {name: close_customer, title: 关闭客户}
+spec:
+  document: {dsl: 1.1.0, namespace: crm, name: close_customer, version: 1.0.0}
+  evaluate: {language: cel}
+  schedule: {cron: '0 9 * * *'}
+  do:
+    - close:
+        call: zeokeel
+        with:
+          capability: crm.customer.update
+          args: {id: '${ input.id }'}
+`)
+	d := diagnostic{Severity: "error", Code: "call_args", Kind: "Workflow", Name: "close_customer",
+		Path: "/spec/do/0/close/with/args", Message: `调用 crm.customer.update 的参数不符合能力定义：缺少必需的键 "row_version"`}
+	errs, _ := annotate([]diagnostic{d}, res, nil, false)
+	require.Len(t, errs, 1)
+	e := errs[0]
+	assert.Contains(t, e.Hint, "row_version")
+	assert.Contains(t, e.Hint, "query")
+	assert.Contains(t, e.Good, "row_version")
+	assert.Contains(t, e.Bad, "id:")
+}
+
+// Form 元素的 schema 条件缺少 scope 或 schema：提示两种字段必须同时给出。
+func TestFixHintFormConditionScopeSchema(t *testing.T) {
+	res := hintResources(t, `apiVersion: zeokeel.com/v1
+kind: Form
+metadata: {name: contract_form, title: 合同}
+spec:
+  object: contract
+  uischema:
+    type: VerticalLayout
+    elements:
+      - type: Control
+        scope: '#/properties/name'
+        rule:
+          effect: HIDE
+          condition:
+            scope: '#/properties/name'
+`)
+	d := diagnostic{Severity: "error", Code: "embedded_schema", Kind: "Form", Name: "contract_form",
+		Path: "/spec/uischema/elements/0/rule/condition", Message: "Schema 条件必须给出 scope 与 schema"}
+	errs, _ := annotate([]diagnostic{d}, res, nil, false)
+	require.Len(t, errs, 1)
+	e := errs[0]
+	assert.Contains(t, e.Hint, "scope")
+	assert.Contains(t, e.Hint, "schema")
+	assert.Contains(t, e.Good, "schema:")
+	assert.Contains(t, e.Bad, "condition:")
+}
+
+// CEL 类型不一致（double 与 int）：提示把整数常量写成小数或统一类型。
+func TestFixHintExprTypeMismatch(t *testing.T) {
+	d := diagnostic{Severity: "error", Code: "expr", Kind: "View", Name: "signup_stats",
+		Message: "CEL 表达式错误：第 1 行第 12 列：函数或运算符 '_>_' 不接受参数类型 (double, int)"}
+	errs, _ := annotate([]diagnostic{d}, Resources{}, nil, false)
+	require.Len(t, errs, 1)
+	e := errs[0]
+	assert.Contains(t, e.Hint, "100.0")
+	assert.Contains(t, e.Hint, "小数")
+	assert.Contains(t, e.Bad, "100")
+}
+
+// Application 的 branding 写错到顶层：提示移到 spec.branding 下并重新提交完整 Application。
+func TestFixHintApplicationBrandingUnderSpec(t *testing.T) {
+	d := diagnostic{Severity: "error", Code: "structure", Kind: "Application", Name: "crm",
+		Message: `不允许的键 "branding"`}
+	errs, _ := annotate([]diagnostic{d}, Resources{}, nil, false)
+	require.Len(t, errs, 1)
+	e := errs[0]
+	assert.Contains(t, e.Hint, "spec.branding")
+	assert.Contains(t, e.Good, "branding:")
+	assert.Contains(t, e.Bad, "branding:")
+}

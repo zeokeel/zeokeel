@@ -773,7 +773,7 @@ func (s *Scheduler) advance(ctx context.Context, t *Task) {
 - **预算将尽**：显式调用次数只剩本次、显式 token / 单任务花费余量 < 15%、墙钟余量 < 10% 时，本次请求末尾追加运行时提示，要求模型停止调用工具并总结。
 - **优雅收尾**：到达上限时做一次不带工具、输出 ≤ 2000 token 的收尾调用（不受任务级上限拦截，仍计量计费、受每日上限与计费 enforce 约束），回复写入对话与检查点；任务 `running → blocked`，触发原因 `budget_exhausted`，`error = {reason: budget_exhausted, message: 业务说明}`；事件 `budget_stop {kind: model_calls|tokens|writes|cost|deadline|loop|error_loop|no_progress|balance, detail}` 记录技术原因（管理员可见）。
 - **继续**：`platform.agent.task.resume` 对 `blocked(budget_exhausted)` 追加一份预算（`used.budgetGrants+1`；显式上限与单任务花费按 `(grants+1)` 倍；墙钟从现在重新计时），写 `budget_extended` 事件；恢复后运行时在检查点末尾的收尾回复之后追加 "员工选择继续" 用户消息。
-- **上下文两层管理**：第一层把最近 3 条之外、超过 1000 字符的旧工具结果替换为占位说明（保留调用本身，随下一检查点持久化）；第二层仍超过 70% 时调用模型摘要较早消息，保留最近回合（约窗口 30%），作为独立回合写检查点与 `context_compacted` 事件；摘要失败退回机械截断。可变内容（预算提示、Skill / 记忆资料）放在消息末尾，系统提示与工具定义保持稳定前缀以利缓存命中。
+- **上下文两层管理**：第一层把最近 3 条之外、超过 1000 字符的旧工具结果替换为占位说明（保留调用本身，随下一检查点持久化）；第二层仍超过 70% 时调用模型摘要较早消息，保留最近回合（约窗口 30%），作为独立回合写检查点与 `context_compacted` 事件；摘要失败退回机械截断。摘要提示要求交接所需信息：员工原始请求与全部约束/验收标准、已完成且已验证的结果（文件路径/关键值）、关键事实与决策、已尝试但失败的方法与错误、尚未完成事项与下一步，明确不要编造、不声称未验证的工作已完成。摘要输入转录按窗口约 30% 的字符数截断（`agentCompactTranscriptMaxRunes`，中文约 1 token/字；旧实现 `window*2` 字符在 8k/16k 小窗口下会把摘要请求本身撑出窗口，导致摘要失败并退回机械截断、连续压缩也不保留关键事实），已清理的旧工具结果占位不进入转录。可变内容（预算提示、Skill / 记忆资料）放在消息末尾，系统提示与工具定义保持稳定前缀以利缓存命中。
 - 实现：`internal/platform/agent_task_limits.go`（设置、循环检测、预算判定）、`agent_wrapup.go`（收尾 / 继续）、`agent_context.go`（上下文管理）。
 
 ### 20.3.8 工具三种执行模式
@@ -1118,6 +1118,8 @@ CREATE TABLE platform.skill_user_pref (user_id, skill_name, disabled, last_succe
 
 小节标题 `【…】`，第一行括号内说明条数与读取方式；条目 `- <工具参数用的标识>：<名称> —— <一句描述>`，可选尾注（如 "（我的）"）；超出上限时最后一行 `- …另有 K 项未列出`。实现为 `platform.agentIndexSection`（`agent_prompt_index.go`），记忆与知识库小节复用同一函数。
 
+**任务推进纪律（系统提示「工作方式」）**：多步骤任务先用 `update_plan` 列可检查步骤、完成一步更新一步（简单问答不列计划）；工具报错先读原因再改参数，不原样重复失败调用，同一文件/数据未变化不反复读取，无进展时停下换思路；完成前逐项对照员工原始要求做核验（文件、数值、格式、数量、工具回读结果），未满足就修改再验证，确认后再声称完成；长任务分阶段简短汇报；Office 文件先加载工具技能，不能以只读检查代替修改，最终文件写入 `outputs/` 并用 `present_files` 交付。该段文字长期存在于系统提示，不受上下文压缩影响。
+
 #### 20.4.4.1 随基础镜像提供的工具技能（ADR-459）
 
 rootfs 里预装的工具若有官方技能（当前只有 OfficeCLI），技能随 rootfs 一起提供，机制与连接器技能相同（第 23 章 5.3.2，ADR-419）：
@@ -1129,6 +1131,7 @@ rootfs 里预装的工具若有官方技能（当前只有 OfficeCLI），技能
   - 导出 PDF 用 `office2pdf <文件> [输出目录]`（LibreOffice headless），不要用 `officecli view … pdf`（插件未安装）；要看页面效果，先 `office2pdf` 再 `pdftoppm -png -r 80 -f 1 -l 1 <pdf> <前缀>`，不要用 OfficeCLI 的截图命令（沙箱里没有浏览器）；
   - 每条命令直接写回文件（包装脚本关闭了常驻进程），不需要 `open`/`save`/`close`；
   - 官方原文里的 `officecli load_skill <名称>` 改用 `load_skill("officecli/<名称>")` 加载，引用文件用 `load_skill("officecli/<名称>/<相对路径>")` 读取；`morph-ppt*` 没有提供。
+- **工具技能重载与上下文压缩**：工具技能正文由 `load_skill` 按需读取，是对话消息而不是系统提示；上下文压缩后模型可能看不到先前加载的正文。工具技能小节明确要求"之前加载的用法已因上下文压缩看不到或记不清时，先重新 load_skill 再执行，不要凭猜测反复试参数"；Office 任务系统提示同时要求先用 `load_skill("officecli/word|excel|pptx")`、不确定命令时用 `officecli help <格式> <元素>` 查一次、回读发现未满足就修改再验证而不是反复只读查询，并在最终用 `present_files` 交付。
 - **OfficeCLI 选用的官方技能**（官方目录 → 平台名称）：`officecli` → `general`、`officecli-docx` → `word`、`officecli-xlsx` → `excel`、`officecli-pptx` → `pptx`，其余五个去掉 `officecli-` 前缀：`word-form`、`data-dashboard`、`financial-model`、`pitch-deck`、`academic-paper`。平台名称与 OfficeCLI 自带 `officecli load_skill <名称>` 的名称一致，官方原文里的写法换成 `load_skill("officecli/<名称>")` 就能用。`morph-ppt`、`morph-ppt-3d` 不选：它们依赖 `.sh`/`.py` 辅助脚本与 `.pptx` 样例，超出工具技能只允许引用 `.md` 文件的规则。
 - **读取与注入。** 平台进程从当前 `runtime.base_image` 的只读挂载点（`<rootfs_dir>/<sha256>/usr/share/zeokeel/skills/`）读取，校验规则与连接器技能相同（名称格式、单文件 ≤256 KB、引用只允许 `.md`），不进 `platform.skill`；按基础镜像目录缓存，部分包加载失败时返回其余包但不缓存，下次重新读取（ADR-481）。标识为 `<工具>/<名称>`，如 `officecli/word`。注入条件：本次任务可以使用助理电脑（沙箱可用，且员工有执行命令的权限）、员工没有在"我的技能"里关掉。系统提示里有单独的【工具技能】小节，格式同 ADR-336。`load_skill` 按同样条件校验，返回"附加说明 + 官方原文"；不记 `used.skills`、不占技能名额、不降级任务来源（平台随镜像提供，与连接器技能同等可信）。沙箱不可用时整节不注入。工具技能与连接器技能同名时，`load_skill` 优先按工具技能处理（工具名与连接器名分属不同目录，发布方保证不重名）。步骤标题为"使用技能：<中文名>"。
 - **界面与能力。** 员工"我的技能"按工具分组显示"随助理电脑提供的技能"，每项有开关（只影响本人，存个人偏好 `assistant.toolSkills.disabled`）；管理员技能页只读列出全部工具技能。能力 `platform.toolskill.list` / `get` / `set`（第 10 章）。

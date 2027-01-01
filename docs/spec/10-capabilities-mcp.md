@@ -776,7 +776,7 @@ CI 检查后端只注册以下 HTTP 路由；新增路由必须修改本表并�
 | `platform.app.disable` / `enable` / `export` / `import` | mutation / job | high |
 | `platform.template.list` / `get`（v2，第 14.8 节） | query | low |
 | `platform.assistant.status`（v2，仅界面：输出 `{configured: bool, personal?: {available: bool, reason?: disabled\|not_configured}}`，`configured` 为助手已启用且模型参数完整，工作台据此决定是否显示 "描述需求" 入口；`personal` 为个人助理是否可用，首页判定据此决定是否进入助理工作台，ADR-203） | query | low |
-| `platform.assistant.test`（v2，仅界面：控制台 "AI 模型" 页的 "测试连接"。输入 `{provider?, baseUrl?, apiKey?, model?}`，省略的字段取已保存的 `assistant.*` 设置，`apiKey` 省略时沿用已保存的密钥（`SecretInput`）；经 `internal/outbound` 向模型发一个极小的请求（不带工具，`max_tokens = 16`，总超时 30 秒）；不保存设置、不计入每日 token 用量。输出 `{ok, model?, latencyMs?, reply?, streamTimeoutMs?, error?: {code, message}}`（`streamTimeoutMs` 为当前生效的流式总超时上限 `security.outbound_max_stream_timeout`，ADR-030）：模型服务的错误（未配置、连不上、鉴权失败、超时）以 `ok = false` 返回，不是能力错误。`platform_admin`） | query | low |
+| `platform.assistant.test`（v2，仅界面：控制台 "AI 模型" 页的 "测试连接"。输入 `{provider?, baseUrl?, apiKey?, model?}`，省略的字段取已保存的 `assistant.*` 设置，`apiKey` 省略时沿用已保存的密钥（`SecretInput`）；经 `internal/outbound` 向模型发一个极小的请求（不带工具，`max_tokens = 512`（足够推理模型先输出思考内容再输出正文，避免回复为空），总超时 30 秒）；不保存设置、不计入每日 token 用量。输出 `{ok, model?, latencyMs?, reply?, streamTimeoutMs?, error?: {code, message}}`（`streamTimeoutMs` 为当前生效的流式总超时上限 `security.outbound_max_stream_timeout`，ADR-030）：模型服务的错误（未配置、连不上、鉴权失败、超时）以 `ok = false` 返回，不是能力错误。`platform_admin`） | query | low |
 | `platform.app.delete` | mutation | critical |
 | `platform.idp.list` / `get` | query | low |
 | `platform.idp.create` / `update` / `delete` / `sync`（P1） | mutation / job | high |

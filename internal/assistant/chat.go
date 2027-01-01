@@ -483,7 +483,7 @@ func (s *Service) buildTurn(ctx context.Context, newTurn func(*Toolset, *capInde
 		capIdx = newCapIndex(app, append(append([]CapabilityInfo{}, caps...), all...), sysFlow)
 	}
 	tools := NewToolset(app, caps, ToolsetOptions{AllowData: in.AllowDataQuery, AllowTestWrites: in.AllowTestWrites, AllowAsk: !clarifyExhausted,
-		AllowDescribe: capIdx != nil})
+		AllowDescribe: capIdx != nil, AllowTemplates: true})
 	t := newTurn(tools, capIdx)
 
 	schemas := t.schemas(ctx)
@@ -1000,14 +1000,35 @@ func (t *turn) incomplete() []string {
 // 每次补齐续写消耗一次续写次数，因此一轮的模型调用次数至多为 MaxModelCalls + MaxContinueRounds。
 func (t *turn) continueToComplete(ctx context.Context, newMsgs *[]Message) bool {
 	maxCont := t.s.opts.Limits.MaxContinueRounds
-	if t.continues >= maxCont || len(t.incomplete()) == 0 {
+	if t.continues >= maxCont {
 		return false
 	}
+	c := t.cand
+	outstanding := append(append([]fixError{}, c.lastErrs...), c.lastPending...)
+	needFix := len(outstanding) > 0 && c.fixRounds < t.maxFix
+	gaps := t.incomplete()
+	if !needFix && len(gaps) == 0 {
+		return false
+	}
+	reason := "incomplete"
+	var b strings.Builder
+	if needFix {
+		reason = "errors"
+		for _, e := range c.lastPending {
+			c.errRes[e.Resource] = true
+		}
+		js, _ := json.Marshal(outstanding)
+		fmt.Fprintf(&b, "候选仍有 %d 个校验错误：%s\n请不要再调用查询类工具，直接按每项 hint / right / context 用一次 propose_changes 修正出错资源"+
+			"（修改出错的资源计为一轮自动修复，已用 %d/%d 轮）。\n", len(outstanding), js, c.fixRounds, t.maxFix)
+	}
+	if len(gaps) > 0 {
+		fmt.Fprintf(&b, "新建应用尚缺：%s\n请用一次 propose_changes 提交缺少或需修改的资源，最后一批设 final: true。\n",
+			completeAppGuidance(CompleteAppGaps(t.resources())))
+	}
 	t.continues++
-	t.emit(ctx, EventContinueRound, map[string]any{"round": t.continues, "max": maxCont, "reason": "incomplete"})
-	note := fmt.Sprintf("【系统说明】本轮的模型调用次数已用尽，只为补齐新建应用再继续一次：请不要再调用查询类工具，"+
-		"直接用一次 propose_changes 提交缺少或需修改的资源并设 final: true。尚缺：%s\n（自动续写第 %d/%d 次）",
-		completeAppGuidance(CompleteAppGaps(t.resources())), t.continues, maxCont)
+	t.emit(ctx, EventContinueRound, map[string]any{"round": t.continues, "max": maxCont, "reason": reason})
+	note := fmt.Sprintf("【系统说明】本轮的模型调用次数已用尽，但提议还不能交付，为完成本轮再继续一次：\n%s（自动续写第 %d/%d 次）",
+		b.String(), t.continues, maxCont)
 	// 最后一条消息是工具结果（用户角色）：说明附在其后，不另起一条用户消息
 	if n := len(*newMsgs); n > 0 && (*newMsgs)[n-1].Role == RoleUser {
 		last := &(*newMsgs)[n-1]

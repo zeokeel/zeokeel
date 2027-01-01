@@ -27,8 +27,12 @@ const (
 	// TaskEventContextCompacted 记录一次上下文管理（layer=clear|compact）。
 	TaskEventContextCompacted = "context_compacted"
 
-	agentCompactSystem = "你负责为一个进行中的工作任务写进展摘要，供助理接着完成任务。请用中文、条目式写出：员工的原始请求；已完成的操作与结果；" +
-		"已读到的关键数据（文件名、数字、结论）；遇到的问题；还没完成的部分。不要编造，不要写客套话，不超过 1500 字。"
+	agentCompactSystem = "你负责为进行中的工作任务写一份可独立接续的交接摘要，供另一个看不到旧消息的助理接着完成。请用中文、条目式，务必包含：" +
+		"1) 员工的原始请求与所有约束/验收标准（保留关键数字、文件名、格式、范围和数量要求）；" +
+		"2) 已完成且已验证的结果（逐项写清文件路径、关键值、是否已检查通过）；" +
+		"3) 关键事实与决策（读取到的关键数据、字段/工作表/幻灯片定位、配置与参数、工具返回的重要结论）；" +
+		"4) 已尝试但失败的方法或错误（避免重复同样的调用、命令或猜测，并注明正确用法或下一步）；" +
+		"5) 尚未完成的具体事项与下一步（不要声称未验证的工作已完成）。不要编造，不要写客套话，不超过 1500 字。"
 )
 
 func agentContextOver(est, window int64) bool {
@@ -107,6 +111,19 @@ func agentCompactedMessages(goal, summary string, kept []AgentMessage) []AgentMe
 	return append(out, kept...)
 }
 
+// agentCompactTranscriptMaxRunes 返回待摘要转录的最大字符数：留出摘要输出（agentCompactMaxTokens）与系统提示后，
+// 转录本身不超过窗口的约 30%；中文约 1 token/字，避免旧实现 window*2 字符把摘要请求本身撑出窗口。
+func agentCompactTranscriptMaxRunes(window int64) int {
+	if window <= 0 {
+		return 4000
+	}
+	n := int(window * 30 / 100)
+	if n < 2000 {
+		return 2000
+	}
+	return n
+}
+
 // agentCompactTranscript 把待摘要的消息渲染为文字（每块截断，避免摘要请求本身超窗口）。
 func agentCompactTranscript(msgs []AgentMessage, maxRunes int) string {
 	var b strings.Builder
@@ -124,6 +141,9 @@ func agentCompactTranscript(msgs []AgentMessage, maxRunes int) string {
 			case AgentBlockToolUse:
 				b.WriteString("助理调用工具 " + c.Name + "：" + truncateAgentRunes(string(c.Input), 500) + "\n")
 			case AgentBlockToolResult:
+				if c.Content == agentClearedToolResult {
+					continue
+				}
 				tag := "工具结果"
 				if c.IsError {
 					tag = "工具错误"
@@ -211,7 +231,7 @@ func (s *Service) agentRecoverContextOverflow(ctx context.Context, task *Task, t
 
 // agentCompactTurn 调用模型摘要较早的消息，作为一个独立回合写检查点（摘要失败时退回机械截断，不让任务失败）。
 func (s *Service) agentCompactTurn(ctx context.Context, task *Task, opts AgentRuntimeOptions, msgs []AgentMessage, split int, window int64, trigger string) error {
-	transcript := agentCompactTranscript(msgs[:split], int(window*2)) // 约窗口一半的 token（按 4 字节 / token、中文 3 字节粗估）
+	transcript := agentCompactTranscript(msgs[:split], agentCompactTranscriptMaxRunes(window))
 	req := AgentModelRequest{System: agentCompactSystem, MaxTokens: agentCompactMaxTokens,
 		Messages: []AgentMessage{{Role: AgentRoleUser, Content: []AgentContentBlock{{Type: AgentBlockText, Text: "请为以下任务进展写摘要：\n\n" + transcript}}}}}
 	turn, err := s.BeginTurn(ctx, BeginTurnInput{TaskID: task.ID, Request: encodeAgentTurnRequest(req, task.ToolsVersion)})

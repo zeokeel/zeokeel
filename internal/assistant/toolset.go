@@ -110,6 +110,8 @@ type ToolsetOptions struct {
 	// Data：应用站点的数据问答（mode: data，第 14.10 节）：只含 <app>.<obj>.query / aggregate 与 ask_user，
 	// 没有 propose_changes、capability_describe、DSL 与测试版工具。
 	Data bool
+	// AllowTemplates：构建轮次是否下发模板读取内部工具 template_get（数据问答不下发）。
+	AllowTemplates bool
 }
 
 // InToolset 判断能力是否属于助手工具集（第 14.3.1 节）：工具集之外的能力（dsl.draft.save、dsl.publish、migration 的
@@ -189,6 +191,9 @@ func NewToolset(app string, caps []CapabilityInfo, o ToolsetOptions) *Toolset {
 	}
 	if o.AllowDescribe && !o.Data {
 		ts.addInternal(ToolCapabilityDescribe, capabilityDescribeDesc, capabilityDescribeSchema)
+	}
+	if o.AllowTemplates && !o.Data {
+		ts.addInternal(ToolTemplateGet, templateGetDesc, templateGetSchema)
 	}
 	sort.Slice(ts.defs, func(i, j int) bool { return ts.defs[i].Name < ts.defs[j].Name })
 	for ob := range objs {

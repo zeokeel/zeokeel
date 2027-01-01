@@ -12,7 +12,7 @@ import {
 export const PROVIDERS: readonly AssistantProvider[] = ['openai_compatible', 'openai_responses', 'anthropic']
 
 /** 自动修复轮数的默认值与上限（第 14.3.2 节）。 */
-export const DEFAULT_FIX_ROUNDS = 3
+export const DEFAULT_FIX_ROUNDS = 5
 export const MAX_FIX_ROUNDS = 5
 
 /** 单次输出上限（assistant.max_output_tokens）的默认值与范围（第 14.2 节）。 */

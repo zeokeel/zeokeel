@@ -205,6 +205,35 @@ var fixHints = []*FixHint{
 			return fmt.Sprintf("在字段 %s 的定义中加上 readOnly: true", m[1])
 		},
 	},
+	{
+		Key: "application_branding_under_spec", Code: "structure", Pattern: `不允许的键 "branding"`,
+		Hint: "Application 的站点外观 branding（标题、主题色、图标等）必须写在 spec.branding 下，不能放在顶层；Application 顶层只允许 apiVersion、kind、metadata、spec。" +
+			"把 branding 移到 spec 下后重新提交完整的 Application（同时保留原有 spec 字段）。",
+		Bad:  "kind: Application\nmetadata: {...}\nspec: {timezone: Asia/Shanghai}\nbranding: {title: 客户}",
+		Good: "kind: Application\nmetadata: {...}\nspec:\n  timezone: Asia/Shanghai\n  branding: {title: 客户}",
+	},
+	{
+		Key: "call_args_missing_row_version", Code: "call_args", Pattern: `缺少必需的键 "row_version"`,
+		Hint: "流程/自动化调用本应用对象的 update、transition（如 close、reopen、finish）等能力时，args 必须带齐该能力的必填参数；" +
+			"row_version 是乐观锁版本号，不能省略：先 query 得到记录（含 row_version），在 args 里引用它，或使用上一步返回的 row_version；" +
+			"参数名以 capability_describe 返回的 inputSchema 为准。",
+		Bad:  "args: {id: '${ input.id }'}",
+		Good: "args: {id: '${ input.id }', row_version: '${ context.record.row_version }'}   # 先用 query 能力取记录",
+	},
+	{
+		Key: "form_condition_scope_schema", Code: "embedded_schema", Pattern: `Schema 条件必须给出 scope 与 schema`,
+		Hint: "Form 元素的显示/隐藏规则条件必须同时给出 scope 与 schema（或用 type: x-zeokeel-cel 写 expression、type: AND/OR 写 conditions）；" +
+			"不需要的条件直接删除整段，不要只写 scope。",
+		Bad:  "condition: {scope: '#/properties/name'}",
+		Good: "condition: {scope: '#/properties/name', schema: {const: 'vip'}}",
+	},
+	{
+		Key: "cel_type_mismatch", Code: "expr", Pattern: `不接受参数类型`,
+		Hint: "表达式两边的类型必须一致：例如 CEL 不会把整数常量自动转成 double（常见于小数/金额计算与比较），数字与字符串也不能直接比较。" +
+			"把整数常量写成小数（如 100.0、0.0），或先把两边转成同一类型再比较/运算；金额字段请按平台的金额函数处理。",
+		Bad:  "context.total > 100",
+		Good: "context.total > 100.0",
+	},
 	missingHint("missing_object", `^(?:引用的|反向关系引用的)?对象 "([^"]+)" 不存在`, "对象"),
 	missingHint("missing_role", `^角色 "([^"]+)" 不存在`, "角色（Role）"),
 	missingHint("missing_view", `^(?:branding\.home 引用的)?视图 "([^"]+)" 不存在`, "视图（View）"),

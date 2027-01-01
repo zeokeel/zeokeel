@@ -49,7 +49,7 @@ func TestSettingsStringRedactsKey(t *testing.T) {
 
 func TestSettingsFixRounds(t *testing.T) {
 	n := func(v int) *int { return &v }
-	assert.Equal(t, 3, Settings{}.FixRounds(), "默认 3")
+	assert.Equal(t, 5, Settings{}.FixRounds(), "默认 5（修复循环给模型足够机会，避免差一个错误就失败）")
 	assert.Equal(t, 0, Settings{MaxFixRounds: n(0)}.FixRounds())
 	assert.Equal(t, 5, Settings{MaxFixRounds: n(9)}.FixRounds(), "上限 5")
 	assert.Equal(t, 0, Settings{MaxFixRounds: n(-1)}.FixRounds())

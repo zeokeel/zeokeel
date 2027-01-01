@@ -6,8 +6,9 @@ import (
 	"time"
 )
 
-// ProbeMaxTokens 是连通性测试请求的 max_tokens（只需模型回一两个词）。
-const ProbeMaxTokens = 16
+// ProbeMaxTokens 是连通性测试请求的 max_tokens：推理模型会先用 token 输出思考内容再输出正文，
+// 预算太小（如 16）会让回复为空、连接测试看起来“成功”却没有任何回复。
+const ProbeMaxTokens = 512
 
 // ProbeTimeout 是连通性测试的总超时（与出站客户端的非流式默认上限一致；变量便于测试）。
 var ProbeTimeout = 30 * time.Second

@@ -30,7 +30,7 @@ type Settings struct {
 	APIKey          string
 	Model           string
 	MaxTokensPerDay int64 // 全平台每日 token 上限；0 表示不限
-	// MaxFixRounds 是自动修复循环的最大轮数（assistant.max_fix_rounds，v2）：nil 时取默认 3，超出 0–5 时截断到范围内。
+	// MaxFixRounds 是自动修复循环的最大轮数（assistant.max_fix_rounds，v2）：nil 时取默认 5，超出 0–5 时截断到范围内。
 	MaxFixRounds *int
 	// MaxOutputTokens 是单次模型调用的输出上限（assistant.max_output_tokens，第 14.2 节）：nil 时取服务默认（16000），
 	// 超出 1024–131072 时截断到范围内。
@@ -65,7 +65,7 @@ func (s Settings) OutputTokens(def int) int {
 
 // 自动修复轮数的默认值与上限（第 14.2 节、第 14.3.2 节）。
 const (
-	DefaultMaxFixRounds = 3
+	DefaultMaxFixRounds = 5
 	MaxMaxFixRounds     = 5
 )
 

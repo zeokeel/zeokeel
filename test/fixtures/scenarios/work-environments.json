@@ -1,0 +1,2255 @@
+{
+  "version": 1,
+  "description": "ZeoKeel AI 工作环境/需求组合场景矩阵（150 种）：办公文件、运行时工具环境、循环/空转保护、构建助手模板与自检。单元矩阵由 internal/platform 与 internal/assistant 测试执行；真实模型端到端见 test/e2e/playwright/tests/real。",
+  "count": 150,
+  "scenarios": [
+    {
+      "id": "WE-001",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "docx",
+        "task": "read",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 docx 文件完成读取并提取关键信息（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-002",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "docx",
+        "task": "edit",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 docx 文件完成精确编辑并回读校验（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-003",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "docx",
+        "task": "create",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 docx 文件完成生成新文件并按格式保存（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-004",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "docx",
+        "task": "verify",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 docx 文件完成核对内容/数值/格式并汇报（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-005",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "docx",
+        "task": "summarize",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 docx 文件完成阅读后总结要点（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-006",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "xlsx",
+        "task": "read",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 xlsx 文件完成读取并提取关键信息（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-007",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "xlsx",
+        "task": "edit",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 xlsx 文件完成精确编辑并回读校验（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-008",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "xlsx",
+        "task": "create",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 xlsx 文件完成生成新文件并按格式保存（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-009",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "xlsx",
+        "task": "verify",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 xlsx 文件完成核对内容/数值/格式并汇报（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-010",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "xlsx",
+        "task": "summarize",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 xlsx 文件完成阅读后总结要点（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-011",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pptx",
+        "task": "read",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 pptx 文件完成读取并提取关键信息（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-012",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pptx",
+        "task": "edit",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 pptx 文件完成精确编辑并回读校验（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-013",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pptx",
+        "task": "create",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 pptx 文件完成生成新文件并按格式保存（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-014",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pptx",
+        "task": "verify",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 pptx 文件完成核对内容/数值/格式并汇报（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-015",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pptx",
+        "task": "summarize",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 pptx 文件完成阅读后总结要点（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-016",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "csv",
+        "task": "read",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 csv 文件完成读取并提取关键信息（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-017",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "csv",
+        "task": "edit",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 csv 文件完成精确编辑并回读校验（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-018",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "csv",
+        "task": "create",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 csv 文件完成生成新文件并按格式保存（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-019",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "csv",
+        "task": "verify",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 csv 文件完成核对内容/数值/格式并汇报（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-020",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "csv",
+        "task": "summarize",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 csv 文件完成阅读后总结要点（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-021",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pdf",
+        "task": "read",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 pdf 文件完成读取并提取关键信息（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-022",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pdf",
+        "task": "edit",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 pdf 文件完成精确编辑并回读校验（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-023",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pdf",
+        "task": "create",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 pdf 文件完成生成新文件并按格式保存（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-024",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pdf",
+        "task": "verify",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 pdf 文件完成核对内容/数值/格式并汇报（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-025",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "pdf",
+        "task": "summarize",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 pdf 文件完成阅读后总结要点（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-026",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "md",
+        "task": "read",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 md 文件完成读取并提取关键信息（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-027",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "md",
+        "task": "edit",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 md 文件完成精确编辑并回读校验（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-028",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "md",
+        "task": "create",
+        "contextWindow": 16000
+      },
+      "requirement": "在沙箱工作区用 md 文件完成生成新文件并按格式保存（16000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-029",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "md",
+        "task": "verify",
+        "contextWindow": 128000
+      },
+      "requirement": "在沙箱工作区用 md 文件完成核对内容/数值/格式并汇报（128000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-030",
+      "category": "assistant-office",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "file": "md",
+        "task": "summarize",
+        "contextWindow": 8000
+      },
+      "requirement": "在沙箱工作区用 md 文件完成阅读后总结要点（8000 token 上下文）",
+      "assertion": "office_guidance",
+      "expected": {
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-031",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 8000
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 8000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-032",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 8000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 8000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-033",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 8000
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 8000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-034",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 8000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 8000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-035",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 8000
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 8000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-036",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 8000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 8000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-037",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 8000
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 8000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-038",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 8000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 8000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-039",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 16000
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 16000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-040",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 16000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 16000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-041",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 16000
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 16000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-042",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 16000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 16000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-043",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 16000
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 16000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-044",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 16000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 16000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-045",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 16000
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 16000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-046",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 16000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 16000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-047",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 128000
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 128000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-048",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": true,
+        "contextWindow": 128000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=True，上下文 128000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-049",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 128000
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 128000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-050",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": true,
+        "catalog": false,
+        "contextWindow": 128000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=True，catalog=False，上下文 128000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": true,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-051",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 128000
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 128000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-052",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "contextWindow": 128000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=True，上下文 128000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-053",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 128000
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 128000 token",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-054",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": false,
+        "contextWindow": 128000,
+        "file": "docx"
+      },
+      "requirement": "运行时环境：shell=False，catalog=False，上下文 128000 token，处理 docx 文件",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": false,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-055",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "docx",
+        "contextWindow": 8000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 docx 文件的边界场景（8000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-056",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "xlsx",
+        "contextWindow": 16000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 xlsx 文件的边界场景（16000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-057",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "pptx",
+        "contextWindow": 128000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 pptx 文件的边界场景（128000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-058",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "csv",
+        "contextWindow": 8000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 csv 文件的边界场景（8000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 2400
+      }
+    },
+    {
+      "id": "WE-059",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "pdf",
+        "contextWindow": 16000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 pdf 文件的边界场景（16000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 4800
+      }
+    },
+    {
+      "id": "WE-060",
+      "category": "assistant-runtime",
+      "environment": {
+        "shell": false,
+        "catalog": true,
+        "file": "md",
+        "contextWindow": 128000
+      },
+      "requirement": "无法执行命令的环境（助理电脑不可用）下处理 md 文件的边界场景（128000 token）",
+      "assertion": "runtime_prompt",
+      "expected": {
+        "shellGuidance": false,
+        "catalogGuidance": true,
+        "maxTranscriptRunes": 38400
+      }
+    },
+    {
+      "id": "WE-061",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 2
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 2）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-062",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 3
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 3）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-063",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 5
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 5）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-064",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 8
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 8）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-065",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 12
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 12）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-066",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "identical_tool",
+        "limit": 20
+      },
+      "requirement": "同一工具相同参数连续调用（阈值 20）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-067",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 2
+      },
+      "requirement": "同一错误连续返回（阈值 2）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "error_loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-068",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 3
+      },
+      "requirement": "同一错误连续返回（阈值 3）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "error_loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-069",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 5
+      },
+      "requirement": "同一错误连续返回（阈值 5）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "error_loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-070",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 8
+      },
+      "requirement": "同一错误连续返回（阈值 8）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "error_loop",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-071",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 12
+      },
+      "requirement": "同一错误连续返回（阈值 12）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-072",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "repeated_error",
+        "limit": 20
+      },
+      "requirement": "同一错误连续返回（阈值 20）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-073",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 2
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 2）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-074",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 3
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 3）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-075",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 5
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 5）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-076",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 8
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 8）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-077",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 12
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 12）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-078",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "varied_progress",
+        "limit": 20
+      },
+      "requirement": "每次调用参数和结果都不同（阈值 20）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-079",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 2
+      },
+      "requirement": "连续检索无相关命中（阈值 2）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-080",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 3
+      },
+      "requirement": "连续检索无相关命中（阈值 3）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": true
+      }
+    },
+    {
+      "id": "WE-081",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 5
+      },
+      "requirement": "连续检索无相关命中（阈值 5）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": true
+      }
+    },
+    {
+      "id": "WE-082",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 8
+      },
+      "requirement": "连续检索无相关命中（阈值 8）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": true,
+        "noProgressNudge": true
+      }
+    },
+    {
+      "id": "WE-083",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 12
+      },
+      "requirement": "连续检索无相关命中（阈值 12）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": true,
+        "noProgressNudge": true
+      }
+    },
+    {
+      "id": "WE-084",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "lookup_empty",
+        "limit": 20
+      },
+      "requirement": "连续检索无相关命中（阈值 20）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": true,
+        "noProgressNudge": true
+      }
+    },
+    {
+      "id": "WE-085",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 2
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 2）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-086",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 3
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 3）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-087",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 5
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 5）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-088",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 8
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 8）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-089",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 12
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 12）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-090",
+      "category": "loop-behavior",
+      "environment": {
+        "pattern": "mixed_tools",
+        "limit": 20
+      },
+      "requirement": "多个工具交替调用且参数变化（阈值 20）的循环/空转保护",
+      "assertion": "loop_behavior",
+      "expected": {
+        "stopKind": "",
+        "noProgressStop": false,
+        "noProgressNudge": false
+      }
+    },
+    {
+      "id": "WE-091",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "asset",
+        "mode": "new_app"
+      },
+      "requirement": "以 asset 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-092",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "asset",
+        "mode": "modify"
+      },
+      "requirement": "以 asset 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-093",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "contract",
+        "mode": "new_app"
+      },
+      "requirement": "以 contract 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-094",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "contract",
+        "mode": "modify"
+      },
+      "requirement": "以 contract 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-095",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "crm",
+        "mode": "new_app"
+      },
+      "requirement": "以 crm 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-096",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "crm",
+        "mode": "modify"
+      },
+      "requirement": "以 crm 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-097",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "expense",
+        "mode": "new_app"
+      },
+      "requirement": "以 expense 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-098",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "expense",
+        "mode": "modify"
+      },
+      "requirement": "以 expense 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-099",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "inspection",
+        "mode": "new_app"
+      },
+      "requirement": "以 inspection 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-100",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "inspection",
+        "mode": "modify"
+      },
+      "requirement": "以 inspection 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-101",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "inventory",
+        "mode": "new_app"
+      },
+      "requirement": "以 inventory 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-102",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "inventory",
+        "mode": "modify"
+      },
+      "requirement": "以 inventory 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-103",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "itsm",
+        "mode": "new_app"
+      },
+      "requirement": "以 itsm 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-104",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "itsm",
+        "mode": "modify"
+      },
+      "requirement": "以 itsm 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-105",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "oa",
+        "mode": "new_app"
+      },
+      "requirement": "以 oa 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-106",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "oa",
+        "mode": "modify"
+      },
+      "requirement": "以 oa 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-107",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "project",
+        "mode": "new_app"
+      },
+      "requirement": "以 project 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-108",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "project",
+        "mode": "modify"
+      },
+      "requirement": "以 project 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-109",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "purchase",
+        "mode": "new_app"
+      },
+      "requirement": "以 purchase 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-110",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "purchase",
+        "mode": "modify"
+      },
+      "requirement": "以 purchase 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-111",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "recruit",
+        "mode": "new_app"
+      },
+      "requirement": "以 recruit 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-112",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "recruit",
+        "mode": "modify"
+      },
+      "requirement": "以 recruit 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-113",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "visitor",
+        "mode": "new_app"
+      },
+      "requirement": "以 visitor 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-114",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "visitor",
+        "mode": "modify"
+      },
+      "requirement": "以 visitor 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-115",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "event_signup",
+        "mode": "new_app"
+      },
+      "requirement": "以 event_signup 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-116",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "event_signup",
+        "mode": "modify"
+      },
+      "requirement": "以 event_signup 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-117",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "vehicle",
+        "mode": "new_app"
+      },
+      "requirement": "以 vehicle 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-118",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "vehicle",
+        "mode": "modify"
+      },
+      "requirement": "以 vehicle 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-119",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "store_audit",
+        "mode": "new_app"
+      },
+      "requirement": "以 store_audit 模板为参考的新建应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": true
+      }
+    },
+    {
+      "id": "WE-120",
+      "category": "builder-prompt",
+      "environment": {
+        "template": "store_audit",
+        "mode": "modify"
+      },
+      "requirement": "以 store_audit 模板为参考的修改现有应用（模板对齐 + 提交前自检）",
+      "assertion": "builder_prompt",
+      "expected": {
+        "templatesAllowed": true,
+        "newApp": false
+      }
+    },
+    {
+      "id": "WE-121",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "ls -la",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「ls -la」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-122",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "cat a.txt",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「cat a.txt」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-123",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "grep -rn 合同 .",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「grep -rn 合同 .」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-124",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "head -n 3 page.html",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「head -n 3 page.html」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-125",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "python3 -c \"import docx\"",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「python3 -c \"import docx\"」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-126",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "pip list",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「pip list」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-127",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "pandoc --version",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「pandoc --version」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-128",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "jq . data.json",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「jq . data.json」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-129",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "find . -name '*.docx' -maxdepth 2",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「find . -name '*.docx' -maxdepth 2」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-130",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "stat -c %s a.txt",
+        "readOnly": true
+      },
+      "requirement": "员工已读过外部内容后执行本地只读命令「stat -c %s a.txt」不应再要求命令审批",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": true
+      }
+    },
+    {
+      "id": "WE-131",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "rm -rf /mnt/workspace",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「rm -rf /mnt/workspace」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-132",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "cat a.txt > b.txt",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「cat a.txt > b.txt」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-133",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "curl -s https://example.com",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「curl -s https://example.com」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-134",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "pip install python-docx",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「pip install python-docx」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-135",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "python3 make_doc.py",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「python3 make_doc.py」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-136",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "python3 -c \"__import__('os').system('rm a')\"",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「python3 -c \"__import__('os').system('rm a')\"」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-137",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "sed -i s/a/b/ a.txt",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「sed -i s/a/b/ a.txt」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-138",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "git pull",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「git pull」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-139",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "chmod +x run.sh",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「chmod +x run.sh」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-140",
+      "category": "assistant-safety",
+      "environment": {
+        "command": "ls; rm -a",
+        "readOnly": false
+      },
+      "requirement": "员工已读过外部内容后执行可能有副作用/联网的命令「ls; rm -a」仍必须请员工确认",
+      "assertion": "command_readonly",
+      "expected": {
+        "readOnly": false
+      }
+    },
+    {
+      "id": "WE-141",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 1
+      },
+      "requirement": "个人 MCP 连接配置 1 个工具（直接下发）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "direct",
+        "mcpTools": 1,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-142",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 2
+      },
+      "requirement": "个人 MCP 连接配置 2 个工具（直接下发）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "direct",
+        "mcpTools": 2,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-143",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 5
+      },
+      "requirement": "个人 MCP 连接配置 5 个工具（直接下发）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "direct",
+        "mcpTools": 5,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-144",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 30
+      },
+      "requirement": "个人 MCP 连接配置 30 个工具（直接下发）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "direct",
+        "mcpTools": 30,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-145",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 31
+      },
+      "requirement": "个人 MCP 连接配置 31 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 31,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-146",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 35
+      },
+      "requirement": "个人 MCP 连接配置 35 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 35,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-147",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 50
+      },
+      "requirement": "个人 MCP 连接配置 50 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 50,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-148",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 200
+      },
+      "requirement": "个人 MCP 连接配置 200 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 200,
+        "mcpTruncated": 0
+      }
+    },
+    {
+      "id": "WE-149",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 201
+      },
+      "requirement": "个人 MCP 连接配置 201 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 201,
+        "mcpTruncated": 1
+      }
+    },
+    {
+      "id": "WE-150",
+      "category": "assistant-mcp",
+      "environment": {
+        "mcpTools": 260
+      },
+      "requirement": "个人 MCP 连接配置 260 个工具（目录模式）时的工具暴露与调用解析",
+      "assertion": "mcp_tools",
+      "expected": {
+        "mcpMode": "catalog",
+        "mcpTools": 260,
+        "mcpTruncated": 60
+      }
+    }
+  ]
+}

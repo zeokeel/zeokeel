@@ -38,7 +38,7 @@ describe('savedFromSettings / formFromSaved', () => {
     const f = formFromSaved(saved)
     expect(f.apiKey).toBe('')
     expect(f.replaceKey).toBe(false)
-    expect(f.maxFixRounds).toBe('3')
+    expect(f.maxFixRounds).toBe('5')
     expect(f.maxOutputTokens).toBe('16000')
     expect(f.maxTokensPerDay).toBe('200000')
     expect(JSON.stringify(f)).not.toContain('***')

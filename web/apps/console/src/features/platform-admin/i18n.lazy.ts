@@ -122,7 +122,7 @@ export const messages = {
       maxTokensPerDay: '每日 token 上限',
       maxTokensPerDayHint: '全平台合计；达到后当天拒绝新的对话。留空表示不限。',
       maxFixRounds: '自动修复轮数',
-      maxFixRoundsHint: 'AI 生成的配置校验不通过时自动修复的最多轮数，0–5，默认 3。',
+      maxFixRoundsHint: 'AI 生成的配置校验不通过时自动修复的最多轮数，0–5，默认 5。',
       maxOutputTokens: '单次输出上限',
       maxOutputTokensHint:
         '每次模型调用最多输出的 token 数，1024–131072，默认 16000。不能超过模型本身允许的上限；输出被截断时助手会自动分批提交，仍不够时再调大。',
@@ -1217,7 +1217,7 @@ export const messages = {
       maxTokensPerDayHint:
         'Platform-wide; new conversations are refused for the rest of the day once reached. Empty means no limit.',
       maxFixRounds: 'Auto-fix rounds',
-      maxFixRoundsHint: 'Maximum rounds to fix AI-generated configuration that fails validation, 0–5, default 3.',
+      maxFixRoundsHint: 'Maximum rounds to fix AI-generated configuration that fails validation, 0–5, default 5.',
       maxOutputTokens: 'Max output per call',
       maxOutputTokensHint:
         'Maximum tokens the model may output in one call, 1024–131072, default 16000. Must not exceed the model’s own limit; when output is cut off the assistant submits in smaller batches, raise it if that is not enough.',

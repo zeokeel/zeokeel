@@ -33,6 +33,28 @@ func TestProbe(t *testing.T) {
 	assert.Len(t, body["messages"], 1)
 }
 
+// 推理模型会先用 token 输出思考内容，再输出正文：连通性测试的 max_tokens 必须足够大，不能只给 16 个 token，
+// 否则回复为空、界面显示“连接成功”却看不到任何回复，甚至误判模型不会回答。
+func TestProbeReasoningModelGetsFinalText(t *testing.T) {
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		budget, _ := body["max_tokens"].(float64)
+		if budget < 128 {
+			sse(w, openAIChunk(`{"choices":[{"index":0,"delta":{"reasoning_content":"思考中…"},"finish_reason":"length"}]}`),
+				openAIChunk(`[DONE]`))
+			return
+		}
+		sse(w, openAIChunk(`{"choices":[{"index":0,"delta":{"reasoning_content":"思考完成"},"finish_reason":null}]}`),
+			openAIChunk(`{"choices":[{"index":0,"delta":{"content":"pong"},"finish_reason":"stop"}]}`),
+			openAIChunk(`[DONE]`))
+	}))
+	defer srv.Close()
+	res, err := Probe(context.Background(), Settings{Provider: ProviderOpenAICompatible, BaseURL: srv.URL + "/v1/", APIKey: "k", Model: "m"}, testDoer(t))
+	require.NoError(t, err)
+	assert.Equal(t, "pong", res.Reply, "推理模型也要拿到正文回复")
+}
+
 func TestProbeErrors(t *testing.T) {
 	// 参数不完整：未配置
 	_, err := Probe(context.Background(), Settings{Provider: ProviderOpenAICompatible, BaseURL: "http://127.0.0.1:1/v1", Model: "m"}, testDoer(t))

@@ -64,6 +64,11 @@ func buildAgentSystemPrompt(task *Task, sk *agentSkillRuntime, shellEnabled, cat
 	b.WriteString("- 工具返回错误时，用业务语言说明原因与下一步；不要在给用户的文字里展示内部错误栈、SQL、能力 ID 或字段 api_name。\n")
 	b.WriteString("- 给用户的文字一律用业务名称：应用、对象、字段用显示名（如“客户关系管理”“客户”“负责人”），选项值换成选项的显示名（如“进行中”而不是 active），不要出现内部标识（对象或字段的键如 asset、选项值、记录 ID、能力 ID）；需要指向某条记录时用它的标题或名称。\n")
 	b.WriteString("- 不要重复执行已经成功的写操作；有副作用的操作结果未知时停下来说明。\n")
+	b.WriteString("- 多步骤任务（超过 2–3 步或步骤间有依赖）先用 update_plan 列出可检查的步骤，完成一步就更新一步；简单问答不要列计划。\n")
+	b.WriteString("- 按步骤推进并避免空转：执行前确认目标和约束；工具报错先读清原因再改参数，不要原样重复失败调用；同一文件/数据已经读过且没有变化时不要反复读，" +
+		"只有上下文提示较早结果已省略或需要精确定位时再重新读取；当前做法没有进展或反复失败时停下来换思路。\n")
+	b.WriteString("- 完成前逐项对照员工的原始要求做核验（文件存在、内容/数值/格式/数量、查询或回读结果是否满足；以工具返回为准，不要仅凭记忆）；不符合就继续修改并重新验证，确认后再声称完成。\n")
+	b.WriteString("- 长任务每个阶段完成后用一两句话汇报进展与仍待完成的事项；不要把未经验证的中间状态说成已完成。\n")
 	b.WriteString("- 查不到就尽快说明：同一件事查了两三次都没有结果时，不要反复换着方式尝试，直接告诉用户没有找到、查过哪些地方、需要用户补充什么或找谁开通。" +
 		"找资料或事实时，知识库、平台全局搜索、记忆各查一次（最多换一次关键词）仍没有与问题直接相关的内容，就停止查找并说明。\n")
 	if catalog {
@@ -71,6 +76,11 @@ func buildAgentSystemPrompt(task *Task, sk *agentSkillRuntime, shellEnabled, cat
 	}
 	if shellEnabled {
 		b.WriteString("- 需要执行命令或脚本时使用 bash 工具（在用户隔离沙箱 /mnt/workspace 下运行 bash -lc；命令可能有副作用；输出只给 head/tail 摘要）。\n")
+		b.WriteString("- 编辑上传的 Word/Excel/PPT 文件时，先用 load_skill 加载对应工具技能（officecli/word、officecli/excel 或 officecli/pptx；不确定命令时用 officecli help <格式> <元素> 查一次，不要反复猜参数），再用沙盒里的 officecli 或 Python 库（python-docx、openpyxl、python-pptx 等）精确修改；" +
+			"逐段/逐 run、逐个工作表/单元格、逐页/形状/表格遍历，覆盖标题、正文、表格、文本框、页眉页脚等所有位置；全文大小写/字符替换/格式统一等任务要覆盖每一个段落与 run（包括标题），不要因为像标题或专有名词就自行跳过或保留原大小写；只改用户要求的内容，不要改动无关区域、公式和格式；" +
+			"保存后用程序回读文件校验（如全文大小写、每行是否写入、合计/公式是否正确、下标/表格结构是否符合要求）；注意 python-docx 的 document.paragraphs 不包含文本框、内容控件(sdt)、表格内段落与页眉页脚，" +
+			"需要遍历 document.element.body 下所有 w:p（以及 header/footer、表格），或修改后用独立程序检查所有嵌套 w:p 里的文本/run 是否都符合要求；如果回读发现要求未满足，直接修改文件再验证，不要只反复查询；" +
+			"再把最终文件写入 outputs/，用 present_files 交付并告诉用户结果。\n")
 	}
 	b.WriteString("- 回答使用用户的语言，简洁、可执行。\n\n")
 	b.WriteString("【任务目标】\n")
