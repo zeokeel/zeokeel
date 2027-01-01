@@ -305,13 +305,17 @@ func TestBootstrapRequiresAdminConnection(t *testing.T) {
 }
 
 func TestUpgradePlatform(t *testing.T) {
-	d := newDeployment(t)
+	now := time.Now().UTC()
+	// 用当前时间安装，预建分区与随后 UpgradePlatform 的 time.Now() 处于同一周期；
+	// 否则测试固定 BootstrapOptions.Now=2026-12-10 与真实时间跨月后，要删除的“远期分区”根本不存在。
+	d := newDeploymentWithNow(t, now)
 	ctx := context.Background()
 	admin := mustConnect(t, d.adminDSN)
 	defer admin.Close(ctx)
 	bin, _ := PlatformMigrations()
 	// 升级也预建分区（ADR-525）：去掉兜底分区与远期分区后升级应补齐
-	future := time.Date(time.Now().UTC().Year(), time.Now().UTC().Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	// +2 个月留一个月余量，测试跨月运行时仍落在安装与升级两边的预建范围内。
+	future := time.Date(now.Year(), now.Month()+2, 1, 0, 0, 0, 0, time.UTC).Format("200601")
 	gone := []string{"call_log_default", "audit_default", "sandbox_egress_" + future, "agent_activity_" + future}
 	{
 		sdb := mustConnect(t, withUser(t, d.superDSN, "postgres", "postgres", d.db))

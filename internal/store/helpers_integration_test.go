@@ -96,13 +96,15 @@ type deployment struct {
 	runtimeDSN  string
 }
 
-// newDeployment 建立集群并执行 Bootstrap。
-func newDeployment(t *testing.T) *deployment {
+// newDeploymentWithNow 建立集群并以指定时间执行 Bootstrap。
+func newDeploymentWithNow(t *testing.T, now time.Time) *deployment {
 	t.Helper()
 	c := newCluster(t)
 	admin := mustConnect(t, c.adminDSN)
 	defer admin.Close(context.Background())
-	res, err := Bootstrap(context.Background(), admin, testBootstrapOptions())
+	opts := testBootstrapOptions()
+	opts.Now = now
+	res, err := Bootstrap(context.Background(), admin, opts)
 	if err != nil {
 		t.Fatalf("Bootstrap: %v", err)
 	}
@@ -112,6 +114,11 @@ func newDeployment(t *testing.T) *deployment {
 		migratorDSN: withUser(t, c.superDSN, RoleMigrator, res.MigratorPassword, c.db),
 		runtimeDSN:  withUser(t, c.superDSN, RoleRuntime, res.RuntimePassword, c.db),
 	}
+}
+
+// newDeployment 建立集群并执行 Bootstrap。
+func newDeployment(t *testing.T) *deployment {
+	return newDeploymentWithNow(t, testBootstrapOptions().Now)
 }
 
 func newPool(t *testing.T, dsn string) *pgxpool.Pool {
