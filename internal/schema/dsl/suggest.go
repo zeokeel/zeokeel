@@ -117,25 +117,44 @@ func closest(got string, cands []string) string {
 // editDistance 是 Damerau–Levenshtein（相邻换位算一次）的最优串对齐距离。
 func editDistance(a, b string) int {
 	x, y := []rune(a), []rune(b)
-	d := make([][]int, len(x)+1)
-	for i := range d {
-		d[i] = make([]int, len(y)+1)
-		d[i][0] = i
+	if len(x) == 0 {
+		return len(y)
 	}
-	for j := range d[0] {
-		d[0][j] = j
+	if len(y) == 0 {
+		return len(x)
 	}
+	// 用滚动行保存 i-1 / i-2 行（j=1..len(y)，不保存 j=0 列，避免 +1 分配在极大输入下溢出）。
+	prev := make([]int, len(y))
+	for j := range prev {
+		prev[j] = j + 1
+	}
+	var prev2 []int
 	for i := 1; i <= len(x); i++ {
+		cur := make([]int, len(y))
 		for j := 1; j <= len(y); j++ {
 			cost := 1
 			if x[i-1] == y[j-1] {
 				cost = 0
 			}
-			d[i][j] = min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+cost)
-			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
-				d[i][j] = min(d[i][j], d[i-2][j-2]+1)
+			sub := (i - 1) + cost
+			if j > 1 {
+				sub = prev[j-2] + cost
 			}
+			ins := i + 1
+			if j > 1 {
+				ins = cur[j-2] + 1
+			}
+			best := min(sub, prev[j-1]+1, ins)
+			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
+				trans := (i - 2) + 1
+				if j > 2 {
+					trans = prev2[j-3] + 1
+				}
+				best = min(best, trans)
+			}
+			cur[j-1] = best
 		}
+		prev2, prev = prev, cur
 	}
-	return d[len(x)][len(y)]
+	return prev[len(y)-1]
 }

@@ -15,6 +15,7 @@ import { isRecord, asString as str } from './json.ts'
 import type { DraftPlanOutput } from './platform.ts'
 import { decodeSseBody, parseSse, streamCall } from './sse.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 // parseSse 原从本文件导出；实现迁至 sse.ts，这里重导出保持既有导入路径兼容。
 export { parseSse } from './sse.ts'
@@ -433,7 +434,7 @@ export function assistantMessageEvents(out: {
 
 export function createAssistantApi(opts: AssistantApiOptions): AssistantApi {
   const { client } = opts
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
   const cap = (app: string, name: string) => {
     if (!APP_KEY.test(app)) throw new TypeError(`非法的应用标识：${app}`)

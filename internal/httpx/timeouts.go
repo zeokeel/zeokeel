@@ -78,6 +78,9 @@ type idleWriter struct {
 }
 
 func (w *idleWriter) Write(p []byte) (int, error) {
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
 	_ = w.rc.SetWriteDeadline(time.Now().Add(w.idle))
 	return w.ResponseWriter.Write(p)
 }
@@ -90,6 +93,9 @@ func (w *idleWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 func CopyWithWriteIdle(w http.ResponseWriter, r io.Reader, idle time.Duration) (int64, error) {
 	rc := http.NewResponseController(w)
 	buf := make([]byte, 32<<10)
+	if w.Header().Get("Content-Type") == "" {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
 	var total int64
 	for {
 		n, rerr := r.Read(buf)

@@ -10,6 +10,7 @@ import type { ReauthOptions } from './reauth.ts'
 import { currentSiteEnv, type SiteEnv, siteHeaders } from './site.ts'
 import { defaultTransport, type Transport } from './transport.ts'
 import type { CapabilityInfo } from './types.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 /** 收到 428 时打开确认对话框（复用确认页组件，第 12.3.4 节），返回用户的决定与执行结果。 */
 export type ConfirmationHandler = (guide: ConfirmationGuide, capability: string) => Promise<ConfirmationOutcome>
@@ -138,7 +139,7 @@ function withTimeout(signal: AbortSignal | undefined, ms: number | undefined) {
 }
 
 export function createApiClient(opts: ApiClientOptions = {}): ApiClient {
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
   const site = opts.site ?? currentSiteEnv
 

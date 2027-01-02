@@ -225,7 +225,7 @@ func (e *Engine) invokeForFlow(ctx context.Context, p *contract.Principal, capab
 	if !ok {
 		return nil, contract.Errorf(contract.CodeInvalidInput, "with.args 必须是对象")
 	}
-	cp := make(map[string]any, len(m)+1)
+	cp := make(map[string]any, len(m))
 	for k, v := range m {
 		cp[k] = v
 	}

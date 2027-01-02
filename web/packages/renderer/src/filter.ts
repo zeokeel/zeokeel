@@ -19,10 +19,7 @@ export type FilterOp =
   | 'has_all'
 
 export type FilterNode =
-  | { field: string; op: string; value?: unknown }
-  | { and: FilterNode[] }
-  | { or: FilterNode[] }
-  | { not: FilterNode }
+  { field: string; op: string; value?: unknown } | { and: FilterNode[] } | { or: FilterNode[] } | { not: FilterNode }
 
 export interface FilterRow {
   field: string

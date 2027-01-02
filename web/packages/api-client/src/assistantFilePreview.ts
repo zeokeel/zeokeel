@@ -7,15 +7,7 @@ import type { AssistantFileItem } from './personalAssistant.ts'
 type Caller = Pick<ApiClient, 'call'>
 
 export type FilePreviewKind =
-  | 'html'
-  | 'table'
-  | 'slides'
-  | 'markdown'
-  | 'text'
-  | 'pdf'
-  | 'image'
-  | 'too_large'
-  | 'unsupported'
+  'html' | 'table' | 'slides' | 'markdown' | 'text' | 'pdf' | 'image' | 'too_large' | 'unsupported'
 
 export interface FilePreviewTable {
   sheets: string[]

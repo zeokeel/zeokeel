@@ -3,6 +3,7 @@
 // 只通过浏览器界面操作（上传、对话、下载），断言以“我的文件”下载到的产物结构为准（不是助理自述）。
 //
 // 运行：ZEOKEEL_E2E_LIVE_MODEL=1 ZEOKEEL_LIVE_BENCH_FILES=<下载的输入文件目录>，见 README。
+import { randomInt } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { OoxmlInfo } from '../../support/live.ts'
@@ -286,7 +287,7 @@ test.describe('真实模型办公评测（OSWorld 适配）', () => {
       test.setTimeout(660_000)
       void baseURL
       // 每次运行用唯一文件名，避免重名被平台改名为 "X (1).xlsx" 与上一轮产物混淆
-      const uid = `${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 1000)}`
+      const uid = `${Date.now().toString(36).slice(-6)}${randomInt(1000)}`
       const uploadName = t.input.replace(/(\.[^.]+)$/, `-${uid}$1`)
       const outputName = t.output.replace(/(\.[^.]+)$/, `-${uid}$1`)
       await loginViaUI(page, user)

@@ -11,11 +11,25 @@ export function connectorSkillSummary(description: string | undefined, title: st
   if (!text) return ''
   const m = CUT.exec(text)
   let first = (m ? text.slice(0, m.index) : text).trim()
-  first = first.replace(/[：:，,、\s]+$/u, '')
+  first = trimTrailing(first)
   if (!first || TECH.test(first)) return ''
   const plain = (s: string) => s.replace(/[\s：:]/gu, '')
   if (plain(first) === plain(title) || plain(title).includes(plain(first)) || first.length <= 4) return ''
   // 只剩"××："这样的前缀（后面整段被切掉）时也不显示
   if (/^[^：:]{1,12}[：:]$/u.test(first)) return ''
   return first.length > MAX ? `${first.slice(0, MAX)}…` : first
+}
+
+// trimTrailing 去掉末尾的冒号 / 逗号 / 顿号与空白（线性扫描，避免尾随字符类正则在长串上回溯）。
+function trimTrailing(s: string): string {
+  let end = s.length
+  while (end > 0) {
+    const ch = s.charAt(end - 1)
+    if (ch === '：' || ch === ':' || ch === '，' || ch === ',' || ch === '、' || /\s/.test(ch)) {
+      end--
+    } else {
+      break
+    }
+  }
+  return s.slice(0, end)
 }

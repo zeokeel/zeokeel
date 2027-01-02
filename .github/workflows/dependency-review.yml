@@ -24,4 +24,4 @@ jobs:
           fail-on-scopes: runtime, development
           # 与 cmake/Checks.cmake 的 go-licenses --allowed_licenses 使用同一份白名单。
           allow-licenses: >-
-            MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, PostgreSQL, Zlib, 0BSD, Unlicense, LicenseRef-MIT-Lucent
+            MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, PostgreSQL, Zlib, 0BSD, Unlicense, LicenseRef-MIT-Lucent, LicenseRef-scancode-google-patent-license-golang

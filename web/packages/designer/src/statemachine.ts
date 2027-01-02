@@ -107,7 +107,7 @@ function stateField(doc: YamlDoc): string {
 }
 
 function stateOptions(doc: YamlDoc): EnumOption[] {
-  return enumOptions(getAt(doc, ['spec', 'schema', 'properties', stateField(doc)]) as ObjectTypes.Schema1)
+  return enumOptions(getAt(doc, ['spec', 'schema', 'properties', stateField(doc)]) as ObjectTypes.Schema)
 }
 
 function assertTransitionName(doc: YamlDoc, name: string, self?: number): void {
@@ -176,7 +176,7 @@ export function removeState(doc: YamlDoc, value: string): void {
 
 /** enableStateMachine 以 enum 字段启用状态机，初始状态取第一个选项。 */
 export function enableStateMachine(doc: YamlDoc, field: string): void {
-  const f = getAt(doc, ['spec', 'schema', 'properties', field]) as ObjectTypes.Schema1 | undefined
+  const f = getAt(doc, ['spec', 'schema', 'properties', field]) as ObjectTypes.Schema | undefined
   if (!f || logicalType(f) !== 'enum') throw new Error('状态字段必须是 enum 类型')
   const first = enumOptions(f)[0]
   if (!first) throw new Error('状态字段没有选项')

@@ -63,29 +63,70 @@ function hrefOf(attrs: string): string | undefined {
   return SAFE_HREF.test(probe) ? decodeEntities(raw).trim() : undefined
 }
 
-const TOKEN = /<!--[\s\S]*?(?:-->|$)|<\/?([a-zA-Z][a-zA-Z0-9]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g
-
 /** sanitizeHtml 返回只含白名单标签的 HTML。 */
 export function sanitizeHtml(html: string): string {
   let out = ''
   const stack: string[] = []
-  let last = 0
   let skipUntil: string | undefined
-  TOKEN.lastIndex = 0
-  for (let m = TOKEN.exec(html); m !== null; m = TOKEN.exec(html)) {
-    const text = html.slice(last, m.index)
-    last = TOKEN.lastIndex
-    if (!skipUntil) out += escapeText(text)
-    const tok = m[0]
-    if (tok.startsWith('<!--')) continue
-    const name = (m[1] ?? '').toLowerCase()
-    const closing = tok.startsWith('</')
+  let textStart = 0
+  let i = 0
+  const flushText = (end: number) => {
+    if (!skipUntil && end > textStart) out += escapeText(html.slice(textStart, end))
+    textStart = end
+  }
+  while (i < html.length) {
+    const lt = html.indexOf('<', i)
+    if (lt < 0) break
+    if (html.startsWith('<!--', lt)) {
+      flushText(lt)
+      const end = html.indexOf('-->', lt + 4)
+      i = end < 0 ? html.length : end + 3
+      textStart = i
+      continue
+    }
+    let p = lt + 1
+    let closing = false
+    if (html.charAt(p) === '/') {
+      closing = true
+      p++
+    }
+    if (!isAsciiLetter(html.charCodeAt(p))) {
+      i = lt + 1
+      continue
+    }
+    const nameStart = p
+    while (p < html.length && isNameChar(html.charCodeAt(p))) p++
+    const name = html.slice(nameStart, p).toLowerCase()
+    let q = p
+    let quote = ''
+    while (q < html.length) {
+      const c = html.charAt(q)
+      if (quote) {
+        if (c === quote) quote = ''
+      } else if (c === '"' || c === "'") {
+        quote = c
+      } else if (c === '>') {
+        break
+      }
+      q++
+    }
+    if (q >= html.length) {
+      i = lt + 1
+      continue
+    }
+    const attrs = html.slice(p, q)
+    let attrEnd = attrs.length
+    while (attrEnd > 0 && isSpaceChar(attrs.charAt(attrEnd - 1))) attrEnd--
+    const selfClosing = attrEnd > 0 && attrs.charAt(attrEnd - 1) === '/'
+    flushText(lt)
+    i = q + 1
+    textStart = i
     if (skipUntil) {
       if (closing && name === skipUntil) skipUntil = undefined
       continue
     }
     if (DROP_WITH_CONTENT.has(name)) {
-      if (!closing && !tok.endsWith('/>')) skipUntil = name
+      if (!closing && !selfClosing) skipUntil = name
       continue
     }
     if (!ALLOWED.has(name)) continue
@@ -100,14 +141,26 @@ export function sanitizeHtml(html: string): string {
       continue
     }
     if (name === 'a') {
-      const href = hrefOf(m[2] ?? '')
+      const href = hrefOf(attrs)
       out += href ? `<a href="${escapeAttr(href)}" rel="noopener noreferrer" target="_blank">` : '<a>'
     } else {
       out += `<${name}>`
     }
     stack.push(name)
   }
-  if (!skipUntil) out += escapeText(html.slice(last))
+  if (!skipUntil && textStart < html.length) out += escapeText(html.slice(textStart))
   while (stack.length) out += `</${stack.pop()}>`
   return out
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+}
+
+function isNameChar(code: number): boolean {
+  return isAsciiLetter(code) || (code >= 48 && code <= 57)
+}
+
+function isSpaceChar(ch: string): boolean {
+  return /\s/.test(ch)
 }

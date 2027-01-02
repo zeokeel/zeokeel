@@ -50,12 +50,7 @@ export function changesPendingWork(event: AgentTaskEvent): boolean {
 }
 
 export type TaskReasonKey =
-  | 'model_unavailable'
-  | 'model_error'
-  | 'budget_exhausted'
-  | 'timeout'
-  | 'incomplete_effect'
-  | 'other'
+  'model_unavailable' | 'model_error' | 'budget_exhausted' | 'timeout' | 'incomplete_effect' | 'other'
 
 export function taskReasonKey(reason: string | undefined): TaskReasonKey {
   return reason === 'model_unavailable' ||

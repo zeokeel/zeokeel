@@ -348,8 +348,7 @@ export function rescheduleArgs(
 
 /** 甘特图的一行：分组头或任务。 */
 export type GanttLine =
-  | { kind: 'group'; key: string; label: string; count: number; collapsed: boolean }
-  | { kind: 'task'; task: GanttTask }
+  { kind: 'group'; key: string; label: string; count: number; collapsed: boolean } | { kind: 'task'; task: GanttTask }
 
 const NO_GROUP = '\u0000'
 

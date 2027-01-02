@@ -286,16 +286,7 @@ export function formatTokens(n: number): string {
 }
 
 export type UsagePurposeKey =
-  | 'build'
-  | 'data'
-  | 'personal'
-  | 'skill'
-  | 'routine'
-  | 'web_search'
-  | 'light'
-  | 'knowledge'
-  | 'bot'
-  | 'other'
+  'build' | 'data' | 'personal' | 'skill' | 'routine' | 'web_search' | 'light' | 'knowledge' | 'bot' | 'other'
 
 /** 用途业务化：未知用途归 other，不直接展示原始枚举值。 */
 export function purposeKey(purpose: string | undefined): UsagePurposeKey {

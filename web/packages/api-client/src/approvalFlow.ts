@@ -10,15 +10,7 @@ import type {
 } from './platform.ts'
 
 export type FlowPersonState =
-  | 'approved'
-  | 'rejected'
-  | 'pending'
-  | 'waiting'
-  | 'transferred'
-  | 'returned'
-  | 'cancelled'
-  | 'superseded'
-  | 'read'
+  'approved' | 'rejected' | 'pending' | 'waiting' | 'transferred' | 'returned' | 'cancelled' | 'superseded' | 'read'
 
 export interface FlowPerson {
   key: string

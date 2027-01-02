@@ -845,7 +845,7 @@ func applyOrdered(cur any, segs []string, op string, val any) (any, error) {
 	seg, last := segs[0], len(segs) == 1
 	switch x := cur.(type) {
 	case *omap:
-		nm := &omap{keys: append([]string(nil), x.keys...), vals: make(map[string]any, len(x.vals)+1)}
+		nm := &omap{keys: append([]string(nil), x.keys...), vals: make(map[string]any, len(x.vals))}
 		for k, v := range x.vals {
 			nm.vals[k] = v
 		}

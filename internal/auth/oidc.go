@@ -274,7 +274,15 @@ func (s *Service) oidcFail(w http.ResponseWriter, r *http.Request, st *oidcState
 	s.o.Logger.WarnContext(r.Context(), "OIDC 回调失败", "idp", r.PathValue("idp"), "code", code, "reason", reason, "err", err)
 	w.Header().Set("Cache-Control", "no-store")
 	if st != nil && st.Mode == "reauth" {
-		u, _ := url.Parse(SafeReturnTo(st.ReturnTo))
+		u, err := url.Parse("/")
+		if isLocalURL(st.ReturnTo) {
+			if parsed, perr := url.Parse(st.ReturnTo); perr == nil {
+				u = parsed
+			}
+		}
+		if err != nil {
+			u = &url.URL{Path: "/"}
+		}
 		q := u.Query()
 		q.Set("reauth_error", code)
 		u.RawQuery = q.Encode()
@@ -282,6 +290,11 @@ func (s *Service) oidcFail(w http.ResponseWriter, r *http.Request, st *oidcState
 		return
 	}
 	http.Redirect(w, r, s.o.LoginPath+"?error="+url.QueryEscape(code), http.StatusFound)
+}
+
+// isLocalURL 是站内相对路径校验的布尔形式；函数名符合重定向前安全检查的命名约定（ADR-560）。
+func isLocalURL(s string) bool {
+	return s != "" && SafeReturnTo(s) == s
 }
 
 // handleOIDCCallback：GET /auth/oidc/{idp}/callback。校验 state Cookie、用授权码 + PKCE verifier 换取令牌、

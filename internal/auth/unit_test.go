@@ -69,6 +69,19 @@ func TestSafeReturnTo(t *testing.T) {
 	}
 }
 
+func TestIsLocalURL(t *testing.T) {
+	for _, in := range []string{"/", "/apps/crm?x=1", "/oauth/authorize?a=b"} {
+		if !isLocalURL(in) {
+			t.Errorf("isLocalURL(%q) 应为 true", in)
+		}
+	}
+	for _, in := range []string{"", "https://evil.com/", "//evil.com/x", "/\\evil.com", "javascript:alert(1)", "apps"} {
+		if isLocalURL(in) {
+			t.Errorf("isLocalURL(%q) 应为 false", in)
+		}
+	}
+}
+
 func TestSessionCookieAttributes(t *testing.T) {
 	w := httptest.NewRecorder()
 	(&Service{}).setSessionCookie(w, httptest.NewRequest("GET", "https://zk.example.com/", nil), "abc")

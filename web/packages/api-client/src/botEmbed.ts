@@ -1,5 +1,6 @@
 // 企业机器人的网页嵌入与微信服务号（第 23.6.3.2 节，ADR-409～411）：访问链接、iframe 代码、重置访问密钥、服务号回调信息。
 import type { ApiClient } from './client.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 type Caller = Pick<ApiClient, 'call'>
 type CallOpts = { idempotencyKey?: string; signal?: AbortSignal }
@@ -49,7 +50,7 @@ export function getBotMp(client: Caller, botId: string, opts: CallOpts = {}): Pr
 export function botEmbedLink(info: Pick<BotEmbedInfo, 'url' | 'path'>, origin: string): string {
   if (info.url) return info.url
   if (!info.path) return ''
-  return origin.replace(/\/+$/, '') + info.path
+  return trimTrailingSlashes(origin) + info.path
 }
 
 function escapeAttr(s: string): string {

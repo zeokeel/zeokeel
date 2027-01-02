@@ -86,9 +86,7 @@ export function UploadProgressBar({ progress, onCancel }: { progress: UploadProg
 }
 
 type Dialog =
-  | { mode: 'mkdir' }
-  | { mode: 'rename'; target: AssistantFileItem }
-  | { mode: 'move'; target: AssistantFileItem }
+  { mode: 'mkdir' } | { mode: 'rename'; target: AssistantFileItem } | { mode: 'move'; target: AssistantFileItem }
 
 /** 新建文件夹 / 重命名 / 移动的对话框；folders 是已知文件夹（移动时的候选）。 */
 export function useFileOrganize({ folders, onDone }: { folders: string[]; onDone: (createdFolder?: string) => void }) {

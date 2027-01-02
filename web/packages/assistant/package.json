@@ -17,20 +17,20 @@
     "@zeokeel/i18n": "workspace:*",
     "@zeokeel/ui": "workspace:*",
     "@ant-design/icons": "6.3.4",
-    "@assistant-ui/react": "0.15.38",
-    "antd": "6.7.3",
-    "zustand": "5.1.0"
+    "@assistant-ui/react": "0.16.1",
+    "antd": "6.7.5",
+    "zustand": "5.1.1"
   },
   "peerDependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

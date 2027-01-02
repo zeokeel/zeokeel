@@ -289,8 +289,7 @@ export interface CompileOptions {
 }
 
 export type Compiled =
-  | { ok: true; type?: string; run: (ctx: Record<string, unknown>) => unknown }
-  | { ok: false; error: string }
+  { ok: true; type?: string; run: (ctx: Record<string, unknown>) => unknown } | { ok: false; error: string }
 
 // serialize 把增补平面字符写成 UTF-16 代理对转义，cel-js 的解析器不接受；改写为 \UXXXXXXXX
 const SURROGATE_PAIR = /(?<!\\)((?:\\\\)*)\\u(d[89ab][0-9a-f]{2})\\u(d[c-f][0-9a-f]{2})/gi

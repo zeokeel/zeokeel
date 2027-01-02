@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/zeokeel/zeokeel/internal/contract"
@@ -29,8 +30,7 @@ func objSchemaIdem(idem bool, props string, required ...string) string {
 	}
 	req := ""
 	if len(required) > 0 {
-		b, _ := json.Marshal(required)
-		req = `,"required":` + string(b)
+		req = requiredSchema(required)
 	}
 	return `{"type":"object","properties":{` + props + `}` + req + `,"additionalProperties":false}`
 }
@@ -39,10 +39,24 @@ func objSchemaIdem(idem bool, props string, required ...string) string {
 func outSchema(props string, required ...string) string {
 	req := ""
 	if len(required) > 0 {
-		b, _ := json.Marshal(required)
-		req = `,"required":` + string(b)
+		req = requiredSchema(required)
 	}
 	return `{"type":"object","properties":{` + props + `}` + req + `}`
+}
+
+// requiredSchema 生成 JSON Schema 的 required 数组片段；字段名由 strconv.Quote 转义，
+// 不把易受引号影响的手工拼接当作前置条件（避免 CodeQL 的 unsafe-quoting 告警）。
+func requiredSchema(required []string) string {
+	var b strings.Builder
+	b.WriteString(`,"required":[`)
+	for i, name := range required {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(strconv.Quote(name))
+	}
+	b.WriteByte(']')
+	return b.String()
 }
 
 func ex(title, input, output string) contract.Example {

@@ -54,7 +54,7 @@ func (s *Service) SyncAll(ctx context.Context) error {
 		ch, syncErr := s.syncOne(ctx, it.srv, it.user)
 		changed = changed || ch
 		if syncErr != nil {
-			s.d.Logger.Warn("外部服务定时同步失败", "prefix", it.srv.Prefix, "error", syncErr)
+			s.d.Logger.Warn("外部服务定时同步失败", "prefix", it.srv.Prefix, "error", syncErr.Error())
 		}
 	}
 	if changed {

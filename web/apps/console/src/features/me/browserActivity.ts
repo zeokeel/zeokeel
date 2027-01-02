@@ -142,15 +142,7 @@ export const PAGE_ACTIONS = [
 ] as const
 export type PageActionKey = `page_${(typeof PAGE_ACTIONS)[number]}`
 export type ActivityActionKey =
-  | 'evaluate'
-  | 'confirm'
-  | 'grant'
-  | 'guard_request'
-  | 'open_tab'
-  | 'list_tabs'
-  | 'user_stop'
-  | PageActionKey
-  | 'other'
+  'evaluate' | 'confirm' | 'grant' | 'guard_request' | 'open_tab' | 'list_tabs' | 'user_stop' | PageActionKey | 'other'
 
 const PAGE_ACTION_KEYS: ReadonlySet<string> = new Set(PAGE_ACTIONS.map((a) => `page_${a}`))
 export type ActivityOutcomeKey = 'ok' | 'denied' | 'error' | 'unknown'

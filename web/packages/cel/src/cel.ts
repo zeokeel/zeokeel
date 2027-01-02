@@ -114,8 +114,55 @@ export function isNullFieldAccess(e: unknown): boolean {
 
 // 去掉字符串字面量后判断表达式是否引用 oldSelf
 function referencesOldSelf(expr: string): boolean {
-  const stripped = expr.replace(/("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g, '""')
-  return /\boldSelf\b/.test(stripped)
+  return hasIdentifier(stripStringLiterals(expr), 'oldSelf')
+}
+
+// stripStringLiterals 线性扫描去掉单/双引号与三引号字符串字面量（保留其余文本）。
+function stripStringLiterals(expr: string): string {
+  let out = ''
+  let i = 0
+  while (i < expr.length) {
+    const ch = expr.charAt(i)
+    if (ch !== '"' && ch !== "'") {
+      out += ch
+      i++
+      continue
+    }
+    const triple = expr.startsWith(ch + ch + ch, i)
+    let j = i + (triple ? 3 : 1)
+    if (triple) {
+      const close = ch + ch + ch
+      while (j < expr.length && !expr.startsWith(close, j)) j++
+      if (j < expr.length) j += 3
+    } else {
+      while (j < expr.length) {
+        const c = expr.charAt(j)
+        if (c === '\\') {
+          j += 2
+          continue
+        }
+        if (c === ch) {
+          j++
+          break
+        }
+        j++
+      }
+    }
+    out += '""'
+    i = Math.min(j, expr.length)
+  }
+  return out
+}
+
+function hasIdentifier(expr: string, name: string): boolean {
+  let i = expr.indexOf(name)
+  while (i >= 0) {
+    const before = i === 0 ? '' : expr.charAt(i - 1)
+    const after = expr.charAt(i + name.length)
+    if (!/[A-Za-z0-9_]/.test(before) && !/[A-Za-z0-9_]/.test(after)) return true
+    i = expr.indexOf(name, i + 1)
+  }
+  return false
 }
 
 export function createCel(opts: CelOptions): Cel {

@@ -11,6 +11,7 @@ import { errorFromResponse } from './errors.ts'
 import { isRecord, asNumber as num, asString as str } from './json.ts'
 import { decodeSseBody, parseJsonText, parseSse, streamCall } from './sse.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 type Caller = Pick<ApiClient, 'call'>
 
@@ -585,8 +586,7 @@ export async function getMyRuntime(client: Caller, opts: { signal?: AbortSignal 
 }
 
 export type TaskStreamEvent =
-  | { type: 'task_event'; event: AgentTaskEvent }
-  | { type: 'result'; result: AgentEventsResult }
+  { type: 'task_event'; event: AgentTaskEvent } | { type: 'result'; result: AgentEventsResult }
 
 export interface StreamTaskEventsOptions {
   /** 只接收 seq 大于该值的事件（断线重连补齐）；首次订阅为 0。 */
@@ -652,7 +652,7 @@ export async function* streamTaskEvents(
   taskId: string,
   opts: StreamTaskEventsOptions = {},
 ): AsyncGenerator<TaskStreamEvent> {
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
   const init: RequestInit = {
     method: 'POST',

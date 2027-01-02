@@ -162,16 +162,41 @@ export function kbPageHref(kbId: string, path: string): string {
 export function kbWikiLinks(markdown: string, kbId: string): string {
   return markdown
     .split(/(`[^`]*`)/)
-    .map((part) =>
-      part.startsWith('`')
-        ? part
-        : part.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, rawPath: string, label?: string) => {
-            const path = rawPath.trim()
-            const text = (label ?? path.split('/').pop() ?? path).trim()
-            return `[${text}](${kbPageHref(kbId, path)})`
-          }),
-    )
+    .map((part) => (part.startsWith('`') ? part : replaceWikiLinks(part, kbId)))
     .join('')
+}
+
+// replaceWikiLinks 线性扫描 [[路径]] / [[路径|文字]]，避免带重复前缀的正则在长串上回溯。
+function replaceWikiLinks(part: string, kbId: string): string {
+  let out = ''
+  let i = 0
+  while (i < part.length) {
+    const open = part.indexOf('[[', i)
+    if (open < 0) {
+      out += part.slice(i)
+      break
+    }
+    const close = part.indexOf(']]', open + 2)
+    if (close < 0) {
+      out += part.slice(i)
+      break
+    }
+    const body = part.slice(open + 2, close)
+    const bar = body.indexOf('|')
+    const rawPath = bar < 0 ? body : body.slice(0, bar)
+    const label = bar < 0 ? undefined : body.slice(bar + 1)
+    if (!body || body.includes(']') || !rawPath || (bar >= 0 && !label)) {
+      out += part.slice(i, open + 1)
+      i = open + 1
+      continue
+    }
+    out += part.slice(i, open)
+    const path = rawPath.trim()
+    const text = (label ?? path.split('/').pop() ?? path).trim()
+    out += `[${text}](${kbPageHref(kbId, path)})`
+    i = close + 2
+  }
+  return out
 }
 
 const norm = (s: string) => s.replace(/\s+/g, '').trim()
@@ -183,9 +208,7 @@ const norm = (s: string) => s.replace(/\s+/g, '').trim()
  * 代码块（``` 围起来的部分）原样保留。
  */
 export function tidyKbContent(content: string, title: string): string {
-  let text = content
-  const first = /^\s*#[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)/.exec(text)
-  if (first?.[1] && norm(first[1]) === norm(title)) text = text.slice(first[0].length).replace(/^\s*\n/, '')
+  const text = stripMatchingHeading(content, title)
   let fenced = false
   return text
     .split('\n')
@@ -195,21 +218,119 @@ export function tidyKbContent(content: string, title: string): string {
         return line
       }
       if (fenced) return line
-      const m = /^(\s*(?:[-*+]|\d+[.)])\s+)(.+?)\s*[：:]\s*(\[\[([^\]|]+)(?:\|([^\]]+))?\]\])\s*$/.exec(line)
-      if (!m) return line
-      const [, bullet, prefix = '', link, path = '', label] = m
-      const linkText = norm(label ?? path.split('/').pop() ?? path)
-      const p = norm(prefix)
-      return p && (linkText === p || linkText.startsWith(p)) ? `${bullet}${link}` : line
+      return tidyLinkPrefix(line)
     })
     .join('\n')
 }
 
+const isSpace = (ch: string): boolean => /\s/.test(ch)
+
+// stripMatchingHeading 去掉与页面标题相同的开头 H1 及其后紧邻的空白行（线性扫描，不用嵌套量词正则）。
+function stripMatchingHeading(text: string, title: string): string {
+  let pos = 0
+  while (pos < text.length && isSpace(text.charAt(pos))) pos++
+  if (text.charAt(pos) !== '#') return text
+  let p = pos + 1
+  const spacesStart = p
+  while (p < text.length && (text.charAt(p) === ' ' || text.charAt(p) === '\t')) p++
+  if (p === spacesStart) return text
+  let lineEnd = text.indexOf('\n', p)
+  if (lineEnd < 0) lineEnd = text.length
+  let contentEnd = lineEnd
+  if (contentEnd > p && text.charAt(contentEnd - 1) === '\r') contentEnd--
+  let titleEnd = contentEnd
+  while (titleEnd > p) {
+    const ch = text.charAt(titleEnd - 1)
+    if (ch === ' ' || ch === '\t' || ch === '#') titleEnd--
+    else break
+  }
+  if (titleEnd === p || norm(text.slice(p, titleEnd)) !== norm(title)) return text
+  let next = lineEnd < text.length ? lineEnd + 1 : text.length
+  let wsEnd = next
+  while (wsEnd < text.length && isSpace(text.charAt(wsEnd))) wsEnd++
+  let lastNewline = -1
+  for (let k = next; k < wsEnd; k++) if (text.charAt(k) === '\n') lastNewline = k
+  if (lastNewline >= 0) next = lastNewline + 1
+  return text.slice(next)
+}
+
+// tidyLinkPrefix 把列表行里与链接文字重复的前缀（如“交通标准：[[差旅/交通标准]]”）替换为只保留链接。
+function tidyLinkPrefix(line: string): string {
+  let i = 0
+  while (i < line.length && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) i++
+  let hasMarker = false
+  const marker = line.charAt(i)
+  if (marker === '-' || marker === '*' || marker === '+') {
+    i++
+    hasMarker = true
+  } else {
+    let digits = i
+    while (digits < line.length && line.charAt(digits) >= '0' && line.charAt(digits) <= '9') digits++
+    if (digits > i && (line.charAt(digits) === '.' || line.charAt(digits) === ')')) {
+      i = digits + 1
+      hasMarker = true
+    }
+  }
+  if (!hasMarker) return line
+  const gapStart = i
+  while (i < line.length && (line.charAt(i) === ' ' || line.charAt(i) === '\t')) i++
+  if (i === gapStart) return line
+  const bullet = line.slice(0, i)
+  const rest = line.slice(i)
+  let end = rest.length
+  while (end > 0 && isSpace(rest.charAt(end - 1))) end--
+  if (end < 4 || !rest.slice(0, end).endsWith(']]')) return line
+  const open = rest.lastIndexOf('[[', end - 2)
+  if (open < 0) return line
+  const link = rest.slice(open, end)
+  const body = link.slice(2, -2)
+  if (!body || body.includes(']')) return line
+  const bar = body.indexOf('|')
+  const rawPath = bar < 0 ? body : body.slice(0, bar)
+  const rawLabel = bar < 0 ? undefined : body.slice(bar + 1)
+  if (!rawPath || (bar >= 0 && !rawLabel)) return line
+  const before = rest.slice(0, open)
+  let colonAt = before.length
+  while (colonAt > 0 && isSpace(before.charAt(colonAt - 1))) colonAt--
+  const colon = before.charAt(colonAt - 1)
+  if (colon !== '：' && colon !== ':') return line
+  const prefix = norm(before.slice(0, colonAt - 1))
+  if (!prefix) return line
+  const linkText = norm(rawLabel ?? rawPath.split('/').pop() ?? rawPath)
+  return linkText === prefix || linkText.startsWith(prefix) ? `${bullet}${link}` : line
+}
+
 /** 整理摘要与整理过程里的内部路径（总览页的路径 index）换成业务说法（U11，ADR-370）。 */
 export function kbHumanText(text: string): string {
-  return text
-    .replace(/总览页\s*[（(]?\s*index\s*[）)]?/g, '总览页')
-    .replace(/(^|[^A-Za-z0-9_/.-])index(?![A-Za-z0-9_])/g, '$1总览页')
+  return replaceOverviewIndex(text).replace(/(^|[^A-Za-z0-9_/.-])index(?![A-Za-z0-9_])/g, '$1总览页')
+}
+
+function replaceOverviewIndex(text: string): string {
+  let out = ''
+  let i = 0
+  while (i < text.length) {
+    const idx = text.indexOf('总览页', i)
+    if (idx < 0) {
+      out += text.slice(i)
+      break
+    }
+    out += text.slice(i, idx)
+    let j = idx + 3
+    while (j < text.length && isSpace(text.charAt(j))) j++
+    if (text.charAt(j) === '（' || text.charAt(j) === '(') j++
+    while (j < text.length && isSpace(text.charAt(j))) j++
+    if (text.startsWith('index', j)) {
+      let k = j + 5
+      while (k < text.length && isSpace(text.charAt(k))) k++
+      if (text.charAt(k) === '）' || text.charAt(k) === ')') k++
+      out += '总览页'
+      i = k
+    } else {
+      out += '总览页'
+      i = idx + 3
+    }
+  }
+  return out
 }
 
 export interface KbTreeNode {

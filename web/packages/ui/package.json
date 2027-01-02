@@ -15,21 +15,21 @@
     "@zeokeel/api-client": "workspace:*",
     "@zeokeel/i18n": "workspace:*",
     "@ant-design/icons": "6.3.4",
-    "antd": "6.7.3",
-    "katex": "0.19.1",
-    "mermaid": "11.17.2",
-    "zustand": "5.1.0"
+    "antd": "6.7.5",
+    "katex": "0.19.5",
+    "mermaid": "13.0.0",
+    "zustand": "5.1.1"
   },
   "peerDependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

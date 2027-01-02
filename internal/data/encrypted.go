@@ -34,7 +34,7 @@ func sealedPayload(o *model.Object, cols []string, rec map[string]any) ([]string
 			return nil, nil, contract.Wrap(contract.CodeInternal, err, "加密字段 "+f.Name+" 失败")
 		}
 		if out == nil {
-			out = make(map[string]any, len(rec)+2)
+			out = make(map[string]any, len(rec))
 			for k, v := range rec {
 				out[k] = v
 			}

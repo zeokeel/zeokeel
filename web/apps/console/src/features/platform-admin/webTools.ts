@@ -32,15 +32,7 @@ export interface WebToolsForm {
 }
 
 export type WebToolsField =
-  | 'provider'
-  | 'endpoint'
-  | 'apiKey'
-  | 'custom'
-  | 'count'
-  | 'timeoutSec'
-  | 'maxUses'
-  | 'fetchTimeoutSec'
-  | 'fetchMaxMB'
+  'provider' | 'endpoint' | 'apiKey' | 'custom' | 'count' | 'timeoutSec' | 'maxUses' | 'fetchTimeoutSec' | 'fetchMaxMB'
 export type WebToolsErrors = Partial<Record<WebToolsField, 'required' | 'url' | 'range'>>
 
 const emptyCustom: Required<WebSearchCustom> = {

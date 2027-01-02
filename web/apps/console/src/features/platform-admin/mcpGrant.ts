@@ -231,8 +231,7 @@ export function targetChoices(input: TargetChoiceInput): TargetChoice[] {
 }
 
 export type ResolveTargetResult =
-  | { ok: true; app?: string }
-  | { ok: false; reason: 'missing' | 'invalidTarget' | 'invalidPrefix' }
+  { ok: true; app?: string } | { ok: false; reason: 'missing' | 'invalidTarget' | 'invalidPrefix' }
 
 /** 表单目标 → 后端的 app 字段（omitted 表示全部应用；手填前缀拼成 ext:<prefix>）。 */
 export function resolveTarget(

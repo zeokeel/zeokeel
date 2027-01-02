@@ -1,6 +1,7 @@
 // 公开表单的匿名接口（规格第 11.11 节，ADR-086）：不带会话 Cookie、不带 ZeoKeel-Env，供 /p/* 页面使用。
 import { ApiError, errorFromResponse } from './errors.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 /** 应用品牌（Application.spec.branding）。 */
 export interface PublicBrand {
@@ -94,7 +95,7 @@ export interface PublicApi {
 const enc = encodeURIComponent
 
 export function createPublicApi(opts: { baseUrl?: string; transport?: Transport } = {}): PublicApi {
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
 
   async function send(url: string, init: RequestInit): Promise<unknown> {

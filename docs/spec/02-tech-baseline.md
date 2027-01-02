@@ -2,6 +2,7 @@
 
 所有版本于 **2026-12-10** 在官方来源（go.dev、postgresql.org、proxy.golang.org、npm registry、GitHub Releases）核实。
 版本号是**开发起点的精确版本**：`go.mod`、`package.json`、锁文件必须与本章一致；升级遵循 2.7 节。
+2027-01-02 按 Dependabot 5 个 PR 合入了 Go 模块、web 依赖、e2e、mermaid 与 json-schema-to-typescript 更新（ADR-560），本章表格与锁文件已同步到更新后的精确版本。
 
 ## 2.1 运行环境
 
@@ -79,20 +80,21 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 
 | 用途 | 模块 | 版本 | 许可证 |
 |---|---|---|---|
-| PostgreSQL 驱动与连接池 | `github.com/jackc/pgx/v5` | v5.13.0 | MIT |
+| PostgreSQL 驱动与连接池 | `github.com/jackc/pgx/v5` | v5.14.1 | MIT |
 | PG 错误码常量 | `github.com/jackc/pgerrcode` | v0.0.0-20250907135507-afb5586c32a6 | MIT / PostgreSQL |
 | HTTP 路由 | 标准库 `net/http.ServeMux`（Go 1.22+ 的方法与通配符模式） | — | BSD-3 |
 | MCP 服务端 | `github.com/modelcontextprotocol/go-sdk`（`go.mod` 要求 Go ≥ 1.25） | v1.9.1 | Apache-2.0（部分旧代码 MIT） |
-| CEL | `cel.dev/cel-go` | v0.33.4 | Apache-2.0 |
+| CEL | `cel.dev/cel-go` | v0.33.5 | Apache-2.0 |
 | JSON Schema 校验 | `github.com/santhosh-tekuri/jsonschema/v6`（开启 `Compiler.AssertFormat()`，`format` 作断言而非注解，第 5.5.2 节） | v6.0.3 | Apache-2.0 |
 | 由 Go 类型生成 JSON Schema | `github.com/invopop/jsonschema` | v0.14.0 | MIT |
 | YAML（保留注释和键顺序） | `github.com/goccy/go-yaml` | v1.19.2 | MIT |
+| YAML（部署与测试断言：读取 compose、workflow、dependabot 配置） | `go.yaml.in/yaml/v3` | v3.0.6 | MIT |
 | JSON | 标准库 `encoding/json`（Go 1.27 起底层为 json/v2 实现） | — | BSD-3 |
 | Open Workflow 解析与校验 | `github.com/open-workflow-specification/sdk-go/v4`（v4.1.0 发布说明："Support to Open Workflow Specification 1.1.0"；平台采用 Open Workflow 1.1.0） | v4.1.0 | Apache-2.0 |
 | 脚本沙箱 | `github.com/dop251/goja`（ES5.1 + 大部分 ES6+，支持 async/await，不支持 ES 模块；无内存上限 API，限制方式见第 11.8 节） | v0.0.0-20261209232028-59046cd90c27 | MIT |
 | ULID | `github.com/oklog/ulid/v2` | v2.1.2 | Apache-2.0 |
 | UUIDv7 | `github.com/google/uuid`（`NewV7()`） | v1.6.0 | BSD-3 |
-| 定时表达式 | `github.com/adhocore/gronx`（gronx 接受 5/6/7 段，平台保存时自行校验恰好 5 段，第 11.6 节） | v1.20.17 | MIT |
+| 定时表达式 | `github.com/adhocore/gronx`（gronx 接受 5/6/7 段，平台保存时自行校验恰好 5 段，第 11.6 节） | v1.20.18 | MIT |
 | 进程内缓存 | `github.com/maypok86/otter/v2` | v2.4.0 | Apache-2.0 |
 | 限流 | `golang.org/x/time/rate` | v0.16.0 | BSD-3 |
 | 文本编码与 Unicode 规范化（GBK 文本提取、字符串归一化） | `golang.org/x/text` | v0.45.0 | BSD-3 |
@@ -105,7 +107,7 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 
 | 用途 | 模块 | 版本 | 许可证 |
 |---|---|---|---|
-| OAuth 2.1 / OIDC 授权服务器 | `github.com/zitadel/oidc/v3`（`pkg/op`；`go.mod` 要求 Go ≥ 1.26。不提供 RFC 8707、CIMD 拉取、DCR、刷新令牌族重用检测、对机密客户端强制 PKCE，由平台自研，见第 9.3 节） | v3.55.1 | Apache-2.0 |
+| OAuth 2.1 / OIDC 授权服务器 | `github.com/zitadel/oidc/v3`（`pkg/op`；`go.mod` 要求 Go ≥ 1.26。不提供 RFC 8707、CIMD 拉取、DCR、刷新令牌族重用检测、对机密客户端强制 PKCE，由平台自研，见第 9.3 节） | v3.57.1 | Apache-2.0 |
 | 对接上游 OIDC（单点登录） | `github.com/coreos/go-oidc/v3` | v3.22.0 | Apache-2.0 |
 | JWT / JWK（private_key_jwt 断言、jwks_uri） | `github.com/go-jose/go-jose/v4` | v4.1.9 | Apache-2.0 |
 | OAuth 2.0 客户端（上游 OIDC 登录） | `golang.org/x/oauth2` | v0.38.0 | BSD-3 |
@@ -113,26 +115,26 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 | TOTP | `github.com/pquerna/otp` | v1.5.0 | Apache-2.0 |
 | LDAP | `github.com/go-ldap/ldap/v3` | v3.4.15 | MIT |
 | BER 编码（LDAP 过滤器转义） | `github.com/go-asn1-ber/asn1-ber` | v1.5.8 | MIT |
-| zstd 压缩（应用导出包 `.zeokeel.tar.zst`，第 15.2 节） | `github.com/klauspost/compress` | v1.20.2 | BSD-3 |
-| 密码哈希 | `golang.org/x/crypto/argon2` | v0.61.0 | BSD-3 |
+| zstd 压缩（应用导出包 `.zeokeel.tar.zst`，第 15.2 节） | `github.com/klauspost/compress` | v1.21.0 | BSD-3 |
+| 密码哈希 | `golang.org/x/crypto/argon2` | v0.62.0 | BSD-3 |
 | 加密 | 标准库 `crypto/aes` + `crypto/cipher`（AES-256-GCM） | — | BSD-3 |
 | HTML 清洗（富文本） | `github.com/microcosm-cc/bluemonday` | v1.0.27 | BSD-3 |
-| 文件类型识别 | `github.com/gabriel-vasile/mimetype` | v1.4.16 | MIT |
+| 文件类型识别 | `github.com/gabriel-vasile/mimetype` | v1.4.17 | MIT |
 
 ### 2.2.3 功能模块
 
 | 用途 | 模块 | 版本 | 许可证 |
 |---|---|---|---|
-| S3 兼容存储 | `github.com/aws/aws-sdk-go-v2` + `service/s3` | v1.49.1 + v1.118.0 | Apache-2.0 |
+| S3 兼容存储 | `github.com/aws/aws-sdk-go-v2` + `service/s3` | v1.51.4 + v1.119.5 | Apache-2.0 |
 | XLSX 导入导出 | `github.com/xuri/excelize/v2` | v2.11.1 | BSD-3 |
 | 邮件 | `github.com/wneessen/go-mail` | v0.8.2 | MIT |
 | PDF 文本提取 | `github.com/ledongthuc/pdf` | v0.0.0-20261209143936-5d80f2d4399e | BSD-3 |
 | DOCX / XLSX / PPTX 文本提取 | 自研：标准库 `archive/zip` + `encoding/xml` | — | — |
-| 中文分词 | `github.com/go-ego/gse`，**以 `-tags ne` 构建**（不内嵌 gse 自带词典），加载随平台分发的 jieba 词典 `dict.txt`（来自 fxsjy/jieba，MIT） | v1.3.3 | Apache-2.0 |
+| 中文分词 | `github.com/go-ego/gse`，**以 `-tags ne` 构建**（不内嵌 gse 自带词典），加载随平台分发的 jieba 词典 `dict.txt`（来自 fxsjy/jieba，MIT） | v1.3.4 | Apache-2.0 |
 | Linux 系统调用（用户隔离运行时：`clone`/`unshare`/`mount`/`pivot_root`/`setns`、uid/gid 映射、`capset`、cgroup v2 写入；个人助理的 Landlock、seccomp-bpf 过滤器装载、`openat2` 安全路径解析，第 21.9 节、ADR-177；见第 16.7 节、ADR-148） | `golang.org/x/sys/unix` | v0.51.0 | BSD-3 |
-| WebSocket 服务端/客户端（浏览器插件 BrowserBridge，第 20.6.5 节；`golang.org/x/net/websocket`） | `golang.org/x/net` | v0.64.0 | BSD-3 |
+| WebSocket 服务端/客户端（浏览器插件 BrowserBridge，第 20.6.5 节；`golang.org/x/net/websocket`） | `golang.org/x/net` | v0.65.0 | BSD-3 |
 
-**关于 `golang.org/x/net` 的登记（ADR-168）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现，BrowserBridge 直接 import `golang.org/x/net/websocket` 后成为直接依赖，登记于此（v0.64.0，BSD-3）；不新增模块，仅提升为直接依赖。
+**关于 `golang.org/x/net` 的登记（ADR-168）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现，BrowserBridge 直接 import `golang.org/x/net/websocket` 后成为直接依赖，登记于此（v0.65.0，BSD-3）；不新增模块，仅提升为直接依赖。
 
 **关于 `golang.org/x/sys` 的登记（ADR-148）：** 该模块此前已在 `go.mod` 中以 `// indirect` 出现（其他依赖的传递依赖），没有任何代码直接 import。引入用户隔离运行时（第 20.2 节）后成为**直接依赖**，故登记于此。沙箱功能默认启用，`internal/sandbox` 随本体二进制链接；不再有 `runtime.enabled` 开关；不支持沙箱的宿主由启动自检自动降级（第 15.3.3 节）。许可证 BSD-3 已在第 2.5 节允许的集合内。
 
@@ -167,35 +169,35 @@ pipx 不预装：`uvx` / `uv tool install` 覆盖同样的用途（隔离环境�
 | 框架 | `react`、`react-dom` | 19.3.1 | MIT |
 | 编译优化（React Compiler） | `babel-plugin-react-compiler` | 1.0.0 | MIT |
 | React Compiler 的 Babel 接入（Rolldown 插件） | `@rolldown/plugin-babel` | 0.3.2 | MIT |
-| Babel 核心（`@rolldown/plugin-babel` 的 peer 依赖） | `@babel/core` | 8.1.5 | MIT |
-| 语言 | `typescript` | 7.0.2（Go 原生编译器） | Apache-2.0 |
-| 构建 | `vite` | 8.4.2（默认使用 Rolldown 打包） | MIT |
-| React 插件 | `@vitejs/plugin-react` | 6.3.1 | MIT |
-| 组件库 | `antd`（默认 CSS-in-JS，见 2.3.2） | 6.7.3 | MIT |
+| Babel 核心（`@rolldown/plugin-babel` 的 peer 依赖） | `@babel/core` | 8.1.9 | MIT |
+| 语言 | `typescript` | 7.1.2（Go 原生编译器） | Apache-2.0 |
+| 构建 | `vite` | 8.4.6（默认使用 Rolldown 打包） | MIT |
+| React 插件 | `@vitejs/plugin-react` | 6.4.0 | MIT |
+| 组件库 | `antd`（默认 CSS-in-JS，见 2.3.2） | 6.7.5 | MIT |
 | 图标 | `@ant-design/icons` | 6.3.4 | MIT |
 | 移动端组件 | `antd-mobile` | 5.43.0 | MIT |
 | 表单渲染（JSON Forms） | `@jsonforms/core`、`@jsonforms/react` | 3.9.0 | MIT |
-| JSON Schema 校验（2020-12） | `ajv`（使用 `ajv/dist/2020`） | 8.20.0 | MIT |
+| JSON Schema 校验（2020-12） | `ajv`（使用 `ajv/dist/2020`） | 8.21.0 | MIT |
 | JSON Schema `format` 断言 | `ajv-formats`（与后端 `AssertFormat()` 一致，第 5.5.2 节） | 3.0.1 | MIT |
-| CEL | `@marcbachmann/cel-js` | 8.0.0 | MIT |
-| 服务端状态 | `@tanstack/react-query` | 5.108.7 | MIT |
-| 表格 | `@tanstack/react-table` | 9.3.1 | MIT |
-| 路由 | `react-router` | 8.5.4 | MIT |
-| 本地状态 | `zustand` | 5.1.0 | MIT |
-| 流程设计器 | `@xyflow/react` | 13.0.3 | MIT |
+| CEL | `@marcbachmann/cel-js` | 8.0.1 | MIT |
+| 服务端状态 | `@tanstack/react-query` | 5.109.0 | MIT |
+| 表格 | `@tanstack/react-table` | 9.3.8 | MIT |
+| 路由 | `react-router` | 8.5.5 | MIT |
+| 本地状态 | `zustand` | 5.1.1 | MIT |
+| 流程设计器 | `@xyflow/react` | 13.1.0 | MIT |
 | 代码编辑器 | `monaco-editor` | 0.58.0 | MIT |
 | YAML 编辑支持 | `monaco-yaml` | 5.5.1 | MIT |
 | 图表 | `echarts` | 6.1.0 | Apache-2.0 |
-| 助理回答中的流程图（Mermaid，仅动态 `import()` 懒加载，ADR-334） | `mermaid` | 11.17.2（不用 12.x：其依赖 `elkjs` 为 EPL-2.0 / GPL-3.0） | MIT |
-| 助理回答中的数学公式（输出 MathML，仅动态 `import()` 懒加载，ADR-334） | `katex` | 0.19.1（通过 pnpm override 统一 mermaid 与直接依赖；dompurify 亦通过 override 固定安全版本） | MIT |
-| 国际化 | `i18next`、`react-i18next` | 27.2.11、18.0.3 | MIT |
-| AI 对话界面（P1） | `@assistant-ui/react` | 0.15.38 | MIT |
-| 类型生成 | `json-schema-to-typescript` | 16.0.0 | MIT |
+| 助理回答中的流程图（Mermaid，仅动态 `import()` 懒加载，ADR-334） | `mermaid` | 13.0.0（依赖树不再引入 EPL-2.0 / GPL-3.0 的 `elkjs`） | MIT |
+| 助理回答中的数学公式（输出 MathML，仅动态 `import()` 懒加载，ADR-334） | `katex` | 0.19.5（通过 pnpm override 统一 mermaid 与直接依赖；dompurify 亦通过 override 固定安全版本） | MIT |
+| 国际化 | `i18next`、`react-i18next` | 27.2.17、18.0.5 | MIT |
+| AI 对话界面（P1） | `@assistant-ui/react` | 0.16.1 | MIT |
+| 类型生成 | `json-schema-to-typescript` | 18.2.0 | MIT |
 | 单元测试 | `vitest` | 5.1.2 | MIT |
-| 端到端测试 | `@playwright/test` | 1.65.2 | Apache-2.0 |
-| 代码检查与格式化 | `@biomejs/biome` | 2.6.10 | MIT / Apache-2.0 |
-| 任务编排 | `turbo` | 2.11.14 | MIT |
-| 类型声明 | `@types/react`、`@types/react-dom`、`@types/node` | 19.3.3、19.3.0、26.6.12 | MIT |
+| 端到端测试 | `@playwright/test` | 1.66.1 | Apache-2.0 |
+| 代码检查与格式化 | `@biomejs/biome` | 2.6.12 | MIT / Apache-2.0 |
+| 任务编排 | `turbo` | 2.11.18 | MIT |
+| 类型声明 | `@types/react`、`@types/react-dom`、`@types/node` | 19.3.4、19.3.0、26.6.12 | MIT |
 | 日期（antd 日期控件的依赖，显式声明） | `dayjs` | 1.11.23 | MIT |
 | YAML（运行时：可视化设计器以 YAML Document 回写并保留注释与顺序；开发：一致性测试读取用例） | `yaml` | 2.9.1 | ISC |
 
@@ -252,12 +254,12 @@ export default defineConfig({
 
 | 类别 | 许可证 | 规则 |
 |---|---|---|
-| 允许 | MIT、BSD-2/3、Apache-2.0、ISC、PostgreSQL、Zlib、0BSD | 直接使用 |
+| 允许 | MIT、BSD-2/3、Apache-2.0、ISC、PostgreSQL、Zlib、0BSD、Unlicense、LicenseRef-MIT-Lucent、LicenseRef-scancode-google-patent-license-golang（`golang.org/x/crypto`、`golang.org/x/net` 附带的 Go 官方专利许可） | 直接使用 |
 | 有条件允许 | MPL-2.0；CC-BY-4.0（仅数据文件） | 只允许不修改地使用；每次引入需在 ADR 中登记。当前：`lightningcss`（MPL-2.0，vite 8 的构建时依赖）、`caniuse-lite`（CC-BY-4.0，构建时数据），均不进入发布产物（ADR-015）；登记在 `web/license-allowlist.json` |
 | 禁止 | GPL、LGPL、AGPL、SSPL、BSL、RSAL、Commons Clause、"非商用" 类 | CI 检测到即失败 |
 | 未知 | 无 LICENSE 或无法识别 | CI 失败，人工审核后登记到白名单 |
 
-- 后端：`go-licenses check ./... --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD,Unlicense,LicenseRef-MIT-Lucent`。
+- 后端：`go-licenses check ./... --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,PostgreSQL,Zlib,0BSD,Unlicense,LicenseRef-MIT-Lucent,LicenseRef-scancode-google-patent-license-golang`。
 - 前端：构建脚本读取 pnpm 锁文件，检查每个包的 `license` 字段。
 - 发布包中附带 `THIRD_PARTY_NOTICES`（自动生成），包含 jieba 词典的版权声明。
 - 只在 CI 中作为独立程序运行、不链接、不分发的工具（如 k6）不受本节规则约束，但必须在本章登记版本与许可证（ADR-018）。

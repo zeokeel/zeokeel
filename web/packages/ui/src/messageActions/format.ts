@@ -1,9 +1,7 @@
 // 回答操作栏的时间格式（ADR-331）：用时与 "开始 · 完成" 悬停提示。
 
 export type DurationParts =
-  | { key: 'seconds'; n: number }
-  | { key: 'minutes'; m: number; s: number }
-  | { key: 'hours'; h: number; m: number }
+  { key: 'seconds'; n: number } | { key: 'minutes'; m: number; s: number } | { key: 'hours'; h: number; m: number }
 
 export function formatDuration(ms: number): DurationParts {
   const total = Math.max(1, Math.round(ms / 1000))

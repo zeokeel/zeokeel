@@ -140,7 +140,8 @@ function collectAssets(
     add(`/icons/${name}`, join(assetsDir, 'icons', name))
   }
   add('/manifest.webmanifest', join(brandDir, 'brand.json'))
-  const manifest = out.get('/manifest.webmanifest')!
+  const manifest = out.get('/manifest.webmanifest')
+  if (!manifest) throw new Error('生成品牌资源缺少 manifest.webmanifest')
   manifest.source = Buffer.from(`${JSON.stringify(brandManifest(brand, app), null, 2)}\n`)
   out.set('/manifest.webmanifest', manifest)
   if (app === 'mobile') {

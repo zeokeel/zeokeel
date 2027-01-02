@@ -13,13 +13,7 @@ export interface RichTextEditorProps {
 }
 
 type Command =
-  | 'bold'
-  | 'italic'
-  | 'underline'
-  | 'insertUnorderedList'
-  | 'insertOrderedList'
-  | 'createLink'
-  | 'removeFormat'
+  'bold' | 'italic' | 'underline' | 'insertUnorderedList' | 'insertOrderedList' | 'createLink' | 'removeFormat'
 
 const TOOLS: ReadonlyArray<{ cmd: Command; key: string; text: string }> = [
   { cmd: 'bold', key: 'ui.bold', text: 'B' },

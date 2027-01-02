@@ -80,7 +80,7 @@ func TestSiteMobileDesktopOptOut(t *testing.T) {
 			pref = c
 		}
 	}
-	if pref == nil || pref.Value != "1" || pref.Path != "/" || pref.MaxAge != 0 || !pref.HttpOnly || pref.SameSite != http.SameSiteLaxMode {
+	if pref == nil || pref.Value != "1" || pref.Path != "/" || pref.MaxAge != 0 || !pref.Secure || !pref.HttpOnly || pref.SameSite != http.SameSiteLaxMode {
 		t.Fatalf("?desktop=1 应写入会话 Cookie，得到 %+v", pref)
 	}
 	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
@@ -102,7 +102,7 @@ func TestSiteMobileDesktopOptOut(t *testing.T) {
 	}
 	cleared := false
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == desktopCookie && c.MaxAge < 0 {
+		if c.Name == desktopCookie && c.MaxAge < 0 && c.Secure {
 			cleared = true
 		}
 	}
