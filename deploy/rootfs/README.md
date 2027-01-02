@@ -69,9 +69,9 @@ sudo ROOTFS_EXTRA_PACKAGES="build-essential" \
 2. 解压到临时目录，chroot 内 apt 安装 `DEFAULT_PACKAGES`/扩展包并执行构建内校验；
 3. 放入 Node、corepack、uv/uvx 与 `zeokeel-call`，写默认软件源与 `/etc/zeokeel-rootfs-release`；
 4. 清理 apt 缓存/日志、卸载挂载、归一属主权限与 mtime；
-5. `--format img` 用 `mksquashfs <rootfs 目录> ... -comp zstd -Xcompression-level 15 -repro-time <SOURCE_DATE_EPOCH>` 生成 SquashFS + zstd 单层只读镜像，并写 `.sha256`。
+5. `--format img` 用 `mksquashfs <rootfs 目录> ... -comp zstd -Xcompression-level 15 -mkfs-time <SOURCE_DATE_EPOCH> -all-time <SOURCE_DATE_EPOCH>` 生成 SquashFS + zstd 单层只读镜像，并写 `.sha256`。
 
-固定 `SOURCE_DATE_EPOCH` 与 `--cache-dir` 可复用下载缓存；`-repro-time` 固定全部文件时间戳，构建结果应可复现（镜像层时间由 BuildKit 的 `SOURCE_DATE_EPOCH` 固定）。构建后可在有 root 和 loop 的宿主机上只读挂载并检查：
+固定 `SOURCE_DATE_EPOCH` 与 `--cache-dir` 可复用下载缓存；`-mkfs-time`/`-all-time` 固定镜像与全部文件时间戳（兼容 Ubuntu 24.04 的 squashfs-tools 4.6），构建结果应可复现（镜像层时间由 BuildKit 的 `SOURCE_DATE_EPOCH` 固定）。构建后可在有 root 和 loop 的宿主机上只读挂载并检查：
 
 ```bash
 sudo mount -t squashfs -o loop,ro sandbox-img/sandbox.img /mnt/rootfs

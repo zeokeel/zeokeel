@@ -12,7 +12,7 @@
 #      写默认国内源：npm 内置 npmrc、/etc/pip.conf、/etc/uv/uv.toml（ADR-418；平台执行命令时再以环境变量覆盖）；
 #   4. 放入静态 zeokeel-call（build-call-client.sh）；实际校验 npx/uv/uvx/pnpm/yarn 与源配置；写 /etc/zeokeel-rootfs-release；
 #   5. 清 apt 缓存/日志，卸载挂载；归一属主权限（internal/sandbox/README.md 的 lower 约束）；
-#   6. 固定 mtime 写 SquashFS + zstd 单层只读镜像（--format img，mksquashfs -repro-time）或可复现 tar（--format tar，仅调试），旁写 .sha256。
+#   6. 固定 mtime 写 SquashFS + zstd 单层只读镜像（--format img，mksquashfs -mkfs-time/-all-time）或可复现 tar（--format tar，仅调试），旁写 .sha256。
 # 产物只作为本体镜像构建输入（sandbox-img/sandbox.img）；运行时由启动代码只读 loop 挂载，不落宿主机、不需要用户手工导入。
 #
 # 另有三个子命令供测试与高级用法（不需要网络）：
@@ -171,7 +171,8 @@ pack_rootfs() {
 }
 
 # pack_rootfs_img DIR OUT：把 rootfs 目录写入只读 SquashFS + zstd 单层镜像（镜像内置，运行时 loop 挂载，不落宿主机碎文件）。
-# 目录内属主/权限/内容由 normalize_rootfs 归一；-repro-time 固定全部时间戳，保证同一目录重复打包结果一致。
+# 目录内属主/权限/内容由 normalize_rootfs 归一；-mkfs-time/-all-time 固定镜像与全部文件时间戳，
+# 兼容 squashfs-tools 4.6（Ubuntu 24.04 构建机不支持 4.7 的 -repro-time），保证同一目录重复打包结果一致。
 pack_rootfs_img() {
   local dir="$1" out="$2" epoch="${SOURCE_DATE_EPOCH:-}"
   [[ -d "$dir" ]] || die "目录不存在: $dir"
@@ -180,7 +181,7 @@ pack_rootfs_img() {
   mkdir -p "$(dirname "$out")"
   rm -f "$out.tmp.$$"
   if ! env -u SOURCE_DATE_EPOCH mksquashfs "$dir" "$out.tmp.$$" -noappend -quiet -no-progress \
-    -comp zstd -Xcompression-level 15 -repro-time "$epoch"; then
+    -comp zstd -Xcompression-level 15 -mkfs-time "$epoch" -all-time "$epoch"; then
     rm -f "$out.tmp.$$"
     die "生成 SquashFS 镜像失败"
   fi

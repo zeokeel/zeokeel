@@ -88,7 +88,7 @@ func TestRootfsBuildScripts(t *testing.T) {
 		"build-call-client.sh", "sources.lock", "SHASUMS256.txt", "sha256sum", "chroot", "umount",
 		"mount -t proc", "apt-get install -y --no-install-recommends", "apt-get clean", "/var/lib/apt/lists",
 		"/usr/local/bin/zeokeel-call", "/etc/zeokeel-rootfs-release", "--sort=name", "--numeric-owner", "--mtime",
-		"ROOTFS_EXTRA_PACKAGES", "mksquashfs", "-comp zstd", "-repro-time", "--pack-img", "pack_rootfs_img",
+		"ROOTFS_EXTRA_PACKAGES", "mksquashfs", "-comp zstd", "-mkfs-time", "-all-time", "--pack-img", "pack_rootfs_img",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("build-rootfs.sh 缺少必需内容 %q", want)
@@ -255,7 +255,7 @@ func TestRootfsPackImage(t *testing.T) {
 		if o, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("--pack-img 失败: %v\n%s", err, o)
 		}
-		// 两次打包之间改动 mtime 不应影响结果（-repro-time 固定时间戳）。
+		// 两次打包之间改动 mtime 不应影响结果（-mkfs-time/-all-time 固定时间戳）。
 		must(os.Chtimes(filepath.Join(root, "etc/conf"), time.Now(), time.Now()))
 	}
 	head := make([]byte, 4)
