@@ -113,5 +113,9 @@ export function searchPages<P extends SearchPage>(q: string, pages: readonly P[]
   const byName = pages.filter((p) => p.label.toLowerCase().includes(s))
   const byDesc = pages.filter((p) => !byName.includes(p) && p.desc?.toLowerCase().includes(s))
   const seen = new Set<string>()
-  return [...byName, ...byDesc].filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true)))
+  return [...byName, ...byDesc].filter((p) => {
+    if (seen.has(p.href)) return false
+    seen.add(p.href)
+    return true
+  })
 }

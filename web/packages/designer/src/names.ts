@@ -73,10 +73,10 @@ export function checkName(kind: NameKind, name: string): 'format' | 'reserved' |
 export function toApiName(s: string, fallback = 'item'): string {
   const n = trimTrailingUnderscores(
     s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^[^a-z]+/, '')
-    .slice(0, 48),
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^[^a-z]+/, '')
+      .slice(0, 48),
   )
   return API_NAME.test(n) ? n : fallback
 }

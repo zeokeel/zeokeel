@@ -102,8 +102,6 @@ export function renderMermaid(code: string, dark: boolean): Promise<MermaidResul
       startOnLoad: false,
       securityLevel: 'strict',
       theme: dark ? 'dark' : 'default',
-      htmlLabels: false,
-      flowchart: { htmlLabels: false },
       suppressErrorRendering: true,
       fontFamily: 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
     })

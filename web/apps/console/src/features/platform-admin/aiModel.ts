@@ -96,13 +96,7 @@ export interface AiForm {
 }
 
 export type AiField =
-  | 'baseUrl'
-  | 'model'
-  | 'apiKey'
-  | 'maxTokensPerDay'
-  | 'maxFixRounds'
-  | 'maxOutputTokens'
-  | 'contextWindow'
+  'baseUrl' | 'model' | 'apiKey' | 'maxTokensPerDay' | 'maxFixRounds' | 'maxOutputTokens' | 'contextWindow'
 export type AiErrorReason = 'required' | 'url' | 'tooLong' | 'integer' | 'range' | 'outputRange' | 'contextRange'
 export type AiErrors = Partial<Record<AiField, AiErrorReason>>
 

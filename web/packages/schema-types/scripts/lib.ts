@@ -42,7 +42,6 @@ export async function generateAll(dir: string): Promise<Map<string, string>> {
       additionalProperties: false,
       unknownAny: true,
       strictIndexSignatures: true,
-      format: false,
       declareExternallyReferenced: true,
     })
     out.set(`${kind.toLowerCase()}.ts`, src)

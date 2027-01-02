@@ -5,7 +5,7 @@ import { checkName } from './names.ts'
 import type { YamlDoc } from './source.ts'
 import { getAt, moveKey, nodeAt, type Path, renameKey, setAt } from './yamledit.ts'
 
-export type FieldSchema = ObjectTypes.Schema1
+export type FieldSchema = ObjectTypes.Schema
 export type ValidationRule = ObjectTypes.ValidationRule
 
 /** 第 5.5.4 节的全部逻辑类型。 */

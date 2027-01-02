@@ -127,9 +127,7 @@ describe('ListChatCard', () => {
     expect(html).toContain('12 条以上')
     expect(html.indexOf('华东建设')).toBeLessThan(html.indexOf('华北物流'))
     expect(html).toContain('在应用中查看全部')
-    expect(html).toContain(
-      `href="/a/crm/objects/customer?filter=${encodeURIComponent(JSON.stringify(filter))}`,
-    )
+    expect(html).toContain(`href="/a/crm/objects/customer?filter=${encodeURIComponent(JSON.stringify(filter))}`)
   })
 
   it('0 条：没有符合条件的记录', async () => {

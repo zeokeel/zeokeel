@@ -80,9 +80,7 @@ export interface TodoPushOutput {
 
 /** 待办的打开方式：审批与抄送按链接进入站点审批页；外部待办在新窗口打开 http(s) 地址。 */
 export type TodoTarget =
-  | { kind: 'link'; link: TodoLink; env: 'prod' | 'test' }
-  | { kind: 'external'; url: string }
-  | null
+  { kind: 'link'; link: TodoLink; env: 'prod' | 'test' } | { kind: 'external'; url: string } | null
 
 const HTTP = /^https?:\/\//i
 

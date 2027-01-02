@@ -13,9 +13,9 @@ import type { ApiClient } from './client.ts'
 import { type ConfirmationGuide, type ErrorBody, errorFromResponse } from './errors.ts'
 import { isRecord, asString as str } from './json.ts'
 import type { DraftPlanOutput } from './platform.ts'
-import { trimTrailingSlashes } from './url.ts'
 import { decodeSseBody, parseSse, streamCall } from './sse.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 // parseSse 原从本文件导出；实现迁至 sse.ts，这里重导出保持既有导入路径兼容。
 export { parseSse } from './sse.ts'

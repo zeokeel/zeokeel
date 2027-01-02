@@ -11,10 +11,7 @@ export { formatBytes } from '../../shared/bytes.ts'
 
 /** 发送失败的业务分类：busy（已有 3 件事在进行）/ unavailable / stale（会话已失效）/ other。 */
 export type SendFailure =
-  | { kind: 'busy' }
-  | { kind: 'unavailable' }
-  | { kind: 'stale' }
-  | { kind: 'other'; error: unknown }
+  { kind: 'busy' } | { kind: 'unavailable' } | { kind: 'stale' } | { kind: 'other'; error: unknown }
 
 export type ComposerState =
   | { status: 'idle' }

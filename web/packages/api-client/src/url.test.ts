@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { httpUrl, isHttpUrl, loginNext, loginReturnTo, safeNext } from './url.ts'
+import { httpUrl, isHttpUrl, loginNext, loginReturnTo, safeNext, trimTrailingSlashes } from './url.ts'
 
 describe('safeNext（登录回跳白名单）', () => {
   it('只允许站内相对路径', () => {
@@ -87,5 +87,12 @@ describe('isHttpUrl / httpUrl（http(s) 绝对地址校验）', () => {
 
   it('httpUrl 与 isHttpUrl 是同一实现', () => {
     expect(httpUrl).toBe(isHttpUrl)
+  })
+
+  it('trimTrailingSlashes 只去掉末尾斜杠，不修改其他字符', () => {
+    expect(trimTrailingSlashes('https://zk.example.com///')).toBe('https://zk.example.com')
+    expect(trimTrailingSlashes('/a/b/')).toBe('/a/b')
+    expect(trimTrailingSlashes('')).toBe('')
+    expect(trimTrailingSlashes('a/b')).toBe('a/b')
   })
 })

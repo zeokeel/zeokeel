@@ -586,8 +586,7 @@ export async function getMyRuntime(client: Caller, opts: { signal?: AbortSignal 
 }
 
 export type TaskStreamEvent =
-  | { type: 'task_event'; event: AgentTaskEvent }
-  | { type: 'result'; result: AgentEventsResult }
+  { type: 'task_event'; event: AgentTaskEvent } | { type: 'result'; result: AgentEventsResult }
 
 export interface StreamTaskEventsOptions {
   /** 只接收 seq 大于该值的事件（断线重连补齐）；首次订阅为 0。 */

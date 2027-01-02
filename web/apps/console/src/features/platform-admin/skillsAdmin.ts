@@ -114,8 +114,7 @@ export type SkillField = 'name' | 'spec' | 'scope'
 export type SkillFormError = 'nameRequired' | 'nameInvalid' | 'specRequired' | 'ownerRequired' | 'scopeInvalid'
 
 export type SkillFormResult =
-  | { ok: true; input: SkillInput }
-  | { ok: false; errors: Partial<Record<SkillField, SkillFormError>> }
+  { ok: true; input: SkillInput } | { ok: false; errors: Partial<Record<SkillField, SkillFormError>> }
 
 function normalizeScopeLevel(level: string | null | undefined): SkillScopeLevel {
   return level === 'builtin' || level === 'org' || level === 'department' ? level : 'org'

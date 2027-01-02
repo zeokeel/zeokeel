@@ -123,7 +123,7 @@ func editDistance(a, b string) int {
 	if len(y) == 0 {
 		return len(x)
 	}
-	// 用两个滚动行保存 i-1 / i-2 行（j=1..len(y)，不保存 j=0 列，避免 +1 分配在极大输入下溢出）。
+	// 用滚动行保存 i-1 / i-2 行（j=1..len(y)，不保存 j=0 列，避免 +1 分配在极大输入下溢出）。
 	prev := make([]int, len(y))
 	for j := range prev {
 		prev[j] = j + 1
@@ -137,9 +137,7 @@ func editDistance(a, b string) int {
 				cost = 0
 			}
 			sub := (i - 1) + cost
-			if j == 1 {
-				sub = (i - 1) + cost
-			} else {
+			if j > 1 {
 				sub = prev[j-2] + cost
 			}
 			ins := i + 1

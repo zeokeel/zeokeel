@@ -35,7 +35,7 @@ export function autoAppKey(
         .padStart(5, '0')
     if (!appKeyProblem(key) && !taken.has(key)) return key
   }
-  return 'app' + Date.now().toString(36).slice(-5)
+  return `app${Date.now().toString(36).slice(-5)}`
 }
 
 /** 向导步骤（0 起）：① 描述 / 选模板 ② AI 生成或分步构建 ③ 预览 ④ 测试版试用 ⑤ 发布。 */
@@ -109,11 +109,7 @@ export interface SuggestionInput {
 }
 
 export type Suggestion =
-  | { key: 'fix'; count: number }
-  | { key: 'seed' }
-  | { key: 'publish' }
-  | { key: 'invite' }
-  | { key: 'build' }
+  { key: 'fix'; count: number } | { key: 'seed' } | { key: 'publish' } | { key: 'invite' } | { key: 'build' }
 
 /**
  * 概览页 "下一步建议"（第 12.11.3 节）：草稿有错误 → 修复 N 个问题；测试版无数据 → 生成示例数据；

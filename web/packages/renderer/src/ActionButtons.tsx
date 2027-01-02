@@ -87,8 +87,7 @@ type Stage =
   | { kind: 'convert'; action: NamedAction; id: string }
 
 type Report =
-  | { kind: 'output'; action: NamedAction; result: unknown }
-  | { kind: 'bulk'; action: NamedAction; result: BulkResult }
+  { kind: 'output'; action: NamedAction; result: unknown } | { kind: 'bulk'; action: NamedAction; result: BulkResult }
 
 export interface ActionRunnerOptions {
   app: string
