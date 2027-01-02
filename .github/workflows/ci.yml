@@ -4,6 +4,7 @@
 #   test-web.yml  前端单元测试                     build.yml     二进制构建（端到端用）
 #   e2e.yml       Playwright 端到端（等待构建）    fuzz.yml      DSL 模糊测试与夜间全量模糊测试（ADR-513）
 #   nightly.yml   夜间混沌、性能、AI 助手评测
+# 仓库级安全（不由本文件调用，ADR-559）：dependency-review.yml（PR 依赖审查）、codeql.yml（CodeQL）
 # 每次 push/PR 走快速检查；完整 Go 集成、Playwright、夜间任务在定时 / 手动触发或发布前（release.yml 传 full: true）运行。
 # 只改动文档（*.md、docs/）或官网（website/，Cloudflare Pages 自行构建）时不触发。
 # 工具版本：Go 取 go.mod 的 toolchain；Node / pnpm 与第 2 章一致（tools/versioncheck 校验各工作流中的 node-version）。

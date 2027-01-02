@@ -30,7 +30,8 @@
 | 伪造的入站请求 | 外部（知道入站地址的人） | 入站接口必须鉴权（HMAC 签名或共享令牌，常量时间比较；时间戳签名 ±300 秒防重放），可选 IP 白名单；按接口限频与请求体大小上限；以 `runAs` 身份只能调用本应用、通过 MCP 暴露、query 或幂等的能力；`dedupe` 去重；日志不保存请求体与密钥 | 5.20、11.10 |
 | 匿名入口被滥用（刷单、垃圾提交、上传占用存储） | 外部（公开表单） | 只能写白名单字段，`defaults` 覆盖提交值，以 `runAs` 身份经完整写入管道；签名 `formToken`（2 小时）、蜜罐、最短填写时间、浏览器工作量证明、每 IP 每小时与每天总数限额、可选邮箱验证码；上传引用绑定表单与字段，未关联文件 24 小时后成为孤儿并清理；进度链接为签名令牌，只返回声明的进度字段。不做图形验证码；不做跨实例的精确限流（ADR-086） | 11.11、13.1.3 |
 | 暴力破解 | 外部 | 登录失败锁定（按用户名）；限流；MFA | 9.2.1 |
-| 供应链 | 依赖 | 锁文件；`govulncheck`、`pnpm audit`；许可证检查；可复现构建 | 2.5、17 |
+| 凭据泄露（代码仓库） | 开发者、CI 配置、提交历史 | 公开仓库启用 GitHub Secret scanning 与 push protection；凭据只由部署流程生成、不写入代码和日志；`.env` 不入库 | 16.9、ADR-559 |
+| 供应链 | 依赖引入与更新 | 锁文件；`govulncheck`、`pnpm audit`；许可证检查；可复现构建；Dependabot alerts / security updates；PR 的 Dependency Review（高危漏洞与许可证）；CodeQL 代码扫描（Go / JS/TS / Actions 工作流） | 2.5、16.9、17、ADR-559 |
 
 ## 16.2 安全响应头（主站）
 
@@ -137,3 +138,19 @@ Cross-Origin-Opener-Policy: same-origin-allow-popups
 | 审计 | `{action, url, script 全文 + SHA-256, result, userId, taskId, at}` 写入 `platform.audit`，**保留 365 天**（与 10.8 节一致），纳入哈希链。**禁止**只写自有日志、只保留 90 天、或把脚本截断到固定字节数——恶意 payload 常在尾部，截断即丢失证据 |
 | 用户可见 | `/me/browser` 常驻「助理正在操作浏览器」提示，一键断开全部连接；活动时间线实时可查 |
 | 已知不可消除的风险 | 扩展读 `document.cookie` / `localStorage` 时，目标站点看到的请求与用户本人操作无异（同源、带 session cookie）。第 16.2 节的 `SameSite` 与 `Origin` 校验对扩展在页面内注入的 fetch 无效，因此只能靠上面的逐次确认与域级授权兜底，不能声称已消除 |
+
+## 16.9 仓库与供应链安全（GitHub 原生，ADR-559）
+
+仓库为 **public**，优先使用 GitHub 自带的安全能力，不引入 OSV-Scanner 等第三方扫描 workflow；依赖扫描继续保留 `govulncheck`、`pnpm audit`、许可证检查作为每次 push/PR 的门禁。
+
+| 能力 | 配置 | 作用与边界 |
+|---|---|---|
+| Secret scanning + push protection | 仓库 Settings → Code security and analysis 开启（已通过 API 开启） | 扫描提交/PR 中的平台支持的密钥模式并在推送前拦截。当前仓库的 `secret_scanning_validity_checks` 由 GitHub 侧保持关闭（API 设置未生效，按 GitHub 可用性为准），不把它当作已启用能力 |
+| Dependabot alerts + security updates | 仓库 Settings → Code security and analysis 开启（已通过 API 开启） | 依赖图漏洞告警，并在有可用修复时自动创建安全更新 PR；Go 依赖仍遵守第 2 章“不新增未登记依赖” |
+| Dependabot 版本更新 | `.github/dependabot.yml` | 每周一 04:00（Asia/Shanghai）检查 `gomod /`、`npm /web`、`npm /test/e2e/playwright`、`github-actions /`；小版本/补丁按生态分组，大版本单独 PR；提交信息 `chore(deps):` / `chore(deps-dev):`。Docker 基础镜像不自动提 PR（需同步第 2 章版本表并通过 `versioncheck`） |
+| Dependency Review | `.github/workflows/dependency-review.yml`，PR 到 `main` 触发 | PR 中新增/变更依赖：高危及以上漏洞阻止合并（与 `pnpm audit --audit-level high` 对齐），`runtime` 与 `development` scope 都检查；`allow-licenses` 与 `go-licenses --allowed_licenses` 同一白名单。公开仓库免费。 |
+| CodeQL 代码扫描 | `.github/workflows/codeql.yml`，push/PR 到 `main`、每周定时、手动触发 | 使用 advanced setup（默认 setup 的 Go autobuild 无法先运行 CMake 生成品牌资源）：矩阵为 `go`（manual，`cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF` 后 `CGO_ENABLED=0 go build -tags ne ./...`）、`javascript-typescript`（none）、`actions`（none，扫描工作流本身）；结果上传 Security → Code scanning。告警不默认阻断合并，按需在 ruleset 中启用代码扫描合并保护。 |
+
+- 分支保护：`main` 的 required status checks 包含依赖审查与 CodeQL 各语言 job（见仓库 ruleset/branch protection）；分支保护与规则集也可能包含既有 CI。直接推送仍受 GitHub 权限控制。
+- 以后如果仓库改为 private，Code scanning、Dependency Review、Secret scanning 等需要 GitHub Code Security / Secret Protection（GHAS）付费能力；`govulncheck`、`pnpm audit`、Dependabot alerts / security updates 不依赖该许可，届时需重新评估。
+- 2027-01-02 评估过 `google/osv-scanner-action` 的 PR workflow：其主要覆盖与 `govulncheck`、`pnpm audit` 重叠，且为第三方可复用工作流；本仓库选择 GitHub 原生组合，暂不引入。若以后需要独立 OSV 数据库的 PR diff 视图或镜像 OS 包扫描，可作为补充单独评估，不改变本节的既有门禁。

@@ -1,0 +1,27 @@
+# 安全：GitHub 原生依赖审查（ADR-559）。公开仓库免费；只检查 PR 中新增或变更的依赖，
+# 覆盖漏洞与许可证；不改动现有 govulncheck / pnpm audit / 许可证检查。
+name: dependency-review
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: 依赖审查
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: 依赖审查（高危漏洞与许可证白名单）
+        uses: actions/dependency-review-action@v5
+        with:
+          # 与第 17.4 节安全门禁的 pnpm audit --audit-level high 对齐；高危及以上阻止合并。
+          fail-on-severity: high
+          # 现有 pnpm audit 覆盖全部依赖（含开发依赖），这里一并检查，避免 PR 绕过开发依赖漏洞。
+          fail-on-scopes: runtime, development
+          # 与 cmake/Checks.cmake 的 go-licenses --allowed_licenses 使用同一份白名单。
+          allow-licenses: >-
+            MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, PostgreSQL, Zlib, 0BSD, Unlicense, LicenseRef-MIT-Lucent

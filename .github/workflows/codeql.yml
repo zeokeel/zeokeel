@@ -1,0 +1,65 @@
+# 安全：CodeQL 代码扫描（ADR-559）。公开仓库免费；Go 用自定义构建步骤（品牌资源由 CMake 生成，
+# 正式构建使用 CGO_ENABLED=0 -tags ne），JavaScript/TypeScript 与 GitHub Actions 工作流无需构建。
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "30 19 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: go
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+    steps:
+      - uses: actions/checkout@v7
+      - name: 设置 Go
+        if: matrix.language == 'go'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: CMake 配置（生成品牌数据与扩展图标）
+        if: matrix.language == 'go'
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 初始化 CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      - name: 编译 Go（CGO_ENABLED=0，-tags ne）
+        if: matrix.language == 'go'
+        env:
+          GOFLAGS: -mod=readonly
+        run: CGO_ENABLED=0 go build -tags ne ./...
+      - name: 执行 CodeQL 分析
+        uses: github/codeql-action/analyze@v4
+        env:
+          GOFLAGS: -mod=readonly
+        with:
+          category: "/language:${{ matrix.language }}"
