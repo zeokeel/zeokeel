@@ -85,7 +85,8 @@ test('1440 浅色：助理回答渲染标题、列表、引用、表格、代码
   await imageToggle.click()
   const preview = answer.locator('[data-zk="md-image-preview"]')
   await expect(preview).toBeVisible()
-  expect(imageRequests).toBe(1)
+  // 图片是 loading="lazy"，点击后浏览器异步发起请求；不能同步断言计数（慢机器上预览已可见但请求尚未发出）。
+  await expect.poll(() => imageRequests, { timeout: 5000 }).toBe(1)
   await expect(preview).toHaveAttribute('src', '/agent/files/mock-chart-token')
   expect(await preview.getAttribute('referrerpolicy')).toBe('no-referrer')
   await expect(imageToggle).toContainText('收起图片')
