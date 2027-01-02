@@ -43,7 +43,7 @@ func newRuntimeSandboxMountCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().StringVar(&image, "image", image, "沙箱基础镜像（ext4）路径")
+	c.Flags().StringVar(&image, "image", image, "沙箱基础镜像（SquashFS + zstd）路径")
 	c.Flags().StringVar(&mountDir, "mount-dir", mountDir, "沙箱基础镜像挂载父目录")
 	return c
 }

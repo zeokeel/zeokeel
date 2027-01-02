@@ -2,7 +2,7 @@
 
 格式：背景 → 决策 → 后果。状态：已接受 / 部分采纳 / 不采纳 / 推迟（写明批次）/ 待定（ADR-250 起统一此写法）。
 
-> **当前交付以 ADR-454、ADR-455（2026-12-18）为准：** 单 compose 三镜像、Release 只发 compose、rootfs.img 内置本体镜像、cgroup 初始化进启动代码、全部功能默认开启。此前 ADR 中出现的 distroless 主镜像、rootfs.tar/import、sandbox overlay、Helm/Kubernetes/systemd 交付、compose 备份 sidecar、`runtime.enabled` 等开关，均为历史决策/实施记录，已被取代或删除；不要再作为当前部署说明引用。
+> **当前交付以 ADR-454、ADR-455（2026-12-18）、ADR-461、ADR-558 为准：** 单 compose 三镜像、Release 只发 compose、sandbox.img 内置本体镜像（自 ADR-558 起为 SquashFS + zstd 单层只读镜像）、cgroup 初始化进启动代码、全部功能默认开启。此前 ADR 中出现的 distroless 主镜像、rootfs.tar/import、sandbox overlay、Helm/Kubernetes/systemd 交付、compose 备份 sidecar、`runtime.enabled` 等开关，均为历史决策/实施记录，已被取代或删除；不要再作为当前部署说明引用。
 
 ## ADR-001 单进程、只依赖 PostgreSQL（已接受）
 
@@ -3836,7 +3836,7 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   7. **验收与发布**：本地先构建 rootfs.img 与本体镜像、跑通 compose、验证真实沙箱命令/重启/升级/备份，再 push 与重打 `v1.0.0`；CI 构建并推送本体镜像、生成该 tag 的 compose，Release 只附 compose；CI 产物需下载到全新目录 `docker compose up -d` 验证通过后发版完成。v1.0.0 仍只发布 linux/amd64（ADR-453 的架构范围保留）。
 - **后果：** 用户入口变为下载一个 compose 后 `docker compose up -d`，三个镜像分别来自 GHCR 与 Docker Hub（需要网络或内网镜像）；完全离线部署不再由 Release 直接提供，需自行同步镜像。CI 不再构建/导出 caddy、postgres 镜像或离线综合包。旧部署方式与旧脚本没有原位迁移路径；Release 资产和文档收敛为单一 compose。GHCR 包公开可见性、Docker Hub 可达性成为发布检查项。
 
-## ADR-455 rootfs.img 内置本体镜像 + 启动代码 cgroup 委派（已接受，2026-12-18；修订 ADR-225、ADR-189、ADR-298 的 rootfs 交付、loop 映射与 cgroup 交付部分；取代 ADR-225 的发布物/导入方式；第 3 条的 cgroup 交付方式已被 ADR-457 取代；镜像与挂载目录名已被 ADR-461 改为 `sandbox.img`、`/run/zeokeel/sandbox`）
+## ADR-455 rootfs.img 内置本体镜像 + 启动代码 cgroup 委派（已接受，2026-12-18；修订 ADR-225、ADR-189、ADR-298 的 rootfs 交付、loop 映射与 cgroup 交付部分；取代 ADR-225 的发布物/导入方式；第 3 条的 cgroup 交付方式已被 ADR-457 取代；镜像与挂载目录名已被 ADR-461 改为 `sandbox.img`、`/run/zeokeel/sandbox`；镜像格式已被 ADR-558 改为 SquashFS + zstd 单层只读镜像）
 
 - **背景：** 旧方案把 rootfs 作为独立 tar 发布，客户需要手工导入并解压成宿主机上的大量碎文件；或者把 rootfs 解压目录放在镜像层直接做沙箱 overlay lowerdir，存在嵌套 overlay 的兼容性风险且镜像/升级耦合。旧 prototype 另有独立初始化服务来绕开 Docker 容器内 `/sys/fs/cgroup` 只读；用户要求“用 img 这种磁盘镜像，升级方便，不需要解压出一堆碎文件，也不需要放到宿主机”“不要单独初始化服务，把 cgroup 初始化写进本体代码/入口”。
 - **决策：**
@@ -4975,3 +4975,13 @@ RLS 策略的期望 USING / WITH CHECK 文本与 `pg_policy` 反解析结果在�
   2. 个人助理系统提示增加任务推进纪律（计划/避免重复失败与只读空转/完成前逐项核验/阶段汇报）与 Office 文件先 `load_skill`、不确定命令查一次 help、回读未满足直接修改再验证、最终 `present_files` 的要求；工具技能小节要求在上下文压缩后重新 `load_skill`；压缩摘要提示改为五段交接结构（原始请求与约束、已验证结果、关键事实与决策、失败方法与错误、未完成与下一步），摘要转录上限改为窗口约 30% 字符（8k=2400、16k=4800、128k=38400），清理占位不进入转录。
   3. 新增 `test/fixtures/scenarios/work-environments.json`：150 条可执行的工作环境/需求组合场景（办公 30、运行时 30、循环/空转 30、命令审批安全 20、个人 MCP 10、构建模板与自检 30），由 `internal/platform` 与 `internal/assistant` 的 `TestWorkEnvMatrix` 逐条执行；另补真实部署个人自定义 MCP OAuth 向导 + 助理 whoami 的浏览器 UI 端到端测试。
 - **后果：** 默认更长的自动修复与续写提升构建成功率，但单轮耗时/成本上限略增（仍受 24 次模型调用与 6 次续写约束）；模板工具按需获取，不把模板目录本身塞进上下文；压缩请求更短、摘要信息更完整，小窗口任务不易压缩后失忆。测试新增/更新于 `internal/assistant`、`internal/platform`、`test/e2e/playwright/tests/real/38-live-personal-mcp-oauth.spec.ts`。
+
+## ADR-558 沙箱只读 lower 改为 SquashFS + zstd 单层镜像，统一由 CMake `sandbox-image` 目标构建（已接受，2027-01-02；修订 ADR-455 第 1、2 条与 ADR-461 的镜像格式说明，更新第 2.1、15.3.3、20.9.1、21.9.3 节）
+
+- **背景：** `sandbox.img` 原为 ext4 磁盘镜像（当前默认包清单约 2.0GB，随本体镜像分发），用户反馈镜像太大。调研（`docs/research/2027-01-02-sandbox-image-and-isolation-options.md`）显示体积大头是用户态工具（pandoc、Node、Python 库、字体、LibreOffice），不是沙箱机制；对旧 1.49GB 产物实测 SquashFS + zstd-15 为 437MB、SquashFS xz 405MB、EROFS zstd-15 559MB（128K cluster 495MB）。宿主内核支持矩阵为 5.11+（实测覆盖 Ubuntu 22.04 5.15、24.04 6.8、Debian 12 6.1、13 6.12），EROFS 的 zstd 压缩需 6.10+、file-backed mount 需 6.12+，超出当前基线。同时此前构建流程由 release/test CI 与文档直接调用 `deploy/rootfs/build-rootfs.sh`，不符合“所有编译/测试入口以 CMake 为准”（ADR-449）。
+- **决策：**
+  1. **只读 lower 改为 SquashFS + zstd 单层镜像**：`build-rootfs.sh --format img` 用 `mksquashfs -noappend -comp zstd -Xcompression-level 15 -repro-time $SOURCE_DATE_EPOCH` 生成 `sandbox.img`（文件名不变，内部文件系统为 SquashFS）；删除 `mkfs.ext4`/e2fsprogs 构建依赖，构建机改需 `squashfs-tools`。upper/workspace/会话临时空间仍保持 ext4 磁盘镜像（ADR-269、ADR-462）不变。
+  2. **挂载侧**：`internal/sandbox.MountSandboxImage` 仍以只读 loop 挂载，挂载类型改为 `squashfs`（`MS_RDONLY|MS_NOSUID|MS_NODEV`）；sha256 目录名、启动命令、overlay lowerdir、loop 前置条件均不变（loop 仍用于只读 lower 与每用户/每会话 ext4 镜像）。
+  3. **构建统一走 CMake**：`cmake/Dist.cmake` 新增 `sandbox-image` 目标（调用 `build-rootfs.sh --format img --out sandbox-img/sandbox.img`；需要 root/网络/squashfs-tools，运行 `sudo cmake --build build --target sandbox-image`）与 `sandbox-rootfs-tar` 目标（测试/调试用 `--format tar`）；`image` 目标依赖 `sandbox-image`。release.yml 的 sandbox-img job 与 test-go.yml 的真实 rootfs 步骤改为 CMake 目标并安装 `squashfs-tools`；`deploy/rootfs/README.md`、`deploy/Dockerfile` 注释与用户文档同步。
+  4. **不引入 EROFS/多 lower 分层/懒加载/更换沙箱运行时**：EROFS 超出当前内核基线且旧产物压缩率不如 SquashFS；分层与运行时替换留待出现可选组件、增量更新或安全合规需求时再评估（见调研文档 §8）。
+- **后果：** 按当前默认包清单本机实测 `sandbox.img` 为 **596MB**（2027-01-02，Debian 13.8 + Node 26.15 + Python/办公库 + LibreOffice/OfficeCLI，SquashFS + zstd-15；旧 1.49GB ext4 清单产物实测为 437MB），相比约 2.0GB 的 ext4 默认清单体积显著下降；挂载依赖内核 SquashFS + zstd 解压支持（Linux 4.14+，当前支持矩阵全覆盖）；构建机新增 `squashfs-tools` 依赖、去掉 `mkfs.ext4` 依赖；`image` 目标会先构建 `sandbox-image`（需要 root）；release.yml 不再直接调用 `build-rootfs.sh`。

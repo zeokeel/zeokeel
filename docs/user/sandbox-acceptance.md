@@ -50,7 +50,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 期望：
 
 - `/proc/self/cgroup` 为 `0::/init`（容器内进程已迁入叶子 `init`，路径相对容器自己的 cgroup，看不到宿主路径）；`/sys/fs/cgroup/zeokeel/cgroup.subtree_control` 含 `cpu memory pids`；
-- `/run/zeokeel/sandbox/<sha256>` 是只读 ext4 挂载（`ro`），sha256 与镜像内 `/app/sandbox.img` 对应；
+- `/run/zeokeel/sandbox/<sha256>` 是只读 SquashFS 挂载（`ro`），sha256 与镜像内 `/app/sandbox.img` 对应；
 
 ## 3. 运行时自检
 

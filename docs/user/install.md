@@ -1,12 +1,12 @@
 # 安装与部署
 
-> 适用于 v1.0.14。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
+> 适用于 v1.1.0。其他版本请用页面顶部的版本切换查看对应文档；第一次部署可以先看 [快速开始](getting-started.md)。
 
 ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三个容器**。Release 只发布这个 compose 文件，镜像从镜像仓库拉取：
 
 | 服务 | 镜像 | 来源 |
 |---|---|---|
-| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.0.14` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
+| `zeokeel` | `ghcr.io/zeokeel/zeokeel:v1.1.0` | ZeoKeel 在 GHCR 的公开镜像（含本体与沙箱 `sandbox.img`） |
 | `db` | `postgres:19.0` | Docker Hub 官方镜像 |
 | `caddy` | `caddy:2.11.9-alpine` | Docker Hub 官方镜像（唯一对外入口，自动 HTTPS） |
 
@@ -24,9 +24,9 @@ ZeoKeel 只提供一种部署方式：**一个 `docker-compose.yaml`，启动三
 | 内核 | Linux ≥ 5.11（推荐 6.1 及以上）、cgroup v2（`stat -fc %T /sys/fs/cgroup` 输出 `cgroup2fs`）、user namespace 可用 |
 | loop | 宿主机 loop 模块可用、容器有 loop 设备访问权限（compose 以 `device_cgroup_rules: ['b 7:* rmw', 'c 10:237 rmw']` 放行；`/dev/loop-control` 节点不存在时启动代码会按 10:237 自行 `mknod`，不需要 compose 映射设备节点）。沙箱的 `sandbox.img` 只读挂载与每用户磁盘限额都依赖 loop；宿主缺少 loop 模块/权限时平台仍可启动，但沙箱自动降级并打印原因 |
 | 数据盘 | 运行 compose 的目录应在本地 ext4/xfs（至少 `./data/users` 所在文件系统）；不要放在 NFS/tmpfs，否则沙箱 overlay 与磁盘镜像可能不可用 |
-| 资源 | 至少 4 核、4 GB 内存，按员工数选档位见下文 "推荐配置"；本体镜像下载约 0.8 GB、解压后约 3.1 GB |
+| 资源 | 至少 4 核、4 GB 内存，按员工数选档位见下文 "推荐配置"；本体镜像下载约 0.8 GB、解压后约 1.7 GB（v1.1.0 起沙箱镜像为 SquashFS + zstd） |
 | 数据盘规划 | `./data/users` 里每个员工一个工作区磁盘镜像（默认上限 2 GB），每个助理会话一个临时空间镜像（默认上限 2 GB，会话结束即删除）；都是稀疏文件，按实际写入占用。容量按下文 "推荐配置" 的硬盘一栏预留，上限可在管理界面调整（见第 4 节） |
-| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.0.14`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
+| 网络 | 可拉取 `ghcr.io/zeokeel/zeokeel:v1.1.0`、`postgres:19.0`、`caddy:2.11.9-alpine`；离线环境需自行把三个镜像同步到内网 registry（Release 不提供镜像 tar） |
 
 ### 版本要求
 
@@ -89,7 +89,7 @@ Release 页面只提供一个 `docker-compose.yaml`：
 
 ```bash
 mkdir zeokeel && cd zeokeel
-curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.0.14/docker-compose.yaml
+curl -fsSLO https://github.com/zeokeel/zeokeel/releases/download/v1.1.0/docker-compose.yaml
 
 # 可选：首次启动前按需编辑 docker-compose.yaml（见第 4 节）
 docker compose up -d
@@ -151,7 +151,7 @@ docker compose exec zeokeel ls /sys/fs/cgroup
 docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 ```
 
-确认 `/sys/fs/cgroup` 是委派后的 cgroup2 视图、`/run/zeokeel/sandbox/<sha256>` 是只读 ext4 挂载；`runtime doctor` 最后一行应为「必需检查全部通过」，其中 `cgroup`、`rootfs`、`sandbox-traverse`、`base-image`、`base-image-tools`（含 bash、python3、node、zeokeel-call、officecli、soffice、tesseract）、`disk`、`capabilities` 为 OK，`runtime selftest` 应输出 Python 3 与 v26 两行。宿主不支持时启动日志会给出降级原因。
+确认 `/sys/fs/cgroup` 是委派后的 cgroup2 视图、`/run/zeokeel/sandbox/<sha256>` 是只读 SquashFS 挂载；`runtime doctor` 最后一行应为「必需检查全部通过」，其中 `cgroup`、`rootfs`、`sandbox-traverse`、`base-image`、`base-image-tools`（含 bash、python3、node、zeokeel-call、officecli、soffice、tesseract）、`disk`、`capabilities` 为 OK，`runtime selftest` 应输出 Python 3 与 v26 两行。宿主不支持时启动日志会给出降级原因。
 
 **助理对话验证（可选）：** 配置模型后，用测试账号让助理执行 `python3 --version && node --version && pwd && df -h /mnt/workspace`，确认工作目录 `/mnt/workspace`、配额与预装办公软件；完整验收步骤见 [助理电脑上线验收](sandbox-acceptance.md)。
 
@@ -237,6 +237,7 @@ docker compose exec zeokeel sh -c 'grep /run/zeokeel/sandbox /proc/mounts'
 
 | 版本 | 日期 | 平台库结构版本 | 能否直接回到上一版 |
 |---|---|---|---|
+| v1.1.0 | 2027-01-02 | 82 | 能 |
 | v1.0.14 | 2026-12-31 | 82 | 能 |
 | v1.0.13 | 2026-12-28 | 82 | 能 |
 | v1.0.12 | 2026-12-27 | 82 | **不能**，需恢复升级前的备份 |
@@ -371,7 +372,7 @@ docker compose exec zeokeel zeokeel version
 
 ```bash
 docker compose down                       # 停止并删除容器与网络，数据保留在 ./data
-docker image rm ghcr.io/zeokeel/zeokeel:v1.0.14 postgres:19.0 caddy:2.11.9-alpine
+docker image rm ghcr.io/zeokeel/zeokeel:v1.1.0 postgres:19.0 caddy:2.11.9-alpine
 ```
 
 确认不再需要数据（或已另行备份，含 KEK）后，再删除整个部署目录。删除 `./data` 后数据无法恢复。

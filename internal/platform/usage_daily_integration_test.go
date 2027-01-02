@@ -19,6 +19,8 @@ func TestUsageDeptSnapshotAndDailyLedger(t *testing.T) {
 	e.isolateSettings(t, SettingUsageDailyThrough, SettingUsageRetentionDays)
 	loc, _ := time.LoadLocation(e.svc.summaryLoc())
 	now := time.Now().In(loc)
+	// 固定时钟：today、预扣写入与 RollupUsageDaily 必须使用同一时刻，午夜整点运行时不会把明细归到另一天。
+	e.svc.d.Now = func() time.Time { return now }
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	model := uniq("ledger_m")
 	deptA := e.seedBillingDept(t, uniq("ledger_a"))

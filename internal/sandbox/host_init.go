@@ -19,13 +19,13 @@ import (
 //   - PrepareCgroup（ADR-457）：compose 使用 cgroup: private，不挂载宿主 cgroup 树。把容器自己的 /sys/fs/cgroup
 //     重新挂成可写 cgroup2，把现有进程迁入叶子 init，再在根与 zeokeel 子树启用 cpu/memory/pids；
 //     沙箱 cgroup 嵌套在容器 cgroup 之下，受容器资源限制约束。
-//   - MountSandboxImage（ADR-455、ADR-461）：把镜像内置的只读 ext4 sandbox.img 挂到 /run/zeokeel/sandbox/<sha>，
+//   - MountSandboxImage（ADR-455、ADR-461、ADR-558）：把镜像内置的只读 SquashFS（zstd）sandbox.img 挂到 /run/zeokeel/sandbox/<sha>，
 //     供沙箱 overlay 作为 lowerdir；挂载父目录固定 0755，不受入口脚本 umask 影响。
 
 const (
 	// DefaultCgroupTarget 是容器内的 cgroup2 挂载点。
 	DefaultCgroupTarget = "/sys/fs/cgroup"
-	// DefaultSandboxImage 是本体镜像内置的沙箱基础镜像（ext4）。
+	// DefaultSandboxImage 是本体镜像内置的沙箱基础镜像（SquashFS + zstd 单层只读镜像）。
 	DefaultSandboxImage = "/app/sandbox.img"
 	// DefaultSandboxMountDir 是沙箱基础镜像的挂载父目录（容器内 tmpfs）。
 	DefaultSandboxMountDir = "/run/zeokeel/sandbox"
@@ -122,7 +122,7 @@ func delegateNestedCgroup(ctx context.Context, root string, write func(path, con
 	return nil
 }
 
-// MountSandboxImage 计算 sandbox.img 的 sha256，并以只读 loop 方式挂载到 mountDir/<sha>。
+// MountSandboxImage 计算 sandbox.img 的 sha256，并以只读 loop 方式挂载 SquashFS 镜像到 mountDir/<sha>。
 // 已挂载（目录下存在 rootfs 版本标记）时幂等返回；返回 sha256。
 func MountSandboxImage(ctx context.Context, image, mountDir string) (string, error) {
 	if image == "" {
@@ -148,7 +148,7 @@ func MountSandboxImage(ctx context.Context, image, mountDir string) (string, err
 	if err := ensureTraversableDir(target); err != nil {
 		return "", err
 	}
-	if err := attachReadOnlyExt4(image, target); err != nil {
+	if err := attachReadOnlySquashFS(image, target); err != nil {
 		_ = os.RemoveAll(target)
 		return "", err
 	}
@@ -203,8 +203,8 @@ func sandboxImageSHA256(ctx context.Context, path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// attachReadOnlyExt4 用 LOOP_CONFIGURE + AUTOCLEAR 把只读 ext4 镜像挂到 target。
-func attachReadOnlyExt4(image, target string) error {
+// attachReadOnlySquashFS 用 LOOP_CONFIGURE + AUTOCLEAR 把只读 SquashFS（zstd）镜像挂到 target。
+func attachReadOnlySquashFS(image, target string) error {
 	imgF, err := os.Open(image)
 	if err != nil {
 		return fmt.Errorf("打开沙箱镜像失败: %w", err)
@@ -244,7 +244,7 @@ func attachReadOnlyExt4(image, target string) error {
 			}
 			return lastErr
 		}
-		merr := unix.Mount(dev, target, "ext4", unix.MS_RDONLY|unix.MS_NOSUID|unix.MS_NODEV, "")
+		merr := unix.Mount(dev, target, "squashfs", unix.MS_RDONLY|unix.MS_NOSUID|unix.MS_NODEV, "")
 		_ = loopF.Close()
 		if merr != nil {
 			return fmt.Errorf("只读挂载沙箱镜像到 %q 失败: %w", target, merr)

@@ -3,12 +3,14 @@ package sandbox
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 )
 
 func TestSandboxImageDefaults(t *testing.T) {
@@ -39,9 +41,9 @@ func TestMountSandboxImageMountDirIgnoresUmask(t *testing.T) {
 	defer syscall.Umask(old)
 	dir := t.TempDir()
 	image := filepath.Join(dir, "sandbox.img")
-	require.NoError(t, os.WriteFile(image, []byte("不是 ext4"), 0o644))
+	require.NoError(t, os.WriteFile(image, []byte("不是 SquashFS 镜像"), 0o644))
 	mountDir := filepath.Join(dir, "run", "zeokeel", "sandbox")
-	// 不是合法 ext4（非 root 时也拿不到 loop 设备），挂载必然失败；但挂载父目录必须已建好且可穿越。
+	// 不是合法 SquashFS（非 root 时也拿不到 loop 设备），挂载必然失败；但挂载父目录必须已建好且可穿越。
 	_, err := MountSandboxImage(context.Background(), image, mountDir)
 	require.Error(t, err)
 	// 新建的每一级（run、run/zeokeel、run/zeokeel/sandbox）都必须是 0755，不只是最后一级。
@@ -50,6 +52,46 @@ func TestMountSandboxImageMountDirIgnoresUmask(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, os.FileMode(0o755), st.Mode().Perm(), p)
 	}
+}
+
+// TestMountSandboxImageSquashFS：只读 lower 镜像为 SquashFS（zstd）单层镜像，MountSandboxImage 以只读 loop 挂载后
+// 能看到镜像内文件，且 /proc/self/mountinfo 记录的文件系统类型为 squashfs（ADR-558）。
+func TestMountSandboxImageSquashFS(t *testing.T) {
+	if testing.Short() {
+		t.Skip("真实 loop 挂载测试")
+	}
+	if os.Geteuid() != 0 {
+		t.Skip("需要 root 与 loop 设备")
+	}
+	mksquashfs, err := exec.LookPath("mksquashfs")
+	if err != nil {
+		t.Skip("缺少 mksquashfs（squashfs-tools）")
+	}
+	if _, err := os.Stat("/dev/loop-control"); err != nil {
+		t.Skip("缺少 /dev/loop-control")
+	}
+	dir := t.TempDir()
+	root := filepath.Join(dir, "root")
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "etc"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "etc", "zeokeel-rootfs-release"), []byte("ZEOKEEL_ROOTFS_VERSION=test\n"), 0o644))
+	image := filepath.Join(dir, "sandbox.img")
+	if out, err := exec.Command(mksquashfs, root, image, "-noappend", "-quiet", "-no-progress", "-comp", "zstd").CombinedOutput(); err != nil {
+		t.Fatalf("生成 SquashFS 测试镜像失败: %v\n%s", err, out)
+	}
+	mountDir := filepath.Join(dir, "sandbox")
+	sha, err := MountSandboxImage(context.Background(), image, mountDir)
+	require.NoError(t, err)
+	target := filepath.Join(mountDir, sha)
+	defer func() {
+		_ = unix.Unmount(target, unix.MNT_DETACH)
+		_ = os.RemoveAll(mountDir)
+	}()
+	data, err := os.ReadFile(filepath.Join(target, "etc", "zeokeel-rootfs-release"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), "ZEOKEEL_ROOTFS_VERSION=test")
+	mountinfo, err := os.ReadFile("/proc/self/mountinfo")
+	require.NoError(t, err)
+	require.Contains(t, string(mountinfo), " - squashfs ")
 }
 
 func TestSandboxImageSHA256(t *testing.T) {

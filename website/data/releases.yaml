@@ -1,4 +1,12 @@
 # 摘自仓库 docs/releases/<版本>.md；新版本加在最前面
+- version: v1.1.0
+  date: 2027-01-02
+  items:
+    - 沙箱基础镜像改为 SquashFS + zstd 单层只读镜像：当前默认包清单约 2.0GB 降到 596MB；挂载与隔离模型不变。
+    - 沙箱构建统一走 CMake：新增 sandbox-image / sandbox-rootfs-tar 目标，发布与测试流水线改用 CMake 目标；源码构建机需安装 squashfs-tools。
+    - 个人助理对话前端收尾：同源图片按需预览、引用来源上移、手机附件条数量与滑动提示。
+    - 助手提示词、循环与工具更新（template_get、提交前自检、压缩摘要结构与 150 场景矩阵）。
+    - 修复跨月分区等测试稳定性问题；无数据库迁移，可直接回滚到 v1.0.14。
 - version: v1.0.14
   date: 2026-12-31
   items:

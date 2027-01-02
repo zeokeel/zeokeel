@@ -201,7 +201,9 @@ func TestRoutineRecordTriggerSaveRejectedWhenUnreadable(t *testing.T) {
 }
 
 func TestRoutineDateTriggerFiresPerRecord(t *testing.T) {
-	e := newTestEnv(t)
+	now := time.Now()
+	// 固定本次测试的时钟：否则 RoutineTick 与下面的期望值各自取 time.Now()，跨上海零点时日期会差一天。
+	e := newTestEnv(t, func(d *Deps) { d.Now = func() time.Time { return now } })
 	ctx := context.Background()
 	r1, r2 := uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7())
 	src := &fakeRoutineSource{due: []RoutineRecordRef{{ID: r1, Title: "A 合同"}, {ID: r2, Title: "B 合同"}}}
@@ -222,7 +224,7 @@ func TestRoutineDateTriggerFiresPerRecord(t *testing.T) {
 	if c := e.count(t, `SELECT count(*) FROM platform.agent_routine_run WHERE routine_id = $1 AND trigger = 'event' AND status = 'running' AND task_id IS NOT NULL`, id); c != 2 {
 		t.Fatalf("应为两条到期记录各建一个任务，实际 %d", c)
 	}
-	want := time.Now().In(mustLoc(t, "Asia/Shanghai")).AddDate(0, 0, 7).Format("2006-01-02")
+	want := now.In(mustLoc(t, "Asia/Shanghai")).AddDate(0, 0, 7).Format("2006-01-02")
 	last := src.calls[len(src.calls)-1]
 	if !strings.Contains(last.Filter, `"end_date","op":"eq","value":"`+want+`"`) || last.Limit != 50 {
 		t.Fatalf("到期查询 = %+v", last)

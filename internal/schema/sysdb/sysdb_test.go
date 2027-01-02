@@ -19,6 +19,11 @@ import (
 )
 
 func provision(t *testing.T) (*storetest.Env, store.AppNames) {
+	return provisionAt(t, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
+}
+
+// provisionAt 以指定时间建立应用系统表；需要按真实当前时间验证升级预建分区的用例使用 provisionAt。
+func provisionAt(t *testing.T, now time.Time) (*storetest.Env, store.AppNames) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("集成测试")
@@ -29,7 +34,7 @@ func provision(t *testing.T) (*storetest.Env, store.AppNames) {
 	ctx := context.Background()
 	for i := 0; i < 2; i++ { // 第二次执行应跳过（可续跑）
 		err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
-			return sysdb.CreateSystemTables(ctx, tx, key, time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC))
+			return sysdb.CreateSystemTables(ctx, tx, key, now)
 		})
 		if err != nil {
 			t.Fatalf("第 %d 次建系统表: %v", i+1, err)

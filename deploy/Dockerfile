@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # ZeoKeel 容器镜像（规格第 2.1 节、第 15.3 节、第 17.5 节）。在仓库根目录构建：
 #
-#   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+#   sudo cmake --build build --target sandbox-image   # 生成 sandbox-img/sandbox.img（SquashFS + zstd 单层只读镜像）
 #   deploy/connectors/build-connectors.sh --arch amd64 --out connectors/connectors.tar
 #   docker buildx build -f deploy/Dockerfile \
 #     --platform linux/amd64 \
@@ -104,8 +104,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     cp dict/dict.txt dict/LICENSE /out/app/dict/ && cp LICENSE /out/app/LICENSE
 
 # ---- 唯一运行时镜像：Debian + 本体二进制 + 启动代码 + sandbox.img（沙箱全功能）----
-# 构建前先产出 sandbox.img 与连接器包：
-#   sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+# 构建前先产出 sandbox.img（SquashFS + zstd 单层只读镜像）与连接器包：
+#   sudo cmake --build build --target sandbox-image
 #   deploy/connectors/build-connectors.sh --arch amd64 --out connectors/connectors.tar
 #   docker buildx build --build-context sandbox-img=sandbox-img --build-context connectors=connectors -f deploy/Dockerfile -t zeokeel:v1.2.3 .
 # sandbox.img 通过 named build context 注入，不进入主构建上下文（避免 COPY . . 重复拷贝与缓存失效）。

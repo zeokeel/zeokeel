@@ -19,13 +19,36 @@ add_custom_target(notices
   VERBATIM)
 add_dependencies(notices web-install)
 
+set(ZEOKEEL_SANDBOX_IMAGE "${CMAKE_SOURCE_DIR}/sandbox-img/sandbox.img" CACHE FILEPATH
+  "沙箱基础镜像输出路径（SquashFS + zstd 单层只读镜像）")
+set(ZEOKEEL_ROOTFS_TAR "${CMAKE_BINARY_DIR}/rootfs/zeokeel-rootfs.tar" CACHE FILEPATH
+  "开发/测试用 rootfs 目录打包输出（--format tar，不进入交付）")
+
+# 沙箱基础镜像（SquashFS + zstd 单层只读镜像）：统一由 CMake 目标构建，调用 deploy/rootfs/build-rootfs.sh。
+# 需要 root（chroot/挂载/归一属主）、网络与 squashfs-tools；运行：sudo cmake --build build --target sandbox-image。
+add_custom_target(sandbox-image
+  COMMAND "${BASH_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/deploy/rootfs/build-rootfs.sh"
+    --format img --out "${ZEOKEEL_SANDBOX_IMAGE}"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  COMMENT "构建 sandbox.img（SquashFS + zstd 单层只读镜像）..."
+  USES_TERMINAL
+  VERBATIM)
+
+# 测试/调试用 rootfs 目录打包（--format tar，不进入交付）：test-go 的真实 rootfs 用例通过它构建。
+add_custom_target(sandbox-rootfs-tar
+  COMMAND "${BASH_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/deploy/rootfs/build-rootfs.sh"
+    --format tar --out "${ZEOKEEL_ROOTFS_TAR}"
+  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  COMMENT "构建测试/调试用 rootfs tar..."
+  USES_TERMINAL
+  VERBATIM)
+
+get_filename_component(ZEOKEEL_SANDBOX_IMG_DIR "${ZEOKEEL_SANDBOX_IMAGE}" DIRECTORY)
 add_custom_target(image
-  COMMAND "${BASH_EXECUTABLE}" -c
-    "test -f '${CMAKE_SOURCE_DIR}/sandbox-img/sandbox.img' || { echo '缺少 sandbox-img/sandbox.img：先运行 sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img'; exit 1; }"
   COMMAND "${BASH_EXECUTABLE}" -c
     "test -f '${CMAKE_SOURCE_DIR}/connectors/connectors.tar' || deploy/connectors/build-connectors.sh --arch amd64 --out '${CMAKE_SOURCE_DIR}/connectors/connectors.tar'"
   COMMAND "${DOCKER_EXECUTABLE}" buildx build -f "${CMAKE_SOURCE_DIR}/deploy/Dockerfile" --load
-    --build-context "sandbox-img=${CMAKE_SOURCE_DIR}/sandbox-img"
+    --build-context "sandbox-img=${ZEOKEEL_SANDBOX_IMG_DIR}"
     --build-context "connectors=${CMAKE_SOURCE_DIR}/connectors"
     -t "${ZEOKEEL_IMAGE}"
     --build-arg "VERSION=${ZEOKEEL_VERSION}"
@@ -35,6 +58,7 @@ add_custom_target(image
   WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
   USES_TERMINAL
   VERBATIM)
+add_dependencies(image sandbox-image)
 
 add_custom_target(playwright-install
   COMMAND "${PNPM_EXECUTABLE}" install --frozen-lockfile

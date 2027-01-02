@@ -413,10 +413,16 @@ func TestEnsurePartitionsOnStart(t *testing.T) {
 	te := newTestEnv(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
-	future := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	futureTime := time.Date(now.Year(), now.Month()+3, 1, 0, 0, 0, 0, time.UTC)
+	future := futureTime.Format("200601")
 	old := time.Date(now.Year(), now.Month()-12, 1, 0, 0, 0, 0, time.UTC)
 	if err := store.MigratorTx(ctx, te.env.Migrator, store.MigratorTxOptions{Role: store.RolePlatformOwner}, func(ctx context.Context, tx pgx.Tx) error {
 		if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "sandbox_egress", old, 0); err != nil {
+			return err
+		}
+		// 共享测试库的建库时间可能早于当前月（跨月时预建的未来分区不覆盖 future）：先确保它存在再删，
+		// 否则 DROP 不存在的表会失败，也测不到 EnsurePartitions 补建。
+		if err := store.EnsureMonthlyPartitions(ctx, tx, store.PlatformSchema, "sandbox_egress", futureTime, 0); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `DROP TABLE platform.sandbox_egress_`+future+`; DROP TABLE platform.call_log_default`)

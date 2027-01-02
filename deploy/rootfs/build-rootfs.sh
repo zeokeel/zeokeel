@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 构建沙箱根文件系统镜像 zeokeel-rootfs-<YYYYMMDD>.<ext>（第 20.9.1 节、15.3.3；ADR-225）。
 #
-# 运行时是自研的（namespace / cgroup v2 / overlay），rootfs 是只读 ext4 磁盘镜像（--format img）：本脚本**不使用 docker**。
+# 运行时是自研的（namespace / cgroup v2 / overlay），rootfs 是只读 SquashFS（zstd）单层镜像（--format img）：本脚本**不使用 docker**。
 # 默认（也是唯一）方法 bootstrap：
 #   1. 下载 debuerreotype 官方 Debian trixie slim 最小 rootfs，按 sources.lock 校验 sha256；
 #   2. 解压到临时目录，apt 源换成国内 Debian 镜像（ROOTFS_DEBIAN_MIRROR 可改），下载缓存放在 --cache-dir/apt-archives 供下次复用；
@@ -12,12 +12,13 @@
 #      写默认国内源：npm 内置 npmrc、/etc/pip.conf、/etc/uv/uv.toml（ADR-418；平台执行命令时再以环境变量覆盖）；
 #   4. 放入静态 zeokeel-call（build-call-client.sh）；实际校验 npx/uv/uvx/pnpm/yarn 与源配置；写 /etc/zeokeel-rootfs-release；
 #   5. 清 apt 缓存/日志，卸载挂载；归一属主权限（internal/sandbox/README.md 的 lower 约束）；
-#   6. 固定 mtime、按名排序写 ext4 镜像（--format img，mkfs.ext4 -d）或可复现 tar（--format tar，仅调试），旁写 .sha256。
+#   6. 固定 mtime 写 SquashFS + zstd 单层只读镜像（--format img，mksquashfs -repro-time）或可复现 tar（--format tar，仅调试），旁写 .sha256。
 # 产物只作为本体镜像构建输入（sandbox-img/sandbox.img）；运行时由启动代码只读 loop 挂载，不落宿主机、不需要用户手工导入。
 #
-# 另有两个子命令供测试与高级用法（不需要网络）：
+# 另有三个子命令供测试与高级用法（不需要网络）：
 #   --normalize DIR        只对已解压的 rootfs 目录做属主/权限归一
 #   --pack DIR OUT.tar     只做可复现打包（SOURCE_DATE_EPOCH 决定 mtime）
+#   --pack-img DIR OUT.img 只做 SquashFS + zstd 只读镜像打包（SOURCE_DATE_EPOCH 固定时间戳）
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -100,18 +101,19 @@ npm/npx/corepack（pnpm、yarn）/uv/uvx/curl/git/jq 等常用工具 + 办公软
 matplotlib/pandoc/poppler-utils/ripgrep/fonts-noto-cjk + /usr/local/bin/zeokeel-call），并输出 sha256。
 镜像内默认国内源：npm → registry.npmmirror.com；pip/uv → 阿里云 PyPI 镜像；apt → 中科大（USTC）Debian 镜像。
 不需要 docker：方法 bootstrap = 官方 Debian 最小 rootfs + chroot 内 apt + Node 官方二进制。
-构建机需要 root、网络、curl、tar、xz、chroot、go；构建 ext4 img 还需要 e2fsprogs（mkfs.ext4）。
+构建机需要 root、网络、curl、tar、xz、chroot、go；构建 SquashFS img 还需要 squashfs-tools（mksquashfs）。
 产物 img 仅作为本体镜像的构建输入（sandbox-img/sandbox.img），运行时由启动代码只读 loop 挂载，不落宿主机。
 
 选项:
   --out-dir DIR       产物目录（默认 ./dist/rootfs；亦可 ROOTFS_OUT_DIR）
   --out FILE          直接指定产物路径（覆盖 --out-dir 与默认文件名；亦可 ROOTFS_OUT）
-  --format FORMAT     产物格式：img（ext4 磁盘镜像，构建机需 mkfs.ext4；本体镜像内置）| tar（目录打包，仅开发/兼容；默认 tar）
+  --format FORMAT     产物格式：img（SquashFS + zstd 单层只读镜像，构建机需 mksquashfs；本体镜像内置）| tar（目录打包，仅开发/兼容；默认 tar）
   --cache-dir DIR     下载缓存目录（默认 ~/.cache/zeokeel-rootfs；已存在且校验通过则不重复下载）
   --arch ARCH         amd64（默认）| arm64
   --method MODE       bootstrap（默认且唯一；docker/debootstrap 方法已移除，见 ADR-225）
   --normalize DIR     只对已解压的 rootfs 目录做属主/权限归一（需 root）
   --pack DIR OUT      只把目录可复现地打包为 OUT（mtime 取 SOURCE_DATE_EPOCH）
+  --pack-img DIR OUT  只把目录可复现地打包为 SquashFS + zstd 只读镜像 OUT（时间戳取 SOURCE_DATE_EPOCH）
   --help, -h          显示本帮助
 
 环境变量:
@@ -123,16 +125,18 @@ matplotlib/pandoc/poppler-utils/ripgrep/fonts-noto-cjk + /usr/local/bin/zeokeel-
   ROOTFS_PYPI_INDEX       镜像内 pip/uv/uvx 默认源（默认 https://mirrors.aliyun.com/pypi/simple/）
                           两者只是镜像内默认值；平台执行命令时按"运行环境 → 软件源"设置注入环境变量覆盖
 USAGE
-  usage_env_source_date_epoch "tar 内统一 mtime（默认当日 00:00 UTC）；文件名日期取自该时间"
+  usage_env_source_date_epoch "打包统一 mtime（SquashFS 镜像/tar，默认当日 00:00 UTC）；文件名日期取自该时间"
   cat <<'USAGE'
   ROOTFS_OUT / ROOTFS_OUT_DIR / ROOTFS_CACHE_DIR / ROOTFS_ARCH
 
 产物:
-  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>        rootfs（img=ext4 镜像；tar=目录打包）
+  <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>        rootfs（img=SquashFS + zstd 只读镜像；tar=目录打包）
   <out-dir>/zeokeel-rootfs-<YYYYMMDD>.<ext>.sha256 sha256（runtime.base_image 值 / 镜像 digest 参考）
 
 容器交付:
-  构建 img 后放到 sandbox-img/sandbox.img，作为 docker buildx --build-context sandbox-img=sandbox-img 的输入；
+  通过 CMake 目标构建（推荐）：sudo cmake --build build --target sandbox-image
+    （等价于本脚本 --format img --out sandbox-img/sandbox.img）；
+  产物作为 docker buildx --build-context sandbox-img=sandbox-img 的输入；
   本体镜像内置 /app/sandbox.img，启动代码只读 loop 挂载到 /run/zeokeel/sandbox/<sha256>。
   用户无需手工导入 rootfs，也不需要宿主机 rootfs 目录。
 USAGE
@@ -166,21 +170,20 @@ pack_rootfs() {
   chmod 0644 "$out"
 }
 
-# pack_rootfs_img DIR OUT：把 rootfs 目录写入只读 ext4 磁盘镜像（镜像内置，运行时 loop 挂载，不落宿主机碎文件）。
-# 目录内属主/权限/内容由 normalize_rootfs 归一；mkfs.ext4 -d 直接写入镜像文件，不需要 loop 设备。
+# pack_rootfs_img DIR OUT：把 rootfs 目录写入只读 SquashFS + zstd 单层镜像（镜像内置，运行时 loop 挂载，不落宿主机碎文件）。
+# 目录内属主/权限/内容由 normalize_rootfs 归一；-repro-time 固定全部时间戳，保证同一目录重复打包结果一致。
 pack_rootfs_img() {
-  local dir="$1" out="$2" bytes size
+  local dir="$1" out="$2" epoch="${SOURCE_DATE_EPOCH:-}"
   [[ -d "$dir" ]] || die "目录不存在: $dir"
-  require_cmds mkfs.ext4 truncate
+  require_cmds mksquashfs
+  [[ -n "$epoch" ]] || epoch="$(release_epoch day)"
   mkdir -p "$(dirname "$out")"
-  bytes="$(du -sb "$dir" | cut -f1)"
-  # 10% + 64 MiB 余量，按 4 KiB 对齐；mkfs.ext4 -d 需要文件预先足够大
-  size=$(( (bytes * 11 / 10 + 64 * 1024 * 1024 + 4095) / 4096 * 4096 ))
   rm -f "$out.tmp.$$"
-  truncate -s "$size" "$out.tmp.$$"
-  mkfs.ext4 -q -F -m 0 -L zeokeel-rootfs \
-    -E root_owner=0:0 -U 00000000-0000-0000-0000-000000000000 \
-    -d "$dir" "$out.tmp.$$"
+  if ! env -u SOURCE_DATE_EPOCH mksquashfs "$dir" "$out.tmp.$$" -noappend -quiet -no-progress \
+    -comp zstd -Xcompression-level 15 -repro-time "$epoch"; then
+    rm -f "$out.tmp.$$"
+    die "生成 SquashFS 镜像失败"
+  fi
   mv -f "$out.tmp.$$" "$out"
   chmod 0644 "$out"
 }
@@ -223,6 +226,7 @@ while [[ $# -gt 0 ]]; do
     --format) require_arg "$1" $# 1; format="$2"; shift 2 ;;
     --normalize) require_arg "$1" $# 1 "--normalize 需要目录参数"; normalize_rootfs "$2"; exit 0 ;;
     --pack) require_arg "$1" $# 2 "--pack 需要 DIR OUT 两个参数"; pack_rootfs "$2" "$3"; exit 0 ;;
+    --pack-img) require_arg "$1" $# 2 "--pack-img 需要 DIR OUT 两个参数"; pack_rootfs_img "$2" "$3"; exit 0 ;;
     --help|-h) usage; exit 0 ;;
     *) echo "错误: 未知参数 $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -659,6 +663,7 @@ cat <<INFO
 ==> 已生成沙箱根文件系统发布物
   文件:    $out（$(du -h "$out" | cut -f1)）
   sha256:  $sha（已写入 $(basename "$out").sha256）
+  格式:    img=SquashFS + zstd 单层只读镜像；tar=目录打包（仅调试）
   内容:    Debian $deb_ver（$deb_suite slim）+ Python $py_ver + Node $node_ver + corepack $corepack_ver + uv $uv_ver + OfficeCLI $officecli_ver + LibreOffice（PDF 导出）+ zeokeel-call
   默认源:  npm $npm_registry；PyPI $pypi_index；apt $debian_mirror
   软件包:  ${packages[*]}

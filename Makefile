@@ -36,7 +36,7 @@ endif
 CMAKE_TARGETS := build test test-short test-fast test-e2e test-dev \
 	brand-assets brand-apply test-browser-extension package-browser-extension \
 	archcheck webcheck fmt lint versioncheck routecheck speccheck \
-	notices web-build image fuzz chaos perf
+	notices web-build sandbox-image sandbox-rootfs-tar image fuzz chaos perf
 
 .PHONY: configure all test-playwright $(CMAKE_TARGETS)
 

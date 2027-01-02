@@ -47,15 +47,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - name: 安装 e2fsprogs
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends e2fsprogs
-      - name: 构建 ext4 rootfs 镜像
+      - name: 安装 squashfs-tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends squashfs-tools
+      - name: 配置 CMake
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
+      - name: 构建 SquashFS + zstd rootfs 镜像（CMake target sandbox-image）
         run: |
           set -euo pipefail
-          mkdir -p sandbox-img
           sudo env "PATH=$PATH" "HOME=$HOME" \
-            deploy/rootfs/build-rootfs.sh --format img --out "$PWD/sandbox-img/sandbox.img"
+            cmake --build build --target sandbox-image
           ls -lh sandbox-img/sandbox.img
+          ls -lh sandbox-img/sandbox.img.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: sandbox-img

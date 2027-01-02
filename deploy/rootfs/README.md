@@ -1,6 +1,6 @@
 # 沙箱 rootfs 构建（开发者文档）
 
-该目录构建沙箱的用户态根文件系统。**产物是 `sandbox.img`（ext4 磁盘镜像），只作为 ZeoKeel 本体镜像的构建输入**，不单独发布，也不面向用户手工导入。
+该目录构建沙箱的用户态根文件系统。**产物是 `sandbox.img`（SquashFS + zstd 单层只读镜像），只作为 ZeoKeel 本体镜像的构建输入**，不单独发布，也不面向用户手工导入（ADR-558）。
 
 - 运行方式：本体镜像内置 `/app/sandbox.img`；容器启动代码只读 loop 挂载到 `/run/zeokeel/sandbox/<sha256>`，作为沙箱 overlay 的 `lowerdir`；不落宿主机、不解压碎文件。
 - 用户侧：`docker compose up -d` 时镜像自动携带；没有手工导入/列出 rootfs 的步骤，rootfs 也不落宿主机目录。
@@ -8,18 +8,20 @@
 
 ## 环境要求
 
-- 构建机：Linux，root（chroot 安装软件包）、网络、`curl`、`tar`、`xz`、`chroot`、`go`、`e2fsprogs`（`mkfs.ext4`）。
+- 构建机：Linux，root（chroot 安装软件包）、网络、`curl`、`tar`、`xz`、`chroot`、`go`、`squashfs-tools`（`mksquashfs`）。
 - 不需要 Docker；客户机不需要网络（镜像从仓库拉取即可）。
 - 目标架构：v1.0.0 只发布 `amd64`；`--arch amd64` 为默认值。
 
-## 构建
+## 构建（统一通过 CMake）
 
 ```bash
-# 推荐：直接生成 ext4 镜像（本体镜像构建输入）
-sudo deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+cmake -S . -B build
+# 生成 SquashFS + zstd 单层只读镜像（本体镜像构建输入）
+sudo cmake --build build --target sandbox-image
 
 # 输出：sandbox-img/sandbox.img 与 sandbox-img/sandbox.img.sha256
-# 也可用 --out-dir 指定目录（默认 ./dist/rootfs），文件名 zeokeel-rootfs-<YYYYMMDD>.img
+# 等价于 deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img（由 CMake 目标调用）
+# 也可用 -DZEOKEEL_SANDBOX_IMAGE=<路径> 指定输出文件
 ```
 
 然后构建本体镜像，把 sandbox.img 作为 named build context 注入（见 `deploy/Dockerfile`）：
@@ -34,9 +36,9 @@ docker buildx build \
   -t ghcr.io/zeokeel/zeokeel:v1.0.1 .
 ```
 
-`deploy/Dockerfile` 的 `COPY --from=sandbox-img sandbox.img /app/sandbox.img` 要求 named context 目录下的文件名是 `sandbox.img`；如果 `build-rootfs.sh` 输出的是 `zeokeel-rootfs-<日期>.img`，构建前在 `sandbox-img/` 中复制/链接为 `sandbox.img`。
+`deploy/Dockerfile` 的 `COPY --from=sandbox-img sandbox.img /app/sandbox.img` 要求 named context 目录下的文件名是 `sandbox.img`。`sandbox-image` 目标直接输出该文件；若单独用脚本的 `--out-dir` 调试，记得按需改名为 `sandbox.img`。
 
-`--format tar` 仍可用于本地调试/兼容（输出普通 tar），但不是本版的交付与镜像构建路径。镜像**不会**在构建期解压 rootfs，也不会把它写到宿主机。
+`--format tar` 仅用于本地调试/兼容，通过 CMake 目标 `sudo cmake --build build --target sandbox-rootfs-tar` 构建（输出到 `build/rootfs/zeokeel-rootfs.tar`，可用 `-DZEOKEEL_ROOTFS_TAR=<路径>` 覆盖），不是本版的交付与镜像构建路径。镜像**不会**在构建期解压 rootfs，也不会把它写到宿主机。
 
 ## rootfs 内容
 
@@ -52,7 +54,7 @@ docker buildx build \
 
 ```bash
 sudo ROOTFS_EXTRA_PACKAGES="build-essential" \
-  deploy/rootfs/build-rootfs.sh --format img --out sandbox-img/sandbox.img
+  cmake --build build --target sandbox-image
 ```
 
 额外 pip 包（apt 没有时才用）：`ROOTFS_EXTRA_PIP_PACKAGES`。
@@ -67,12 +69,12 @@ sudo ROOTFS_EXTRA_PACKAGES="build-essential" \
 2. 解压到临时目录，chroot 内 apt 安装 `DEFAULT_PACKAGES`/扩展包并执行构建内校验；
 3. 放入 Node、corepack、uv/uvx 与 `zeokeel-call`，写默认软件源与 `/etc/zeokeel-rootfs-release`；
 4. 清理 apt 缓存/日志、卸载挂载、归一属主权限与 mtime；
-5. `--format img` 用 `mkfs.ext4 -m 0 -d <rootfs 目录>` 生成 ext4 磁盘镜像，并写 `.sha256`。
+5. `--format img` 用 `mksquashfs <rootfs 目录> ... -comp zstd -Xcompression-level 15 -repro-time <SOURCE_DATE_EPOCH>` 生成 SquashFS + zstd 单层只读镜像，并写 `.sha256`。
 
-固定 `SOURCE_DATE_EPOCH` 与 `--cache-dir` 可复用下载缓存；构建结果应可复现（镜像层时间由 BuildKit 的 `SOURCE_DATE_EPOCH` 固定）。构建后可在有 root 和 loop 的宿主机上只读挂载并检查：
+固定 `SOURCE_DATE_EPOCH` 与 `--cache-dir` 可复用下载缓存；`-repro-time` 固定全部文件时间戳，构建结果应可复现（镜像层时间由 BuildKit 的 `SOURCE_DATE_EPOCH` 固定）。构建后可在有 root 和 loop 的宿主机上只读挂载并检查：
 
 ```bash
-sudo mount -o loop,ro sandbox-img/sandbox.img /mnt/rootfs
+sudo mount -t squashfs -o loop,ro sandbox-img/sandbox.img /mnt/rootfs
 cat /mnt/rootfs/etc/zeokeel-rootfs-release
 sudo umount /mnt/rootfs
 ```

@@ -63,8 +63,8 @@ func TestSingleComposeDelivery(t *testing.T) {
 		!strings.Contains(cmd, "password_encryption=scram-sha-256") {
 		t.Errorf("db 启动参数缺少推荐的 PG 参数：%s", cmd)
 	}
-	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.0.14" {
-		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.0.14，实际 %v", got)
+	if got := svc("zeokeel")["image"]; got != "ghcr.io/zeokeel/zeokeel:v1.1.0" {
+		t.Errorf("zeokeel 镜像应为 ghcr.io/zeokeel/zeokeel:v1.1.0，实际 %v", got)
 	}
 	if got := svc("caddy")["image"]; got != "caddy:2.11.9-alpine" {
 		t.Errorf("caddy 镜像应为官方 caddy:2.11.9-alpine，实际 %v", got)
@@ -220,7 +220,7 @@ func TestReleasePublishesOnlyCompose(t *testing.T) {
 		"ghcr.io/",
 		"out/docker-compose.yaml",
 		"gh release create \"$GITHUB_REF_NAME\" out/docker-compose.yaml",
-		"--format img",
+		"--target sandbox-image",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("release.yml 缺少 %q", want)

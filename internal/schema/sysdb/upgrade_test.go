@@ -97,10 +97,14 @@ func TestCreateSystemTablesUpgradesExisting(t *testing.T) {
 
 // zeokeel upgrade 补齐应用审计与变更历史的兜底分区和预建分区（ADR-525：升级不再只依赖每日维护任务）。
 func TestUpgradeSystemTablesEnsuresPartitions(t *testing.T) {
-	env, names := provision(t)
+	now := time.Now().UTC()
+	// 用当前时间安装，预建分区与随后 UpgradeSystemTables 的 time.Now() 处于同一周期；
+	// 否则安装固定时间（2026-12-10）与真实时间跨月后，要删除的“远期分区”根本不存在。
+	env, names := provisionAt(t, now)
 	ctx := context.Background()
 	key := names.Schema[len("app_"):]
-	future := time.Date(time.Now().UTC().Year(), time.Now().UTC().Month()+3, 1, 0, 0, 0, 0, time.UTC).Format("200601")
+	// +2 个月留一个月余量，测试跨月运行时仍落在安装与升级两边的预建范围内。
+	future := time.Date(now.Year(), now.Month()+2, 1, 0, 0, 0, 0, time.UTC).Format("200601")
 	drop := []string{"audit_default", "record_history_default", "audit_" + future, "record_history_" + future}
 	err := store.MigratorTx(ctx, env.Migrator, store.MigratorTxOptions{Role: names.OwnerRole}, func(ctx context.Context, tx pgx.Tx) error {
 		for _, p := range drop {

@@ -31,6 +31,9 @@ func (b *agentFakeBillingBinding) BillingBinding(context.Context) (string, any, 
 
 func (e *testEnv) seedAgentBilling(t *testing.T, user uuid.UUID, budget string) {
 	t.Helper()
+	// 固定本用例的时钟：避免账期在播种与断言之间跨月（billingPeriodStart(time.Now()) 两次取到不同月）。
+	now := time.Now().UTC()
+	e.svc.d.Now = func() time.Time { return now }
 	// 测试环境默认没有 deployment_id；计费 ORG 账户按部署 ID 派生，必须显式设置；测试结束恢复原值（避免污染共享库）。
 	var oldDeploy string
 	e.platformTx(t, func(ctx context.Context, tx pgx.Tx) error {
@@ -50,7 +53,7 @@ ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, old
 	})
 	e.exec(t, `INSERT INTO platform.setting (key, value, updated_at) VALUES ('deployment_id', '"billing-test-deploy"'::jsonb, now())
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`)
-	period := billingPeriodStart(time.Now().UTC()).Format("2006-01-02")
+	period := billingPeriodStart(now).Format("2006-01-02")
 	orgID := e.billingDeploymentID(t)
 	if orgID == uuid.Nil {
 		t.Fatal("org account owner id nil")
@@ -101,7 +104,7 @@ FROM platform.usage_record WHERE task_id = $1`, task.ID).Scan(&modelGot, &purpos
 			t.Fatalf("预扣应按 prompt+maxTokens 估算且大于实际: reserved=%s cost=%s", reserved, cost)
 		}
 		// 账户占用已按实际结算回补（used == cost）。
-		period := billingPeriodStart(time.Now().UTC()).Format("2006-01-02")
+		period := billingPeriodStart(e.svc.d.Now().UTC()).Format("2006-01-02")
 		userAcct := e.billingAccountID(t, "user", task.UserID, period)
 		if got := e.billingScalar(t, `SELECT used::text FROM platform.billing_account WHERE id = $1`, userAcct); got != "0.000020" {
 			t.Fatalf("用户账户 used = %s，want 0.000020", got)
@@ -191,7 +194,7 @@ FROM platform.usage_record WHERE task_id = $1`, task.ID).Scan(&modelGot, &purpos
 		if cost != "0.000000" || !settled || inTok != 0 || outTok != 0 {
 			t.Fatalf("失败释放应 cost=0/已结算/0 token: cost=%s settled=%v in=%d out=%d", cost, settled, inTok, outTok)
 		}
-		period := billingPeriodStart(time.Now().UTC()).Format("2006-01-02")
+		period := billingPeriodStart(e.svc.d.Now().UTC()).Format("2006-01-02")
 		userAcct := e.billingAccountID(t, "user", task.UserID, period)
 		if got := e.billingScalar(t, `SELECT used::text FROM platform.billing_account WHERE id = $1`, userAcct); got != "0.000000" {
 			t.Fatalf("释放预扣后用户账户 used = %s，want 0", got)
@@ -226,7 +229,7 @@ FROM platform.usage_record WHERE task_id = $1`, task.ID).Scan(&modelGot, &purpos
 		if cost != "0.000020" || !settled || inTok != 10 || outTok != 5 {
 			t.Fatalf("配额失败不得把模型费用按 0 释放: cost=%s settled=%v in=%d out=%d", cost, settled, inTok, outTok)
 		}
-		period := billingPeriodStart(time.Now().UTC()).Format("2006-01-02")
+		period := billingPeriodStart(e.svc.d.Now().UTC()).Format("2006-01-02")
 		userAcct := e.billingAccountID(t, "user", task.UserID, period)
 		if got := e.billingScalar(t, `SELECT used::text FROM platform.billing_account WHERE id = $1`, userAcct); got != "0.000020" {
 			t.Fatalf("模型费用应按实际扣账户: used=%s", got)

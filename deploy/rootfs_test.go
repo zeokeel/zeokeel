@@ -59,7 +59,8 @@ func TestRootfsBuildScripts(t *testing.T) {
 	help := string(out)
 	for _, want := range []string{
 		"zeokeel-rootfs-", "zeokeel-call", "bash", "python3", "node", "--out-dir", "--out", "--cache-dir",
-		"sha256", "bootstrap", "ROOTFS_EXTRA_PACKAGES", "--format", "img", "mkfs.ext4", "runtime.base_image", "不需要 docker",
+		"sha256", "bootstrap", "ROOTFS_EXTRA_PACKAGES", "--format", "img", "SquashFS", "zstd", "mksquashfs",
+		"cmake --build build --target sandbox-image", "runtime.base_image", "不需要 docker",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("build-rootfs.sh --help 缺少 %q:\n%s", want, help)
@@ -78,7 +79,7 @@ func TestRootfsBuildScripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(script)
-	for _, bad := range []string{"docker build ", "docker export", "docker create", "debootstrap --"} {
+	for _, bad := range []string{"docker build ", "docker export", "docker create", "debootstrap --", "mkfs.ext4"} {
 		if strings.Contains(s, bad) {
 			t.Errorf("build-rootfs.sh 不应再依赖 %q（运行时自研不依赖 docker，ADR-225）", bad)
 		}
@@ -87,7 +88,7 @@ func TestRootfsBuildScripts(t *testing.T) {
 		"build-call-client.sh", "sources.lock", "SHASUMS256.txt", "sha256sum", "chroot", "umount",
 		"mount -t proc", "apt-get install -y --no-install-recommends", "apt-get clean", "/var/lib/apt/lists",
 		"/usr/local/bin/zeokeel-call", "/etc/zeokeel-rootfs-release", "--sort=name", "--numeric-owner", "--mtime",
-		"ROOTFS_EXTRA_PACKAGES",
+		"ROOTFS_EXTRA_PACKAGES", "mksquashfs", "-comp zstd", "-repro-time", "--pack-img", "pack_rootfs_img",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("build-rootfs.sh 缺少必需内容 %q", want)
@@ -217,6 +218,122 @@ func TestRootfsNormalizeAndPack(t *testing.T) {
 	}
 }
 
+// TestRootfsPackImage 校验 SquashFS + zstd 单层只读镜像打包：输出带 SquashFS 魔数、zstd 压缩、
+// 同一目录重复打包（即使源 mtime 变化）sha256 相同（可复现），由 --pack-img 直接验证打包逻辑。
+func TestRootfsPackImage(t *testing.T) {
+	bash := requireBashLinux(t)
+	if _, err := exec.LookPath("mksquashfs"); err != nil {
+		t.Skip("缺少 mksquashfs（squashfs-tools），跳过 SquashFS 镜像打包校验")
+	}
+	dir := t.TempDir()
+	root := filepath.Join(dir, "root")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(root, "usr/bin"), 0o755))
+	must(os.MkdirAll(filepath.Join(root, "etc"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "usr/bin/tool"), []byte("#!/bin/sh\n"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "etc/conf"), []byte("x"), 0o644))
+	must(os.Symlink("usr/bin", filepath.Join(root, "bin")))
+
+	sum := func(p string) string {
+		f, err := os.Open(p)
+		must(err)
+		defer f.Close()
+		h := sha256.New()
+		_, err = io.Copy(h, f)
+		must(err)
+		return hex.EncodeToString(h.Sum(nil))
+	}
+	a, b := filepath.Join(dir, "a.img"), filepath.Join(dir, "b.img")
+	for _, out := range []string{a, b} {
+		cmd := exec.Command(bash, "rootfs/build-rootfs.sh", "--pack-img", root, out)
+		cmd.Env = append(os.Environ(), "SOURCE_DATE_EPOCH=1795392000")
+		if o, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("--pack-img 失败: %v\n%s", err, o)
+		}
+		// 两次打包之间改动 mtime 不应影响结果（-repro-time 固定时间戳）。
+		must(os.Chtimes(filepath.Join(root, "etc/conf"), time.Now(), time.Now()))
+	}
+	head := make([]byte, 4)
+	f, err := os.Open(a)
+	must(err)
+	_, err = io.ReadFull(f, head)
+	_ = f.Close()
+	must(err)
+	if string(head) != "hsqs" {
+		t.Errorf("sandbox 镜像头应为 SquashFS 魔数 hsqs，实际 %q", head)
+	}
+	if sum(a) != sum(b) {
+		t.Errorf("同一目录两次 SquashFS 打包 sha256 不同（不可复现）")
+	}
+	if unsquashfs, err := exec.LookPath("unsquashfs"); err == nil {
+		out, err := exec.Command(unsquashfs, "-s", a).CombinedOutput()
+		must(err)
+		if !strings.Contains(string(out), "Compression zstd") {
+			t.Errorf("sandbox 镜像应使用 zstd 压缩：\n%s", out)
+		}
+		listing, err := exec.Command(unsquashfs, "-ll", a).CombinedOutput()
+		must(err)
+		for _, want := range []string{"usr/bin/tool", "etc/conf", "bin"} {
+			if !strings.Contains(string(listing), want) {
+				t.Errorf("SquashFS 镜像缺少 %q：\n%s", want, listing)
+			}
+		}
+	}
+}
+
+// TestSandboxImageCMakeTarget：沙箱基础镜像统一由 CMake 目标 sandbox-image 构建（调用 build-rootfs.sh --format img，
+// 产物为 SquashFS + zstd 单层只读镜像）；发布流水线与本地镜像构建说明都使用该目标，不直接调用脚本。
+func TestSandboxImageCMakeTarget(t *testing.T) {
+	dist, err := os.ReadFile("../cmake/Dist.cmake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := string(dist)
+	for _, want := range []string{
+		"add_custom_target(sandbox-image", "ZEOKEEL_SANDBOX_IMAGE", "deploy/rootfs/build-rootfs.sh",
+		"--format img", "--target sandbox-image", "SquashFS",
+	} {
+		if !strings.Contains(d, want) {
+			t.Errorf("cmake/Dist.cmake 缺少 %q（沙箱镜像必须通过 CMake 目标构建）", want)
+		}
+	}
+	rel, err := os.ReadFile("../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := string(rel)
+	for _, want := range []string{"--target sandbox-image", "squashfs-tools"} {
+		if !strings.Contains(rs, want) {
+			t.Errorf("release.yml 缺少 %q（sandbox.img 通过 CMake 目标构建，构建机安装 squashfs-tools）", want)
+		}
+	}
+	if strings.Contains(rs, "deploy/rootfs/build-rootfs.sh") {
+		t.Error("release.yml 不应直接调用 deploy/rootfs/build-rootfs.sh，应通过 CMake 目标 sandbox-image")
+	}
+	tg, err := os.ReadFile("../.github/workflows/test-go.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tg), "--target sandbox-rootfs-tar") {
+		t.Error("test-go.yml 的测试 rootfs 也应通过 CMake 目标 sandbox-rootfs-tar 构建")
+	}
+	if strings.Contains(string(tg), "deploy/rootfs/build-rootfs.sh") {
+		t.Error("test-go.yml 不应直接调用 deploy/rootfs/build-rootfs.sh，应通过 CMake 目标构建")
+	}
+	df, err := os.ReadFile("Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(df), "--target sandbox-image") {
+		t.Error("Dockerfile 构建说明应使用 cmake --build build --target sandbox-image")
+	}
+}
+
 func TestRootfsReadme(t *testing.T) {
 	data, err := os.ReadFile("rootfs/README.md")
 	if err != nil {
@@ -224,8 +341,8 @@ func TestRootfsReadme(t *testing.T) {
 	}
 	r := string(data)
 	for _, want := range []string{
-		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "sandbox.img", "mkfs.ext4",
-		"sha256", "loop", "不需要 Docker",
+		"build-rootfs.sh", "sources.lock", "zeokeel-call", "zeokeel-rootfs-", "sandbox.img", "mksquashfs",
+		"SquashFS", "zstd", "cmake --build build --target sandbox-image", "sha256", "loop", "不需要 Docker",
 	} {
 		if !strings.Contains(r, want) {
 			t.Errorf("rootfs/README.md 缺少 %q", want)

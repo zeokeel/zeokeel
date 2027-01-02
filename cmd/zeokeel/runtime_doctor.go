@@ -194,7 +194,7 @@ func probeRuntimeEnvironment(ctx context.Context, cfg *config.Config) []runtimeD
 		} else {
 			add("base-image", "ok", fmt.Sprintf("基础镜像 %s（rootfs/%s）· %s", settings.BaseImage, settings.BaseImage, rootfsSummary(img)))
 			if len(img.Missing) > 0 {
-				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：检查官方本体镜像完整性（sandbox.img 由 deploy/rootfs/build-rootfs.sh 构建并内置）")
+				add("base-image-tools", "warn", rootfsMissingText(img.Missing)+"；处置：检查官方本体镜像完整性（sandbox.img 由 CMake sandbox-image 目标 / deploy/rootfs/build-rootfs.sh 构建并内置）")
 			} else {
 				add("base-image-tools", "ok", "包含 bash、python3、node、zeokeel-call、officecli、soffice、tesseract")
 			}

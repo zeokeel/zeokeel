@@ -133,7 +133,7 @@ jobs:
   # pivot_root、cgroup v2、veth/nftables、loop 磁盘镜像）都会 Skip。本 job 在 GitHub ubuntu 虚机上用 sudo 以 root 运行它们
   # （不是容器，也不使用 privileged 容器）；临时目录必须是 0755（沙箱以非特权 uid 进入，/root 与 0700 目录会造成假失败）。
   # 真实 rootfs 用例（资源视图 free/nproc/df、磁盘镜像 ENOSPC）需要 ZEOKEEL_TEST_REAL_ROOTFS：只在夜间/手动触发时用
-  # deploy/rootfs/build-rootfs.sh 现场产出（需外网），也可改为下载发布产物 zeokeel-rootfs-<日期>.tar 并按 .sha256 校验。
+  # CMake 目标 sandbox-rootfs-tar（调用 build-rootfs.sh --format tar，需外网）现场产出，也可改为下载发布产物并按 .sha256 校验。
   # 暂不列入 build 的 needs（先观察稳定性）；关键真实用例被跳过时本 job 失败，避免"全绿但什么都没跑"。
   test-sandbox-root:
     name: 沙箱真实集成（root）
@@ -149,24 +149,24 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -q
-          sudo apt-get install -y --no-install-recommends iproute2 nftables e2fsprogs
+          sudo apt-get install -y --no-install-recommends iproute2 nftables e2fsprogs squashfs-tools
           sudo modprobe loop || true
           # Ubuntu 24.04 默认限制非特权 user namespace（AppArmor），沙箱 init 以非特权 uid 运行
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           stat -fc %T /sys/fs/cgroup
           sudo install -d -m 0755 "$SBX_TMP"
       - run: docker pull postgres:19.0
+      - name: CMake 配置
+        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF -DZEOKEEL_ROOTFS_TAR="$SBX_TMP/zeokeel-rootfs.tar"
       - name: 真实 rootfs（可选：夜间/手动触发）
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
-          sudo deploy/rootfs/build-rootfs.sh --out "$SBX_TMP/zeokeel-rootfs.tar"
+          sudo env "PATH=$PATH" "HOME=$HOME" cmake --build build --target sandbox-rootfs-tar
           sha=$(sha256sum "$SBX_TMP/zeokeel-rootfs.tar" | cut -c1-64)
           sudo install -d -m 0755 "$SBX_TMP/rootfs" "$SBX_TMP/rootfs/$sha"
           sudo tar -xf "$SBX_TMP/zeokeel-rootfs.tar" -C "$SBX_TMP/rootfs/$sha"
           echo "ZEOKEEL_TEST_REAL_ROOTFS=$SBX_TMP/rootfs" >> "$GITHUB_ENV"
-      - name: CMake 配置
-        run: cmake -S . -B build -DZEOKEEL_GO_TEST_PLAN=OFF
       - name: go test（sudo：internal/sandbox 全部 + internal/platform 的 TestSandboxEngine*/TestRuntime*，CMake target）
         run: cmake --build build --target test-sandbox-root
       - name: 关键真实用例不得被跳过

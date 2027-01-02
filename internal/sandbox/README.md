@@ -17,7 +17,7 @@
 2. init 子进程（即新 pidns 的 PID 1，userns 内 uid 0 = 宿主 `host_uid`，拥有 userns 内完整能力）：
    - 校验 `/proc/self/{uid,gid}_map` 恰为 `0 <host_uid/host_gid> 1`；启用 `lo`；设置 UTS 主机名；
    - `make-rprivate /` 后 `make-rslave /`（顺序要点：先阻断传播、再保证宿主后续挂载可见）；
-   - overlay：`lower=rootfs/<sha>`（只读）、`upper=sessions/<runtime>/upper`（会话级可写）、`workdir=sessions/<runtime>/exec-<id>/work`（执行级），`nosuid,nodev`，必要时回退 `userxattr`；
+   - overlay：`lower=rootfs/<sha>`（只读 SquashFS + zstd 单层镜像的 loop 挂载，ADR-558）、`upper=sessions/<runtime>/upper`（会话级可写）、`workdir=sessions/<runtime>/exec-<id>/work`（执行级），`nosuid,nodev`，必要时回退 `userxattr`；
    - 新根内挂载：`/proc`（新 pidns；`/proc/sys` bind+remount 为 `ro,nosuid,nodev,noexec`，失败则退化为只读 `/proc`）、`/sys`（`ro,nosuid,nodev,noexec`；`/sys/fs/cgroup` 随 `sysfs` 只读且未挂 cgroup2，不暴露 cgroup 控制文件）、`/dev`（tmpfs + 绑定 `/dev/null`,`zero`,`full`,`random`,`urandom` + 标准符号链接 + `/dev/shm` tmpfs + 可选 `devpts`）、`/tmp`（tmpfs，可执行、`nosuid,nodev`，大小按内存限额收敛）、`/run`（tmpfs `noexec` + `/run/zeokeel`）、`/mnt/workspace`（bind workspace，重挂 `nosuid,nodev`，保持可写可执行）；
    - `pivot_root(newroot, newroot/.old)` → `chdir("/")` → `umount2("/.old", MNT_DETACH)` → `rmdir("/.old")`（所有新根挂载完成之后才卸载旧根）；
    - `chdir(WorkDir)`；`PR_SET_NO_NEW_PRIVS` → `capset` 全空 → `setresgid(0)`/`setresuid(0)`（映射后的 0）→ `capget`/`PR_GET_NO_NEW_PRIVS`/身份校验；

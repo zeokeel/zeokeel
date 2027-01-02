@@ -76,8 +76,9 @@ VALUES ($1, $2, 'personal', 'm', 'CNY', '{}') RETURNING id`, at, res.AdminUserID
 			t.Fatalf("%s：数据应原样保留在历史分区：共 %d，历史分区 %d", tbl, total, legacy)
 		}
 		upper, ok, err := LegacyUpperBound(ctx, sdb, PartitionTable{Schema: PlatformSchema, Table: tbl, Monthly: true})
-		if err != nil || !ok || !upper.Equal(nextMonth) {
-			t.Fatalf("%s：历史分区应覆盖到下月初 %v：%v %v %v", tbl, nextMonth, upper, ok, err)
+		// 迁移按升级时的数据库当前月计算上界；测试的 now 与 UpgradePlatform 之间恰好跨月时，上界会再晚一个月（仍是月初）。
+		if err != nil || !ok || (!upper.Equal(nextMonth) && !upper.Equal(nextMonth.AddDate(0, 1, 0))) {
+			t.Fatalf("%s：历史分区应覆盖到升级当月的下月初（%v 或 %v）：%v %v %v", tbl, nextMonth, nextMonth.AddDate(0, 1, 0), upper, ok, err)
 		}
 		if !regExistsOn(t, sdb, "platform."+tbl+"_"+nextMonth.Format("200601")) || !regExistsOn(t, sdb, "platform."+tbl+"_default") {
 			t.Fatalf("%s：应预建下月分区与兜底分区", tbl)
@@ -147,7 +148,8 @@ VALUES (now(), $1, 'zk_new', 'm', 'CNY', '{}')`, res.AdminUserID); err != nil {
 
 // 新装（表为空）不留历史分区。
 func TestBillingPartitionFreshInstall(t *testing.T) {
-	d := newDeployment(t)
+	now := testBootstrapOptions().Now.UTC()
+	d := newDeploymentWithNow(t, now)
 	ctx := context.Background()
 	sdb := mustConnect(t, withUser(t, d.superDSN, "postgres", "postgres", d.db))
 	defer sdb.Close(ctx)
@@ -159,7 +161,8 @@ func TestBillingPartitionFreshInstall(t *testing.T) {
 		if regExistsOn(t, sdb, "platform."+tbl+"_legacy") {
 			t.Fatalf("新装的 %s 不应有历史分区", tbl)
 		}
-		if !regExistsOn(t, sdb, "platform."+tbl+"_"+time.Now().UTC().Format("200601")) {
+		// 断言与安装时间（固定 2026-12-10）同月，不能用真实当前月：跨月后安装预建的分区不包含当前月。
+		if !regExistsOn(t, sdb, "platform."+tbl+"_"+now.Format("200601")) {
 			t.Fatalf("新装的 %s 应有当月分区", tbl)
 		}
 	}
