@@ -19,10 +19,29 @@ function html(node: ReactNode): string {
   return renderToString(<I18nextProvider i18n={i18n}>{node}</I18nextProvider>)
 }
 
+function stripTags(h: string): string {
+  let out = ''
+  let i = 0
+  while (i < h.length) {
+    const lt = h.indexOf('<', i)
+    if (lt < 0) {
+      out += h.slice(i)
+      break
+    }
+    out += h.slice(i, lt)
+    const gt = h.indexOf('>', lt + 1)
+    if (gt < 0) {
+      out += h.slice(lt)
+      break
+    }
+    i = gt + 1
+  }
+  return out
+}
+
 /** 去掉标签后的文字（近似 textContent）。 */
 const textOf = (h: string) =>
-  h
-    .replace(/<[^>]+>/g, '')
+  stripTags(h)
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')

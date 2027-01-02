@@ -160,6 +160,9 @@ func (p *statusProbe) Write(b []byte) (int, error) {
 	if p.status == -1 {
 		return len(b), nil
 	}
+	if p.ResponseWriter.Header().Get("Content-Type") == "" {
+		p.ResponseWriter.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
 	return p.ResponseWriter.Write(b)
 }
 

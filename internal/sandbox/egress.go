@@ -751,6 +751,11 @@ func (p *EgressProxy) handleHTTP(ctx context.Context, taskID string, w http.Resp
 			w.Header().Add(k, v)
 		}
 	}
+	if ct := resp.Header.Get("Content-Type"); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	} else {
+		w.Header().Set("Content-Type", "application/octet-stream")
+	}
 	w.WriteHeader(resp.StatusCode)
 	var body io.Reader = resp.Body
 	if p.opts.MaxResponseBody > 0 {

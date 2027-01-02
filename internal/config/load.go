@@ -396,6 +396,9 @@ func toKEKList(raw any) ([]KEKFile, error) {
 				if err != nil {
 					return nil, fmt.Errorf("第 %d 项 version: %v", i, err)
 				}
+				if n < math.MinInt32 || n > math.MaxInt32 {
+					return nil, fmt.Errorf("第 %d 项 version 超出范围：%d", i, n)
+				}
 				kf.Version = int(n)
 			case "file":
 				s, ok := v.(string)

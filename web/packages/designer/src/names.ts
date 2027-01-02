@@ -71,12 +71,18 @@ export function checkName(kind: NameKind, name: string): 'format' | 'reserved' |
 
 /** toApiName 把任意文本转换为尽量接近的 api_name（用于新建时的默认名）。 */
 export function toApiName(s: string, fallback = 'item'): string {
-  const n = s
+  const n = trimTrailingUnderscores(
+    s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^[^a-z]+/, '')
-    .replace(/_+$/, '')
-    .slice(0, 48)
-    .replace(/_+$/, '')
+    .slice(0, 48),
+  )
   return API_NAME.test(n) ? n : fallback
+}
+
+function trimTrailingUnderscores(s: string): string {
+  let end = s.length
+  while (end > 0 && s.charCodeAt(end - 1) === 0x5f) end--
+  return s.slice(0, end)
 }

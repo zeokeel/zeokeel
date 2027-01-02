@@ -128,7 +128,7 @@ describe('ListChatCard', () => {
     expect(html.indexOf('华东建设')).toBeLessThan(html.indexOf('华北物流'))
     expect(html).toContain('在应用中查看全部')
     expect(html).toContain(
-      `href="/a/crm/objects/customer?filter=${encodeURIComponent(JSON.stringify(filter)).replaceAll('%', '%')}`,
+      `href="/a/crm/objects/customer?filter=${encodeURIComponent(JSON.stringify(filter))}`,
     )
   })
 

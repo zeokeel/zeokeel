@@ -76,8 +76,11 @@ export function collectFeatures(modules: Record<string, FeatureModule>): Collect
 
 function merge(into: MessageTree, from: MessageTree, path: string): void {
   for (const [k, v] of Object.entries(from)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') {
+      throw new Error(`文案键非法：${path ? `${path}.${k}` : k}`)
+    }
     const p = path ? `${path}.${k}` : k
-    const cur = into[k]
+    const cur = Object.hasOwn(into, k) ? into[k] : undefined
     if (cur === undefined) {
       into[k] = typeof v === 'string' ? v : structuredClone(v)
     } else if (typeof cur === 'string' || typeof v === 'string') {

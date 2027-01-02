@@ -1,6 +1,7 @@
 // 登录页的身份提供方列表（GET /auth/idps，后端 internal/auth/idp.go）与 OIDC 登录入口（第 9.2.2 节）。
 import { ApiError, errorFromResponse } from './errors.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 /**
  * GET /auth/idps 的一项：OIDC 与企业微信 / 钉钉 / 飞书（开启扫码时）带登录入口 loginUrl；
@@ -35,7 +36,7 @@ export async function listIdps(o: ListIdpsOptions = {}): Promise<LoginIdp[]> {
 
 /** listLoginOptions 读取登录页的登录方式（GET /auth/idps）。 */
 export async function listLoginOptions(o: ListIdpsOptions = {}): Promise<LoginOptions> {
-  const base = (o.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(o.baseUrl ?? '')
   const init: RequestInit = {
     method: 'GET',
     headers: { Accept: 'application/json' },

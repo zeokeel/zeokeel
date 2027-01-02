@@ -11,6 +11,7 @@ import { errorFromResponse } from './errors.ts'
 import { isRecord, asNumber as num, asString as str } from './json.ts'
 import { decodeSseBody, parseJsonText, parseSse, streamCall } from './sse.ts'
 import { defaultTransport, type Transport } from './transport.ts'
+import { trimTrailingSlashes } from './url.ts'
 
 type Caller = Pick<ApiClient, 'call'>
 
@@ -652,7 +653,7 @@ export async function* streamTaskEvents(
   taskId: string,
   opts: StreamTaskEventsOptions = {},
 ): AsyncGenerator<TaskStreamEvent> {
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
   const init: RequestInit = {
     method: 'POST',

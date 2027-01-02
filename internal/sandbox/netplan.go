@@ -448,11 +448,11 @@ const netlinkCommand = "netlink"
 func runNetlinkCommand(cmd NetCommand) error {
 	a := cmd.Args
 	if len(a) == 5 && a[0] == "link" && a[1] == "set" && a[3] == "netns-pid" {
-		pid, err := strconv.Atoi(a[4])
-		if err != nil {
+		pid, err := strconv.ParseUint(a[4], 10, 32)
+		if err != nil || pid == 0 || pid > 0xffffffff {
 			return fmt.Errorf("进程号非法: %q", a[4])
 		}
-		if err := nlMoveLinkToPID(a[2], pid); err != nil {
+		if err := nlMoveLinkToPID(a[2], uint32(pid)); err != nil {
 			return fmt.Errorf("执行网络命令失败（%s）：%w", cmd.String(), err)
 		}
 		return nil

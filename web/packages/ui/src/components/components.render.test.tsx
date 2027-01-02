@@ -22,12 +22,35 @@ beforeAll(async () => {
   i18n = await createI18n('zh-CN')
 })
 
+function stripStyleBlocks(html: string): string {
+  let out = ''
+  let i = 0
+  while (i < html.length) {
+    const start = html.indexOf('<style', i)
+    if (start < 0) {
+      out += html.slice(i)
+      break
+    }
+    out += html.slice(i, start)
+    const openEnd = html.indexOf('>', start)
+    const close = openEnd < 0 ? -1 : html.indexOf('</style>', openEnd + 1)
+    if (openEnd < 0 || close < 0) {
+      out += html.slice(start)
+      break
+    }
+    i = close + '</style>'.length
+  }
+  return out
+}
+
 function html(node: ReactNode): string {
-  return renderToString(
-    <I18nextProvider i18n={i18n}>
-      <ZkThemeProvider>{node}</ZkThemeProvider>
-    </I18nextProvider>,
-  ).replace(/<style[^>]*>[\s\S]*?<\/style>/g, '')
+  return stripStyleBlocks(
+    renderToString(
+      <I18nextProvider i18n={i18n}>
+        <ZkThemeProvider>{node}</ZkThemeProvider>
+      </I18nextProvider>,
+    ),
+  )
 }
 
 describe('EmptyState 两档（ADR-131）', () => {

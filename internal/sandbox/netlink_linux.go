@@ -192,18 +192,18 @@ func nlAddIPv4Addr(ifindex int, ip net.IP, prefix int) error {
 // nlMoveLinkToPID 把接口 name 移入进程 pid 的网络命名空间（RTM_SETLINK + IFLA_NET_NS_PID）。
 // 内核按 PID 取命名空间，只要求目标 netns 所属 userns 内的 CAP_NET_ADMIN；不像打开 /proc/<pid>/ns/net 那样
 // 需要 CAP_SYS_PTRACE（Docker 默认不给，ADR-496）。
-func nlMoveLinkToPID(name string, pid int) error {
+func nlMoveLinkToPID(name string, pid uint32) error {
 	iface, err := net.InterfaceByName(name)
 	if err != nil {
 		return fmt.Errorf("找不到接口 %q: %w", name, err)
 	}
-	if pid <= 0 {
+	if pid == 0 {
 		return fmt.Errorf("进程号非法: %d", pid)
 	}
 	payload := make([]byte, 16) // ifinfomsg：family、pad、type、index、flags、change
 	binary.LittleEndian.PutUint32(payload[4:8], uint32(iface.Index))
 	nsPID := make([]byte, 4)
-	binary.LittleEndian.PutUint32(nsPID, uint32(pid))
+	binary.LittleEndian.PutUint32(nsPID, pid)
 	payload = appendNlAttr(payload, iflaNetNSPID, nsPID)
 	const seq = 1
 	msg := newNlMsg(rtmSetLink, rtmFRequest|rtmFAck, seq, payload)

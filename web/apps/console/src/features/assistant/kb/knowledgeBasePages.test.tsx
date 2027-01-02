@@ -23,6 +23,27 @@ import { KnowledgeBasePage } from './KnowledgeBasePage.tsx'
 const never = createApiClient({ transport: () => new Promise<Response>(() => {}) })
 const KB = '00000000-0000-4000-8000-00000000aa01'
 
+function stripTags(html: string, separator = ''): string {
+  let out = ''
+  let i = 0
+  while (i < html.length) {
+    const lt = html.indexOf('<', i)
+    if (lt < 0) {
+      out += html.slice(i)
+      break
+    }
+    out += html.slice(i, lt)
+    const gt = html.indexOf('>', lt + 1)
+    if (gt < 0) {
+      out += html.slice(lt)
+      break
+    }
+    out += separator
+    i = gt + 1
+  }
+  return out
+}
+
 const kb = (over: Partial<KnowledgeBase> = {}): KnowledgeBase => ({
   id: KB,
   name: '销售手册',
@@ -276,7 +297,7 @@ describe('知识库走查修复（B14、U11，ADR-370）', () => {
       `/assistant/knowledge/${KB}`,
     )
     const banner = /data-zk="kb-compile-running"(.*?)<\/div><\/div><\/div>/s.exec(html)?.[0] ?? html
-    const text = banner.replace(/<[^>]+>/g, '')
+    const text = stripTags(banner)
     expect(text).toContain('正在整理：查看目录')
     expect(text.match(/正在整理/g) ?? []).toHaveLength(1)
   })
@@ -300,7 +321,7 @@ describe('知识库走查修复（B14、U11，ADR-370）', () => {
     const view = /data-zk="kb-page-view"(.*)$/s.exec(html)?.[1] ?? ''
     expect(view.match(/销售手册 · 总览/g) ?? []).toHaveLength(1)
     expect(view).toContain('本库包括报价。')
-    expect(view.replace(/<[^>]+>/g, '')).not.toContain('标准报价：标准报价')
+    expect(stripTags(view)).not.toContain('标准报价：标准报价')
   })
 
   it('U11：整理记录的摘要与过程不出现内部路径 "index"', async () => {
@@ -320,7 +341,7 @@ describe('知识库走查修复（B14、U11，ADR-370）', () => {
       ],
     ])
     expect(html).toContain('另外新建了总览页。')
-    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/(^|[^A-Za-z])index([^A-Za-z]|$)/)
+    expect(stripTags(html)).not.toMatch(/(^|[^A-Za-z])index([^A-Za-z]|$)/)
   })
 })
 
@@ -337,7 +358,7 @@ describe('授权用词统一（U6，ADR-370）', () => {
       },
     )
     const html = await render(<KbSettingsTab detail={d} platformAdmin />, [])
-    const text = html.replace(/<[^>]+>/g, ' ')
+    const text = stripTags(html, ' ')
     expect(text).not.toMatch(/(^|\s)用户(\s|$)/)
     expect(text).not.toContain('部门（含下级）')
     expect(text).toMatch(/张三\s+员工/)

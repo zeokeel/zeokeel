@@ -347,6 +347,9 @@ func ParseUIDBounds(s string) (UIDBounds, error) {
 	if max > MaxHostUID {
 		return UIDBounds{}, fmt.Errorf("uid_range 终点超过可用 uid 上限 %d：%q", MaxHostUID, s)
 	}
+	if min > MaxHostUID {
+		return UIDBounds{}, fmt.Errorf("uid_range 起点超过可用 uid 上限 %d：%q", MaxHostUID, s)
+	}
 	if min > max {
 		return UIDBounds{}, fmt.Errorf("uid_range 起点大于终点：%q", s)
 	}

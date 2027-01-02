@@ -13,6 +13,7 @@ import type { ApiClient } from './client.ts'
 import { type ConfirmationGuide, type ErrorBody, errorFromResponse } from './errors.ts'
 import { isRecord, asString as str } from './json.ts'
 import type { DraftPlanOutput } from './platform.ts'
+import { trimTrailingSlashes } from './url.ts'
 import { decodeSseBody, parseSse, streamCall } from './sse.ts'
 import { defaultTransport, type Transport } from './transport.ts'
 
@@ -433,7 +434,7 @@ export function assistantMessageEvents(out: {
 
 export function createAssistantApi(opts: AssistantApiOptions): AssistantApi {
   const { client } = opts
-  const base = (opts.baseUrl ?? '').replace(/\/+$/, '')
+  const base = trimTrailingSlashes(opts.baseUrl ?? '')
   const transport = opts.transport ?? defaultTransport
   const cap = (app: string, name: string) => {
     if (!APP_KEY.test(app)) throw new TypeError(`非法的应用标识：${app}`)

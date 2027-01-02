@@ -1,4 +1,5 @@
 // 开放 API 的访问令牌（platform.token.*，后端 internal/platform/apitokens.go；规格第 9.9 节，ADR-080）。
+import { trimTrailingSlashes } from './url.ts'
 
 /** 令牌的访问级别：平台只有只读与读写（platform:admin 由平台管理员另行申请），应用另有管理。 */
 export type TokenLevel = 'none' | 'read' | 'write' | 'admin'
@@ -93,7 +94,7 @@ export function scopeSelection(scopes: readonly string[]): TokenScopeSelection {
 
 /** 调用示例：以 Bearer 令牌调用一个能力（/api/call，规格第 10.11 节）。 */
 export function apiTokenCurl(siteURL: string, token: string, capability: string, args = '{}'): string {
-  const base = siteURL.replace(/\/+$/, '')
+  const base = trimTrailingSlashes(siteURL)
   return [
     `curl -s ${base}/api/call/${capability} \\`,
     `  -H 'Authorization: Bearer ${token}' \\`,
@@ -107,7 +108,7 @@ export function apiTokenExample(siteURL: string, token: string, scopes: readonly
   const parsed = scopes.map(parseTokenScope)
   if (parsed.some((p) => p?.target === 'platform')) return apiTokenCurl(siteURL, token, 'platform.user.me')
   const app = parsed.find((p) => p?.target === 'app')
-  const base = siteURL.replace(/\/+$/, '')
+  const base = trimTrailingSlashes(siteURL)
   const q = app?.target === 'app' ? `?app=${app.app}` : ''
   return [`curl -s '${base}/api/capabilities${q}' \\`, `  -H 'Authorization: Bearer ${token}'`].join('\n')
 }

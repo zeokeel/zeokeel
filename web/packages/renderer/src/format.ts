@@ -40,15 +40,80 @@ export function formatMoney(v: string | number, o: { locale: string; currency?: 
 }
 
 function stripHtml(html: string): string {
-  return html
-    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<[^>]*>/g, '')
+  const lower = html.toLowerCase()
+  let out = ''
+  let i = 0
+  while (i < html.length) {
+    const lt = html.indexOf('<', i)
+    if (lt < 0) {
+      out += html.slice(i)
+      break
+    }
+    out += html.slice(i, lt)
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4)
+      i = end < 0 ? html.length : end + 3
+      continue
+    }
+    let p = lt + 1
+    if (html.charAt(p) === '/') p++
+    if (!isAsciiLetter(html.charCodeAt(p))) {
+      out += '<'
+      i = lt + 1
+      continue
+    }
+    const nameStart = p
+    while (p < html.length && isTagNameChar(html.charCodeAt(p))) p++
+    const name = lower.slice(nameStart, p)
+    let q = p
+    let quote = ''
+    while (q < html.length) {
+      const c = html.charAt(q)
+      if (quote) {
+        if (c === quote) quote = ''
+      } else if (c === '"' || c === "'") {
+        quote = c
+      } else if (c === '>') {
+        break
+      }
+      q++
+    }
+    if (q >= html.length) {
+      out += html.slice(lt)
+      break
+    }
+    i = q + 1
+    if (name === 'script' || name === 'style') i = skipElement(lower, i, name)
+  }
+  return out
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&')
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+}
+
+function isTagNameChar(code: number): boolean {
+  return isAsciiLetter(code) || (code >= 48 && code <= 57)
+}
+
+function skipElement(lower: string, from: number, name: string): number {
+  let pos = from
+  const close = `</${name}`
+  while (pos < lower.length) {
+    const idx = lower.indexOf(close, pos)
+    if (idx < 0) return lower.length
+    let k = idx + close.length
+    while (k < lower.length && /\s/.test(lower.charAt(k))) k++
+    if (lower.charAt(k) === '>') return k + 1
+    pos = idx + 2
+  }
+  return lower.length
 }
 
 function titleOf(f: FieldMeta, v: unknown): string {

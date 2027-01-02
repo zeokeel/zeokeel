@@ -234,11 +234,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 		if h.mobile != nil && isMobileUA(r.UserAgent()) {
 			switch r.URL.Query().Get(desktopParam) {
 			case "1":
-				http.SetCookie(w, &http.Cookie{Name: desktopCookie, Value: "1", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+				http.SetCookie(w, &http.Cookie{Name: desktopCookie, Value: "1", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 				h.serveIndex(w, r, cacheNoStore)
 				return
 			case "0":
-				http.SetCookie(w, &http.Cookie{Name: desktopCookie, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+				http.SetCookie(w, &http.Cookie{Name: desktopCookie, Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 			default:
 				if c, err := r.Cookie(desktopCookie); err == nil && c.Value == "1" {
 					h.serveIndex(w, r, cacheNoStore)

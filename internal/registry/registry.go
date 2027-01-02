@@ -567,7 +567,9 @@ func systemWorkflowAllowed(c *Capability, p *contract.Principal) (ok, decided bo
 func (r *Registry) execute(ctx context.Context, c *Capability, call *contract.Call, approved bool) (res *contract.Result, err error) {
 	defer func() {
 		if v := recover(); v != nil {
-			err = fmt.Errorf("能力 %s 的 handler panic: %v\n%s", c.ID, v, debug.Stack())
+			// 栈只写服务端日志，不放进返回给调用方的错误（防止内部细节经 HTTP 响应泄露）。
+			r.deps.Logger.Error("能力 handler panic", "capability", c.ID, "panic", v, "stack", string(debug.Stack()))
+			err = fmt.Errorf("能力 %s 的 handler panic: %v", c.ID, v)
 		}
 	}()
 	if c.Confirm == contract.ConfirmApproval && !approved {
