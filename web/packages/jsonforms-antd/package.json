@@ -18,9 +18,9 @@
     "@zeokeel/ui": "workspace:*",
     "@jsonforms/core": "3.9.0",
     "@jsonforms/react": "3.9.0",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
-    "antd": "6.7.3",
+    "antd": "6.7.5",
     "dayjs": "1.11.23"
   },
   "peerDependencies": {
@@ -28,11 +28,11 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

@@ -16,9 +16,9 @@
     "check-licenses": "pnpm --filter @zeokeel/license-check run check"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "turbo": "2.11.14",
-    "typescript": "7.0.2",
+    "@biomejs/biome": "2.6.12",
+    "turbo": "2.11.18",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }
