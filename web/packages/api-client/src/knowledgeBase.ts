@@ -162,20 +162,41 @@ export function kbPageHref(kbId: string, path: string): string {
 export function kbWikiLinks(markdown: string, kbId: string): string {
   return markdown
     .split(/(`[^`]*`)/)
-    .map((part) =>
-      part.startsWith('`')
-        ? part
-        : part.replace(/\[\[([^\]]+)\]\]/g, (match, body: string) => {
-            const bar = body.indexOf('|')
-            const rawPath = bar < 0 ? body : body.slice(0, bar)
-            const label = bar < 0 ? undefined : body.slice(bar + 1)
-            if (!rawPath || (bar >= 0 && !label)) return match
-            const path = rawPath.trim()
-            const text = (label ?? path.split('/').pop() ?? path).trim()
-            return `[${text}](${kbPageHref(kbId, path)})`
-          }),
-    )
+    .map((part) => (part.startsWith('`') ? part : replaceWikiLinks(part, kbId)))
     .join('')
+}
+
+// replaceWikiLinks 线性扫描 [[路径]] / [[路径|文字]]，避免带重复前缀的正则在长串上回溯。
+function replaceWikiLinks(part: string, kbId: string): string {
+  let out = ''
+  let i = 0
+  while (i < part.length) {
+    const open = part.indexOf('[[', i)
+    if (open < 0) {
+      out += part.slice(i)
+      break
+    }
+    const close = part.indexOf(']]', open + 2)
+    if (close < 0) {
+      out += part.slice(i)
+      break
+    }
+    const body = part.slice(open + 2, close)
+    const bar = body.indexOf('|')
+    const rawPath = bar < 0 ? body : body.slice(0, bar)
+    const label = bar < 0 ? undefined : body.slice(bar + 1)
+    if (!body || body.includes(']') || !rawPath || (bar >= 0 && !label)) {
+      out += part.slice(i, open + 1)
+      i = open + 1
+      continue
+    }
+    out += part.slice(i, open)
+    const path = rawPath.trim()
+    const text = (label ?? path.split('/').pop() ?? path).trim()
+    out += `[${text}](${kbPageHref(kbId, path)})`
+    i = close + 2
+  }
+  return out
 }
 
 const norm = (s: string) => s.replace(/\s+/g, '').trim()
