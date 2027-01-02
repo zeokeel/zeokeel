@@ -282,7 +282,8 @@ export default defineConfig({
 |---|---|
 | Go | 新大版本发布后 3 个月内升级；只支持最近两个大版本 |
 | PostgreSQL | 每个平台大版本声明支持的 PG 范围。新 PG 大版本发布后 6 个月内完成兼容测试。最低版本只在平台大版本升级时提高 |
-| 依赖小版本、补丁版本 | 每周由 Renovate 自动提 PR，CI 通过后合并 |
+| 依赖小版本、补丁版本 | 每周由 Dependabot 自动提 PR（`.github/dependabot.yml`；小版本/补丁按生态分组，大版本单独 PR），CI 通过后合并 |
 | 依赖大版本 | 单独的 PR，需要评审；涉及 DSL 内嵌标准（JSON Schema、CEL、Open Workflow、JSON Forms）的升级按第 5.2 节处理 |
-| 安全漏洞 | `govulncheck` 和 `pnpm audit` 每日运行；高危漏洞 7 天内修复 |
+| 安全漏洞 | `govulncheck` 和 `pnpm audit` 每次 push/PR 与每日运行；GitHub 原生 Secret scanning + push protection、Dependabot alerts / security updates、Dependency Review（PR 新增依赖的高危漏洞与许可证）、CodeQL（Go / JS/TS / Actions 工作流，ADR-559）；高危漏洞 7 天内修复 |
+| 依赖自动更新范围 | 通过 Dependabot 更新 Go 模块、`web` 与 `test/e2e/playwright` 的 npm 依赖、GitHub Actions；Docker 基础镜像与 Go/Node 运行时版本受第 2 章版本表和 `tools/versioncheck` 约束，更新时必须同步本章，故不自动提 PR |
 | 本章更新 | 依赖版本变化时同步更新本章表格，与锁文件保持一致；CI 校验二者一致 |

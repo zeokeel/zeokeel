@@ -76,7 +76,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 
 **统一构建入口（ADR-449）**：本地与 CI 的前后端编译、品牌生成、测试与发布包都经 `CMakeLists.txt`（`cmake -S . -B build` + `cmake --build build`）驱动；Go 测试在 CMake 配置阶段按包测试规模分成 `ZEOKEEL_TEST_SHARDS`（默认 4）片；`ZEOKEEL_TEST_SPLIT` 列出的大包（默认 `internal/platform` 6 份、`cmd/zeokeel` 4 份、`cmd/zeokeel/internal/adapt` 3 份、`internal/schema/exec` 2 份）由 `test/gosplit/gosplit.sh` 按顶层用例拆成多个 `go test` 进程，每份作为独立单元先参与轮转，避免单包成为长尾（ADR-463）；`cmake --build build -j --target test` 会并行跑 Go 分片、前端 vitest 与扩展测试；CI 全量时把测试包分成 8 个 Go 分片矩阵（排除 `test/e2e`），`test/e2e` 用 4 个内部 shard 独立 job 并发；本地机器核数多时可加大分片，如 `cmake -S . -B build -DZEOKEEL_TEST_SHARDS=24 -DZEOKEEL_E2E_SHARDS=12 -DZEOKEEL_GO_TEST_EXCLUDE_E2E=ON` 后 `cmake --build build -j --target test test-e2e`；Playwright mock 用 4 个 `--shard` 矩阵 job、real 单独 job，mock/real 复用 `build` job 上传的二进制与前端产物。前端与后端编译在 `zeokeel` 目标中并行（`go-compile` 与 `web-build` 并行，最终链接等待 web 产物），风格检查、类型检查、扩展测试/打包在 `check-web` 中并行，Go 的 lint/speccheck/staticcheck 在 `check-go` 中并行。沙箱基础镜像（SquashFS + zstd 单层只读镜像，ADR-558）由 `cmake --build build --target sandbox-image` 构建（调用 `deploy/rootfs/build-rootfs.sh --format img`，需 root/网络/`squashfs-tools`），测试/调试用 rootfs 目录打包由 `sandbox-rootfs-tar` 构建；`image` 目标依赖 `sandbox-image`。
 
-**工作流按功能拆分（ADR-514）**：`.github/workflows/ci.yml` 只负责触发与编排，作业按功能放在可复用工作流中：`check.yml`（Go、前端静态检查）、`security.yml`、`test-go.yml`（单元、核心集成、完整分片、E2E、沙箱真实集成）、`test-web.yml`、`build.yml`、`e2e.yml`（Playwright，等待构建）、`fuzz.yml`（DSL 模糊测试与夜间全量模糊测试）、`nightly.yml`（混沌、性能、AI 助手评测）；各作业的触发判断沿用调用方事件，完整测试由输入 `full` 指定。推送与 PR 只改动文档（`**.md`、`docs/**`）或官网（`website/**`）时不触发 CI；官网由 Cloudflare Pages 自行构建（`website/README.md`）。
+**工作流按功能拆分（ADR-514）**：`.github/workflows/ci.yml` 只负责触发与编排，作业按功能放在可复用工作流中：`check.yml`（Go、前端静态检查）、`security.yml`、`test-go.yml`（单元、核心集成、完整分片、E2E、沙箱真实集成）、`test-web.yml`、`build.yml`、`e2e.yml`（Playwright，等待构建）、`fuzz.yml`（DSL 模糊测试与夜间全量模糊测试）、`nightly.yml`（混沌、性能、AI 助手评测）；各作业的触发判断沿用调用方事件，完整测试由输入 `full` 指定。仓库级安全另有独立工作流（不进入 `ci.yml`，ADR-559）：`dependency-review.yml`（PR 新增/变更依赖审查）与 `codeql.yml`（CodeQL：Go、JavaScript/TypeScript、GitHub Actions 工作流）。推送与 PR 只改动文档（`**.md`、`docs/**`）或官网（`website/**`）时不触发 CI；官网由 Cloudflare Pages 自行构建（`website/README.md`）。
 
 **分层回归（ADR-452）**：每次 push/PR 的目标是 5 分钟内给出反馈，只跑能快速发现回归的检查（静态检查、安全扫描、`go test -short`、核心 PG 集成白名单 `test-core`、前端逻辑单测 `test-web-pr`、单架构二进制构建、沙箱真实集成）；完整 Go 集成/契约/一致性/`test/e2e`、完整前端 vitest（页面/样式/性能）、Playwright 浏览器端到端、amd64 本体镜像（含 sandbox.img）在夜间（schedule）或手动（workflow_dispatch）全量运行。完整套件不删除、降级为夜间门禁；发布（`release.yml` + `ci.yml` 的 `full: true`）运行完整检查，构建可复现的 `sandbox.img` 与本体镜像、推送 GHCR，并生成/发布唯一 `docker-compose.yaml`（ADR-454）；不再构建/保存 postgres、caddy 镜像或离线综合包。
 
@@ -87,7 +87,7 @@ v2 新增（第 1.6 节使用旅程）。需要模型的路径使用 `test/e2e/f
 | 阶段 | 内容 | 失败时 |
 |---|---|---|
 | 检查 | gofmt、go vet、Biome、TypeScript 类型检查、`tools/archcheck`（依赖方向与第 3.3 节注入边表）、路由白名单检查（第 10.12 节）、版本表与锁文件一致性（第 2 章）；staticcheck 在夜间/手动全量运行 | 阻止合并 |
-| 安全 | govulncheck、pnpm audit、许可证检查 | 阻止合并（高危） |
+| 安全 | govulncheck、pnpm audit、许可证检查；Dependency Review（PR 高危漏洞与许可证）；CodeQL（Go / JS/TS / Actions，结果进 Security 页）；Secret scanning 与 push protection；Dependabot alerts / security updates | 阻止合并（高危）；密钥推送被拦截；CodeQL 告警按代码扫描合并保护策略处理 |
 | 测试（每次推送） | Go 单元 `test-short`、核心 PG 集成 `test-core`（迁移/RLS/写入/工作流/契约/初始化升级）、前端逻辑单测 `test-web-pr` | 阻止合并 |
 | 测试（夜间/手动/发布前） | 完整 Go 集成、契约、一致性、`test/e2e`、完整前端 vitest（页面/样式/性能断言） | 生成报告，回退时提缺陷；发布前阻止发布 |
 | 端到端（夜间/手动/发布前） | Playwright（Chromium，mock + real） | 生成报告，回退时提缺陷；发布前阻止发布 |
